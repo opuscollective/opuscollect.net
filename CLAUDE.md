@@ -48,6 +48,7 @@ Use design tokens (`tokens.css`, `--m-*` motion tokens) and the shared product s
 - Brand: **Opus Collective**. Motto: "The Future. The Legacy. The Sound." Ask Bogo before brand changes.
 - Opus = the tech platform; Opus Collective = people/community/culture; **World** = geographic discovery (user-facing name is just "World", routes unchanged); **Charts** = public location-based rankings.
 - Every product is one word: World, Music, Charts, Network, Collective, Future. Studios live under World, Releases under Music. Verified is a trust feature, not a top-level nav item.
+- Header top left is the name written out, "Opus Collective", in thin type on one line (Bogo 2026-11-29); the OC mark stays as the browser tab icon and in the footer. Bogo may change the logo later; don't redesign it unasked.
 - Desktop nav is centered (logo left, controls right) on a translucent header at the very top.
 - The assistant is named "Opus": V1 = structured intents and real navigation, **no generative AI**. Shown as one dark glass "Opus" chip everywhere. Not AI-first.
 - Terminology: **Specialty**, never "Discipline"; multiple specialties with one **Primary Specialty**. Profile headers and World cards show the Primary Specialty only; the others sit in About (Bogo 2026-11-24).

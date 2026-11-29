@@ -29,7 +29,8 @@ const OVERFLOW = new Set<string>();
 <header class:list={['hdr', { 'hdr--overlay': overlay, 'tone-dark': overlay }]} data-header data-overlay={overlay ? '' : undefined}>
   <div class="container hdr__inner">
     <a href="/" class="hdr__brand" aria-label={`${SITE.product} home`}>
-      <img class="logo" src="/images/oc-logo.png" alt="" width="34" height="22" />
+      {/* The name written out (Bogo 2026-11-29). The OC mark stays as the browser tab icon. */}
+      <span class="hdr__word">Opus Collective</span>
     </a>
 
     <nav class="hdr__nav" aria-label="Main">
@@ -312,6 +313,9 @@ const OVERFLOW = new Set<string>();
   .hdr__nav { grid-column: 2; }
   .hdr__actions { grid-column: 3; justify-self: end; }
   .hdr__brand img { height: 22px; width: auto; }
+  .hdr__word { font-size: 17px; font-weight: 300; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; color: var(--text); }
+  .tone-dark .hdr__word { color: #fff; }
+  @media (max-width: 420px) { .hdr__word { font-size: 16px; } }
 
   /* One row of ten words. Each item fills the bar's height; its panel hangs from it, joined by a bridge. */
   .hdr__nav { align-self: stretch; }
