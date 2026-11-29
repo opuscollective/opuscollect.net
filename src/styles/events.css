@@ -1,6 +1,6 @@
 /* Events: product page, detail pages and the event poster used when an event has no image. */
 .ev-poster { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 3 / 2; padding: clamp(16px, 3vw, 28px); overflow: hidden;
-  background: #111214; color: #f2efea; border-radius: 0; isolation: isolate; }
+  background: #111214; color: #f2efea; border-radius: var(--r-card); isolation: isolate; }
 .ev-poster::before { content: ''; position: absolute; inset: -20%; z-index: -1;
   background: radial-gradient(60% 50% at 78% 18%, rgba(41, 151, 255, 0.34), transparent 70%), radial-gradient(50% 60% at 10% 100%, rgba(169, 199, 236, 0.18), transparent 70%); }
 .ev-poster--img { background: #111214 center / cover no-repeat; }
@@ -11,8 +11,8 @@
 .ev-poster__mon { font-size: 15px; color: rgba(242, 239, 234, 0.8); }
 .ev-poster--sm .ev-poster__day { font-size: 40px; }
 
-.ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 3px; margin-top: 24px; }
-.ev-card { display: flex; flex-direction: column; background: var(--surface); color: var(--text); transition: background var(--dur-fast); }
+.ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-top: 24px; }
+.ev-card { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-card); background: var(--surface); color: var(--text); transition: background var(--dur-fast); }
 .ev-card:hover { background: var(--surface-hover); }
 .ev-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ev-card__body { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 18px; }

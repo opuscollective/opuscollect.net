@@ -192,6 +192,13 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 
       <!-- City guide: shown when a place is chosen and nothing else narrows the results. -->
       {!kind && !city && (
+        <div class="wh__on" data-wh-new hidden>
+          <p class="wh__label"><span data-wh-new-label>New in your city</span></p>
+          <ul class="wh__row" role="list" data-wh-people-row data-wh-new-row></ul>
+          <p class="wh__note" role="status" data-wh-new-note hidden></p>
+        </div>
+      )}
+      {!kind && !city && (
         <div class="wh__on" data-wh-on hidden>
           <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
           <ul class="wh__row" role="list" data-wh-row></ul>

@@ -1,11 +1,10 @@
 /**
  * City guide: an editorial view of one place in World, built only from the listings Opus has.
- * A header with real counts, then shelves (the place's most common specialties, studios, people open
- * to collaborate, organizations). Nothing is ranked by payment; verified members lead each shelf.
+ * A header with real counts, then shelves: People (one section for everyone), Studios, organizations. Nothing is ranked by payment; verified members lead each shelf.
  * Pure: no DOM. Relative imports with extensions so `node --test` can load it.
  */
 import { HIRE_ENABLED } from './features.ts';
-import { SPECIALTIES, type Specialty } from '../data/specialties.ts';
+import type { Specialty } from '../data/specialties.ts';
 import type { Listing, ListingKind } from '../types/directory';
 
 export interface GuidePlace { name: string; lat: number; lng: number }
@@ -41,16 +40,11 @@ export function cityGuide(all: Listing[], place: GuidePlace, km = GUIDE_KM): Cit
   const shelf = (key: string, title: string, items: Listing[], filter: ShelfFilter): Shelf =>
     ({ key, title, items: lead(items).slice(0, SHELF_MAX), total: items.length, filter });
 
-  // The place's own character: its most common primary specialties (two or more people each).
-  const bySpec = new Map<Specialty, Listing[]>();
-  for (const m of musicians) if (m.kind === 'musician') bySpec.set(m.primarySpecialty, [...(bySpec.get(m.primarySpecialty) ?? []), m]);
-  const top = [...bySpec.entries()].filter(([, ls]) => ls.length >= 2).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 3);
-
+  // People live in ONE section (Bogo 2026-11-29: not split under specialty headings). Verified lead, then a stable
+  // order; "See all" opens everyone, and World's specialty pills narrow from there.
   const shelves: Shelf[] = [];
-  const [first, ...rest] = top;
-  if (first) shelves.push(shelf(`spec-${first[0]}`, SPECIALTIES[first[0]].plural, first[1], { kind: 'musician', specialty: first[0] }));
+  if (musicians.length) shelves.push(shelf('people', 'People', musicians, { kind: 'musician' }));
   if (studios.length) shelves.push(shelf('studios', 'Studios', studios, { kind: 'studio' }));
-  for (const [s, ls] of rest) shelves.push(shelf(`spec-${s}`, SPECIALTIES[s].plural, ls, { kind: 'musician', specialty: s }));
   const hire = HIRE_ENABLED ? musicians.filter((l) => l.kind === 'musician' && l.forHire) : [];
   if (hire.length >= 2) shelves.push(shelf('hire', 'For hire', hire, { kind: 'musician', hire: true }));
   if (orgs.length) shelves.push(shelf('orgs', 'Bands, crews and groups', orgs, { kind: 'organization' }));

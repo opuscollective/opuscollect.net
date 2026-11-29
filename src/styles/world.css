@@ -1022,3 +1022,38 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .wt--person.wt--grid .wt__name, .world .wt--person.wt--grid .wt__meta { justify-content: flex-start; }
   .world .wt--person .st-note { left: 0; top: auto; bottom: calc(100% - 8px); transform: none; max-width: 170px; }
 }
+
+/* ---------- World's type system (Bogo 2026-11-29: "clean, symmetrical, calculated", no thin type) ----------
+   Five sizes and two weights for everything in the panel, so nothing is "all over the place":
+   --wt-hello (the greeting) · --wt-head 22 (a place name) · --wt-body 15 (names, titles, section labels) ·
+   --wt-sub 13 (the line under a name, tabs, links) · --wt-meta 12 (pills and stamps).
+   Weight 500 for anything that names something, 400 for what describes it. Never 300 here. */
+.world { --wt-hello: clamp(26px, 2.1vw, 30px); --wt-head: 22px; --wt-body: 15px; --wt-sub: 13px; --wt-meta: 12px; }
+.is-signed-in .world .wh__hi { font-size: var(--wt-hello); font-weight: 500; letter-spacing: -0.03em; line-height: 1.12; }
+.world .wh__go { font-size: var(--wt-body); font-weight: 400; letter-spacing: -0.005em; }
+.world .wp__greet { font-weight: 500; }
+.world .wg__title { font-size: var(--wt-head); font-weight: 500; letter-spacing: -0.025em; }
+.world .wh__label, .world .wg__shead { align-items: baseline; margin: 0 12px 10px; padding: 0; }
+.world .wh__label > span, .world .wg__shead h3 { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; color: var(--c-text); }
+.world .wh__label button, .world .wh__label a, .world .wg__all { min-height: 0; font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
+.world .wp__kinds button, .world .wp__quick > *, .world .wg__about summary, .world .wg__everyone { font-size: var(--wt-sub); }
+.world .hapc__body b, .world .wt--grid .wt__name, .world .wt--portrait .wt__name, .world .pc b, .world .wg-ev__item b { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; }
+.world .hapc__body small, .world .hapc__need, .world .wt--grid .wt__meta, .world .wt--portrait .wt__meta, .world .pc small, .world .wg-ev__item small { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
+.world .hapc__need b { font-size: var(--wt-sub); }
+.world .wt--grid .wt__where { font-size: var(--wt-sub); color: var(--c-fg-faint); }
+.world .hapc__pill, .world .hapc__time, .world .wg-ev__when, .world .st-note { font-size: var(--wt-meta); }
+.world .wt__sample { font-size: 10.5px; }
+/* One rhythm between the panel's sections. */
+.is-signed-in .world[data-home] .wh__on:not([hidden]):not(.is-searching) { padding: 14px 6px 10px; }
+.world .wg__shelf { margin-top: 26px; }
+
+/* ---------- Softer cards (Bogo 2026-11-29) ----------
+   The sharp corners felt hard, studio cards most of all. Every rectangular card now takes --r-card with a
+   small even gap, so rounded corners never touch. People stay circles. */
+.world .wp__results, .world .wg__track { gap: 8px; padding-inline: 8px; }
+@media (min-width: 861px) { .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { gap: 8px; } }
+@media (max-width: 860px) { .world .wp__results, .world .wg__track { gap: 8px; } }
+.world .wt--grid:not(.wt--person), .world .wt--skeleton { border-radius: var(--r-card); }
+.world .wt--grid:not(.wt--person) .wt__hit::after { border-radius: var(--r-card); }
+.world .wt--grid:not(.wt--person).is-active { box-shadow: inset 0 0 0 2px var(--c-accent); }
+@media (min-width: 861px) { .world[data-view='map'] .world__panel { border-radius: var(--r-lg); } }

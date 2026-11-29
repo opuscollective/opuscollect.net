@@ -193,3 +193,11 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .pc b { max-width: 100%; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc small { max-width: 100%; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+
+/* Wave: the one-tap welcome under a new member's circle. Quiet pill; "Waved" once sent. */
+.pc__wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; margin: -6px auto 12px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
+  background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background-color var(--m-hover, .15s) var(--ease, ease); }
+.pc__wave:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--surface-hover)); }
+.pc__wave:disabled { background: none; color: var(--text-3); cursor: default; }
+.pc__wave:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wh__note { margin: 0 12px 6px; font-size: 12px; color: var(--text-3); text-align: center; }

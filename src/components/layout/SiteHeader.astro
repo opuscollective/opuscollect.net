@@ -281,9 +281,13 @@ import OpusMark from '../ui/OpusMark.astro';
       try {
         const r = await fetch('/api/messages/unread', { credentials: 'same-origin' });
         if (!r.ok) return;
-        const u = await r.json() as { dm?: number; requests?: number };
-        set('[data-hdr-msg]', u.dm ?? 0);
+        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null };
+        set('[data-hdr-msg]', (u.dm ?? 0) + (u.group ?? 0));
         set('[data-hdr-req], [data-req-count]', u.requests ?? 0);
+        // The rail: session asks sit with their own row in More; More's badge is everything waiting inside it.
+        set('[data-hdr-ses]', u.sessions ?? 0);
+        set('[data-hdr-more]', (u.requests ?? 0) + (u.sessions ?? 0));
+        document.querySelectorAll<HTMLAnchorElement>('[data-hdr-ses-link]').forEach((a) => { a.closest('li')!.hidden = !(u.sessions && u.sessionHref); if (u.sessionHref) a.href = u.sessionHref; });
       } catch { /* offline */ }
     };
     pull();

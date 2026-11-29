@@ -11,7 +11,7 @@ import { SPECIALTIES } from '@/data/specialties';
 import type { MusicianListing } from '@/types/directory';
 
 const DAY = 86_400_000;
-export interface PersonCard { id: string; line: string; href: string; name: string; photo: string | null; specialty: string; city: string; at?: number; why?: string; verified: boolean }
+export interface PersonCard { id: string; line: string; href: string; name: string; photo: string | null; specialty: string; city: string; at?: number; why?: string; wave?: 'sent' | 'connected'; verified: boolean }
 
 const card = (m: MusicianListing): PersonCard => ({
   id: m.id, line: m.genres.slice(0, 2).join(' · '), href: m.href ?? '/' + m.slug, name: m.name, photo: m.photo ?? m.art ?? null, specialty: SPECIALTIES[m.primarySpecialty]?.label ?? '', city: m.metro?.name ?? m.location.city ?? '', verified: m.verification === 'verified',
@@ -33,6 +33,25 @@ export async function recentMembers(env: Env, max = 6, t = Date.now()): Promise<
  * specialty from yours 1 (people look for what they are not). Anyone already connected, asked, or blocked is left out.
  * A candidate needs at least one real reason; ties go to the newest profile.
  */
+/** Members who joined in the last 30 days in the signed-in member's own city, newest first. Not the member themselves. */
+export async function newInCity(env: Env, userId: string, max = 4, t = Date.now()): Promise<{ city: string; people: PersonCard[] }> {
+  const [people, own] = await Promise.all([publicMusicians(env.DB), owners(env.DB)]);
+  const me = people.find((m) => own.get(m.id)?.owner_user_id === userId);
+  const city = me?.metro?.name ?? me?.location.city ?? '';
+  if (!city) return { city: '', people: [] };
+  // Where the member stands with each of them, so a wave is offered once: asked either way = sent, accepted = connected.
+  const [conns, blocks] = await Promise.all([
+    env.DB.prepare("SELECT requester_id AS a, addressee_id AS b, status FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status IN ('pending', 'accepted')").bind(userId).all<{ a: string; b: string; status: string }>(),
+    env.DB.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(userId).all<{ a: string; b: string }>(),
+  ]);
+  const state = new Map(conns.results.map((c) => [c.a === userId ? c.b : c.a, c.status === 'accepted' ? 'connected' as const : 'sent' as const]));
+  const blocked = new Set(blocks.results.map((b) => (b.a === userId ? b.b : b.a)));
+  const userOf = (id: string) => own.get(id)?.owner_user_id ?? '';
+  return { city, people: people.filter((m) => m.id !== me!.id && card(m).city === city && !blocked.has(userOf(m.id)))
+    .map((m) => ({ ...card(m), at: own.get(m.id)?.created_at ?? 0, wave: state.get(userOf(m.id)) }))
+    .filter((p) => p.at > t - 30 * DAY).sort((a, b) => b.at - a.at).slice(0, max) };
+}
+
 export async function suggestions(env: Env, userId: string, max = 4): Promise<PersonCard[]> {
   const db = env.DB;
   const [people, own, conns, blocks] = await Promise.all([

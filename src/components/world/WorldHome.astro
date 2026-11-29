@@ -22,18 +22,51 @@ import OpusMark from '../ui/OpusMark.astro';
   import { decorate, watchLive } from '@/scripts/live-status';
   import type { PersonCard } from '@/server/people';
   import { greeting, dayOfYear } from '@/lib/greeting';
+  /**
+   * Wave: one tap welcomes a new member. It is a connection request carrying a fixed line, so it lands in their
+   * requests like any other, once per person, under the same daily limit. Nothing is sent without the tap.
+   */
+  const WAVE = 'Welcome to Opus, let’s connect.';
+  const HAND = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V6.2a1.5 1.5 0 0 1 3 0V11m0-.5V4.6a1.5 1.5 0 0 1 3 0V11m0-4.6a1.5 1.5 0 0 1 3 0V13m0-3.2a1.5 1.5 0 0 1 3 0V15a6.5 6.5 0 0 1-6.5 6.5c-2.6 0-4.3-1-5.8-3l-3-4.3a1.5 1.5 0 0 1 2.4-1.8L8 14.5"/></svg>';
+  function waveButton(handle: string, name: string, sent: boolean) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pc__wave';
+    const set = (done: boolean, text = done ? 'Waved' : 'Wave') => { b.innerHTML = (done ? '' : HAND) + `<span>${text}</span>`; b.disabled = done; b.setAttribute('aria-label', done ? `You waved at ${name}` : `Wave at ${name}`); };
+    set(sent);
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const r = await fetch('/api/connections', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: handle, message: WAVE }) }).catch(() => null);
+      if (r?.ok || r?.status === 409) { set(true); return; }
+      const d = r ? await r.json().catch(() => null) as { error?: string } | null : null;
+      set(false); b.title = d?.error ?? 'That didn’t send. Try again.'; b.classList.add('is-err');
+      const note = document.querySelector<HTMLElement>('[data-wh-new-note]'); if (note) { note.textContent = b.title; note.hidden = false; }
+    });
+    return b;
+  }
   const wh = document.querySelector<HTMLElement>('[data-wh]');
   if (wh && document.cookie.split('; ').includes('opus_in=1')) {
     const on = document.querySelector<HTMLElement>('[data-wh-on]');
     // The row steps aside while the member is searching.
     document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => on?.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
     // People to meet: real members, each with the real reason they are suggested (same city, mutuals, a shared genre).
-    fetch('/api/suggestions', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d: { people?: PersonCard[] } | null) => {
+    fetch('/api/suggestions', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d: { city?: string; fresh?: PersonCard[]; people?: PersonCard[] } | null) => {
+      // New in your city: members who joined in the last 30 days, with their main specialty only.
+      const nb = document.querySelector<HTMLElement>('[data-wh-new]');
+      if (nb && d?.fresh?.length) {
+        document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => nb.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+        if (d.city) nb.querySelector('[data-wh-new-label]')!.textContent = `New in ${d.city}`;
+        nb.querySelector('[data-wh-new-row]')!.replaceChildren(...d.fresh.map((p) => {
+          const li = personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty || '\u00a0', image: p.photo });
+          if (p.wave !== 'connected') li.append(waveButton(p.href.replace(/^\//, ''), p.name, p.wave === 'sent'));
+          return li;
+        }));
+        nb.hidden = false; decorate(nb);
+      }
       const box = document.querySelector<HTMLElement>('[data-wh-people]');
       const people = d?.people ?? [];
       if (!box || !people.length) return;
       document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => box.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
-      const row = box.querySelector<HTMLElement>('[data-wh-people-row]')!;
+      const row = box.querySelector<HTMLElement>('[data-wh-people-row]:not([data-wh-new-row])')!;
       row.dataset.n = String(people.length);
       // Circles, like every person on Opus: name, specialty, then the real reason they are suggested (or their sound).
       row.replaceChildren(...people.map((p) => personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty, line: p.why && p.why !== p.city ? p.why : p.line || p.city, image: p.photo })));
@@ -85,7 +118,7 @@ import OpusMark from '../ui/OpusMark.astro';
   .wh__label button:hover { color: var(--text); }
   .wh__label a { color: var(--text-2); text-decoration: none; }
   .wh__label a:hover { color: var(--text); }
-  .wh__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+  .wh__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
   /* People are circles: always one row of up to four. */
   .wh__row[data-wh-people-row], .is-signed-in .world[data-home] .wh__row[data-wh-people-row] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding-inline: 10px; }
   .wh__row .pc { align-self: start; }

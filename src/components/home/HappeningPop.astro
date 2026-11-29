@@ -159,9 +159,9 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
   .hap:not(.is-ready) .hap__scroll { visibility: hidden; }
   .hap__label { margin: 16px 12px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
   .hap__label[hidden] { display: none; }
-  .hap__list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .hap__list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   /* The World listing card: big 3:2 picture, details right under it, sharp corners, cards nearly touching. */
-  .hapc { background: var(--c-surface-2, var(--surface-hover)); transition: background-color var(--m-hover) var(--m-ease); }
+  .hapc { overflow: hidden; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); transition: background-color var(--m-hover) var(--m-ease); }
   .hapc:hover { background: var(--surface-hover); }
   .hapc.is-mine { box-shadow: inset 0 0 0 1px var(--accent); }
   .hapc a { display: block; height: 100%; color: inherit; text-decoration: none; }
