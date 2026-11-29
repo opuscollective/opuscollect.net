@@ -8,7 +8,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
-import { getSession, seatFor } from '@/server/open-sessions';
+import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
 import { postsReady, sessionPosts } from '@/server/posts';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
@@ -19,6 +19,10 @@ const db = Astro.locals.runtime.env.DB;
 const s = await getSession(db, Astro.params.id ?? '');
 if (!s) return new Response(null, { status: 404 });
 const seat = await seatFor(db, s, user?.id ?? null);
+// Invite only: the host, the invited and the people in it. Nobody else learns it exists.
+if (s.inviteOnly && !seat.role) return new Response(null, { status: 404 });
+const studio = await studioOf(db, s).catch(() => null);
+const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
 const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
@@ -29,11 +33,13 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   <section class="app">
     <article class="os" data-session={s.id}>
-      <p class="os__k">Session{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
+      <p class="os__k">Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
       <h1 class="os__title">{s.title}</h1>
       <p class="os__when">{s.when}</p>
-      <p class="os__where">{[s.studio, s.city].filter(Boolean).join(' · ')}</p>
-      {seat.address && <p class="os__addr"><span>Address</span>{seat.address}</p>}
+      {studio ? (
+        <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
+      ) : <p class="os__where">{s.remote ? 'Remote' : [s.studio, s.city].filter(Boolean).join(' · ')}</p>}
+      {seat.address && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}
 
@@ -44,6 +50,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 
       <div class="os__act">
         <span class="os__spots"><b>{s.taken} / {s.spots}</b> {s.left > 0 ? 'in' : 'Full'}</span>
+        {open && seat.role === 'invited' && <><span class="os__pill is-in">You’re invited</span><button class="btn-app" type="button" data-act="accept-invite">Join</button><button class="btn-app btn-app--ghost" type="button" data-act="decline-invite">Decline</button></>}
         {open && seat.role === null && (user
           ? (s.left > 0 && <button class="btn-app" type="button" data-act="join">Ask to join</button>)
           : <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a>)}
@@ -60,9 +67,24 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
           <ul role="list">{seat.requests.map((p) => (
             <li>
               <a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a>
-              <span class="os__btns"><button class="btn-app" type="button" data-act="accept" data-user={p.userId}>Accept</button><button class="btn-app btn-app--ghost" type="button" data-act="decline" data-user={p.userId}>Decline</button></span>
+              <span class="os__btns"><button class="btn-app btn-app--ghost" type="button" data-message-handle={p.handle}>Message</button><button class="btn-app" type="button" data-act="accept" data-user={p.userId}>Accept</button><button class="btn-app btn-app--ghost" type="button" data-act="decline" data-user={p.userId}>Decline</button></span>
             </li>
           ))}</ul>
+        </section>
+      )}
+      {canInvite && open && (
+        <section class="os__sec">
+          <h2>Invited</h2>
+          {seat.invited.length > 0 && <ul role="list">{seat.invited.map((p) => (
+            <li>
+              <a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a>
+              <span class="os__btns"><button class="btn-app btn-app--ghost" type="button" data-act="uninvite" data-user={p.userId}>Remove</button></span>
+            </li>
+          ))}</ul>}
+          <div class="os__find" data-invite>
+            <input class="input" type="search" autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
+            <ul role="list" data-res></ul>
+          </div>
         </section>
       )}
       {seat.going.length > 0 && (
@@ -86,6 +108,22 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 
 <script>
   import '@/scripts/posts.ts';
+  // The host tags more people in: type a name, tap, they are invited.
+  const inv = document.querySelector<HTMLElement>('[data-invite]');
+  if (inv) {
+    const q = inv.querySelector('input')!, res = inv.querySelector<HTMLElement>('[data-res]')!, sid = document.querySelector<HTMLElement>('[data-session]')!.dataset.session;
+    let n = 0, timer = 0;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(async () => {
+      const mine = ++n, term = q.value.trim();
+      const d = term.length < 2 ? { people: [] } : (await (await fetch('/api/people?q=' + encodeURIComponent(term), { credentials: 'same-origin' })).json().catch(() => ({}))) as { people?: { handle: string; name: string; self: boolean }[] };
+      if (mine !== n) return;
+      res.replaceChildren(...(d.people ?? []).filter((p) => !p.self).map((p) => {
+        const li = document.createElement('li'), b = document.createElement('b'), btn = document.createElement('button');
+        b.textContent = p.name; btn.type = 'button'; btn.className = 'btn-app btn-app--ghost'; btn.textContent = 'Invite'; btn.dataset.act = 'invite'; btn.dataset.user = p.handle;
+        li.append(b, btn); return li;
+      }));
+    }, 160); });
+  }
   const root = document.querySelector<HTMLElement>('[data-session]');
   if (root) {
     const msg = root.querySelector<HTMLElement>('[data-msg]')!;
@@ -117,6 +155,10 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__need span { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
   .os__spots b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
   .os__note { margin: 18px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-2); white-space: pre-line; }
+  .os__studio { display: flex; align-items: center; gap: 14px; margin-top: 14px; color: inherit; text-decoration: none; }
+  .os__studio-img { flex: none; width: 120px; aspect-ratio: 3 / 2; border-radius: var(--r-card); background: var(--surface-hover) center / cover no-repeat; }
+  .os__studio b { display: block; font-weight: 500; font-size: 17px; } .os__studio small { font-size: 14px; color: var(--text-2); }
+  .os__find { margin-top: 10px; } .os__find ul:empty { display: none; }
   .os__host { display: inline-flex; align-items: center; gap: 12px; margin-top: 24px; color: inherit; text-decoration: none; }
   .os__host small { display: block; font-size: 12px; color: var(--text-3); }
   .os__host b { font-weight: 500; }
