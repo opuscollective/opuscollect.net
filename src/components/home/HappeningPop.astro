@@ -42,6 +42,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
 
 <script>
   import type { HapRow, HapKind } from '@/server/happening';
+  import { hapCard as row, tonightEnd } from '@/scripts/hap-card';
   const wrap = document.querySelector<HTMLElement>('[data-hapx]');
   if (wrap) {
     const hap = wrap.querySelector<HTMLElement>('[data-hap]')!;
@@ -52,35 +53,17 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     const tabs = [...hap.querySelectorAll<HTMLButtonElement>('[data-hap-tab]')];
     const $ = (s: string) => hap.querySelector<HTMLElement>(s)!;
     const lists = { local: $('[data-hap-local]'), global: $('[data-hap-global]') };
-    const hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }), hr = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
-    const clock = (at: number) => (new Date(at).getMinutes() ? hm : hr).format(at);
-    const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' });
     const KINDS: [HapKind, string][] = [['session', 'Sessions'], ['show', 'Shows'], ['event', 'Events'], ['party', 'Parties'], ['song', 'Songs'], ['member', 'People']];
     let only: HapKind | null = null;
-    const ago = (ms: number) => (ms < 3_600_000 ? Math.max(1, Math.round(ms / 60_000)) + 'm' : ms < DAY ? Math.round(ms / 3_600_000) + 'h' : Math.round(ms / DAY) + 'd');
     const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
     let feed: Feed | null = null, tab: Tab = 'tonight', opener: HTMLElement | null = null;
     try { const s = localStorage.getItem('opus.hap.tab'); if (s === 'week' || s === 'month') tab = s; } catch { /* private mode */ }
 
-    function row(r: HapRow, now: number, end: number) {
-      const li = el('li', 'hapc' + (r.mine ? ' is-mine' : '')), a = el('a', '') as HTMLAnchorElement; a.href = r.href;
-      const time = r.when === 'new' ? ago(now - r.at) : r.live ? '' : r.at <= end ? clock(r.at) : day.format(r.at) + ' · ' + clock(r.at);
-      const media = el('span', 'hapc__media', r.image ? '' : r.title.slice(0, 1)); media.dataset.kind = r.kind;
-      if (r.image) media.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`;
-      const pills = el('span', 'hapc__pills');
-      if (r.live) pills.append(el('span', 'hapc__pill is-live', 'Live'));
-      pills.append(el('span', 'hapc__pill', r.tag));
-      media.append(pills); if (time) media.append(el('span', 'hapc__time', time));
-      const body = el('span', 'hapc__body'); body.append(el('b', '', r.title)); if (r.sub) body.append(el('small', '', r.sub));
-      if (r.need || r.count) { const n = el('span', 'hapc__need'); n.append(el('span', '', r.need ? 'Looking for ' + r.need : '')); if (r.count) n.append(el('b', '', r.count)); body.append(n); }
-      a.append(media, body); li.append(a); return li;
-    }
     function draw() {
       for (const b of tabs) { const on = b.dataset.hapTab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
       if (!feed) return;
       const now = Date.now();
-      // Tonight runs to 4 in the morning, so a late show still counts as tonight.
-      const d = new Date(); const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() < 4 ? 0 : 1), 4).getTime();
+      const end = tonightEnd();
       const fits = (r: HapRow, wide: boolean) => (r.when === 'up'
         ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= (wide ? now + SPAN.month : tab === 'tonight' ? end : now + SPAN[tab]))
         : wide || r.at >= now - SPAN[tab]);

@@ -101,7 +101,9 @@ export async function initWorld(root: HTMLElement) {
     const set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
     // Keep the address short: the kind is the path, and a known city on its own is /world/<city>.
     const city = place && !f.kinds.length ? CITIES.find((c) => c.name === place!.name) : undefined;
-    u.pathname = city ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
+    // A member on their opening screen stays at /world: it is their home, and a reload brings the hello back.
+    const atHome = !!document.querySelector('[data-wh]') && document.documentElement.classList.contains('is-signed-in');
+    u.pathname = city && !atHome ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
     u.searchParams.delete('type'); u.searchParams.delete('view'); u.searchParams.delete('enter');
     set('q', f.text); set('specialty', f.specialty || ''); set('genre', f.genre); set('studio', f.studioType || '');
     set('hire', f.forHire ? '1' : ''); set('verified', f.verifiedOnly ? '1' : ''); set('city', city ? '' : place?.name); set('p', previewId);

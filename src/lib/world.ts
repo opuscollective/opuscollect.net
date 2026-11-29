@@ -28,7 +28,7 @@ export function matches(l: Listing, f: WorldFilters): boolean {
   if (f.studioType && (l.kind !== 'studio' || l.studioType !== f.studioType)) return false;
   const words = keywordTokens(f.text);
   if (words.length) {
-    const hay = [l.name, l.slug, l.location.city, l.metro?.name ?? '', l.location.region ?? '', l.location.country, kindLabel(l), ...(l.kind === 'musician' ? [...l.genres, ...allSpecialties(l.primarySpecialty, l.specialties).map((s) => SPECIALTIES[s].label)] : l.services)]
+    const hay = [l.name, l.slug, l.location.city, l.metro?.name ?? '', l.location.region ?? '', l.location.country, kindLabel(l), ...(l.kind === 'musician' ? [...l.genres, ...allSpecialties(l.primarySpecialty, l.specialties).map((s) => SPECIALTIES[s]?.label ?? '')] : l.services)]
       .join(' ');
     if (!matchesKeywords(hay, words)) return false;
   }

@@ -1,0 +1,105 @@
+---
+/**
+ * The member's opening screen (Bogo 2026-11-29): a calm first screen before the directory and map. Top to bottom:
+ * the mark, a hello by time of day with their name, "See what's happening in <city>" (opens the Happening pop-up),
+ * the search box as the main action, a row of what's on in their city (real rows from /api/happening; a quiet
+ * city shows real Global rows under "Global"), and an arrow down to the city and the directory, which stay one scroll away.
+ * Shown to signed-in members only (html.is-signed-in); visitors go straight to World.
+ */
+import OpusMark from '../ui/OpusMark.astro';
+---
+<section class="wh" data-wh aria-label="Home">
+  <div class="wh__in">
+    <span class="wh__mark"><OpusMark size={34} /></span>
+    <h2 class="wh__hi" data-wh-hi>&nbsp;</h2>
+    <button type="button" class="wh__go" data-open-happening data-wh-go>See what’s happening</button>
+    <form class="wh__search" data-wh-search role="search">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.300-4.300"/></svg>
+      <input type="search" name="q" placeholder="Search people, studios, cities" aria-label="Search people, studios, cities" autocomplete="off" enterkeyhint="search" />
+    </form>
+    <div class="wh__on" data-wh-on hidden>
+      <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
+      <ul class="wh__row" role="list" data-wh-row></ul>
+    </div>
+  </div>
+  <button type="button" class="wh__down" data-wh-down aria-label="Go to the directory">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+</section>
+
+<script>
+  import type { HapRow } from '@/server/happening';
+  import { hapCard } from '@/scripts/hap-card';
+  import { greeting, dayOfYear } from '@/lib/greeting';
+  const wh = document.querySelector<HTMLElement>('[data-wh]');
+  if (wh && document.cookie.split('; ').includes('opus_in=1')) {
+    const world = document.querySelector<HTMLElement>('[data-world]');
+    const toWorld = () => world?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    wh.querySelector('[data-wh-down]')!.addEventListener('click', toWorld);
+    // World's floating pieces (the phone's Map button) wait until the directory is on screen.
+    new IntersectionObserver(([e]) => document.documentElement.classList.toggle('wh-on', !!e && e.intersectionRatio > 0.5), { threshold: [0.5] }).observe(wh);
+    // Search is World's own search: hand it the words and go down to the results.
+    wh.querySelector<HTMLFormElement>('[data-wh-search]')!.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = (e.currentTarget as HTMLFormElement).q.value.trim(), q = world?.querySelector<HTMLInputElement>('[data-q]');
+      if (q) { q.value = v; q.dispatchEvent(new Event('input', { bubbles: true })); }
+      toWorld();
+    });
+    const now = new Date();
+    const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;
+    hi.textContent = greeting({ hour: now.getHours(), day: dayOfYear(now) }).line;
+    fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((t: { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null) => {
+      if (!t?.signedIn) return;
+      hi.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
+      const city = t.away?.name ?? t.home?.name;
+      if (city) wh.querySelector('[data-wh-go]')!.textContent = `See what’s happening in ${city}`;
+    });
+    fetch('/api/happening', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((f: { city: { name: string } | null; local: HapRow[]; global: HapRow[] } | null) => {
+      if (!f) return;
+      const t = Date.now(), soon = (r: HapRow) => r.when === 'new' || !!r.live || r.at > t - 3 * 3_600_000;
+      const local = f.local.filter(soon), rows = (local.length ? local : f.global.filter(soon)).slice(0, 6);
+      if (!rows.length) return;
+      wh.querySelector('[data-wh-label]')!.textContent = local.length && f.city ? f.city.name : 'Global';
+      wh.querySelector('[data-wh-row]')!.replaceChildren(...rows.map((r) => hapCard(r, t)));
+      wh.querySelector<HTMLElement>('[data-wh-on]')!.hidden = false;
+    });
+  }
+</script>
+
+<style is:global>
+  .wh { display: none; }
+  .is-signed-in .wh { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100svh - var(--hdr-h, 0px) - var(--tabs-h, 0px)); padding: 48px 24px 76px; background: var(--bg); color: var(--text); }
+  /* The hello now lives here, not in the directory panel. */
+  .is-signed-in .wh ~ .world .wp__greet { display: none; }
+  html.wh-on .world__mode, html.wh-on .wx { visibility: hidden; }
+  @media (max-width: 960px) { html.is-signed-in:has([data-wh]) { --pnav-h: 0px; } .is-signed-in .pnav:has(~ .wh) { display: none; } .is-signed-in .wh { min-height: calc(100svh - var(--hdr-h, 56px) - var(--tabs-h, 0px) - env(safe-area-inset-bottom)); } }
+  .wh__in { display: flex; flex-direction: column; align-items: center; width: min(760px, 100%); text-align: center; }
+  .wh__mark { color: var(--text); }
+  .wh__hi { margin: 18px 0 0; font-size: clamp(30px, 4.4vw, 46px); font-weight: 300; letter-spacing: -0.035em; line-height: 1.08; }
+  .wh__go { margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 17px; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--line-strong); }
+  .wh__go:hover { color: var(--text); }
+  .wh__search { display: flex; align-items: center; gap: 12px; width: 100%; height: 60px; margin-top: 28px; padding: 0 20px; border-radius: 18px; background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line), 0 14px 40px -28px var(--shadow-c); transition: box-shadow var(--m-hover) var(--m-ease); }
+  .wh__search:focus-within { box-shadow: inset 0 0 0 1px var(--line-strong), 0 14px 40px -28px var(--shadow-c); }
+  .wh__search svg { flex: none; fill: none; stroke: var(--text-3); stroke-width: 1.7; stroke-linecap: round; }
+  .wh__search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 17px; }
+  .wh__search input::placeholder { color: var(--text-3); }
+  .wh__search input::-webkit-search-cancel-button { display: none; }
+  .wh__on { width: 100%; margin-top: 40px; text-align: left; }
+  .wh__on[hidden] { display: none; }
+  .wh__label { display: flex; justify-content: space-between; margin: 0 2px 10px; font-size: 13.5px; color: var(--text-3); }
+  .wh__label button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-2); cursor: pointer; }
+  .wh__label button:hover { color: var(--text); }
+  .wh__row { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 6px) / 3); gap: 3px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .wh__row::-webkit-scrollbar { display: none; }
+  .wh__row .hapc { scroll-snap-align: start; }
+  .wh__down { position: absolute; left: 50%; bottom: 18px; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
+  .wh__down:hover { background: var(--nav-hover); color: var(--text); }
+  .wh__down svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .wh__go:focus-visible, .wh__down:focus-visible, .wh__label button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  @media (max-width: 720px) {
+    .is-signed-in .wh { padding: 28px 16px 64px; }
+    .wh__search { height: 54px; margin-top: 22px; }
+    .wh__on { margin-top: 28px; }
+    .wh__row { grid-auto-columns: 46%; margin-right: -16px; width: calc(100% + 16px); }
+  }
+</style>
