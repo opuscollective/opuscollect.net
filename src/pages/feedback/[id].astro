@@ -12,25 +12,24 @@ export const prerender = false;
 
 const user = Astro.locals.user;
 const id = Astro.params.id ?? '';
-if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/feedback/' + id));
 const db = Astro.locals.runtime.env.DB;
-const data = (await feedbackReady(db)) ? await getTrack(db, id, user.id).catch(() => null) : null;
+const data = (await feedbackReady(db)) ? await getTrack(db, id, user?.id ?? null).catch(() => null) : null;
 if (!data) return new Response(null, { status: 404 });
 const { track: t, notes } = data;
-const me = await getMyProfile(db, user.id).catch(() => null);
-const can = user.emailVerified && me?.status === 'published';
+const me = user ? await getMyProfile(db, user.id).catch(() => null) : null;
+const can = !!user && user.emailVerified && me?.status === 'published';
 ---
 <BaseLayout title={t.title + ' · Feedback'} description="A track up for feedback on Opus." noindex>
   <section class="app fb">
     <div class="fb__wrap">
-      <p class="fbt__back"><a class="link" href="/feedback">All tracks</a></p>
+      <p class="fbt__back"><a class="link" href="/feedback">Feed</a></p>
       <header class="fbt__head">
         <span class="fb__art fbt__art" style={t.artwork ? 'background-image:url(' + encodeURI(t.artwork) + ')' : undefined} aria-hidden="true">{!t.artwork && t.title.slice(0, 1).toUpperCase()}</span>
         <div class="fbt__meta">
           <h1 class="fbt__title">{t.title}</h1>
           <p class="fbt__by">
             {t.artist && <span>{t.artist}</span>}
-            <span>Posted by {t.by.handle ? <a class="link" href={'/' + t.by.handle}>{t.by.name}</a> : t.by.name}{t.by.verified && <VerifiedBadge />} · {ago(t.at)}</span>
+            <span>Posted by {t.by.handle ? <a class="link" href={'/' + t.by.handle}>{t.by.name}</a> : t.by.name}{t.by.verified && <VerifiedBadge />}{t.by.city && <> · {t.by.city}</>} · {ago(t.at)}</span>
           </p>
           <div class="row fbt__actions">
             <a class="btn-app" href={t.url} target="_blank" rel="noopener noreferrer nofollow">Listen<small>{t.host}</small></a>
@@ -66,7 +65,8 @@ const can = user.emailVerified && me?.status === 'published';
         </form>
       ) : (
         <p class="notice" style="margin-top:24px">
-          {!user.emailVerified ? <><b>Confirm your email to rate and comment.</b> <a class="link" href="/account">Confirm it</a></>
+          {!user ? <><b>Join Opus to rate and comment.</b> <a class="link" href="/sign-up">Join</a> or <a class="link" href={'/sign-in?next=' + encodeURIComponent('/feedback/' + id)}>sign in</a></>
+            : !user.emailVerified ? <><b>Confirm your email to rate and comment.</b> <a class="link" href="/account">Confirm it</a></>
             : <><b>Publish your profile to rate and comment.</b> <a class="link" href="/start">Finish your profile</a></>}
         </p>
       )}

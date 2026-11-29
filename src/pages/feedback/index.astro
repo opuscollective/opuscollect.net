@@ -1,7 +1,9 @@
 ---
 /**
  * Feedback: post a track, members give it a thumbs up or a thumbs down. The Discord's Feedback Wednesdays, open all week.
- * One screen: a link box to post, and the feed with the thumbs right on it. Members only. Every count is a count of rows.
+ * One screen: a link box to post, and the feed with the thumbs right on it. Every count is a count of rows.
+ * The feed is public with two tabs, City and Global (Bogo 2026-11-29); it opens on the viewer's own city. Each post
+ * shows where it was posted from and leads to that member's profile. Posting, thumbs and comments need a member.
  * No second bar under the header here (Bogo 2026-11-28): Feedback is reached from the Network menu, Network and the footer.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
@@ -10,6 +12,9 @@ import { FEEDBACK, ago } from '@/lib/feedback';
 import { POINTS } from '@/lib/progress';
 import { feedbackReady, givenCount, listTracks, type FeedbackTrack } from '@/server/feedback';
 import { getMyProfile } from '@/server/profiles';
+import { homeMetroOf } from '@/server/progress';
+import { PLACES, PLACE_BY_ID } from '@/data/places';
+import { citySlug } from '@/data/cities';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
 export const prerender = false;
@@ -19,33 +24,29 @@ const db = Astro.locals.runtime.env.DB;
 const ready = await feedbackReady(db);
 const me = user ? await getMyProfile(db, user.id).catch(() => null) : null;
 const can = !!user && user.emailVerified && me?.status === 'published';
-const SHOWS = [['all', 'All'], ['open', 'Not rated by you'], ['mine', 'Yours']] as const;
-const show = SHOWS.find(([k]) => k === Astro.url.searchParams.get('show'))?.[0] ?? 'all';
-let all: FeedbackTrack[] = [];
+// City = ?city=<World address> when given, else the member's home city. No city known: Global.
+const home = me ? homeMetroOf(me.placeId) : null;
+const q = (Astro.url.searchParams.get('city') ?? '').toLowerCase();
+const asked = q ? PLACES.find((p) => p.kind === 'metro' && (p.id === q || citySlug(p.name) === q))?.id ?? null : null;
+const cityId = asked ?? home;
+const city = cityId ? PLACE_BY_ID.get(cityId) ?? null : null;
+const tab: 'city' | 'global' = Astro.url.searchParams.get('in') === 'global' || !city ? 'global' : 'city';
+const cityHref = asked && asked !== home ? '/feedback?city=' + citySlug(city!.name) : '/feedback';
+let tracks: FeedbackTrack[] = [];
 let given = 0;
-if (user && ready) {
-  try { [all, given] = await Promise.all([listTracks(db, user.id), givenCount(db, user.id)]); } catch (e) { console.error('feedback', e); }
+if (ready) {
+  try { [tracks, given] = await Promise.all([listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null), user ? givenCount(db, user.id) : 0]); } catch (e) { console.error('feedback', e); }
 }
-const tracks = all.filter((t) => (show === 'open' ? t.vote === 0 && !t.mine : show === 'mine' ? t.mine : true));
 ---
-<BaseLayout title="Feedback" description="Post a track on Opus and get written feedback from other members. Open all week." noindex={!!user}>
+<BaseLayout title="Feedback" description="Post a track on Opus and get written feedback from other members. Open all week." noindex>
   <section class="app fb">
     <div class="fb__wrap">
-      <p class="t-meta app__kicker">Feedback</p>
+      <p class="t-meta app__kicker">Feed{tab === 'city' && city && <> · {city.name}</>}</p>
       <h1 class="fb__title">Get ears on your track.</h1>
       <p class="fb__sub">Post a track. Members give it a thumbs up or a thumbs down. Open all week.</p>
 
-      {!user ? (
-        <>
-          <ol class="fb__how" role="list">
-            <li><b>Post</b><span>Paste a link to your track. Nothing is uploaded.</span></li>
-            <li><b>Rate</b><span>Members listen and tap thumbs up or thumbs down. A comment is optional.</span></li>
-            <li><b>Level up</b><span>Every track you rate counts toward your level.</span></li>
-          </ol>
-          <div class="row" style="margin-top:28px"><a class="btn-app" href="/sign-up">Join Opus</a><a class="btn-app btn-app--ghost" href="/sign-in?next=/feedback">Sign in</a></div>
-        </>
-      ) : !ready ? (
-        <p class="notice" style="margin-top:28px"><b>Feedback opens here soon.</b> It is built and waiting to be switched on.</p>
+      {!ready ? (
+        <p class="notice" style="margin-top:28px"><b>The feed opens here soon.</b> It is built and waiting to be switched on.</p>
       ) : (
         <>
           {can ? (
@@ -62,8 +63,10 @@ const tracks = all.filter((t) => (show === 'open' ? t.vote === 0 && !t.mine : sh
                 <input type="hidden" name="artist" /><input type="hidden" name="artwork" />
               </div>
               <p class="fb__err" data-err role="alert"></p>
-              <p class="fb__fine">SoundCloud, Spotify, YouTube, a private link: anything that plays. It also shows in the Feed on your profile. Up to {FEEDBACK.tracksPerWeek} tracks a week.</p>
+              <p class="fb__fine">SoundCloud, Spotify, YouTube, a private link: anything that plays. Everyone can see it here and on your profile. Up to {FEEDBACK.tracksPerWeek} tracks a week.</p>
             </form>
+          ) : !user ? (
+            <div class="row" style="margin-top:28px"><a class="btn-app" href="/sign-up">Join Opus to post and rate</a><a class="btn-app btn-app--ghost" href="/sign-in?next=/feedback">Sign in</a></div>
           ) : (
             <p class="notice" style="margin-top:28px">
               {!user.emailVerified ? <><b>Confirm your email to take part.</b> Then you can post tracks and rate them. <a class="link" href="/account">Confirm it</a></>
@@ -71,22 +74,24 @@ const tracks = all.filter((t) => (show === 'open' ? t.vote === 0 && !t.mine : sh
             </p>
           )}
 
-          <p class="fb__level">
+          {user && <p class="fb__level">
             <span><b data-given>{given}</b> {given === 1 ? 'track' : 'tracks'} you’ve rated</span>
             <span>Each one adds {POINTS.feedback.each} points to <a class="link" href="/me">your level</a>.</span>
-          </p>
+          </p>}
 
-          <nav class="fb__tabs" aria-label="Show">
-            {SHOWS.map(([k, l]) => <a href={k === 'all' ? '/feedback' : '/feedback?show=' + k} aria-current={show === k ? 'page' : undefined}>{l}</a>)}
+          <nav class="fb__tabs" aria-label="Feed">
+            {city ? <a href={cityHref} aria-current={tab === 'city' ? 'page' : undefined}>{city.name}</a>
+              : <a href={user ? '/account/profile' : '/sign-up'} title="Add your city to see what’s posted near you">Your city</a>}
+            <a href={'/feedback?in=global' + (asked && asked !== home ? '&city=' + citySlug(city!.name) : '')} aria-current={tab === 'global' ? 'page' : undefined}>Global</a>
           </nav>
 
           {tracks.length > 0 ? (
             <ul class="fb__rows" role="list">{tracks.map((t) => (
               <li>
-                <a class="fb__art" href={'/feedback/' + t.id} style={t.artwork ? 'background-image:url(' + encodeURI(t.artwork) + ')' : undefined} tabindex="-1" aria-hidden="true">{!t.artwork && t.title.slice(0, 1).toUpperCase()}</a>
+                <a class="fb__art" href={t.by.handle ? '/' + t.by.handle : '/feedback/' + t.id} style={t.artwork ? 'background-image:url(' + encodeURI(t.artwork) + ')' : undefined} tabindex="-1" aria-hidden="true">{!t.artwork && t.title.slice(0, 1).toUpperCase()}</a>
                 <span class="fb__t">
-                  <a href={'/feedback/' + t.id}><b>{t.title}</b></a>
-                  <small>{t.mine ? 'You' : t.by.name} · {ago(t.at)}</small>
+                  <a href={t.by.handle ? '/' + t.by.handle : '/feedback/' + t.id}><b>{t.title}</b></a>
+                  <small>{t.mine ? 'You' : t.by.name}{t.by.city && <> · <span class="fb__from">{t.by.city}</span></>} · {ago(t.at)}</small>
                   {t.ask && <em>“{t.ask}”</em>}
                 </span>
                 <span class="fb__acts">
@@ -100,8 +105,8 @@ const tracks = all.filter((t) => (show === 'open' ? t.vote === 0 && !t.mine : sh
             ))}</ul>
           ) : (
             <div class="fb__quiet">
-              <b>{show === 'mine' ? 'You haven’t posted a track yet.' : show === 'open' ? 'You’ve rated everything.' : 'No tracks yet.'}</b>
-              <p>{show === 'mine' ? 'Paste a link above and it shows up here.' : show === 'open' ? 'New tracks show up here as members post them.' : 'Be the first: paste a link above.'}</p>
+              <b>{tab === 'city' ? 'Nothing posted from ' + city!.name + ' yet.' : 'No songs yet.'}</b>
+              <p>{tab === 'city' ? <>Be the first from your city, or see what the rest of the world is posting. <a class="link" href="/feedback?in=global">Global</a></> : can ? 'Be the first: paste a link above.' : 'Songs show up here as members post them.'}</p>
             </div>
           )}
         </>

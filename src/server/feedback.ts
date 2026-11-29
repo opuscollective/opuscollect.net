@@ -2,10 +2,12 @@
  * Feedback (the Discord's Feedback Wednesdays, inside Opus, open all week).
  * A member posts a track as a link; other members give it a thumbs up or a thumbs down in one tap, and can add a
  * comment if they want (Bogo 2026-11-28: it has to be that easy or it won't be used). Nothing is hosted.
- * Every number shown is a count of real taps. Members only, like the Discord it comes from.
+ * Every number shown is a count of real taps. The feed is public, with City and Global tabs (Bogo 2026-11-29:
+ * everybody can see it, each post shows where it was posted from); posting, thumbs and comments need a member.
  * A thumb on someone else's track counts toward the giver's level (once per track, see src/server/progress.ts).
  */
 import { FEEDBACK } from '@/lib/feedback';
+import { PLACE_BY_ID } from '@/data/places';
 import { mediaUrl } from './profiles';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
@@ -19,18 +21,25 @@ export function feedbackReady(db: D1Database): Promise<boolean> {
   return ready.then((ok) => { if (!ok) ready = null; return ok; });
 }
 
-export interface FeedbackMember { handle: string; name: string; photo: string | null; verified: boolean }
+export interface FeedbackMember { handle: string; name: string; photo: string | null; verified: boolean; /** "Tokyo, Japan" or "Birmingham, AL": the member's metro, only when their profile shows their city. */ city: string }
 export interface FeedbackTrack {
   id: string; url: string; host: string; title: string; artist: string; artwork: string; ask: string; at: number;
   by: FeedbackMember; notes: number; mine: boolean; ups: number; downs: number; /** The viewer's own thumb: 1, -1 or 0. */ vote: number;
 }
 export interface FeedbackNote { id: string; body: string; at: number; by: FeedbackMember; mine: boolean }
 
-interface MemberRow { handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null }
-const MEMBER_COLS = 'p.handle, p.display_name, p.photo_key, p.verification';
+interface MemberRow { handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; place_id: string | null; location_visibility: string | null }
+const MEMBER_COLS = 'p.handle, p.display_name, p.photo_key, p.verification, p.place_id, p.location_visibility';
+// Shown at metro level only, and only for members whose profile shows their city or metro.
+const SHOWS_CITY = "coalesce(p.location_visibility, 'city') IN ('city', 'metro')";
+const cityOf = (r: MemberRow): string => {
+  if (!r.handle || !r.place_id || !['city', 'metro'].includes(r.location_visibility ?? 'city')) return '';
+  const pl = PLACE_BY_ID.get(r.place_id); const m = pl ? PLACE_BY_ID.get(pl.metroId) ?? pl : null;
+  return m ? `${m.name}, ${m.country === 'US' && m.region ? m.region : m.countryName}` : '';
+};
 const MEMBER_JOIN = (uid: string) => `LEFT JOIN profiles p ON p.owner_user_id = ${uid} AND p.kind = 'musician' AND p.status = 'published'`;
 // A member who unpublished keeps their words, without a link.
-const member = (r: MemberRow): FeedbackMember => ({ handle: r.handle ?? '', name: r.handle ? r.display_name ?? 'Opus member' : 'Opus member', photo: r.handle ? mediaUrl(r.photo_key) : null, verified: r.verification === 'verified' });
+const member = (r: MemberRow): FeedbackMember => ({ handle: r.handle ?? '', name: r.handle ? r.display_name ?? 'Opus member' : 'Opus member', photo: r.handle ? mediaUrl(r.photo_key) : null, verified: r.verification === 'verified', city: cityOf(r) });
 const NOT_BLOCKED = (uid: string) => `NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = ${uid}) OR (k.blocker_id = ${uid} AND k.blocked_id = ?1))`;
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const httpsUrl = (v: unknown) => { try { const u = new URL(String(v).trim()); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href.slice(0, 500) : ''; } catch { return ''; } };
@@ -48,11 +57,12 @@ const TRACK_SELECT = `SELECT t.id, t.user_id, t.url, t.title, t.artist, t.artwor
     (SELECT v.vote FROM feedback_votes v WHERE v.track_id = t.id AND v.user_id = ?1) AS vote
   FROM feedback_tracks t ${MEMBER_JOIN('t.user_id')}`;
 
-/** The feed, newest first. */
-export async function listTracks(db: D1Database, viewer: string, max = 60): Promise<FeedbackTrack[]> {
-  const { results } = await db.prepare(`${TRACK_SELECT} WHERE t.status = 'open' AND ${NOT_BLOCKED('t.user_id')} ORDER BY t.created_at DESC LIMIT ${Math.min(100, Math.max(1, max | 0))}`)
-    .bind(viewer).all<TrackRow>();
-  return results.map((r) => track(r, viewer));
+/** The feed, newest first. Global by default; with a metro id, only posts from members whose profile shows that city. */
+export async function listTracks(db: D1Database, viewer: string | null, metro: string | null = null, max = 60): Promise<FeedbackTrack[]> {
+  const where = metro ? `AND ${SHOWS_CITY} AND EXISTS (SELECT 1 FROM places pl WHERE pl.id = p.place_id AND coalesce(pl.metro_id, pl.id) = ?2)` : '';
+  const { results } = await db.prepare(`${TRACK_SELECT} WHERE t.status = 'open' AND ${NOT_BLOCKED('t.user_id')} ${where} ORDER BY t.created_at DESC LIMIT ${Math.min(100, Math.max(1, max | 0))}`)
+    .bind(...(metro ? [viewer ?? '', metro] : [viewer ?? ''])).all<TrackRow>();
+  return results.map((r) => track(r, viewer ?? ''));
 }
 
 /** One member's songs, newest first, for the Feed on their profile. Empty before migration 0018 reaches the database. */
@@ -65,7 +75,8 @@ export async function tracksBy(db: D1Database, ownerId: string, viewer: string |
   } catch { return []; }
 }
 
-export async function getTrack(db: D1Database, id: string, viewer: string): Promise<{ track: FeedbackTrack; notes: FeedbackNote[] } | null> {
+export async function getTrack(db: D1Database, id: string, viewerId: string | null): Promise<{ track: FeedbackTrack; notes: FeedbackNote[] } | null> {
+  const viewer = viewerId ?? '';
   const r = await db.prepare(`${TRACK_SELECT} WHERE t.id = ?2 AND t.status = 'open' AND ${NOT_BLOCKED('t.user_id')}`).bind(viewer, id).first<TrackRow>();
   if (!r) return null;
   const { results } = await db.prepare(`SELECT n.id, n.user_id, n.body, n.created_at, ${MEMBER_COLS} FROM feedback_notes n ${MEMBER_JOIN('n.user_id')}
