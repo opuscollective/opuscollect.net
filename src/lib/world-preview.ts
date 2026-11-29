@@ -14,6 +14,7 @@ import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 const section = (title: string, body: string) => (body ? `<section class="pv__sec"><h3>${esc(title)}</h3>${body}</section>` : '');
 const chips = (xs: string[]) => (xs.length ? `<ul class="pv__chips">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 const EXT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+const UP = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Thumbs up"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.300l-1.200 6a2 2 0 0 1-2 1.700H7"/></svg>';
 const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>';
 
 /** A button only looks live when it does something. Otherwise it is disabled and says why. */
@@ -40,10 +41,13 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
   let roles = '';
   let status = '';
   let conns = '';
+  let tags = '';
+  let glance = '';
   if (l.kind === 'musician') {
-    // The card names the Primary Specialty only; the rest live in About on the profile.
-    const sp = allSpecialties(l.primarySpecialty, l.specialties).slice(0, 1).map((s) => SPECIALTIES[s]?.label ?? s);
-    roles = `<p class="pv__roles">${sp.map((s, i) => `<span${i === 0 ? ' class="is-primary"' : ''}>${esc(s)}</span>`).join('')}</p>${l.genres.length ? `<p class="pv__genres">${esc(l.genres.join(' · '))}</p>` : ''}`;
+    // The header names the Primary Specialty; everything else they do, and their genres, follow as chips.
+    const all = allSpecialties(l.primarySpecialty, l.specialties).map((s) => SPECIALTIES[s]?.label ?? s);
+    roles = `<p class="pv__roles"><span class="is-primary">${esc(all[0] ?? '')}</span></p>`;
+    tags = chips([...all.slice(1), ...l.genres].slice(0, 8));
     status = HIRE_ENABLED && l.forHire ? '<p class="wc__status is-live">For hire</p>' : '';
     // One quiet line with the city: "Birmingham, AL · 12 connections".
     if (typeof d.connections === 'number' && d.connections > 0 && !l.isSample) conns = `<span class="pv__cn">${d.connections.toLocaleString('en-US')} ${d.connections === 1 ? 'connection' : 'connections'}</span>`;
@@ -69,10 +73,18 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
     // Releases as covers, with the title and year on the artwork. No artwork: a quiet tinted tile carries the same words.
     const rel = (d.releases ?? []).map((r, i) => `<li><a href="${esc(r.url)}" title="${esc(r.meta)}"${r.cover ? '' : ` class="is-blank" style="--h:${(i * 47 + 210) % 360}"`}>${r.cover ? `<img src="${esc(r.cover)}" alt="" loading="lazy" decoding="async">` : ''}<span class="pv__cv"><b>${esc(r.title)}</b>${r.year ? `<small>${esc(r.year)}</small>` : ''}</span></a></li>`).join('');
     const links = d.links.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.label)}${EXT}</a></li>`).join('');
-    body = section('About', bio)
+    // At a glance, above the buttons: their own line, then what they do. Below: something to hear, then who they've made work with.
+    glance = (d.tagline ? `<p class="pv__tag">${esc(d.tagline)}</p>` : '') + tags;
+    const song = d.song ? `<li><a href="${esc(d.song.url)}" target="_blank" rel="noopener noreferrer nofollow"><span class="pv__play"${d.song.artwork ? ` style="background-image:url('${esc(encodeURI(d.song.artwork))}')"` : ''}>${PLAY}</span><span><b>${esc(d.song.title)}</b><small>${d.song.ups > 0 ? `${UP} ${d.song.ups}` : 'Latest post'}</small></span>${EXT}</a></li>` : '';
+    const ww = d.workedWith;
+    const faces = ww ? `<span class="pv__ovf">${ww.people.map((x) => `<span title="${esc(x.name)}"${x.photo ? ` style="background-image:url('${esc(x.photo)}')"` : ''}>${x.photo ? '' : esc(x.name.slice(0, 1))}</span>`).join('')}</span><p class="pv__ov">${ww.people.slice(0, 2).map((x) => `<b>${esc(x.name)}</b>`).join(', ')}${ww.n > 2 ? ` and ${ww.n - 2} more` : ''}</p>` : '';
+    const groups = (d.groups ?? []).map((g) => `<li><a href="${esc(g.href)}">${esc(g.name)}</a></li>`).join('');
+    body = section('Listen', song || featured ? `<ul class="pv__list pv__list--media">${song}${featured}</ul>` : '')
       + section('Releases', rel ? `<ul class="pv__covers" role="list">${rel}</ul>` : '')
-      + section('Featured music', featured ? `<ul class="pv__list pv__list--media">${featured}</ul>` : '')
-      + section('Selected credits', credits ? `<ul class="pv__list">${credits}</ul>` : '')
+      + section('Worked with', faces ? `<div class="pv__with">${faces}</div>` : '')
+      + section('Groups', groups ? `<ul class="pv__links">${groups}</ul>` : '')
+      + section('About', bio)
+      + section('Credits', credits ? `<ul class="pv__list">${credits}</ul>` : '')
       + section('Highlights', d.achievements.length ? `<ul class="pv__bullets">${d.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '')
       + section('Elsewhere', links ? `<ul class="pv__links">${links}</ul>` : '');
   } else if (l.kind === 'studio') {
@@ -101,6 +113,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
       ${roles}
       <p class="wc__where">${PIN}<span>${esc(placeText(l))}</span>${conns}</p>
       ${status}
+      ${glance}
     </header>
     ${l.kind === 'musician' && !d.isSample ? '<div class="pv__overlap" data-pv-overlap hidden></div>' : ''}
     ${actions}

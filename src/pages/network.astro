@@ -9,7 +9,12 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import { listConnections, type ConnItem } from '@/server/connections';
-import { mediaUrl } from '@/server/profiles';
+import { getMyProfile, mediaUrl } from '@/server/profiles';
+import { directory } from '@/server/directory';
+import { homeMetroOf } from '@/server/progress';
+import { PLACE_BY_ID } from '@/data/places';
+import { SPECIALTIES } from '@/data/specialties';
+import type { MusicianListing } from '@/types/directory';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -40,9 +45,25 @@ const workWaiting = HIRE_ENABLED && user ? (await Astro.locals.runtime.env.DB.pr
 const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
 const COUNT = { connections: connected.length, received: incoming.length, sent: outgoing.length };
 const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' };
+// Nobody connected yet: the page shows people to connect with instead of an empty state. Listings come from World's
+// own directory (published members; sample listings only where the preview shows them, each labeled). Home city first.
+let near: MusicianListing[] = [];
+let nearCity = '';
+if (user && data && connected.length === 0) {
+  try {
+    const me = await getMyProfile(Astro.locals.runtime.env.DB, user.id);
+    const home = me ? PLACE_BY_ID.get(homeMetroOf(me.placeId) ?? '')?.name ?? '' : '';
+    const known = new Set([...incoming, ...outgoing].map((c) => c.other.handle).filter(Boolean).map((h) => '/' + h));
+    const all = (await directory(Astro.locals.runtime.env)).listings.filter((l): l is MusicianListing => l.kind === 'musician' && l.href !== '/' + (me?.handle ?? '') && !known.has(l.href ?? ''));
+    const rank = (l: MusicianListing) => (l.isSample ? 2 : 0) + (l.photo ? 0 : 1);
+    const here = home ? all.filter((l) => (l.metro?.name ?? l.location.city) === home).sort((a, b) => rank(a) - rank(b)) : [];
+    nearCity = here.length ? home : '';
+    near = (here.length ? here : all.sort((a, b) => rank(a) - rank(b))).slice(0, 8);
+  } catch (e) { console.error('network near', e); }
+}
 ---
 <BaseLayout title={user ? 'My Network' : 'Network'} description="Network on Opus: turn discovery into working relationships. Connect with an introduction, then message your connections." noindex={!!user}>
-  <ProductNav product="network" current="connections" />
+  {!user && <ProductNav product="network" current="connections" />}
   <section class="app">
     <div class="app__wrap app__wrap--wide nw" style="margin-inline:auto">
       <p class="t-meta app__kicker">Network</p>
@@ -66,6 +87,7 @@ const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' }
             </div>
             <div class="nw__quick">
               <a class="btn-app btn-app--ghost" href="/musicians">Discover people</a>
+              <a class="btn-app btn-app--ghost" href="/feedback">Feed</a>
               <button class="btn-app" type="button" data-open-messages="private">Messages</button>
             </div>
           </div>
@@ -83,10 +105,21 @@ const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' }
           <!-- Connections -->
           <section class="nw__pane" data-pane="connections" hidden={tab !== 'connections'} aria-label="Connections">
             {connected.length === 0 ? (
-              <div class="nw__empty">
-                <h2>No connections yet</h2>
-                <p class="dim">Find people in <a class="link" href="/musicians">World</a> and send a request from their profile.</p>
-              </div>
+              near.length > 0 ? (
+                <>
+                  <h2 class="nw__h">{nearCity ? 'In ' + nearCity : 'On Opus'}</h2>
+                  <ul class="nw__near" role="list">{near.map((l) => (
+                    <li><a href={l.isSample || !l.href ? '/musicians?p=' + l.id : l.href + '?connect=1'}>
+                      <span class="nw__ph" style={l.photo ? `background-image:url(${l.photo})` : ''} aria-hidden="true">{!l.photo && l.name.slice(0, 1)}</span>
+                      <b>{l.name}{l.verification === 'verified' && <VerifiedBadge size={14} />}</b>
+                      <small>{SPECIALTIES[l.primarySpecialty]?.label}{l.isSample && <span class="nw__sample">Sample</span>}</small>
+                      {!l.isSample && l.href && <span class="nw__go">Connect</span>}
+                    </a></li>
+                  ))}</ul>
+                </>
+              ) : (
+                <div class="nw__empty"><h2>No connections yet</h2><a class="btn-app" href="/musicians">Discover people</a></div>
+              )
             ) : (
               <>
                 <div class="nw__tools">
@@ -302,6 +335,16 @@ const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' }
   .nw__row--req { grid-template-columns: minmax(0, 1fr) auto; }
   .nw__row--req .nw__acts { grid-column: 1 / -1; padding-left: 62px; }
   .nw__intro { grid-column: 1 / -1; margin: 0; padding: 12px 14px; margin-left: 62px; border-radius: 12px; background: var(--surface-sunken); font-size: 15px; line-height: 1.55; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+  .nw__h { margin: 28px 0 12px; font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .nw__near { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .nw__near a { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: inherit; text-decoration: none; }
+  .nw__ph { display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 7px; border-radius: 14px; background: var(--surface-sunken) center 28% / cover no-repeat; color: var(--text-3); font-size: 34px; font-weight: 300; transition: transform var(--m-fast, 160ms) ease; }
+  .nw__near a:hover .nw__ph { transform: scale(0.985); }
+  .nw__near b { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nw__near small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-3); }
+  .nw__sample { padding: 0 6px; border: 1px dashed var(--line-strong); border-radius: 5px; font-size: 11px; }
+  .nw__go { margin-top: 6px; align-self: flex-start; padding: 5px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 500; }
+  @media (max-width: 720px) { .nw__near { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .nw__empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 56px 16px; }
   .nw__empty::before { content: ''; width: 72px; height: 72px; margin-bottom: 16px; border-radius: 50%; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--accent, #a9c7ec) 55%, transparent), transparent 70%), var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line-faint); }
   .nw__empty h2 { margin: 0 0 6px; font-size: 20px; }

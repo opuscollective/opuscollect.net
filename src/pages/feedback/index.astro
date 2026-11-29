@@ -1,0 +1,153 @@
+---
+/**
+ * Feedback: post a track, members give it a thumbs up or a thumbs down. The Discord's Feedback Wednesdays, open all week.
+ * One screen: a link box to post, and the feed with the thumbs right on it. Every count is a count of rows.
+ * The feed is public with two tabs, City and Global (Bogo 2026-11-29); it opens on the viewer's own city. Each post
+ * shows where it was posted from and leads to that member's profile. Posting, thumbs and comments need a member.
+ * No second bar under the header here (Bogo 2026-11-28): Feedback is reached from the Network menu, Network and the footer.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Thumbs from '@/components/feedback/Thumbs.astro';
+import { FEEDBACK, ago } from '@/lib/feedback';
+import { feedbackReady, listTracks, type FeedbackTrack } from '@/server/feedback';
+import { getMyProfile } from '@/server/profiles';
+import { homeMetroOf } from '@/server/progress';
+import { PLACES, PLACE_BY_ID } from '@/data/places';
+import { citySlug } from '@/data/cities';
+import '@/styles/app.css';
+import '@/styles/feedback.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const db = Astro.locals.runtime.env.DB;
+const ready = await feedbackReady(db);
+const me = user ? await getMyProfile(db, user.id).catch(() => null) : null;
+const can = !!user && user.emailVerified && me?.status === 'published';
+// City = ?city=<World address> when given, else the member's home city. No city known: Global.
+const home = me ? homeMetroOf(me.placeId) : null;
+const q = (Astro.url.searchParams.get('city') ?? '').toLowerCase();
+const asked = q ? PLACES.find((p) => p.kind === 'metro' && (p.id === q || citySlug(p.name) === q))?.id ?? null : null;
+const cityId = asked ?? home;
+const city = cityId ? PLACE_BY_ID.get(cityId) ?? null : null;
+const tab: 'city' | 'global' = Astro.url.searchParams.get('in') === 'global' || !city ? 'global' : 'city';
+const cityHref = asked && asked !== home ? '/feedback?city=' + citySlug(city!.name) : '/feedback';
+let tracks: FeedbackTrack[] = [];
+let fellBack = false;
+if (ready) {
+  try {
+    tracks = await listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null);
+    // A quiet city is never a blank page: the Global songs follow under their own label.
+    if (tab === 'city' && tracks.length === 0) { tracks = await listTracks(db, user?.id ?? null, null); fellBack = tracks.length > 0; }
+  } catch (e) { console.error('feedback', e); }
+}
+---
+<BaseLayout title="Feed" description="Songs posted by people on Opus, in your city and around the world." noindex>
+  <section class="app fb">
+    <div class="fb__wrap">
+      <div class="fb__top">
+        <h1 class="app__title">Feed</h1>
+        {ready && <nav class="fb__tabs" aria-label="Feed">
+          {city ? <a href={cityHref} aria-current={tab === 'city' ? 'page' : undefined}>{city.name}</a>
+            : <a href={user ? '/account/profile' : '/sign-up'}>Your city</a>}
+          <a href={'/feedback?in=global' + (asked && asked !== home ? '&city=' + citySlug(city!.name) : '')} aria-current={tab === 'global' ? 'page' : undefined}>Global</a>
+        </nav>}
+      </div>
+
+      {!ready ? (
+        <p class="notice" style="margin-top:20px">Opening soon.</p>
+      ) : (
+        <>
+          {can ? (
+            <form class="fb__post" data-post novalidate>
+              <label class="fb__link">
+                <span class="sr-only">Link to your song</span>
+                <input class="input" name="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a song link" required />
+                <button class="btn-app" type="submit">Post</button>
+              </label>
+              <div class="fb__more" data-more hidden>
+                <div class="fb__found" data-found hidden><span class="fb__art" data-art aria-hidden="true"></span><span data-found-text></span></div>
+                <input class="input" name="title" maxlength={FEEDBACK.titleMax} autocomplete="off" placeholder="Title" aria-label="Title" required />
+                <input class="input" name="ask" maxlength={FEEDBACK.askMax} autocomplete="off" placeholder="Caption (optional)" aria-label="Caption, optional" />
+                <input type="hidden" name="artist" /><input type="hidden" name="artwork" />
+              </div>
+              <p class="fb__err" data-err role="alert"></p>
+            </form>
+          ) : !user ? (
+            <div class="row fb__join"><a class="btn-app" href="/sign-up">Join to post</a><a class="btn-app btn-app--ghost" href="/sign-in?next=/feedback">Sign in</a></div>
+          ) : (
+            <p class="notice" style="margin-top:20px">
+              {!user.emailVerified ? <a class="link" href="/account">Confirm your email to post</a> : <a class="link" href="/start">Finish your profile to post</a>}
+            </p>
+          )}
+
+          {fellBack && <h2 class="fb__sub">Global</h2>}
+          {tracks.length > 0 ? (
+            <ul class="fb__rows" role="list">{tracks.map((t) => (
+              <li>
+                <a class="fb__art" href={t.by.handle ? '/' + t.by.handle : '/feedback/' + t.id} style={t.artwork ? 'background-image:url(' + encodeURI(t.artwork) + ')' : undefined} tabindex="-1" aria-hidden="true">{!t.artwork && t.title.slice(0, 1).toUpperCase()}</a>
+                <span class="fb__t">
+                  <a href={t.by.handle ? '/' + t.by.handle : '/feedback/' + t.id}><b>{t.title}</b></a>
+                  <small>{t.mine ? 'You' : t.by.name}{t.by.city && <> · <span class="fb__from">{t.by.city}</span></>} · {ago(t.at)}</small>
+                  {t.ask && <em>“{t.ask}”</em>}
+                </span>
+                <span class="fb__acts">
+                  <a class="fb__listen" href={t.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={'Listen to ' + t.title}><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.500z" /></svg></a>
+                  <Thumbs id={t.id} ups={t.ups} downs={t.downs} vote={t.vote} mine={t.mine} can={can} />
+                  <a class="fb__cm" href={'/feedback/' + t.id + '#comments'} aria-label={t.notes + (t.notes === 1 ? ' comment' : ' comments')}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z" /></svg>{t.notes}
+                  </a>
+                </span>
+              </li>
+            ))}</ul>
+          ) : (
+            <p class="fb__none">No songs yet.</p>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import '@/scripts/feedback-vote.ts';
+  // Post a track: paste a link, Opus fills in what it can find, the member confirms the title and posts.
+  const form = document.querySelector<HTMLFormElement>('[data-post]');
+  if (form) {
+    const f = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    const more = form.querySelector<HTMLElement>('[data-more]')!, found = form.querySelector<HTMLElement>('[data-found]')!;
+    const err = form.querySelector<HTMLElement>('[data-err]')!, btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    let looked = '';
+    const isLink = (v: string) => /^https:\/\/[^\s.]+\.[^\s]+$/i.test(v.trim());
+    const lookup = async () => {
+      const url = f('url').value.trim();
+      if (!isLink(url) || url === looked) return;
+      looked = url; more.hidden = false; err.textContent = '';
+      try {
+        const r = await fetch('/api/works/link?url=' + encodeURIComponent(url));
+        const w = r.ok ? ((await r.json()) as { result: { title: string; artist: string; artwork: string } | null }).result : null;
+        if (!w || f('url').value.trim() !== url) return;
+        if (!f('title').value) f('title').value = w.title;
+        f('artist').value = w.artist; f('artwork').value = w.artwork;
+        found.hidden = false;
+        found.querySelector<HTMLElement>('[data-found-text]')!.textContent = [w.title, w.artist].filter(Boolean).join(' · ');
+        const art = found.querySelector<HTMLElement>('[data-art]')!;
+        if (w.artwork) art.style.backgroundImage = `url("${encodeURI(w.artwork)}")`;
+      } catch { /* the member types the title */ }
+    };
+    f('url').addEventListener('input', () => { found.hidden = true; f('artist').value = ''; f('artwork').value = ''; if (isLink(f('url').value)) void lookup(); });
+    f('url').addEventListener('change', () => void lookup());
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.textContent = '';
+      if (!isLink(f('url').value)) { err.textContent = 'That doesn’t look like a link.'; f('url').focus(); return; }
+      if (more.hidden || !f('title').value.trim()) { more.hidden = false; void lookup(); f('title').focus(); if (!f('title').value.trim()) return; }
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: f('url').value, title: f('title').value, ask: f('ask').value, artist: f('artist').value, artwork: f('artwork').value }) });
+        const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
+        if (!r.ok || !d.id) throw new Error(d.error || 'Couldn’t post that. Please try again.');
+        location.href = '/feedback/' + d.id;
+      } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
+    });
+  }
+</script>

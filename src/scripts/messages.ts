@@ -624,7 +624,12 @@ function init() {
       }
     } else {
       const st = el('div', 'om__state');
-      st.append(el('strong', '', 'No conversations yet.'), document.createTextNode('Connect with people from Global Chat or World, then message them here.'), el('br'), newBtn);
+      // Never a dead end: the room everyone is in, and the place to find people.
+      const row = el('span', 'om__state-acts');
+      const g = el('button', 'om__go', 'Global chat'); g.type = 'button'; g.addEventListener('click', () => showTab('global', { focus: true }));
+      const w = el('a', 'om__go om__go--quiet', 'Find people') as HTMLAnchorElement; w.href = '/musicians';
+      newBtn.className = 'om__go om__go--quiet'; row.append(g, w, newBtn);
+      st.append(el('strong', '', 'No messages yet'), row);
       cf.append(st);
     }
     p.convos.replaceChildren(cf);
