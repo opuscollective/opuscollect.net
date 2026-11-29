@@ -17,7 +17,7 @@ const ctaHref = cta ? (!user && cta.signedOut ? cta.signedOut : cta.href) : '';
 const ctaAttrs = cta?.action && user ? { [cta.action[0]]: cta.action[1] } : {};
 const listId = `pnav-${p.key}`;
 ---
-<nav class:list={['pnav', items.length < 2 && 'pnav--single']} aria-label={`${p.name} sections`} data-pnav>
+<nav class:list={['pnav', items.length < 2 && 'pnav--single']} data-product={p.key} aria-label={`${p.name} sections`} data-pnav>
   <div class="pnav__in">
     <a class="pnav__name" href={p.href}>{p.name}{p.soon && <span class="pnav__soon">Coming soon</span>}</a>
     {items.length > 1 && (

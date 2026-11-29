@@ -1,5 +1,8 @@
 @import './tokens.css';
 @import './system.css';
+/* The wordmark's face (Bogo 2026-11-29): Space Grotesk, OFL, self-hosted (public/fonts). Used only for "OPUS COLLECTIVE". */
+@font-face { font-family: 'Space Grotesk'; font-weight: 500; font-style: normal; font-display: swap; src: url('/fonts/space-grotesk-500.woff2') format('woff2'); }
+.wordmark { font-family: 'Space Grotesk', var(--font-sans); font-weight: 500; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
 /* The hidden attribute always wins over component display rules. */
 [hidden] { display: none !important; }
 
