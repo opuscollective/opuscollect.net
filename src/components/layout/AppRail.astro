@@ -1,0 +1,166 @@
+---
+/**
+ * The member's navigation (Bogo 2026-11-29): one slim rail of icons on the left that shows its labels
+ * beside them on wide screens (icons alone on narrower ones; it never slides over the page, Bogo found that messy), in place of the top bar, the floating Messages and Ask Opus chips and the profile's side bar.
+ * Phones: the same destinations as a tab bar along the bottom.
+ * There is no Home item: for a member, home is World (`/` sends them there), and the name at the top goes there too.
+ * Signed-out visitors never see it (the marketing header stays); it shows on `html.is-signed-in`.
+ * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
+ */
+import OpusMark from '../ui/OpusMark.astro';
+import ThemeSwitch from '../ui/ThemeSwitch.astro';
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
+const at = {
+  world: under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
+  feed: under('/feedback'),
+};
+const cur = (on: boolean) => (on ? 'page' : undefined);
+---
+<nav class="rail" aria-label="Opus" data-rail>
+  <a class="rail__i rail__brand rail__desk" href="/" aria-label="Opus Collective home">
+    <span class="rail__ic"><OpusMark size={26} /></span>
+    <span class="rail__l rail__word wordmark">Opus Collective</span>
+  </a>
+
+  <a title="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
+    <span class="rail__l">World</span>
+  </a>
+  <a title="Search" class="rail__i rail__desk" href="/world?focus=search" data-rail-search>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.300-4.300"/></svg></span>
+    <span class="rail__l">Search</span>
+  </a>
+  <a title="Feed" class="rail__i" href="/feedback" aria-current={cur(at.feed)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
+    <span class="rail__l">Feed</span>
+  </a>
+  <a title="Messages" class="rail__i" href="/network?messages=1" data-open-messages="private">
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
+    <span class="rail__l">Messages</span>
+  </a>
+  <a title="You" class="rail__i" href="/me">
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.800"/><path d="M4.500 20.500c.900-3.900 3.800-6 7.500-6s6.600 2.100 7.500 6"/></svg></span>
+    <span class="rail__l">You</span>
+  </a>
+
+  <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
+    <span class="rail__l">More</span>
+  </button>
+</nav>
+
+<div class="railm" id="rail-menu" data-rail-menu hidden>
+  <ul role="list">
+    <li><a href="/network">Connections<b class="railm__n" data-hdr-req hidden></b></a></li>
+    <li hidden><a href="/world/happening" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
+    <li><a href="/account/world">My World</a></li>
+    <li><a href="/world/cities">My Cities</a></li>
+    <li><a href="/business">List your studio</a></li>
+    <li><a href="/account">Settings</a></li>
+    <li><button type="button" data-rail-ask>Ask Opus</button></li>
+  </ul>
+  <div class="railm__theme"><ThemeSwitch variant="segmented" /></div>
+  <button type="button" class="railm__out" data-logout>Sign out</button>
+</div>
+
+<script>
+  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const more = document.querySelector<HTMLButtonElement>('[data-rail-more]');
+  const menu = document.querySelector<HTMLElement>('[data-rail-menu]');
+  if (rail && more && menu) {
+    const set = (on: boolean) => { menu.hidden = !on; more.setAttribute('aria-expanded', String(on)); rail.classList.toggle('is-menu', on); };
+    more.addEventListener('click', (e) => { e.stopPropagation(); set(menu.hidden); });
+    document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) set(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { set(false); more.focus(); } });
+    // Ask Opus lives here now; the floating chip is gone for members.
+    const ask = menu.querySelector<HTMLButtonElement>('[data-rail-ask]')!;
+    const guide = document.querySelector<HTMLButtonElement>('[data-oa-launch]');
+    if (!guide) ask.closest('li')!.hidden = true;
+    ask.addEventListener('click', () => { set(false); guide?.click(); });
+    // Search: World's own search box. Already in World, it just takes the cursor.
+    rail.querySelector('[data-rail-search]')?.addEventListener('click', (e) => {
+      const q = document.querySelector<HTMLInputElement>('[data-world] [data-q], .world [data-q]');
+      if (!q || !q.offsetParent) return;
+      e.preventDefault(); q.focus();
+    });
+  }
+</script>
+
+<style is:global>
+  :root { --rail-w: 0px; --tabs-h: 0px; }
+  .rail, .railm { display: none; }
+  /* Members: the floating chips are gone; Messages and Ask Opus are in the rail. */
+  .is-signed-in .om-launch, .is-signed-in .oa-launch { display: none !important; }
+
+  .rail__i { position: relative; display: flex; align-items: center; color: var(--text-2); text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
+    transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
+  .rail__i:hover, .rail__i[aria-current], .rail__i[aria-expanded='true'] { color: var(--text); }
+  .rail__i:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rail__ic { position: relative; flex: none; display: grid; place-items: center; }
+  .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rail__i[aria-current] .rail__ic svg:not(.opus-mark) { stroke-width: 2.1; }
+  /* With labels showing, a count sits at the end of its row, where the eye lands (like an unread count in a list). */
+  @media (min-width: 1280px) { .rail__i .rail__b { position: absolute; top: 50%; right: calc(48px - var(--rail-w) + 36px); transform: translateY(-50%); box-shadow: none; } }
+  .rail__b, .railm__n { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .rail__b { position: absolute; top: -7px; right: -9px; box-shadow: 0 0 0 2px var(--bg); }
+  .rail__b[hidden], .railm__n[hidden] { display: none; }
+
+  /* Desktop: icons on the left edge. Wide screens show the labels too, and the page sits beside them: nothing ever
+     slides over the page. World's own top bar is folded away (its links are World's tabs, the greeting and More). */
+  @media (min-width: 961px) {
+    html.is-signed-in { --rail-w: 72px; --hdr-h: 0px; }
+    .is-signed-in .hdr, .is-signed-in .nav-scrim { display: none !important; }
+    .is-signed-in body { padding-left: var(--rail-w); }
+    .is-signed-in .rail { display: flex; flex-direction: column; gap: 4px; position: fixed; inset: 0 auto 0 0; z-index: 70; width: var(--rail-w); padding: 18px 12px 14px; overflow: hidden;
+      background: color-mix(in srgb, var(--text) 2.5%, var(--bg)); border-right: 1px solid var(--line-faint); }
+    html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
+    .is-signed-in .pnav[data-product='world'] { display: none; }
+    /* Slicker (Bogo 2026-11-29): a quiet tinted column, tighter rows, and the place you are in as a soft filled pill. */
+    .rail__i { width: 100%; height: 40px; border-radius: 10px; white-space: nowrap; }
+    .rail__i:hover { background: var(--nav-hover); }
+    .rail__i[aria-current]:not(.rail__brand) { background: color-mix(in srgb, var(--text) 7%, transparent); }
+    .rail__ic { width: 48px; height: 40px; }
+    .rail__ic svg:not(.opus-mark) { width: 20px; height: 20px; }
+    /* Labels: one size, medium weight, so the rail reads as firm as the rest of the type (Bogo 2026-11-29). */
+    .rail__l { display: none; padding-left: 4px; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; }
+    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .rail__brand { margin-bottom: 22px; color: var(--text); }
+    .rail__brand:hover { background: none; }
+    .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
+    .rail__more { margin-top: auto; }
+
+    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+    .railm ul { margin: 0; padding: 0; }
+    .railm a, .railm li > button, .railm__out { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+    .railm a:hover, .railm li > button:hover, .railm__out:hover { background: var(--surface-hover); }
+    .railm__theme { padding: 8px 6px; margin-top: 4px; border-top: 1px solid var(--line-faint); }
+    /* The theme and motion switches fit the menu: equal segments, never past its edge. */
+    .railm__theme .theme__stack { display: grid; gap: 6px; }
+    .railm__theme .theme--seg { display: flex; width: 100%; min-width: 0; }
+    .railm__theme .theme--seg button { flex: 1 1 0; min-width: 0; padding-inline: 4px; gap: 4px; font-size: 12px; justify-content: center; white-space: nowrap; }
+    .railm__theme .theme--seg svg { flex: none; }
+    .railm__out { border-top: 1px solid var(--line-faint); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--text-2); }
+  }
+  @media (min-width: 1280px) {
+    html.is-signed-in { --rail-w: 224px; }
+    .rail__l { display: inline; }
+  }
+
+  /* Phones and tablets: a tab bar along the bottom. The top bar keeps the name and the menu. */
+  @media (max-width: 960px) {
+    html.is-signed-in { --tabs-h: 58px; }
+    .is-signed-in body { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); }
+    .is-signed-in .rail { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
+      background: var(--bg); border-top: 1px solid var(--line-faint); }
+    .rail__desk { display: none; }
+    .rail__i { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 44px; }
+    .rail__l { font-size: 10.5px; font-weight: 500; line-height: 1; }
+    html.is-signed-in .hdr .hdr__social[data-auth-in] { display: none !important; }
+    .om-open .rail { display: none; }
+    /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
+    .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }
+    .is-signed-in .world[data-view='list'] .world__mode, .is-signed-in .world__panel[data-sheet='full'] ~ .world__mode { bottom: calc(22px + var(--tabs-h) + env(safe-area-inset-bottom)); }
+    .is-signed-in .wx { bottom: calc(10px + var(--tabs-h) + env(safe-area-inset-bottom)); }
+  }
+</style>

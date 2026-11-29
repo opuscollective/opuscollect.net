@@ -1,0 +1,239 @@
+---
+/**
+ * Open a session, as a short checklist that uses the directory (Bogo 2026-11-29: "find the studio", not "type the
+ * studio name"; invite members by their Opus profile "like tagging someone on Instagram"; in person or remote;
+ * public means people ask and the host approves). Five steps, each ticks itself when it is answered.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PlaceSelect from '@/components/business/PlaceSelect.astro';
+import { getMyProfile } from '@/server/profiles';
+import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/sessions/new');
+const db = Astro.locals.runtime.env.DB;
+const [ready, more, profile] = await Promise.all([sessionsReady(db), invitesReady(db), getMyProfile(db, user.id)]);
+const live = profile?.status === 'published';
+---
+<BaseLayout title="Open a session" noindex>
+  <section class="app">
+    <div class="osn">
+      <h1 class="app__title">Open a session</h1>
+      {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
+      : !live ? (
+        <div class="panel" style="margin-top:24px">
+          <h2>Publish your profile first</h2>
+          <div class="row" style="margin-top:16px"><a class="btn-app" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>
+        </div>
+      ) : (
+        <form class="osn__form" data-session-form data-more={more ? '' : undefined} novalidate>
+          <section class="osn__step" data-step="what">
+            <h2><i aria-hidden="true">1</i>The session</h2>
+            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required placeholder="Name it: Writing session, R&B" /></label>
+            <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>
+            <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
+          </section>
+
+          <section class="osn__step" data-step="when">
+            <h2><i aria-hidden="true">2</i>When</h2>
+            <div class="osn__row">
+              <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
+              <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
+              <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
+            </div>
+          </section>
+
+          <section class="osn__step" data-step="where">
+            <h2><i aria-hidden="true">3</i>Where</h2>
+            {more && <div class="osn__pick" role="radiogroup" aria-label="Where">
+              <label><input type="radio" name="where" value="place" checked /><span><b>In person</b><small>At a studio</small></span></label>
+              <label><input type="radio" name="where" value="remote" /><span><b>Remote</b><small>Everyone from their own setup</small></span></label>
+            </div>}
+            <div data-where="place">
+              {more && <>
+                <div class="osn__find" data-find="studio">
+                  <input class="input" type="search" data-q autocomplete="off" placeholder="Find the studio" aria-label="Find the studio" />
+                  <ul class="osn__res" data-res role="list"></ul>
+                </div>
+                <div class="osn__studio" data-studio hidden></div>
+                <input type="hidden" name="studioId" />
+                <button class="osn__alt" type="button" data-else>Somewhere else</button>
+              </>}
+              <div data-manual hidden={more}>
+                <label class="field"><span>City</span><PlaceSelect selected={profile.placeId ?? null} /></label>
+                <label class="field"><span>Place</span><input class="input" name="studio" maxlength="80" placeholder="Studio or room name" /></label>
+              </div>
+              <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
+            </div>
+            <div data-where="remote" hidden>
+              <label class="field"><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="Call or shared project link" /><small>Only people in the session see this.</small></label>
+            </div>
+          </section>
+
+          <section class="osn__step" data-step="who">
+            <h2><i aria-hidden="true">4</i>Who</h2>
+            {more && <>
+              <ul class="osn__tags" data-tags role="list"></ul>
+              <div class="osn__find" data-find="people">
+                <input class="input" type="search" data-q autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
+                <ul class="osn__res" data-res role="list"></ul>
+              </div>
+            </>}
+            <label class="field osn__spots"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
+          </section>
+
+          {more && <section class="osn__step is-done" data-step="open">
+            <h2><i aria-hidden="true">5</i>Open to</h2>
+            <div class="osn__pick" role="radiogroup" aria-label="Open to">
+              <label><input type="radio" name="visibility" value="public" checked /><span><b>Public</b><small>Anyone can ask. You approve each person.</small></span></label>
+              <label><input type="radio" name="visibility" value="invite" /><span><b>Invite only</b><small>Only the people you invite.</small></span></label>
+            </div>
+          </section>}
+
+          <p class="fb__err osn__err" data-err role="alert"></p>
+          <div class="row"><button class="btn-app" type="submit">Open session</button></div>
+        </form>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { SPECIALTIES } from '@/data/specialties';
+  const form = document.querySelector<HTMLFormElement>('[data-session-form]');
+  if (form) {
+    const f = (n: string) => form.elements.namedItem(n) as HTMLInputElement | null;
+    const val = (n: string) => f(n)?.value.trim() ?? '';
+    const radio = (n: string) => form.querySelector<HTMLInputElement>(`input[name="${n}"]:checked`)?.value ?? '';
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    const face = (photo: string | null, cls: string) => { const s = el('span', cls + (photo ? '' : ' st-blank')); if (photo) s.style.backgroundImage = `url("${photo}")`; return s; };
+    const invited = new Map<string, { handle: string; name: string; photo: string | null }>();
+    let studio: { id: string; name: string; city: string; photo: string | null } | null = null;
+    const err = form.querySelector<HTMLElement>('[data-err]')!;
+
+    // Each step ticks itself once it is answered.
+    const tick = () => {
+      const remote = radio('where') === 'remote';
+      const done: Record<string, boolean> = {
+        what: val('title').length >= 3, when: !!val('date') && !!val('time'),
+        where: remote || !!studio || (!!val('placeId') && !form.querySelector<HTMLElement>('[data-manual]')?.hidden),
+        who: invited.size > 0 || radio('visibility') !== 'invite', open: true,
+      };
+      form.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => s.classList.toggle('is-done', !!done[s.dataset.step!]));
+      form.querySelectorAll<HTMLElement>('[data-where]').forEach((w) => { w.hidden = w.dataset.where !== (remote ? 'remote' : 'place'); });
+    };
+    form.addEventListener('input', tick); form.addEventListener('change', tick);
+
+    // A search box over the directory: studios, or members to invite.
+    const finder = (box: HTMLElement, load: (q: string) => Promise<HTMLElement[]>, opts: { first?: boolean } = {}) => {
+      const q = box.querySelector<HTMLInputElement>('[data-q]')!, res = box.querySelector<HTMLElement>('[data-res]')!;
+      let n = 0, timer = 0;
+      const run = async () => { const mine = ++n; const rows = await load(q.value.trim()).catch(() => []); if (mine === n) res.replaceChildren(...rows); };
+      q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 160); });
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); res.querySelector<HTMLElement>('button')?.click(); } });
+      if (opts.first) void run();
+      return { clear: () => { q.value = ''; res.replaceChildren(); }, run };
+    };
+
+    const sBox = form.querySelector<HTMLElement>('[data-find="studio"]'), sCard = form.querySelector<HTMLElement>('[data-studio]');
+    const manual = form.querySelector<HTMLElement>('[data-manual]');
+    if (sBox && sCard) {
+      const setStudio = (s: typeof studio) => {
+        studio = s; f('studioId')!.value = s?.id ?? ''; sBox.hidden = !!s; sCard.hidden = !s; sCard.replaceChildren();
+        if (s) {
+          if (manual) manual.hidden = true;
+          const t = el('span', 'osn__st-t'); t.append(el('b', '', s.name), el('small', '', s.city));
+          const ch = el('button', 'osn__alt', 'Change'); ch.type = 'button'; ch.addEventListener('click', () => { setStudio(null); void sf.run(); });
+          sCard.append(face(s.photo, 'osn__st-img'), t, ch);
+        }
+        tick();
+      };
+      const sf = finder(sBox, async (q) => {
+        const d = (await (await fetch('/api/sessions?studios=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { studios?: NonNullable<typeof studio>[] };
+        if (!d.studios?.length) return q ? [el('li', 'osn__none', 'No studio by that name on Opus yet.')] : [];
+        return d.studios.map((s) => { const li = el('li'), b = el('button', 'osn__r'); b.type = 'button'; const t = el('span', 'osn__st-t'); t.append(el('b', '', s.name), el('small', '', s.city)); b.append(face(s.photo, 'osn__st-img'), t); b.addEventListener('click', () => setStudio(s)); li.append(b); return li; });
+      }, { first: true });
+      form.querySelector('[data-else]')?.addEventListener('click', () => { if (!manual) return; setStudio(null); manual.hidden = !manual.hidden; tick(); });
+    }
+
+    const pBox = form.querySelector<HTMLElement>('[data-find="people"]'), tags = form.querySelector<HTMLElement>('[data-tags]');
+    if (pBox && tags) {
+      const draw = () => {
+        tags.replaceChildren(...[...invited.values()].map((p) => {
+          const li = el('li', 'osn__tag'); const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + p.name);
+          x.addEventListener('click', () => { invited.delete(p.handle); draw(); });
+          li.append(face(p.photo, 'osn__face'), el('b', '', p.name), x); return li;
+        }));
+        tick();
+      };
+      const pf = finder(pBox, async (q) => {
+        if (q.length < 2) return [];
+        const d = (await (await fetch('/api/people?q=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { people?: { handle: string; name: string; specialty: string | null; photo: string | null; self: boolean }[] };
+        const rows = (d.people ?? []).filter((p) => !p.self && !invited.has(p.handle));
+        if (!rows.length) return [el('li', 'osn__none', 'Nobody by that name on Opus.')];
+        return rows.map((p) => { const li = el('li'), b = el('button', 'osn__r'); b.type = 'button'; const t = el('span', 'osn__st-t'); t.append(el('b', '', p.name), el('small', '', (p.specialty && (SPECIALTIES as Record<string, { label: string }>)[p.specialty]?.label) || '@' + p.handle)); b.append(face(p.photo, 'osn__face'), t, el('span', 'osn__add', 'Invite'));
+          b.addEventListener('click', () => { invited.set(p.handle, p); pf.clear(); draw(); pBox.querySelector<HTMLInputElement>('[data-q]')!.focus(); }); li.append(b); return li; });
+      });
+    }
+    tick();
+
+    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.textContent = '';
+      const remote = radio('where') === 'remote';
+      const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
+        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? val('link') : val('address'),
+        visibility: radio('visibility') || 'public', invite: [...invited.keys()] };
+      const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
+      if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }
+      if (!typed) { body.placeId = ''; body.studio = ''; }
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string };
+        if (!r.ok || !d.href) { if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
+        location.href = d.href;
+      } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
+    });
+  }
+</script>
+
+<style is:global>
+  .osn { width: 100%; max-width: 640px; margin-inline: auto; }
+  .osn__form { margin-top: 20px; }
+  .osn__step { display: grid; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
+  .osn__step h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+  .osn__step h2 i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); font-style: normal; font-size: 13px; color: var(--text-2); transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+  .osn__step.is-done h2 i { background: var(--text); color: transparent; box-shadow: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E"); background-size: 16px; background-position: center; background-repeat: no-repeat; }
+  .osn .textarea { min-height: 72px; }
+  .osn__big { min-height: 54px; font-size: 18px; }
+  .osn__row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+  .osn__pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .osn__pick label { position: relative; cursor: pointer; }
+  .osn__pick input { position: absolute; opacity: 0; pointer-events: none; }
+  .osn__pick span { display: grid; gap: 2px; height: 100%; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .osn__pick b { font-weight: 500; } .osn__pick small { font-size: 13px; line-height: 1.35; color: var(--text-2); }
+  .osn__pick input:checked + span { box-shadow: inset 0 0 0 2px var(--text); background: var(--surface-hover); }
+  .osn__pick input:focus-visible + span { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+  .osn [data-where], .osn [data-manual] { display: grid; gap: 14px; } .osn [hidden] { display: none; }
+  .osn__res { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; } .osn__res:empty { display: none; }
+  .osn__r { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .osn__r:hover, .osn__r:focus-visible { background: var(--surface-hover); }
+  .osn__none { padding: 10px 8px; font-size: 14px; color: var(--text-3); }
+  .osn__st-img { flex: none; width: 72px; aspect-ratio: 3 / 2; border-radius: 8px; background: var(--surface-sunken) center / cover no-repeat; }
+  .osn__face { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; }
+  .osn__st-t { flex: 1; display: grid; gap: 1px; min-width: 0; } .osn__st-t b { font-weight: 500; } .osn__st-t small { font-size: 13px; color: var(--text-3); }
+  .osn__add { padding: 5px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; }
+  .osn__studio { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .osn__studio .osn__st-img { width: 108px; }
+  .osn__alt { justify-self: start; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+  .osn__tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; } .osn__tags:empty { display: none; }
+  .osn__tag { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: 999px; background: var(--surface-hover); font-size: 14px; }
+  .osn__tag .osn__face { width: 30px; height: 30px; } .osn__tag b { font-weight: 500; }
+  .osn__tag button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--text-2); font-size: 17px; line-height: 1; cursor: pointer; } .osn__tag button:hover { background: var(--line); }
+  .osn__spots { max-width: 160px; }
+  .osn__err { margin: 0 0 12px; font-size: 14px; color: var(--danger); } .osn__err:empty { display: none; }
+  @media (max-width: 520px) { .osn__row { grid-template-columns: 1fr 1fr; } .osn__row > :first-child { grid-column: 1 / -1; } }
+</style>

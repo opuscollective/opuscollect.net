@@ -7,6 +7,7 @@ import { GENRES } from '@/data/genres';
 import ViewSwitcher from '@/components/world/ViewSwitcher.astro';
 import ProfilePreview from '@/components/world/ProfilePreview.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
+import WorldHome from '@/components/world/WorldHome.astro';
 import '@/styles/world.css';
 import '@/styles/party.css';
 import '@/styles/connect.css';
@@ -31,7 +32,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   hideFooter
 >
   <ProductNav product={navProduct} current={navCurrent} noCta={kind !== 'studio'} />
-  <div class="world" data-world data-view="split" data-default-kind={kind || undefined} data-city={city}>
+  <div class="world" data-world data-view="split" data-home={!kind && !city ? '' : undefined} data-default-kind={kind || undefined} data-city={city}>
     <h1 class="sr-only">{title}</h1>
 
     <div class="world__map" data-map aria-label="Interactive map of Opus members. Use the list for keyboard navigation." role="region">
@@ -99,7 +100,10 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         <span class="sr-only">Show or hide results</span><i aria-hidden="true"></i>
       </button>
 
+      {/* A member is greeted here, inside World, by their own clock (Bogo 2026-11-29). Empty for visitors. */}
+      {!kind && !city && <WorldHome />}
       <div class="wp__head">
+        <p class="wp__greet" data-w-greet hidden><span data-w-greet-line></span> <button type="button" data-open-happening data-w-greet-go hidden></button></p>
         <div class="wp__search" data-search role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/></svg>
           <label for="w-q" class="sr-only">Search people, studios, or cities</label>
@@ -125,6 +129,11 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         </div>
 
         <div class="wp__quick" data-quick role="group" aria-label="Quick filters"></div>
+        <div class="wp__radius" data-radius hidden>
+          <input type="range" min="10" max="300" step="10" value="50" aria-label="Radius in miles" data-radius-range />
+          <output data-radius-out>50 mi</output>
+          <button type="button" class="wp__radius-off" data-radius-off>Off</button>
+        </div>
 
         <div class="wp__filters" id="w-filters" data-filters inert>
           <div class="wp__fin">
@@ -187,6 +196,25 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <nav class="wmy" data-mycities hidden aria-label="My Cities"></nav>
 
       <!-- City guide: shown when a place is chosen and nothing else narrows the results. -->
+      {!kind && !city && (
+        <div class="wh__on" data-wh-new hidden>
+          <p class="wh__label"><span data-wh-new-label>New in your city</span></p>
+          <ul class="wh__row" role="list" data-wh-people-row data-wh-new-row></ul>
+          <p class="wh__note" role="status" data-wh-new-note hidden></p>
+        </div>
+      )}
+      {!kind && !city && (
+        <div class="wh__on" data-wh-on hidden>
+          <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
+          <ul class="wh__row" role="list" data-wh-row></ul>
+        </div>
+      )}
+      {!kind && !city && (
+        <div class="wh__on" data-wh-people hidden>
+          <p class="wh__label"><span>People to meet</span><a href="/network">All</a></p>
+          <ul class="wh__row" role="list" data-wh-people-row></ul>
+        </div>
+      )}
       <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
 
       <div class="wp__results" id="world-results" data-results tabindex="-1">
@@ -237,4 +265,18 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 <script>
   import { initWorld } from '@/scripts/world-page';
   initWorld(document.querySelector<HTMLElement>('[data-world]')!);
+  // The member's hello: time of day at home, their city when away. One line, and the way into Happening.
+  if (document.cookie.split('; ').includes('opus_in=1')) {
+    import('@/lib/greeting').then(async ({ greeting, dayOfYear }) => {
+      const t = await fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null;
+      const el = document.querySelector<HTMLElement>('[data-w-greet]');
+      if (!t?.signedIn || !el || document.querySelector('[data-wh]')) return;
+      const now = new Date();
+      el.querySelector('[data-w-greet-line]')!.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
+      // The way into Happening: their city by name, opening the pop-up.
+      const city = t.away?.name ?? t.home?.name, go = el.querySelector<HTMLElement>('[data-w-greet-go]')!;
+      go.textContent = city ? `See what’s happening in ${city}` : 'See what’s happening';
+      go.hidden = false; el.hidden = false;
+    });
+  }
 </script>

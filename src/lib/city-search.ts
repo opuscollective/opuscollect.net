@@ -4,14 +4,14 @@
  * Everything runs on the bundled gazetteer (src/data/places.ts); no geocoding service is called.
  * Relative imports with .ts so the node test runner can load this file.
  */
-import { PLACES, placeLabel, type Place } from '../data/places.ts';
+import { PLACES, PLACE_BY_ID, placeLabel, type Place } from '../data/places.ts';
 import { CITIES } from '../data/cities.ts';
 
 export interface CityOption { id: string; label: string; sub: string; lat: number; lng: number }
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-const BY_ID = new Map(PLACES.map((p) => [p.id, p]));
+const BY_ID = PLACE_BY_ID; // also reads any other city in the world from its id
 const METROS = PLACES.filter((p) => p.kind === 'metro').sort((a, b) => a.countryName.localeCompare(b.countryName) || a.name.localeCompare(b.name));
 const ALIASES = new Map(CITIES.map((c) => [fold(c.name), (c.aliases ?? []).map(fold)]));
 

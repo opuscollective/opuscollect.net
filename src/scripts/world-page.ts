@@ -9,6 +9,7 @@
  *   and remounted at the same camera position when you come back.
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
+import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { cityGuide, type Shelf } from '@/lib/world-guide';
@@ -17,7 +18,9 @@ import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
 import { motion } from '@/lib/motion';
 import type { WorldStats } from '@/lib/world';
-import { placeIndex, suggest, norm, type Place, type Suggestion } from '@/lib/world-search';
+import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
+import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
+import { countryName } from '@/data/places';
 import { previewHtml, previewSkeleton, previewError, overlapHtml, type OverlapView } from '@/lib/world-preview';
 import { installImageFallbacks } from '@/lib/media';
 import { CITIES, citySlug, findCity } from '@/data/cities';
@@ -36,6 +39,20 @@ type Sheet = 'peek' | 'half' | 'full';
 const VIEW_KEY = 'opus.world.view.v2';
 /** Results near a searched city when there is no map to follow (List view), in km. */
 const NEAR_KM = 100;
+/**
+ * Towns outside Opus's own city list that this device has gone to (from the world list or the member's home city),
+ * kept by name so "?city=Boise" and the remembered answer still resolve after a reload. Names and public centres only.
+ */
+const TOWNS_KEY = 'opus.world.towns.v1';
+type Town = { name: string; lat: number; lng: number };
+const readTowns = (): Town[] => { try { const v = JSON.parse(localStorage.getItem(TOWNS_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((t) => t && typeof t.name === 'string' && Number.isFinite(t.lat) && Number.isFinite(t.lng)) : []; } catch { return []; } };
+function rememberTown(p: Town) {
+  if (findCity(p.name) && norm(findCity(p.name)!.name) === norm(p.name)) return;
+  try { localStorage.setItem(TOWNS_KEY, JSON.stringify([{ name: p.name, lat: p.lat, lng: p.lng }, ...readTowns().filter((t) => norm(t.name) !== norm(p.name))].slice(0, 20))); } catch { /* private mode */ }
+}
+const townByName = (name: string): Town | undefined => readTowns().find((t) => norm(t.name) === norm(name));
+/** How many of the nearest listings a place with nobody in it shows. */
+const NEAREST_MAX = 6;
 
 export async function initWorld(root: HTMLElement) {
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
@@ -59,6 +76,7 @@ export async function initWorld(root: HTMLElement) {
   /** Fluid motion only when the Motion setting (or the device) allows it: Reduced and Off skip flourishes. */
   const reduceMotion = { get matches() { return motion() !== 'fluid'; } };
   installImageFallbacks(root);
+  watchLive(() => decorate(root));
 
   let ALL: Listing[] = [];
   let PLACES: Place[] = [];
@@ -74,6 +92,8 @@ export async function initWorld(root: HTMLElement) {
   let mapFailed = false;
   let camera: Camera | null = null;
   let place: { name: string; lat: number; lng: number } | null = null;
+  let reach = 0; // 0 = off, else km around reachAt
+  let reachAt: { name: string; lat: number; lng: number } | null = null;
   let previewId: string | null = null;
   /** A city was chosen before the map finished loading (a cold first visit): fly there as soon as it's up. */
   let flyOnBoot = false;
@@ -101,7 +121,9 @@ export async function initWorld(root: HTMLElement) {
     const set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
     // Keep the address short: the kind is the path, and a known city on its own is /world/<city>.
     const city = place && !f.kinds.length ? CITIES.find((c) => c.name === place!.name) : undefined;
-    u.pathname = city ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
+    // A member on their opening screen stays at /world: it is their home, and a reload brings the hello back.
+    const atHome = !!document.querySelector('[data-wh]') && document.documentElement.classList.contains('is-signed-in');
+    u.pathname = city && !atHome ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
     u.searchParams.delete('type'); u.searchParams.delete('view'); u.searchParams.delete('enter');
     set('q', f.text); set('specialty', f.specialty || ''); set('genre', f.genre); set('studio', f.studioType || '');
     set('hire', f.forHire ? '1' : ''); set('verified', f.verifiedOnly ? '1' : ''); set('city', city ? '' : place?.name); set('p', previewId);
@@ -110,6 +132,8 @@ export async function initWorld(root: HTMLElement) {
 
   // ---------- Entering World: where are you connecting from? ----------
   // Explore World on the homepage lands here with ?enter=1 and the homepage camera (see world-entry.ts).
+  // The rail's Search lands here with the cursor in World's search box.
+  if (params.get('focus') === 'search') setTimeout(() => document.querySelector<HTMLInputElement>('.world [data-q]')?.focus(), 400);
   const entering = params.get('enter') === '1';
   params.delete('enter');
   const handoff = entering ? takeHandoff() : null;
@@ -123,10 +147,12 @@ export async function initWorld(root: HTMLElement) {
   if (!from && (entering || bare) && document.cookie.split('; ').includes('opus_in=1')) {
     try {
       const ctl = new AbortController(); const stop = setTimeout(() => ctl.abort(), 1500);
-      const t = (await (await fetch('/api/travel', { credentials: 'same-origin', signal: ctl.signal })).json()) as { signedIn?: boolean; home?: { name: string | null } | null; away?: { name: string | null } | null };
+      const t = (await (await fetch('/api/travel', { credentials: 'same-origin', signal: ctl.signal })).json()) as { signedIn?: boolean; home?: { name: string | null; lat?: number; lng?: number } | null; away?: { name: string | null; lat?: number; lng?: number } | null };
       clearTimeout(stop);
-      const name = t.signedIn ? t.away?.name ?? t.home?.name : null;
-      if (name && findCity(name)) { from = { mode: 'city', name }; saveFrom(from); }
+      const at = t.signedIn ? (t.away?.name ? t.away : t.home) : null;
+      const name = at?.name ?? null;
+      if (name && at && typeof at.lat === 'number' && typeof at.lng === 'number') rememberTown({ name, lat: at.lat, lng: at.lng });
+      if (name && (findCity(name) || townByName(name))) { from = { mode: 'city', name }; saveFrom(from); }
     } catch { /* ask, as for a visitor */ }
   }
   const asking = !from && (entering || plain);
@@ -143,6 +169,8 @@ export async function initWorld(root: HTMLElement) {
   const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v ?? 'split');
   // ?view=map|split|list (used by "Explore the World" on the homepage) wins over the saved choice for this visit.
   const askedView = new URLSearchParams(location.search).get('view');
+  // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
+  // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
   let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? readPref()[device()]);
 
   function setView(v: View, save = true) {
@@ -241,7 +269,32 @@ export async function initWorld(root: HTMLElement) {
   // ---------- Quick filters: one-tap pills, always visible, in sync with the Filters panel ----------
   const quick = $('[data-quick]');
   type QF = { id: string; label: string; only?: string; on: () => boolean; toggle: () => void };
+  /**
+   * Radius (Bogo 2026-11-29, like Zillow: "a 200-mile radius or whatnot"; people will drive for a session and can't
+   * see who is just outside their city). One pill opens a slider, 10 to 300 miles from the city in view; results
+   * are everyone inside the circle, nearest first, and the map frames the same circle. Straight distance.
+   */
+  const MI = 1.609344;
+  const radiusEl = $('[data-radius]'), radiusRange = $<HTMLInputElement>('[data-radius-range]'), radiusOut = $('[data-radius-out]');
+  let radiusOpen = false;
+  const miles = () => Math.round(reach / MI);
+  function setReach(mi: number, frame = true) {
+    const at = place ?? reachAt ?? (map ? { ...map.getCenter(), name: 'here' } : null);
+    if (!at) return;
+    reach = mi * MI; reachAt = at;
+    if (frame) map?.frameRadius(at.lat, at.lng, reach);
+  }
+  function clearReach() { const had = reach > 0; reach = 0; reachAt = null; radiusOpen = false; if (had && place && map) map.flyToCity(place.lat, place.lng); }
+  function syncRadius() {
+    radiusEl.hidden = !radiusOpen;
+    if (reach) radiusRange.value = String(miles());
+    radiusOut.textContent = `${radiusRange.value} mi${reachAt && reachAt.name !== 'here' ? ` of ${reachAt.name}` : ''}`;
+  }
+  radiusRange.addEventListener('input', () => { setReach(Number(radiusRange.value), false); syncRadius(); syncQuick(); render(true, true); });
+  radiusRange.addEventListener('change', () => { setReach(Number(radiusRange.value)); changed(); });
+  $('[data-radius-off]').addEventListener('click', () => { clearReach(); changed(); });
   const QUICK: QF[] = [
+    { id: 'radius', label: 'Radius', on: () => reach > 0, toggle: () => { if (radiusOpen) { radiusOpen = false; return; } radiusOpen = true; if (!reach) setReach(Number(radiusRange.value)); } },
     ...(HIRE_ENABLED ? [{ id: 'hire', label: 'For hire', only: 'musician', on: () => !!f.forHire, toggle: () => { f.forHire = !f.forHire; } }] : []),
     { id: 'verified', label: 'Verified', on: () => f.verifiedOnly, toggle: () => { f.verifiedOnly = !f.verifiedOnly; } },
     ...Object.entries(SPECIALTIES).slice(0, 12).map(([k, d]): QF => ({ id: 'sp-' + k, label: d.plural, only: 'musician', on: () => f.specialty === k, toggle: () => { f.specialty = f.specialty === k ? '' : toSpecialty(k); } })),
@@ -255,10 +308,12 @@ export async function initWorld(root: HTMLElement) {
     x.toggle(); changed();
   });
   function syncQuick() {
+    syncRadius();
     quick.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => {
       const x = QUICK.find((y) => y.id === b.dataset.q)!;
       b.hidden = x.only ? (kind() ? x.only !== kind() : x.only === 'studio') : false;
       b.setAttribute('aria-pressed', String(x.on()));
+      if (x.id === 'radius') b.textContent = reach ? `Within ${miles()} mi` : 'Radius';
     });
   }
   function setFilters(open: boolean) {
@@ -305,7 +360,7 @@ export async function initWorld(root: HTMLElement) {
   /** Forget the searched city. When it was set, the globe also returns to the whole world so results widen again. */
   function clearPlace() {
     const had = !!place;
-    place = null; guideOff = false; map?.setPlace(null);
+    place = null; guideOff = false; reach = 0; reachAt = null; radiusOpen = false; map?.setPlace(null);
     if (had && map && map.getZoom() >= 4) map.resetView();
     if (had && !map) camera = null;
   }
@@ -314,6 +369,7 @@ export async function initWorld(root: HTMLElement) {
 
   // ---------- Results ----------
   const inArea = () => !!map && inView && map.getZoom() >= 4;
+  const inReach = () => reach > 0 && !!reachAt;
   const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
     const r = Math.PI / 180;
     return Math.acos(Math.min(1, Math.sin(a.lat * r) * Math.sin(b.lat * r) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.cos((a.lng - b.lng) * r)));
@@ -326,7 +382,10 @@ export async function initWorld(root: HTMLElement) {
   function matching(): Listing[] { return ALL.filter((l) => matches(l, f)); }
   function visible(): Listing[] {
     let ls = matching();
-    if (inArea()) {
+    if (inReach()) {
+      ls = ls.filter((l) => hasPoint(l) && km(reachAt!, l.location) <= reach).sort((a, b) => km(reachAt!, a.location) - km(reachAt!, b.location));
+      return ls;
+    } else if (inArea()) {
       const b = map!.getBounds();
       ls = ls.filter((l) => hasPoint(l) && b.contains([l.location.lng, l.location.lat]));
     } else if (nearPlace()) {
@@ -396,6 +455,7 @@ export async function initWorld(root: HTMLElement) {
       lastIds = ids;
     }
     if (active) results.querySelector(`[data-id="${CSS.escape(active)}"]`)?.classList.add('is-active');
+    decorate(root);
     results.hidden = ls.length === 0;
     renderCards(ls);
     if (renderGuide()) {
@@ -407,7 +467,7 @@ export async function initWorld(root: HTMLElement) {
       return;
     }
 
-    const where = inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
+    const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
     count.textContent = ALL.length === 0 ? '' : ls.length ? `${tally(ls)} ${where}` : '';
 
     if (ALL.length === 0) {
@@ -415,7 +475,16 @@ export async function initWorld(root: HTMLElement) {
     } else if (!ls.length) {
       const anywhere = matching();
       const filtered = filterCount() > 0 || !!f.text || f.kinds.length > 0;
-      if ((inArea() || nearPlace()) && anywhere.length) {
+      const pointed = place ? anywhere.filter(hasPoint) : [];
+      if (place && pointed.length && !inReach() && (!map || km(place, map.getCenter()) < 60)) {
+        // A place with nobody in it yet still answers: the nearest people and studios, closest first.
+        const at = place;
+        const nearest = pointed.sort((a, b) => km(at, a.location) - km(at, b.location)).slice(0, NEAREST_MAX);
+        results.innerHTML = nearest.map((l) => tileHtml(l, 'grid')).join(''); lastIds = '';
+        results.hidden = false; decorate(root);
+        count.textContent = `${filtered ? 'No matches' : 'Nobody'} in ${place.name} yet. Nearest:`;
+        empty.hidden = true;
+      } else if ((inArea() || nearPlace() || inReach()) && anywhere.length) {
         const near = nearbyCities(anywhere);
         showEmpty(nearPlace() ? `No matches near ${place!.name}.` : 'No matches in this area.', near.length ? 'There are matches nearby.' : '', [
           { label: 'Expand search area', primary: true, run: () => { if (map) map.zoomOut(); else { clearPlace(); changed(); } } },
@@ -437,7 +506,7 @@ export async function initWorld(root: HTMLElement) {
 
   // ---------- City guide ----------
   /** A place is chosen and nothing else narrows it: show the place as an editorial guide. */
-  const guideMode = () => !!place && !guideOff && !f.text && !f.kinds.length && filterCount() === 0;
+  const guideMode = () => !!place && !reach && !guideOff && !f.text && !f.kinds.length && filterCount() === 0;
   let guideSig = '';
   let guideShelves: Shelf[] = [];
   /** The followable city for a place: a metro World knows (its id is what follows and events use). */
@@ -606,14 +675,28 @@ export async function initWorld(root: HTMLElement) {
   };
   const KIND_LABEL: Record<Suggestion['type'], string> = { place: 'Place', specialty: 'Specialty', genre: 'Genre', listing: 'Profile' };
   function closeSuggest() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); sugIndex = -1; }
+  const townDetail = (t: { region: string; country: string }) => [t.region, countryName(t.country)].filter(Boolean).join(', ');
   function openSuggest() {
-    sugItems = loaded ? suggest(q.value, ALL, PLACES) : [];
+    const typed = q.value;
+    drawSuggest(loaded ? suggest(typed, ALL, PLACES) : []);
+    // Any other town in the world, from the bundled list (a ZIP gives its city). Added when it arrives.
+    if (!loaded) return;
+    const zip = /^\d{5}$/.test(typed.trim());
+    (zip ? zipPoint(typed.trim()).then((pt) => (pt ? geoPoint(pt) : null)).then((c) => (c ? [{ name: c.label, detail: `ZIP ${typed.trim()}`, lat: c.lat, lng: c.lng }] : []))
+      : geoTowns(typed, 5).then((rows) => rows.map((t) => ({ name: t.name, detail: townDetail(t), lat: t.lat, lng: t.lng }))))
+      .then((towns) => { if (q.value === typed && towns.length && document.activeElement === q) drawSuggest(withTowns(suggest(typed, ALL, PLACES), towns), true); })
+      .catch(() => {});
+  }
+  function drawSuggest(items: Suggestion[], keep = false) {
+    const was = keep ? sugIndex : -1;
+    sugItems = items;
     if (!sugItems.length) { closeSuggest(); return; }
     sug.innerHTML = sugItems.map((s, i) => {
       const detail = s.type === 'place' ? `${s.detail}${s.count ? ` · ${s.count} on Opus` : ''}` : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
       return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em>${KIND_LABEL[s.type]}</em></li>`;
     }).join('');
     sug.hidden = false; q.setAttribute('aria-expanded', 'true'); sugIndex = -1;
+    if (was >= 0 && was < sugItems.length) highlight(was);
   }
   function highlight(i: number) {
     sugIndex = (i + sugItems.length) % sugItems.length;
@@ -652,8 +735,10 @@ export async function initWorld(root: HTMLElement) {
       // A city typed in full goes to that city; anything else stays a text search.
       const v = norm(q.value);
       const p = PLACES.find((x) => norm(x.name) === v) ?? (() => { const c = findCity(q.value); return c && norm(c.name) === v ? { name: c.name, lat: c.lat, lng: c.lng } : null; })();
+      const first = sugItems.find((s) => s.type === 'place' && norm(s.label) === v);
       closeSuggest();
       if (p) { q.value = ''; f.text = ''; goPlace(p); }
+      else if (first && first.type === 'place') { q.value = ''; f.text = ''; goPlace({ name: first.label, lat: first.lat, lng: first.lng }); }
       else { clearTimeout(qt); f.text = q.value.trim(); render(true, true); }
     }
   });
@@ -668,7 +753,8 @@ export async function initWorld(root: HTMLElement) {
   // A place: the globe turns to the city, marks it, and results follow the map. In List view the
   // same choice filters to members near the city, and the map picks it up when you switch back.
   function goPlace(p: { name: string; lat: number; lng: number }, openSheet = true) {
-    place = p; inView = true; guideOff = false;
+    rememberTown(p);
+    place = p; inView = true; guideOff = false; reach = 0; reachAt = null; radiusOpen = false;
     // The sheet opens first, so the camera frames the city in the map that stays visible above it.
     if (openSheet && mobile.matches && view === 'map') setSheet('half');
     if (map) { map.setPlace(p); map.flyToCity(p.lat, p.lng); revealAfterArrival(); }
@@ -960,6 +1046,7 @@ export async function initWorld(root: HTMLElement) {
   }
   /** An answer: remember it (a city name or "worldwide", nothing else), then open World there. */
   function answer(next: From, p?: { name: string; lat: number; lng: number }) {
+    if (p) rememberTown(p);
     from = next; saveFrom(next); whereLabel();
     whereEl.classList.remove('is-in');
     setTimeout(() => { whereEl.hidden = true; }, reduceMotion.matches ? 0 : 380);
@@ -1076,14 +1163,24 @@ export async function initWorld(root: HTMLElement) {
       if (v.length < 5) { whereList.hidden = true; whereList.innerHTML = ''; return; }
       const pt = await zipPoint(v).catch(() => null);
       if (whereQ.value.trim() !== v) return; // typed on meanwhile
-      const near = pt ? nearestCity(CITIES, pt) : undefined;
-      if (near && near.km < 1500) cityOpts = [{ name: near.city.name, sub: `Nearest Opus city to ${v}`, lat: near.city.lat, lng: near.city.lng }];
+      const town = pt ? await geoPoint(pt).catch(() => null) : null;
+      const near = pt && !town ? nearestCity(CITIES, pt) : undefined;
+      if (whereQ.value.trim() !== v) return;
+      if (town) cityOpts = [{ name: town.label, sub: `ZIP ${v}`, lat: town.lat, lng: town.lng }];
+      else if (near && near.km < 1500) cityOpts = [{ name: near.city.name, sub: `Nearest Opus city to ${v}`, lat: near.city.lat, lng: near.city.lng }];
       cityAt = cityOpts.length ? 0 : -1;
       whereList.innerHTML = cityOpts.length ? '' : `<li class="wx__none" role="presentation">${pt ? 'There’s no Opus city near that ZIP code yet.' : 'We don’t know that ZIP code. Try your city.'}</li>`;
       if (cityOpts.length) drawCities(); else { whereList.hidden = false; whereQ.setAttribute('aria-expanded', 'false'); }
       return;
     }
     cityOpts = cityOptions(whereQ.value); cityAt = cityOpts.length ? 0 : -1; drawCities();
+    // Any other town in the world, from the bundled list.
+    const towns = await geoTowns(v, 6).catch(() => []);
+    if (whereQ.value.trim() !== v || !towns.length) return;
+    const have = new Set(cityOpts.map((o) => norm(o.name)));
+    cityOpts = [...cityOpts, ...towns.filter((t) => !have.has(norm(t.name))).map((t) => ({ name: t.name, sub: townDetail(t), lat: t.lat, lng: t.lng }))].slice(0, 6);
+    if (cityAt < 0 && cityOpts.length) cityAt = 0;
+    drawCities();
   });
   whereQ.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1141,7 +1238,7 @@ export async function initWorld(root: HTMLElement) {
         const qc0 = params.get('city');
         let arrive = false;
         if (qc0 && !place) {
-          const p = PLACES.find((x) => norm(x.name) === norm(qc0)) ?? findCity(qc0);
+          const p = PLACES.find((x) => norm(x.name) === norm(qc0)) ?? townByName(qc0) ?? findCity(qc0);
           if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 2.9 }; arrive = true; params.delete('city'); syncControls(); renderChips(); }
         }
         // From the homepage: open at exactly the view its camera stopped at, then move on from there.
@@ -1226,7 +1323,7 @@ export async function initWorld(root: HTMLElement) {
     // A city in the URL works in every view, including List (no map).
     const qc = params.get('city');
     if (qc && view === 'list') {
-      const p = PLACES.find((x) => norm(x.name) === norm(qc)) ?? findCity(qc);
+      const p = PLACES.find((x) => norm(x.name) === norm(qc)) ?? townByName(qc) ?? findCity(qc);
       if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }
     }
     syncControls(); renderChips();

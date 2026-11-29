@@ -9,8 +9,9 @@ import { HttpError, fail, json, readJson } from '@/server/util';
 export const prerender = false;
 
 const view = (home: string | null, away: string, cities: string[], displayName = '') => {
-  const name = (id: string | null) => (id ? PLACE_BY_ID.get(id)?.name ?? null : null);
-  return { signedIn: true, name: displayName.trim().split(/\s+/)[0] ?? '', home: home ? { id: home, name: name(home) } : null, away: away ? { id: away, name: name(away) } : null, cities };
+  // The city's name and its public centre (never a member's position), so World can open on any city in the world.
+  const at = (id: string) => { const p = PLACE_BY_ID.get(id); return { id, name: p?.name ?? null, lat: p?.lat, lng: p?.lng }; };
+  return { signedIn: true, name: displayName.trim().split(/\s+/)[0] ?? '', home: home ? at(home) : null, away: away ? at(away) : null, cities };
 };
 
 /** GET: the member's home city (their profile city), where they say they are now, and the cities they marked. Only city ids, never a position. */

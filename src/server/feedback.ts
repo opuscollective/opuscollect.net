@@ -28,29 +28,29 @@ export interface FeedbackTrack {
 }
 export interface FeedbackNote { id: string; body: string; at: number; by: FeedbackMember; mine: boolean }
 
-interface MemberRow { handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; place_id: string | null; location_visibility: string | null }
-const MEMBER_COLS = 'p.handle, p.display_name, p.photo_key, p.verification, p.place_id, p.location_visibility';
+export interface MemberRow { handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; place_id: string | null; location_visibility: string | null }
+export const MEMBER_COLS = 'p.handle, p.display_name, p.photo_key, p.verification, p.place_id, p.location_visibility';
 // Shown at metro level only, and only for members whose profile shows their city or metro.
-const SHOWS_CITY = "coalesce(p.location_visibility, 'city') IN ('city', 'metro')";
+export const SHOWS_CITY = "coalesce(p.location_visibility, 'city') IN ('city', 'metro')";
 const cityOf = (r: MemberRow): string => {
   if (!r.handle || !r.place_id || !['city', 'metro'].includes(r.location_visibility ?? 'city')) return '';
   const pl = PLACE_BY_ID.get(r.place_id); const m = pl ? PLACE_BY_ID.get(pl.metroId) ?? pl : null;
   return m ? `${m.name}, ${m.country === 'US' && m.region ? m.region : m.countryName}` : '';
 };
-const MEMBER_JOIN = (uid: string) => `LEFT JOIN profiles p ON p.owner_user_id = ${uid} AND p.kind = 'musician' AND p.status = 'published'`;
+export const MEMBER_JOIN = (uid: string) => `LEFT JOIN profiles p ON p.owner_user_id = ${uid} AND p.kind = 'musician' AND p.status = 'published'`;
 // A member who unpublished keeps their words, without a link.
-const member = (r: MemberRow): FeedbackMember => ({ handle: r.handle ?? '', name: r.handle ? r.display_name ?? 'Opus member' : 'Opus member', photo: r.handle ? mediaUrl(r.photo_key) : null, verified: r.verification === 'verified', city: cityOf(r) });
-const NOT_BLOCKED = (uid: string) => `NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = ${uid}) OR (k.blocker_id = ${uid} AND k.blocked_id = ?1))`;
+export const member = (r: MemberRow): FeedbackMember => ({ handle: r.handle ?? '', name: r.handle ? r.display_name ?? 'Opus member' : 'Opus member', photo: r.handle ? mediaUrl(r.photo_key) : null, verified: r.verification === 'verified', city: cityOf(r) });
+export const NOT_BLOCKED = (uid: string) => `NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = ${uid}) OR (k.blocker_id = ${uid} AND k.blocked_id = ?1))`;
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const httpsUrl = (v: unknown) => { try { const u = new URL(String(v).trim()); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href.slice(0, 500) : ''; } catch { return ''; } };
 const line = (v: unknown, n: number) => str(v, n * 2).replace(/\s+/g, ' ').trim().slice(0, n);
 
-type TrackRow = MemberRow & { id: string; user_id: string; url: string; title: string; artist: string; artwork: string; ask: string; created_at: number; notes: number; ups: number; downs: number; vote: number | null };
-const track = (r: TrackRow, viewer: string): FeedbackTrack => ({
+export type TrackRow = MemberRow & { id: string; user_id: string; url: string; title: string; artist: string; artwork: string; ask: string; created_at: number; notes: number; ups: number; downs: number; vote: number | null };
+export const track = (r: TrackRow, viewer: string): FeedbackTrack => ({
   id: r.id, url: r.url, host: hostOf(r.url), title: r.title, artist: r.artist, artwork: r.artwork, ask: r.ask, at: r.created_at,
   by: member(r), notes: r.notes, mine: r.user_id === viewer, ups: r.ups, downs: r.downs, vote: r.vote ?? 0,
 });
-const TRACK_SELECT = `SELECT t.id, t.user_id, t.url, t.title, t.artist, t.artwork, t.ask, t.created_at, ${MEMBER_COLS},
+export const TRACK_SELECT = `SELECT t.id, t.user_id, t.url, t.title, t.artist, t.artwork, t.ask, t.created_at, ${MEMBER_COLS},
     (SELECT COUNT(*) FROM feedback_notes n WHERE n.track_id = t.id AND n.status = 'visible') AS notes,
     (SELECT COUNT(*) FROM feedback_votes v WHERE v.track_id = t.id AND v.vote = 1) AS ups,
     (SELECT COUNT(*) FROM feedback_votes v WHERE v.track_id = t.id AND v.vote = -1) AS downs,

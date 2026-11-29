@@ -21,6 +21,7 @@ const SECTIONS: Record<string, string[]> = {
 const current = (href: string) => (SECTIONS[href] ?? [href]).some((p) => path === p || path.startsWith(p.endsWith('/') ? p : p + '/'));
 // On narrower desktops these move into "More" instead of shrinking the type.
 const OVERFLOW = new Set<string>();
+import OpusMark from '../ui/OpusMark.astro';
 ---
 <script is:inline>
   // Signed-in hint (not a credential): swap Sign in / Join for the account menu.
@@ -29,8 +30,9 @@ const OVERFLOW = new Set<string>();
 <header class:list={['hdr', { 'hdr--overlay': overlay, 'tone-dark': overlay }]} data-header data-overlay={overlay ? '' : undefined}>
   <div class="container hdr__inner">
     <a href="/" class="hdr__brand" aria-label={`${SITE.product} home`}>
-      {/* The name written out (Bogo 2026-11-29). The OC mark stays as the browser tab icon. */}
-      <span class="hdr__word">Opus Collective</span>
+      {/* The mark beside the name spelled out in caps (Bogo 2026-11-29). */}
+      <OpusMark size={22} />
+      <span class="hdr__word wordmark">Opus Collective</span>
     </a>
 
     <nav class="hdr__nav" aria-label="Main">
@@ -279,9 +281,13 @@ const OVERFLOW = new Set<string>();
       try {
         const r = await fetch('/api/messages/unread', { credentials: 'same-origin' });
         if (!r.ok) return;
-        const u = await r.json() as { dm?: number; requests?: number };
-        set('[data-hdr-msg]', u.dm ?? 0);
+        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null };
+        set('[data-hdr-msg]', (u.dm ?? 0) + (u.group ?? 0));
         set('[data-hdr-req], [data-req-count]', u.requests ?? 0);
+        // The rail: session asks sit with their own row in More; More's badge is everything waiting inside it.
+        set('[data-hdr-ses]', u.sessions ?? 0);
+        set('[data-hdr-more]', (u.requests ?? 0) + (u.sessions ?? 0));
+        document.querySelectorAll<HTMLAnchorElement>('[data-hdr-ses-link]').forEach((a) => { a.closest('li')!.hidden = !(u.sessions && u.sessionHref); if (u.sessionHref) a.href = u.sessionHref; });
       } catch { /* offline */ }
     };
     pull();
@@ -313,9 +319,11 @@ const OVERFLOW = new Set<string>();
   .hdr__nav { grid-column: 2; }
   .hdr__actions { grid-column: 3; justify-self: end; }
   .hdr__brand img { height: 22px; width: auto; }
-  .hdr__word { font-size: 17px; font-weight: 300; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; color: var(--text); }
+  .hdr__brand { color: var(--text); gap: 10px; }
+  .tone-dark .hdr__brand { color: #fff; }
+  .hdr__word { color: var(--text); }
   .tone-dark .hdr__word { color: #fff; }
-  @media (max-width: 420px) { .hdr__word { font-size: 16px; } }
+  @media (max-width: 420px) { .hdr__word { font-size: 12px; letter-spacing: 0.12em; } }
 
   /* One row of ten words. Each item fills the bar's height; its panel hangs from it, joined by a bridge. */
   .hdr__nav { align-self: stretch; }

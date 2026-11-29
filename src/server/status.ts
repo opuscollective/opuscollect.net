@@ -1,0 +1,86 @@
+/**
+ * Live status on cards (Bogo 2026-11-29). Three real signals, nothing invented:
+ * - Online: a published member whose session was used in the last few minutes. `readSession` refreshes
+ *   `sessions.last_seen_at` on any request, and open pages call GET /api/status every two minutes while visible.
+ *   A member can turn it off; then they are never listed, whatever they are doing. Offline shows nothing at all.
+ * - Note: an optional short line a member sets ("Looking for R&B vocalists"). It clears itself after a day.
+ * - Open now / Closed: a studio's own weekly hours and closed days, in the studio's time zone. No hours set = nothing.
+ *
+ * The opt-out list and the notes live in ONE KV document (`status:v1`), so a directory of any size costs one read and
+ * no database change. Writes are rare (a member changing their own status). If this ever sees heavy use, two writes
+ * landing together could drop one; that is the moment to move it to a table (ask Bogo first: a migration).
+ */
+import { partsIn } from '../lib/booking-time.ts';
+
+export const NOTE_MAX = 40;
+const NOTE_TTL = 24 * 60 * 60 * 1000;
+const ONLINE_MS = 5 * 60 * 1000;
+const KEY = 'status:v1';
+
+interface Doc { off: string[]; notes: Record<string, { t: string; at: number }> }
+export interface LiveStatus { online: string[]; notes: Record<string, string>; open: Record<string, boolean> }
+
+async function readDoc(kv: KVNamespace | undefined): Promise<Doc> {
+  try {
+    const o = JSON.parse((await kv?.get(KEY)) ?? '{}') as Partial<Doc>;
+    return { off: Array.isArray(o.off) ? o.off.filter((x) => typeof x === 'string') : [], notes: o.notes && typeof o.notes === 'object' ? o.notes : {} };
+  } catch { return { off: [], notes: {} }; }
+}
+const fresh = (n: { t: string; at: number } | undefined, t: number) => (n && typeof n.t === 'string' && t - n.at < NOTE_TTL ? n.t : '');
+
+/** Whether a studio is open at `t`, from its weekly hours (minutes after local midnight) and closed days. */
+export function openAt(rules: { weekday: number; start_min: number; end_min: number }[], closedDays: string[], tz: string, t: number): boolean {
+  let p: ReturnType<typeof partsIn>;
+  try { p = partsIn(t, tz); } catch { return false; }
+  const day = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+  if (closedDays.includes(day)) return false;
+  const weekday = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(), min = p.h * 60 + p.min;
+  return rules.some((r) => r.weekday === weekday && min >= r.start_min && min < r.end_min);
+}
+
+let memo: { at: number; v: LiveStatus } | null = null;
+
+/** Everything live, for every card at once. Remembered for 20 seconds per Worker so a busy page costs little. */
+export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> {
+  if (memo && t - memo.at < 20_000) return memo.v;
+  const [doc, on, hours, closed] = await Promise.all([
+    readDoc(env.WAITLIST),
+    env.DB.prepare(`SELECT DISTINCT p.id, p.owner_user_id AS u FROM sessions s JOIN profiles p ON p.owner_user_id = s.user_id
+      WHERE s.last_seen_at > ?1 AND s.expires_at > ?2 AND p.kind = 'musician' AND p.status = 'published' LIMIT 2000`).bind(t - ONLINE_MS, t).all<{ id: string; u: string }>(),
+    env.DB.prepare(`SELECT a.profile_id AS id, a.weekday, a.start_min, a.end_min, d.timezone FROM availability_rules a
+      JOIN studio_details d ON d.profile_id = a.profile_id JOIN profiles p ON p.id = a.profile_id WHERE p.status = 'published' LIMIT 20000`)
+      .all<{ id: string; weekday: number; start_min: number; end_min: number; timezone: string }>().catch(() => ({ results: [] })),
+    env.DB.prepare('SELECT profile_id AS id, day FROM availability_exceptions WHERE day >= ?1 AND day <= ?2 LIMIT 5000')
+      .bind(new Date(t - 86_400_000).toISOString().slice(0, 10), new Date(t + 86_400_000).toISOString().slice(0, 10)).all<{ id: string; day: string }>().catch(() => ({ results: [] })),
+  ]);
+  const off = new Set(doc.off);
+  const notes: Record<string, string> = {};
+  for (const [id, n] of Object.entries(doc.notes)) { const text = fresh(n, t); if (text) notes[id] = text; }
+  const byStudio = new Map<string, { tz: string; rules: { weekday: number; start_min: number; end_min: number }[] }>();
+  for (const r of hours.results) (byStudio.get(r.id) ?? byStudio.set(r.id, { tz: r.timezone, rules: [] }).get(r.id)!).rules.push(r);
+  const open: Record<string, boolean> = {};
+  for (const [id, s] of byStudio) open[id] = openAt(s.rules, closed.results.filter((c) => c.id === id).map((c) => c.day), s.tz, t);
+  const v = { online: on.results.filter((r) => !off.has(r.u)).map((r) => r.id), notes, open };
+  memo = { at: t, v };
+  return v;
+}
+
+/** The member's own settings: their note (if still fresh) and whether they show as online. */
+export async function myStatus(env: Env, userId: string, profileId: string | null, t = Date.now()) {
+  const doc = await readDoc(env.WAITLIST);
+  return { note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId) };
+}
+
+/** Save the member's note and/or their online switch. Old notes are swept out on every save. */
+export async function saveStatus(env: Env, userId: string, profileId: string | null, body: { note?: unknown; showOnline?: unknown }, t = Date.now()) {
+  const doc = await readDoc(env.WAITLIST);
+  if (typeof body.showOnline === 'boolean') doc.off = body.showOnline ? doc.off.filter((u) => u !== userId) : [...new Set([...doc.off, userId])];
+  if (typeof body.note === 'string' && profileId) {
+    const text = body.note.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
+    if (text) doc.notes[profileId] = { t: text, at: t }; else delete doc.notes[profileId];
+  }
+  for (const [id, n] of Object.entries(doc.notes)) if (!fresh(n, t)) delete doc.notes[id];
+  await env.WAITLIST.put(KEY, JSON.stringify(doc));
+  memo = null;
+  return { note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId) };
+}

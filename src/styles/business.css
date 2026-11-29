@@ -178,9 +178,9 @@ html:not([data-motion='fluid']) .skel { animation: none; }
 .sh__facts b { color: #fff; font-weight: 500; }
 .sh__cta { margin-top: 22px; }
 .sp { padding-top: 40px; }
-.sp__gal { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 46%); gap: 3px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+.sp__gal { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 46%); gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
 .sp__gal li { scroll-snap-align: start; }
-.sp__gal span { display: block; aspect-ratio: 3 / 2; background: var(--surface-sunken) center / cover no-repeat; }
+.sp__gal span { display: block; aspect-ratio: 3 / 2; border-radius: var(--r-card); background: var(--surface-sunken) center / cover no-repeat; }
 .sp__body > section { padding-top: 36px; }
 .sp__body > section:first-of-type { padding-top: 0; }
 .sp__body > .notice { margin-top: 0 !important; margin-bottom: 28px; }

@@ -1,0 +1,214 @@
+---
+/**
+ * The member's hello at the top of World on /world (Bogo 2026-11-29, final of three tries that evening: CENTRED,
+ * "the centered directory and everything"). Home opens as one centred column (World's List view, see `atHomeView`
+ * in world-page.ts): the mark, a hello by time of day with their name, "See what's happening in <city>" (opens the
+ * Happening pop-up), then World's own search bar, larger, which sticks to the top while scrolling: ONE search for
+ * everything, never a second bar. Then what's on (`[data-wh-on]`), people to meet (`[data-wh-people]`), the city and
+ * the directory. The map is one tap away in the view switch (Split or Map), and that choice is remembered for home.
+ * Shown to signed-in members only (html.is-signed-in).
+ */
+import OpusMark from '../ui/OpusMark.astro';
+---
+<div class="wh" data-wh>
+  <span class="wh__mark"><OpusMark size={26} /></span>
+  <h2 class="wh__hi" data-wh-hi>&nbsp;</h2>
+  <button type="button" class="wh__go" data-open-happening data-wh-go>See what’s happening</button>
+</div>
+
+<script>
+  import type { HapRow } from '@/server/happening';
+  import { hapCard, personCard } from '@/scripts/hap-card';
+  import { decorate, watchLive } from '@/scripts/live-status';
+  import type { PersonCard } from '@/server/people';
+  import { greeting, dayOfYear } from '@/lib/greeting';
+  /**
+   * Wave: one tap welcomes a new member. It is a connection request carrying a fixed line, so it lands in their
+   * requests like any other, once per person, under the same daily limit. Nothing is sent without the tap.
+   */
+  const WAVE = 'Welcome to Opus, let’s connect.';
+  const HAND = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5V6.2a1.5 1.5 0 0 1 3 0V11m0-.5V4.6a1.5 1.5 0 0 1 3 0V11m0-4.6a1.5 1.5 0 0 1 3 0V13m0-3.2a1.5 1.5 0 0 1 3 0V15a6.5 6.5 0 0 1-6.5 6.5c-2.6 0-4.3-1-5.8-3l-3-4.3a1.5 1.5 0 0 1 2.4-1.8L8 14.5"/></svg>';
+  function waveButton(handle: string, name: string, sent: boolean) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pc__wave';
+    const set = (done: boolean, text = done ? 'Waved' : 'Wave') => { b.innerHTML = (done ? '' : HAND) + `<span>${text}</span>`; b.disabled = done; b.setAttribute('aria-label', done ? `You waved at ${name}` : `Wave at ${name}`); };
+    set(sent);
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const r = await fetch('/api/connections', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: handle, message: WAVE }) }).catch(() => null);
+      if (r?.ok || r?.status === 409) { set(true); return; }
+      const d = r ? await r.json().catch(() => null) as { error?: string } | null : null;
+      set(false); b.title = d?.error ?? 'That didn’t send. Try again.'; b.classList.add('is-err');
+      const note = document.querySelector<HTMLElement>('[data-wh-new-note]'); if (note) { note.textContent = b.title; note.hidden = false; }
+    });
+    return b;
+  }
+  /**
+   * People rows swipe (Bogo 2026-11-29: big circles you move through, like artists on Spotify or Apple Music).
+   * The browser's own scrolling gives the fluid feel on touch and trackpads; a mouse gets two quiet arrows.
+   */
+  function swipeRow(row: HTMLElement) {
+    const host = row.parentElement!;
+    if (host.querySelector('.wh__arw')) { sync(); return; }
+    const mk = (dir: -1 | 1) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'wh__arw'; b.dataset.dir = String(dir); b.setAttribute('aria-label', dir < 0 ? 'Back' : 'More people');
+      b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+      b.addEventListener('click', () => row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+      host.append(b); return b;
+    };
+    const prev = mk(-1), next = mk(1);
+    function sync() {
+      const a = host.querySelector<HTMLElement>('.wh__arw[data-dir="-1"]')!, z = host.querySelector<HTMLElement>('.wh__arw[data-dir="1"]')!;
+      a.hidden = row.scrollLeft < 8; z.hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 8;
+      row.classList.toggle('is-end', z.hidden); row.classList.toggle('is-start', a.hidden);
+    }
+    row.addEventListener('scroll', sync, { passive: true }); new ResizeObserver(sync).observe(row);
+    void prev; void next; sync();
+  }
+  const wh = document.querySelector<HTMLElement>('[data-wh]');
+  if (wh && document.cookie.split('; ').includes('opus_in=1')) {
+    const on = document.querySelector<HTMLElement>('[data-wh-on]');
+    // The row steps aside while the member is searching.
+    document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => on?.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+    // People to meet: real members, each with the real reason they are suggested (same city, mutuals, a shared genre).
+    fetch('/api/suggestions', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d: { city?: string; fresh?: PersonCard[]; people?: PersonCard[] } | null) => {
+      // New in your city: members who joined in the last 30 days, with their main specialty only.
+      const nb = document.querySelector<HTMLElement>('[data-wh-new]');
+      if (nb && d?.fresh?.length) {
+        document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => nb.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+        if (d.city) nb.querySelector('[data-wh-new-label]')!.textContent = `New in ${d.city}`;
+        nb.querySelector('[data-wh-new-row]')!.replaceChildren(...d.fresh.map((p) => {
+          const li = personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty || '\u00a0', image: p.photo });
+          if (p.wave !== 'connected') li.append(waveButton(p.href.replace(/^\//, ''), p.name, p.wave === 'sent'));
+          return li;
+        }));
+        nb.hidden = false; decorate(nb); swipeRow(nb.querySelector<HTMLElement>('[data-wh-new-row]')!);
+      }
+      const box = document.querySelector<HTMLElement>('[data-wh-people]');
+      const people = d?.people ?? [];
+      if (!box || !people.length) return;
+      document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => box.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+      const row = box.querySelector<HTMLElement>('[data-wh-people-row]:not([data-wh-new-row])')!;
+      row.dataset.n = String(people.length);
+      // Circles, like every person on Opus: name, specialty, then the real reason they are suggested (or their sound).
+      row.replaceChildren(...people.map((p) => personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty, line: p.why && p.why !== p.city ? p.why : p.line || p.city, image: p.photo })));
+      decorate(box);
+      box.hidden = false; swipeRow(row);
+    });
+    watchLive(() => decorate(document.querySelector('[data-world]') ?? document));
+    const now = new Date();
+    const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;
+    hi.textContent = greeting({ hour: now.getHours(), day: dayOfYear(now) }).line;
+    fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((t: { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null) => {
+      if (!t?.signedIn) return;
+      hi.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
+      const city = t.away?.name ?? t.home?.name;
+      if (city) wh.querySelector('[data-wh-go]')!.textContent = `See what’s happening in ${city}`;
+    });
+    fetch('/api/happening', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((f: { city: { name: string } | null; local: HapRow[]; global: HapRow[] } | null) => {
+      if (!f) return;
+      const t = Date.now(), soon = (r: HapRow) => r.when === 'new' || !!r.live || r.at > t - 3 * 3_600_000;
+      const local = f.local.filter(soon);
+      // Never a half-empty row: one wide card, or two, or four.
+      let rows = (local.length ? local : f.global.filter(soon)).slice(0, 4);
+      if (rows.length === 3) rows = rows.slice(0, 2);
+      if (!rows.length || !on) return;
+      on.querySelector('[data-wh-label]')!.textContent = local.length && f.city ? f.city.name : 'Global';
+      const row = on.querySelector<HTMLElement>('[data-wh-row]')!;
+      row.dataset.n = String(rows.length); row.replaceChildren(...rows.map((r) => hapCard(r, t))); decorate(on);
+      on.hidden = false;
+    });
+  }
+</script>
+
+<style is:global>
+  .wh, .wh__on { display: none; }
+  .is-signed-in .wh { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 34px 16px 12px; color: var(--text); }
+  .wh__mark { color: var(--text); }
+  .wh__hi { margin: 14px 0 0; font-size: clamp(28px, 2.6vw, 38px); font-weight: 300; letter-spacing: -0.035em; line-height: 1.08; }
+  .wh__go { margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text-3); cursor: pointer; text-align: center; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--line-strong); }
+  .wh__go:hover { color: var(--text); }
+  .wh__go:focus-visible, .wh__label button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  /* One search for everything: World's own bar, larger under the hello. */
+  .is-signed-in .world[data-home] .wp__search { height: 52px; padding: 0 6px 0 16px; border-radius: 14px; gap: 12px; }
+  .is-signed-in .world[data-home] .wp__search input { font-size: 16px; }
+  .is-signed-in .world[data-home] .wp__head { gap: 10px; padding: 10px 16px 8px; }
+
+  .is-signed-in .wh__on:not([hidden]):not(.is-searching) { display: block; padding: 6px 6px 14px; }
+  .wh__label { display: flex; justify-content: space-between; margin: 0 10px 8px; font-size: 13.5px; color: var(--text-3); }
+  .wh__label button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-2); cursor: pointer; }
+  .wh__label button:hover { color: var(--text); }
+  .wh__label a { color: var(--text-2); text-decoration: none; }
+  .wh__label a:hover { color: var(--text); }
+  .wh__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  /* People are circles: always one row of up to four. */
+  .wh__row[data-wh-people-row], .is-signed-in .world[data-home] .wh__row[data-wh-people-row] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding-inline: 10px; }
+  .wh__row .pc { align-self: start; }
+  /* A single item: one wide card, picture beside the words. */
+  .wh__row[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
+  .wh__row[data-n='1'] .hapc a { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; }
+  .wh__row[data-n='1'] .hapc__body { padding: 14px 18px; gap: 4px; }
+  .wh__row[data-n='1'] .hapc__body b { font-size: 17px; }
+
+  /* Beside the map (the default, Bogo 2026-11-29): the hello is centred in the panel's own width, the whole panel
+     scrolls as one from the hello down, and the one search bar stays at the top. The map side is untouched. */
+  @media (min-width: 961px) {
+    .is-signed-in .world[data-home][data-view='split'] .world__panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+    .is-signed-in .world[data-home][data-view='split'] :is(.wp__results, .wg) { flex: none; overflow: visible; }
+    .is-signed-in .world[data-home][data-view='split'] .wp__foot { flex: none; }
+    .is-signed-in .world[data-home][data-view='split'] .wp__head { display: contents; }
+    .is-signed-in .world[data-home][data-view='split'] .wp__head > * { flex: none; margin: 10px 16px 0; }
+    .is-signed-in .world[data-home][data-view='split'] .wp__head > [hidden] { display: none; }
+    .is-signed-in .world[data-home][data-view='split'] .wp__search { position: sticky; top: 10px; z-index: 5; flex: none; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 26px -14px rgb(0 0 0 / 0.3); }
+
+    /* List view, if the member picks it: one calm centred column. The hello, then the one search bar, which stays at the top as
+       the page scrolls down through what's on, people to meet, the city and the directory. */
+    .is-signed-in .world[data-home][data-view='list'] .wh { align-items: center; text-align: center; padding: clamp(56px, 16vh, 150px) 24px 6px; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__mark svg { width: 34px; height: auto; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__hi { font-size: clamp(34px, 4.2vw, 46px); margin-top: 18px; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__go { font-size: 17px; margin-top: 10px; }
+    /* One search bar: the head dissolves into the column so the search alone stays at the top while the rest scrolls. */
+    .is-signed-in .world[data-home][data-view='list'] .wp__head { display: contents; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__head > * { width: min(760px, 100% - 64px); margin-inline: auto; margin-top: 12px; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__head > [hidden] { display: none; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__search { position: sticky; top: 14px; z-index: 5; margin-top: 18px; height: 60px; border-radius: 18px; padding: 0 8px 0 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 30px -12px rgb(0 0 0 / 0.28); }
+    .is-signed-in .world[data-home][data-view='list'] .wp__search input { font-size: 17px; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__quick { justify-content: center; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__on:not([hidden]):not(.is-searching) { width: min(980px, 100% - 64px); margin: 18px auto 0; padding-inline: 0; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__label { margin-inline: 2px; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__row:not([data-n='1']) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .is-signed-in .world[data-home][data-view='list'] .wh__row[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wp__foot) { width: min(980px, 100% - 64px); }
+    .is-signed-in .world[data-home][data-view='list'] .wg { margin-top: 28px; }
+  }
+  /* Phones are already one column: the hello is simply centred. */
+  @media (max-width: 960px) {
+    .is-signed-in .world[data-home] .wh { align-items: center; text-align: center; padding: 34px 16px 8px; }
+  }
+
+  /* ---------- People rows: big circles you swipe through (Bogo 2026-11-29) ----------
+     Not four squeezed into the panel: each circle is large enough to read the picture, the row runs past the edge,
+     and it moves with the browser's own momentum scrolling, settling on a person. */
+  .is-signed-in .wh__on { position: relative; }
+  .wh__row[data-wh-people-row], .is-signed-in .world[data-home] .wh__row[data-wh-people-row], .is-signed-in .world[data-home][data-view='list'] .wh__row[data-wh-people-row] {
+    display: flex; gap: 20px; padding: 16px 18px 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 18px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 56px), transparent); }
+  .wh__row[data-wh-people-row].is-start { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+  .wh__row[data-wh-people-row].is-end { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px); mask-image: linear-gradient(90deg, transparent 0, #000 18px); }
+  .wh__row[data-wh-people-row].is-start.is-end { -webkit-mask-image: none; mask-image: none; }
+  .wh__row[data-wh-people-row]::-webkit-scrollbar { display: none; }
+  .wh__row[data-wh-people-row] .pc { flex: 0 0 clamp(148px, 27%, 184px); scroll-snap-align: start; }
+  .wh__row[data-wh-people-row] .pc a { gap: 3px; padding: 0 0 12px; }
+  .wh__row[data-wh-people-row] .pc__face { width: 100%; margin-bottom: 14px; }
+  .wh__row[data-wh-people-row] .pc b { font-size: 15px; }
+  .wh__row[data-wh-people-row] .pc small { font-size: 13px; }
+  .wh__row[data-wh-people-row] .pc .st-note { max-width: 104%; font-size: 12px; }
+  .wh__arw { position: absolute; top: 96px; z-index: 2; display: none; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--surface-raised, var(--surface)); color: var(--text);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 8px 18px -10px rgb(0 0 0 / .4); cursor: pointer; }
+  .wh__arw[data-dir='-1'] { left: 10px; } .wh__arw[data-dir='1'] { right: 10px; }
+  @media (hover: hover) and (pointer: fine) { .wh__on:hover .wh__arw:not([hidden]) { display: grid; } }
+  .wh__arw:focus-visible { display: grid; outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 600px) { .wh__row[data-wh-people-row] .pc { flex-basis: 40%; } .wh__row[data-wh-people-row] { gap: 16px; } }
+</style>

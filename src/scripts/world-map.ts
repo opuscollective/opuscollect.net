@@ -179,6 +179,8 @@ export interface WorldMapApi {
   /** Listening parties pinned on their cities: live ones pulse, upcoming ones are quiet. Each opens its party page. */
   setParties(list: PartyPin[]): void;
   zoomOut(): void;
+  /** Frames everything within `km` of a point (the driving-distance pills). */
+  frameRadius(lat: number, lng: number, km: number): void;
   /** Back to the whole globe. */
   resetView(): void;
   getCenter(): { lat: number; lng: number };
@@ -487,6 +489,11 @@ export async function mountWorldMap(
       place = new maplibregl.Marker({ element: pe }).setLngLat([p.lng, p.lat]).addTo(map);
     },
     resetView() { stop(); map.flyTo({ padding: base(), zoom: homeZoom(), duration: dur(1100), essential: true }); },
+    frameRadius(lat, lng, km) {
+      stop();
+      const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+      map.fitBounds([[lng - dLng, lat - dLat], [lng + dLng, lat + dLat]], { padding: base(), duration: dur(900), essential: true });
+    },
     zoomOut() { stop(); map.easeTo({ zoom: Math.max(homeZoom(), map.getZoom() - 3), duration: dur(800) }); },
     getCenter: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
     getBounds: () => map.getBounds(),

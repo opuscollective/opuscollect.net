@@ -1,0 +1,267 @@
+/**
+ * Public studio sessions (Bogo 2026-11-29): a member opens a session, it shows in Happening, and other members
+ * ask to join. Rules enforced here, not in the pages:
+ * - The host approves each person (Bogo's choice). Nobody joins by themselves.
+ * - The public sees the city and the studio's name. The address goes only to the host and to accepted people.
+ * - Hosting and asking need a published profile (a confirmed, real member), like everything else on Opus.
+ * - Spots are the host's number (Bogo: the host sets the max, not the studio); accepting stops when they are taken. Shown as "4 / 10".
+ * - `note` is the session's goal (what will go on); `looking_for` is who the host needs ("R&B vocalists"), shown on the card.
+ * - Opening one uses the directory (Bogo 2026-11-29, migration 0021, `invitesReady`): in person or remote, the studio
+ *   picked from Opus's studios, members invited by their profile like tagging. An invited member says yes themselves
+ *   (the host already chose them). Public = anyone can ask and the host approves; invite only = seen by the host and
+ *   the invited, never listed in Happening.
+ * Real rows only. Safe before migrations 0019 and 0021 reach a database (`sessionsReady`, `invitesReady`).
+ */
+import { ensurePlace } from './places';
+import { HttpError, now, randomId, str, audit } from './util';
+import { limit } from './ratelimit';
+import { mediaUrl } from './profiles';
+import type { SessionUser } from './session';
+import { PLACE_BY_ID } from '@/data/places';
+import { isDay, zonedToUtc } from '@/lib/booking-time';
+import { formatEventWhen } from '@/lib/events';
+import { tzForPlace } from '@/lib/place-tz';
+
+export const MAX_SPOTS = 20;
+const MAX_AHEAD_MS = 120 * 86_400_000;
+
+let ready: Promise<boolean> | null = null;
+export function sessionsReady(db: D1Database): Promise<boolean> {
+  ready ??= db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'open_session_joins'").first().then((r) => !!r).catch(() => false);
+  return ready.then((ok) => { if (!ok) ready = null; return ok; });
+}
+
+let extras: Promise<boolean> | null = null;
+/** Migration 0021: remote, the picked studio, invite only, and invites. */
+export function invitesReady(db: D1Database): Promise<boolean> {
+  extras ??= db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'open_session_invites'").first().then((r) => !!r).catch(() => false);
+  return extras.then((ok) => { if (!ok) extras = null; return ok; });
+}
+export const MAX_INVITES = 20;
+
+export interface Person { userId: string; handle: string; name: string; photo: string | null }
+export interface OpenSession {
+  id: string; href: string; title: string; note: string; lookingFor: string; startAt: number; endAt: number | null; timezone: string; when: string;
+  placeId: string; metroId: string; city: string; studio: string; spots: number; taken: number; left: number; status: 'open' | 'canceled'; past: boolean; host: Person;
+  remote: boolean; inviteOnly: boolean; studioId: string | null;
+}
+type JoinStatus = 'requested' | 'accepted' | 'declined';
+export interface SessionSeat {
+  role: 'host' | JoinStatus | 'invited' | null;
+  /** Only for the host and accepted people. */
+  address: string | null;
+  going: Person[];
+  /** Only for the host. */
+  requests: Person[];
+  /** Only for the host: people invited who haven't answered. */
+  invited: Person[];
+}
+
+interface Row {
+  id: string; host_user_id: string; title: string; note: string; looking_for: string; start_at: number; end_at: number | null; timezone: string; place_id: string; studio: string; address: string;
+  spots: number; status: 'open' | 'canceled'; taken: number; handle: string; display_name: string; photo_key: string | null;
+  remote?: number; studio_profile_id?: string | null; visibility?: string;
+}
+const SELECT = `SELECT s.*, p.handle, p.display_name, p.photo_key,
+    (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'accepted') AS taken
+  FROM open_sessions s JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'`;
+const endsAt = (r: { start_at: number; end_at: number | null }) => r.end_at ?? r.start_at + 4 * 3_600_000;
+function view(r: Row, t = now()): OpenSession {
+  const pl = PLACE_BY_ID.get(r.place_id);
+  return {
+    id: r.id, href: '/sessions/' + r.id, title: r.title, note: r.note, lookingFor: r.looking_for ?? '', startAt: r.start_at, endAt: r.end_at, timezone: r.timezone, when: formatEventWhen(r.start_at, r.end_at, r.timezone, t),
+    placeId: r.place_id, metroId: pl?.metroId ?? r.place_id, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', studio: r.studio,
+    remote: !!r.remote, inviteOnly: r.visibility === 'invite', studioId: r.studio_profile_id ?? null,
+    spots: r.spots, taken: r.taken, left: Math.max(0, r.spots - r.taken), status: r.status, past: endsAt(r) < t,
+    host: { userId: r.host_user_id, handle: r.handle, name: r.display_name, photo: mediaUrl(r.photo_key) },
+  };
+}
+const person = (r: { user_id: string; handle: string; display_name: string; photo_key: string | null }): Person => ({ userId: r.user_id, handle: r.handle, name: r.display_name, photo: mediaUrl(r.photo_key) });
+
+const minutesOf = (t: string, field: string) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(t);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new HttpError(400, 'Choose a time.', field);
+  return Number(m[1]) * 60 + Number(m[2]);
+};
+async function member(db: D1Database, user: SessionUser) {
+  const p = await db.prepare("SELECT id, place_id FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first<{ id: string; place_id: string | null }>();
+  if (!p) throw new HttpError(403, 'Publish your profile first, so people can see who you are.');
+  return p;
+}
+
+export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>) {
+  if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
+  const me = await member(env.DB, user);
+  await limit(env.DB, `osession:${user.id}`, 6, 24 * 3_600_000);
+  const more = await invitesReady(env.DB);
+  const remote = body.where === 'remote';
+  // A studio picked from the directory gives its own name and city; nothing typed can stand in for it.
+  const picked = more && !remote && str(body.studioId, 60)
+    ? await env.DB.prepare("SELECT id, display_name, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(body.studioId, 60)).first<{ id: string; display_name: string; place_id: string | null }>()
+    : null;
+  const title = str(body.title, 80);
+  if (title.length < 3) throw new HttpError(400, 'Name the session.', 'title');
+  // A remote session is listed under the host's own city, and keeps its clock.
+  const placeId = (remote ? me.place_id : picked?.place_id) || str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
+  if (!place || !(await ensurePlace(env, placeId))) throw new HttpError(400, remote ? 'Add your city to your profile first.' : 'Choose the studio or the city.', 'placeId');
+  const timezone = tzForPlace(place) ?? 'UTC';
+  const date = str(body.date, 10);
+  if (!isDay(date)) throw new HttpError(400, 'Choose a date.', 'date');
+  const t = now();
+  const startAt = zonedToUtc(date, minutesOf(str(body.time, 5), 'time'), timezone);
+  if (startAt < t) throw new HttpError(400, 'Choose a time that hasn’t passed yet.', 'date');
+  if (startAt > t + MAX_AHEAD_MS) throw new HttpError(400, 'Sessions can be opened up to four months ahead.', 'date');
+  let endAt: number | null = null;
+  const endTime = str(body.endTime, 5);
+  if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
+  const spots = Math.round(Number(body.spots));
+  if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
+  const id = randomId(9);
+  await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
+    .bind(id, user.id, title, str(body.note, 600), str(body.lookingFor, 60), startAt, endAt, timezone, placeId, remote ? '' : picked?.display_name ?? str(body.studio, 80), str(body.address, 200), spots, t, t).run();
+  if (more) {
+    await env.DB.prepare('UPDATE open_sessions SET remote = ?, studio_profile_id = ?, visibility = ? WHERE id = ?').bind(remote ? 1 : 0, picked?.id ?? null, body.visibility === 'invite' ? 'invite' : 'public', id).run();
+    const handles = Array.isArray(body.invite) ? [...new Set(body.invite.map((h) => str(h, 60)).filter(Boolean))].slice(0, MAX_INVITES) : [];
+    for (const h of handles) await invite(env.DB, id, user.id, h, t).catch(() => undefined);
+  }
+  await audit(env.DB, user.id, 'open_session.create', { id });
+  return { id, href: '/sessions/' + id };
+}
+
+/** Invites one member by handle: a published member, not the host, not blocked either way, not already in or asked. */
+async function invite(db: D1Database, sessionId: string, hostId: string, handle: string, t: number) {
+  const p = await db.prepare(`SELECT p.owner_user_id AS id FROM profiles p WHERE p.handle = ?1 AND p.kind = 'musician' AND p.status = 'published' AND p.owner_user_id != ?2
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id = p.owner_user_id) OR (b.blocker_id = p.owner_user_id AND b.blocked_id = ?2))
+      AND NOT EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = ?3 AND j.user_id = p.owner_user_id)`).bind(handle.replace(/^@/, '').toLowerCase(), hostId, sessionId).first<{ id: string }>();
+  if (!p) throw new HttpError(404, 'That member can’t be invited.');
+  const n = (await db.prepare('SELECT COUNT(*) AS n FROM open_session_invites WHERE session_id = ?').bind(sessionId).first<{ n: number }>())?.n ?? 0;
+  if (n >= MAX_INVITES) throw new HttpError(400, `Up to ${MAX_INVITES} invites at a time.`);
+  await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(sessionId, p.id, t).run();
+}
+
+/** Studios to pick from when opening a session: by name, or the ones in the member's own city when nothing is typed. Real published studios only. */
+export async function findStudios(db: D1Database, q: string, userId: string): Promise<{ id: string; name: string; city: string; photo: string | null }[]> {
+  const term = str(q, 60).replace(/[%_]/g, '');
+  const home = (await db.prepare("SELECT place_id FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(userId).first<{ place_id: string | null }>())?.place_id ?? '';
+  const metro = PLACE_BY_ID.get(home)?.metroId ?? home;
+  const { results } = await db.prepare(`SELECT p.id, p.display_name, p.photo_key, p.cover_key, p.place_id FROM profiles p LEFT JOIN places pl ON pl.id = p.place_id
+    WHERE p.kind = 'studio' AND p.status = 'published' AND p.place_id IS NOT NULL AND ${term ? 'p.display_name LIKE ?1' : "?1 = ''"}
+    ORDER BY (coalesce(pl.metro_id, pl.id) = ?2) DESC, p.display_name LIMIT ${term ? 8 : 6}`).bind(term ? `%${term}%` : '', metro)
+    .all<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string }>();
+  return results.map((r) => { const pl = PLACE_BY_ID.get(r.place_id); return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) }; });
+}
+
+/** The studio a session picked from the directory, for its card on the session page. */
+export async function studioOf(db: D1Database, s: OpenSession): Promise<{ handle: string; name: string; photo: string | null } | null> {
+  if (!s.studioId) return null;
+  const r = await db.prepare("SELECT handle, display_name, photo_key, cover_key FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(s.studioId).first<{ handle: string; display_name: string; photo_key: string | null; cover_key: string | null }>();
+  return r ? { handle: r.handle, name: r.display_name, photo: mediaUrl(r.cover_key ?? r.photo_key) } : null;
+}
+
+/** Sessions this member is invited to and hasn't answered, soonest first. */
+export async function myInvites(db: D1Database, userId: string, t = now()): Promise<OpenSession[]> {
+  if (!(await sessionsReady(db)) || !(await invitesReady(db))) return [];
+  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
+    AND EXISTS (SELECT 1 FROM open_session_invites i WHERE i.session_id = s.id AND i.user_id = ?1) ORDER BY s.start_at LIMIT 20`).bind(userId, t).all<Row>();
+  return results.map((r) => view(r, t));
+}
+
+export async function getSession(db: D1Database, id: string, t = now()): Promise<OpenSession | null> {
+  if (!(await sessionsReady(db))) return null;
+  const r = await db.prepare(`${SELECT} WHERE s.id = ?`).bind(str(id, 40)).first<Row>();
+  return r ? view(r, t) : null;
+}
+
+/** Open sessions that haven't ended, soonest first. With a metro id, that city (and its suburbs) only. */
+export async function listOpenSessions(db: D1Database, metroId: string | null = null, t = now(), max = 20): Promise<OpenSession[]> {
+  if (!(await sessionsReady(db))) return [];
+  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ? ORDER BY s.start_at LIMIT 80`).bind(t).all<Row>();
+  return results.map((r) => view(r, t)).filter((s) => !s.inviteOnly && (!metroId || s.metroId === metroId)).slice(0, max);
+}
+
+/** The member's own: sessions they host (with how many are waiting) and sessions they were accepted into. */
+export async function mySessions(db: D1Database, userId: string, t = now()): Promise<(OpenSession & { mine: 'host' | 'going'; waiting: number })[]> {
+  if (!(await sessionsReady(db))) return [];
+  const { results } = await db.prepare(`${SELECT.replace('AS taken', `AS taken, (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'requested') AS waiting,
+      (s.host_user_id = ?1) AS is_host`)}
+    WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
+      AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))
+    ORDER BY s.start_at LIMIT 20`).bind(userId, t).all<Row & { waiting: number; is_host: number }>();
+  return results.map((r) => ({ ...view(r, t), mine: r.is_host ? 'host' as const : 'going' as const, waiting: r.is_host ? r.waiting : 0 }));
+}
+
+/** What this viewer may see and do: their role, the people going, the requests (host) and the address (host and accepted). */
+export async function seatFor(db: D1Database, s: OpenSession, viewerId: string | null): Promise<SessionSeat> {
+  const { results } = await db.prepare(`SELECT j.user_id, j.status, p.handle, p.display_name, p.photo_key FROM open_session_joins j
+    JOIN profiles p ON p.owner_user_id = j.user_id AND p.kind = 'musician' AND p.status = 'published' WHERE j.session_id = ? ORDER BY j.updated_at`).bind(s.id)
+    .all<{ user_id: string; status: JoinStatus; handle: string; display_name: string; photo_key: string | null }>();
+  const isHost = viewerId === s.host.userId;
+  const mine = viewerId ? results.find((r) => r.user_id === viewerId)?.status ?? null : null;
+  const asked = (await invitesReady(db)) && (isHost || (viewerId && !mine))
+    ? (await db.prepare(`SELECT i.user_id, p.handle, p.display_name, p.photo_key FROM open_session_invites i JOIN profiles p ON p.owner_user_id = i.user_id AND p.kind = 'musician' AND p.status = 'published'
+        WHERE i.session_id = ? ORDER BY i.created_at`).bind(s.id).all<{ user_id: string; handle: string; display_name: string; photo_key: string | null }>()).results : [];
+  const role = isHost ? 'host' : mine ?? (asked.some((r) => r.user_id === viewerId) ? 'invited' as const : null);
+  let address: string | null = null;
+  if (role === 'host' || role === 'accepted') address = (await db.prepare('SELECT address FROM open_sessions WHERE id = ?').bind(s.id).first<{ address: string }>())?.address ?? '';
+  return { role, address, going: results.filter((r) => r.status === 'accepted').map(person), requests: isHost ? results.filter((r) => r.status === 'requested').map(person) : [], invited: isHost ? asked.map(person) : [] };
+}
+
+/** join | leave (the asker), accept | decline (the host, with `userId`), cancel (the host). */
+export async function actOnSession(env: Env, user: SessionUser, id: string, action: unknown, target: unknown) {
+  const db = env.DB;
+  const s = await getSession(db, id);
+  if (!s) throw new HttpError(404, 'That session isn’t here.');
+  await limit(db, `osession-act:${user.id}`, 60, 10 * 60_000);
+  const t = now();
+  const isHost = user.id === s.host.userId;
+  if (action === 'cancel') {
+    if (!isHost) throw new HttpError(403, 'Only the host can do that.');
+    await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
+    return { ok: true };
+  }
+  if (s.status !== 'open' || s.past) throw new HttpError(409, 'This session is closed.');
+  if (action === 'invite') {
+    if (!isHost) throw new HttpError(403, 'Only the host can do that.');
+    if (!(await invitesReady(db))) throw new HttpError(503, 'Invites open here soon.');
+    await invite(db, s.id, user.id, str(target, 60), t);
+    return { ok: true };
+  }
+  if (action === 'uninvite') {
+    if (!isHost) throw new HttpError(403, 'Only the host can do that.');
+    await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(s.id, str(target, 60)).run();
+    return { ok: true };
+  }
+  if (action === 'accept-invite' || action === 'decline-invite') {
+    const r = await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(s.id, user.id).run();
+    if (!r.meta.changes) throw new HttpError(404, 'That invite is gone.');
+    if (action === 'accept-invite') {
+      if (s.left <= 0) { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw new HttpError(409, 'Every spot is taken.'); }
+      await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'accepted', ?, ?) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = excluded.updated_at`).bind(s.id, user.id, t, t).run();
+    }
+    return { ok: true };
+  }
+  if (action === 'join') {
+    if (isHost) throw new HttpError(400, 'You’re hosting this one.');
+    if (s.inviteOnly) throw new HttpError(403, 'This session is invite only.');
+    await member(db, user);
+    const blocked = await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, s.host.userId).first();
+    if (blocked) throw new HttpError(403, 'This session isn’t available.');
+    // Asking again after a decline isn't offered; the host has answered.
+    await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'requested', ?, ?) ON CONFLICT (session_id, user_id) DO NOTHING`).bind(s.id, user.id, t, t).run();
+    return { ok: true };
+  }
+  if (action === 'leave') {
+    await db.prepare('DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status IN (\'requested\', \'accepted\')').bind(s.id, user.id).run();
+    return { ok: true };
+  }
+  if (action === 'accept' || action === 'decline') {
+    if (!isHost) throw new HttpError(403, 'Only the host can do that.');
+    const who = str(target, 60);
+    if (action === 'accept' && s.left <= 0) throw new HttpError(409, 'Every spot is taken.');
+    const r = await db.prepare(`UPDATE open_session_joins SET status = ?, updated_at = ? WHERE session_id = ? AND user_id = ? AND status = 'requested'`).bind(action === 'accept' ? 'accepted' : 'declined', t, s.id, who).run();
+    if (!r.meta.changes) throw new HttpError(404, 'That request is gone.');
+    return { ok: true };
+  }
+  throw new HttpError(400, 'Unknown action.');
+}

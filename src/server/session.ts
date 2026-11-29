@@ -9,7 +9,8 @@ import { EMAIL_CONFIRM_REQUIRED } from '@/lib/features';
 export const COOKIE = 'opus_session';
 export const HINT = 'opus_in';
 const TTL = 30 * 24 * 60 * 60 * 1000; // 30 days, sliding
-const TOUCH_EVERY = 24 * 60 * 60 * 1000;
+/** How often a session's last-seen time is refreshed. Short, because "Online" (src/server/status.ts) reads it. */
+const TOUCH_EVERY = 2 * 60 * 1000;
 
 export interface SessionUser {
   id: string;

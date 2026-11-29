@@ -2,6 +2,8 @@
 import '@/styles/global.css';
 import SiteHeader from '@/components/layout/SiteHeader.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
+import AppRail from '@/components/layout/AppRail.astro';
+import HappeningPop from '@/components/home/HappeningPop.astro';
 import { SITE } from '@/data/site';
 import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
@@ -77,10 +79,12 @@ const ogImage = new URL(image, SITE.url).href;
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <SiteHeader overlay={overlayHeader} />
+    <AppRail />
     <main id="main"><slot /></main>
     {!hideFooter && <SiteFooter light={lightFooter} />}
     {assistant && <Assistant />}
     {messages && <Messages />}
+    <HappeningPop />
     <script>
       import { initMotion } from '@/scripts/motion-control';
       import { motion } from '@/lib/motion';

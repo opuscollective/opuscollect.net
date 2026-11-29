@@ -75,7 +75,40 @@ const LOCALITY_PLACES: Place[] = LOCALITIES.map(([metro, name, lat, lng, ownRegi
 });
 
 export const PLACES: Place[] = [...METROS, ...LOCALITY_PLACES];
-export const PLACE_BY_ID = new Map(PLACES.map((p) => [p.id, p]));
+
+/**
+ * Any other city in the world (Bogo 2026-11-29: "I want to serve everybody"). A town that is not in the list above
+ * gets an id that carries its own public facts: `g.<country>.<US state>.<name>.<lat*100>.<lng*100>`. It reads back
+ * into a Place anywhere, with nothing to look up. The server only accepts one that is in the bundled city list
+ * (src/server/places.ts), and then adds it to the `places` table so joins keep working.
+ */
+const encName = (s: string) => encodeURIComponent(s).replace(/[_.'()*!~-]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%/g, '_');
+const decName = (s: string) => { try { return decodeURIComponent(s.replace(/_/g, '%')); } catch { return ''; } };
+export const geoId = (c: { name: string; country: string; region?: string; lat: number; lng: number }) =>
+  ['g', c.country, c.region ?? '', encName(c.name), Math.round(c.lat * 100), Math.round(c.lng * 100)].join('.');
+let regionNames: Intl.DisplayNames | null | undefined;
+export function countryName(code: string): string {
+  if (regionNames === undefined) { try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { regionNames = null; } }
+  try { return regionNames?.of(code) ?? code; } catch { return code; }
+}
+const parsed = new Map<string, Place | null>();
+export function parseGeoId(id: string): Place | null {
+  if (typeof id !== 'string' || !id.startsWith('g.') || id.length > 80) return null;
+  const hit = parsed.get(id); if (hit !== undefined) return hit;
+  const m = /^g\.([A-Z]{2})\.([A-Z]{2})?\.([A-Za-z0-9_]+)\.(-?\d{1,4})\.(-?\d{1,5})$/.exec(id);
+  const name = m ? decName(m[3]!) : '';
+  const lat = m ? Number(m[4]) / 100 : 0, lng = m ? Number(m[5]) / 100 : 0;
+  const place: Place | null = m && name && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    ? { id, name, region: m[2] || undefined, country: m[1]!, countryName: countryName(m[1]!), lat, lng, kind: 'metro', metroId: id } : null;
+  if (parsed.size > 5000) parsed.clear();
+  parsed.set(id, place);
+  return place;
+}
+class PlaceMap extends Map<string, Place> {
+  override get(id: string): Place | undefined { return super.get(id) ?? parseGeoId(id) ?? undefined; }
+  override has(id: string): boolean { return super.has(id) || !!parseGeoId(id); }
+}
+export const PLACE_BY_ID: Map<string, Place> = new PlaceMap(PLACES.map((p) => [p.id, p]));
 
 export const placeLabel = (p: Pick<Place, 'name' | 'region' | 'countryName'>) =>
   [p.name, p.region, p.countryName].filter(Boolean).join(', ');

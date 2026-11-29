@@ -66,6 +66,8 @@ export interface MusicianListing extends ListingBase {
   verification: MusicianVerification;
   forHire?: boolean;
   highlight?: string; // short achievement line, shown on the card
+  /** Cover of their latest published release: the picture when they have no photo. */
+  art?: string;
 }
 
 /** Reviews are not built yet. Present only when real reviews exist; never invented. */

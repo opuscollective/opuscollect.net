@@ -30,6 +30,7 @@ function init() {
   const reduce = motion() !== 'fluid';
   const badge = $('[data-om-badge]'), dot = $('[data-om-dot]'), gdot = $('[data-om-gdot]'), pcount = $('[data-om-pcount]'), qcount = $('[data-om-qcount]');
   const tabs = [...panel.querySelectorAll<HTMLButtonElement>('[data-om-tab]')];
+  const title = $('[data-om-title]', panel);
   const views = { global: $('[data-om-view="global"]', panel), private: $('[data-om-view="private"]', panel), group: $('[data-om-view="group"]', panel) };
   const g = {
     scroll: $('[data-g-scroll]', panel), list: $('[data-g-list]', panel), state: $('[data-g-state]', panel), top: $('[data-g-top]', panel),
@@ -64,7 +65,9 @@ function init() {
   const draftKey = (k: string) => `opus.msg.draft.${k}`;
   const getDraft = (k: string) => { try { return localStorage.getItem(draftKey(k)) ?? ''; } catch { return ''; } };
   const setDraft = (k: string, v: string) => { try { v ? localStorage.setItem(draftKey(k), v) : localStorage.removeItem(draftKey(k)); } catch { /* ignore */ } };
-  let tab: Tab = readUI().tab === 'private' || readUI().tab === 'group' ? 'private' : 'global'; // a group room isn't restored; groups are listed in Messages
+  // One list (Bogo 2026-11-29): members open on their conversations with Global pinned on top; visitors open on Global.
+  // A group room isn't restored; groups are listed in Messages.
+  let tab: Tab = readUI().tab === 'global' || !signedIn() ? 'global' : 'private';
 
   const api = async <T,>(url: string, init?: RequestInit): Promise<T> => {
     const r = await fetch(url, { credentials: 'same-origin', ...init, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
@@ -155,6 +158,9 @@ function init() {
     opener = document.activeElement as HTMLElement | null;
     document.dispatchEvent(new CustomEvent('opus:messages-open'));
     panel.classList.toggle('no-anim', opts.anim === false || reduce);
+    // Beside the rail it takes exactly the width of World's own panel when there is one, so nothing peeks out behind it.
+    const wp = document.querySelector<HTMLElement>('.world[data-view="split"] .world__panel')?.getBoundingClientRect().width;
+    if (wp && wp >= 340) panel.style.setProperty('--om-w', `${Math.round(wp)}px`); else panel.style.removeProperty('--om-w');
     panel.hidden = false;
     panel.setAttribute('aria-modal', String(phone.matches));
     launch.setAttribute('aria-expanded', 'true');
@@ -181,12 +187,14 @@ function init() {
   $('[data-om-back]', panel).addEventListener('click', () => {
     if (tab === 'private' && convoId) { closeConvo(); return; }
     if (tab === 'group' && panel.classList.contains('in-convo')) { document.dispatchEvent(new CustomEvent('opus:group-back')); return; }
+    if (tab === 'global' && signedIn()) { showTab('private'); return; }
     close();
   });
   addEventListener('popstate', () => {
     if (!isOpen() || !phone.matches) return;
     if (tab === 'private' && convoId) { closeConvo(); history.pushState({ ...(history.state ?? {}), om: 1 }, ''); return; }
     if (tab === 'group' && panel.classList.contains('in-convo')) { document.dispatchEvent(new CustomEvent('opus:group-back')); history.pushState({ ...(history.state ?? {}), om: 1 }, ''); return; }
+    if (tab === 'global' && signedIn()) { showTab('private'); history.pushState({ ...(history.state ?? {}), om: 1 }, ''); return; }
     close({ fromPop: true });
   });
   document.addEventListener('keydown', (e) => {
@@ -223,6 +231,8 @@ function init() {
     views.private.hidden = t !== 'private';
     views.group.hidden = t !== 'group';
     panel.classList.toggle('in-convo', t === 'private' && !!convoId);
+    panel.classList.toggle('in-global', t === 'global' && signedIn());
+    title.textContent = t === 'global' ? 'Global' : 'Messages';
     if (t === 'group') {
       document.dispatchEvent(new CustomEvent('opus:group-show', { detail: { focus: o.focus && !phone.matches } }));
     } else if (t === 'global') {
@@ -588,6 +598,20 @@ function init() {
     }
     p.notes.replaceChildren(nf);
     const cf = document.createDocumentFragment();
+    // Global, pinned first: the whole world as one conversation you can pick.
+    {
+      const row = el('button', `om-row om-row--global${gUnseen > 0 ? ' is-unread' : ''}`); row.type = 'button';
+      const av = el('span', 'om-row__av');
+      av.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.400 5.500 12 3Z"/></svg>';
+      const main = el('span', 'om-row__main');
+      const last = gMsgs.filter(visible).at(-1);
+      main.append(el('span', 'om-row__name', 'Global'), el('span', 'om-row__sub', last ? `${last.author.name}: ${last.body}` : 'Everyone on Opus'));
+      const side = el('span', 'om-row__side', last ? ago(last.at) : '');
+      if (gUnseen > 0) { const u = el('span', 'om-row__unread'); u.setAttribute('aria-label', 'Unread'); side.append(u); }
+      row.append(av, main, side);
+      row.addEventListener('click', () => showTab('global', { focus: true }));
+      cf.append(row);
+    }
     if (groupRooms.length) {
       cf.append(el('h3', 'om__section', 'Groups'));
       for (const r of groupRooms) {
@@ -626,9 +650,8 @@ function init() {
       const st = el('div', 'om__state');
       // Never a dead end: the room everyone is in, and the place to find people.
       const row = el('span', 'om__state-acts');
-      const g = el('button', 'om__go', 'Global chat'); g.type = 'button'; g.addEventListener('click', () => showTab('global', { focus: true }));
-      const w = el('a', 'om__go om__go--quiet', 'Find people') as HTMLAnchorElement; w.href = '/musicians';
-      newBtn.className = 'om__go om__go--quiet'; row.append(g, w, newBtn);
+      const w = el('a', 'om__go', 'Find people') as HTMLAnchorElement; w.href = '/musicians';
+      newBtn.className = 'om__go om__go--quiet'; row.append(w, newBtn);
       st.append(el('strong', '', 'No messages yet'), row);
       cf.append(st);
     }
@@ -824,6 +847,8 @@ function init() {
     const o = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-open-messages]');
     if (o) {
       e.preventDefault();
+      // The rail's Messages item is a switch: a second tap puts the panel away.
+      if (o.classList.contains('rail__i') && isOpen()) { close(); return; }
       const want = o.dataset.openMessages;
       tab = want === 'private' || want === 'group' ? (want === 'group' && !o.dataset.groupId ? 'private' : want) : 'global';
       if (isOpen()) showTab(tab); else open();
@@ -932,7 +957,7 @@ function init() {
   if (ask) {
     params.delete('messages');
     history.replaceState(history.state, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
-    tab = ask === 'private' || ask === 'group' ? 'private' : 'global';
+    tab = ask === 'global' || !signedIn() ? 'global' : 'private';
   }
   const ui = readUI();
   if (signedIn()) {

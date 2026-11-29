@@ -1,0 +1,180 @@
+---
+/**
+ * A public studio session. Anyone sees what, when, the city, the studio's name, the host and who is going.
+ * Members ask to join; the host accepts or declines. The address shows only to the host and accepted people.
+ * The session's folder (Bogo 2026-11-29): the host and the people in it post words and pictures here, during and
+ * after. They see all of it; everyone else sees only what an author also put on their own feed.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import FeedRow from '@/components/feed/FeedRow.astro';
+import Composer from '@/components/feed/Composer.astro';
+import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
+import { postsReady, sessionPosts } from '@/server/posts';
+import '@/styles/app.css';
+import '@/styles/feedback.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const db = Astro.locals.runtime.env.DB;
+const s = await getSession(db, Astro.params.id ?? '');
+if (!s) return new Response(null, { status: 404 });
+const seat = await seatFor(db, s, user?.id ?? null);
+// Invite only: the host, the invited and the people in it. Nobody else learns it exists.
+if (s.inviteOnly && !seat.role) return new Response(null, { status: 404 });
+const studio = await studioOf(db, s).catch(() => null);
+const canInvite = seat.role === 'host' && (await invitesReady(db));
+const open = s.status === 'open' && !s.past;
+const posting = await postsReady(db);
+const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
+const canPost = folder.member && s.status !== 'canceled' && !!user?.emailVerified;
+const initial = (n: string) => n.slice(0, 1).toUpperCase();
+const face = (p: { name: string; photo: string | null }) => (p.photo ? `background-image:url("${p.photo}")` : undefined);
+---
+<BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
+  <section class="app">
+    <article class="os" data-session={s.id}>
+      <p class="os__k">Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
+      <h1 class="os__title">{s.title}</h1>
+      <p class="os__when">{s.when}</p>
+      {studio ? (
+        <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
+      ) : <p class="os__where">{s.remote ? 'Remote' : [s.studio, s.city].filter(Boolean).join(' · ')}</p>}
+      {seat.address && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
+      {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
+      {s.note && <p class="os__note">{s.note}</p>}
+
+      <a class="os__host" href={'/' + s.host.handle}>
+        <span class="os__face" style={face(s.host)} aria-hidden="true">{!s.host.photo && initial(s.host.name)}</span>
+        <span><small>Host</small><b>{s.host.name}</b></span>
+      </a>
+
+      <div class="os__act">
+        <span class="os__spots"><b>{s.taken} / {s.spots}</b> {s.left > 0 ? 'in' : 'Full'}</span>
+        {open && seat.role === 'invited' && <><span class="os__pill is-in">You’re invited</span><button class="btn-app" type="button" data-act="accept-invite">Join</button><button class="btn-app btn-app--ghost" type="button" data-act="decline-invite">Decline</button></>}
+        {open && seat.role === null && (user
+          ? (s.left > 0 && <button class="btn-app" type="button" data-act="join">Ask to join</button>)
+          : <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a>)}
+        {open && seat.role === 'requested' && <><span class="os__pill">Asked</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Withdraw</button></>}
+        {open && seat.role === 'accepted' && <><span class="os__pill is-in">You’re in</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Leave</button></>}
+        {seat.role === 'declined' && <span class="os__pill">Not this time</span>}
+        {open && seat.role === 'host' && <button class="btn-app btn-app--ghost" type="button" data-act="cancel" data-confirm="Cancel this session?">Cancel session</button>}
+      </div>
+      <p class="os__msg" data-msg role="status" aria-live="polite"></p>
+
+      {seat.role === 'host' && seat.requests.length > 0 && (
+        <section class="os__sec">
+          <h2>Requests</h2>
+          <ul role="list">{seat.requests.map((p) => (
+            <li>
+              <a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a>
+              <span class="os__btns"><button class="btn-app btn-app--ghost" type="button" data-message-handle={p.handle}>Message</button><button class="btn-app" type="button" data-act="accept" data-user={p.userId}>Accept</button><button class="btn-app btn-app--ghost" type="button" data-act="decline" data-user={p.userId}>Decline</button></span>
+            </li>
+          ))}</ul>
+        </section>
+      )}
+      {canInvite && open && (
+        <section class="os__sec">
+          <h2>Invited</h2>
+          {seat.invited.length > 0 && <ul role="list">{seat.invited.map((p) => (
+            <li>
+              <a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a>
+              <span class="os__btns"><button class="btn-app btn-app--ghost" type="button" data-act="uninvite" data-user={p.userId}>Remove</button></span>
+            </li>
+          ))}</ul>}
+          <div class="os__find" data-invite>
+            <input class="input" type="search" autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
+            <ul role="list" data-res></ul>
+          </div>
+        </section>
+      )}
+      {seat.going.length > 0 && (
+        <section class="os__sec">
+          <h2>Going</h2>
+          <ul role="list">{seat.going.map((p) => (
+            <li><a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a></li>
+          ))}</ul>
+        </section>
+      )}
+      {(canPost || folder.posts.length > 0) && (
+        <section class="os__sec os__folder" id="posts">
+          <h2>Posts and pictures</h2>
+          {canPost && <Composer sessionId={s.id} placeholder="Post to this session" />}
+          {folder.posts.length > 0 && <ul class="fb__rows" role="list">{folder.posts.map((post) => <FeedRow item={{ kind: 'post', at: post.at, post, via: null, viaMine: false }} can={!!user} folder />)}</ul>}
+        </section>
+      )}
+    </article>
+  </section>
+</BaseLayout>
+
+<script>
+  import '@/scripts/posts.ts';
+  // The host tags more people in: type a name, tap, they are invited.
+  const inv = document.querySelector<HTMLElement>('[data-invite]');
+  if (inv) {
+    const q = inv.querySelector('input')!, res = inv.querySelector<HTMLElement>('[data-res]')!, sid = document.querySelector<HTMLElement>('[data-session]')!.dataset.session;
+    let n = 0, timer = 0;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(async () => {
+      const mine = ++n, term = q.value.trim();
+      const d = term.length < 2 ? { people: [] } : (await (await fetch('/api/people?q=' + encodeURIComponent(term), { credentials: 'same-origin' })).json().catch(() => ({}))) as { people?: { handle: string; name: string; self: boolean }[] };
+      if (mine !== n) return;
+      res.replaceChildren(...(d.people ?? []).filter((p) => !p.self).map((p) => {
+        const li = document.createElement('li'), b = document.createElement('b'), btn = document.createElement('button');
+        b.textContent = p.name; btn.type = 'button'; btn.className = 'btn-app btn-app--ghost'; btn.textContent = 'Invite'; btn.dataset.act = 'invite'; btn.dataset.user = p.handle;
+        li.append(b, btn); return li;
+      }));
+    }, 160); });
+  }
+  const root = document.querySelector<HTMLElement>('[data-session]');
+  if (root) {
+    const msg = root.querySelector<HTMLElement>('[data-msg]')!;
+    root.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
+      if (!b || b.disabled) return;
+      // A second tap confirms a cancel; no browser dialog.
+      if (b.dataset.confirm && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to cancel'; return; }
+      b.disabled = true; msg.textContent = '';
+      try {
+        const r = await fetch('/api/sessions/' + root.dataset.session, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, userId: b.dataset.user }) });
+        const d = await r.json().catch(() => ({})) as { error?: string };
+        if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+        location.reload();
+      } catch (err) { msg.textContent = (err as Error).message; b.disabled = false; }
+    });
+  }
+</script>
+
+<style>
+  .os { width: 100%; max-width: 620px; margin-inline: auto; }
+  .os__k { margin: 0 0 10px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .os__title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); font-weight: 300; letter-spacing: -0.04em; line-height: 1.04; text-wrap: balance; }
+  .os__when { margin: 16px 0 0; font-size: 17px; color: var(--text); }
+  .os__where { margin: 4px 0 0; font-size: 15px; color: var(--text-2); }
+  .os__addr { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
+  .os__addr span { display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .os__need { margin: 18px 0 0; font-size: 17px; letter-spacing: -0.01em; }
+  .os__need span { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .os__spots b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+  .os__note { margin: 18px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-2); white-space: pre-line; }
+  .os__studio { display: flex; align-items: center; gap: 14px; margin-top: 14px; color: inherit; text-decoration: none; }
+  .os__studio-img { flex: none; width: 120px; aspect-ratio: 3 / 2; border-radius: var(--r-card); background: var(--surface-hover) center / cover no-repeat; }
+  .os__studio b { display: block; font-weight: 500; font-size: 17px; } .os__studio small { font-size: 14px; color: var(--text-2); }
+  .os__find { margin-top: 10px; } .os__find ul:empty { display: none; }
+  .os__host { display: inline-flex; align-items: center; gap: 12px; margin-top: 24px; color: inherit; text-decoration: none; }
+  .os__host small { display: block; font-size: 12px; color: var(--text-3); }
+  .os__host b { font-weight: 500; }
+  .os__face { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; color: var(--text-3); font-size: 15px; font-weight: 500; }
+  .os__face.is-sm { width: 36px; height: 36px; font-size: 13px; }
+  .os__act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
+  .os__spots { margin-right: auto; font-size: 14px; color: var(--text-2); }
+  .os__pill { padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13px; color: var(--text-2); }
+  .os__pill.is-in { border-color: var(--accent); color: var(--text); }
+  .os__msg { min-height: 1.2em; margin: 10px 0 0; font-size: 13.5px; color: var(--danger, #e5484d); }
+  .os__sec { margin-top: 28px; }
+  .os__sec h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--text-3); }
+  .os__sec ul { margin: 0; padding: 0; }
+  .os__folder .pn { margin-top: 4px; }
+  .os__sec:not(.os__folder) li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-faint); }
+  .os__sec:not(.os__folder) li a { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+  .os__sec:not(.os__folder) li b { font-weight: 500; }
+  .os__btns { display: flex; gap: 8px; }
+</style>
