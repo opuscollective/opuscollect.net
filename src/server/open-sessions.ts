@@ -4,7 +4,8 @@
  * - The host approves each person (Bogo's choice). Nobody joins by themselves.
  * - The public sees the city and the studio's name. The address goes only to the host and to accepted people.
  * - Hosting and asking need a published profile (a confirmed, real member), like everything else on Opus.
- * - Spots are the host's number; accepting stops when they are taken.
+ * - Spots are the host's number (Bogo: the host sets the max, not the studio); accepting stops when they are taken. Shown as "4 / 10".
+ * - `note` is the session's goal (what will go on); `looking_for` is who the host needs ("R&B vocalists"), shown on the card.
  * Real rows only. Safe before migration 0019 reaches a database (`sessionsReady`).
  */
 import { HttpError, now, randomId, str, audit } from './util';
@@ -27,7 +28,7 @@ export function sessionsReady(db: D1Database): Promise<boolean> {
 
 export interface Person { userId: string; handle: string; name: string; photo: string | null }
 export interface OpenSession {
-  id: string; href: string; title: string; note: string; startAt: number; endAt: number | null; timezone: string; when: string;
+  id: string; href: string; title: string; note: string; lookingFor: string; startAt: number; endAt: number | null; timezone: string; when: string;
   placeId: string; metroId: string; city: string; studio: string; spots: number; taken: number; left: number; status: 'open' | 'canceled'; past: boolean; host: Person;
 }
 type JoinStatus = 'requested' | 'accepted' | 'declined';
@@ -41,7 +42,7 @@ export interface SessionSeat {
 }
 
 interface Row {
-  id: string; host_user_id: string; title: string; note: string; start_at: number; end_at: number | null; timezone: string; place_id: string; studio: string; address: string;
+  id: string; host_user_id: string; title: string; note: string; looking_for: string; start_at: number; end_at: number | null; timezone: string; place_id: string; studio: string; address: string;
   spots: number; status: 'open' | 'canceled'; taken: number; handle: string; display_name: string; photo_key: string | null;
 }
 const SELECT = `SELECT s.*, p.handle, p.display_name, p.photo_key,
@@ -51,7 +52,7 @@ const endsAt = (r: { start_at: number; end_at: number | null }) => r.end_at ?? r
 function view(r: Row, t = now()): OpenSession {
   const pl = PLACE_BY_ID.get(r.place_id);
   return {
-    id: r.id, href: '/sessions/' + r.id, title: r.title, note: r.note, startAt: r.start_at, endAt: r.end_at, timezone: r.timezone, when: formatEventWhen(r.start_at, r.end_at, r.timezone, t),
+    id: r.id, href: '/sessions/' + r.id, title: r.title, note: r.note, lookingFor: r.looking_for ?? '', startAt: r.start_at, endAt: r.end_at, timezone: r.timezone, when: formatEventWhen(r.start_at, r.end_at, r.timezone, t),
     placeId: r.place_id, metroId: pl?.metroId ?? r.place_id, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', studio: r.studio,
     spots: r.spots, taken: r.taken, left: Math.max(0, r.spots - r.taken), status: r.status, past: endsAt(r) < t,
     host: { userId: r.host_user_id, handle: r.handle, name: r.display_name, photo: mediaUrl(r.photo_key) },
@@ -91,9 +92,9 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const spots = Math.round(Number(body.spots));
   if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
   const id = randomId(9);
-  await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
-    .bind(id, user.id, title, str(body.note, 600), startAt, endAt, timezone, placeId, str(body.studio, 80), str(body.address, 200), spots, t, t).run();
+  await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
+    .bind(id, user.id, title, str(body.note, 600), str(body.lookingFor, 60), startAt, endAt, timezone, placeId, str(body.studio, 80), str(body.address, 200), spots, t, t).run();
   await audit(env.DB, user.id, 'open_session.create', { id });
   return { id, href: '/sessions/' + id };
 }

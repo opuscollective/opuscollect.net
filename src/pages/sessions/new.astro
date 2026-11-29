@@ -26,6 +26,8 @@ const live = profile?.status === 'published';
       ) : (
         <form class="form" data-session-form novalidate>
           <label class="field"><span>Session</span><input class="input" name="title" maxlength="80" required placeholder="Writing session, R&B" /></label>
+          <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>
+          <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
           <div class="osf__row">
             <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
             <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
@@ -34,8 +36,7 @@ const live = profile?.status === 'published';
           <label class="field"><span>City</span><PlaceSelect selected={profile.placeId ?? null} required /></label>
           <label class="field"><span>Studio</span><input class="input" name="studio" maxlength="80" placeholder="Studio or room name" /><small>Public.</small></label>
           <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people you accept see this.</small></label>
-          <label class="field"><span>Spots</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
-          <label class="field"><span>Note</span><textarea class="textarea" name="note" maxlength="600" rows="3" placeholder="Who you’re looking for"></textarea></label>
+          <label class="field"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
           <div data-status class="form-status"></div>
           <div class="row"><button class="btn-app" type="submit">Open session</button></div>
         </form>

@@ -6,14 +6,15 @@ CREATE TABLE open_sessions (
   id            TEXT PRIMARY KEY,
   host_user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title         TEXT NOT NULL,
-  note          TEXT NOT NULL DEFAULT '',
+  note          TEXT NOT NULL DEFAULT '',  -- the goal: what will go on in the session
+  looking_for   TEXT NOT NULL DEFAULT '',  -- who the host needs, e.g. "R&B vocalists"
   start_at      INTEGER NOT NULL,
   end_at        INTEGER,
   timezone      TEXT NOT NULL,
   place_id      TEXT NOT NULL,             -- city level, public
   studio        TEXT NOT NULL DEFAULT '',  -- studio or room name, public
   address       TEXT NOT NULL DEFAULT '',  -- private: host and accepted people only
-  spots         INTEGER NOT NULL DEFAULT 4,
+  spots         INTEGER NOT NULL DEFAULT 4,  -- the cap, set by the host
   status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'canceled')),
   created_at    INTEGER NOT NULL,
   updated_at    INTEGER NOT NULL

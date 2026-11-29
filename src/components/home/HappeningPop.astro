@@ -4,7 +4,11 @@
  * middle of the screen, scheduled out as Tonight, This week and This month, scrollable.
  * Anything with [data-open-happening], and any plain link to /world/happening, opens it. Rows come from
  * /api/happening (src/server/happening.ts, happeningFeed) and are cut by the viewer's own clock.
- * A quiet city shows real rows from everywhere under "Global", never a blank. Few words: time, picture, title, one line, tag.
+ * A quiet city shows real rows from everywhere under "Global", never a blank.
+ * Visual (Bogo 2026-11-29): the same listing cards as World's directory (big 3:2 picture, details beneath, 3px gaps,
+ * sharp corners). The picture is the event's or party's own graphic, else the person's photo, else a quiet initial.
+ * Every card says what it is on the picture (Session, Show, Open mic, Listening party, Song, Joined), and the kinds
+ * present can be tapped to filter. A session card also carries who it is looking for and "4 / 10".
  */
 const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This month']] as const;
 ---
@@ -23,6 +27,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     </header>
     <div class="hap__tabs" role="tablist" aria-label="When">
       {TABS.map(([k, label], i) => <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-hap-tab={k}>{label}</button>)}
+      <span class="hap__kinds" data-hap-kinds></span>
     </div>
     <div class="hap__scroll" data-hap-scroll>
       <ul class="hap__list" role="list" data-hap-local></ul>
@@ -36,7 +41,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
 </div>
 
 <script>
-  import type { HapRow } from '@/server/happening';
+  import type { HapRow, HapKind } from '@/server/happening';
   const wrap = document.querySelector<HTMLElement>('[data-hapx]');
   if (wrap) {
     const hap = wrap.querySelector<HTMLElement>('[data-hap]')!;
@@ -50,19 +55,25 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     const hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }), hr = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
     const clock = (at: number) => (new Date(at).getMinutes() ? hm : hr).format(at);
     const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' });
+    const KINDS: [HapKind, string][] = [['session', 'Sessions'], ['show', 'Shows'], ['event', 'Events'], ['party', 'Parties'], ['song', 'Songs'], ['member', 'People']];
+    let only: HapKind | null = null;
     const ago = (ms: number) => (ms < 3_600_000 ? Math.max(1, Math.round(ms / 60_000)) + 'm' : ms < DAY ? Math.round(ms / 3_600_000) + 'h' : Math.round(ms / DAY) + 'd');
     const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
     let feed: Feed | null = null, tab: Tab = 'tonight', opener: HTMLElement | null = null;
     try { const s = localStorage.getItem('opus.hap.tab'); if (s === 'week' || s === 'month') tab = s; } catch { /* private mode */ }
 
     function row(r: HapRow, now: number, end: number) {
-      const li = el('li', ''), a = el('a', '') as HTMLAnchorElement; a.href = r.href;
-      const time = r.when === 'new' ? ago(now - r.at) : r.live ? 'Now' : r.at <= end ? clock(r.at) : day.format(r.at);
-      const img = el('span', 'hap__img' + (r.round ? ' is-round' : ''), r.image ? '' : r.title.slice(0, 1)); img.setAttribute('aria-hidden', 'true');
-      if (r.image) img.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`;
-      const t = el('span', 'hap__t'); t.append(el('b', '', r.title)); if (r.sub) t.append(el('small', '', r.sub));
-      a.append(el('span', 'hap__time', time), img, t, el('span', 'hap__tag' + (r.live ? ' is-live' : r.mine ? ' is-mine' : ''), r.live ? 'Live' : r.tag));
-      li.append(a); return li;
+      const li = el('li', 'hapc' + (r.mine ? ' is-mine' : '')), a = el('a', '') as HTMLAnchorElement; a.href = r.href;
+      const time = r.when === 'new' ? ago(now - r.at) : r.live ? '' : r.at <= end ? clock(r.at) : day.format(r.at) + ' · ' + clock(r.at);
+      const media = el('span', 'hapc__media', r.image ? '' : r.title.slice(0, 1)); media.dataset.kind = r.kind;
+      if (r.image) media.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`;
+      const pills = el('span', 'hapc__pills');
+      if (r.live) pills.append(el('span', 'hapc__pill is-live', 'Live'));
+      pills.append(el('span', 'hapc__pill', r.tag));
+      media.append(pills); if (time) media.append(el('span', 'hapc__time', time));
+      const body = el('span', 'hapc__body'); body.append(el('b', '', r.title)); if (r.sub) body.append(el('small', '', r.sub));
+      if (r.need || r.count) { const n = el('span', 'hapc__need'); n.append(el('span', '', r.need ? 'Looking for ' + r.need : '')); if (r.count) n.append(el('b', '', r.count)); body.append(n); }
+      a.append(media, body); li.append(a); return li;
     }
     function draw() {
       for (const b of tabs) { const on = b.dataset.hapTab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
@@ -73,11 +84,20 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
       const fits = (r: HapRow, wide: boolean) => (r.when === 'up'
         ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= (wide ? now + SPAN.month : tab === 'tonight' ? end : now + SPAN[tab]))
         : wide || r.at >= now - SPAN[tab]);
-      const local = feed.local.filter((r) => fits(r, false));
+      const inTime = feed.local.filter((r) => fits(r, false));
+      // What is here, by kind: tap one to see only that.
+      const here = KINDS.filter(([k]) => inTime.some((r) => r.kind === k));
+      if (only && !here.some(([k]) => k === only)) only = null;
+      $('[data-hap-kinds]').replaceChildren(...(here.length > 1 ? here : []).map(([k, label]) => {
+        const b = el('button', '', label) as HTMLButtonElement; b.type = 'button'; b.setAttribute('aria-pressed', String(only === k));
+        b.addEventListener('click', () => { only = only === k ? null : k; draw(); }); return b;
+      }));
+      const local = only ? inTime.filter((r) => r.kind === only) : inTime;
       // A quiet city: real rows from everywhere, so the panel is never blank.
-      const global = local.length < 3 ? feed.global.filter((r) => fits(r, true)).slice(0, 8 - local.length) : [];
+      const global = !only && local.length < 3 ? feed.global.filter((r) => fits(r, true)).slice(0, 8 - local.length) : [];
       const ups = local.filter((r) => r.when === 'up').length;
-      lists.local.replaceChildren(...local.map((r, i) => { const li = row(r, now, end); if (ups && i === ups) li.className = 'is-first-new'; return li; }));
+      void ups;
+      lists.local.replaceChildren(...local.map((r) => row(r, now, end)));
       lists.global.replaceChildren(...global.map((r) => row(r, now, end)));
       $('[data-hap-glabel]').hidden = !global.length;
       $('[data-hap-none]').hidden = local.length + global.length > 0;
@@ -129,7 +149,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
   .hapx.is-open .hapx__scrim { opacity: 1; }
   html.hap-open { overflow: hidden; }
 
-  .hap { position: relative; display: flex; flex-direction: column; width: min(760px, 100%); height: min(780px, 100%); border-radius: 24px; background: var(--surface-raised); color: var(--text);
+  .hap { position: relative; display: flex; flex-direction: column; width: min(980px, 100%); height: min(820px, 100%); border-radius: 24px; background: var(--surface-raised); color: var(--text);
     box-shadow: 0 0 0 1px var(--line-faint), 0 30px 80px -30px var(--shadow-c); overflow: hidden; outline: none;
     opacity: 0; transform: translateY(8px) scale(.985); transition: opacity var(--m-menu) var(--m-ease), transform var(--m-menu) var(--m-ease); }
   .hapx.is-open .hap { opacity: 1; transform: none; }
@@ -144,29 +164,40 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
   .hap__x:hover { background: var(--nav-hover); color: var(--text); }
   .hap__x svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 
-  .hap__tabs { display: flex; gap: 4px; padding: 18px 24px 14px; border-bottom: 1px solid var(--line-faint); }
+  .hap__tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 18px 24px 14px; border-bottom: 1px solid var(--line-faint); }
   .hap__tabs button { height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-3); font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
   .hap__tabs button:hover { color: var(--text); }
   .hap__tabs button[aria-selected='true'] { background: var(--text); color: var(--bg); }
-  .hap__x:focus-visible, .hap__host:focus-visible, .hap__tabs button:focus-visible, .hap__list a:focus-visible, .hap__none a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hap__x:focus-visible, .hap__host:focus-visible, .hap__tabs button:focus-visible, .hapc a:focus-visible, .hap__none a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  .hap__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 16px; }
+  .hap__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px 3px 16px; }
   .hap:not(.is-ready) .hap__scroll { visibility: hidden; }
   .hap__label { margin: 16px 12px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
   .hap__label[hidden] { display: none; }
-  .hap__list { margin: 0; padding: 0; list-style: none; }
-  .hap__list li.is-first-new { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-faint); }
-  .hap__list a { display: grid; grid-template-columns: 60px 52px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 14px; color: inherit; text-decoration: none; }
-  .hap__list a:hover { background: var(--nav-hover); }
-  .hap__time { white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-2); }
-  .hap__img { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px; background: var(--surface-hover) center / cover no-repeat; color: var(--text-3); font-size: 16px; font-weight: 500; }
-  .hap__img.is-round { border-radius: 50%; }
-  .hap__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .hap__t b { font-size: 15.5px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hap__t small { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hap__tag { padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 11px; color: var(--text-3); white-space: nowrap; }
-  .hap__tag.is-live { border-color: transparent; background: #e5484d; color: #fff; font-weight: 600; }
-  .hap__tag.is-mine { border-color: var(--accent); color: var(--text); }
+  .hap__list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  /* The World listing card: big 3:2 picture, details right under it, sharp corners, cards nearly touching. */
+  .hapc { background: var(--c-surface-2, var(--surface-hover)); transition: background-color var(--m-hover) var(--m-ease); }
+  .hapc:hover { background: var(--surface-hover); }
+  .hapc.is-mine { box-shadow: inset 0 0 0 1px var(--accent); }
+  .hapc a { display: block; height: 100%; color: inherit; text-decoration: none; }
+  .hapc__media { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 2; overflow: hidden; background: var(--surface-sunken, var(--surface-hover)) center / cover no-repeat;
+    color: var(--text-3); font-size: 44px; font-weight: 200; letter-spacing: -0.04em; }
+  .hapc__media:not([style]) { background-image: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
+  .hapc__media[data-kind='session']:not([style]) { background-image: radial-gradient(120% 90% at 80% 100%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%); }
+  .hapc__pills { position: absolute; left: 8px; top: 8px; display: flex; gap: 4px; }
+  .hapc__pill, .hapc__time { padding: 4px 9px; border-radius: var(--r-pill); background: rgba(12, 12, 14, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: 11px; font-weight: 500; letter-spacing: 0; line-height: 1.2; white-space: nowrap; }
+  .hapc__pill.is-live { background: #e5484d; font-weight: 600; }
+  .hapc__time { position: absolute; right: 8px; bottom: 8px; font-variant-numeric: tabular-nums; }
+  .hapc__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 9px 11px 12px; }
+  .hapc__body b { font-size: 14.5px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hapc__body small { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hapc__need { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
+  .hapc__need span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hapc__need b { flex: none; font-size: 12.5px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .hap__kinds { display: flex; gap: 4px; margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line-faint); }
+  .hap__kinds:empty { display: none; }
+  .hap__tabs .hap__kinds button { font-weight: 400; }
+  .hap__tabs .hap__kinds button[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
   .hap__none:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 12px; }
   .hap__none a { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13.5px; color: var(--text); text-decoration: none; }
 
@@ -176,8 +207,8 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     .hap { width: 100%; height: 100%; border-radius: 0; }
     .hap__head { padding: calc(18px + env(safe-area-inset-top)) 18px 0; }
     .hap__tabs { padding: 14px 14px 12px; }
-    .hap__scroll { padding: 6px 6px calc(16px + env(safe-area-inset-bottom)); }
-    .hap__list a { grid-template-columns: 52px 44px minmax(0, 1fr) auto; gap: 10px; padding: 9px 10px; }
-    .hap__img { width: 44px; height: 44px; }
+    .hap__scroll { padding: 3px 0 calc(16px + env(safe-area-inset-bottom)); }
+    .hap__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hapc__need span { white-space: normal; }
   }
 </style>

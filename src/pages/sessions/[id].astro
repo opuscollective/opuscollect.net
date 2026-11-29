@@ -25,6 +25,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       <p class="os__when">{s.when}</p>
       <p class="os__where">{[s.studio, s.city].filter(Boolean).join(' · ')}</p>
       {seat.address && <p class="os__addr"><span>Address</span>{seat.address}</p>}
+      {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}
 
       <a class="os__host" href={'/' + s.host.handle}>
@@ -33,7 +34,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       </a>
 
       <div class="os__act">
-        <span class="os__spots">{s.left > 0 ? `${s.left} of ${s.spots} spots open` : 'Full'}</span>
+        <span class="os__spots"><b>{s.taken} / {s.spots}</b> {s.left > 0 ? 'in' : 'Full'}</span>
         {open && seat.role === null && (user
           ? (s.left > 0 && <button class="btn-app" type="button" data-act="join">Ask to join</button>)
           : <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a>)}
@@ -95,6 +96,9 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__where { margin: 4px 0 0; font-size: 15px; color: var(--text-2); }
   .os__addr { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
   .os__addr span { display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .os__need { margin: 18px 0 0; font-size: 17px; letter-spacing: -0.01em; }
+  .os__need span { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .os__spots b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
   .os__note { margin: 18px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-2); white-space: pre-line; }
   .os__host { display: inline-flex; align-items: center; gap: 12px; margin-top: 24px; color: inherit; text-decoration: none; }
   .os__host small { display: block; font-size: 12px; color: var(--text-3); }

@@ -15,7 +15,7 @@ import { feedbackReady, listTracks, type FeedbackTrack } from './feedback';
 import { listMyBookings } from './bookings';
 import { listOpenSessions, mySessions, type OpenSession } from './open-sessions';
 
-export interface HappeningItem { kind: 'party' | 'event'; href: string; title: string; by: string; when: string; at: number; image: string | null; live: boolean; tag: string; listening?: number }
+export interface HappeningItem { kind: 'party' | 'event'; href: string; title: string; by: string; when: string; at: number; image: string | null; live: boolean; tag: string; show?: boolean; listening?: number }
 export interface HappeningPerson { href: string; name: string; photo: string | null; specialty: string; isNew: boolean; at: number }
 export interface HappeningStudio { href: string; name: string; photo: string | null; line: string; isSample: boolean }
 export interface Happening {
@@ -43,7 +43,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
   ]);
   const items: HappeningItem[] = [
     ...parties.filter((p) => p.city === city.name).map((p): HappeningItem => ({ kind: 'party', href: p.href, title: p.title, by: p.host, when: p.label, at: p.startsAt, image: p.cover, live: p.live, tag: 'Listening party', listening: p.listening })),
-    ...events.map((e): HappeningItem => ({ kind: 'event', href: e.href, title: e.title, by: [e.venue, e.organizer.name].filter(Boolean).join(' · '), when: e.when, at: e.startAt, image: e.image, live: e.startAt <= t, tag: e.categoryLabel })),
+    ...events.map((e): HappeningItem => ({ kind: 'event', href: e.href, title: e.title, by: [e.venue, e.organizer.name].filter(Boolean).join(' · '), when: e.when, at: e.startAt, image: e.image, live: e.startAt <= t, tag: eventKind(e.category, e.categoryLabel).tag, show: eventKind(e.category, e.categoryLabel).kind === 'show' })),
   ].sort((a, b) => Number(b.live) - Number(a.live) || a.at - b.at).slice(0, 12);
   const inCity = (l: { location: { city: string }; metro?: { name: string } }) => l.metro?.name === city.name || l.location.city === city.name || l.location.city === `${city.name} area`;
   const studios = dir.listings.filter((l): l is StudioListing => l.kind === 'studio' && inCity(l)).slice(0, 4)
@@ -62,14 +62,18 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
  * just arrived (a song posted, a member who joined). Public studio sessions (open-sessions.ts) are `up` rows. `global` is the same from everywhere, shown when the city is quiet.
  * Real rows only. A member's own booked sessions are included for them alone.
  */
-export interface HapRow { key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
+export type HapKind = 'session' | 'show' | 'event' | 'party' | 'song' | 'member';
+/** `need`: who a session is looking for. `count`: accepted people against the host's cap, "4 / 10". */
+export interface HapRow { kind: HapKind; need?: string; count?: string; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
 export interface HapFeed { city: Place | null; slug: string; local: HapRow[]; global: HapRow[] }
 
 const MONTH_MS = 31 * 86_400_000;
-const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ key: 'song:' + s.id, when: 'new', at: s.at, href: '/feedback/' + s.id, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
-const spotsLine = (s: OpenSession) => (s.left > 0 ? `${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : 'Full');
-const session = (s: OpenSession, withCity: boolean): HapRow => ({ key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
-  sub: [s.studio || s.host.name, withCity ? s.city : '', spotsLine(s)].filter(Boolean).join(' · '), image: s.host.photo, round: true, tag: 'Session', live: s.startAt <= Date.now() });
+const SHOWS = new Set(['performance', 'open_mic', 'showcase']);
+/** What an event is, said plainly on its card: a show, or the kind of event. */
+const eventKind = (category: string, label: string): { kind: HapKind; tag: string } => (SHOWS.has(category) ? { kind: 'show', tag: category === 'performance' ? 'Show' : label } : { kind: 'event', tag: category === 'other' ? 'Event' : label });
+const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ kind: 'song', key: 'song:' + s.id, when: 'new', at: s.at, href: '/feedback/' + s.id, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
+const session = (s: OpenSession, withCity: boolean): HapRow => ({ kind: 'session', need: s.lookingFor, count: `${s.taken} / ${s.spots}`, key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
+  sub: [s.studio || s.host.name, withCity ? s.city : ''].filter(Boolean).join(' · '), image: s.host.photo, round: true, tag: 'Session', live: s.startAt <= Date.now() });
 const order = (rows: HapRow[]) => [...rows.filter((r) => r.when === 'up').sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at), ...rows.filter((r) => r.when === 'new').sort((a, b) => b.at - a.at)];
 
 export async function happeningFeed(env: Env, metroId: string | null, userId: string | null, t = Date.now()): Promise<HapFeed> {
@@ -86,12 +90,12 @@ export async function happeningFeed(env: Env, metroId: string | null, userId: st
   ]);
   const local: HapRow[] = [];
   if (h) {
-    for (const x of h.items) if (x.live || x.at < t + MONTH_MS) local.push({ key: x.kind + ':' + x.href, when: 'up', at: x.at, href: x.href, title: x.title, sub: x.by, image: x.image, tag: x.tag, live: x.live });
-    for (const p of h.people) if (p.isNew) local.push({ key: 'member:' + p.href, when: 'new', at: p.at, href: p.href, title: p.name, sub: p.specialty, image: p.photo, round: true, tag: 'Joined' });
+    for (const x of h.items) if (x.live || x.at < t + MONTH_MS) local.push({ kind: x.kind === 'party' ? 'party' : x.show ? 'show' : 'event', key: x.kind + ':' + x.href, when: 'up', at: x.at, href: x.href, title: x.title, sub: x.by, image: x.image, tag: x.tag, live: x.live });
+    for (const p of h.people) if (p.isNew) local.push({ kind: 'member', key: 'member:' + p.href, when: 'new', at: p.at, href: p.href, title: p.name, sub: p.specialty, image: p.photo, round: true, tag: 'Joined' });
   }
   // The member's own accepted sessions: theirs alone, wherever the studio is.
   for (const b of bookings) if (b.status === 'accepted' && b.start_at && b.start_at > t - 3 * 3_600_000 && b.start_at < t + MONTH_MS) {
-    local.push({ key: 'session:' + b.id, when: 'up', at: b.start_at, href: '/account/bookings', title: b.service_name, sub: b.studio_name, image: null, tag: 'Your session', mine: true });
+    local.push({ kind: 'session', key: 'session:' + b.id, when: 'up', at: b.start_at, href: '/account/bookings', title: b.service_name, sub: b.studio_name, image: null, tag: 'Your session', mine: true });
   }
   // Public studio sessions in this city, and the member's own wherever they are (hosting, or accepted into).
   const own = new Map(mine.map((m) => [m.id, m]));
@@ -103,8 +107,8 @@ export async function happeningFeed(env: Env, metroId: string | null, userId: st
   const have = new Set(local.map((r) => r.key));
   const global: HapRow[] = [
     ...openSessions.map((x) => session(x, true)),
-    ...allParties.map((p): HapRow => ({ key: 'party:' + p.href, when: 'up', at: p.startsAt, href: p.href, title: p.title, sub: [p.host, p.city].filter(Boolean).join(' · '), image: p.cover, tag: 'Listening party', live: p.live })),
-    ...allEvents.map((e): HapRow => ({ key: 'event:' + e.href, when: 'up', at: e.startAt, href: e.href, title: e.title, sub: [e.venue, e.place].filter(Boolean).join(' · '), image: e.image, tag: e.categoryLabel, live: e.startAt <= t })),
+    ...allParties.map((p): HapRow => ({ kind: 'party', key: 'party:' + p.href, when: 'up', at: p.startsAt, href: p.href, title: p.title, sub: [p.host, p.city].filter(Boolean).join(' · '), image: p.cover, tag: 'Listening party', live: p.live })),
+    ...allEvents.map((e): HapRow => ({ ...eventKind(e.category, e.categoryLabel), key: 'event:' + e.href, when: 'up', at: e.startAt, href: e.href, title: e.title, sub: [e.venue, e.place].filter(Boolean).join(' · '), image: e.image, live: e.startAt <= t })),
     ...globalSongs.map((s) => song(s, true)),
   ].filter((r) => !have.has(r.key));
   return { city: h?.city ?? null, slug: h?.slug ?? '', local: order(local), global: order(global).slice(0, 14) };
