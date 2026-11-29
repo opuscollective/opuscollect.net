@@ -270,19 +270,31 @@ export async function initWorld(root: HTMLElement) {
   const quick = $('[data-quick]');
   type QF = { id: string; label: string; only?: string; on: () => boolean; toggle: () => void };
   /**
-   * Driving distance (Bogo 2026-11-29: people will drive two hours for a session, and can't see who is just outside
-   * their city). One tap widens results to everyone within about one or two hours of the city in view, measured
-   * as straight distance (80 km / 160 km), and the map frames the same circle.
+   * Radius (Bogo 2026-11-29, like Zillow: "a 200-mile radius or whatnot"; people will drive for a session and can't
+   * see who is just outside their city). One pill opens a slider, 10 to 300 miles from the city in view; results
+   * are everyone inside the circle, nearest first, and the map frames the same circle. Straight distance.
    */
-  const setReach = (kmWide: number) => {
-    if (reach === kmWide) { reach = 0; reachAt = null; if (place && map) map.flyToCity(place.lat, place.lng); return; }
+  const MI = 1.609344;
+  const radiusEl = $('[data-radius]'), radiusRange = $<HTMLInputElement>('[data-radius-range]'), radiusOut = $('[data-radius-out]');
+  let radiusOpen = false;
+  const miles = () => Math.round(reach / MI);
+  function setReach(mi: number, frame = true) {
     const at = place ?? reachAt ?? (map ? { ...map.getCenter(), name: 'here' } : null);
     if (!at) return;
-    reach = kmWide; reachAt = at; map?.frameRadius(at.lat, at.lng, kmWide);
-  };
+    reach = mi * MI; reachAt = at;
+    if (frame) map?.frameRadius(at.lat, at.lng, reach);
+  }
+  function clearReach() { const had = reach > 0; reach = 0; reachAt = null; radiusOpen = false; if (had && place && map) map.flyToCity(place.lat, place.lng); }
+  function syncRadius() {
+    radiusEl.hidden = !radiusOpen;
+    if (reach) radiusRange.value = String(miles());
+    radiusOut.textContent = `${radiusRange.value} mi${reachAt && reachAt.name !== 'here' ? ` of ${reachAt.name}` : ''}`;
+  }
+  radiusRange.addEventListener('input', () => { setReach(Number(radiusRange.value), false); syncRadius(); syncQuick(); render(true, true); });
+  radiusRange.addEventListener('change', () => { setReach(Number(radiusRange.value)); changed(); });
+  $('[data-radius-off]').addEventListener('click', () => { clearReach(); changed(); });
   const QUICK: QF[] = [
-    { id: 'r80', label: '1 hr away', on: () => reach === 80, toggle: () => setReach(80) },
-    { id: 'r160', label: '2 hrs away', on: () => reach === 160, toggle: () => setReach(160) },
+    { id: 'radius', label: 'Radius', on: () => reach > 0, toggle: () => { if (radiusOpen) { radiusOpen = false; return; } radiusOpen = true; if (!reach) setReach(Number(radiusRange.value)); } },
     ...(HIRE_ENABLED ? [{ id: 'hire', label: 'For hire', only: 'musician', on: () => !!f.forHire, toggle: () => { f.forHire = !f.forHire; } }] : []),
     { id: 'verified', label: 'Verified', on: () => f.verifiedOnly, toggle: () => { f.verifiedOnly = !f.verifiedOnly; } },
     ...Object.entries(SPECIALTIES).slice(0, 12).map(([k, d]): QF => ({ id: 'sp-' + k, label: d.plural, only: 'musician', on: () => f.specialty === k, toggle: () => { f.specialty = f.specialty === k ? '' : toSpecialty(k); } })),
@@ -296,10 +308,12 @@ export async function initWorld(root: HTMLElement) {
     x.toggle(); changed();
   });
   function syncQuick() {
+    syncRadius();
     quick.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => {
       const x = QUICK.find((y) => y.id === b.dataset.q)!;
       b.hidden = x.only ? (kind() ? x.only !== kind() : x.only === 'studio') : false;
       b.setAttribute('aria-pressed', String(x.on()));
+      if (x.id === 'radius') b.textContent = reach ? `Within ${miles()} mi` : 'Radius';
     });
   }
   function setFilters(open: boolean) {
@@ -346,7 +360,7 @@ export async function initWorld(root: HTMLElement) {
   /** Forget the searched city. When it was set, the globe also returns to the whole world so results widen again. */
   function clearPlace() {
     const had = !!place;
-    place = null; guideOff = false; reach = 0; reachAt = null; map?.setPlace(null);
+    place = null; guideOff = false; reach = 0; reachAt = null; radiusOpen = false; map?.setPlace(null);
     if (had && map && map.getZoom() >= 4) map.resetView();
     if (had && !map) camera = null;
   }
@@ -453,7 +467,7 @@ export async function initWorld(root: HTMLElement) {
       return;
     }
 
-    const where = inReach() ? `within ${reach === 80 ? '1 hr' : '2 hrs'} of ${reachAt!.name}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
+    const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
     count.textContent = ALL.length === 0 ? '' : ls.length ? `${tally(ls)} ${where}` : '';
 
     if (ALL.length === 0) {
@@ -740,7 +754,7 @@ export async function initWorld(root: HTMLElement) {
   // same choice filters to members near the city, and the map picks it up when you switch back.
   function goPlace(p: { name: string; lat: number; lng: number }, openSheet = true) {
     rememberTown(p);
-    place = p; inView = true; guideOff = false; reach = 0; reachAt = null;
+    place = p; inView = true; guideOff = false; reach = 0; reachAt = null; radiusOpen = false;
     // The sheet opens first, so the camera frames the city in the map that stays visible above it.
     if (openSheet && mobile.matches && view === 'map') setSheet('half');
     if (map) { map.setPlace(p); map.flyToCity(p.lat, p.lng); revealAfterArrival(); }

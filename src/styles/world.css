@@ -1065,3 +1065,10 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wp__results, .world .wg__track { row-gap: 12px; }
 .is-signed-in .world[data-home] .wh__on:not([hidden]):not(.is-searching) { padding-top: 14px; padding-bottom: 26px; }
 .is-signed-in .world[data-home] .wh__label { margin-bottom: 10px; }
+
+/* Radius: the slider under the quick pills (Bogo 2026-11-29, like Zillow). */
+.wp__radius { display: flex; align-items: center; gap: 12px; padding: 4px 4px 2px; }
+.wp__radius[hidden] { display: none; }
+.wp__radius input { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent); }
+.wp__radius output { flex: none; font-size: var(--wt-sub); font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.wp__radius-off { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface-hover); color: var(--text-2); font: inherit; font-size: var(--wt-meta); cursor: pointer; }

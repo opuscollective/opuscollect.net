@@ -129,6 +129,11 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         </div>
 
         <div class="wp__quick" data-quick role="group" aria-label="Quick filters"></div>
+        <div class="wp__radius" data-radius hidden>
+          <input type="range" min="10" max="300" step="10" value="50" aria-label="Radius in miles" data-radius-range />
+          <output data-radius-out>50 mi</output>
+          <button type="button" class="wp__radius-off" data-radius-off>Off</button>
+        </div>
 
         <div class="wp__filters" id="w-filters" data-filters inert>
           <div class="wp__fin">

@@ -158,6 +158,9 @@ function init() {
     opener = document.activeElement as HTMLElement | null;
     document.dispatchEvent(new CustomEvent('opus:messages-open'));
     panel.classList.toggle('no-anim', opts.anim === false || reduce);
+    // Beside the rail it takes exactly the width of World's own panel when there is one, so nothing peeks out behind it.
+    const wp = document.querySelector<HTMLElement>('.world[data-view="split"] .world__panel')?.getBoundingClientRect().width;
+    if (wp && wp >= 340) panel.style.setProperty('--om-w', `${Math.round(wp)}px`); else panel.style.removeProperty('--om-w');
     panel.hidden = false;
     panel.setAttribute('aria-modal', String(phone.matches));
     launch.setAttribute('aria-expanded', 'true');
@@ -844,6 +847,8 @@ function init() {
     const o = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-open-messages]');
     if (o) {
       e.preventDefault();
+      // The rail's Messages item is a switch: a second tap puts the panel away.
+      if (o.classList.contains('rail__i') && isOpen()) { close(); return; }
       const want = o.dataset.openMessages;
       tab = want === 'private' || want === 'group' ? (want === 'group' && !o.dataset.groupId ? 'private' : want) : 'global';
       if (isOpen()) showTab(tab); else open();
