@@ -51,7 +51,7 @@ export function publicPlace(r: PlaceCols, showOnMap: boolean): { location: GeoPo
 
 interface Row extends PlaceCols {
   id: string; handle: string; display_name: string; primary_specialty: Specialty; hire_n: number; verification: string;
-  photo_key: string | null; updated_at: number; show_on_map: number; specialties: string | null; genres: string | null; achievements: string;
+  photo_key: string | null; art_key: string | null; updated_at: number; show_on_map: number; specialties: string | null; genres: string | null; achievements: string;
 }
 
 const firstAchievement = (s: string) => { try { const a = JSON.parse(s) as unknown[]; return typeof a[0] === 'string' ? a[0].slice(0, 120) : undefined; } catch { return undefined; } };
@@ -68,6 +68,8 @@ export async function publicMusicians(db: D1Database, onlyId?: string): Promise<
     SELECT pub.id, pub.handle, pub.display_name, pub.primary_specialty, pub.verification, pub.photo_key, pub.updated_at, pub.show_on_map,
       pub.location_visibility, pub.achievements,
       (SELECT COUNT(*) FROM services sv WHERE sv.profile_id = pub.id AND sv.active = 1) AS hire_n,
+      (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = pub.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL
+        ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key,
       (SELECT group_concat(specialty) FROM profile_specialties s WHERE s.profile_id = pub.id AND s.is_primary = 0) AS specialties,
       (SELECT group_concat(genre, '|') FROM profile_genres g WHERE g.profile_id = pub.id) AS genres,
       ${PLACE_SELECT}
@@ -88,6 +90,7 @@ export async function publicMusicians(db: D1Database, onlyId?: string): Promise<
       name: r.display_name,
       href: `/${r.handle}`,
       photo: mediaUrl(r.photo_key) ?? undefined,
+      art: mediaUrl(r.art_key) ?? undefined,
       ...pp,
       primarySpecialty: r.primary_specialty,
       specialties: (r.specialties ? r.specialties.split(',') : []) as Specialty[],

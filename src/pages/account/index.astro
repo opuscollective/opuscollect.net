@@ -15,6 +15,7 @@ const reset = Astro.url.searchParams.has('reset');
 const pending = await db
   .prepare("SELECT COUNT(*) AS n FROM connections WHERE addressee_id = ? AND status = 'pending'")
   .bind(user.id).first<{ n: number }>().catch(() => null);
+import { NOTE_MAX } from '@/server/status';
 ---
 <BaseLayout title="Your account" noindex>
   <style>
@@ -80,6 +81,19 @@ const pending = await db
           <div class="row" style="margin-top:16px"><a class="btn-app btn-app--ghost" href="/account/bookings">Your bookings</a><a class="btn-app btn-app--ghost" href="/business">Opus Business</a></div>
         </div>
 
+        <div class="panel" data-status hidden>
+          <h2>Status</h2>
+          <p class="dim">Shown on your picture across Opus.</p>
+          <form class="form" data-status-form novalidate style="margin-top:16px">
+            <label class="field"><span>Note</span>
+              <input class="input" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" />
+              <small class="dim">Up to {NOTE_MAX} characters. Clears itself after a day.</small>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px"><input type="checkbox" name="showOnline" /> Show when I’m online</label>
+            <div class="row" style="margin-top:16px"><button class="btn-app" type="submit">Save</button><span class="dim" data-status-msg role="status"></span></div>
+          </form>
+        </div>
+
         <div class="panel">
           <h2>Appearance</h2>
           <p class="dim">Light, dark, or match your device. Saved on this device.</p>
@@ -129,6 +143,21 @@ const pending = await db
   bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); status(pw, 'Password updated. Other devices were signed out.', 'ok'); } });
   const del = document.querySelector<HTMLFormElement>('[data-delete]')!;
   bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { location.href = '/?deleted=1'; } });
+
+  // Status: the member's note and their Online switch (src/server/status.ts).
+  const st = document.querySelector<HTMLElement>('[data-status]'), sf = document.querySelector<HTMLFormElement>('[data-status-form]');
+  if (st && sf) {
+    const note = sf.elements.namedItem('note') as HTMLInputElement, show = sf.elements.namedItem('showOnline') as HTMLInputElement, msg = sf.querySelector<HTMLElement>('[data-status-msg]')!;
+    fetch('/api/status?me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: { me?: { note: string; showOnline: boolean } } | null) => {
+      if (!d?.me) return;
+      note.value = d.me.note; show.checked = d.me.showOnline; st.hidden = false;
+    }).catch(() => {});
+    sf.addEventListener('submit', async (e) => {
+      e.preventDefault(); msg.textContent = '';
+      const r = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: note.value, showOnline: show.checked }) }).catch(() => null);
+      msg.textContent = r?.ok ? 'Saved.' : 'Could not save. Try again.';
+    });
+  }
 
   // Sign out buttons ([data-logout]) are handled by the site header script.
   const resend = document.querySelector<HTMLButtonElement>('[data-resend]');

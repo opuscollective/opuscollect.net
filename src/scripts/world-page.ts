@@ -9,6 +9,7 @@
  *   and remounted at the same camera position when you come back.
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
+import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { cityGuide, type Shelf } from '@/lib/world-guide';
@@ -59,6 +60,7 @@ export async function initWorld(root: HTMLElement) {
   /** Fluid motion only when the Motion setting (or the device) allows it: Reduced and Off skip flourishes. */
   const reduceMotion = { get matches() { return motion() !== 'fluid'; } };
   installImageFallbacks(root);
+  watchLive(() => decorate(root));
 
   let ALL: Listing[] = [];
   let PLACES: Place[] = [];
@@ -402,6 +404,7 @@ export async function initWorld(root: HTMLElement) {
       lastIds = ids;
     }
     if (active) results.querySelector(`[data-id="${CSS.escape(active)}"]`)?.classList.add('is-active');
+    decorate(root);
     results.hidden = ls.length === 0;
     renderCards(ls);
     if (renderGuide()) {

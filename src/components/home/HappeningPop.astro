@@ -43,6 +43,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
 <script>
   import type { HapRow, HapKind } from '@/server/happening';
   import { hapCard as row, tonightEnd } from '@/scripts/hap-card';
+  import { decorate, watchLive } from '@/scripts/live-status';
   const wrap = document.querySelector<HTMLElement>('[data-hapx]');
   if (wrap) {
     const hap = wrap.querySelector<HTMLElement>('[data-hap]')!;
@@ -82,6 +83,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
       void ups;
       lists.local.replaceChildren(...local.map((r) => row(r, now, end)));
       lists.global.replaceChildren(...global.map((r) => row(r, now, end)));
+      watchLive(() => { decorate(lists.local); decorate(lists.global); });
       $('[data-hap-glabel]').hidden = !global.length;
       $('[data-hap-none]').hidden = local.length + global.length > 0;
       $('[data-hap-scroll]').scrollTop = 0;

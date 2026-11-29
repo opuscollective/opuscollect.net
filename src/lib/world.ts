@@ -100,7 +100,10 @@ export function placeText(l: Listing): string {
 }
 
 /** The main image for a card or preview: portrait, studio cover, or organization cover. */
-export const mainImage = (l: Listing) => (l.kind === 'musician' ? l.photo : l.cover ?? l.photo);
+export const mainImage = (l: Listing) => (l.kind === 'musician' ? l.photo ?? l.art : l.cover ?? l.photo);
+
+/** One short line about a person's sound, from the genres they chose. */
+export const soundLine = (l: Listing) => (l.kind === 'musician' ? l.genres.slice(0, 2).join(' · ') : '');
 
 export const PIN = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const STAR = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
@@ -125,15 +128,23 @@ export const ratingHtml = (l: Listing) =>
 export function tileHtml(l: Listing, variant: 'wide' | 'portrait' | 'grid'): string {
   const what = kindLabel(l);
   const over = variant !== 'portrait';
-  const media = imageHtml({ src: mainImage(l), seed: l.id, kind: l.kind, ratio: variant === 'wide' ? 'photo' : 'portrait', label: l.isSample ? undefined : initials(l.name) });
+  // Shape says what it is (Bogo 2026-11-29): a person is a circle with their name under it, everything else a card.
+  const person = variant !== 'wide' && l.kind === 'musician';
+  const src = mainImage(l);
+  // A person always has a picture: their photo, else their latest release, else the quiet Opus mark. Never a blank face.
+  const media = person && !src ? '<span class="im im--square st-blank"></span>'
+    : imageHtml({ src, seed: l.id, kind: l.kind, ratio: person ? 'square' : variant === 'wide' ? 'photo' : 'portrait', label: l.isSample ? undefined : initials(l.name) });
   const sample = l.isSample ? '<span class="wt__sample">Sample</span>' : '';
   const status = HIRE_ENABLED && l.kind === 'musician' && l.forHire ? '<span class="wt__live">For hire</span>' : '';
-  return `<article class="wt wt--${variant}${variant === 'grid' ? ' wt--wide' : ''} wt--${l.kind}" data-id="${esc(l.id)}">
-  <div class="wt__media">${media}</div>
+  const live = l.isSample ? '' : person ? ` data-pid="${esc(l.id)}"` : l.kind === 'studio' ? ` data-sid="${esc(l.id)}"` : '';
+  const hours = l.kind === 'studio' ? '<span class="st-hours" data-hours hidden></span>' : '';
+  const where = person && soundLine(l) ? soundLine(l) : placeText(l);
+  return `<article class="wt wt--${variant}${variant === 'grid' ? ' wt--wide' : ''} wt--${l.kind}${person ? ' wt--person' : ''}" data-id="${esc(l.id)}"${live}>
+  <div class="wt__media"${person ? ' data-face' : ''}>${media}</div>
   <div class="wt__body">
     <h3 class="wt__name"><button type="button" class="wt__hit" data-open aria-label="${esc(l.name)}, ${esc(what)}, ${esc(placeText(l))}${l.isSample ? ', sample listing' : ''}. Open preview"><span>${esc(l.name)}</span></button>${badgeHtml(l)}</h3>
-    <p class="wt__meta">${esc(what)}${sample}</p>
-    ${over ? `<p class="wt__where">${esc(placeText(l))}</p>` : status}
+    <p class="wt__meta">${esc(what)}${sample}${hours}</p>
+    ${over ? `<p class="wt__where">${esc(where)}</p>` : status}
   </div>
 </article>`;
 }

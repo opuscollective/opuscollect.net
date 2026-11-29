@@ -164,3 +164,32 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .gl-chip:focus-visible { outline: none; }
 @keyframes wparty { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 79, .55); } 100% { box-shadow: 0 0 0 16px rgba(255, 90, 79, 0); } }
 @media (max-width: 760px) { .gl-chip span { font-size: 11.5px; padding: 5px 9px 6px; } .gl-chip small { font-size: 10px; } }
+
+/* ---------- Live status and people as circles (Bogo 2026-11-29) ----------
+   Shape says what a thing is: a person is a circle with the name under it; studios, venues, events and sessions
+   stay rectangular cards. `.st-dot` (Online), `.st-note` (the member's short note) and `.st-hours` (a studio's
+   Open now / Closed) are drawn by src/scripts/live-status.ts from real facts only; absent when there is nothing true
+   to say. Sage (--c-live) is the availability colour, so it carries Online and Open now and nothing else. */
+[data-face] { position: relative; }
+.st-dot { position: absolute; right: 8%; bottom: 8%; z-index: 3; width: 13px; height: 13px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2.5px var(--c-bg); }
+/* The note sits over the top of the picture like a thought: two short lines at most. */
+.st-note { position: absolute; left: 50%; top: -12px; z-index: 3; transform: translateX(-50%); width: max-content; max-width: 128%; padding: 5px 10px 6px; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 18px -10px rgb(0 0 0 / 0.35);
+  font-size: 11.5px; font-weight: 450; line-height: 1.25; letter-spacing: 0; text-align: center; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; pointer-events: none; }
+.st-hours { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; color: var(--c-fg-faint, var(--text-3)); }
+.st-hours::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
+.st-hours.is-open { color: var(--c-live); }
+.st-hours.is-open::before { opacity: 1; }
+.st-hours[hidden] { display: none; }
+/* No photo and no release yet: the quiet mark on a soft wash. Never an empty face. */
+.st-blank.st-blank { display: grid; place-items: center; background: radial-gradient(110% 95% at 25% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%), var(--surface-hover); color: var(--text); }
+.st-blank::before { content: ''; width: 30%; max-width: 40px; aspect-ratio: 34 / 22; border-radius: 4px; background: linear-gradient(90deg, currentColor 0 30%, transparent 30% 40%, currentColor 40% 70%, transparent 70% 80%, currentColor 80%); opacity: .3; }
+
+/* The person card outside World's grid: People to meet, Happening's "Joined", shelves. */
+.pc { min-width: 0; list-style: none; }
+.pc a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 14px; color: inherit; text-decoration: none; text-align: center; }
+.pc__face { width: min(100%, 132px); aspect-ratio: 1; margin-bottom: 8px; }
+.pc__img { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; transition: transform var(--m-card, .2s) var(--ease, ease); }
+.pc a:hover .pc__img { transform: scale(1.03); }
+.pc b { max-width: 100%; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc small { max-width: 100%; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }

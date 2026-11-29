@@ -16,7 +16,7 @@ import { listMyBookings } from './bookings';
 import { listOpenSessions, mySessions, type OpenSession } from './open-sessions';
 
 export interface HappeningItem { kind: 'party' | 'event'; href: string; title: string; by: string; when: string; at: number; image: string | null; live: boolean; tag: string; show?: boolean; listening?: number }
-export interface HappeningPerson { href: string; name: string; photo: string | null; specialty: string; isNew: boolean; at: number }
+export interface HappeningPerson { id: string; href: string; name: string; photo: string | null; specialty: string; isNew: boolean; at: number }
 export interface HappeningStudio { href: string; name: string; photo: string | null; line: string; isSample: boolean }
 export interface Happening {
   city: Place; slug: string;
@@ -36,9 +36,9 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
     soft(listPublicEvents(env.DB, { placeId: city.id, limit: 12 }, t), []),
     soft(directory(env), { listings: [], includesSample: false }),
     soft(env.DB.prepare(
-      `SELECT p.handle, p.display_name, p.photo_key, p.primary_specialty, p.created_at FROM profiles p JOIN places pl ON pl.id = p.place_id
+      `SELECT p.id, (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = p.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key, p.handle, p.display_name, p.photo_key, p.primary_specialty, p.created_at FROM profiles p JOIN places pl ON pl.id = p.place_id
        WHERE p.kind = 'musician' AND p.status = 'published' ${listed} AND coalesce(pl.metro_id, pl.id) = ? AND coalesce(p.location_visibility, 'city') IN ('city', 'metro')
-       ORDER BY p.created_at DESC LIMIT 8`).bind(city.id).all<{ handle: string; display_name: string; photo_key: string | null; primary_specialty: string | null; created_at: number }>().then((r) => r.results), []),
+       ORDER BY p.created_at DESC LIMIT 8`).bind(city.id).all<{ id: string; art_key: string | null; handle: string; display_name: string; photo_key: string | null; primary_specialty: string | null; created_at: number }>().then((r) => r.results), []),
     userId ? soft(myEvents(env.DB, userId, t), []) : Promise.resolve([]),
   ]);
   const items: HappeningItem[] = [
@@ -48,7 +48,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
   const inCity = (l: { location: { city: string }; metro?: { name: string } }) => l.metro?.name === city.name || l.location.city === city.name || l.location.city === `${city.name} area`;
   const studios = dir.listings.filter((l): l is StudioListing => l.kind === 'studio' && inCity(l)).slice(0, 4)
     .map((s) => ({ href: s.href ?? `/studios/${s.slug}`, name: s.name, photo: s.cover ?? s.photo ?? null, line: [s.priceFrom ? `From ${s.priceFrom}` : null, s.services.slice(0, 2).join(', ') || null].filter(Boolean).join(' · '), isSample: !!s.isSample }));
-  const ppl = people.map((r) => ({ href: `/${r.handle}`, name: r.display_name, photo: mediaUrl(r.photo_key), specialty: SPECIALTIES[r.primary_specialty as keyof typeof SPECIALTIES]?.label ?? 'Opus member', isNew: t - r.created_at < NEW_MS, at: r.created_at }));
+  const ppl = people.map((r) => ({ id: r.id, href: `/${r.handle}`, name: r.display_name, photo: mediaUrl(r.photo_key) ?? mediaUrl(r.art_key), specialty: SPECIALTIES[r.primary_specialty as keyof typeof SPECIALTIES]?.label ?? 'Opus member', isNew: t - r.created_at < NEW_MS, at: r.created_at }));
   return {
     city, slug: citySlug(city.name), items,
     mine: mine.filter((m) => m.role === 'invited' || m.role === 'hosting' || m.role === 'performing').slice(0, 4).map((m) => ({ href: m.event.href, title: m.event.title, when: m.event.when, role: ROLE_LABEL[m.role] })),
@@ -64,7 +64,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
  */
 export type HapKind = 'session' | 'show' | 'event' | 'party' | 'song' | 'member';
 /** `need`: who a session is looking for. `count`: accepted people against the host's cap, "4 / 10". */
-export interface HapRow { kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
+export interface HapRow { /** The member's profile id on 'member' rows, for their live status. */ pid?: string; kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
 export interface HapFeed { city: Place | null; slug: string; local: HapRow[]; global: HapRow[] }
 
 const MONTH_MS = 31 * 86_400_000;
@@ -91,7 +91,7 @@ export async function happeningFeed(env: Env, metroId: string | null, userId: st
   const local: HapRow[] = [];
   if (h) {
     for (const x of h.items) if (x.live || x.at < t + MONTH_MS) local.push({ kind: x.kind === 'party' ? 'party' : x.show ? 'show' : 'event', key: x.kind + ':' + x.href, when: 'up', at: x.at, href: x.href, title: x.title, sub: x.by, image: x.image, tag: x.tag, live: x.live });
-    for (const p of h.people) if (p.isNew) local.push({ kind: 'member', key: 'member:' + p.href, when: 'new', at: p.at, href: p.href, title: p.name, sub: p.specialty, image: p.photo, round: true, tag: 'Joined' });
+    for (const p of h.people) if (p.isNew) local.push({ kind: 'member', key: 'member:' + p.href, when: 'new', at: p.at, href: p.href, title: p.name, sub: p.specialty, image: p.photo, round: true, tag: 'Joined', pid: p.id });
   }
   // The member's own accepted sessions: theirs alone, wherever the studio is.
   for (const b of bookings) if (b.status === 'accepted' && b.start_at && b.start_at > t - 3 * 3_600_000 && b.start_at < t + MONTH_MS) {

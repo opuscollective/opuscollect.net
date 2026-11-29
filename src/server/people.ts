@@ -11,10 +11,10 @@ import { SPECIALTIES } from '@/data/specialties';
 import type { MusicianListing } from '@/types/directory';
 
 const DAY = 86_400_000;
-export interface PersonCard { href: string; name: string; photo: string | null; specialty: string; city: string; at?: number; why?: string; verified: boolean }
+export interface PersonCard { id: string; line: string; href: string; name: string; photo: string | null; specialty: string; city: string; at?: number; why?: string; verified: boolean }
 
 const card = (m: MusicianListing): PersonCard => ({
-  href: m.href ?? '/' + m.slug, name: m.name, photo: m.photo ?? null, specialty: SPECIALTIES[m.primarySpecialty]?.label ?? '', city: m.metro?.name ?? m.location.city ?? '', verified: m.verification === 'verified',
+  id: m.id, line: m.genres.slice(0, 2).join(' · '), href: m.href ?? '/' + m.slug, name: m.name, photo: m.photo ?? m.art ?? null, specialty: SPECIALTIES[m.primarySpecialty]?.label ?? '', city: m.metro?.name ?? m.location.city ?? '', verified: m.verification === 'verified',
 });
 async function owners(db: D1Database) {
   const { results } = await db.prepare("SELECT id, owner_user_id, created_at FROM profiles WHERE kind = 'musician' AND status = 'published'").all<{ id: string; owner_user_id: string; created_at: number }>();
