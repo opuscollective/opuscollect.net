@@ -1,0 +1,25 @@
+---
+/**
+ * The post box: words, up to four pictures (shrunk in the browser before they leave the phone), Post.
+ * In a session it posts to that session's folder, with one switch to also put it on the member's feed.
+ * `song` adds a button that swaps in the page's song-link form (`[data-post]`). Wired by src/scripts/posts.ts.
+ */
+import { POSTS } from '@/lib/posts';
+interface Props { sessionId?: string; placeholder?: string; song?: boolean }
+const { sessionId, placeholder = 'What are you working on?', song = false } = Astro.props;
+---
+<form class="pn" data-compose data-session={sessionId} novalidate>
+  <textarea class="pn__text" name="body" rows="2" maxlength={POSTS.bodyMax} placeholder={placeholder} aria-label="Post"></textarea>
+  <div class="pn__pics" data-pics hidden></div>
+  <div class="pn__row">
+    <label class="pn__ic" title="Add pictures">
+      <input type="file" accept="image/*" multiple data-file hidden />
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" /><circle cx="8.5" cy="10" r="1.6" /><path d="M4 17l5-4.500 4 3.500 3-2.500 4 3.500" /></svg>
+      <span class="sr-only">Add pictures</span>
+    </label>
+    {song && <button class="pn__ic" type="button" data-song-open title="Post a song" aria-label="Post a song"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.500l11-2V16" /><circle cx="6.500" cy="18" r="2.500" /><circle cx="17.500" cy="16" r="2.500" /></svg></button>}
+    {sessionId && <label class="pn__also"><input type="checkbox" name="onFeed" /> Also on my feed</label>}
+    <button class="btn-app pn__go" type="submit">Post</button>
+  </div>
+  <p class="fb__err" data-err role="alert"></p>
+</form>

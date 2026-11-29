@@ -1,15 +1,18 @@
 ---
 /**
- * Feedback: post a track, members give it a thumbs up or a thumbs down. The Discord's Feedback Wednesdays, open all week.
- * One screen: a link box to post, and the feed with the thumbs right on it. Every count is a count of rows.
+ * Feed (Bogo 2026-11-29, "a Twitter for music"): members post words, pictures and songs; a song takes a thumbs up or
+ * a thumbs down (the Discord's Feedback Wednesdays, open all week); anything can be reposted onto your own feed.
+ * One screen: the post box, and one stream of songs, posts and reposts. Every count is a count of rows.
  * The feed is public with two tabs, City and Global (Bogo 2026-11-29); it opens on the viewer's own city. Each post
  * shows where it was posted from and leads to that member's profile. Posting, thumbs and comments need a member.
  * No second bar under the header here (Bogo 2026-11-28): Feedback is reached from the Network menu, Network and the footer.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import Thumbs from '@/components/feedback/Thumbs.astro';
-import { FEEDBACK, ago } from '@/lib/feedback';
-import { feedbackReady, listTracks, type FeedbackTrack } from '@/server/feedback';
+import FeedRow from '@/components/feed/FeedRow.astro';
+import Composer from '@/components/feed/Composer.astro';
+import { FEEDBACK } from '@/lib/feedback';
+import { feedbackReady } from '@/server/feedback';
+import { listFeed, postsReady, type FeedItem } from '@/server/posts';
 import { getMyProfile } from '@/server/profiles';
 import { homeMetroOf } from '@/server/progress';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
@@ -31,17 +34,18 @@ const cityId = asked ?? home;
 const city = cityId ? PLACE_BY_ID.get(cityId) ?? null : null;
 const tab: 'city' | 'global' = Astro.url.searchParams.get('in') === 'global' || !city ? 'global' : 'city';
 const cityHref = asked && asked !== home ? '/feedback?city=' + citySlug(city!.name) : '/feedback';
-let tracks: FeedbackTrack[] = [];
+const posting = ready && (await postsReady(db));
+let items: FeedItem[] = [];
 let fellBack = false;
 if (ready) {
   try {
-    tracks = await listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null);
-    // A quiet city is never a blank page: the Global songs follow under their own label.
-    if (tab === 'city' && tracks.length === 0) { tracks = await listTracks(db, user?.id ?? null, null); fellBack = tracks.length > 0; }
-  } catch (e) { console.error('feedback', e); }
+    items = await listFeed(db, user?.id ?? null, tab === 'city' ? cityId : null);
+    // A quiet city is never a blank page: the Global feed follows under its own label.
+    if (tab === 'city' && items.length === 0) { items = await listFeed(db, user?.id ?? null, null); fellBack = items.length > 0; }
+  } catch (e) { console.error('feed', e); }
 }
 ---
-<BaseLayout title="Feed" description="Songs posted by people on Opus, in your city and around the world." noindex>
+<BaseLayout title="Feed" description="Songs, pictures and posts from people on Opus, in your city and around the world." noindex>
   <section class="app fb">
     <div class="fb__wrap">
       <div class="fb__top">
@@ -57,9 +61,11 @@ if (ready) {
         <p class="notice" style="margin-top:20px">Opening soon.</p>
       ) : (
         <>
+          {can && posting && <Composer song />}
           {can ? (
-            <form class="fb__post" data-post novalidate>
+            <form class="fb__post" data-post novalidate hidden={posting}>
               <label class="fb__link">
+                {posting && <button class="pn__ic" type="button" data-song-close aria-label="Back to the post box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
                 <span class="sr-only">Link to your song</span>
                 <input class="input" name="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a song link" required />
                 <button class="btn-app" type="submit">Post</button>
@@ -81,26 +87,10 @@ if (ready) {
           )}
 
           {fellBack && <h2 class="fb__sub">Global</h2>}
-          {tracks.length > 0 ? (
-            <ul class="fb__rows" role="list">{tracks.map((t) => (
-              <li>
-                <a class="fb__art" href={t.by.handle ? '/' + t.by.handle : '/feedback/' + t.id} style={t.artwork ? 'background-image:url(' + encodeURI(t.artwork) + ')' : undefined} tabindex="-1" aria-hidden="true">{!t.artwork && t.title.slice(0, 1).toUpperCase()}</a>
-                <span class="fb__t">
-                  <a href={t.by.handle ? '/' + t.by.handle : '/feedback/' + t.id}><b>{t.title}</b></a>
-                  <small>{t.mine ? 'You' : t.by.name}{t.by.city && <> · <span class="fb__from">{t.by.city}</span></>} · {ago(t.at)}</small>
-                  {t.ask && <em>“{t.ask}”</em>}
-                </span>
-                <span class="fb__acts">
-                  <a class="fb__listen" href={t.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={'Listen to ' + t.title}><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.500z" /></svg></a>
-                  <Thumbs id={t.id} ups={t.ups} downs={t.downs} vote={t.vote} mine={t.mine} can={can} />
-                  <a class="fb__cm" href={'/feedback/' + t.id + '#comments'} aria-label={t.notes + (t.notes === 1 ? ' comment' : ' comments')}>
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z" /></svg>{t.notes}
-                  </a>
-                </span>
-              </li>
-            ))}</ul>
+          {items.length > 0 ? (
+            <ul class="fb__rows" role="list">{items.map((item) => <FeedRow item={item} can={can} />)}</ul>
           ) : (
-            <p class="fb__none">No songs yet.</p>
+            <p class="fb__none">Nothing yet.</p>
           )}
         </>
       )}
@@ -110,6 +100,7 @@ if (ready) {
 
 <script>
   import '@/scripts/feedback-vote.ts';
+  import '@/scripts/posts.ts';
   // Post a track: paste a link, Opus fills in what it can find, the member confirms the title and posts.
   const form = document.querySelector<HTMLFormElement>('[data-post]');
   if (form) {

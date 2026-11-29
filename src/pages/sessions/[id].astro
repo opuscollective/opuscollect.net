@@ -2,10 +2,16 @@
 /**
  * A public studio session. Anyone sees what, when, the city, the studio's name, the host and who is going.
  * Members ask to join; the host accepts or declines. The address shows only to the host and accepted people.
+ * The session's folder (Bogo 2026-11-29): the host and the people in it post words and pictures here, during and
+ * after. They see all of it; everyone else sees only what an author also put on their own feed.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import FeedRow from '@/components/feed/FeedRow.astro';
+import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor } from '@/server/open-sessions';
+import { postsReady, sessionPosts } from '@/server/posts';
 import '@/styles/app.css';
+import '@/styles/feedback.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -14,6 +20,9 @@ const s = await getSession(db, Astro.params.id ?? '');
 if (!s) return new Response(null, { status: 404 });
 const seat = await seatFor(db, s, user?.id ?? null);
 const open = s.status === 'open' && !s.past;
+const posting = await postsReady(db);
+const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
+const canPost = folder.member && s.status !== 'canceled' && !!user?.emailVerified;
 const initial = (n: string) => n.slice(0, 1).toUpperCase();
 const face = (p: { name: string; photo: string | null }) => (p.photo ? `background-image:url("${p.photo}")` : undefined);
 ---
@@ -64,11 +73,19 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
           ))}</ul>
         </section>
       )}
+      {(canPost || folder.posts.length > 0) && (
+        <section class="os__sec os__folder" id="posts">
+          <h2>Posts and pictures</h2>
+          {canPost && <Composer sessionId={s.id} placeholder="Post to this session" />}
+          {folder.posts.length > 0 && <ul class="fb__rows" role="list">{folder.posts.map((post) => <FeedRow item={{ kind: 'post', at: post.at, post, via: null, viaMine: false }} can={!!user} folder />)}</ul>}
+        </section>
+      )}
     </article>
   </section>
 </BaseLayout>
 
 <script>
+  import '@/scripts/posts.ts';
   const root = document.querySelector<HTMLElement>('[data-session]');
   if (root) {
     const msg = root.querySelector<HTMLElement>('[data-msg]')!;
@@ -113,8 +130,9 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__sec { margin-top: 28px; }
   .os__sec h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--text-3); }
   .os__sec ul { margin: 0; padding: 0; }
-  .os__sec li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-faint); }
-  .os__sec li a { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
-  .os__sec li b { font-weight: 500; }
+  .os__folder .pn { margin-top: 4px; }
+  .os__sec:not(.os__folder) li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-faint); }
+  .os__sec:not(.os__folder) li a { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+  .os__sec:not(.os__folder) li b { font-weight: 500; }
   .os__btns { display: flex; gap: 8px; }
 </style>
