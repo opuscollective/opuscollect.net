@@ -3,6 +3,7 @@
  * The member's navigation (Bogo 2026-11-29): one slim rail of icons on the left that opens to show its
  * labels on hover, in place of the top bar, the floating Messages and Ask Opus chips and the profile's side bar.
  * Phones: the same destinations as a tab bar along the bottom.
+ * There is no Home item: for a member, home is World (`/` sends them there), and the name at the top goes there too.
  * Signed-out visitors never see it (the marketing header stays); it shows on `html.is-signed-in`.
  * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
  */
@@ -11,7 +12,6 @@ import ThemeSwitch from '../ui/ThemeSwitch.astro';
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
 const at = {
-  home: path === '/',
   world: under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   feed: under('/feedback'),
 };
@@ -23,10 +23,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l rail__word">Opus Collective</span>
   </a>
 
-  <a class="rail__i" href="/" aria-current={cur(at.home)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.500V20h-5.500v-5.500h-5V20H4z"/></svg></span>
-    <span class="rail__l">Home</span>
-  </a>
   <a class="rail__i" href="/world" aria-current={cur(at.world)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
     <span class="rail__l">World</span>

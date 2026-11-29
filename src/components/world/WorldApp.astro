@@ -100,6 +100,8 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       </button>
 
       <div class="wp__head">
+        {/* A member is greeted here, inside World, by their own clock (Bogo 2026-11-29). Empty for visitors. */}
+        <p class="wp__greet" data-w-greet hidden><span data-w-greet-line></span> <button type="button" data-open-happening data-w-greet-go hidden></button></p>
         <div class="wp__search" data-search role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/></svg>
           <label for="w-q" class="sr-only">Search people, studios, or cities</label>
@@ -237,4 +239,18 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 <script>
   import { initWorld } from '@/scripts/world-page';
   initWorld(document.querySelector<HTMLElement>('[data-world]')!);
+  // The member's hello: time of day at home, their city when away. One line, and the way into Happening.
+  if (document.cookie.split('; ').includes('opus_in=1')) {
+    import('@/lib/greeting').then(async ({ greeting, dayOfYear }) => {
+      const t = await fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null;
+      const el = document.querySelector<HTMLElement>('[data-w-greet]');
+      if (!t?.signedIn || !el) return;
+      const now = new Date();
+      el.querySelector('[data-w-greet-line]')!.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
+      // The way into Happening: their city by name, opening the pop-up.
+      const city = t.away?.name ?? t.home?.name, go = el.querySelector<HTMLElement>('[data-w-greet-go]')!;
+      go.textContent = city ? `See what’s happening in ${city}` : 'See what’s happening';
+      go.hidden = false; el.hidden = false;
+    });
+  }
 </script>

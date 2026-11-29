@@ -1,0 +1,180 @@
+---
+/**
+ * Happening, as a pop-up (Bogo 2026-11-29): "See what's happening in Birmingham" opens a large panel in the
+ * middle of the screen, scheduled out as Tonight, This week and This month, scrollable.
+ * Anything with [data-open-happening], and any plain link to /world/happening, opens it. Rows come from
+ * /api/happening (src/server/happening.ts, happeningFeed) and are cut by the viewer's own clock.
+ * A quiet city shows real rows from everywhere under "Global", never a blank. Few words: time, picture, title, one line, tag.
+ */
+const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This month']] as const;
+---
+<div class="hapx" data-hapx hidden>
+  <div class="hapx__scrim" data-hapx-close></div>
+  <section class="hap" role="dialog" aria-modal="true" aria-labelledby="hap-city" tabindex="-1" data-hap>
+    <header class="hap__head">
+      <div>
+        <p class="hap__k">Happening</p>
+        <h2 class="hap__city" id="hap-city" data-hap-city>&nbsp;</h2>
+      </div>
+      <button type="button" class="hap__x" data-hapx-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="hap__tabs" role="tablist" aria-label="When">
+      {TABS.map(([k, label], i) => <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-hap-tab={k}>{label}</button>)}
+    </div>
+    <div class="hap__scroll" data-hap-scroll>
+      <ul class="hap__list" role="list" data-hap-local></ul>
+      <p class="hap__label" data-hap-glabel hidden>Global</p>
+      <ul class="hap__list" role="list" data-hap-global></ul>
+      <div class="hap__none" data-hap-none hidden>
+        <a href="/feedback">Post a song</a><a href="/events/new">Create an event</a><a href="/world">Find people</a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  import type { HapRow } from '@/server/happening';
+  const wrap = document.querySelector<HTMLElement>('[data-hapx]');
+  if (wrap) {
+    const hap = wrap.querySelector<HTMLElement>('[data-hap]')!;
+    const DAY = 86_400_000;
+    type Tab = 'tonight' | 'week' | 'month';
+    type Feed = { city: { name: string; slug: string } | null; local: HapRow[]; global: HapRow[] };
+    const SPAN: Record<Tab, number> = { tonight: DAY, week: 7 * DAY, month: 31 * DAY };
+    const tabs = [...hap.querySelectorAll<HTMLButtonElement>('[data-hap-tab]')];
+    const $ = (s: string) => hap.querySelector<HTMLElement>(s)!;
+    const lists = { local: $('[data-hap-local]'), global: $('[data-hap-global]') };
+    const hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }), hr = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
+    const clock = (at: number) => (new Date(at).getMinutes() ? hm : hr).format(at);
+    const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' });
+    const ago = (ms: number) => (ms < 3_600_000 ? Math.max(1, Math.round(ms / 60_000)) + 'm' : ms < DAY ? Math.round(ms / 3_600_000) + 'h' : Math.round(ms / DAY) + 'd');
+    const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    let feed: Feed | null = null, tab: Tab = 'tonight', opener: HTMLElement | null = null;
+    try { const s = localStorage.getItem('opus.hap.tab'); if (s === 'week' || s === 'month') tab = s; } catch { /* private mode */ }
+
+    function row(r: HapRow, now: number, end: number) {
+      const li = el('li', ''), a = el('a', '') as HTMLAnchorElement; a.href = r.href;
+      const time = r.when === 'new' ? ago(now - r.at) : r.live ? 'Now' : r.at <= end ? clock(r.at) : day.format(r.at);
+      const img = el('span', 'hap__img' + (r.round ? ' is-round' : ''), r.image ? '' : r.title.slice(0, 1)); img.setAttribute('aria-hidden', 'true');
+      if (r.image) img.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`;
+      const t = el('span', 'hap__t'); t.append(el('b', '', r.title)); if (r.sub) t.append(el('small', '', r.sub));
+      a.append(el('span', 'hap__time', time), img, t, el('span', 'hap__tag' + (r.live ? ' is-live' : r.mine ? ' is-mine' : ''), r.live ? 'Live' : r.tag));
+      li.append(a); return li;
+    }
+    function draw() {
+      for (const b of tabs) { const on = b.dataset.hapTab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+      if (!feed) return;
+      const now = Date.now();
+      // Tonight runs to 4 in the morning, so a late show still counts as tonight.
+      const d = new Date(); const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() < 4 ? 0 : 1), 4).getTime();
+      const fits = (r: HapRow, wide: boolean) => (r.when === 'up'
+        ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= (wide ? now + SPAN.month : tab === 'tonight' ? end : now + SPAN[tab]))
+        : wide || r.at >= now - SPAN[tab]);
+      const local = feed.local.filter((r) => fits(r, false));
+      // A quiet city: real rows from everywhere, so the panel is never blank.
+      const global = local.length < 3 ? feed.global.filter((r) => fits(r, true)).slice(0, 8 - local.length) : [];
+      const ups = local.filter((r) => r.when === 'up').length;
+      lists.local.replaceChildren(...local.map((r, i) => { const li = row(r, now, end); if (ups && i === ups) li.className = 'is-first-new'; return li; }));
+      lists.global.replaceChildren(...global.map((r) => row(r, now, end)));
+      $('[data-hap-glabel]').hidden = !global.length;
+      $('[data-hap-none]').hidden = local.length + global.length > 0;
+      $('[data-hap-scroll]').scrollTop = 0;
+    }
+    async function load() {
+      try {
+        const r = await fetch('/api/happening', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error(String(r.status));
+        feed = await r.json() as Feed;
+      } catch { feed = { city: null, local: [], global: [] }; }
+      const c = $('[data-hap-city]');
+      if (feed.city) { const a = document.createElement('a'); a.href = '/world/' + feed.city.slug; a.textContent = feed.city.name; c.replaceChildren(a); } else c.textContent = 'Opus';
+      hap.classList.add('is-ready');
+      draw();
+    }
+    function open() {
+      if (!wrap!.hidden) return;
+      opener = document.activeElement as HTMLElement | null;
+      wrap!.hidden = false; document.documentElement.classList.add('hap-open');
+      requestAnimationFrame(() => wrap!.classList.add('is-open'));
+      hap.focus();
+      load(); // fresh every time it opens
+    }
+    function close() {
+      if (wrap!.hidden) return;
+      wrap!.classList.remove('is-open'); document.documentElement.classList.remove('hap-open');
+      setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
+      opener?.focus?.();
+    }
+    for (const b of tabs) b.addEventListener('click', () => { tab = b.dataset.hapTab as Tab; try { localStorage.setItem('opus.hap.tab', tab); } catch { /* private mode */ } draw(); });
+    wrap.querySelectorAll('[data-hapx-close]').forEach((b) => b.addEventListener('click', close));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
+    // Following a row leaves the page; close first so Back returns to a clean screen.
+    hap.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a[href]')) close(); });
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const t = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-open-happening], a[href="/world/happening"]');
+      if (!t || hap.contains(t)) return;
+      e.preventDefault(); open();
+    });
+  }
+</script>
+
+<style is:global>
+  .hapx { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px 24px 24px calc(24px + var(--rail-w, 0px)); }
+  .hapx[hidden] { display: none; }
+  .hapx__scrim { position: absolute; inset: 0; background: var(--nav-scrim); -webkit-backdrop-filter: blur(10px) saturate(.9); backdrop-filter: blur(10px) saturate(.9); opacity: 0; transition: opacity var(--m-menu) var(--m-ease); }
+  .hapx.is-open .hapx__scrim { opacity: 1; }
+  html.hap-open { overflow: hidden; }
+
+  .hap { position: relative; display: flex; flex-direction: column; width: min(760px, 100%); height: min(780px, 100%); border-radius: 24px; background: var(--surface-raised); color: var(--text);
+    box-shadow: 0 0 0 1px var(--line-faint), 0 30px 80px -30px var(--shadow-c); overflow: hidden; outline: none;
+    opacity: 0; transform: translateY(8px) scale(.985); transition: opacity var(--m-menu) var(--m-ease), transform var(--m-menu) var(--m-ease); }
+  .hapx.is-open .hap { opacity: 1; transform: none; }
+  .hap__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 28px 28px 0; }
+  .hap__k { margin: 0 0 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .hap__city { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 300; letter-spacing: -0.035em; line-height: 1.05; }
+  .hap__city a { color: inherit; text-decoration: none; }
+  .hap__city a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  .hap__x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: -6px -8px 0 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; }
+  .hap__x:hover { background: var(--nav-hover); color: var(--text); }
+  .hap__x svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+  .hap__tabs { display: flex; gap: 4px; padding: 18px 24px 14px; border-bottom: 1px solid var(--line-faint); }
+  .hap__tabs button { height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-3); font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .hap__tabs button:hover { color: var(--text); }
+  .hap__tabs button[aria-selected='true'] { background: var(--text); color: var(--bg); }
+  .hap__x:focus-visible, .hap__tabs button:focus-visible, .hap__list a:focus-visible, .hap__none a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .hap__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 16px; }
+  .hap:not(.is-ready) .hap__scroll { visibility: hidden; }
+  .hap__label { margin: 16px 12px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .hap__label[hidden] { display: none; }
+  .hap__list { margin: 0; padding: 0; list-style: none; }
+  .hap__list li.is-first-new { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-faint); }
+  .hap__list a { display: grid; grid-template-columns: 60px 52px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 14px; color: inherit; text-decoration: none; }
+  .hap__list a:hover { background: var(--nav-hover); }
+  .hap__time { white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  .hap__img { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px; background: var(--surface-hover) center / cover no-repeat; color: var(--text-3); font-size: 16px; font-weight: 500; }
+  .hap__img.is-round { border-radius: 50%; }
+  .hap__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .hap__t b { font-size: 15.5px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hap__t small { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hap__tag { padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .hap__tag.is-live { border-color: transparent; background: #e5484d; color: #fff; font-weight: 600; }
+  .hap__tag.is-mine { border-color: var(--accent); color: var(--text); }
+  .hap__none:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 12px; }
+  .hap__none a { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13.5px; color: var(--text); text-decoration: none; }
+
+  /* Phones: the whole screen, like an app sheet. */
+  @media (max-width: 720px) {
+    .hapx { padding: 0; place-items: stretch; z-index: 90; }
+    .hap { width: 100%; height: 100%; border-radius: 0; }
+    .hap__head { padding: calc(18px + env(safe-area-inset-top)) 18px 0; }
+    .hap__tabs { padding: 14px 14px 12px; }
+    .hap__scroll { padding: 6px 6px calc(16px + env(safe-area-inset-bottom)); }
+    .hap__list a { grid-template-columns: 52px 44px minmax(0, 1fr) auto; gap: 10px; padding: 9px 10px; }
+    .hap__img { width: 44px; height: 44px; }
+  }
+</style>

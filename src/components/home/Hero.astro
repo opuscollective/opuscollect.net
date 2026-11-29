@@ -4,11 +4,8 @@ import { SITE } from '@/data/site';
 
 // Fallback links when WebGL is unavailable. Plain city names only; live counts come from /api/world.
 const topCities = CITIES.slice(0, 8);
-/** The member's home screen: the same Earth and words, fewer lines, sized to sit beside the Happening panel. */
-interface Props { member?: boolean }
-const { member = false } = Astro.props;
 ---
-<section class:list={['hero', 'tone-dark', member && 'hero--member']} aria-labelledby="hero-title" data-hero>
+<section class="hero tone-dark" aria-labelledby="hero-title" data-hero>
   <div class="hero__globe" data-hero-globe>
     <div class="hero__loading" data-globe-loading aria-hidden="true"><span></span></div>
   </div>
@@ -19,19 +16,19 @@ const { member = false } = Astro.props;
   <div class="hero__stage" data-hero-stage>
     <!-- The product, presented: name, promise, supporting line, actions. The Earth below is its demonstration. -->
     <!-- Signed-in members are greeted by time of day, or welcomed to the city they're in (filled below; empty for visitors). -->
-    <p class="hero__greet" data-hero-greet hidden><a href={member ? '#happening' : '/world/happening'}><b data-greet-line></b> <span data-greet-sub></span></a></p>
+    <p class="hero__greet" data-hero-greet hidden><a href="/world/happening"><b data-greet-line></b> <span data-greet-sub></span></a></p>
     <h1 id="hero-title" class="hero__title">
       <span class="hero__line"><span class="hero-in" style="--i:1">{SITE.heroProduct}</span></span>
     </h1>
     <p class="hero__say hero-in" style="--i:3">{SITE.heroHeadline}</p>
     <!-- Who it's for, in plain words: a cold visitor should know this is for music people before they scroll. -->
-    {!member && <p class="hero__for hero-in" style="--i:4">{SITE.heroFor}</p>}
+    <p class="hero__for hero-in" style="--i:4">{SITE.heroFor}</p>
 
     <div class="hero__ctas hero-in" style="--i:5">
       <a class="hero__go hero__join" href="/sign-up?next=/start" data-hero-mark>Join Opus</a>
       <a class="hero__mark" href="/world" data-hero-open>Explore World</a>
       <!-- Studio owners get their own way in, here on the page (not only in the footer). -->
-      {!member && <p class="hero__studios">{SITE.heroStudios.lead} <a href={SITE.heroStudios.href}>{SITE.heroStudios.action}<span aria-hidden="true"> →</span></a></p>}
+      <p class="hero__studios">{SITE.heroStudios.lead} <a href={SITE.heroStudios.href}>{SITE.heroStudios.action}<span aria-hidden="true"> →</span></a></p>
     </div>
 
     <!-- Accessible fallback, shown when WebGL is not available -->
@@ -386,10 +383,5 @@ const { member = false } = Astro.props;
     .hero__ctas { margin-top: 36px; }
   }
   :global(html:not([data-motion='fluid'])) .hero__stage { transition: none; }
-
-  /* Member home: one screen tall beside the Happening panel on desktop; shorter on phones so the panel follows closely. */
-  .hero.hero--member { min-height: 100%; }
-  .hero--member .hero__greet { margin-bottom: 20px; font-size: clamp(16px, 0.9rem + 0.5vw, 21px); }
-  @media (max-width: 960px) { .hero.hero--member { min-height: max(74svh, 520px); padding-bottom: 24px; } }
 </style>
 
