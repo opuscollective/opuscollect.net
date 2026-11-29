@@ -13,6 +13,7 @@ import { mediaUrl } from './profiles';
 import type { StudioListing } from '@/types/directory';
 import { feedbackReady, listTracks, type FeedbackTrack } from './feedback';
 import { listMyBookings } from './bookings';
+import { listOpenSessions, mySessions, type OpenSession } from './open-sessions';
 
 export interface HappeningItem { kind: 'party' | 'event'; href: string; title: string; by: string; when: string; at: number; image: string | null; live: boolean; tag: string; listening?: number }
 export interface HappeningPerson { href: string; name: string; photo: string | null; specialty: string; isNew: boolean; at: number }
@@ -58,7 +59,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
 /**
  * The home screen's Happening panel (Bogo 2026-11-29): one schedule for the member's city, cut by the page into
  * Tonight, This week and This month. `up` rows are dated and still ahead (or live); `new` rows are things that
- * just arrived (a song posted, a member who joined). `global` is the same from everywhere, shown when the city is quiet.
+ * just arrived (a song posted, a member who joined). Public studio sessions (open-sessions.ts) are `up` rows. `global` is the same from everywhere, shown when the city is quiet.
  * Real rows only. A member's own booked sessions are included for them alone.
  */
 export interface HapRow { key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
@@ -66,17 +67,22 @@ export interface HapFeed { city: Place | null; slug: string; local: HapRow[]; gl
 
 const MONTH_MS = 31 * 86_400_000;
 const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ key: 'song:' + s.id, when: 'new', at: s.at, href: '/feedback/' + s.id, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
+const spotsLine = (s: OpenSession) => (s.left > 0 ? `${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : 'Full');
+const session = (s: OpenSession, withCity: boolean): HapRow => ({ key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
+  sub: [s.studio || s.host.name, withCity ? s.city : '', spotsLine(s)].filter(Boolean).join(' · '), image: s.host.photo, round: true, tag: 'Session', live: s.startAt <= Date.now() });
 const order = (rows: HapRow[]) => [...rows.filter((r) => r.when === 'up').sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at), ...rows.filter((r) => r.when === 'new').sort((a, b) => b.at - a.at)];
 
 export async function happeningFeed(env: Env, metroId: string | null, userId: string | null, t = Date.now()): Promise<HapFeed> {
   const songsOn = await feedbackReady(env.DB);
-  const [h, localSongs, globalSongs, allEvents, allParties, bookings] = await Promise.all([
+  const [h, localSongs, globalSongs, allEvents, allParties, bookings, openSessions, mine] = await Promise.all([
     metroId ? soft(happeningIn(env, metroId, userId, t), null) : Promise.resolve(null),
     metroId && songsOn ? soft(listTracks(env.DB, userId, metroId, 12), []) : Promise.resolve([]),
     songsOn ? soft(listTracks(env.DB, userId, null, 12), []) : Promise.resolve([]),
     soft(listPublicEvents(env.DB, { limit: 12 }, t), []),
     soft(listPublicParties(env, t), []),
     userId ? soft(listMyBookings(env.DB, userId), []) : Promise.resolve([]),
+    soft(listOpenSessions(env.DB, null, t, 40), []),
+    userId ? soft(mySessions(env.DB, userId, t), []) : Promise.resolve([]),
   ]);
   const local: HapRow[] = [];
   if (h) {
@@ -87,9 +93,16 @@ export async function happeningFeed(env: Env, metroId: string | null, userId: st
   for (const b of bookings) if (b.status === 'accepted' && b.start_at && b.start_at > t - 3 * 3_600_000 && b.start_at < t + MONTH_MS) {
     local.push({ key: 'session:' + b.id, when: 'up', at: b.start_at, href: '/account/bookings', title: b.service_name, sub: b.studio_name, image: null, tag: 'Your session', mine: true });
   }
+  // Public studio sessions in this city, and the member's own wherever they are (hosting, or accepted into).
+  const own = new Map(mine.map((m) => [m.id, m]));
+  for (const s of openSessions) if (s.startAt < t + MONTH_MS && (own.has(s.id) || (metroId && s.metroId === metroId))) {
+    const m = own.get(s.id);
+    local.push(m ? { ...session(s, s.metroId !== metroId), mine: true, tag: m.mine === 'host' ? (m.waiting ? `${m.waiting} asking` : 'Hosting') : 'You’re in' } : session(s, false));
+  }
   for (const s of localSongs) if (s.at > t - MONTH_MS) local.push(song(s, false));
   const have = new Set(local.map((r) => r.key));
   const global: HapRow[] = [
+    ...openSessions.map((x) => session(x, true)),
     ...allParties.map((p): HapRow => ({ key: 'party:' + p.href, when: 'up', at: p.startsAt, href: p.href, title: p.title, sub: [p.host, p.city].filter(Boolean).join(' · '), image: p.cover, tag: 'Listening party', live: p.live })),
     ...allEvents.map((e): HapRow => ({ key: 'event:' + e.href, when: 'up', at: e.startAt, href: e.href, title: e.title, sub: [e.venue, e.place].filter(Boolean).join(' · '), image: e.image, tag: e.categoryLabel, live: e.startAt <= t })),
     ...globalSongs.map((s) => song(s, true)),

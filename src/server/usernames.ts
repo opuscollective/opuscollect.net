@@ -11,7 +11,7 @@
 const ROUTES = [
   '404', 'about', 'account', 'airplay', 'api', 'bookings', 'business', 'c', 'calendar', 'charts', 'clans', 'collective', 'community', 'directory', 'events',
   'feedback', 'forgot-password', 'future', 'home', 'index', 'join', 'legal', 'm', 'media', 'music', 'musicians', 'network', 'organizations', 'party',
-  'r', 'releases', 'reset-password', 'services', 'sign-in', 'sign-up', 'sitemap', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world',
+  'r', 'releases', 'reset-password', 'services', 'sessions', 'sign-in', 'sign-up', 'sitemap', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world',
   // public/ and build output
   'data', 'icons', 'images', 'favicon', 'site', 'robots', '_astro', '_worker',
 ];
@@ -23,7 +23,7 @@ const FUTURE = [
   'feed', 'gigs', 'guide', 'help', 'inbox', 'jobs', 'labels', 'learn', 'live', 'login', 'logout', 'map', 'me', 'members', 'merch',
   'messages', 'new', 'news', 'notifications', 'oauth', 'official', 'opportunities', 'opus', 'opus-collective', 'opuscollective',
   'opusworld', 'opus-world', 'people', 'playlists', 'portfolio', 'press', 'pricing', 'privacy', 'profile', 'profiles', 'projects',
-  'radio', 'register', 'root', 'search', 'security', 'sessions', 'settings', 'shop', 'signin', 'signup', 'staff', 'static', 'status',
+  'radio', 'register', 'root', 'search', 'security', 'settings', 'shop', 'signin', 'signup', 'staff', 'static', 'status',
   'store', 'studio', 'summit', 'support', 'system', 'team', 'terms', 'tickets', 'tour', 'tracks', 'trust', 'u', 'user', 'users',
   'venues', 'verification', 'videos', 'www',
 ];

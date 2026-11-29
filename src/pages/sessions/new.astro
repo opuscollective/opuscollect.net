@@ -1,0 +1,56 @@
+---
+/** Open a public studio session: it shows in Happening and people ask to join; the host approves each one. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PlaceSelect from '@/components/business/PlaceSelect.astro';
+import { getMyProfile } from '@/server/profiles';
+import { sessionsReady, MAX_SPOTS } from '@/server/open-sessions';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/sessions/new');
+const db = Astro.locals.runtime.env.DB;
+const [ready, profile] = await Promise.all([sessionsReady(db), getMyProfile(db, user.id)]);
+const live = profile?.status === 'published';
+---
+<BaseLayout title="Open a session" noindex>
+  <section class="app">
+    <div class="app__wrap" style="margin-inline:auto">
+      <h1 class="app__title">Open a session</h1>
+      {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
+      : !live ? (
+        <div class="panel" style="margin-top:24px">
+          <h2>Publish your profile first</h2>
+          <div class="row" style="margin-top:16px"><a class="btn-app" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>
+        </div>
+      ) : (
+        <form class="form" data-session-form novalidate>
+          <label class="field"><span>Session</span><input class="input" name="title" maxlength="80" required placeholder="Writing session, R&B" /></label>
+          <div class="osf__row">
+            <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
+            <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
+            <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
+          </div>
+          <label class="field"><span>City</span><PlaceSelect selected={profile.placeId ?? null} required /></label>
+          <label class="field"><span>Studio</span><input class="input" name="studio" maxlength="80" placeholder="Studio or room name" /><small>Public.</small></label>
+          <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people you accept see this.</small></label>
+          <label class="field"><span>Spots</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
+          <label class="field"><span>Note</span><textarea class="textarea" name="note" maxlength="600" rows="3" placeholder="Who you’re looking for"></textarea></label>
+          <div data-status class="form-status"></div>
+          <div class="row"><button class="btn-app" type="submit">Open session</button></div>
+        </form>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { bindForm, values } from '@/scripts/form';
+  const form = document.querySelector<HTMLFormElement>('[data-session-form]');
+  if (form) bindForm(form, { url: '/api/sessions', body: (f) => values(f), busyLabel: 'Opening…', onSuccess: (d) => { location.href = String(d.href); } });
+</script>
+
+<style>
+  .osf__row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .osf__row { grid-template-columns: 1fr 1fr; } .osf__row > :first-child { grid-column: 1 / -1; } }
+</style>
