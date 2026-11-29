@@ -110,6 +110,8 @@ export async function initWorld(root: HTMLElement) {
 
   // ---------- Entering World: where are you connecting from? ----------
   // Explore World on the homepage lands here with ?enter=1 and the homepage camera (see world-entry.ts).
+  // The rail's Search lands here with the cursor in World's search box.
+  if (params.get('focus') === 'search') setTimeout(() => document.querySelector<HTMLInputElement>('.world [data-q]')?.focus(), 400);
   const entering = params.get('enter') === '1';
   params.delete('enter');
   const handoff = entering ? takeHandoff() : null;

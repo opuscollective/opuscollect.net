@@ -439,7 +439,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       )}
     </div>
   </article>
-  <SideBar signedIn={!!viewer} next={'/' + p.handle} />
+  {/* Members have the app rail (AppRail); this bar is the visitor's way around. */}
+  {!viewer && <SideBar signedIn={false} next={'/' + p.handle} />}
 </BaseLayout>
 
 <style>

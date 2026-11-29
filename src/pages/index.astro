@@ -1,7 +1,32 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Hero from '@/components/home/Hero.astro';
+import HappeningPanel from '@/components/home/HappeningPanel.astro';
 import { SITE } from '@/data/site';
+import { getMyProfile } from '@/server/profiles';
+import { getPageConfig } from '@/server/page-config';
+import { homeMetroOf } from '@/server/progress';
+import { happeningFeed } from '@/server/happening';
+
+/**
+ * One address, two homes. Visitors get the cinematic introduction. A signed-in member gets their own home:
+ * the greeting and the Earth on the left, what's happening in their city on the right (Bogo 2026-11-29).
+ */
+export const prerender = false;
+const user = Astro.locals.user;
+const env = Astro.locals.runtime?.env;
+let feed = null, hasProfile = false;
+if (user && env) {
+  try {
+    const me = await getMyProfile(env.DB, user.id);
+    hasProfile = !!me;
+    const page = me ? await getPageConfig(env.WAITLIST, me.id) : null;
+    const home = me ? homeMetroOf(me.placeId) : null;
+    // Where they say they are now, else home.
+    feed = await happeningFeed(env, page?.away || home, user.id);
+  } catch (e) { console.error('home', e); }
+}
+
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -13,7 +38,30 @@ const jsonLd = {
   ],
 };
 ---
-<BaseLayout overlayHeader lightFooter>
-  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-  <Hero />
-</BaseLayout>
+{feed ? (
+  <BaseLayout overlayHeader hideFooter noindex>
+    <div class="mh tone-dark">
+      <Hero member />
+      <HappeningPanel feed={feed} cityHref={hasProfile ? '/account/profile' : '/start'} />
+    </div>
+  </BaseLayout>
+) : (
+  <BaseLayout overlayHeader lightFooter>
+    <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <Hero />
+  </BaseLayout>
+)}
+
+<style>
+  .mh { background: var(--bg); color: var(--text); }
+  .mh :global(.hap) { transition: opacity 0.5s var(--ease); }
+  /* Explore World: the panel steps back while the camera moves in. */
+  .mh:has(:global(.hero.is-diving)) :global(.hap) { opacity: 0; pointer-events: none; }
+  @media (min-width: 961px) {
+    .mh { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 460px); height: 100svh; min-height: 640px; overflow: hidden; }
+    .mh :global(.hap) { margin: 16px 16px 16px 0; }
+  }
+  @media (max-width: 960px) {
+    .mh :global(.hap) { margin: -56px 12px 16px; position: relative; z-index: 3; }
+  }
+</style>
