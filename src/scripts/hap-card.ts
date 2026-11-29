@@ -15,6 +15,7 @@ export function hapCard(r: HapRow, now = Date.now(), end = tonightEnd()) {
   const li = el('li', 'hapc' + (r.mine ? ' is-mine' : '')), a = el('a', '') as HTMLAnchorElement; a.href = r.href;
   const time = r.when === 'new' ? ago(now - r.at) : r.live ? '' : r.at <= end ? clock(r.at) : day.format(r.at) + ' · ' + clock(r.at);
   const media = el('span', 'hapc__media', r.image ? '' : r.title.slice(0, 1)); media.dataset.kind = r.kind;
+  if (!r.image) { let h = 0; for (const c of r.key) h = (h * 31 + c.charCodeAt(0)) >>> 0; media.style.setProperty('--hx', (10 + (h % 80)) + '%'); media.style.setProperty('--hy', ((h >> 8) % 2 ? 0 : 100) + '%'); media.classList.add('is-blank'); }
   if (r.image) media.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`;
   const pills = el('span', 'hapc__pills');
   if (r.live) pills.append(el('span', 'hapc__pill is-live', 'Live'));

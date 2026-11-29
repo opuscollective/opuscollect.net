@@ -123,11 +123,16 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
     .rail__more { margin-top: auto; }
 
-    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 208px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
     .railm ul { margin: 0; padding: 0; }
     .railm a, .railm li > button, .railm__out { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
     .railm a:hover, .railm li > button:hover, .railm__out:hover { background: var(--surface-hover); }
     .railm__theme { padding: 8px 6px; margin-top: 4px; border-top: 1px solid var(--line-faint); }
+    /* The theme and motion switches fit the menu: equal segments, never past its edge. */
+    .railm__theme .theme__stack { display: grid; gap: 6px; }
+    .railm__theme .theme--seg { display: flex; width: 100%; min-width: 0; }
+    .railm__theme .theme--seg button { flex: 1 1 0; min-width: 0; padding-inline: 4px; gap: 4px; font-size: 12px; justify-content: center; white-space: nowrap; }
+    .railm__theme .theme--seg svg { flex: none; }
     .railm__out { border-top: 1px solid var(--line-faint); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--text-2); }
   }
   @media (min-width: 1280px) {

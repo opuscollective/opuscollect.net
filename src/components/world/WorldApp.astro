@@ -32,8 +32,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   hideFooter
 >
   <ProductNav product={navProduct} current={navCurrent} noCta={kind !== 'studio'} />
-  {!kind && !city && <WorldHome />}
-  <div class="world" data-world data-view="split" data-default-kind={kind || undefined} data-city={city}>
+  <div class="world" data-world data-view="split" data-home={!kind && !city ? '' : undefined} data-default-kind={kind || undefined} data-city={city}>
     <h1 class="sr-only">{title}</h1>
 
     <div class="world__map" data-map aria-label="Interactive map of Opus members. Use the list for keyboard navigation." role="region">
@@ -103,6 +102,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 
       <div class="wp__head">
         {/* A member is greeted here, inside World, by their own clock (Bogo 2026-11-29). Empty for visitors. */}
+        {!kind && !city && <WorldHome />}
         <p class="wp__greet" data-w-greet hidden><span data-w-greet-line></span> <button type="button" data-open-happening data-w-greet-go hidden></button></p>
         <div class="wp__search" data-search role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/></svg>
@@ -191,6 +191,12 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <nav class="wmy" data-mycities hidden aria-label="My Cities"></nav>
 
       <!-- City guide: shown when a place is chosen and nothing else narrows the results. -->
+      {!kind && !city && (
+        <div class="wh__on" data-wh-on hidden>
+          <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
+          <ul class="wh__row" role="list" data-wh-row></ul>
+        </div>
+      )}
       <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
 
       <div class="wp__results" id="world-results" data-results tabindex="-1">
@@ -246,7 +252,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
     import('@/lib/greeting').then(async ({ greeting, dayOfYear }) => {
       const t = await fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null;
       const el = document.querySelector<HTMLElement>('[data-w-greet]');
-      if (!t?.signedIn || !el) return;
+      if (!t?.signedIn || !el || document.querySelector('[data-wh]')) return;
       const now = new Date();
       el.querySelector('[data-w-greet-line]')!.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
       // The way into Happening: their city by name, opening the pop-up.
