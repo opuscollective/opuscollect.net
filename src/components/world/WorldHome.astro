@@ -18,12 +18,25 @@ import OpusMark from '../ui/OpusMark.astro';
 <script>
   import type { HapRow } from '@/server/happening';
   import { hapCard } from '@/scripts/hap-card';
+  import type { PersonCard } from '@/server/people';
   import { greeting, dayOfYear } from '@/lib/greeting';
   const wh = document.querySelector<HTMLElement>('[data-wh]');
   if (wh && document.cookie.split('; ').includes('opus_in=1')) {
     const on = document.querySelector<HTMLElement>('[data-wh-on]');
     // The row steps aside while the member is searching.
     document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => on?.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+    // People to meet: real members, each with the real reason they are suggested (same city, mutuals, a shared genre).
+    fetch('/api/suggestions', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d: { people?: PersonCard[] } | null) => {
+      const box = document.querySelector<HTMLElement>('[data-wh-people]');
+      let people = d?.people ?? [];
+      if (people.length === 3) people = people.slice(0, 2);
+      if (!box || !people.length) return;
+      document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => box.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+      const row = box.querySelector<HTMLElement>('[data-wh-people-row]')!;
+      row.dataset.n = String(people.length);
+      row.replaceChildren(...people.map((p) => hapCard({ kind: 'member', plain: true, key: 'meet:' + p.href, when: 'new', at: 0, href: p.href, title: p.name, sub: [p.specialty, p.city].filter(Boolean).join(' · '), image: p.photo, tag: p.why || 'Opus' })));
+      box.hidden = false;
+    });
     const now = new Date();
     const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;
     hi.textContent = greeting({ hour: now.getHours(), day: dayOfYear(now) }).line;
@@ -66,6 +79,8 @@ import OpusMark from '../ui/OpusMark.astro';
   .wh__label { display: flex; justify-content: space-between; margin: 0 10px 8px; font-size: 13.5px; color: var(--text-3); }
   .wh__label button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-2); cursor: pointer; }
   .wh__label button:hover { color: var(--text); }
+  .wh__label a { color: var(--text-2); text-decoration: none; }
+  .wh__label a:hover { color: var(--text); }
   .wh__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
   /* A single item: one wide card, picture beside the words. */
   .wh__row[data-n='1'] { grid-template-columns: minmax(0, 1fr); }

@@ -1,0 +1,41 @@
+---
+/**
+ * "Just joined" under the homepage hero (Bogo 2026-11-29): the visitor's first impression includes real people
+ * arriving, and where from. Real confirmed members shown in World only, city level at most; fewer than three and
+ * the strip is not drawn at all. The approved hero itself is untouched.
+ */
+import type { PersonCard } from '@/server/people';
+interface Props { people: PersonCard[] }
+const { people } = Astro.props;
+---
+{people.length >= 3 && (
+  <section class="nm tone-dark" aria-label="Just joined">
+    <div class="nm__in">
+      <p class="nm__k">Just joined</p>
+      <ul class="nm__row" role="list">
+        {people.map((p) => (
+          <li><a href={p.href}>
+            <span class="nm__face" style={p.photo ? `background-image:url("${p.photo}")` : undefined} aria-hidden="true">{!p.photo && p.name.slice(0, 1)}</span>
+            <span class="nm__t"><b>{p.name}</b><small>{[p.specialty, p.city].filter(Boolean).join(' · ')}</small></span>
+          </a></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}
+
+<style>
+  .nm { background: #0b0b0d; color: #fff; border-top: 1px solid rgba(255, 255, 255, .08); }
+  .nm__in { display: flex; align-items: center; gap: 28px; max-width: 1480px; margin: 0 auto; padding: 18px var(--gutter, 24px); }
+  .nm__k { flex: none; margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+  .nm__row { display: flex; gap: 28px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+  .nm__row::-webkit-scrollbar { display: none; }
+  .nm__row a { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; white-space: nowrap; }
+  .nm__face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .1) center / cover no-repeat; font-size: 13px; color: rgba(255, 255, 255, .7); }
+  .nm__t { display: flex; flex-direction: column; gap: 1px; }
+  .nm__t b { font-size: 14px; font-weight: 500; letter-spacing: -0.01em; }
+  .nm__t small { font-size: 12px; color: rgba(255, 255, 255, .55); }
+  .nm__row a:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .nm__row a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  @media (max-width: 720px) { .nm__in { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; } .nm__row { gap: 22px; width: 100%; } }
+</style>

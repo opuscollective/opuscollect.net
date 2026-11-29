@@ -197,6 +197,12 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <ul class="wh__row" role="list" data-wh-row></ul>
         </div>
       )}
+      {!kind && !city && (
+        <div class="wh__on" data-wh-people hidden>
+          <p class="wh__label"><span>People to meet</span><a href="/network">All</a></p>
+          <ul class="wh__row" role="list" data-wh-people-row></ul>
+        </div>
+      )}
       <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
 
       <div class="wp__results" id="world-results" data-results tabindex="-1">

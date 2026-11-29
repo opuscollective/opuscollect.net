@@ -64,7 +64,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
  */
 export type HapKind = 'session' | 'show' | 'event' | 'party' | 'song' | 'member';
 /** `need`: who a session is looking for. `count`: accepted people against the host's cap, "4 / 10". */
-export interface HapRow { kind: HapKind; need?: string; count?: string; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
+export interface HapRow { kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
 export interface HapFeed { city: Place | null; slug: string; local: HapRow[]; global: HapRow[] }
 
 const MONTH_MS = 31 * 86_400_000;

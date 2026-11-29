@@ -2,6 +2,8 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Hero from '@/components/home/Hero.astro';
 import { SITE } from '@/data/site';
+import NewMembers from '@/components/home/NewMembers.astro';
+import { recentMembers } from '@/server/people';
 
 /**
  * Visitors get the introduction. A signed-in member doesn't need Opus introduced again (Bogo 2026-11-29):
@@ -9,6 +11,9 @@ import { SITE } from '@/data/site';
  */
 export const prerender = false;
 if (Astro.locals.user) return Astro.redirect('/world');
+
+// Who just joined, for the first impression. Real members only; a failure simply leaves the strip out.
+const joined = await recentMembers(Astro.locals.runtime.env).catch(() => []);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -23,4 +28,5 @@ const jsonLd = {
 <BaseLayout overlayHeader lightFooter>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <Hero />
+  <NewMembers people={joined} />
 </BaseLayout>
