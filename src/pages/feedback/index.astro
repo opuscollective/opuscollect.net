@@ -9,8 +9,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Thumbs from '@/components/feedback/Thumbs.astro';
 import { FEEDBACK, ago } from '@/lib/feedback';
-import { POINTS } from '@/lib/progress';
-import { feedbackReady, givenCount, listTracks, type FeedbackTrack } from '@/server/feedback';
+import { feedbackReady, listTracks, type FeedbackTrack } from '@/server/feedback';
 import { getMyProfile } from '@/server/profiles';
 import { homeMetroOf } from '@/server/progress';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
@@ -33,57 +32,48 @@ const city = cityId ? PLACE_BY_ID.get(cityId) ?? null : null;
 const tab: 'city' | 'global' = Astro.url.searchParams.get('in') === 'global' || !city ? 'global' : 'city';
 const cityHref = asked && asked !== home ? '/feedback?city=' + citySlug(city!.name) : '/feedback';
 let tracks: FeedbackTrack[] = [];
-let given = 0;
 if (ready) {
-  try { [tracks, given] = await Promise.all([listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null), user ? givenCount(db, user.id) : 0]); } catch (e) { console.error('feedback', e); }
+  try { tracks = await listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null); } catch (e) { console.error('feedback', e); }
 }
 ---
-<BaseLayout title="Feedback" description="Post a track on Opus and get written feedback from other members. Open all week." noindex>
+<BaseLayout title="Feed" description="Songs posted by people on Opus, in your city and around the world." noindex>
   <section class="app fb">
     <div class="fb__wrap">
-      <p class="t-meta app__kicker">Feed{tab === 'city' && city && <> · {city.name}</>}</p>
-      <h1 class="fb__title">Get ears on your track.</h1>
-      <p class="fb__sub">Post a track. Members give it a thumbs up or a thumbs down. Open all week.</p>
+      <div class="fb__top">
+        <h1 class="app__title">Feed</h1>
+        {ready && <nav class="fb__tabs" aria-label="Feed">
+          {city ? <a href={cityHref} aria-current={tab === 'city' ? 'page' : undefined}>{city.name}</a>
+            : <a href={user ? '/account/profile' : '/sign-up'}>Your city</a>}
+          <a href={'/feedback?in=global' + (asked && asked !== home ? '&city=' + citySlug(city!.name) : '')} aria-current={tab === 'global' ? 'page' : undefined}>Global</a>
+        </nav>}
+      </div>
 
       {!ready ? (
-        <p class="notice" style="margin-top:28px"><b>The feed opens here soon.</b> It is built and waiting to be switched on.</p>
+        <p class="notice" style="margin-top:20px">Opening soon.</p>
       ) : (
         <>
           {can ? (
             <form class="fb__post" data-post novalidate>
               <label class="fb__link">
-                <span class="sr-only">Link to your track</span>
-                <input class="input" name="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link to your track" required />
+                <span class="sr-only">Link to your song</span>
+                <input class="input" name="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a song link" required />
                 <button class="btn-app" type="submit">Post</button>
               </label>
               <div class="fb__more" data-more hidden>
                 <div class="fb__found" data-found hidden><span class="fb__art" data-art aria-hidden="true"></span><span data-found-text></span></div>
-                <label class="field"><span>Title</span><input class="input" name="title" maxlength={FEEDBACK.titleMax} autocomplete="off" required /></label>
-                <label class="field"><span>What do you want ears on? <small>Optional</small></span><input class="input" name="ask" maxlength={FEEDBACK.askMax} autocomplete="off" placeholder="The mix, the hook, the second verse…" /></label>
+                <input class="input" name="title" maxlength={FEEDBACK.titleMax} autocomplete="off" placeholder="Title" aria-label="Title" required />
+                <input class="input" name="ask" maxlength={FEEDBACK.askMax} autocomplete="off" placeholder="Caption (optional)" aria-label="Caption, optional" />
                 <input type="hidden" name="artist" /><input type="hidden" name="artwork" />
               </div>
               <p class="fb__err" data-err role="alert"></p>
-              <p class="fb__fine">SoundCloud, Spotify, YouTube, a private link: anything that plays. Everyone can see it here and on your profile. Up to {FEEDBACK.tracksPerWeek} tracks a week.</p>
             </form>
           ) : !user ? (
-            <div class="row" style="margin-top:28px"><a class="btn-app" href="/sign-up">Join Opus to post and rate</a><a class="btn-app btn-app--ghost" href="/sign-in?next=/feedback">Sign in</a></div>
+            <div class="row fb__join"><a class="btn-app" href="/sign-up">Join to post</a><a class="btn-app btn-app--ghost" href="/sign-in?next=/feedback">Sign in</a></div>
           ) : (
-            <p class="notice" style="margin-top:28px">
-              {!user.emailVerified ? <><b>Confirm your email to take part.</b> Then you can post tracks and rate them. <a class="link" href="/account">Confirm it</a></>
-                : <><b>Publish your profile to take part.</b> People giving and getting feedback should see who you are. <a class="link" href="/start">Finish your profile</a></>}
+            <p class="notice" style="margin-top:20px">
+              {!user.emailVerified ? <a class="link" href="/account">Confirm your email to post</a> : <a class="link" href="/start">Finish your profile to post</a>}
             </p>
           )}
-
-          {user && <p class="fb__level">
-            <span><b data-given>{given}</b> {given === 1 ? 'track' : 'tracks'} you’ve rated</span>
-            <span>Each one adds {POINTS.feedback.each} points to <a class="link" href="/me">your level</a>.</span>
-          </p>}
-
-          <nav class="fb__tabs" aria-label="Feed">
-            {city ? <a href={cityHref} aria-current={tab === 'city' ? 'page' : undefined}>{city.name}</a>
-              : <a href={user ? '/account/profile' : '/sign-up'} title="Add your city to see what’s posted near you">Your city</a>}
-            <a href={'/feedback?in=global' + (asked && asked !== home ? '&city=' + citySlug(city!.name) : '')} aria-current={tab === 'global' ? 'page' : undefined}>Global</a>
-          </nav>
 
           {tracks.length > 0 ? (
             <ul class="fb__rows" role="list">{tracks.map((t) => (
@@ -95,7 +85,7 @@ if (ready) {
                   {t.ask && <em>“{t.ask}”</em>}
                 </span>
                 <span class="fb__acts">
-                  <a class="fb__listen" href={t.url} target="_blank" rel="noopener noreferrer nofollow">Listen</a>
+                  <a class="fb__listen" href={t.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={'Listen to ' + t.title}><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.500z" /></svg></a>
                   <Thumbs id={t.id} ups={t.ups} downs={t.downs} vote={t.vote} mine={t.mine} can={can} />
                   <a class="fb__cm" href={'/feedback/' + t.id + '#comments'} aria-label={t.notes + (t.notes === 1 ? ' comment' : ' comments')}>
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z" /></svg>{t.notes}
@@ -104,10 +94,7 @@ if (ready) {
               </li>
             ))}</ul>
           ) : (
-            <div class="fb__quiet">
-              <b>{tab === 'city' ? 'Nothing posted from ' + city!.name + ' yet.' : 'No songs yet.'}</b>
-              <p>{tab === 'city' ? <>Be the first from your city, or see what the rest of the world is posting. <a class="link" href="/feedback?in=global">Global</a></> : can ? 'Be the first: paste a link above.' : 'Songs show up here as members post them.'}</p>
-            </div>
+            <p class="fb__none">{tab === 'city' ? <>Nothing from {city!.name} yet. <a class="link" href="/feedback?in=global">See Global</a></> : 'No songs yet.'}</p>
           )}
         </>
       )}
@@ -145,7 +132,7 @@ if (ready) {
     f('url').addEventListener('change', () => void lookup());
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
-      if (!isLink(f('url').value)) { err.textContent = 'Paste a link to your track (it should start with https://).'; f('url').focus(); return; }
+      if (!isLink(f('url').value)) { err.textContent = 'That doesn’t look like a link.'; f('url').focus(); return; }
       if (more.hidden || !f('title').value.trim()) { more.hidden = false; void lookup(); f('title').focus(); if (!f('title').value.trim()) return; }
       btn.disabled = true;
       try {

@@ -9,12 +9,12 @@ export const FEEDBACK = {
   tracksPerWeek: 3,
 } as const;
 
-/** "3 h ago" for the feed. */
+/** "3h", "2d", or a short date. Compact, like the profile Feed. */
 export function ago(t: number, nowMs = Date.now()): string {
   const s = Math.max(0, (nowMs - t) / 1000);
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
   const d = Math.round(s / 86400);
-  if (d < 30) return `${d} day${d === 1 ? '' : 's'} ago`;
+  if (d < 30) return `${d}d`;
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(t);
 }
