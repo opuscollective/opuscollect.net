@@ -3,6 +3,7 @@
  * Every write checks that the signed-in user owns the studio. Public reads never include
  * the private address, customer data or internal notes.
  */
+import { ensurePlace } from './places';
 import { EMAIL_CONFIRM_REQUIRED } from '@/lib/features';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
@@ -153,6 +154,7 @@ export async function saveStudio(env: Env, user: SessionUser, body: StudioInput,
   const studioType = (Object.keys(STUDIO_TYPES) as StudioType[]).includes(body.studioType as StudioType) ? (body.studioType as StudioType) : null;
   if (!studioType) throw new HttpError(400, 'Choose what kind of studio this is.', 'studioType');
   const placeId = str(body.placeId, 80) || null;
+  if (placeId) await ensurePlace(env, placeId);
   const place = placeId ? await db.prepare('SELECT country, region, lat, lng FROM places WHERE id = ?').bind(placeId).first<{ country: string; region: string | null; lat: number; lng: number }>() : null;
   if (placeId && !place) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
   const bio = str(body.bio, 2000);

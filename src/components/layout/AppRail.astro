@@ -113,16 +113,19 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .is-signed-in .hdr, .is-signed-in .nav-scrim { display: none !important; }
     .is-signed-in body { padding-left: var(--rail-w); }
     .is-signed-in .rail { display: flex; flex-direction: column; gap: 4px; position: fixed; inset: 0 auto 0 0; z-index: 70; width: var(--rail-w); padding: 18px 12px 14px; overflow: hidden;
-      background: var(--bg); border-right: 1px solid var(--line-faint); }
+      background: color-mix(in srgb, var(--text) 2.5%, var(--bg)); border-right: 1px solid var(--line-faint); }
     html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
     .is-signed-in .pnav[data-product='world'] { display: none; }
-    .rail__i { width: 100%; height: 44px; border-radius: 10px; white-space: nowrap; }
+    /* Slicker (Bogo 2026-11-29): a quiet tinted column, tighter rows, and the place you are in as a soft filled pill. */
+    .rail__i { width: 100%; height: 40px; border-radius: 10px; white-space: nowrap; }
     .rail__i:hover { background: var(--nav-hover); }
-    .rail__ic { width: 48px; height: 44px; }
+    .rail__i[aria-current]:not(.rail__brand) { background: color-mix(in srgb, var(--text) 7%, transparent); }
+    .rail__ic { width: 48px; height: 40px; }
+    .rail__ic svg:not(.opus-mark) { width: 20px; height: 20px; }
     /* Labels: one size, medium weight, so the rail reads as firm as the rest of the type (Bogo 2026-11-29). */
     .rail__l { display: none; padding-left: 4px; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; }
     .rail__i[aria-current] .rail__l { font-weight: 600; }
-    .rail__brand { margin-bottom: 18px; color: var(--text); }
+    .rail__brand { margin-bottom: 22px; color: var(--text); }
     .rail__brand:hover { background: none; }
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
     .rail__more { margin-top: auto; }
@@ -140,7 +143,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .railm__out { border-top: 1px solid var(--line-faint); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--text-2); }
   }
   @media (min-width: 1280px) {
-    html.is-signed-in { --rail-w: 244px; }
+    html.is-signed-in { --rail-w: 224px; }
     .rail__l { display: inline; }
   }
 

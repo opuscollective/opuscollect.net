@@ -1057,3 +1057,11 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wt--grid:not(.wt--person) .wt__hit::after { border-radius: var(--r-card); }
 .world .wt--grid:not(.wt--person).is-active { box-shadow: inset 0 0 0 2px var(--c-accent); }
 @media (min-width: 861px) { .world[data-view='map'] .world__panel { border-radius: var(--r-lg); } }
+
+/* More air (Bogo 2026-11-29): people and sections breathe; the panel reads simpler. */
+.world .wt--person.wt--grid { padding: 22px 10px 20px; }
+.world .wt--person.wt--grid .wt__media { width: min(64%, 136px); }
+.world .wt--person.wt--grid .wt__body { padding-top: 14px; }
+.world .wp__results, .world .wg__track { row-gap: 12px; }
+.is-signed-in .world[data-home] .wh__on:not([hidden]):not(.is-searching) { padding-top: 14px; padding-bottom: 26px; }
+.is-signed-in .world[data-home] .wh__label { margin-bottom: 10px; }

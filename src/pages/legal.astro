@@ -4,4 +4,9 @@ import ComingSoon from '@/components/layout/ComingSoon.astro';
 ---
 <BaseLayout title="Privacy & Terms" noindex>
   <ComingSoon kicker="Legal" phase="Being prepared" title="Privacy policy and terms." body="Our privacy policy and terms of use are being prepared. Questions about your data in the meantime? Reach us on Instagram @opuscollect_." />
+  <p class="legal-credit">City names and locations: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, CC BY 4.0.</p>
 </BaseLayout>
+<style>
+  .legal-credit { margin: 0 auto; padding: 0 20px 48px; text-align: center; font-size: 12px; color: var(--text-3); }
+  .legal-credit a { color: inherit; }
+</style>

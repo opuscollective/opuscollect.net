@@ -12,6 +12,7 @@
  * - Members keep their own profile and works. Leaving or being removed changes nothing on their profile.
  * - Only published Works that belong to, or credit (confirmed), an active member can be linked.
  */
+import { ensurePlace } from './places';
 import { PLACE_BY_ID, visibleLabel } from '@/data/places';
 import { isBlockedEitherWay } from './connections';
 import { getMyProfile, mediaUrl, RESERVED, slugify } from './profiles';
@@ -150,7 +151,7 @@ export async function createClan(env: Env, user: SessionUser, body: ClanInput) {
   if (!isGroupType(body.groupType)) throw new HttpError(400, 'Choose what kind of group it is.', 'groupType');
   if (body.groupType === 'label') throw new HttpError(400, 'Label pages aren’t available yet.', 'groupType');
   const placeId = str(body.placeId, 80) || null;
-  if (placeId && !PLACE_BY_ID.has(placeId)) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
+  if (placeId && !(await ensurePlace(env, placeId))) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
   const bio = str(body.bio, 600);
 
   let handle = slugify(name) || 'clan';
@@ -177,7 +178,7 @@ export async function updateClan(env: Env, user: SessionUser, id: unknown, body:
   const name = body.name === undefined ? clan.name : str(body.name, 80).replace(/\s+/g, ' ');
   if (name.length < 2) throw new HttpError(400, 'Give it a name.', 'name');
   const placeId = body.placeId === undefined ? clan.placeId : (str(body.placeId, 80) || null);
-  if (placeId && !PLACE_BY_ID.has(placeId)) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
+  if (placeId && !(await ensurePlace(env, placeId))) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
   const bio = body.bio === undefined ? clan.bio : str(body.bio, 600);
   const type = body.groupType === undefined ? clan.groupType : body.groupType;
   if (!isGroupType(type)) throw new HttpError(400, 'Choose what kind of group it is.', 'groupType');

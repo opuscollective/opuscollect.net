@@ -8,6 +8,7 @@
  * - Saving, Interested and Going are a member's own notes. They are never a ticket or an RSVP.
  * - Unlisted events open by link only; they never appear in Our Future or World.
  */
+import { ensurePlace } from './places';
 import { HttpError, now, randomId, str, audit } from './util';
 import { limit } from './ratelimit';
 import { cleanUpload, cleanUrl, getMyProfile, mediaUrl } from './profiles';
@@ -122,7 +123,8 @@ export async function listPublicEvents(db: D1Database, opts: { placeId?: string;
   const metro = opts.placeId ? PLACE_BY_ID.get(opts.placeId)?.metroId : undefined;
   const metros = metro ? new Set([metro]) : opts.metroIds ? new Set(opts.metroIds) : null;
   if (metros && !metros.size) return [];
-  const ids = metros ? [...PLACE_BY_ID.values()].filter((p) => metros.has(p.metroId)).map((p) => p.id) : null;
+  // The listed places of each city, plus the city's own id (a city outside the list is only itself).
+  const ids = metros ? [...new Set([...metros, ...[...PLACE_BY_ID.values()].filter((p) => metros.has(p.metroId)).map((p) => p.id)])] : null;
   const where = ids ? ` AND e.place_id IN (${ids.map(() => '?').join(',')})` : '';
   // An event without an end counts as running for 3 hours (see eventEndsAt).
   const { results } = await db.prepare(`${SELECT} WHERE e.visibility = 'public' AND e.status = 'scheduled' AND p.status = 'published'
@@ -165,6 +167,7 @@ export async function createEvent(env: Env, user: SessionUser, body: Record<stri
   if (!profile) throw new HttpError(400, 'Set up your profile first. Events show who is organizing them.');
   await limit(db, `event-create:${user.id}`, 20, 86_400_000);
   const v = validateEvent(body);
+  if (!(await ensurePlace(env, v.placeId))) throw new HttpError(400, 'Choose the city.', 'placeId');
   // A Clan admin can host as the Clan ("Hosted by Opus Collective"). Checked here, not trusted from the form.
   let hostId = profile.id;
   const host = str(body.hostId, 40);
@@ -189,6 +192,7 @@ export async function updateEvent(env: Env, user: SessionUser, id: string, body:
   if (e.past) throw new HttpError(400, 'This event has ended, so it can’t be edited.');
   await limit(db, `event-edit:${user.id}`, 120, 3_600_000);
   const v = validateEvent(body, now(), e.startAt);
+  if (!(await ensurePlace(env, v.placeId))) throw new HttpError(400, 'Choose the city.', 'placeId');
   await db.prepare(`UPDATE events SET title = ?, description = ?, category = ?, start_at = ?, end_at = ?, timezone = ?, place_id = ?, venue = ?, link = ?, visibility = ?, updated_at = ? WHERE id = ?`)
     .bind(v.title, v.description, v.category, v.startAt, v.endAt, v.timezone, v.placeId, v.venue, v.link, v.visibility, now(), e.id).run();
   return { id: e.id, moved: v.startAt !== e.startAt };

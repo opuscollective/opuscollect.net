@@ -2,6 +2,7 @@
  * Musician profiles: read, validate, save, publish, photos.
  * All validation happens here on the server. Public reads never expose private fields.
  */
+import { ensurePlace } from './places';
 import { hasInWorld } from './schema';
 import { SOCIALS, SOCIAL_KEYS, expandHandle, type SocialKey } from '@/data/socials';
 import { RESERVED } from '@/server/usernames';
@@ -163,7 +164,7 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   const genres = [...new Set(list(body.genres, 20).filter((g): g is string => typeof g === 'string' && (GENRES as readonly string[]).includes(g)))].slice(0, 5);
 
   const placeId = str(body.placeId, 80) || null;
-  if (placeId && !(await db.prepare('SELECT 1 FROM places WHERE id = ?').bind(placeId).first())) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
+  if (placeId && !(await ensurePlace(env, placeId))) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
 
   const bio = str(body.bio, 1200);
 

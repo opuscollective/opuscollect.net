@@ -8,6 +8,7 @@
  * - `note` is the session's goal (what will go on); `looking_for` is who the host needs ("R&B vocalists"), shown on the card.
  * Real rows only. Safe before migration 0019 reaches a database (`sessionsReady`).
  */
+import { ensurePlace } from './places';
 import { HttpError, now, randomId, str, audit } from './util';
 import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
@@ -78,7 +79,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const title = str(body.title, 80);
   if (title.length < 3) throw new HttpError(400, 'Name the session.', 'title');
   const placeId = str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
-  if (!place) throw new HttpError(400, 'Choose the city.', 'placeId');
+  if (!place || !(await ensurePlace(env, placeId))) throw new HttpError(400, 'Choose the city.', 'placeId');
   const timezone = tzForPlace(place) ?? 'UTC';
   const date = str(body.date, 10);
   if (!isDay(date)) throw new HttpError(400, 'Choose a date.', 'date');

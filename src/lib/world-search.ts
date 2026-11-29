@@ -38,6 +38,15 @@ export function placeIndex(listings: Listing[]): Place[] {
 
 const starts = (hay: string, q: string) => hay.startsWith(q) || hay.includes(` ${q}`);
 
+/** Towns from the world list as place suggestions, leaving out any place already offered. */
+export function withTowns(base: Suggestion[], towns: { name: string; detail: string; lat: number; lng: number }[], max = 3): Suggestion[] {
+  const have = base.filter((s) => s.type === 'place').map((s) => s as Extract<Suggestion, { type: 'place' }>);
+  const extra = towns.filter((t) => !have.some((h) => norm(h.label) === norm(t.name) && Math.abs(h.lat - t.lat) < 0.5 && Math.abs(h.lng - t.lng) < 0.5)).slice(0, max)
+    .map((t) => ({ type: 'place' as const, label: t.name, detail: t.detail, lat: t.lat, lng: t.lng, count: 0 }));
+  const at = have.length ? base.lastIndexOf(have[have.length - 1]!) + 1 : 0;
+  return [...base.slice(0, at), ...extra, ...base.slice(at)].slice(0, 10);
+}
+
 export function suggest(query: string, listings: Listing[], places: Place[]): Suggestion[] {
   const q = norm(query);
   if (q.length < 2) return [];

@@ -1,9 +1,10 @@
 /**
- * City field: type a city, a suburb or a US ZIP code; pick from the list. Fills a hidden input with the
- * city's place id. With nothing typed, focusing shows every Opus city. Works with the keyboard.
+ * City field: type any city in the world, a suburb or a US ZIP code; pick from the list. Fills a hidden input with the
+ * city's place id (a town near a city resolves to that city). With nothing typed, focusing shows every Opus city. Works with the keyboard.
  */
 import { allCities, cityFor, nearestCity, searchCities, type CityOption } from '@/lib/city-search';
 import { zipPoint } from '@/scripts/zip-lookup';
+import { geoCities, geoPoint } from '@/scripts/geo-lookup';
 
 document.querySelectorAll<HTMLElement>('[data-cityfield]').forEach(init);
 
@@ -40,14 +41,22 @@ function init(root: HTMLElement) {
       if (v.length < 5) { opts = []; draw(); return; }
       const pt = await zipPoint(v).catch(() => null);
       if (text.value.trim() !== v) return;
-      const near = pt ? nearestCity(pt) : null;
-      opts = near ? [{ ...near, sub: `Nearest Opus city to ${v}` }] : [];
+      const near = pt ? await geoPoint(pt).catch(() => null) ?? nearestCity(pt) : null;
+      if (text.value.trim() !== v) return;
+      opts = near ? [{ ...near, sub: `ZIP ${v}` }] : [];
       at = opts.length ? 0 : -1;
-      draw(near ? '' : pt ? 'There’s no Opus city near that ZIP code yet.' : 'We don’t know that ZIP code. Try your city.');
+      draw(near ? '' : pt ? 'Type your city’s name instead.' : 'We don’t know that ZIP code. Try your city.');
       return;
     }
+    // Opus cities first, straight away; then any other city in the world from the bundled list.
     opts = searchCities(v); at = opts.length ? 0 : -1;
-    draw(opts.length ? '' : 'No Opus city by that name yet. Try the nearest big city.');
+    draw();
+    const more = await geoCities(v).catch(() => []);
+    if (text.value.trim() !== v || chosen) return;
+    const have = new Set(opts.map((o) => o.id));
+    opts = [...opts, ...more.filter((o) => !have.has(o.id))].slice(0, 8);
+    if (at < 0 && opts.length) at = 0;
+    draw(opts.length ? '' : 'We can’t find that city. Check the spelling.');
   }
   text.addEventListener('input', update);
   text.addEventListener('focus', () => { if (!chosen) update(); else text.select(); });
