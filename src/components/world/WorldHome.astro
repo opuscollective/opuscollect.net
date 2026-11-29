@@ -1,10 +1,11 @@
 ---
 /**
- * The member's hello, inside World's left panel (Bogo 2026-11-29: not a full-page start screen; the map stays
- * visible the whole time and the panel scrolls down into the directory). This is the top of the panel on /world:
- * the mark, a hello by time of day with their name, and "See what's happening in <city>" (opens the Happening pop-up).
- * World's own search bar sits right under it, larger: it is the one search for everything. The row of what's on
- * (`[data-wh-on]` in WorldApp, real rows from /api/happening; Global when the city is quiet) follows the filters.
+ * The member's hello at the top of World on /world (Bogo 2026-11-29, final of three tries that evening: CENTRED,
+ * "the centered directory and everything"). Home opens as one centred column (World's List view, see `atHomeView`
+ * in world-page.ts): the mark, a hello by time of day with their name, "See what's happening in <city>" (opens the
+ * Happening pop-up), then World's own search bar, larger, which sticks to the top while scrolling: ONE search for
+ * everything, never a second bar. Then what's on (`[data-wh-on]`), people to meet (`[data-wh-people]`), the city and
+ * the directory. The map is one tap away in the view switch (Split or Map), and that choice is remembered for home.
  * Shown to signed-in members only (html.is-signed-in).
  */
 import OpusMark from '../ui/OpusMark.astro';
@@ -88,10 +89,35 @@ import OpusMark from '../ui/OpusMark.astro';
   .wh__row[data-n='1'] .hapc__body { padding: 14px 18px; gap: 4px; }
   .wh__row[data-n='1'] .hapc__body b { font-size: 17px; }
 
-  /* Desktop, beside the map: the whole left panel scrolls as one, from the hello down through the directory. */
+  /* Beside the map (if the member switches to Split): the whole left panel scrolls as one, from the hello down. */
   @media (min-width: 961px) {
     .is-signed-in .world[data-home][data-view='split'] .world__panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
     .is-signed-in .world[data-home][data-view='split'] :is(.wp__results, .wg) { flex: none; overflow: visible; }
     .is-signed-in .world[data-home][data-view='split'] .wp__foot { flex: none; }
+    .is-signed-in .world[data-home][data-view='split'] .wh { padding-inline: 16px; }
+
+    /* Home, centred (the default): one calm column. The hello, then the one search bar, which stays at the top as
+       the page scrolls down through what's on, people to meet, the city and the directory. */
+    .is-signed-in .world[data-home][data-view='list'] .wh { align-items: center; text-align: center; padding: clamp(56px, 16vh, 150px) 24px 6px; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__mark svg { width: 34px; height: auto; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__hi { font-size: clamp(34px, 4.2vw, 46px); margin-top: 18px; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__go { font-size: 17px; margin-top: 10px; }
+    /* One search bar: the head dissolves into the column so the search alone stays at the top while the rest scrolls. */
+    .is-signed-in .world[data-home][data-view='list'] .wp__head { display: contents; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__head > * { width: min(760px, 100% - 64px); margin-inline: auto; margin-top: 12px; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__head > [hidden] { display: none; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__search { position: sticky; top: 14px; z-index: 5; margin-top: 18px; height: 60px; border-radius: 18px; padding: 0 8px 0 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 30px -12px rgb(0 0 0 / 0.28); }
+    .is-signed-in .world[data-home][data-view='list'] .wp__search input { font-size: 17px; }
+    .is-signed-in .world[data-home][data-view='list'] .wp__quick { justify-content: center; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__on:not([hidden]):not(.is-searching) { width: min(980px, 100% - 64px); margin: 18px auto 0; padding-inline: 0; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__label { margin-inline: 2px; }
+    .is-signed-in .world[data-home][data-view='list'] .wh__row:not([data-n='1']) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .is-signed-in .world[data-home][data-view='list'] .wh__row[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wp__foot) { width: min(980px, 100% - 64px); }
+    .is-signed-in .world[data-home][data-view='list'] .wg { margin-top: 28px; }
+  }
+  /* Phones are already one column: the hello is simply centred. */
+  @media (max-width: 960px) {
+    .is-signed-in .world[data-home] .wh { align-items: center; text-align: center; padding: 34px 16px 8px; }
   }
 </style>

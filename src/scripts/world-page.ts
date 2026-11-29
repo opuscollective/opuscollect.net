@@ -147,14 +147,19 @@ export async function initWorld(root: HTMLElement) {
   const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v ?? 'split');
   // ?view=map|split|list (used by "Explore the World" on the homepage) wins over the saved choice for this visit.
   const askedView = new URLSearchParams(location.search).get('view');
-  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? readPref()[device()]);
+  // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
+  // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
+  const HOME_VIEW_KEY = 'opus.world.home.view';
+  const atHomeView = root.hasAttribute('data-home') && document.documentElement.classList.contains('is-signed-in');
+  const homeView = (): View | undefined => { try { const v = localStorage.getItem(HOME_VIEW_KEY); return v === 'map' || v === 'split' || v === 'list' ? v : undefined; } catch { return undefined; } };
+  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (atHomeView ? homeView() ?? 'list' : readPref()[device()]));
 
   function setView(v: View, save = true) {
     v = fit(v);
     const changedView = v !== view || !root.dataset.view;
     view = v;
     root.dataset.view = v;
-    if (save) { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ ...readPref(), [device()]: v })); } catch { /* private mode */ } }
+    if (save) { try { if (atHomeView) localStorage.setItem(HOME_VIEW_KEY, v); else localStorage.setItem(VIEW_KEY, JSON.stringify({ ...readPref(), [device()]: v })); } catch { /* private mode */ } }
     root.querySelectorAll<HTMLButtonElement>('[data-view-btn]').forEach((b) => {
       const on = b.dataset.viewBtn === v;
       b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
@@ -915,7 +920,7 @@ export async function initWorld(root: HTMLElement) {
     if (sheetActive() && sheet === 'full' && panel.scrollTop <= 0 && (e.touches[0]?.clientY ?? 0) - touchY > 60) setSheet('half');
   }, { passive: true });
   panel.addEventListener('touchstart', (e) => { touchY = e.touches[0]?.clientY ?? 0; }, { passive: true });
-  mobile.addEventListener('change', () => { setView(readPref()[device()] ?? view, false); setSheet(sheet); if (previewId) placePreview(); });
+  mobile.addEventListener('change', () => { setView((atHomeView ? homeView() : readPref()[device()]) ?? view, false); setSheet(sheet); if (previewId) placePreview(); });
   addEventListener('resize', () => { if (sheetActive()) setSheet(sheet); });
 
   // ---------- Phones: Map / List pill ----------
