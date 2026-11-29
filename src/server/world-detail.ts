@@ -7,12 +7,14 @@
 import { SOCIALS } from '@/data/socials';
 import { connectionCount } from './messages';
 import type { Listing } from '@/types/directory';
-import { profileReleases } from './releases';
+import { madeWith, profileReleases } from './releases';
 import { RELEASE_KINDS } from '@/data/music';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
 import { publicClans, publicMusicians, publicStudios } from './directory';
-import { roster } from './clans';
+import { membershipsOf, roster } from './clans';
 import { money } from '@/lib/booking-time';
+import { feedbackReady, tracksBy } from './feedback';
+import { getPageConfig } from './page-config';
 
 export interface PreviewLink { key: string; label: string; url: string }
 export interface PreviewService { name: string; detail: string; price: string; description: string }
@@ -38,6 +40,14 @@ export interface ProfileDetail {
   isSample?: boolean;
   /** Accepted connections, real members only (never on sample listings). */
   connections?: number;
+  /** The member's own one-line tagline from Customize page. */
+  tagline?: string;
+  /** Their latest song post in the Feed: a link out, with its real thumbs-up count. */
+  song?: { id: string; title: string; url: string; artwork: string | null; ups: number };
+  /** Other members with a confirmed credit on a work of theirs. Real rows only. */
+  workedWith?: { n: number; people: { name: string; photo: string | null }[] };
+  /** Published groups they are an active member of. */
+  groups?: { name: string; href: string; photo: string | null }[];
 }
 
 const LINK_LABEL: Record<string, string> = Object.fromEntries(SOCIALS.map((x) => [x.key, x.label]));
@@ -59,9 +69,11 @@ const platformOf = (url: string) => {
 
 interface DetailRow { owner_user_id: string; bio: string; cover_key: string | null; links: string; credits: string; achievements: string; portfolio: string }
 
-async function realDetail(db: D1Database, l: Listing): Promise<ProfileDetail | null> {
+async function realDetail(env: Env, l: Listing): Promise<ProfileDetail | null> {
+  const db = env.DB;
   const r = await db.prepare("SELECT owner_user_id, bio, cover_key, links, credits, achievements, portfolio FROM profiles WHERE id = ? AND status = 'published'").bind(l.id).first<DetailRow>();
   if (!r) return null;
+  const rels = l.kind === 'musician' ? await profileReleases(db, r.owner_user_id).catch(() => []) : [];
   const rawLinks = parse<Record<string, unknown>>(r.links, {});
   const links: PreviewLink[] = LINK_KEYS.map((k) => ({ key: k, label: LINK_LABEL[k]!, url: safeUrl(rawLinks[k]) })).filter((x) => x.url);
   const portfolio = parse<PortfolioItem[]>(r.portfolio, []).map((p) => ({ title: String(p.title ?? '').slice(0, 120), url: safeUrl(p.url) })).filter((p) => p.url);
@@ -73,7 +85,7 @@ async function realDetail(db: D1Database, l: Listing): Promise<ProfileDetail | n
   const base = {
     bio: r.bio, cover: mediaUrl(r.cover_key) ?? undefined, gallery: [] as string[], links, featured, credits,
     releases: l.kind === 'musician'
-      ? (await profileReleases(db, r.owner_user_id).catch(() => [])).slice(0, 6).map((x) => ({
+      ? rels.slice(0, 6).map((x) => ({
           title: x.title, url: '/r/' + x.id, upcoming: !x.released, cover: mediaUrl(x.coverKey), year: x.released ? x.releaseDate?.slice(0, 4) ?? '' : x.releaseDate ? 'Coming' : '',
           meta: [x.artist && !x.own ? x.artist : '', x.roles.join(', '), RELEASE_KINDS[x.kind], x.released ? x.releaseDate?.slice(0, 4) ?? '' : x.releaseDate ? 'Coming' : ''].filter(Boolean).join(' · '),
         }))
@@ -82,8 +94,21 @@ async function realDetail(db: D1Database, l: Listing): Promise<ProfileDetail | n
     services: [] as PreviewService[], equipment: [] as string[], projects: [] as string[],
   };
   if (l.kind === 'musician') {
+    // What answers "would I work with them?": their line, a song to hear, who they've made work with, their groups.
+    const [page, song, made, groups] = await Promise.all([
+      getPageConfig(env.WAITLIST, l.id).catch(() => null),
+      feedbackReady(db).then((ok) => (ok ? tracksBy(db, r.owner_user_id, null, 1) : [])).catch(() => []),
+      madeWith(db, rels.map((x) => x.id), r.owner_user_id),
+      membershipsOf(db, r.owner_user_id).catch(() => []),
+    ]);
+    const seen = new Map<string, { name: string; photo: string | null }>();
+    for (const m of made.values()) for (const x of m.people) if (!seen.has(x.name)) seen.set(x.name, { name: x.name, photo: mediaUrl(x.photoKey) });
     return {
       ...base,
+      tagline: page?.tagline || undefined,
+      song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,
+      workedWith: seen.size ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
+      groups: groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })),
       connections: await connectionCount(db, r.owner_user_id).catch(() => undefined),
       actions: {
         primary: { label: 'Connect', href: l.href + '?connect=1' },
@@ -167,6 +192,6 @@ export async function worldDetail(env: Env, id: string): Promise<{ listing: List
   const [m, s, c] = await Promise.all([publicMusicians(env.DB, id), publicStudios(env.DB, id), publicClans(env.DB, id).catch(() => [])]);
   const l: Listing | undefined = m[0] ?? s[0] ?? c[0];
   if (!l) return null;
-  const detail = await realDetail(env.DB, l);
+  const detail = await realDetail(env, l);
   return detail ? { listing: l, detail } : null;
 }

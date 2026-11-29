@@ -32,8 +32,13 @@ const city = cityId ? PLACE_BY_ID.get(cityId) ?? null : null;
 const tab: 'city' | 'global' = Astro.url.searchParams.get('in') === 'global' || !city ? 'global' : 'city';
 const cityHref = asked && asked !== home ? '/feedback?city=' + citySlug(city!.name) : '/feedback';
 let tracks: FeedbackTrack[] = [];
+let fellBack = false;
 if (ready) {
-  try { tracks = await listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null); } catch (e) { console.error('feedback', e); }
+  try {
+    tracks = await listTracks(db, user?.id ?? null, tab === 'city' ? cityId : null);
+    // A quiet city is never a blank page: the Global songs follow under their own label.
+    if (tab === 'city' && tracks.length === 0) { tracks = await listTracks(db, user?.id ?? null, null); fellBack = tracks.length > 0; }
+  } catch (e) { console.error('feedback', e); }
 }
 ---
 <BaseLayout title="Feed" description="Songs posted by people on Opus, in your city and around the world." noindex>
@@ -75,6 +80,7 @@ if (ready) {
             </p>
           )}
 
+          {fellBack && <h2 class="fb__sub">Global</h2>}
           {tracks.length > 0 ? (
             <ul class="fb__rows" role="list">{tracks.map((t) => (
               <li>
@@ -94,7 +100,7 @@ if (ready) {
               </li>
             ))}</ul>
           ) : (
-            <p class="fb__none">{tab === 'city' ? <>Nothing from {city!.name} yet. <a class="link" href="/feedback?in=global">See Global</a></> : 'No songs yet.'}</p>
+            <p class="fb__none">No songs yet.</p>
           )}
         </>
       )}

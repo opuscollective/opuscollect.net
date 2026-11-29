@@ -68,6 +68,10 @@ const firstNames = people.faces.slice(0, 2).map((f) => f.name.split(' ')[0]);
 // The member's record: releases they put out, plus releases where they confirmed a credit.
 const record = await profileReleases(db, ownerId);
 const made = await madeWith(db, record.map((x) => x.id), ownerId);
+// Everyone with a confirmed credit on a work of theirs, once each: who they've actually made work with.
+const withMap = new Map<string, { name: string; photoKey: string | null }>();
+for (const m of made.values()) for (const x of m.people) if (!withMap.has(x.name)) withMap.set(x.name, x);
+const workedWith = [...withMap.values()];
 // Bands and other groups this member accepted. Invitations are shown to the member only.
 const clans = await membershipsOf(db, ownerId).catch(() => []);
 const invites = isOwner ? await myInvites(db, ownerId).catch(() => []) : [];
@@ -167,8 +171,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           )}
           {page.tagline && <p class="mp__tag">{page.tagline}</p>}
           {p.bio && <p class="mp__bio" data-bio>{p.bio}</p>}
+          {(roles.length > 1 || p.genres.length > 0) && (
+            <ul class="mp__does" role="list" aria-label="Specialties and genres">
+              {roles.slice(1).map((r) => <li class="is-role">{r}</li>)}
+              {p.genres.slice(0, 5).map((g) => <li>{g}</li>)}
+            </ul>
+          )}
           <ul class="mp__facts" role="list">
-            {p.genres.length > 0 && <li>{p.genres.slice(0, 3).join(', ')}</li>}
             {hire.length > 0 && <li class="is-on">For hire</li>}
             <li><a class="mp__where" href={isOwner ? '/network' : undefined}><b>{connections.toLocaleString('en-US')}</b> {connections === 1 ? 'connection' : 'connections'}</a></li>
           </ul>
@@ -187,6 +196,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 </a></li>
               ))}
             </ul>
+          )}
+          {workedWith.length > 0 && (
+            <div class="mp__people">
+              <span class="mp__faces" aria-hidden="true">{workedWith.slice(0, 5).map((f) => (
+                <a title={f.name} style={f.photoKey ? `background-image:url(${mediaUrl(f.photoKey)})` : ''}>{!f.photoKey && f.name.slice(0, 1)}</a>
+              ))}</span>
+              <span class="mp__people-t">Worked with {workedWith.slice(0, 2).map((f) => f.name).join(', ')}{workedWith.length > 2 && ` and ${workedWith.length - 2} more`}</span>
+            </div>
           )}
           {/* When the visitor shares something with this member, that row replaces the general one. */}
           {connections > 0 && shared.mutualCount === 0 && shared.works.length === 0 && (
@@ -492,6 +509,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp__tag { margin-top: 12px; font-size: 16px; color: var(--text); max-width: 60ch; }
   .mp__head .mp__bio { margin: 8px 0 0; font-size: 15px; line-height: 1.55; max-width: 68ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
   .mp__head .mp__bio.is-open { display: block; cursor: auto; }
+  .mp__does { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; }
+  .mp__does li { padding: 4px 12px; border-radius: 999px; background: var(--surface-sunken); color: var(--text-2); font-size: 13px; }
+  .mp__does .is-role { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
   .mp__facts { display: flex; flex-wrap: wrap; gap: 6px 0; margin-top: 14px; font-size: 14px; color: var(--text-2); }
   .mp__facts li + li::before { content: ''; display: inline-block; width: 3px; height: 3px; margin: 0 14px 3px; border-radius: 50%; background: var(--text-3); vertical-align: middle; }
   .mp__facts b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
