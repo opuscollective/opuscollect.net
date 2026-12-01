@@ -527,15 +527,34 @@ export async function initWorld(root: HTMLElement) {
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
         + g.shelves.map((sh, i) => `<section class="wg__shelf" style="--i:${i}" aria-labelledby="wg-s${i}">
   <div class="wg__shead"><h3 id="wg-s${i}">${esc(sh.title)}</h3>${sh.total > 2 ? `<button type="button" class="wg__all" data-shelf="${i}">See all ${sh.total}</button>` : ''}</div>
-  <div class="wg__track" role="list">${sh.items.map((l) => tileHtml(l, 'grid')).join('')}</div>
+  <div class="wg__rowwrap"><div class="wg__row" role="list" data-guide-row>${sh.items.map((l) => tileHtml(l, 'grid')).join('')}</div></div>
 </section>`).join('')
         + (g.total ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : '');
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
+      guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
       if (known) loadHappening(known.id);
     }
     guide.hidden = false;
     return true;
+  }
+  /** Every shelf is one row that runs past the edge (Bogo 2026-11-30). Touch and trackpads swipe it; a mouse gets two quiet arrows. */
+  function swipeRow(row: HTMLElement) {
+    const host = row.parentElement!;
+    const mk = (dir: -1 | 1) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'wg__arw'; b.dataset.dir = String(dir); b.setAttribute('aria-label', dir < 0 ? 'Back' : 'More');
+      b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+      b.addEventListener('click', (e) => { e.stopPropagation(); row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+      host.append(b); return b;
+    };
+    const prev = mk(-1), next = mk(1);
+    const sync = () => {
+      prev.hidden = row.scrollLeft < 8; next.hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 8;
+      row.classList.toggle('is-start', prev.hidden); row.classList.toggle('is-end', next.hidden);
+    };
+    row.addEventListener('scroll', sync, { passive: true }); new ResizeObserver(sync).observe(row);
+    sync();
   }
   // What's Happening: upcoming public events in the city (real events only; nothing shows when there are none).
   type Happening = { title: string; when: string; venue: string; href: string; organizer: { name: string } };

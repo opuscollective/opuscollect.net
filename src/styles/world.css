@@ -1072,3 +1072,35 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .wp__radius input { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent); }
 .wp__radius output { flex: none; font-size: var(--wt-sub); font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .wp__radius-off { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface-hover); color: var(--text-2); font: inherit; font-size: var(--wt-meta); cursor: pointer; }
+
+/* ---------- City shelves: one row each (Bogo 2026-11-30) ----------
+   People are divided by Primary Specialty and every shelf (each specialty, Studios, Groups) is a single row that
+   runs past the panel's edge and swipes, never a wrapping grid. Same cards as the directory; "See all" opens the grid. */
+.wg__rowwrap { position: relative; }
+.world .wg__row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 12px 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 48px), transparent); }
+.world .wg__row::-webkit-scrollbar { display: none; }
+.world .wg__row.is-start { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.world .wg__row.is-end { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px); mask-image: linear-gradient(90deg, transparent 0, #000 12px); }
+.world .wg__row.is-start.is-end { -webkit-mask-image: none; mask-image: none; }
+.world .wg__row > .wt--grid { flex: 0 0 clamp(220px, 44%, 300px); scroll-snap-align: start; }
+.world .wg__row > .wt--person.wt--grid { flex-basis: clamp(140px, 29%, 190px); }
+.wg__arw { position: absolute; top: 50%; z-index: 2; display: none; place-items: center; width: 34px; height: 34px; margin-top: -30px; border: 0; border-radius: 50%; background: var(--surface-raised, var(--surface)); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 18px -10px rgb(0 0 0 / 0.4); cursor: pointer; }
+.wg__arw[data-dir='-1'] { left: 8px; } .wg__arw[data-dir='1'] { right: 8px; }
+@media (hover: hover) and (pointer: fine) { .wg__rowwrap:hover .wg__arw:not([hidden]) { display: grid; } }
+.wg__arw:focus-visible { display: grid; outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Phones: the rows keep the picture-first cards (the compact list rows are for "See all" and search results). */
+@media (max-width: 560px) {
+  .world .wg__row { gap: 10px; padding-inline: 14px; scroll-padding-inline: 14px; }
+  .world .wg__row > .wt--grid { display: block; flex-basis: 62%; min-height: 0; }
+  .world .wg__row > .wt--grid .wt__media { aspect-ratio: 3 / 2; height: auto; }
+  .world .wg__row > .wt--person.wt--grid { flex-basis: 44%; padding: 6px 2px 6px; text-align: center; background: none; }
+  .world .wg__row > .wt--person.wt--grid .wt__media { width: 86%; height: auto; margin: 0 auto; aspect-ratio: 1; }
+  .world .wg__row > .wt--person.wt--grid .wt__body { padding: 10px 2px 0; }
+  .world .wg__row > .wt--person.wt--grid .wt__name, .world .wg__row > .wt--person.wt--grid .wt__meta { justify-content: center; }
+  .world .wg__row .wt--person .st-note { left: 50%; top: -12px; bottom: auto; transform: translateX(-50%); max-width: 128%; }
+}
+.world .wg__row > .wt--grid { min-width: 0; }
+.world .wg__row > .wt--person.wt--grid { padding-top: 6px; padding-bottom: 6px; }
+.world .wg__shelf .wg__shead { margin-bottom: 4px; }
+.world .wg__row > .wt--person.wt--grid .wt__meta { flex-wrap: wrap; row-gap: 2px; }

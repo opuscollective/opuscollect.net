@@ -21,14 +21,16 @@ test('only members near the place count', () => {
   assert.deepEqual(inPlace([near, far], BHM).map((l) => l.id), [near.id]);
 });
 
-test('shelves: one People section for everyone, then studios and orgs', () => {
-  const ls = [musician('producer'), musician('producer'), musician('producer', { collab: true }), musician('vocalist', { collab: true }), musician('vocalist'), musician('dj'), studio()];
+test('shelves: one row per Primary Specialty, biggest first, then studios and orgs', () => {
+  const ls = [musician('vocalist', { collab: true }), musician('producer'), musician('producer'), musician('producer', { collab: true }), musician('vocalist'), musician('dj'), studio()];
   const g = cityGuide(ls, BHM);
   assert.equal(g.total, 7); assert.equal(g.musicians, 6); assert.equal(g.studios, 1);
-  assert.deepEqual(g.shelves.map((s) => s.key), ['people', 'studios']);
-  assert.equal(g.shelves[0]!.title, 'People');
-  assert.equal(g.shelves[0]!.total, 6);
-  assert.deepEqual(g.shelves[0]!.filter, { kind: 'musician' });
+  assert.deepEqual(g.shelves.map((s) => s.key), ['spec-producer', 'spec-vocalist', 'spec-dj', 'studios']);
+  assert.equal(g.shelves[0]!.title, 'Music Producers');
+  assert.equal(g.shelves[0]!.total, 3);
+  assert.deepEqual(g.shelves[0]!.filter, { kind: 'musician', specialty: 'producer' });
+  // Everyone appears once.
+  assert.equal(g.shelves.slice(0, 3).reduce((t, s) => t + s.items.length, 0), 6);
 });
 
 test('verified members lead a shelf', () => {
