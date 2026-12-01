@@ -8,6 +8,7 @@ import ViewSwitcher from '@/components/world/ViewSwitcher.astro';
 import ProfilePreview from '@/components/world/ProfilePreview.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
 import WorldHome from '@/components/world/WorldHome.astro';
+import LivePop from '@/components/world/LivePop.astro';
 import '@/styles/world.css';
 import '@/styles/party.css';
 import '@/styles/connect.css';
@@ -260,6 +261,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
     </dialog>
     <button type="button" class="world__mode" data-mode hidden></button>
   </div>
+  <LivePop />
 </BaseLayout>
 
 <script>

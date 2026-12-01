@@ -1,0 +1,166 @@
+---
+/**
+ * Live now, on the map (Bogo 2026-12-01: sessions pinned on the map as they happen; "Imagine there is 100000").
+ * The map shows ONE pin per city with a count, never a pin per session, plus one "worldwide" chip for sessions
+ * that belong to no city. A pin opens this pop-up: the same Happening shell and cards, a row of the busiest
+ * cities, and the sessions a page at a time. Rows come from /api/live (src/server/live.ts): Opus's own sessions
+ * that are running, live listening parties, and sessions fed in from the Discord server. Real rows only;
+ * with nothing live, nothing is drawn. A session that runs on Discord opens Discord in a new tab.
+ */
+---
+<div class="hapx livex" data-livex hidden>
+  <div class="hapx__scrim" data-livex-close></div>
+  <section class="hap" role="dialog" aria-modal="true" aria-labelledby="live-title" tabindex="-1" data-live>
+    <header class="hap__head">
+      <div>
+        <p class="hap__k live__k"><i></i>Live now</p>
+        <h2 class="hap__city" id="live-title" data-live-title>&nbsp;</h2>
+      </div>
+      <a class="hap__host" href="/sessions/new">Open a session</a>
+      <button type="button" class="hap__x" data-livex-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="hap__tabs" role="tablist" aria-label="Where" data-live-tabs></div>
+    <div class="hap__scroll" data-live-scroll>
+      <ul class="hap__list" role="list" data-live-list></ul>
+      <p class="live__more"><button type="button" data-live-more hidden>Show more</button></p>
+      <p class="live__none" data-live-none hidden>Nothing is live here right now.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+  import type { HapRow } from '@/server/happening';
+  import type { LiveSummary } from '@/server/live';
+  import { hapCard } from '@/scripts/hap-card';
+  import { liveCount } from '@/lib/discord-events';
+
+  const wrap = document.querySelector<HTMLElement>('[data-livex]');
+  const world = document.querySelector<HTMLElement>('[data-world]');
+  if (wrap && world) {
+    const pop = wrap.querySelector<HTMLElement>('[data-live]')!;
+    const $ = (s: string) => pop.querySelector<HTMLElement>(s)!;
+    const list = $('[data-live-list]'), more = $('[data-live-more]') as HTMLButtonElement;
+    const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    const sessions = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'session' : 'sessions'}`;
+    let sum: LiveSummary = { total: 0, global: 0, cities: [] };
+    let at = 'global', shown = 0, opener: HTMLElement | null = null, turn = 0;
+
+    // ---- What the map and the panel show: counts only ----
+    const mapEl = world.querySelector<HTMLElement>('[data-map]');
+    const chip = el('button', 'wm-live wm-live--global') as HTMLButtonElement; chip.type = 'button'; chip.hidden = true;
+    chip.addEventListener('click', () => open('global'));
+    mapEl?.append(chip);
+    const bar = el('button', 'wlive-bar') as HTMLButtonElement; bar.type = 'button'; bar.hidden = true;
+    bar.addEventListener('click', () => open(sum.cities[0]?.id ?? 'global'));
+    world.querySelector('[data-parties]')?.before(bar);
+
+    function paint() {
+      chip.hidden = !sum.global;
+      chip.replaceChildren(el('i', ''), el('b', '', 'Live'), el('span', '', liveCount(sum.global) + ' worldwide'));
+      chip.setAttribute('aria-label', `${sessions(sum.global)} live worldwide`);
+      bar.hidden = !sum.total;
+      bar.replaceChildren(el('i', ''), el('b', '', 'Live now'), el('span', '', sessions(sum.total)));
+      window.dispatchEvent(new CustomEvent('opus:live', { detail: sum.cities }));
+    }
+    async function refresh() {
+      try {
+        const r = await fetch('/api/live');
+        if (r.ok) sum = await r.json() as LiveSummary;
+      } catch { /* keep what we had */ }
+      paint();
+      if (!wrap!.hidden) tabs();
+    }
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    // The map asks again when it is (re)built, and its pins open a city here.
+    window.addEventListener('opus:live-ask', () => window.dispatchEvent(new CustomEvent('opus:live', { detail: sum.cities })));
+    window.addEventListener('opus:live-open', (e) => open((e as CustomEvent<string>).detail));
+
+    // ---- The list a pin opens ----
+    function tabs() {
+      const items: [string, string, number][] = sum.cities.slice(0, 12).map((c) => [c.id, c.name, c.n]);
+      if (sum.global) items.push(['global', 'Worldwide', sum.global]);
+      if (!items.some(([id]) => id === at)) { const c = sum.cities.find((x) => x.id === at); if (c) items.unshift([c.id, c.name, c.n]); }
+      $('[data-live-tabs]').replaceChildren(...items.map(([id, name, n]) => {
+        const b = el('button', '', `${name} · ${liveCount(n)}`) as HTMLButtonElement; b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === at));
+        b.addEventListener('click', () => { if (id !== at) show(id); }); return b;
+      }));
+      const here = items.find(([id]) => id === at);
+      $('[data-live-title]').textContent = here ? here[1] : 'Opus';
+    }
+    async function page(reset: boolean) {
+      const mine = ++turn;
+      if (reset) { shown = 0; list.replaceChildren(); more.hidden = true; $('[data-live-none]').hidden = true; }
+      let data: { rows: HapRow[]; more: boolean } = { rows: [], more: false };
+      try {
+        const r = await fetch(`/api/live?in=${encodeURIComponent(at)}&offset=${shown}`);
+        if (r.ok) data = await r.json();
+      } catch { /* shown as nothing live */ }
+      if (mine !== turn) return;
+      const now = Date.now();
+      list.append(...data.rows.map((row) => {
+        const li = hapCard(row, now);
+        // A session that runs somewhere else (Discord) opens there, in a new tab.
+        const a = li.querySelector('a');
+        if (a && /^https:\/\//.test(row.href)) { a.target = '_blank'; a.rel = 'noopener'; li.classList.add('is-out'); }
+        return li;
+      }));
+      shown += data.rows.length;
+      more.hidden = !data.more;
+      $('[data-live-none]').hidden = shown > 0;
+      pop.classList.add('is-ready');
+    }
+    function show(id: string) { at = id; tabs(); $('[data-live-scroll]').scrollTop = 0; void page(true); }
+    more.addEventListener('click', () => void page(false));
+
+    function open(id: string) {
+      if (wrap!.hidden) {
+        opener = document.activeElement as HTMLElement | null;
+        wrap!.hidden = false; document.documentElement.classList.add('hap-open');
+        requestAnimationFrame(() => wrap!.classList.add('is-open'));
+        pop.focus();
+      }
+      show(id);
+    }
+    function close() {
+      if (wrap!.hidden) return;
+      wrap!.classList.remove('is-open'); document.documentElement.classList.remove('hap-open');
+      setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
+      opener?.focus?.();
+    }
+    wrap.querySelectorAll('[data-livex-close]').forEach((b) => b.addEventListener('click', close));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
+  }
+</script>
+
+<style is:global>
+  /* One pin per city: a red dot, "Live", and how many. Dark glass like the party pins, on either theme. */
+  .wm-live { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border: 0; border-radius: 999px; background: rgba(17, 17, 19, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    color: #f2efea; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; z-index: 4 !important;
+    box-shadow: 0 0 0 1px rgba(242, 239, 234, 0.14), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
+  .wm-live i, .wlive-bar i, .live__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
+  .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #ff8a80; }
+  .wm-live span { font-variant-numeric: tabular-nums; }
+  .wm-live:hover { background: rgba(28, 28, 31, 0.94); }
+  .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  html[data-motion='fluid'] .wm-live i { animation: wparty 1.8s ease-out infinite; }
+  /* Sessions that belong to no city: one chip at the top of the map. */
+  .wm-live--global { position: absolute; z-index: 5 !important; top: calc(14px + var(--hdr-h, 0px)); left: 50%; transform: translateX(-50%); height: 32px; }
+  .wm-live--global[hidden], .wlive-bar[hidden] { display: none; }
+  /* The same count in the directory panel, so it is there in List view and on phones. */
+  .wlive-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 10px; padding: 0 14px; border: 0; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .wlive-bar:hover { background: var(--surface-hover); }
+  .wlive-bar b { font-weight: 600; }
+  .wlive-bar span { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live__k { display: flex; align-items: center; gap: 8px; }
+  .livex .hap { height: min(720px, 100%); }
+  .livex .hapc.is-out .hapc__body b::after { content: ' ↗'; color: var(--text-3); font-weight: 400; }
+  .live__more { margin: 14px 0 0; text-align: center; }
+  .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
+  .live__none[hidden] { display: none; }
+  @media (max-width: 720px) { .wm-live--global { top: calc(10px + var(--hdr-h, 0px)); } .livex .hap { height: 100%; } }
+</style>

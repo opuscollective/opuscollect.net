@@ -14,6 +14,7 @@ import type { StudioListing } from '@/types/directory';
 import { feedbackReady, listTracks, type FeedbackTrack } from './feedback';
 import { listMyBookings } from './bookings';
 import { listOpenSessions, mySessions, type OpenSession } from './open-sessions';
+import { upcomingExternal } from './live';
 
 export interface HappeningItem { kind: 'party' | 'event'; href: string; title: string; by: string; when: string; at: number; image: string | null; live: boolean; tag: string; show?: boolean; listening?: number }
 export interface HappeningPerson { id: string; href: string; name: string; photo: string | null; specialty: string; isNew: boolean; at: number }
@@ -78,7 +79,7 @@ const order = (rows: HapRow[]) => [...rows.filter((r) => r.when === 'up').sort((
 
 export async function happeningFeed(env: Env, metroId: string | null, userId: string | null, t = Date.now()): Promise<HapFeed> {
   const songsOn = await feedbackReady(env.DB);
-  const [h, localSongs, globalSongs, allEvents, allParties, bookings, openSessions, mine] = await Promise.all([
+  const [h, localSongs, globalSongs, allEvents, allParties, bookings, openSessions, mine, fedIn] = await Promise.all([
     metroId ? soft(happeningIn(env, metroId, userId, t), null) : Promise.resolve(null),
     metroId && songsOn ? soft(listTracks(env.DB, userId, metroId, 12), []) : Promise.resolve([]),
     songsOn ? soft(listTracks(env.DB, userId, null, 12), []) : Promise.resolve([]),
@@ -87,6 +88,7 @@ export async function happeningFeed(env: Env, metroId: string | null, userId: st
     userId ? soft(listMyBookings(env.DB, userId), []) : Promise.resolve([]),
     soft(listOpenSessions(env.DB, null, t, 40), []),
     userId ? soft(mySessions(env.DB, userId, t), []) : Promise.resolve([]),
+    soft(upcomingExternal(env, t), []),
   ]);
   const local: HapRow[] = [];
   if (h) {
@@ -103,10 +105,14 @@ export async function happeningFeed(env: Env, metroId: string | null, userId: st
     const m = own.get(s.id);
     local.push(m ? { ...session(s, s.metroId !== metroId), mine: true, tag: m.mine === 'host' ? (m.waiting ? `${m.waiting} asking` : 'Hosting') : 'You’re in' } : session(s, false));
   }
+  // Sessions fed in from outside (the Discord server): in this city when the feed is pinned to it, else under Global.
+  const fed = fedIn.map(({ metroId: m, ...r }) => ({ m, r }));
+  for (const f of fed) if (metroId && f.m === metroId) local.push(f.r);
   for (const s of localSongs) if (s.at > t - MONTH_MS) local.push(song(s, false));
   const have = new Set(local.map((r) => r.key));
   const global: HapRow[] = [
     ...openSessions.map((x) => session(x, true)),
+    ...fed.map((f) => f.r),
     ...allParties.map((p): HapRow => ({ kind: 'party', key: 'party:' + p.href, when: 'up', at: p.startsAt, href: p.href, title: p.title, sub: [p.host, p.city].filter(Boolean).join(' · '), image: p.cover, tag: 'Listening party', live: p.live })),
     ...allEvents.map((e): HapRow => ({ ...eventKind(e.category, e.categoryLabel), key: 'event:' + e.href, when: 'up', at: e.startAt, href: e.href, title: e.title, sub: [e.venue, e.place].filter(Boolean).join(' · '), image: e.image, live: e.startAt <= t })),
     ...globalSongs.map((s) => song(s, true)),
