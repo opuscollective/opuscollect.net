@@ -10,6 +10,8 @@ import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
 import { postsReady, sessionPosts } from '@/server/posts';
+import { demoOfSession } from '@/server/demos';
+import '@/styles/demos.css';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
 export const prerender = false;
@@ -22,6 +24,7 @@ const seat = await seatFor(db, s, user?.id ?? null);
 // Invite only: the host, the invited and the people in it. Nobody else learns it exists.
 if (s.inviteOnly && !seat.role) return new Response(null, { status: 404 });
 const studio = await studioOf(db, s).catch(() => null);
+const demo = await demoOfSession(db, s.id, user?.id ?? null);
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
@@ -42,6 +45,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       {seat.address && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}
+      {demo && <a class="dmc" href={demo.href}><i class="dmc__ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg></i><span><small>Working on a demo{demo.by.name && !demo.mine && <> by {demo.by.name}</>}</small><b>{demo.title}</b></span></a>}
 
       <a class="os__host" href={'/' + s.host.handle}>
         <span class="os__face" style={face(s.host)} aria-hidden="true">{!s.host.photo && initial(s.host.name)}</span>

@@ -1,0 +1,61 @@
+/* Demos: the section (/demos), one demo (/demos/<id>), and the Demos rows on a profile. Builds on feedback.css. Tokens only. */
+.dm__play { position: relative; border: 0; padding: 0; border-radius: 50%; color: #fff; cursor: pointer; overflow: hidden; }
+.dm__play::before { content: ''; position: absolute; inset: 0; background: rgb(0 0 0 / .38); transition: background var(--dur) var(--ease); }
+.dm__play:hover::before { background: rgb(0 0 0 / .52); }
+.dm__play svg { position: relative; }
+.dm__ic-pause, .dm.is-playing .dm__ic-play { display: none; } .dm.is-playing .dm__ic-pause { display: inline; }
+.dm__stage { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 12px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.dm__stage[data-stage='progress'] { color: var(--text); box-shadow: inset 0 0 0 1px var(--c-accent); }
+.dm__stage[data-stage='finished'] { background: var(--text); color: var(--bg); box-shadow: none; }
+.dm__follow { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.dm__follow:hover { background: var(--surface-hover); }
+.dm__follow[aria-pressed='true'] { background: var(--text); color: var(--bg); box-shadow: none; }
+.dm__follow [data-n] { font-weight: 400; font-variant-numeric: tabular-nums; opacity: .7; }
+.dm__n { font-size: 13px; color: var(--text-3); white-space: nowrap; }
+.dm__bar { height: 14px; margin-top: 8px; padding: 5px 0; cursor: pointer; background: linear-gradient(var(--line), var(--line)) center / 100% 4px no-repeat; border-radius: 2px; }
+.dm__bar[hidden] { display: none; }
+.dm__bar i { display: block; width: 0; height: 4px; border-radius: 2px; background: var(--text); }
+@media (max-width: 600px) { .dm .fb__acts .fb__cm { margin-left: auto; } }
+
+/* Post a demo. */
+.dmp { margin-top: 20px; }
+.dmp__pick { display: flex; align-items: center; gap: 10px; }
+.dmp__pick .input { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--r-pill); padding: 0 18px; }
+.dmp__file { flex: none; min-height: 48px; }
+.dmp__file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dmp__more { display: grid; gap: 12px; margin-top: 14px; } .dmp__more[hidden], .dmp [hidden] { display: none; }
+.dmp__more .input { min-height: 46px; }
+.dmp__got { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
+.dmp__got button { padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.dmp__check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.dmp__check input { width: 18px; height: 18px; accent-color: var(--text); }
+.dmp__go { display: flex; align-items: center; gap: 14px; } .dmp__go small { font-size: 13px; color: var(--text-3); }
+
+/* One demo. */
+.dmd__art { border-radius: 50%; }
+.dmd__k { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.dmd__audio { display: block; width: 100%; margin-top: 22px; }
+.dmd__needs { margin: 22px 0 0; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.4; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.dmd__needs small { display: block; margin-bottom: 4px; font-size: 12.5px; letter-spacing: 0; color: var(--text-3); }
+.dmd__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+.dmd__cta .btn-app { min-height: 48px; }
+.dmd__own { display: grid; gap: 12px; margin-top: 26px; padding: 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.dmd__own h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.dmd__seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dmd__seg label { position: relative; cursor: pointer; }
+.dmd__seg input { position: absolute; opacity: 0; pointer-events: none; }
+.dmd__seg span { display: grid; place-items: center; min-height: 44px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 14px; font-weight: 500; }
+.dmd__seg input:checked + span { background: var(--text); color: var(--bg); box-shadow: none; }
+.dmd__seg input:focus-visible + span { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+.dmd__own .row { align-items: center; gap: 14px; }
+.dmd__ses { margin-top: 14px; border-top: 1px solid var(--line); }
+.dmd__ses a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 14px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.dmd__ses a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.dmd__ses b { font-weight: 500; } .dmd__ses small { font-size: 13px; color: var(--text-3); }
+.dmd__up { display: inline-flex; margin-right: 8px; padding: 2px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 11.5px; font-weight: 500; color: var(--text-2); vertical-align: 1px; }
+
+/* The demo a session is working on (sessions/[id], sessions/new). */
+.dmc { display: flex; align-items: center; gap: 14px; margin: 16px 0 0; padding: 12px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); color: inherit; text-decoration: none; }
+a.dmc:hover { background: var(--surface-hover); }
+.dmc__ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--text); color: var(--bg); }
+.dmc span { display: grid; gap: 1px; min-width: 0; } .dmc small { font-size: 12.5px; color: var(--text-3); } .dmc b { font-weight: 500; overflow-wrap: anywhere; }

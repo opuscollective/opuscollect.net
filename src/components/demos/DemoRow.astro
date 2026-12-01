@@ -1,0 +1,42 @@
+---
+/**
+ * One demo in a list (the Demos section, a profile): tap the picture to play, the title opens it, then where it is
+ * on its way to finished, Follow and the comment count. Few words. Wired by src/scripts/demos.ts.
+ */
+import { ago } from '@/lib/feedback';
+import { STAGES, clock } from '@/lib/demos';
+import type { Demo } from '@/server/demos';
+interface Props { demo: Demo; can: boolean; signedIn: boolean; /** On a profile: the name is already on the page. */ plain?: boolean }
+const { demo: d, can, signedIn, plain = false } = Astro.props;
+const href = d.by.handle ? '/' + d.by.handle : undefined;
+const face = d.by.photo ? `background-image:url("${d.by.photo}")` : undefined;
+const PLAY = 'M8 5.5v13l11-6.5z', PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.500z';
+---
+<li class="fi dm" data-demo={d.id}>
+  <div class="fi__song">
+    {d.hasAudio && signedIn ? (
+      <button class:list={['fb__art dm__play', !d.by.photo && 'st-blank']} type="button" style={face} data-demo-play={'/api/demos/' + d.id + '/audio'} aria-label={'Play ' + d.title}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="dm__ic-play" d={PLAY} /><path class="dm__ic-pause" d={PAUSE} /></svg>
+      </button>
+    ) : (
+      <a class:list={['fb__art dm__play', !d.by.photo && 'st-blank']} style={face} href={d.hasAudio ? '/sign-in?next=' + encodeURIComponent(d.href) : d.url} target={d.hasAudio ? undefined : '_blank'} rel={d.hasAudio ? undefined : 'noopener noreferrer nofollow'} aria-label={(d.hasAudio ? 'Sign in to play ' : 'Listen to ') + d.title}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={PLAY} /></svg>
+      </a>
+    )}
+    <span class="fb__t">
+      <a href={d.href}><b>{d.title}</b></a>
+      <small>{!plain && <>{d.mine ? 'You' : href ? <a href={href}>{d.by.name}</a> : d.by.name}{d.by.city && <> · {d.by.city}</>} · </>}{ago(d.at)}{d.durationMs > 0 && <> · {clock(d.durationMs)}</>}</small>
+      {d.needs && <em>Needs {d.needs}</em>}
+    </span>
+    <span class="fb__acts">
+      <span class="dm__stage" data-stage={d.stage}>{STAGES[d.stage]}</span>
+      {d.mine || !can
+        ? d.follows > 0 && <span class="dm__n">{d.follows} following</span>
+        : <button class="dm__follow" type="button" data-demo-follow={d.id} aria-pressed={d.following ? 'true' : 'false'}><span data-l>{d.following ? 'Following' : 'Follow'}</span></button>}
+      <a class="fb__cm" href={d.href + '#comments'} aria-label={d.notes + (d.notes === 1 ? ' comment' : ' comments')}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z" /></svg>{d.notes}
+      </a>
+    </span>
+  </div>
+  {d.hasAudio && signedIn && <div class="dm__bar" data-demo-bar hidden><i></i></div>}
+</li>

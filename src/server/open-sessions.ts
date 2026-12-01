@@ -18,6 +18,7 @@ import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { PLACE_BY_ID } from '@/data/places';
+import { attachSession, demoBrief } from './demos';
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
@@ -99,6 +100,9 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const picked = more && !remote && str(body.studioId, 60)
     ? await env.DB.prepare("SELECT id, display_name, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(body.studioId, 60)).first<{ id: string; display_name: string; place_id: string | null }>()
     : null;
+  // Opened from a demo ("Take it to the studio"): the demo rides along, and its owner is invited when someone else hosts.
+  const demo = str(body.demoId, 40) ? await demoBrief(env.DB, str(body.demoId, 40), user.id) : null;
+  if (str(body.demoId, 40) && !demo) throw new HttpError(400, 'That demo can’t be taken to a session.');
   const title = str(body.title, 80);
   if (title.length < 3) throw new HttpError(400, 'Name the session.', 'title');
   // A remote session is listed under the host's own city, and keeps its clock.
@@ -124,6 +128,10 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     await env.DB.prepare('UPDATE open_sessions SET remote = ?, studio_profile_id = ?, visibility = ? WHERE id = ?').bind(remote ? 1 : 0, picked?.id ?? null, body.visibility === 'invite' ? 'invite' : 'public', id).run();
     const handles = Array.isArray(body.invite) ? [...new Set(body.invite.map((h) => str(h, 60)).filter(Boolean))].slice(0, MAX_INVITES) : [];
     for (const h of handles) await invite(env.DB, id, user.id, h, t).catch(() => undefined);
+  }
+  if (demo) {
+    await attachSession(env.DB, demo, id, t);
+    if (more && !demo.mine && demo.ownerHandle) await invite(env.DB, id, user.id, demo.ownerHandle, t).catch(() => undefined);
   }
   await audit(env.DB, user.id, 'open_session.create', { id });
   return { id, href: '/sessions/' + id };
