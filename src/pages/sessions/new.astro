@@ -8,14 +8,18 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile } from '@/server/profiles';
 import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
+import { demoBrief } from '@/server/demos';
+import '@/styles/demos.css';
 import '@/styles/app.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
-if (!user) return Astro.redirect('/sign-in?next=/sessions/new');
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/sessions/new' + Astro.url.search));
 const db = Astro.locals.runtime.env.DB;
 const [ready, more, profile] = await Promise.all([sessionsReady(db), invitesReady(db), getMyProfile(db, user.id)]);
 const live = profile?.status === 'published';
+// "Take it to the studio" (Bogo 2026-12-01): opened from a demo, the session carries it and starts with its name and what it needs.
+const demo = await demoBrief(db, Astro.url.searchParams.get('demo') ?? '', user.id);
 ---
 <BaseLayout title="Open a session" noindex>
   <section class="app">
@@ -29,11 +33,13 @@ const live = profile?.status === 'published';
         </div>
       ) : (
         <form class="osn__form" data-session-form data-more={more ? '' : undefined} novalidate>
+          {demo && <a class="dmc" href={demo.href}><i class="dmc__ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg></i><span><small>Demo{!demo.mine && <> by {demo.ownerName} · invited automatically</>}</small><b>{demo.title}</b></span></a>}
+          {demo && <input type="hidden" name="demoId" value={demo.id} />}
           <section class="osn__step" data-step="what">
             <h2><i aria-hidden="true">1</i>The session</h2>
-            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required placeholder="Name it: Writing session, R&B" /></label>
+            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required placeholder="Name it: Writing session, R&B" value={demo ? ('Finish “' + demo.title + '”').slice(0, 80) : undefined} /></label>
             <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>
-            <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
+            <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" value={demo?.needs || undefined} /></label>
           </section>
 
           <section class="osn__step" data-step="when">
@@ -185,7 +191,7 @@ const live = profile?.status === 'published';
       const remote = radio('where') === 'remote';
       const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
         where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? val('link') : val('address'),
-        visibility: radio('visibility') || 'public', invite: [...invited.keys()] };
+        visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: val('demoId') };
       const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
       if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }
       if (!typed) { body.placeId = ''; body.studio = ''; }

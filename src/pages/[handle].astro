@@ -10,6 +10,9 @@ import Journey from '@/components/profile/Journey.astro';
 import SideBar from '@/components/profile/SideBar.astro';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
 import { tracksBy } from '@/server/feedback';
+import { demosBy } from '@/server/demos';
+import DemoRow from '@/components/demos/DemoRow.astro';
+import '@/styles/demos.css';
 import { postsBy, type FeedItem } from '@/server/posts';
 import FeedRow from '@/components/feed/FeedRow.astro';
 import SocialRow from '@/components/profile/SocialRow.astro';
@@ -127,7 +130,9 @@ const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prep
 // Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
 const posted: FeedItem[] = p.status === 'published' || isOwner ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
 const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
-const isEmpty = !record.length && !p.credits.length && !hasAbout && !feed.length && !stream.length;
+// Demos and leftovers the member posted (Bogo 2026-12-01), in their own section under the Feed.
+const demos = p.status === 'published' || isOwner ? await demosBy(db, ownerId, viewer?.id ?? null) : [];
+const isEmpty = !record.length && !p.credits.length && !hasAbout && !feed.length && !stream.length && !demos.length;
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
 <BaseLayout title={p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
@@ -359,6 +364,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   </a></li>
                 ))}</ul>
               ) : stream.length === 0 && <p class="mp__quiet">Nothing here yet. <a class="link" href="/feedback">Post something</a></p>}
+            </section>
+          )}
+          {demos.length > 0 && (
+            <section class="mp__sec" id="demos" style="order:-1">
+              <h2 class="mp__h">Demos <span>{demos.length}</span>{isOwner && <a class="mp__h-act" href="/demos">Post</a>}</h2>
+              <ul class="fb__rows mp__songs" role="list">{demos.map((d) => <DemoRow demo={d} can={canRate} signedIn={!!viewer} plain />)}</ul>
             </section>
           )}
           {show('works') && (record.length > 0 || isOwner) && (

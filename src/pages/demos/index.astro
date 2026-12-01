@@ -1,0 +1,150 @@
+---
+/**
+ * Demos (Bogo 2026-12-01): its own section. Members post a demo or a leftover (a file or a link); others comment,
+ * follow it until it is finished, and can take it to a session. Public to read, like the Feed, with the same City
+ * and Global tabs plus Following for members; playing an uploaded file, posting, following and comments need a member.
+ * Few words: a title, the tabs, one post row and the demos.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import DemoRow from '@/components/demos/DemoRow.astro';
+import { DEMOS, DEMO_UPLOADS } from '@/lib/demos';
+import { demosReady, listDemos, type Demo } from '@/server/demos';
+import { getMyProfile } from '@/server/profiles';
+import { homeMetroOf } from '@/server/progress';
+import { PLACE_BY_ID } from '@/data/places';
+import '@/styles/app.css';
+import '@/styles/feedback.css';
+import '@/styles/demos.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const db = Astro.locals.runtime.env.DB;
+const ready = await demosReady(db);
+const me = user ? await getMyProfile(db, user.id).catch(() => null) : null;
+const can = !!user && user.emailVerified && me?.status === 'published';
+const home = me ? homeMetroOf(me.placeId) : null;
+const city = home ? PLACE_BY_ID.get(home) ?? null : null;
+const asked = Astro.url.searchParams.get('in');
+const tab: 'city' | 'global' | 'following' = asked === 'following' && user ? 'following' : asked === 'global' || !city ? 'global' : 'city';
+let demos: Demo[] = [];
+let fellBack = false;
+if (ready) {
+  try {
+    demos = await listDemos(db, user?.id ?? null, tab === 'following' ? { following: true } : { metro: tab === 'city' ? home : null });
+    // A quiet city is never a blank page: Global follows under its own label.
+    if (tab === 'city' && demos.length === 0) { demos = await listDemos(db, user?.id ?? null); fellBack = demos.length > 0; }
+  } catch (e) { console.error('demos', e); }
+}
+---
+<BaseLayout title="Demos" description="Demos and leftovers from people on Opus. Follow one until it’s finished, or take it to the studio." noindex>
+  <section class="app fb">
+    <div class="fb__wrap">
+      <div class="fb__top">
+        <h1 class="app__title">Demos</h1>
+        {ready && <nav class="fb__tabs" aria-label="Demos">
+          {city && <a href="/demos" aria-current={tab === 'city' ? 'page' : undefined}>{city.name}</a>}
+          <a href="/demos?in=global" aria-current={tab === 'global' ? 'page' : undefined}>Global</a>
+          {user && <a href="/demos?in=following" aria-current={tab === 'following' ? 'page' : undefined}>Following</a>}
+        </nav>}
+      </div>
+
+      {!ready ? (
+        <p class="notice" style="margin-top:20px">Opening soon.</p>
+      ) : (
+        <>
+          {can ? (
+            <form class="dmp" data-demo-post novalidate>
+              <div class="dmp__pick" data-pick>
+                {DEMO_UPLOADS && <label class="btn-app dmp__file"><input type="file" name="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac" />Add a demo</label>}
+                <input class="input" name="url" type="url" inputmode="url" autocomplete="off" placeholder={DEMO_UPLOADS ? 'or paste a link' : 'Paste a link to your demo'} aria-label="Link to your demo" />
+              </div>
+              <div class="dmp__more" data-more hidden>
+                <p class="dmp__got" data-got hidden><span data-got-text></span><button type="button" data-clear>Change</button></p>
+                <input class="input" name="title" maxlength={DEMOS.titleMax} autocomplete="off" placeholder="Name it" aria-label="Name" required />
+                <input class="input" name="needs" maxlength={DEMOS.needsMax} autocomplete="off" placeholder="What does it need? A hook, a verse, a mix" aria-label="What does it need? Optional" />
+                <label class="dmp__check"><input type="checkbox" name="openToAll" checked />Anyone can take it to the studio</label>
+                <label class="dmp__check" data-rights hidden><input type="checkbox" name="rights" />This is mine to share</label>
+                <div class="dmp__go"><button class="btn-app" type="submit">Post</button><small data-state></small></div>
+              </div>
+              <p class="fb__err" data-err role="alert"></p>
+            </form>
+          ) : !user ? (
+            <div class="row fb__join"><a class="btn-app" href="/sign-up">Join to post</a><a class="btn-app btn-app--ghost" href="/sign-in?next=/demos">Sign in</a></div>
+          ) : (
+            <p class="notice" style="margin-top:20px">
+              {!user.emailVerified ? <a class="link" href="/account">Confirm your email to post</a> : <a class="link" href="/start">Finish your profile to post</a>}
+            </p>
+          )}
+
+          {fellBack && <h2 class="fb__sub">Global</h2>}
+          {demos.length > 0 ? (
+            <ul class="fb__rows" role="list">{demos.map((d) => <DemoRow demo={d} can={can} signedIn={!!user} />)}</ul>
+          ) : (
+            <p class="fb__none">{tab === 'following' ? 'Follow a demo to keep up with it here.' : 'No demos yet.'}</p>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import '@/scripts/demos.ts';
+  import { DEMOS } from '@/lib/demos';
+  // Post a demo: choose a file (or paste a link), name it, post. A file goes up after the demo's row is made.
+  const form = document.querySelector<HTMLFormElement>('[data-demo-post]');
+  if (form) {
+    const f = (n: string) => form.elements.namedItem(n) as HTMLInputElement | null;
+    const q = <T extends HTMLElement>(s: string) => form.querySelector<T>(s)!;
+    const more = q('[data-more]'), pick = q('[data-pick]'), got = q('[data-got]'), rights = q('[data-rights]'), err = q('[data-err]'), state = q('[data-state]');
+    const btn = q<HTMLButtonElement>('button[type=submit]');
+    let file: File | null = null, duration = 0;
+    const isLink = (v: string) => /^https:\/\/[^\s.]+\.[^\s]+$/i.test(v.trim());
+    const lengthOf = (fl: File) => new Promise<number>((res) => {
+      const a = new Audio(), u = URL.createObjectURL(fl);
+      const done = (ms: number) => { URL.revokeObjectURL(u); res(ms); };
+      a.preload = 'metadata'; a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? Math.round(a.duration * 1000) : 0); a.onerror = () => done(0); a.src = u;
+    });
+    const show = () => {
+      const on = !!file || isLink(f('url')!.value);
+      more.hidden = !on; pick.hidden = !!file; got.hidden = !file; rights.hidden = !file;
+      if (file) q('[data-got-text]').textContent = file.name;
+    };
+    f('file')?.addEventListener('change', async () => {
+      err.textContent = '';
+      const fl = f('file')!.files?.[0] ?? null;
+      if (!fl) return;
+      if (fl.size > DEMOS.maxBytes) { err.textContent = `That file is too large. Keep it under ${Math.floor(DEMOS.maxBytes / 1048576)} MB.`; f('file')!.value = ''; return; }
+      duration = await lengthOf(fl);
+      if (!duration) { err.textContent = 'We couldn’t read that file. Try an MP3 or M4A.'; f('file')!.value = ''; return; }
+      file = fl; f('url')!.value = '';
+      if (!f('title')!.value) f('title')!.value = fl.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, DEMOS.titleMax);
+      show(); f('title')!.focus();
+    });
+    q('[data-clear]').addEventListener('click', () => { file = null; if (f('file')) f('file')!.value = ''; show(); });
+    f('url')!.addEventListener('input', show);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.textContent = '';
+      const url = f('url')!.value.trim();
+      if (!file && !isLink(url)) { err.textContent = 'Add a file or paste a link.'; return; }
+      if (!f('title')!.value.trim()) { f('title')!.focus(); return; }
+      if (file && !f('rights')!.checked) { err.textContent = 'Tick “This is mine to share”.'; return; }
+      btn.disabled = true;
+      let id = '';
+      try {
+        const r = await fetch('/api/demos', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: f('title')!.value, needs: f('needs')!.value, url: file ? '' : url, openToAll: f('openToAll')!.checked }) });
+        const d = (await r.json().catch(() => ({}))) as { id?: string; href?: string; error?: string };
+        if (!r.ok || !d.id) throw new Error(d.error || 'Couldn’t post that. Please try again.');
+        id = d.id;
+        if (file) {
+          state.textContent = 'Uploading…';
+          const up = await fetch('/api/demos/' + id + '/audio', { method: 'PUT', headers: { 'content-type': file.type || 'audio/mpeg', 'x-opus-rights': '1', 'x-opus-duration-ms': String(duration) }, body: file });
+          const u = (await up.json().catch(() => ({}))) as { error?: string };
+          if (!up.ok) { await fetch('/api/demos/' + id, { method: 'DELETE' }).catch(() => undefined); throw new Error(u.error || 'The upload didn’t finish. Please try again.'); }
+        }
+        location.href = '/demos/' + id;
+      } catch (x) { err.textContent = (x as Error).message; state.textContent = ''; btn.disabled = false; }
+    });
+  }
+</script>
