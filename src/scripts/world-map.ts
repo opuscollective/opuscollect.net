@@ -11,6 +11,7 @@
  *    and appear from zoom 4. If that service is unreachable the map still works.
  */
 import { motion, dur } from '@/lib/motion';
+import { liveCount } from '@/lib/discord-events';
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { feature } from 'topojson-client';
@@ -178,6 +179,8 @@ export interface WorldMapApi {
   setPlace(p: { lat: number; lng: number; name: string } | null): void;
   /** Listening parties pinned on their cities: live ones pulse, upcoming ones are quiet. Each opens its party page. */
   setParties(list: PartyPin[]): void;
+  /** Live sessions, one pin per city with its count (never one per session). A pin asks the page to open that city's list. */
+  setLive(list: LivePin[], onOpen: (cityId: string) => void): void;
   zoomOut(): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
   frameRadius(lat: number, lng: number, km: number): void;
@@ -198,6 +201,8 @@ export interface WorldMapApi {
   destroy(): void;
 }
 
+/** `n` live sessions in one city. */
+export interface LivePin { id: string; name: string; lat: number; lng: number; n: number }
 export interface PartyPin { id: string; href: string; title: string; host: string; live: boolean; label: string; lat: number; lng: number }
 
 export interface MapCallbacks {
@@ -440,6 +445,32 @@ export async function mountWorldMap(
   const base = () => { const i = opts.inset?.(); return { top: 0, left: i?.left ?? 0, right: 0, bottom: i?.bottom ?? opts.padBottom ?? 0 }; };
 
   let partyMarkers: maplibregl.Marker[] = [];
+  let liveMarkers: maplibregl.Marker[] = [];
+  let liveList: LivePin[] = [], liveOpen: (cityId: string) => void = () => undefined, liveKey = '';
+  // One pin per city, and cities that sit on top of each other at this zoom share one pin with the sum, so the map
+  // stays readable from the whole globe down to the street. The busiest city of a shared pin is the one it opens.
+  function drawLive() {
+    const groups: { c: LivePin; x: number; y: number; n: number }[] = [];
+    for (const c of liveList) {
+      const pt = map.project([c.lng, c.lat]);
+      const g = groups.find((o) => Math.hypot(o.x - pt.x, o.y - pt.y) < 64);
+      if (g) g.n += c.n; else groups.push({ c, x: pt.x, y: pt.y, n: c.n });
+    }
+    const key = groups.map((g) => g.c.id + ':' + g.n).join('|');
+    if (key === liveKey && liveMarkers.length === groups.length) return;
+    liveKey = key;
+    for (const m of liveMarkers) m.remove();
+    liveMarkers = groups.map(({ c, n }) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'wm-live';
+      b.setAttribute('aria-label', `${n.toLocaleString()} live ${n === 1 ? 'session' : 'sessions'} ${n === c.n ? 'in' : 'around'} ${c.name}`);
+      const dot = document.createElement('i'), word = document.createElement('b'), num = document.createElement('span');
+      word.textContent = 'Live'; num.textContent = liveCount(n); b.append(dot, word, num);
+      b.addEventListener('click', (e) => { e.stopPropagation(); liveOpen(c.id); });
+      return new maplibregl.Marker({ element: b, anchor: 'bottom', offset: [0, -16] }).setLngLat([c.lng, c.lat]).addTo(map);
+    });
+  }
+  map.on('zoomend', () => { if (liveList.length) drawLive(); });
   return {
     setData(ls) { data = ls; refreshData(); },
     flyToCity(lat, lng) {
@@ -479,6 +510,11 @@ export async function mountWorldMap(
         return new maplibregl.Marker({ element: a, anchor: 'bottom', offset: [same * 14, -same * 30] }).setLngLat([p.lng, p.lat]).addTo(map);
       });
     },
+    setLive(list, onOpen) {
+      liveList = [...list].sort((x, y) => y.n - x.n).slice(0, 400);
+      liveOpen = onOpen;
+      drawLive();
+    },
     setPlace(p) {
       place?.remove(); place = null;
       if (!p) return;
@@ -512,6 +548,6 @@ export async function mountWorldMap(
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }

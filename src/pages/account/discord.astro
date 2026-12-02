@@ -1,0 +1,93 @@
+---
+/**
+ * Connect a Discord server (Bogo 2026-12-02: any server owner can connect their server to Opus).
+ * One button: Discord's own screen asks which server, and its events then show in World as live sessions,
+ * marked Remote. Few words, one action. Rules live in src/server/discord.ts.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/discord');
+const env = Astro.locals.runtime.env;
+const open = discordOn(env) && (await externalReady(env.DB));
+const servers = await myServersWithIcons(env, user.id);
+const connected = Astro.url.searchParams.get('connected');
+const raw = Astro.url.searchParams.get('note');
+const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
+---
+<BaseLayout title="Discord" noindex assistant={false}>
+  <section class="app">
+    <div class="app__wrap dsc" style="margin-inline:auto">
+      <p class="t-meta app__kicker dsc__k"><i class="dc-mark" aria-hidden="true"></i>Discord</p>
+      <h1 class="app__title">Your server, live on Opus.</h1>
+      <p class="dsc__sub">Start an Event in your Discord server and it shows in World as a live session.</p>
+
+      {connected && <p class="dsc__ok" role="status">{connected} is connected.</p>}
+      {note && <p class="dsc__msg" role="alert">{note}</p>}
+
+      <ul class="dsc__list" role="list" data-dsc-list>
+        {servers.map((s) => (
+          <li data-id={s.id}>
+            <span class={'dsc__icon' + (s.icon ? '' : ' is-none')} style={s.icon ? `background-image:url("${s.icon}")` : undefined} aria-hidden="true">{!s.icon && <i class="dc-mark"></i>}</span>
+            <span class="dsc__name"><b>{s.name}</b><small>Remote · shown {s.city ? `in ${s.city}` : 'worldwide'}</small></span>
+            <button type="button" class="btn-app btn-app--ghost" data-dsc-place={s.city ? 'global' : 'city'}>{s.city ? 'Show worldwide' : 'Show in my city'}</button>
+            <button type="button" class="btn-app btn-app--ghost" data-dsc-off>Disconnect</button>
+          </li>
+        ))}
+      </ul>
+
+      {open
+        ? servers.length < MAX_SERVERS && <button type="button" class="btn-app dsc__go" data-dsc-connect><i class="dc-mark" aria-hidden="true"></i>{servers.length ? 'Connect another server' : 'Connect a server'}</button>
+        : <p class="dsc__msg">Connecting Discord opens here soon.</p>}
+      <p class="dsc__msg" data-dsc-msg role="alert" hidden></p>
+      <p class="dsc__fine">Opus only reads your server’s Events. It can’t read messages and asks for no permissions.</p>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const msg = document.querySelector<HTMLElement>('[data-dsc-msg]')!;
+  const say = (t: string) => { msg.textContent = t; msg.hidden = !t; };
+  async function post(body: Record<string, unknown>) {
+    const r = await fetch('/api/discord', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({})) as { error?: string; url?: string };
+    if (!r.ok) throw new Error(d.error || 'That didn’t work. Try again.');
+    return d;
+  }
+  document.querySelector('[data-dsc-connect]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true; say('');
+    try { const d = await post({ action: 'connect' }); if (d.url) location.href = d.url; } catch (err) { say((err as Error).message); b.disabled = false; }
+  });
+  document.querySelector('[data-dsc-list]')?.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); const id = b?.closest<HTMLElement>('li')?.dataset.id;
+    if (!b || !id) return;
+    b.disabled = true; say('');
+    try {
+      await post(b.hasAttribute('data-dsc-off') ? { action: 'disconnect', id } : { action: 'place', id, where: b.dataset.dscPlace });
+      location.href = '/account/discord';
+    } catch (err) { say((err as Error).message); b.disabled = false; }
+  });
+</script>
+
+<style>
+  .dsc__k { display: flex; align-items: center; gap: 7px; }
+  .dsc__k .dc-mark { color: var(--dc); font-size: 15px; }
+  .dsc__icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--surface-hover) center / cover no-repeat; }
+  .dsc__icon.is-none { background: var(--dc); color: #fff; font-size: 22px; }
+  .dsc__go { display: inline-flex; align-items: center; gap: 8px; background: var(--dc); color: #fff; }
+  .dsc__go .dc-mark { font-size: 18px; }
+  .dsc__sub { margin: 8px 0 24px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+  .dsc__list { margin: 0 0 20px; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .dsc__list:empty { display: none; }
+  .dsc__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
+  .dsc__name { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
+  .dsc__name b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dsc__name small { font-size: 13px; color: var(--text-3); }
+  .dsc__ok, .dsc__msg { margin: 0 0 16px; font-size: 14px; color: var(--text-2); }
+  .dsc__ok { color: var(--text); }
+  .dsc__msg[hidden] { display: none; }
+  .dsc__fine { margin: 18px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+</style>

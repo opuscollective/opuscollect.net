@@ -28,7 +28,7 @@ import { PLACES as AREAS, PLACE_BY_ID as AREA_BY_ID, metroId } from '@/data/plac
 import { SPECIALTIES, toSpecialty } from '@/data/specialties';
 import { hasPoint, type Listing } from '@/types/directory';
 import type { ProfileDetail } from '@/server/world-detail';
-import type { Camera, PartyPin, WorldMapApi } from '@/scripts/world-map';
+import type { Camera, LivePin, PartyPin, WorldMapApi } from '@/scripts/world-map';
 import { takeHandoff, cameraFor, readFrom, saveFrom, type From } from '@/scripts/world-entry';
 import { nearestCity } from '@/scripts/hero-dive';
 import { zipPoint } from '@/scripts/zip-lookup';
@@ -1280,6 +1280,7 @@ export async function initWorld(root: HTMLElement) {
         if (place) map.setPlace(place);
         if (active) map.setActive(active);
         map.setParties(partyPins);
+        map.setLive(livePins, openLive);
         render(false);
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
@@ -1354,6 +1355,11 @@ export async function initWorld(root: HTMLElement) {
   // ---------- Live: listening parties happening now or soon (real parties only; nothing shows when there are none) ----------
   interface PartyItem { id: string; href: string; title: string; host: string; cover: string | null; live: boolean; soon: boolean; label: string; city: string | null; lat: number | null; lng: number | null; listening?: number }
   let partyPins: PartyPin[] = [];
+  // Live sessions: LivePop.astro keeps the count per city and hands it over; a pin opens that city's list there.
+  let livePins: LivePin[] = [];
+  const openLive = (cityId: string) => window.dispatchEvent(new CustomEvent('opus:live-open', { detail: cityId }));
+  window.addEventListener('opus:live', (e) => { livePins = (e as CustomEvent<LivePin[]>).detail ?? []; map?.setLive(livePins, openLive); });
+  window.dispatchEvent(new Event('opus:live-ask'));
   async function loadParties() {
     let list: PartyItem[] = [];
     try {
@@ -1368,7 +1374,7 @@ export async function initWorld(root: HTMLElement) {
       `<a class="lp-row" href="${esc(p.href)}"><span class="lp-row__art"${p.cover ? ` style="background-image:url(${esc(p.cover)})"` : ''}></span>
         <span class="lp-row__main"><b>${esc(p.title)}</b><small>Listening party · ${esc(p.host)}${p.city ? ` · ${esc(p.city)}` : ''}${p.listening ? ` · ${p.listening} listening` : ''}</small></span>
         <span class="lp-row__when${p.live ? ' lp-row__when--live' : ''}">${esc(p.label)}</span></a>`).join('') : '';
-    partyPins = list.filter((p) => p.lat != null && p.lng != null && (p.live || p.soon)).map((p) => ({ id: p.id, href: p.href, title: p.title, host: p.host, live: p.live, label: p.label, lat: p.lat!, lng: p.lng! }));
+    partyPins = list.filter((p) => p.lat != null && p.lng != null && p.soon && !p.live).map((p) => ({ id: p.id, href: p.href, title: p.title, host: p.host, live: p.live, label: p.label, lat: p.lat!, lng: p.lng! }));
     map?.setParties(partyPins);
   }
   loadParties();

@@ -8,6 +8,8 @@ import ViewSwitcher from '@/components/world/ViewSwitcher.astro';
 import ProfilePreview from '@/components/world/ProfilePreview.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
 import WorldHome from '@/components/world/WorldHome.astro';
+import LivePop from '@/components/world/LivePop.astro';
+import MePin from '@/components/world/MePin.astro';
 import '@/styles/world.css';
 import '@/styles/party.css';
 import '@/styles/connect.css';
@@ -124,6 +126,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
             <button type="button" role="radio" aria-checked="false" data-kind="organization">Groups</button>
+            <button type="button" role="radio" aria-checked="false" data-sessions-tab>Sessions</button>
           </div>
           <ViewSwitcher />
         </div>
@@ -203,6 +206,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <p class="wh__note" role="status" data-wh-new-note hidden></p>
         </div>
       )}
+      {!kind && !city && <MePin />}
       {!kind && !city && (
         <div class="wh__on" data-wh-on hidden>
           <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
@@ -217,6 +221,8 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       )}
       <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
 
+      <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). -->
+      <section class="wses" data-sessions-panel hidden aria-label="Sessions"></section>
       <div class="wp__results" id="world-results" data-results tabindex="-1">
         {[0, 1, 2, 3, 4, 5].map(() => <div class="wt wt--grid wt--skeleton" aria-hidden="true"></div>)}
       </div>
@@ -260,6 +266,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
     </dialog>
     <button type="button" class="world__mode" data-mode hidden></button>
   </div>
+  <LivePop />
 </BaseLayout>
 
 <script>

@@ -23,6 +23,12 @@ interface Env {
   /** Cloudflare Turnstile (bot check on sign-up). Optional: with both set, sign-up requires a passed check. Site key is public; the secret is set with `wrangler secret put TURNSTILE_SECRET_KEY`. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Discord servers connected by members (src/server/discord.ts). Optional: off until the app's id, its client secret and the bot token are all set (the last two as secrets, `wrangler secret put`). */
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
+  DISCORD_BOT_TOKEN?: string;
+  /** The official Opus Discord server's id: its busy voice channels show as live sessions (syncVoice in src/server/discord.ts). Needs the server's Widget switched on. */
+  DISCORD_VOICE_GUILD_ID?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;
   EMAIL_FROM: string;
