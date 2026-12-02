@@ -1,0 +1,154 @@
+---
+/**
+ * One voice room (Bogo 2026-12-02). Members only. Joining is a tap, so the browser lets sound play and asks for the
+ * microphone once. People are circles; the one shared screen sits above them. The host can remove a person or end
+ * the room; it also closes by itself when everyone has left. The room's logic is src/scripts/voice-room.ts.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { canJoin, getRoom, voiceOn } from '@/server/voice';
+import '@/styles/app.css';
+import '@/styles/voice.css';
+export const prerender = false;
+
+const env = Astro.locals.runtime.env;
+const user = Astro.locals.user;
+const r = await getRoom(env.DB, Astro.params.id ?? '');
+if (!r) return new Response(null, { status: 404 });
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(r.href));
+const allowed = await canJoin(env.DB, r, user.id);
+// A session's room exists only for the people in that session.
+if (!allowed && r.visibility === 'session') return new Response(null, { status: 404 });
+const live = r.status === 'live', on = voiceOn(env);
+const isHost = user.id === r.host.userId;
+---
+<BaseLayout title={r.title} description="A voice room on Opus." noindex>
+  <section class="app">
+    <article class="vr" data-voice={live && allowed && on ? r.id : undefined} data-state={live ? 'idle' : 'ended'}>
+      <p class="vr__k">{live && <i></i>}Voice{r.visibility === 'invite' ? ' · Invite only' : ''}{r.visibility === 'session' ? ' · Session' : ''}{!live ? ' · Closed' : ''}</p>
+      <h1 class="vr__title">{r.title}</h1>
+      <a class="vr__host" href={'/' + r.host.handle}>
+        <span class:list={['vr__hface', !r.host.photo && 'st-blank']} style={r.host.photo ? `background-image:url("${r.host.photo}")` : undefined} aria-hidden="true"></span>
+        <span><small>Host</small><b>{r.host.name}</b></span>
+      </a>
+
+      <div class="vr__stage" data-stage hidden>
+        <video autoplay playsinline muted data-screen></video>
+        <p data-sharer></p>
+      </div>
+      <ul class="vr__people" role="list" data-people aria-label="In the room"></ul>
+      <p class="vr__note" data-note role="status" aria-live="polite"></p>
+
+      {live && allowed && on && (
+        <div class="vr__gate" data-gate>
+          <button class="btn-app" type="button" data-join>Join</button>
+          <small>{r.people} / {r.cap} in the room</small>
+        </div>
+      )}
+      {live && !allowed && <p class="notice">Publish your profile to join, so people can see who you are.</p>}
+      {live && allowed && !on && <p class="notice">Voice opens here soon.</p>}
+      {!live && <p class="notice">This room has closed. <a class="link" href="/voice">See what’s live</a></p>}
+
+      <div class="vr__bar" data-bar hidden>
+        <button class="vr__btn" type="button" data-mute aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="vr__slash" d="M4 4l16 16"/></svg>
+          <span data-mute-label>Mute</span>
+        </button>
+        <button class="vr__btn" type="button" data-share hidden aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg>
+          <span data-share-label>Share screen</span>
+        </button>
+        <button class="vr__btn" type="button" data-copy>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+          <span data-copy-label>Copy link</span>
+        </button>
+        <button class="vr__btn vr__btn--leave" type="button" data-leave>Leave</button>
+        {isHost && <button class="vr__btn vr__btn--end" type="button" data-end>End room</button>}
+      </div>
+
+      <div class="vr__over" data-over hidden>
+        <p data-over-text></p>
+        <span><button class="btn-app" type="button" data-rejoin hidden>Rejoin</button>{r.sessionId ? <a class="btn-app btn-app--ghost" href={'/sessions/' + r.sessionId}>Back to the session</a> : <a class="btn-app btn-app--ghost" href="/voice">Voice</a>}</span>
+      </div>
+    </article>
+  </section>
+</BaseLayout>
+
+<script>
+  import { voiceRoom, type VoiceView } from '@/scripts/voice-room';
+  import type { VoicePeer } from '@/lib/voice';
+
+  const root = document.querySelector<HTMLElement>('[data-voice]');
+  if (root) {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const people = $('[data-people]'), note = $('[data-note]'), bar = $('[data-bar]'), gate = $('[data-gate]'), over = $('[data-over]'), stage = $('[data-stage]');
+    const video = $<HTMLVideoElement>('[data-screen]'), muteBtn = $('[data-mute]'), shareBtn = $('[data-share]');
+    const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    const ENDS: Record<string, string> = {
+      full: 'This room is full.', kicked: 'The host removed you from this room.', ended: 'This room has closed.',
+      moved: 'You’re in this room on another tab or device.', lost: 'The connection dropped.', left: 'You left the room.',
+    };
+    let sharing = false, noteTimer = 0;
+
+    const view: VoiceView = {
+      state(s) {
+        root.dataset.state = s;
+        const inRoom = s === 'in' || s === 'retry' || s === 'joining';
+        gate.hidden = true; bar.hidden = !inRoom; over.hidden = inRoom;
+        if (s === 'retry') view.note('Reconnecting…');
+        if (!inRoom) {
+          people.replaceChildren(); stage.hidden = true; video.srcObject = null;
+          $('[data-over-text]').textContent = ENDS[s] ?? '';
+          $('[data-rejoin]').hidden = !(s === 'left' || s === 'lost' || s === 'moved');
+        }
+      },
+      peers(list: VoicePeer[], me, host) {
+        people.replaceChildren(...list.map((p) => {
+          const li = el('li', 'vr__p' + (p.muted || !p.mic ? ' is-muted' : '')); li.dataset.uid = p.uid;
+          const face = el('span', 'vr__face' + (p.photo ? '' : ' st-blank'));
+          if (p.photo) face.style.backgroundImage = `url("${p.photo.replace(/"/g, '%22')}")`;
+          const a = el('a', '') as HTMLAnchorElement; a.href = '/' + p.handle; a.target = '_blank'; a.rel = 'noopener';
+          a.append(face, el('b', '', p.uid === me ? 'You' : p.name));
+          li.append(a, el('small', '', [p.host ? 'Host' : '', p.sharing ? 'Sharing' : '', !p.mic ? 'Listening' : p.muted ? 'Muted' : ''].filter(Boolean).join(' · ')));
+          if (host && p.uid !== me) { const b = el('button', 'vr__rm', 'Remove') as HTMLButtonElement; b.type = 'button'; b.dataset.remove = p.uid; li.append(b); }
+          return li;
+        }));
+        const other = list.some((p) => p.sharing && p.uid !== me);
+        (shareBtn as HTMLButtonElement).disabled = other;
+      },
+      speaking(uids) { for (const li of people.children) li.classList.toggle('is-speaking', uids.has((li as HTMLElement).dataset.uid ?? '')); },
+      screen(stream, by) {
+        stage.hidden = !by;
+        if (video.srcObject !== stream) video.srcObject = stream;
+        $('[data-sharer]').textContent = by ? `${by.name} is sharing their screen` : '';
+        sharing = room.isSharing();
+        shareBtn.setAttribute('aria-pressed', String(sharing));
+        $('[data-share-label]').textContent = sharing ? 'Stop sharing' : 'Share screen';
+      },
+      mic(on, muted) {
+        (muteBtn as HTMLButtonElement).disabled = !on;
+        muteBtn.setAttribute('aria-pressed', String(muted));
+        $('[data-mute-label]').textContent = !on ? 'Listening only' : muted ? 'Unmute' : 'Mute';
+      },
+      note(text) { note.textContent = text; clearTimeout(noteTimer); noteTimer = window.setTimeout(() => { note.textContent = ''; }, 8000); },
+    };
+    const room = voiceRoom(root.dataset.voice!, view);
+    shareBtn.hidden = !room.canShare();
+
+    $('[data-join]').addEventListener('click', () => room.join());
+    $('[data-rejoin]').addEventListener('click', () => location.reload());
+    muteBtn.addEventListener('click', () => room.toggleMute());
+    shareBtn.addEventListener('click', () => { if (room.isSharing()) { room.stopShare(); } else void room.shareScreen(); });
+    $('[data-leave]').addEventListener('click', () => room.leave());
+    $('[data-copy]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(location.href); $('[data-copy-label]').textContent = 'Copied'; setTimeout(() => { $('[data-copy-label]').textContent = 'Copy link'; }, 1600); } catch { view.note(location.href); }
+    });
+    // A second tap confirms ending the room for everyone; no browser dialog.
+    root.querySelector<HTMLElement>('[data-end]')?.addEventListener('click', (e) => {
+      const b = e.currentTarget as HTMLElement;
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to end'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'End room'; }, 4000); return; }
+      room.end();
+    });
+    people.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-remove]'); if (b) room.remove(b.dataset.remove!); });
+    window.addEventListener('pagehide', () => room.leave());
+  }
+</script>

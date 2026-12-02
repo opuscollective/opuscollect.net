@@ -14,6 +14,7 @@ import { assessGlobal, cleanBody, cooldownLeft, normalize, BURST_MAX, BURST_WIND
 import { activeRestriction, type ChatIdentity, type ChatMessage } from './chat';
 import type * as CF from '@cloudflare/workers-types';
 import { PartyRoom } from './party-room';
+import { VoiceRoom } from './voice-room';
 
 type WebSocket = CF.WebSocket;
 declare const WebSocketPair: typeof CF.WebSocketPair;
@@ -46,6 +47,15 @@ export class GlobalChat extends DurableObject<Env> {
     return pid ? (this.partyRoom = new PartyRoom(this.ctx, this.env, pid)) : null;
   }
 
+  /** Voice rooms reuse it the same way: an instance named voice:<id> (src/server/voice-room.ts). */
+  private voiceRoom: VoiceRoom | null = null;
+  private voice(id?: string | null): VoiceRoom | null {
+    if (this.voiceRoom) return this.voiceRoom;
+    const name = this.ctx.id.name;
+    const vid = name?.startsWith('voice:') ? name.slice(6) : id;
+    return vid ? (this.voiceRoom = new VoiceRoom(this.ctx, this.env, vid)) : null;
+  }
+
   constructor(ctx: CF.DurableObjectState, env: Env) {
     super(ctx, env);
     // Keep-alive pings are answered without waking the room.
@@ -55,6 +65,7 @@ export class GlobalChat extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/party/')) return this.party(req.headers.get('x-opus-party'))?.fetch(req) ?? new Response('Not found', { status: 404 });
+    if (url.pathname.startsWith('/voice/')) return this.voice(req.headers.get('x-opus-voice'))?.fetch(req) ?? new Response('Not found', { status: 404 });
     if (url.pathname === '/socket') return this.openSocket(req);
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -101,11 +112,12 @@ export class GlobalChat extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    const att = ws.deserializeAttachment() as (Attachment & { pid?: string; vid?: string }) | null;
+    if (!att) return;
+    if (att.vid) return this.voice(att.vid)?.webSocketMessage(ws, raw);
     if (typeof raw !== 'string' || raw.length > 4000) return;
     let msg: { t?: string; body?: unknown; cid?: unknown };
     try { msg = JSON.parse(raw); } catch { return; }
-    const att = ws.deserializeAttachment() as (Attachment & { pid?: string }) | null;
-    if (!att) return;
     if (att.pid) return this.party(att.pid)?.webSocketMessage(ws, raw);
     if (msg.t === 'send') {
       const cid = typeof msg.cid === 'string' ? msg.cid.slice(0, 40) : null;
@@ -115,17 +127,25 @@ export class GlobalChat extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket, code: number) {
-    const pid = (ws.deserializeAttachment() as { pid?: string } | null)?.pid;
+    const at = ws.deserializeAttachment() as { pid?: string; vid?: string } | null;
+    const pid = at?.pid;
+    if (at?.vid) return this.voice(at.vid)?.webSocketClose(ws, code);
     if (pid) return this.party(pid)?.webSocketClose(ws, code);
     try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch { /* already closed */ }
   }
 
-  async webSocketError() { /* the socket is gone; nothing to clean up */ }
+  async webSocketError(ws: WebSocket) {
+    const vid = (ws.deserializeAttachment() as { vid?: string } | null)?.vid;
+    if (vid) return this.voice(vid)?.webSocketClose(ws, 1011);
+  }
 
   /** Housekeeping: Global Chat keeps 90 days of history. */
   async alarm() {
     const party = this.party(await this.ctx.storage.get<string>('pid'));
     if (party) return party.alarm();
+    const voice = this.voice(await this.ctx.storage.get<string>('vid'));
+    if (voice) return voice.alarm();
+    if (this.ctx.id.name && this.ctx.id.name !== 'global') return; // a room that has closed: nothing to keep
     await this.env.DB.prepare('DELETE FROM chat_messages WHERE created_at < ?').bind(Date.now() - RETENTION_MS).run();
     await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
   }

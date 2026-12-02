@@ -1,0 +1,62 @@
+---
+/**
+ * Voice (Bogo 2026-12-02): rooms hosted on Opus. This page lists the public rooms with people in them and opens a
+ * new one. Few words: a title, the rooms, one box. Real rows only; with nobody talking, nothing is listed.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { liveRooms, voiceOn, voiceReady } from '@/server/voice';
+import { TITLE_MAX } from '@/lib/voice';
+import '@/styles/app.css';
+import '@/styles/voice.css';
+export const prerender = false;
+
+const env = Astro.locals.runtime.env;
+const user = Astro.locals.user;
+const on = (await voiceReady(env.DB)) && voiceOn(env);
+const rooms = on ? await liveRooms(env.DB) : [];
+---
+<BaseLayout title="Voice" description="Talk it through, live on Opus." noindex>
+  <section class="app">
+    <div class="vx">
+      <h1 class="vx__title">Voice</h1>
+      {!on && <p class="notice">Voice opens here soon.</p>}
+      {on && (user ? (
+        <form class="vx__new" data-voice-new>
+          <input class="input" name="title" maxlength={TITLE_MAX} placeholder="Name a room" aria-label="Name a room" autocomplete="off" required />
+          <div class="vx__seg" role="radiogroup" aria-label="Open to">
+            <label><input type="radio" name="visibility" value="public" checked /><span>Public</span></label>
+            <label><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label>
+          </div>
+          <button class="btn-app" type="submit">Start</button>
+          <p class="vx__msg" data-msg role="status" aria-live="polite"></p>
+        </form>
+      ) : <p><a class="btn-app" href="/sign-in?next=%2Fvoice">Sign in to start a room</a></p>)}
+      {rooms.length > 0 && (
+        <ul class="vx__rooms" role="list">
+          {rooms.map((r) => (
+            <li><a href={r.href}>
+              <span class:list={['vx__face', !r.host.photo && 'st-blank']} style={r.host.photo ? `background-image:url("${r.host.photo}")` : undefined} aria-hidden="true"></span>
+              <span class="vx__main"><b>{r.title}</b><small>{[r.host.name, r.city].filter(Boolean).join(' · ')}</small></span>
+              <span class="vx__n"><i></i>{r.people} / {r.cap}</span>
+            </a></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const f = document.querySelector<HTMLFormElement>('[data-voice-new]');
+  f?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = f.querySelector('button')!, msg = f.querySelector<HTMLElement>('[data-msg]')!;
+    btn.disabled = true; msg.textContent = '';
+    try {
+      const r = await fetch('/api/voice', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(f))) });
+      const d = await r.json().catch(() => ({})) as { error?: string; href?: string };
+      if (!r.ok || !d.href) throw new Error(d.error || 'Something went wrong. Try again.');
+      location.href = d.href;
+    } catch (err) { msg.textContent = (err as Error).message; btn.disabled = false; }
+  });
+</script>

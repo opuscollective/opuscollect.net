@@ -8,6 +8,7 @@ import { handle } from '@astrojs/cloudflare/handler';
 import { GlobalChat } from './server/chat-room';
 import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
+import { canJoin, getRoom, voiceStub } from './server/voice';
 
 export { GlobalChat };
 
@@ -19,6 +20,7 @@ export function createExports(manifest: SSRManifest) {
         const url = new URL(request.url);
         if (url.pathname === '/api/chat/socket') return chatSocket(request, env, url);
         if (url.pathname === '/api/parties/socket') return partySocket(request, env, url);
+        if (url.pathname === '/api/voice/socket') return voiceSocket(request, env, url);
         return handle(manifest, app, request as never, env as never, ctx as never);
       },
     },
@@ -55,4 +57,20 @@ async function partySocket(request: Request, env: Env, url: URL) {
   if (party.status === 'ended' || party.status === 'canceled') return new Response('The party has ended', { status: 410 });
   const headers = new Headers({ upgrade: 'websocket', 'x-opus-identity': encodeURIComponent(JSON.stringify(id)), 'x-opus-party': party.id });
   return partyRoom(env, party.id).fetch('https://room/party/socket', { headers });
+}
+
+/** A voice room. Published, confirmed members only, and only the people the room is open to (src/server/voice.ts). */
+async function voiceSocket(request: Request, env: Env, url: URL) {
+  if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+  const origin = request.headers.get('origin');
+  if (!origin || origin !== url.origin) return new Response('Cross-site request blocked', { status: 403 });
+  if (!env.CHAT) return new Response('Voice isn’t available', { status: 503 });
+  const uid = await userIdFromRequest(env.DB, request);
+  const id = uid ? await chatIdentity(env.DB, uid) : null;
+  if (!uid || !id) return new Response('Sign in first', { status: 401 });
+  if (id.blocker || !id.author) return new Response('Publish your profile first', { status: 403 });
+  const r = await getRoom(env.DB, url.searchParams.get('id') ?? '');
+  if (!r || !(await canJoin(env.DB, r, uid))) return new Response('Not found', { status: 404 });
+  const headers = new Headers({ upgrade: 'websocket', 'x-opus-identity': encodeURIComponent(JSON.stringify(id)), 'x-opus-voice': r.id });
+  return voiceStub(env, r.id).fetch('https://room/voice/socket', { headers });
 }
