@@ -27,6 +27,8 @@ interface Env {
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
   DISCORD_BOT_TOKEN?: string;
+  /** The official Opus Discord server's id: its busy voice channels show as live sessions (syncVoice in src/server/discord.ts). Needs the server's Widget switched on. */
+  DISCORD_VOICE_GUILD_ID?: string;
   /** Voice rooms (src/server/voice.ts): the Cloudflare Realtime SFU app that carries the sound. Optional: voice is off until both are set (the secret with `wrangler secret put`). REALTIME_SFU_URL is for tests only. */
   REALTIME_SFU_APP_ID?: string;
   REALTIME_SFU_APP_SECRET?: string;
