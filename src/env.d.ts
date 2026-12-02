@@ -27,6 +27,8 @@ interface Env {
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
   DISCORD_BOT_TOKEN?: string;
+  /** The official Opus Discord server's id: its busy voice channels show as live sessions (syncVoice in src/server/discord.ts). Needs the server's Widget switched on. */
+  DISCORD_VOICE_GUILD_ID?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;
   EMAIL_FROM: string;

@@ -23,7 +23,7 @@
  * migration 0022 is applied.
  */
 import { PLACE_BY_ID } from '@/data/places';
-import { fromDiscordEvent, type DiscordEvent } from '@/lib/discord-events';
+import { fromDiscordEvent, voiceRooms, type DiscordEvent, type DiscordWidget } from '@/lib/discord-events';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
@@ -156,6 +156,45 @@ async function syncServer(env: Env, s: ServerRow, t: number): Promise<boolean> {
     await db.batch(stmts);
     return true;
   } catch (e) { console.error('discord sync', s.guild_id, e); return false; }
+}
+
+/**
+ * Voice channels on the OFFICIAL Opus Discord only (Bogo 2026-12-02: "we integrate discord vcs IN our Opus discord
+ * with the site"; other connected servers stay events only, never their voice channels). His MEE6 bot gives each
+ * person their own channel when they join; a channel with two or more people in it shows as a live session, and
+ * leaves when it empties. Read from the server's public widget, at most once a minute and only while someone is
+ * looking at World: no bot, no always-open connection, nothing to pay for. Only how many people, never who.
+ * On when `DISCORD_VOICE_GUILD_ID` is set and the server's Widget is switched on. Limits of the widget: it lists
+ * only channels everyone can see, and Discord caps the people it lists (about 100 online), so a very busy server
+ * can undercount; the fix then is an always-open connection (a cost decision for Bogo).
+ * Rows are `external_sessions` with source 'discord-voice', so they are live sessions like any other source.
+ */
+let lastVoice = 0;
+export async function syncVoice(env: Env, t = now()): Promise<'off' | 'fresh' | 'synced' | 'failed'> {
+  const guild = env.DISCORD_VOICE_GUILD_ID ?? '';
+  if (!SNOWFLAKE.test(guild) || !(await externalReady(env.DB))) return 'off';
+  if (t - lastVoice < EVERY_MS) return 'fresh';
+  lastVoice = t;
+  try {
+    if (await env.WAITLIST.get('live:voice:at')) return 'fresh';
+    await env.WAITLIST.put('live:voice:at', String(t), { expirationTtl: 60 });
+    const r = await fetch(`https://discord.com/api/guilds/${guild}/widget.json`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) { console.error('discord widget', r.status); return 'failed'; }
+    const w = (await r.json()) as DiscordWidget;
+    const rooms = voiceRooms(w, guild);
+    const db = env.DB;
+    // Where the server's sessions are listed follows its connection, when the server is connected; else worldwide.
+    const at = await db.prepare('SELECT place_id, metro_id FROM discord_servers WHERE guild_id = ?').bind(guild).first<{ place_id: string | null; metro_id: string | null }>();
+    const host = String(w.name ?? '').trim().slice(0, 80) || 'Discord';
+    const up = db.prepare(`INSERT INTO external_sessions (id, source, source_id, feed_id, title, host_name, join_url, place_id, metro_id, start_at, status, people, created_at, updated_at)
+      VALUES (?1, 'discord-voice', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'live', ?10, ?9, ?9)
+      ON CONFLICT (source, source_id) DO UPDATE SET title = excluded.title, host_name = excluded.host_name, join_url = excluded.join_url, place_id = excluded.place_id, metro_id = excluded.metro_id,
+        people = excluded.people, updated_at = excluded.updated_at, start_at = CASE WHEN external_sessions.status = 'live' THEN external_sessions.start_at ELSE excluded.start_at END, status = 'live'`);
+    const stmts = rooms.map((v) => up.bind(randomId(9), v.channelId, guild, v.title, host, v.joinUrl, at?.place_id ?? null, at?.metro_id ?? null, t, v.people));
+    stmts.push(db.prepare("UPDATE external_sessions SET status = 'ended', updated_at = ?1 WHERE source = 'discord-voice' AND status = 'live' AND updated_at < ?1").bind(t));
+    await db.batch(stmts);
+    return 'synced';
+  } catch (e) { console.error('discord voice', e); return 'failed'; }
 }
 
 let last = 0;

@@ -32,6 +32,26 @@ export function fromDiscordEvent(e: DiscordEvent): ExternalSessionInput | null {
   };
 }
 
+/**
+ * Voice channels with people in them, read from a server's public widget (Server Settings, Widget, on):
+ * https://discord.com/api/guilds/<id>/widget.json. No bot, no login. Only channels everyone can see are listed.
+ * A channel counts as a live session with `min` or more people in it; AFK rooms never count.
+ * Names of the people are never kept, only how many.
+ */
+export interface DiscordWidget { id?: string; name?: string; instant_invite?: string | null; channels?: { id: string; name: string }[]; members?: { channel_id?: string | null }[] }
+export interface VoiceRoom { channelId: string; title: string; people: number; joinUrl: string }
+export function voiceRooms(w: DiscordWidget, guildId: string, min = 2): VoiceRoom[] {
+  if (!w || !SNOWFLAKE.test(guildId) || !Array.isArray(w.channels) || !Array.isArray(w.members)) return [];
+  const count = new Map<string, number>();
+  for (const m of w.members) if (m && typeof m.channel_id === 'string') count.set(m.channel_id, (count.get(m.channel_id) ?? 0) + 1);
+  // The server's own invite when it set one for the widget (it lets a newcomer in); else straight to the channel.
+  const invite = typeof w.instant_invite === 'string' && /^https:\/\/(discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]{2,40}$/.test(w.instant_invite) ? w.instant_invite : null;
+  return w.channels
+    .filter((c) => c && SNOWFLAKE.test(String(c.id)) && (count.get(c.id) ?? 0) >= min && !/\bafk\b/i.test(String(c.name)))
+    .map((c) => ({ channelId: String(c.id), title: String(c.name ?? '').trim().slice(0, 80) || 'Voice channel', people: count.get(c.id)!, joinUrl: invite ?? `https://discord.com/channels/${guildId}/${c.id}` }))
+    .sort((a, b) => b.people - a.people).slice(0, 50);
+}
+
 /** A count for a pin: exact while small, rounded once large ("1.2K", "100K"). */
 export function liveCount(n: number): string {
   if (n < 1000) return String(n);

@@ -11,7 +11,7 @@
 import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import type { HapRow } from './happening';
-import { externalReady, syncDiscord } from './discord';
+import { externalReady, syncDiscord, syncVoice } from './discord';
 import { invitesReady, sessionsReady } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
@@ -42,7 +42,7 @@ async function sources(db: D1Database) {
 let memo: { at: number; v: LiveSummary } | null = null;
 /** How many sessions are live in each city, and how many are worldwide. */
 export async function liveSummary(env: Env, t = now()): Promise<LiveSummary> {
-  await syncDiscord(env, t);
+  await Promise.all([syncDiscord(env, t), syncVoice(env, t)]);
   if (memo && t - memo.at < 15_000 && t >= memo.at) return memo.v;
   const db = env.DB, src = await sources(db);
   const count = async (sql: string | null) => {
@@ -106,10 +106,10 @@ export async function liveRows(env: Env, where: string, offset = 0, t = now()): 
 }
 
 // Every Discord event is remote (Bogo 2026-12-02), and says so on its card.
-const SOURCE_TAG: Record<string, string> = { discord: 'Remote · Discord' };
+const SOURCE_TAG: Record<string, string> = { discord: 'Remote · Discord', 'discord-voice': 'Remote · Discord' };
 /** A fed-in session as a Happening card. It opens where the session is (for now, Discord). */
 export function externalRow(x: { id: string; source: string; title: string; image_url: string | null; host_name: string; join_url: string; start_at: number; people?: number }, live: boolean): HapRow {
-  return { kind: 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, sub: [x.host_name, !live && x.people ? `${x.people} interested` : ''].filter(Boolean).join(' · '), image: x.image_url, tag: SOURCE_TAG[x.source] ?? 'Session', live };
+  return { kind: 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, sub: [x.host_name, x.source === 'discord-voice' ? `${x.people} in voice` : !live && x.people ? `${x.people} interested` : ''].filter(Boolean).join(' · '), image: x.image_url, tag: SOURCE_TAG[x.source] ?? 'Session', live };
 }
 
 /** Fed-in sessions that are live or coming up in the next month, for Happening. */
