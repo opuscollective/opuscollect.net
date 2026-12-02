@@ -1104,3 +1104,25 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wg__row > .wt--person.wt--grid { padding-top: 6px; padding-bottom: 6px; }
 .world .wg__shelf .wg__shead { margin-bottom: 4px; }
 .world .wg__row > .wt--person.wt--grid .wt__meta { flex-wrap: wrap; row-gap: 2px; }
+
+/* ---------- City card: facts row and Opus score (Bogo 2026-12-02) ----------
+   A place card in Opus's own hand: the photo carries the name, then small labels over plain numbers, then the
+   score as one slim bar. The bar is the way to the next milestone; the percentage beside it is the real share. */
+.wg__banner { height: clamp(150px, 20vh, 196px); }
+.wg__title { font-size: 30px; }
+.wg__stats { display: flex; gap: 0; margin: 0; padding: 12px 12px 4px; }
+.wg__stats > div { flex: 1 1 0; min-width: 0; padding: 0 10px; border-left: 1px solid var(--c-hairline); }
+.wg__stats > div:first-child { padding-left: 0; border-left: 0; }
+.wg__stats > div[hidden] { display: none; }
+.wg__stats dt { font-size: var(--wt-meta, 12px); font-weight: 400; color: var(--c-fg-faint); white-space: nowrap; }
+.wg__stats dd { margin: 2px 0 0; font-size: 19px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg__score { margin: 10px 12px 4px; padding: 12px 14px 12px; border-radius: var(--r-card); background: var(--c-surface-2); }
+.wg__score[hidden] { display: none; }
+.wg__sc-top { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.wg__sc-name { font-size: var(--wt-sub, 13px); font-weight: 500; color: var(--c-text); }
+.wg__sc-pct { margin-left: auto; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--c-text); }
+.wg__sc-bar { height: 4px; margin: 9px 0 8px; border-radius: 2px; background: color-mix(in srgb, var(--c-text) 10%, transparent); overflow: hidden; }
+.wg__sc-bar i { display: block; width: var(--p, 0%); height: 100%; border-radius: 2px; background: var(--c-text); transition: width calc(900ms * var(--m-scale, 1)) var(--m-ease); }
+.wg__sc-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0; font-size: var(--wt-meta, 12px); line-height: 1.4; color: var(--c-fg-muted); font-variant-numeric: tabular-nums; }
+@media (min-width: 861px) { .world[data-view='list'] .wg__stats { padding-inline: 0; } .world[data-view='list'] .wg__score { margin-inline: 0; } }
+@media (max-width: 860px) { .wg__banner { height: 168px; } .wg__stats { padding: 12px 14px 4px; } .wg__stats dd { font-size: 17px; } .wg__score { margin-inline: 14px; } }

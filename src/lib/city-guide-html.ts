@@ -18,6 +18,25 @@ export function countsLine(g: GuideCounts): string {
   return parts.length ? `${parts.join(' · ')} on Opus` : `No one in ${g.name} has published a profile yet`;
 }
 
+/** 6, 1,240, 12.4K, 1.29M: the facts row stays one line on a phone. Exact numbers sit in the score line. */
+export const compact = (n: number) => (n < 10_000 ? n.toLocaleString('en-US') : new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(n));
+
+/** The facts row under the photo: small label over a number, like a place card. Population arrives with the score. */
+function statsRow(g: GuideCounts): string {
+  const cell = (label: string, n: number) => `<div><dt>${label}</dt><dd>${compact(n)}</dd></div>`;
+  return `<dl class="wg__stats">${cell(g.musicians === 1 ? 'Person' : 'People', g.musicians)}${cell(g.studios === 1 ? 'Studio' : 'Studios', g.studios)}${cell(g.organizations === 1 ? 'Group' : 'Groups', g.organizations)}<div data-score-popbox hidden><dt>Population</dt><dd data-score-pop></dd></div></dl>`;
+}
+
+/**
+ * Opus score (src/lib/territory.ts): filled in by World once the area's population has loaded, and left out
+ * when it can't be. The bar is the way to the next milestone; the words beside it say so.
+ */
+const SCORE_SLOT = `<section class="wg__score" data-score hidden aria-label="Opus score">
+  <p class="wg__sc-top"><span class="wg__sc-name">Opus score</span><span class="wt__sample" data-score-sample hidden>Sample</span><b class="wg__sc-pct" data-score-pct></b></p>
+  <div class="wg__sc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-score-bar><i></i></div>
+  <p class="wg__sc-line"><span data-score-of></span><span data-score-next></span></p>
+</section>`;
+
 export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: CityGuideEntry; followId?: string }): string {
   const e = o.entry;
   const p = e?.photo;
@@ -34,11 +53,13 @@ export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: Ci
 <div class="wg__banner${p ? '' : ' wg__banner--plain'}"${p ? ` style="--tone:${esc(p.tone)};--fx:${p.focusX ?? 50}%"` : ''}>
   ${img}
   <div class="wg__ov">
-    <div class="wg__id">${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<h2 class="wg__title" id="wg-title">${esc(g.name)}</h2><p class="wg__meta" aria-live="polite">${o.region ? `${esc(o.region)} · ` : ''}${esc(countsLine(g))}</p></div>
+    <div class="wg__id">${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<h2 class="wg__title" id="wg-title">${esc(g.name)}</h2><p class="wg__meta" aria-live="polite">${esc([o.region, g.total ? '' : countsLine(g)].filter(Boolean).join(' · '))}</p></div>
     ${follow}
   </div>
   ${credit}
 </div>
+${statsRow(g)}
+${SCORE_SLOT}
 ${about}
 </header>`;
 }

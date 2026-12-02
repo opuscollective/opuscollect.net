@@ -14,6 +14,8 @@ import '@/styles/app.css';
 import '@/styles/feedback.css';
 export const prerender = false;
 
+/** A remote session held on Discord gets Discord's own button. Only ever discord.gg or discord.com. */
+const onDiscord = (u: string | null) => !!u && /^https:\/\/(discord\.gg|(www\.)?discord\.com)\/[\w\-/?=&.%]+$/.test(u);
 const user = Astro.locals.user;
 const db = Astro.locals.runtime.env.DB;
 const s = await getSession(db, Astro.params.id ?? '');
@@ -39,7 +41,8 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       {studio ? (
         <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
       ) : <p class="os__where">{s.remote ? 'Remote' : [s.studio, s.city].filter(Boolean).join(' · ')}</p>}
-      {seat.address && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
+      {s.remote && onDiscord(seat.address) && <a class="os__dc" href={seat.address} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>Join on Discord</a>}
+      {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}
 
@@ -144,6 +147,9 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 </script>
 
 <style>
+  .os__dc { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; margin-top: 12px; border-radius: var(--r-card); background: var(--dc); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+  .os__dc:hover { opacity: .92; }
+  .os__dc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .os { width: 100%; max-width: 620px; margin-inline: auto; }
   .os__k { margin: 0 0 10px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
   .os__title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); font-weight: 300; letter-spacing: -0.04em; line-height: 1.04; text-wrap: balance; }

@@ -181,6 +181,8 @@ export interface WorldMapApi {
   setParties(list: PartyPin[]): void;
   /** Live sessions, one pin per city with its count (never one per session). A pin asks the page to open that city's list. */
   setLive(list: LivePin[], onOpen: (cityId: string) => void): void;
+  /** Territory: a soft glow under each city with members, fuller the higher its Opus score level (src/lib/territory.ts). */
+  setTerritory(list: TerritoryPin[]): void;
   zoomOut(): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
   frameRadius(lat: number, lng: number, km: number): void;
@@ -203,6 +205,8 @@ export interface WorldMapApi {
 
 /** `n` live sessions in one city. */
 export interface LivePin { id: string; name: string; lat: number; lng: number; n: number }
+/** A city's standing on the map: `level` is the count of score milestones it has passed. */
+export interface TerritoryPin { lat: number; lng: number; level: number }
 export interface PartyPin { id: string; href: string; title: string; host: string; live: boolean; label: string; lat: number; lng: number }
 
 export interface MapCallbacks {
@@ -327,6 +331,18 @@ export async function mountWorldMap(
   });
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
+
+  // Territory: drawn by the map itself (not HTML), so a thousand cities cost one layer. It starts faint and fills
+  // as a city passes score milestones; the glow is the same accent as the ring around the city in view.
+  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim() || '#a9c7ec';
+  map.addSource('territory', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'territory', type: 'circle', source: 'territory', paint: {
+    'circle-color': accent(), 'circle-blur': 0.55, 'circle-pitch-alignment': 'map',
+    // Fullest seen from far away, where the map is the story; close in it steps back behind the streets.
+    'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, ['min', 0.6, ['+', 0.18, ['*', 0.045, ['get', 'level']]]], 10, ['min', 0.3, ['+', 0.09, ['*', 0.022, ['get', 'level']]]]],
+    'circle-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 1, ['+', 6, ['get', 'level']], 5, ['+', 20, ['*', 3, ['get', 'level']]], 8, 56, 11, 96, 14, 180],
+  } });
+  window.addEventListener('opus:theme', () => { if (map.getLayer('territory')) map.setPaintProperty('territory', 'circle-color', accent()); });
 
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
@@ -509,6 +525,10 @@ export async function mountWorldMap(
         const same = list.slice(0, i).filter((q) => q.lat === p.lat && q.lng === p.lng).length;
         return new maplibregl.Marker({ element: a, anchor: 'bottom', offset: [same * 14, -same * 30] }).setLngLat([p.lng, p.lat]).addTo(map);
       });
+    },
+    setTerritory(list) {
+      (map.getSource('territory') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: list.map((c) => (
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] }, properties: { level: c.level } })) });
     },
     setLive(list, onOpen) {
       liveList = [...list].sort((x, y) => y.n - x.n).slice(0, 400);

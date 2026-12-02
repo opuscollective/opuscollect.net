@@ -8,6 +8,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile } from '@/server/profiles';
 import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
+import { DISCORD_INVITE } from '@/data/site';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -68,7 +69,10 @@ const live = profile?.status === 'published';
               <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
             </div>
             <div data-where="remote" hidden>
-              <label class="field"><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="Call or shared project link" /><small>Only people in the session see this.</small></label>
+              {/* The quickest way to hold a remote session (Bogo 2026-12-02): one tap takes it to the Opus Discord. */}
+              <button type="button" class="osn__dc" data-use-discord data-invite={DISCORD_INVITE} aria-pressed="false"><i class="dc-mark" aria-hidden="true"></i><span data-dc-label>Hold it in the Opus Discord</span></button>
+              <p class="osn__dcnote" data-dc-note hidden>Everyone in the session gets a Join on Discord button. Start a voice channel there when it’s time.</p>
+              <label class="field"><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="Or paste a call or shared project link" /><small>Only people in the session see this.</small></label>
             </div>
           </section>
 
@@ -112,6 +116,18 @@ const live = profile?.status === 'published';
     const invited = new Map<string, { handle: string; name: string; photo: string | null }>();
     let studio: { id: string; name: string; city: string; photo: string | null } | null = null;
     const err = form.querySelector<HTMLElement>('[data-err]')!;
+
+    // Remote, the short way: one tap puts the Opus Discord in the link. Typing another link switches it off.
+    const dc = form.querySelector<HTMLButtonElement>('[data-use-discord]'), dcNote = form.querySelector<HTMLElement>('[data-dc-note]');
+    const syncDc = () => {
+      if (!dc) return;
+      const on = val('link') === dc.dataset.invite;
+      dc.setAttribute('aria-pressed', String(on));
+      dc.querySelector('[data-dc-label]')!.textContent = on ? 'In the Opus Discord' : 'Hold it in the Opus Discord';
+      if (dcNote) dcNote.hidden = !on;
+    };
+    dc?.addEventListener('click', () => { const l = f('link')!; l.value = val('link') === dc.dataset.invite ? '' : dc.dataset.invite!; syncDc(); l.dispatchEvent(new Event('input', { bubbles: true })); });
+    f('link')?.addEventListener('input', syncDc);
 
     // Each step ticks itself once it is answered.
     const tick = () => {
@@ -201,6 +217,12 @@ const live = profile?.status === 'published';
 </script>
 
 <style is:global>
+  .osn__dc { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 16px; border: 0; border-radius: var(--r-card); background: var(--dc); color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+  .osn__dc:hover { opacity: .92; }
+  .osn__dc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .osn__dc[aria-pressed='true'] { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
+  .osn__dc[aria-pressed='true']::after { content: '✓'; }
+  .osn__dcnote { margin: -4px 0 0; font-size: 13px; color: var(--text-2); }
   .osn { width: 100%; max-width: 640px; margin-inline: auto; }
   .osn__form { margin-top: 20px; }
   .osn__step { display: grid; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }

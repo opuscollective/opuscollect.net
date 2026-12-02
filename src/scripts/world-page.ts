@@ -12,8 +12,11 @@
 import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
-import { cityGuide, type Shelf } from '@/lib/world-guide';
-import { cityGuideHeader } from '@/lib/city-guide-html';
+import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
+import { score, oneInText, nextText, AREA_KM } from '@/lib/territory';
+import { populationAround } from '@/scripts/territory';
+import type { TerritoryPin } from './world-map';
+import { cityGuideHeader, compact } from '@/lib/city-guide-html';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
 import { motion } from '@/lib/motion';
@@ -532,12 +535,60 @@ export async function initWorld(root: HTMLElement) {
         + (g.total ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : '');
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
+      void fillScore(sig, place!);
       guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
       if (known) loadHappening(known.id);
     }
     guide.hidden = false;
     return true;
   }
+  // ---------- Opus score ----------
+  /** The people a city's score counts: published professionals within AREA_KM. Preview samples count only when nobody real is there, and say so. */
+  function scoreMembers(p: { lat: number; lng: number }) {
+    const here = inPlace(ALL, { name: '', ...p }, AREA_KM).filter((l) => l.kind === 'musician');
+    const real = here.filter((l) => !l.isSample).length;
+    return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
+  }
+  async function fillScore(sig: string, p: { name: string; lat: number; lng: number }) {
+    const pop = await populationAround(p.lat, p.lng);
+    const box = guide.querySelector<HTMLElement>('[data-score]');
+    if (!pop || !box || sig !== guideSig) return;
+    const m = scoreMembers(p), sc = score(m.n, pop);
+    if (!sc) return;
+    const q = <T extends HTMLElement = HTMLElement>(k: string) => guide.querySelector<T>(`[data-score-${k}]`)!;
+    q('pct').textContent = sc.pct;
+    q('sample').hidden = !m.sample;
+    q('of').textContent = `${sc.members.toLocaleString('en-US')} of ${pop.toLocaleString('en-US')} people · ${oneInText(sc)}`;
+    q('next').textContent = nextText(sc, p.name);
+    const bar = q('bar'), pct = Math.round((sc.next?.progress ?? 1) * 100);
+    bar.setAttribute('aria-valuenow', String(pct));
+    bar.setAttribute('aria-valuetext', `${sc.pct} of ${p.name} is on Opus. ${nextText(sc, p.name)}.`);
+    q('pop').textContent = compact(pop);
+    q('pop').title = `People living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
+    q('popbox').hidden = false;
+    box.hidden = false;
+    // The bar fills from empty once it is on screen (a cut when motion is off).
+    requestAnimationFrame(() => bar.style.setProperty('--p', `${Math.max(pct, sc.members ? 3 : 0)}%`));
+  }
+  /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
+  let territory: TerritoryPin[] = [];
+  async function loadTerritory() {
+    const pts = new Map<string, { lat: number; lng: number; n: number }>();
+    for (const l of ALL) {
+      if (l.kind !== 'musician' || l.onMap === false || !hasPoint(l)) continue;
+      const c = l.metro ?? l.location, k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
+      const o = pts.get(k); if (o) o.n++; else pts.set(k, { lat: c.lat, lng: c.lng, n: 1 });
+    }
+    const top = [...pts.values()].sort((a, b) => b.n - a.n).slice(0, 300);
+    const out: TerritoryPin[] = [];
+    await Promise.all(top.map(async (c) => {
+      const pop = await populationAround(c.lat, c.lng);
+      const sc = pop ? score(scoreMembers(c).n, pop) : null;
+      if (sc && sc.members) out.push({ lat: c.lat, lng: c.lng, level: sc.level });
+    }));
+    territory = out; map?.setTerritory(territory);
+  }
+
   /** Every shelf is one row that runs past the edge (Bogo 2026-11-30). Touch and trackpads swipe it; a mouse gets two quiet arrows. */
   function swipeRow(row: HTMLElement) {
     const host = row.parentElement!;
@@ -1281,6 +1332,7 @@ export async function initWorld(root: HTMLElement) {
         if (active) map.setActive(active);
         map.setParties(partyPins);
         map.setLive(livePins, openLive);
+        map.setTerritory(territory);
         render(false);
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
@@ -1335,6 +1387,7 @@ export async function initWorld(root: HTMLElement) {
       $('[data-stats]').hidden = ALL.length === 0;
       $('[data-sample-note]').hidden = !d.includesSample;
       loadError = false;
+      void loadTerritory();
     } catch (err) {
       console.error('Could not load World', err);
       loadError = true;
