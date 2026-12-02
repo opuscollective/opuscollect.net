@@ -34,6 +34,12 @@ export function hapCard(r: HapRow, now = Date.now(), end = tonightEnd()) {
   const pills = el('span', 'hapc__pills');
   if (r.live) pills.append(el('span', 'hapc__pill is-live', 'Live'));
   pills.append(el('span', 'hapc__pill', r.tag));
+  // A session that runs on Discord wears Discord's mark, shows who is in voice, and opens there in a new tab.
+  if (r.src === 'discord') {
+    li.classList.add('is-discord'); a.target = '_blank'; a.rel = 'noopener';
+    const d = el('span', 'hapc__pill hapc__dc'); const dt = el('span', ''); dt.textContent = 'Discord'; d.title = 'Discord'; d.append(el('i', ''), dt); pills.append(d);
+    if (r.voice) { const v = el('span', 'hapc__time hapc__voice'); v.append(el('i', ''), document.createTextNode(String(r.voice))); v.setAttribute('aria-label', `${r.voice} in voice`); media.append(v); }
+  }
   media.append(pills); if (time) media.append(el('span', 'hapc__time', time));
   const body = el('span', 'hapc__body'); body.append(el('b', '', r.title)); if (r.sub) body.append(el('small', '', r.sub));
   if (r.need || r.count) { const n = el('span', 'hapc__need'); n.append(el('span', '', r.need ? 'Looking for ' + r.need : '')); if (r.count) n.append(el('b', '', r.count)); body.append(n); }

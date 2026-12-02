@@ -1,0 +1,84 @@
+---
+/**
+ * You, on the map (Bogo 2026-12-02): the top of World's panel shows the member their own pin as everyone else sees
+ * it (picture, name, Primary Specialty, city) with one switch, "Show me on the map". It is the existing
+ * `show_on_map` setting (`/api/me-pin`), so nothing new is stored. Off = the pin leaves the map; they stay in the
+ * list and on their page. Members only, on World's opening screen. The member's own "Joined" card is taken out of
+ * the Happening row under it, since this block is them.
+ */
+---
+<section class="mep" data-mep hidden aria-label="You on the map">
+  <a class="mep__face" data-mep-link><span class="mep__img" data-mep-img></span></a>
+  <div class="mep__main">
+    <a class="mep__name" data-mep-name></a>
+    <span class="mep__sub" data-mep-sub></span>
+    <span class="mep__state" data-mep-state></span>
+  </div>
+  <label class="mep__sw">
+    <input type="checkbox" role="switch" data-mep-switch />
+    <span class="mep__track" aria-hidden="true"></span>
+    <span class="sr-only">Show me on the map</span>
+  </label>
+</section>
+
+<script>
+  const box = document.querySelector<HTMLElement>('[data-mep]');
+  if (box && document.documentElement.classList.contains('is-signed-in')) {
+    const $ = <T extends HTMLElement>(s: string) => box.querySelector<T>(s)!;
+    const sw = $<HTMLInputElement>('[data-mep-switch]'), state = $('[data-mep-state]');
+    interface Me { id: string; href: string; name: string; photo: string | null; published: boolean; specialty: string; city: string; onMap: boolean; canPin: boolean }
+    const say = (me: Me, on: boolean) => {
+      state.textContent = !me.published ? 'Not public yet' : !me.canPin ? 'No city on your profile' : on ? `On the map in ${me.city}` : 'Hidden from the map';
+      box.classList.toggle('is-off', !on || !me.published || !me.canPin);
+    };
+    (async () => {
+      let me: Me | null = null;
+      try { const r = await fetch('/api/me-pin', { credentials: 'same-origin' }); if (r.ok) me = (await r.json() as { me: Me | null }).me; } catch { /* no block */ }
+      if (!me) return;
+      const img = $('[data-mep-img]');
+      if (me.photo) img.style.backgroundImage = `url("${me.photo.replace(/"/g, '%22')}")`; else img.classList.add('st-blank');
+      for (const a of [$<HTMLAnchorElement>('[data-mep-link]'), $<HTMLAnchorElement>('[data-mep-name]')]) a.href = me.published ? me.href : '/start';
+      $('[data-mep-link]').setAttribute('aria-label', 'Your page');
+      $('[data-mep-name]').textContent = me.name;
+      $('[data-mep-sub]').textContent = [me.specialty, me.city].filter(Boolean).join(' · ');
+      sw.checked = me.onMap && me.canPin; sw.disabled = !me.published || !me.canPin;
+      say(me, sw.checked);
+      box.hidden = false;
+      sw.addEventListener('change', async () => {
+        const want = sw.checked; sw.disabled = true; say(me!, want);
+        const r = await fetch('/api/me-pin', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ onMap: want }) }).catch(() => null);
+        if (!r?.ok) { sw.checked = !want; sw.disabled = false; say(me!, !want); state.textContent = 'That didn’t save. Try again.'; return; }
+        // The map redraws with the fresh list, so the pin appears or leaves straight away.
+        try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* the list refreshes within a minute */ }
+        location.reload();
+      });
+      // This block is the member; their own "Joined" card under it would say it twice.
+      const on = document.querySelector<HTMLElement>('[data-wh-on]');
+      if (on) {
+        const drop = () => { on.querySelectorAll(`[data-pid="${CSS.escape(me!.id)}"]`).forEach((li) => li.remove()); if (!on.hidden && !on.querySelector('[data-wh-row] > *')) on.hidden = true; };
+        new MutationObserver(drop).observe(on, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); drop();
+      }
+    })();
+  }
+</script>
+
+<style is:global>
+  .mep { display: none; }
+  .is-signed-in .mep:not([hidden]) { display: flex; align-items: center; gap: 14px; margin: 4px 12px 14px; padding: 12px 14px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
+  .mep__face { flex: none; width: 56px; height: 56px; border-radius: 50%; padding: 2px; box-shadow: 0 0 0 1.5px var(--accent); transition: box-shadow var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
+  .mep.is-off .mep__face { box-shadow: 0 0 0 1.5px var(--line-strong); opacity: .6; }
+  .mep__img { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; }
+  .mep__main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+  .mep__name { font-size: var(--wt-body, 15px); font-weight: 500; color: var(--text); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mep__sub, .mep__state { font-size: var(--wt-sub, 13px); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mep__state { color: var(--text-2); }
+  .mep__sw { position: relative; flex: none; display: inline-flex; cursor: pointer; }
+  .mep__sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .mep__track { width: 46px; height: 28px; border-radius: 999px; background: var(--line-strong); transition: background-color var(--m-hover) var(--m-ease); }
+  .mep__track::after { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform var(--m-hover) var(--m-ease); }
+  .mep__sw input:checked + .mep__track { background: var(--text); }
+  .mep__sw input:checked + .mep__track::after { transform: translateX(18px); background: var(--bg); }
+  .mep__sw input:focus-visible + .mep__track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mep__sw input:disabled + .mep__track { opacity: .45; }
+  .world[data-sessions] .mep, .world[data-sessions] .wh__on { display: none !important; }
+</style>

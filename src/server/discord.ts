@@ -42,10 +42,29 @@ export function externalReady(db: D1Database): Promise<boolean> {
   return ready.then((ok) => { if (!ok) ready = null; return ok; });
 }
 
+const ICON = /^(a_)?[a-f0-9]{8,64}$/;
+const iconUrl = (guild: string, hash: unknown) => (typeof hash === 'string' && ICON.test(hash) ? `https://cdn.discordapp.com/icons/${guild}/${hash}.png?size=256` : null);
+const iconKey = (guild: string) => `discord:icon:${guild}`;
+/**
+ * A server's own picture, for its sessions and its row on the connect page. Kept in KV for a day ('' = it has none),
+ * so no column is needed. Asked from Discord with the bot's token, which only answers for servers the bot is in.
+ */
+async function serverIcon(env: Env, guild: string): Promise<string | null> {
+  const saved = await env.WAITLIST.get(iconKey(guild));
+  if (saved !== null) return saved || null;
+  let url: string | null = null;
+  try {
+    const r = env.DISCORD_BOT_TOKEN ? await fetch(`${API}/guilds/${guild}`, { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) }) : null;
+    if (r?.ok) url = iconUrl(guild, ((await r.json()) as { icon?: string | null }).icon);
+  } catch { /* shown without a picture */ }
+  await env.WAITLIST.put(iconKey(guild), url ?? '', { expirationTtl: 86_400 });
+  return url;
+}
+
 export const discordOn = (env: Env) => !!env.DISCORD_BOT_TOKEN && !!env.DISCORD_CLIENT_SECRET && SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '');
 const callback = (origin: string) => `${origin}/api/discord/callback`;
 
-export interface DiscordServer { id: string; name: string; placeId: string | null; city: string | null; syncedAt: number }
+export interface DiscordServer { id: string; name: string; icon: string | null; placeId: string | null; city: string | null; syncedAt: number }
 interface ServerRow { guild_id: string; owner_user_id: string; name: string; place_id: string | null; metro_id: string | null; synced_at: number; fails: number }
 
 async function publishedMember(db: D1Database, userId: string) {
@@ -57,7 +76,13 @@ async function publishedMember(db: D1Database, userId: string) {
 export async function myServers(db: D1Database, userId: string): Promise<DiscordServer[]> {
   if (!(await externalReady(db))) return [];
   const { results } = await db.prepare('SELECT * FROM discord_servers WHERE owner_user_id = ? ORDER BY created_at').bind(userId).all<ServerRow>();
-  return results.map((r) => ({ id: r.guild_id, name: r.name || 'Discord server', placeId: r.place_id, city: r.metro_id ? PLACE_BY_ID.get(r.metro_id)?.name ?? null : null, syncedAt: r.synced_at }));
+  return results.map((r) => ({ id: r.guild_id, name: r.name || 'Discord server', icon: null, placeId: r.place_id, city: r.metro_id ? PLACE_BY_ID.get(r.metro_id)?.name ?? null : null, syncedAt: r.synced_at }));
+}
+
+/** The member's servers with their pictures, for the connect page. */
+export async function myServersWithIcons(env: Env, userId: string): Promise<DiscordServer[]> {
+  const list = await myServers(env.DB, userId);
+  return Promise.all(list.map(async (s) => ({ ...s, icon: await serverIcon(env, s.id).catch(() => null) })));
 }
 
 /** Step 1: where to send the member. The state is single use, ten minutes, and belongs to this member. */
@@ -85,7 +110,7 @@ export async function completeConnect(env: Env, user: SessionUser, code: string,
     headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`) },
     body: new URLSearchParams({ grant_type: 'authorization_code', code: str(code, 200), redirect_uri: callback(origin) }),
   });
-  const guild = r.ok ? ((await r.json()) as { guild?: { id?: string; name?: string } }).guild : null;
+  const guild = r.ok ? ((await r.json()) as { guild?: { id?: string; name?: string; icon?: string | null } }).guild : null;
   if (!guild || !SNOWFLAKE.test(String(guild.id))) { if (!r.ok) console.error('discord token', r.status); throw new HttpError(400, 'Discord didn’t confirm the server. Tap Connect again.'); }
   const id = String(guild.id), name = String(guild.name ?? '').trim().slice(0, 80);
   const held = await env.DB.prepare('SELECT owner_user_id FROM discord_servers WHERE guild_id = ?').bind(id).first<{ owner_user_id: string }>();
@@ -95,6 +120,7 @@ export async function completeConnect(env: Env, user: SessionUser, code: string,
   const place = PLACE_BY_ID.get(me.place_id ?? '') ?? null;
   await env.DB.prepare(`INSERT INTO discord_servers (guild_id, owner_user_id, name, place_id, metro_id, synced_at, fails, created_at) VALUES (?, ?, ?, ?, ?, 0, 0, ?)
     ON CONFLICT (guild_id) DO UPDATE SET name = excluded.name, fails = 0`).bind(id, user.id, name, place?.id ?? null, place?.metroId ?? null, now()).run();
+  await env.WAITLIST.put(iconKey(id), iconUrl(id, guild.icon) ?? '', { expirationTtl: 86_400 });
   await audit(env.DB, user.id, 'discord.connect', { guild: id });
   await syncServer(env, { guild_id: id, owner_user_id: user.id, name, place_id: place?.id ?? null, metro_id: place?.metroId ?? null, synced_at: 0, fails: 0 }, now());
   return name || 'Your server';
@@ -145,11 +171,13 @@ async function syncServer(env: Env, s: ServerRow, t: number): Promise<boolean> {
       return false;
     }
     const events = ((await r.json()) as DiscordEvent[]).map((e) => fromDiscordEvent({ ...e, guild_id: s.guild_id })).filter((e) => !!e).slice(0, 50);
+    // An event with no cover art of its own shows the server's picture.
+    const icon = events.some((e) => !e.imageUrl) ? await serverIcon(env, s.guild_id).catch(() => null) : null;
     const up = db.prepare(`INSERT INTO external_sessions (id, source, source_id, feed_id, title, note, image_url, host_name, join_url, place_id, metro_id, start_at, end_at, status, people, created_at, updated_at)
       VALUES (?1, 'discord', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15)
       ON CONFLICT (source, source_id) DO UPDATE SET feed_id = excluded.feed_id, title = excluded.title, note = excluded.note, image_url = excluded.image_url, host_name = excluded.host_name, join_url = excluded.join_url,
         place_id = excluded.place_id, metro_id = excluded.metro_id, start_at = excluded.start_at, end_at = excluded.end_at, status = excluded.status, people = excluded.people, updated_at = excluded.updated_at`);
-    const stmts = events.map((e) => up.bind(randomId(9), e.sourceId, s.guild_id, e.title, e.note, e.imageUrl, s.name || 'Discord', e.joinUrl, s.place_id, s.metro_id, e.startAt, e.endAt, e.status, e.people, t));
+    const stmts = events.map((e) => up.bind(randomId(9), e.sourceId, s.guild_id, e.title, e.note, e.imageUrl ?? icon, s.name || 'Discord', e.joinUrl, s.place_id, s.metro_id, e.startAt, e.endAt, e.status, e.people, t));
     // Discord stops listing an event once it is over: what we still hold as open for this server and didn't just hear about has ended.
     stmts.push(db.prepare("UPDATE external_sessions SET status = 'ended', updated_at = ?1 WHERE source = 'discord' AND feed_id = ?2 AND status IN ('scheduled', 'live') AND updated_at < ?1").bind(t, s.guild_id));
     stmts.push(db.prepare('UPDATE discord_servers SET synced_at = ?, fails = 0 WHERE guild_id = ?').bind(t, s.guild_id));
@@ -186,11 +214,12 @@ export async function syncVoice(env: Env, t = now()): Promise<'off' | 'fresh' | 
     // Where the server's sessions are listed follows its connection, when the server is connected; else worldwide.
     const at = await db.prepare('SELECT place_id, metro_id FROM discord_servers WHERE guild_id = ?').bind(guild).first<{ place_id: string | null; metro_id: string | null }>();
     const host = String(w.name ?? '').trim().slice(0, 80) || 'Discord';
-    const up = db.prepare(`INSERT INTO external_sessions (id, source, source_id, feed_id, title, host_name, join_url, place_id, metro_id, start_at, status, people, created_at, updated_at)
-      VALUES (?1, 'discord-voice', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'live', ?10, ?9, ?9)
-      ON CONFLICT (source, source_id) DO UPDATE SET title = excluded.title, host_name = excluded.host_name, join_url = excluded.join_url, place_id = excluded.place_id, metro_id = excluded.metro_id,
+    const icon = rooms.length ? await serverIcon(env, guild).catch(() => null) : null;
+    const up = db.prepare(`INSERT INTO external_sessions (id, source, source_id, feed_id, title, host_name, join_url, place_id, metro_id, start_at, status, people, created_at, updated_at, image_url)
+      VALUES (?1, 'discord-voice', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'live', ?10, ?9, ?9, ?11)
+      ON CONFLICT (source, source_id) DO UPDATE SET image_url = excluded.image_url, title = excluded.title, host_name = excluded.host_name, join_url = excluded.join_url, place_id = excluded.place_id, metro_id = excluded.metro_id,
         people = excluded.people, updated_at = excluded.updated_at, start_at = CASE WHEN external_sessions.status = 'live' THEN external_sessions.start_at ELSE excluded.start_at END, status = 'live'`);
-    const stmts = rooms.map((v) => up.bind(randomId(9), v.channelId, guild, v.title, host, v.joinUrl, at?.place_id ?? null, at?.metro_id ?? null, t, v.people));
+    const stmts = rooms.map((v) => up.bind(randomId(9), v.channelId, guild, v.title, host, v.joinUrl, at?.place_id ?? null, at?.metro_id ?? null, t, v.people, icon));
     stmts.push(db.prepare("UPDATE external_sessions SET status = 'ended', updated_at = ?1 WHERE source = 'discord-voice' AND status = 'live' AND updated_at < ?1").bind(t));
     await db.batch(stmts);
     return 'synced';

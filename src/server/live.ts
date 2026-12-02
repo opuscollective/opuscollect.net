@@ -106,10 +106,15 @@ export async function liveRows(env: Env, where: string, offset = 0, t = now()): 
 }
 
 // Every Discord event is remote (Bogo 2026-12-02), and says so on its card.
-const SOURCE_TAG: Record<string, string> = { discord: 'Remote · Discord', 'discord-voice': 'Remote · Discord' };
+const SOURCE_TAG: Record<string, string> = { discord: 'Remote', 'discord-voice': 'Remote' };
 /** A fed-in session as a Happening card. It opens where the session is (for now, Discord). */
 export function externalRow(x: { id: string; source: string; title: string; image_url: string | null; host_name: string; join_url: string; start_at: number; people?: number }, live: boolean): HapRow {
-  return { kind: 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, sub: [x.host_name, x.source === 'discord-voice' ? `${x.people} in voice` : !live && x.people ? `${x.people} interested` : ''].filter(Boolean).join(' · '), image: x.image_url, tag: SOURCE_TAG[x.source] ?? 'Session', live };
+  const voice = x.source === 'discord-voice';
+  return {
+    kind: 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, image: x.image_url, tag: SOURCE_TAG[x.source] ?? 'Session', live,
+    sub: [x.host_name, !voice && !live && x.people ? `${x.people} interested` : ''].filter(Boolean).join(' · '),
+    ...(x.source.startsWith('discord') ? { src: 'discord' as const } : {}), ...(voice ? { voice: x.people ?? 0 } : {}),
+  };
 }
 
 /** Fed-in sessions that are live or coming up in the next month, for Happening. */

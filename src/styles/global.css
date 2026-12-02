@@ -208,3 +208,17 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 /* The smaller circle keeps the same bubble width: the bubble may run a little past the picture, never past its column. */
 .pc .st-note { max-width: 150%; }
 @media (max-width: 600px) { .pc .st-note { max-width: 138%; padding: 4px 7px 5px; font-size: 10.5px; -webkit-line-clamp: 3; } }
+
+/* Discord on Opus (Bogo 2026-12-02: "we need visuals"). One mark, drawn here, and Discord's own blurple, used only on
+   things that run on Discord: the pill on a session card, the voice count, the picture when a session has none, and the
+   connect page. Everything else stays on Opus's tokens. */
+:root { --dc: #5865f2; --dc-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5.2 6.6C7.3 5.5 9.6 5 12 5s4.7.5 6.8 1.600c1.700 3.100 2.500 6.400 2.200 9.800-1.700 1.300-3.500 2.200-5.300 2.600l-1-1.900c-1.800.4-3.600.4-5.400 0l-1 1.900c-1.800-.4-3.600-1.300-5.300-2.600-.3-3.400.5-6.700 2.200-9.800zM9.100 14.600a1.700 1.900 0 1 0 0-3.800 1.700 1.900 0 0 0 0 3.800zm5.800 0a1.700 1.900 0 1 0 0-3.800 1.700 1.900 0 0 0 0 3.800z'/%3E%3C/svg%3E"); }
+.dc-mark, .hapc__dc i { display: inline-block; flex: none; width: 1.15em; height: 1.15em; background: currentColor; -webkit-mask: var(--dc-mark) center / contain no-repeat; mask: var(--dc-mark) center / contain no-repeat; }
+.hapc__pill.hapc__dc { display: inline-flex; align-items: center; gap: 5px; background: var(--dc); color: #fff; }
+@media (max-width: 700px) { .hapc__dc span { display: none; } }
+.hapc__voice { display: inline-flex; align-items: center; gap: 5px; }
+.hapc__voice i { width: 11px; height: 11px; background: currentColor; -webkit-mask: var(--vc-mark) center / contain no-repeat; mask: var(--vc-mark) center / contain no-repeat;
+  --vc-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9.500v5h4l5 4.500V5L7 9.500H3zm12.500-1.800v8.600a5 5 0 0 0 0-8.600zm0-4.200v2.100a9 9 0 0 1 0 12.800v2.100a11 11 0 0 0 0-17z'/%3E%3C/svg%3E"); }
+/* No cover art: Discord's colour and mark, not a blank. */
+.hapc.is-discord .hapc__media.is-blank { background-image: radial-gradient(120% 100% at var(--hx, 20%) 0%, color-mix(in srgb, var(--dc) 55%, transparent), transparent 72%), linear-gradient(160deg, color-mix(in srgb, var(--dc) 30%, var(--surface-hover)), var(--surface-hover)); color: var(--dc); }
+.hapc.is-discord .hapc__media.is-blank::before { width: 54px; height: 54px; border-radius: 0; background: currentColor; opacity: .9; -webkit-mask: var(--dc-mark) center / contain no-repeat; mask: var(--dc-mark) center / contain no-repeat; }

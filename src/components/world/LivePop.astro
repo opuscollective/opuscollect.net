@@ -101,13 +101,7 @@
       } catch { /* shown as nothing live */ }
       if (mine !== turn) return;
       const now = Date.now();
-      list.append(...data.rows.map((row) => {
-        const li = hapCard(row, now);
-        // A session that runs somewhere else (Discord) opens there, in a new tab.
-        const a = li.querySelector('a');
-        if (a && /^https:\/\//.test(row.href)) { a.target = '_blank'; a.rel = 'noopener'; li.classList.add('is-out'); }
-        return li;
-      }));
+      list.append(...data.rows.map((row) => hapCard(row, now)));
       shown += data.rows.length;
       more.hidden = !data.more;
       $('[data-live-none]').hidden = shown > 0;
@@ -136,15 +130,11 @@
     if (tab && panel) {
       const kinds = [...world.querySelectorAll<HTMLButtonElement>('[data-kind]')];
       let before: HTMLButtonElement | null = null;
-      const card = (row: HapRow, now: number) => {
-        const li = hapCard(row, now), a = li.querySelector('a');
-        if (a && /^https:\/\//.test(row.href)) { a.target = '_blank'; a.rel = 'noopener'; li.classList.add('is-out'); }
-        return li;
-      };
+      const card = hapCard;
       async function fill() {
         const head = el('div', 'wses__head'), list = el('ul', 'hap__list wses__list');
         const open = el('a', 'wses__btn', 'Open a session') as HTMLAnchorElement; open.href = '/sessions/new';
-        const dc = el('a', 'wses__btn', 'Connect Discord') as HTMLAnchorElement; dc.href = '/account/discord';
+        const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord'));
         head.append(open, dc);
         let rows: HapRow[] = [];
         try { const r = await fetch('/api/live?sessions=1'); if (r.ok) rows = (await r.json() as { rows: HapRow[] }).rows; } catch { /* shown as none */ }
@@ -194,7 +184,6 @@
   .wlive-bar span { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .live__k { display: flex; align-items: center; gap: 8px; }
   .livex .hap { height: min(720px, 100%); }
-  .livex .hapc.is-out .hapc__body b::after { content: ' ↗'; color: var(--text-3); font-weight: 400; }
   .live__more { margin: 14px 0 0; text-align: center; }
   .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
   .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
@@ -205,6 +194,8 @@
   .wses[hidden] { display: none; }
   .wses__head { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 12px; }
   .wses__btn { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13px; font-weight: 500; color: var(--text); text-decoration: none; }
+  .wses__btn--dc { gap: 7px; border-color: transparent; background: var(--dc); color: #fff; }
+  .wses__btn--dc .dc-mark { font-size: 15px; }
   .wses__btn:hover { border-color: var(--line-strong); }
   .wses__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 720px) { .wm-live--global { top: calc(10px + var(--hdr-h, 0px)); } .livex .hap { height: 100%; } }

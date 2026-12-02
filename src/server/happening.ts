@@ -65,7 +65,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
  */
 export type HapKind = 'session' | 'show' | 'event' | 'party' | 'song' | 'member';
 /** `need`: who a session is looking for. `count`: accepted people against the host's cap, "4 / 10". */
-export interface HapRow { /** The member's profile id on 'member' rows, for their live status. */ pid?: string; kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
+export interface HapRow { /** Where a session runs when it isn't on Opus; the card wears that source's mark and opens there. */ src?: 'discord'; /** People in the voice channel right now. */ voice?: number; /** The member's profile id on 'member' rows, for their live status. */ pid?: string; kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
 export interface HapFeed { city: Place | null; slug: string; local: HapRow[]; global: HapRow[] }
 
 const MONTH_MS = 31 * 86_400_000;
