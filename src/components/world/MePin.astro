@@ -20,6 +20,10 @@
     <span class="sr-only">Show me on the map</span>
   </label>
 </section>
+<div class="wses__head mep__acts" data-mep-acts hidden>
+  <a class="wses__btn wses__btn--go" href="/sessions/new">Open a session</a>
+  <a class="wses__btn wses__btn--dc" href="/account/discord"><i class="dc-mark" aria-hidden="true"></i>Connect Discord</a>
+</div>
 
 <script>
   const box = document.querySelector<HTMLElement>('[data-mep]');
@@ -43,7 +47,7 @@
       $('[data-mep-sub]').textContent = [me.specialty, me.city].filter(Boolean).join(' · ');
       sw.checked = me.onMap && me.canPin; sw.disabled = !me.published || !me.canPin;
       say(me, sw.checked);
-      box.hidden = false;
+      box.hidden = false; const acts = document.querySelector<HTMLElement>('[data-mep-acts]'); if (acts) acts.hidden = false;
       sw.addEventListener('change', async () => {
         const want = sw.checked; sw.disabled = true; say(me!, want);
         const r = await fetch('/api/me-pin', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ onMap: want }) }).catch(() => null);
@@ -80,5 +84,7 @@
   .mep__sw input:checked + .mep__track::after { transform: translateX(18px); background: var(--bg); }
   .mep__sw input:focus-visible + .mep__track { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mep__sw input:disabled + .mep__track { opacity: .45; }
-  .world[data-sessions] .mep, .world[data-sessions] .wh__on { display: none !important; }
+  .mep__acts { margin: 8px 12px 6px; padding: 0; }
+  .mep__acts[hidden] { display: none; }
+  .world[data-sessions] .mep, .world[data-sessions] .mep__acts, .world[data-sessions] .wh__on { display: none !important; }
 </style>

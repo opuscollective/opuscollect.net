@@ -44,6 +44,14 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l">You</span>
   </a>
 
+  <a title="Open a session" class="rail__i rail__desk rail__act" href="/sessions/new">
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+    <span class="rail__l">Open a session</span>
+  </a>
+  <a title="Connect Discord" class="rail__i rail__desk rail__dc" href="/account/discord">
+    <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
+    <span class="rail__l">Connect Discord</span>
+  </a>
   <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
     <span class="rail__l">More</span>
@@ -55,7 +63,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <li><a href="/network">Connections<b class="railm__n" data-hdr-req hidden></b></a></li>
     <li hidden><a href="/world/happening" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
     <li><a href="/account/world">My World</a></li>
-    <li><a href="/account/discord">Connect Discord</a></li>
     <li><a href="/world/cities">My Cities</a></li>
     <li><a href="/business">List your studio</a></li>
     <li><a href="/account">Settings</a></li>
@@ -130,6 +137,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__brand:hover { background: none; }
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
     .rail__more { margin-top: auto; }
+    .rail__act { margin-top: 10px; }
+    .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
 
     .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
     .railm ul { margin: 0; padding: 0; }
