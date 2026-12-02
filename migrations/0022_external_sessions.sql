@@ -7,6 +7,7 @@ CREATE TABLE external_sessions (
   id          TEXT PRIMARY KEY,
   source      TEXT NOT NULL,              -- 'discord'
   source_id   TEXT NOT NULL,              -- the event's id at the source
+  feed_id     TEXT,                       -- the connected server it came from (discord_servers.guild_id)
   title       TEXT NOT NULL,
   note        TEXT NOT NULL DEFAULT '',
   image_url   TEXT,
@@ -24,6 +25,23 @@ CREATE TABLE external_sessions (
 );
 CREATE INDEX external_sessions_live ON external_sessions (status, metro_id);
 CREATE INDEX external_sessions_upcoming ON external_sessions (status, start_at);
+CREATE INDEX external_sessions_feed ON external_sessions (source, feed_id, status);
+
+-- Discord servers connected to Opus (Bogo 2026-12-02: any server owner can connect their server, not only Opus's own).
+-- A member adds the Opus bot to a server they manage; Discord itself confirms which server. That server's events
+-- then show in World under the member. `place_id` NULL = its sessions are worldwide.
+CREATE TABLE discord_servers (
+  guild_id       TEXT PRIMARY KEY,
+  owner_user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name           TEXT NOT NULL DEFAULT '',
+  place_id       TEXT,
+  metro_id       TEXT,
+  synced_at      INTEGER NOT NULL DEFAULT 0,
+  fails          INTEGER NOT NULL DEFAULT 0,  -- looks in a row that Discord refused (the bot was removed)
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX discord_servers_owner ON discord_servers (owner_user_id);
+CREATE INDEX discord_servers_due ON discord_servers (synced_at);
 
 -- The same count for Opus's own sessions: which are running right now, without reading every row.
 CREATE INDEX open_sessions_running ON open_sessions (status, start_at, end_at);

@@ -23,10 +23,10 @@ interface Env {
   /** Cloudflare Turnstile (bot check on sign-up). Optional: with both set, sign-up requires a passed check. Site key is public; the secret is set with `wrangler secret put TURNSTILE_SECRET_KEY`. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
-  /** The Discord feed for live sessions (src/server/discord.ts). Optional: off until the bot token (secret, `wrangler secret put DISCORD_BOT_TOKEN`) and the server's id are both set. DISCORD_PLACE_ID pins its sessions on one city; without it they are Global. */
+  /** Discord servers connected by members (src/server/discord.ts). Optional: off until the app's id, its client secret and the bot token are all set (the last two as secrets, `wrangler secret put`). */
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
   DISCORD_BOT_TOKEN?: string;
-  DISCORD_GUILD_ID?: string;
-  DISCORD_PLACE_ID?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;
   EMAIL_FROM: string;
