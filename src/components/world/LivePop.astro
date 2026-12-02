@@ -131,6 +131,43 @@
       setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
       opener?.focus?.();
     }
+    // ---- Sessions, as a tab of the directory (Bogo 2026-12-02) ----
+    const tab = world.querySelector<HTMLButtonElement>('[data-sessions-tab]'), panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
+    if (tab && panel) {
+      const kinds = [...world.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+      let before: HTMLButtonElement | null = null;
+      const card = (row: HapRow, now: number) => {
+        const li = hapCard(row, now), a = li.querySelector('a');
+        if (a && /^https:\/\//.test(row.href)) { a.target = '_blank'; a.rel = 'noopener'; li.classList.add('is-out'); }
+        return li;
+      };
+      async function fill() {
+        const head = el('div', 'wses__head'), list = el('ul', 'hap__list wses__list');
+        const open = el('a', 'wses__btn', 'Open a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        const dc = el('a', 'wses__btn', 'Connect Discord') as HTMLAnchorElement; dc.href = '/account/discord';
+        head.append(open, dc);
+        let rows: HapRow[] = [];
+        try { const r = await fetch('/api/live?sessions=1'); if (r.ok) rows = (await r.json() as { rows: HapRow[] }).rows; } catch { /* shown as none */ }
+        const now = Date.now();
+        list.append(...rows.map((r) => card(r, now)));
+        panel!.replaceChildren(head, rows.length ? list : el('p', 'live__none', 'No sessions right now.'));
+      }
+      // While Sessions is the tab, no other tab is marked, even if the directory re-marks one as it loads.
+      const unmark = () => { for (const k of kinds) if (k.getAttribute('aria-checked') === 'true') { before = k; k.setAttribute('aria-checked', 'false'); } };
+      new MutationObserver(() => { if (world!.hasAttribute('data-sessions')) unmark(); }).observe(tab.parentElement!, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] });
+      function setOn(on: boolean) {
+        if (on === world!.hasAttribute('data-sessions')) return;
+        world!.toggleAttribute('data-sessions', on); panel!.hidden = !on;
+        tab!.setAttribute('aria-checked', String(on));
+        if (on) { before = kinds.find((k) => k.getAttribute('aria-checked') === 'true') ?? kinds[0] ?? null; unmark(); void fill(); }
+        // Leaving: if the directory didn't re-mark its own tab (the same one was tapped), put the mark back.
+        else setTimeout(() => { if (!kinds.some((k) => k.getAttribute('aria-checked') === 'true')) before?.setAttribute('aria-checked', 'true'); }, 0);
+      }
+      tab.addEventListener('click', () => setOn(true));
+      for (const k of kinds) k.addEventListener('click', () => setOn(false));
+      if (new URLSearchParams(location.search).get('show') === 'sessions') setOn(true);
+    }
+
     wrap.querySelectorAll('[data-livex-close]').forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
   }
@@ -162,5 +199,13 @@
   .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
   .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
   .live__none[hidden] { display: none; }
+  /* Sessions tab: the directory's own results step aside for the sessions. */
+  .world[data-sessions] [data-results], .world[data-sessions] [data-wh-on], .world[data-sessions] .wlive-bar { display: none; }
+  .wses { padding: 0 12px 16px; }
+  .wses[hidden] { display: none; }
+  .wses__head { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 12px; }
+  .wses__btn { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13px; font-weight: 500; color: var(--text); text-decoration: none; }
+  .wses__btn:hover { border-color: var(--line-strong); }
+  .wses__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 720px) { .wm-live--global { top: calc(10px + var(--hdr-h, 0px)); } .livex .hap { height: 100%; } }
 </style>

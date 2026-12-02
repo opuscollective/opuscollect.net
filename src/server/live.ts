@@ -10,9 +10,9 @@
  */
 import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
-import type { HapRow } from './happening';
+import { session, type HapRow } from './happening';
 import { externalReady, syncDiscord, syncVoice } from './discord';
-import { invitesReady, sessionsReady } from './open-sessions';
+import { invitesReady, listOpenSessions, sessionsReady } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
@@ -122,4 +122,15 @@ export async function upcomingExternal(env: Env, t = now(), max = 12): Promise<(
       .all<{ id: string; source: string; title: string; image_url: string | null; host_name: string; join_url: string; start_at: number; people: number; status: string; metro_id: string | null }>();
     return results.map((x) => ({ ...externalRow(x, x.status === 'live'), metroId: x.metro_id }));
   } catch { return []; }
+}
+
+/**
+ * The directory's Sessions tab (Bogo 2026-12-02: "find the sessions directly in the directory"): every public
+ * session that is live or coming up, from every source, live first then soonest. Real rows only.
+ */
+export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {
+  await Promise.all([syncDiscord(env, t), syncVoice(env, t)]);
+  const [own, fed] = await Promise.all([listOpenSessions(env.DB, null, t, 40).catch(() => []), upcomingExternal(env, t, 40)]);
+  const rows: HapRow[] = [...own.map((s) => ({ ...session(s, true), live: s.startAt <= t })), ...fed.map(({ metroId: _m, ...r }) => r)];
+  return rows.sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at).slice(0, 60);
 }

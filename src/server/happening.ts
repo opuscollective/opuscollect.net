@@ -73,7 +73,7 @@ const SHOWS = new Set(['performance', 'open_mic', 'showcase']);
 /** What an event is, said plainly on its card: a show, or the kind of event. */
 const eventKind = (category: string, label: string): { kind: HapKind; tag: string } => (SHOWS.has(category) ? { kind: 'show', tag: category === 'performance' ? 'Show' : label } : { kind: 'event', tag: category === 'other' ? 'Event' : label });
 const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ kind: 'song', key: 'song:' + s.id, when: 'new', at: s.at, href: '/feedback/' + s.id, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
-const session = (s: OpenSession, withCity: boolean): HapRow => ({ kind: 'session', need: s.lookingFor, count: `${s.taken} / ${s.spots}`, key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
+export const session = (s: OpenSession, withCity: boolean): HapRow => ({ kind: 'session', need: s.lookingFor, count: `${s.taken} / ${s.spots}`, key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
   sub: [s.studio || s.host.name, withCity ? s.city : ''].filter(Boolean).join(' · '), image: s.host.photo, round: true, tag: 'Session', live: s.startAt <= Date.now() });
 const order = (rows: HapRow[]) => [...rows.filter((r) => r.when === 'up').sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at), ...rows.filter((r) => r.when === 'new').sort((a, b) => b.at - a.at)];
 

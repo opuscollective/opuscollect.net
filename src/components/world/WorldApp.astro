@@ -125,6 +125,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
             <button type="button" role="radio" aria-checked="false" data-kind="organization">Groups</button>
+            <button type="button" role="radio" aria-checked="false" data-sessions-tab>Sessions</button>
           </div>
           <ViewSwitcher />
         </div>
@@ -218,6 +219,8 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       )}
       <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
 
+      <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). -->
+      <section class="wses" data-sessions-panel hidden aria-label="Sessions"></section>
       <div class="wp__results" id="world-results" data-results tabindex="-1">
         {[0, 1, 2, 3, 4, 5].map(() => <div class="wt wt--grid wt--skeleton" aria-hidden="true"></div>)}
       </div>
