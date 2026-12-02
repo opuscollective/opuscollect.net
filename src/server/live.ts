@@ -3,6 +3,7 @@
  * minute, from every source, as one thing the map can show.
  *   - Opus's own sessions (open-sessions.ts): public ones between their start and end.
  *   - Listening parties that are live.
+ *   - Voice rooms on Opus with someone in them (voice.ts): public ones only.
  *   - Sessions fed in from outside (external_sessions; today the Discord server, see discord.ts).
  * Built to hold at any number: the map never gets one pin per session. `liveSummary` is a count per city (one
  * indexed GROUP BY per source, a few hundred rows out at most, remembered for a few seconds), and the sessions
@@ -16,6 +17,8 @@ import { invitesReady, sessionsReady } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
+import { VOICE_STALE_MS, voiceReady } from './voice';
+import { VOICE_CAP } from '@/lib/voice';
 
 export interface LiveCity { id: string; name: string; slug: string; lat: number; lng: number; n: number }
 export interface LiveSummary { total: number; global: number; cities: LiveCity[] }
@@ -29,12 +32,13 @@ const partiesReady = (db: D1Database) => (partiesOk ??= db.prepare("SELECT 1 FRO
 
 /** The pieces of SQL that say "running now" for each source that exists in this database. ?1 = now. */
 async function sources(db: D1Database) {
-  const [own, invites, ext, parties] = await Promise.all([sessionsReady(db), invitesReady(db), externalReady(db), partiesReady(db)]);
+  const [own, invites, ext, parties, voice] = await Promise.all([sessionsReady(db), invitesReady(db), externalReady(db), partiesReady(db), voiceReady(db)]);
   return {
     own: own ? `FROM open_sessions s JOIN places pl ON pl.id = s.place_id
       JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'
       WHERE s.status = 'open' AND s.start_at <= ?1 AND s.start_at > ?1 - 86400000 AND COALESCE(s.end_at, s.start_at + ${FOUR_H}) >= ?1${invites ? " AND s.visibility = 'public'" : ''}` : null,
     ext: ext ? `FROM external_sessions x WHERE x.status = 'live' AND x.updated_at > ?1 - ${STALE_MS}` : null,
+    voice: voice ? `FROM voice_rooms v WHERE v.status = 'live' AND v.visibility = 'public' AND v.people > 0 AND v.updated_at > ?1 - ${VOICE_STALE_MS}` : null,
     parties: parties ? `FROM parties pa LEFT JOIN places pl ON pl.id = pa.place_id WHERE pa.status = 'live' AND ?1 > 0` : null,
   };
 }
@@ -53,6 +57,7 @@ export async function liveSummary(env: Env, t = now()): Promise<LiveSummary> {
     count(src.own && `SELECT coalesce(pl.metro_id, pl.id) AS metro, COUNT(*) AS n ${src.own} GROUP BY metro`),
     count(src.ext && `SELECT x.metro_id AS metro, COUNT(*) AS n ${src.ext} GROUP BY x.metro_id`),
     count(src.parties && `SELECT coalesce(pl.metro_id, pl.id) AS metro, COUNT(*) AS n ${src.parties} GROUP BY metro`),
+    count(src.voice && `SELECT v.metro_id AS metro, COUNT(*) AS n ${src.voice} GROUP BY v.metro_id`),
   ]);
   const by = new Map<string, number>();
   let global = 0;
@@ -75,19 +80,20 @@ export async function liveRows(env: Env, where: string, offset = 0, t = now()): 
   const parts: string[] = [];
   if (src.own && !global) parts.push(`SELECT 'o' AS src, s.id AS id, s.start_at AS at ${src.own} AND coalesce(pl.metro_id, pl.id) = ?2`);
   if (src.ext) parts.push(`SELECT 'x' AS src, x.id AS id, x.start_at AS at ${src.ext} AND ${global ? 'x.metro_id IS NULL AND ?2 IS NULL' : 'x.metro_id = ?2'}`);
+  if (src.voice) parts.push(`SELECT 'v' AS src, v.id AS id, v.created_at AS at ${src.voice} AND ${global ? 'v.metro_id IS NULL AND ?2 IS NULL' : 'v.metro_id = ?2'}`);
   if (src.parties) parts.push(`SELECT 'p' AS src, pa.id AS id, coalesce(pa.started_at, pa.starts_at) AS at ${src.parties} AND ${global ? 'pa.place_id IS NULL AND ?2 IS NULL' : 'coalesce(pl.metro_id, pl.id) = ?2'}`);
   if (!parts.length) return { rows: [], more: false };
   const off = Math.max(0, Math.min(100_000, Math.floor(offset) || 0));
-  let ids: { src: 'o' | 'x' | 'p'; id: string; at: number }[] = [];
+  let ids: { src: 'o' | 'x' | 'p' | 'v'; id: string; at: number }[] = [];
   try {
-    ids = (await db.prepare(`${parts.join(' UNION ALL ')} ORDER BY at DESC, id LIMIT ${LIVE_PAGE + 1} OFFSET ${off}`).bind(t, metro ?? null).all<{ src: 'o' | 'x' | 'p'; id: string; at: number }>()).results;
+    ids = (await db.prepare(`${parts.join(' UNION ALL ')} ORDER BY at DESC, id LIMIT ${LIVE_PAGE + 1} OFFSET ${off}`).bind(t, metro ?? null).all<{ src: 'o' | 'x' | 'p' | 'v'; id: string; at: number }>()).results;
   } catch (e) { console.error('live rows', e); return { rows: [], more: false }; }
   const more = ids.length > LIVE_PAGE;
   ids = ids.slice(0, LIVE_PAGE);
   const of = (s: string) => ids.filter((i) => i.src === s).map((i) => i.id);
   const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
   const rows = new Map<string, HapRow>();
-  const own = of('o'), ext = of('x'), parties = of('p');
+  const own = of('o'), ext = of('x'), parties = of('p'), voice = of('v');
   await Promise.all([
     own.length ? db.prepare(`SELECT s.id, s.title, s.looking_for, s.start_at, s.studio, s.spots, p.display_name, p.photo_key,
         (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'accepted') AS taken
@@ -97,6 +103,10 @@ export async function liveRows(env: Env, where: string, offset = 0, t = now()): 
     ext.length ? db.prepare(`SELECT id, source, title, image_url, host_name, join_url, start_at, people FROM external_sessions WHERE id IN (${marks(ext.length)})`).bind(...ext)
       .all<{ id: string; source: string; title: string; image_url: string | null; host_name: string; join_url: string; start_at: number; people: number }>()
       .then(({ results }) => { for (const x of results) rows.set('x' + x.id, externalRow(x, true)); }) : null,
+    voice.length ? db.prepare(`SELECT v.id, v.title, v.people, v.created_at, p.display_name, p.photo_key FROM voice_rooms v
+        JOIN profiles p ON p.owner_user_id = v.host_user_id AND p.kind = 'musician' WHERE v.id IN (${marks(voice.length)})`).bind(...voice)
+      .all<{ id: string; title: string; people: number; created_at: number; display_name: string; photo_key: string | null }>()
+      .then(({ results }) => { for (const v of results) rows.set('v' + v.id, { kind: 'session', key: 'voice:' + v.id, when: 'up', at: v.created_at, href: '/voice/' + v.id, title: v.title, sub: v.display_name, image: mediaUrl(v.photo_key), round: true, tag: 'Voice', live: true, count: `${v.people} / ${VOICE_CAP}` }); }) : null,
     ...parties.map(async (id) => {
       const p = await getParty(db, id);
       if (p) rows.set('p' + id, { kind: 'party', key: 'party:' + p.href, when: 'up', at: p.startedAt ?? p.startsAt, href: p.href, title: p.release.title, sub: p.host.name, image: p.release.cover, tag: 'Listening party', live: true });

@@ -1,0 +1,67 @@
+/* Voice rooms (Bogo 2026-12-02). People are circles, like everywhere on Opus; the one shared screen is a card. */
+.vx, .vr { width: 100%; max-width: 760px; margin-inline: auto; }
+.vx__title { margin: 0 0 20px; font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.6rem); font-weight: 500; letter-spacing: -0.03em; }
+.vx__new { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.vx__msg { grid-column: 1 / -1; min-height: 1.2em; margin: 0; font-size: 13.5px; color: var(--danger); }
+.vx__seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-pill); }
+.vx__seg label { cursor: pointer; }
+.vx__seg input { position: absolute; opacity: 0; pointer-events: none; }
+.vx__seg span { display: block; padding: 7px 14px; border-radius: var(--r-pill); font-size: 13.5px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.vx__seg input:checked + span { background: var(--surface-hover); color: var(--text); }
+.vx__seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vx__rooms { display: grid; gap: 8px; margin: 28px 0 0; padding: 0; list-style: none; }
+.vx__rooms a { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line-faint); border-radius: var(--r-card); color: inherit; text-decoration: none; }
+.vx__rooms a:hover { background: var(--surface-hover); }
+.vx__face, .vr__hface { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; }
+.vx__main { flex: 1; min-width: 0; }
+.vx__main b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vx__main small { font-size: 13px; color: var(--text-2); }
+.vx__n { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+.vx__n i, .vr__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
+
+.vr { padding-bottom: 96px; }
+.vr__k { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.vr__title { margin: 0; font-size: clamp(1.8rem, 1.4rem + 1.8vw, 2.8rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
+.vr__host { display: inline-flex; align-items: center; gap: 12px; margin-top: 18px; color: inherit; text-decoration: none; }
+.vr__host small { display: block; font-size: 12px; color: var(--text-3); }
+.vr__host b { font-weight: 500; }
+.vr__stage { margin-top: 24px; }
+.vr__stage[hidden], .vr__bar[hidden], .vr__over[hidden], .vr__gate[hidden] { display: none; }
+.vr__stage video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-card); background: #0c0c0e; object-fit: contain; }
+.vr__stage p { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+.vr__people { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 22px 12px; margin: 28px 0 0; padding: 0; list-style: none; }
+.vr__people:empty { display: none; }
+.vr__p { display: grid; align-content: start; justify-items: center; gap: 2px; text-align: center; min-width: 0; }
+.vr__p a { display: grid; justify-items: center; gap: 10px; max-width: 100%; color: inherit; text-decoration: none; }
+.vr__face { width: 84px; height: 84px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; box-shadow: 0 0 0 0 transparent; transition: box-shadow var(--m-fast, 160ms) ease; }
+.vr__p.is-speaking .vr__face { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c-live, #9fcaa9); }
+.vr__p.is-muted .vr__face { opacity: 0.72; }
+.vr__p b { max-width: 100%; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr__p small { min-height: 1.3em; font-size: 12px; color: var(--text-3); }
+.vr__rm { margin-top: 4px; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.vr__rm:hover { color: var(--danger); border-color: var(--danger-line); }
+.vr__note { min-height: 1.3em; margin: 18px 0 0; font-size: 13.5px; color: var(--text-2); }
+.vr__gate { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.vr__gate small { font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.vr__gate .btn-app { min-width: 120px; }
+/* The controls stay in reach at the bottom of the screen, above the phone tab bar. */
+.vr__bar { position: fixed; z-index: 30; left: 50%; bottom: calc(18px + var(--vr-tabs, 0px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 6px; max-width: calc(100vw - 20px); padding: 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.45); }
+.vr__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.vr__btn:hover { background: var(--surface-hover); }
+.vr__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vr__btn[disabled] { opacity: 0.5; cursor: default; }
+.vr__btn svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.vr__slash { opacity: 0; }
+.vr__btn[aria-pressed='true'] { background: var(--surface-hover); }
+.vr__btn[data-mute][aria-pressed='true'] { color: var(--danger); }
+.vr__btn[data-mute][aria-pressed='true'] .vr__slash { opacity: 1; }
+.vr__btn--leave, .vr__btn--end { color: var(--danger); }
+.vr__over { margin-top: 24px; }
+.vr__over p { margin: 0 0 14px; font-size: 17px; }
+.vr__over span { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 960px) { .is-signed-in .vr__bar { --vr-tabs: var(--tabs-h, 56px); } }
+@media (max-width: 620px) {
+  .vx__new { grid-template-columns: 1fr auto; } .vx__new .input { grid-column: 1 / -1; }
+  .vr__people { grid-template-columns: repeat(3, 1fr); } .vr__face { width: 72px; height: 72px; }
+  .vr__btn { padding: 0 12px; } .vr__btn span { display: none; } .vr__btn--leave, .vr__btn--end { padding: 0 14px; }
+}

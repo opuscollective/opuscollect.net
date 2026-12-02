@@ -26,7 +26,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   res.headers.set('x-content-type-options', 'nosniff');
   if (!res.headers.has('referrer-policy')) res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
   res.headers.set('x-frame-options', 'DENY');
-  res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
+  // The microphone and screen sharing are allowed in voice rooms only (src/pages/voice/[id].astro); nowhere else.
+  const room = /^\/voice\/[^/]+$/.test(ctx.url.pathname);
+  res.headers.set('permissions-policy', room ? 'camera=(), microphone=(self), display-capture=(self), geolocation=()' : 'camera=(), microphone=(), geolocation=(self)');
   if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');
   return res;
 });
