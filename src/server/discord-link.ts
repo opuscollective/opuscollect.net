@@ -104,6 +104,29 @@ export async function unlink(env: Env, user: SessionUser) {
   return { ok: true as const };
 }
 
+const CAT_KEY = 'dc:cat', CATEGORY = 4, CAT_NAME = 'Sessions';
+/**
+ * The category session channels go under: the one named in DISCORD_SESSIONS_CATEGORY_ID, else a category called
+ * "Sessions" in the Opus server, found by name or made once and remembered. Null (channel made loose) if Discord refuses.
+ */
+async function sessionsCategory(env: Env): Promise<string | null> {
+  if (SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '')) return env.DISCORD_SESSIONS_CATEGORY_ID!;
+  try {
+    const saved = await env.WAITLIST.get(CAT_KEY);
+    if (saved && SNOWFLAKE.test(saved)) return saved;
+    const lr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
+    const all = lr.ok ? ((await lr.json()) as { id?: string; type?: number; name?: string }[]) : [];
+    let id = String(all.find((c) => c.type === CATEGORY && (c.name ?? '').trim().toLowerCase() === CAT_NAME.toLowerCase())?.id ?? '');
+    if (!SNOWFLAKE.test(id)) {
+      const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: CAT_NAME, type: CATEGORY }) });
+      id = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
+    }
+    if (!SNOWFLAKE.test(id)) return null;
+    await env.WAITLIST.put(CAT_KEY, id);
+    return id;
+  } catch (e) { console.error('discord category', e); return null; }
+}
+
 interface Room { channel: string; until: number }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
@@ -112,11 +135,15 @@ interface Room { channel: string; until: number }
 export async function openRoom(env: Env, s: { id: string; title: string; startAt: number; endAt: number | null; spots: number }): Promise<string | null> {
   if (!linkOn(env)) return null;
   try {
-    const parent = SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '') ? env.DISCORD_SESSIONS_CATEGORY_ID : undefined;
-    const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, {
+    // Session channels sit together under one "Sessions" category (Bogo 2026-12-03: not loose at the top of the server),
+    // capped at the session's size plus the host.
+    const make = (parent: string | null) => fetch(`${API}/guilds/${guildId(env)}/channels`, {
       method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ name: roomName(s.title), type: VOICE, ...(parent ? { parent_id: parent } : {}) }),
+      body: JSON.stringify({ name: roomName(s.title), type: VOICE, user_limit: Math.min(99, Math.max(2, s.spots + 1)), ...(parent ? { parent_id: parent } : {}) }),
     });
+    let cr = await make(await sessionsCategory(env));
+    // The remembered category was deleted in Discord: find or make it again, once.
+    if (cr.status === 400 && !SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '')) { await env.WAITLIST.delete(CAT_KEY); cr = await make(await sessionsCategory(env)); }
     const channel = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
     const until = roomUntil(s.startAt, s.endAt);
