@@ -1211,9 +1211,27 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .is-signed-in .world[data-home][data-view='list'] .wh { padding-top: clamp(40px, 9vh, 96px); }
   .world[data-view='list'] .wmy { margin-top: 14px; }
   .world[data-view='list'] .wp__bar { padding-top: 12px; padding-bottom: 16px; }
-  .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 20px 12px; }
-  .world[data-view='list'] .wp__results > .wt--person, .world[data-view='list'] .wg__track > .wt--person { grid-column: span 2; }
-  .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person) { grid-column: span 5; }
+  .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .world[data-view='list'] .wp__results > .wt--person, .world[data-view='list'] .wg__track > .wt--person { grid-column: span 3; }
+  .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person), .world[data-view='list'] .wg__track > .wt--grid:not(.wt--person) { grid-column: span 4; }
   .world[data-view='list'] .wp__sec { margin-top: 28px; }
   .world[data-view='list'] .wp__foot { margin-top: 24px; }
+}
+
+/* List is a grid of cards (Bogo 2026-12-03, with a listings homepage as the reference: graphics, an organised grid,
+   more to read on each card). Every listing sits on its own card: a person keeps the round picture, with the name,
+   specialty, sound and city under it; a studio or group keeps its photo with the details beneath. Four people or
+   three cards to a row. */
+.wt__more { display: none; }
+@media (min-width: 961px) {
+  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt { border-radius: var(--r-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--m-fast, .2s) ease, box-shadow var(--m-fast, .2s) ease; height: auto; width: auto; }
+  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-strong), 0 14px 30px -18px rgb(0 0 0 / .35); background: var(--surface); }
+  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt--person { padding: 26px 14px 20px; }
+  .world[data-view='list'] .wg__row { gap: 14px; padding: 8px 0 10px; scroll-padding-inline: 0; align-items: stretch; }
+  .world[data-view='list'] .wg__row > .wt--grid { flex-basis: 316px; }
+  .world[data-view='list'] .wg__row > .wt--person.wt--grid { flex-basis: 232px; }
+  .world[data-view='list'] .wg__shead { margin-inline: 0; }
+  .world[data-view='list'] .wg__shead, .world[data-view='list'] .wg__head { padding-inline: 0; }
+  .world[data-view='list'] .wg__track { overflow: visible; padding-inline: 0; }
+  .world[data-view='list'] .wt--person .wt__more { display: block; margin: 2px 0 0; font-size: var(--wt-meta, 12px); color: var(--c-fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

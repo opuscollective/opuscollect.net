@@ -127,7 +127,7 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number }
+interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
  * server's ordinary invite), so opening a session never fails because of Discord.
@@ -201,7 +201,7 @@ async function roomState(env: Env, sessionId: string, channel: string): Promise<
  */
 export async function sweepRooms(env: Env, t = now(), timer = false) {
   if (!linkOn(env) || (!timer && (await env.WAITLIST.get('dc:sweep')))) return;
-  await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 300 });
+  await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 120 });
   const { keys } = await env.WAITLIST.list<{ channel?: string; until?: number }>({ prefix: 'dc:room:', limit: 200 });
   let n = 0;
   for (const k of keys) {
@@ -212,8 +212,10 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     if (!room) continue;
     n++;
     const state = await roomState(env, id, room.channel).catch(() => 'unknown' as const);
-    if (state === 'busy') await env.WAITLIST.put(k.name, JSON.stringify({ ...room, seen: t } satisfies Room), { metadata: { channel: room.channel, until: room.until } });
-    else if (state === 'empty' && t - (room.seen ?? 0) > EMPTY_MS) {
+    if (state === 'busy') await env.WAITLIST.put(k.name, JSON.stringify({ ...room, seen: t, joined: true } satisfies Room), { metadata: { channel: room.channel, until: room.until } });
+    // Once people have been in the call and it empties, the session is over at this check (Bogo 2026-12-03); a room
+    // nobody has joined yet keeps the EMPTY_MS grace.
+    else if (state === 'empty' && (room.joined || t - (room.seen ?? 0) > EMPTY_MS)) {
       await env.DB.prepare("UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2 AND status = 'open' AND start_at <= ?1").bind(t, id).run().catch(() => undefined);
       await closeRoom(env, id);
     }
@@ -221,7 +223,10 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
 }
 
 /** The voice channels Opus made for its own sessions, so the same room is never listed twice as a live session. */
+let roomsMemo: { at: number; set: Set<string> } | null = null;
 export async function roomChannels(env: Env): Promise<Set<string>> {
+  if (roomsMemo && now() - roomsMemo.at < 120_000) return roomsMemo.set;
   const { keys } = await env.WAITLIST.list<{ channel?: string }>({ prefix: 'dc:room:', limit: 200 }).catch(() => ({ keys: [] as { metadata?: { channel?: string } }[] }));
-  return new Set(keys.map((k) => k.metadata?.channel ?? '').filter(Boolean));
+  roomsMemo = { at: now(), set: new Set(keys.map((k) => k.metadata?.channel ?? '').filter(Boolean)) };
+  return roomsMemo.set;
 }
