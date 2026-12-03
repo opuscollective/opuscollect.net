@@ -123,6 +123,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 
         <div class="wp__row">
           <div class="wp__kinds" role="radiogroup" aria-label="Category" data-kinds>
+            <i class="wp__thumb" aria-hidden="true" data-kinds-thumb></i>
             <button type="button" role="radio" aria-checked="true" data-kind="">All</button>
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
@@ -270,6 +271,24 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   </div>
   <LivePop />
 </BaseLayout>
+
+<script>
+  // The category pill (Bogo 2026-12-03: a rounded pill whose highlight slides to what you tap, fluid like an app).
+  // The highlight is one element that follows whichever option is checked, however it got checked.
+  const kinds = document.querySelector<HTMLElement>('[data-kinds]'), thumb = kinds?.querySelector<HTMLElement>('[data-kinds-thumb]');
+  if (kinds && thumb) {
+    const place = () => {
+      const on = kinds.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!on || !on.offsetWidth) return;
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${on.offsetLeft - thumb.offsetLeft}px)`;
+      requestAnimationFrame(() => kinds.setAttribute('data-ready', ''));
+    };
+    new MutationObserver(place).observe(kinds, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] });
+    new ResizeObserver(place).observe(kinds);
+    place();
+  }
+</script>
 
 <script>
   import { initWorld } from '@/scripts/world-page';

@@ -441,6 +441,18 @@ export async function initWorld(root: HTMLElement) {
     }));
   }
 
+  /**
+   * A mixed list is never one grid (Bogo 2026-12-03: a studio card beside people circles "doesn't look clean"):
+   * People, then Studios, then Groups, each under its own label. One kind alone needs no label.
+   */
+  const SECTIONS: [string, (l: Listing) => boolean][] = [['People', (l) => l.kind === 'musician'], ['Studios', (l) => l.kind === 'studio'], ['Groups', (l) => l.kind !== 'musician' && l.kind !== 'studio']];
+  function tilesHtml(ls: Listing[]): string {
+    const parts = SECTIONS.map(([title, is]) => ({ title, items: ls.filter(is) })).filter((p) => p.items.length);
+    results.classList.toggle('is-sectioned', parts.length > 1);
+    if (parts.length < 2) return ls.map((l) => tileHtml(l, 'grid')).join('');
+    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span></h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
+  }
+
   let lastIds = '';
   function render(updateMap = true, animate = false) {
     if (!loaded) return;
@@ -454,7 +466,7 @@ export async function initWorld(root: HTMLElement) {
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
-      results.innerHTML = ls.map((l) => tileHtml(l, 'grid')).join('');
+      results.innerHTML = tilesHtml(ls);
       if (animate && !reduceMotion.matches) {
         results.classList.remove('is-entering'); void results.offsetWidth; results.classList.add('is-entering');
       }
@@ -486,7 +498,7 @@ export async function initWorld(root: HTMLElement) {
         // A place with nobody in it yet still answers: the nearest people and studios, closest first.
         const at = place;
         const nearest = pointed.sort((a, b) => km(at, a.location) - km(at, b.location)).slice(0, NEAREST_MAX);
-        results.innerHTML = nearest.map((l) => tileHtml(l, 'grid')).join(''); lastIds = '';
+        results.innerHTML = tilesHtml(nearest); lastIds = '';
         results.hidden = false; decorate(root);
         count.textContent = `${filtered ? 'No matches' : 'Nobody'} in ${place.name} yet. Nearest:`;
         empty.hidden = true;

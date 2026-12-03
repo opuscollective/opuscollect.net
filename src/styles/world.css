@@ -1155,3 +1155,26 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .wp__factions .wp__btn--quiet { padding: 0 4px; background: none; box-shadow: none; }
 @media (max-width: 860px) { .wp__field select { height: 44px; font-size: 16px; } .wp__fgrid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 861px) { .world[data-view='list'] .wp__switches { flex-direction: column; gap: 0; } }
+
+/* Cleaner, bigger, fluid (Bogo 2026-12-03: "everything could get a little bigger", one ecosystem, "like Apple";
+   the category control is a rounded pill whose highlight slides). One step up on World's type scale. */
+.world { --wt-head: 24px; --wt-body: 16px; --wt-sub: 14px; --wt-meta: 12.5px; --wt-sec: 19px; }
+.world .wg__shead h3, .wp__sec { font-size: var(--wt-sec); font-weight: 500; letter-spacing: -0.02em; }
+/* A mixed list: each kind under its own label, in its own rows. */
+.wp__sec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 18px 0 2px; padding: 0 4px; color: var(--c-text); }
+.wp__sec:first-child { margin-top: 6px; }
+.wp__sec span { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-faint); font-variant-numeric: tabular-nums; }
+.world .wp__results.is-sectioned { grid-auto-flow: row; }
+/* The pill. */
+.world .wp__kinds { position: relative; gap: 0; padding: 4px; border-radius: 999px; }
+.world .wp__kinds button { position: relative; z-index: 1; flex: 1 1 0; min-height: 40px; padding: 0 10px; border-radius: 999px; font-size: var(--wt-sub); background: none !important; box-shadow: none !important; transition: color var(--m-hover) var(--m-ease); }
+.wp__thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 25%; border-radius: 999px; background: var(--c-surface-3); box-shadow: 0 1px 3px var(--shadow-c); pointer-events: none; }
+.wp__kinds[data-ready] .wp__thumb { transition: transform .42s cubic-bezier(.3, 1.3, .45, 1), width .3s cubic-bezier(.3, 1, .4, 1); }
+html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .wp__thumb { transition: none !important; } }
+.world .vs { border-radius: 999px; padding: 4px; }
+.world .vs__b { height: 40px; width: 40px; border-radius: 999px; }
+@media (max-width: 860px) { .world .wp__kinds button { min-height: 38px; padding: 0 6px; } }
+/* The search bar keeps pace with the pill under it: the same height family and soft shape on every World page. */
+.world:not([data-home]) .wp__search { height: 48px; border-radius: 14px; }
+.world:not([data-home]) .wp__search input { font-size: 16px; }
