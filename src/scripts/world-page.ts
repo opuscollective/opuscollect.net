@@ -290,6 +290,7 @@ export async function initWorld(root: HTMLElement) {
   function clearReach() { const had = reach > 0; reach = 0; reachAt = null; radiusOpen = false; if (had && place && map) map.flyToCity(place.lat, place.lng); }
   function syncRadius() {
     radiusEl.hidden = !radiusOpen;
+    const rs = root.querySelector('[data-radius-state]'); if (rs) rs.textContent = reach ? `Within ${miles()} mi` : 'Off';
     if (reach) radiusRange.value = String(miles());
     radiusOut.textContent = `${radiusRange.value} mi${reachAt && reachAt.name !== 'here' ? ` of ${reachAt.name}` : ''}`;
   }
