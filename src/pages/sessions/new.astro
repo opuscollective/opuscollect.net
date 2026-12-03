@@ -2,7 +2,11 @@
 /**
  * Open a session, as a short checklist that uses the directory (Bogo 2026-11-29: "find the studio", not "type the
  * studio name"; invite members by their Opus profile "like tagging someone on Instagram"; in person or remote;
- * public means people ask and the host approves). Five steps, each ticks itself when it is answered.
+ * public means people ask and the host approves). Each step ticks itself when it is answered.
+ *
+ * Remote and In person are two different processes (Bogo 2026-12-03: "the first thing we were even worrying
+ * about is remote or in person"; "remote, you can start a session right away"). The page opens on that one
+ * choice; `?kind=remote` is the short one (name it, now or later, the Opus Discord), `?kind=place` finds a studio.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
@@ -22,29 +26,50 @@ const live = profile?.status === 'published';
 const env = Astro.locals.runtime.env;
 const dcOn = linkOn(env);
 const dcMine = dcOn ? await myDiscord(env, user.id) : null;
+// One choice first. Before migration 0021 there is no remote, so the page is the in-person form.
+const asked = Astro.url.searchParams.get('kind');
+const kind: 'remote' | 'place' | null = !more ? 'place' : asked === 'remote' || asked === 'place' ? asked : null;
+const remote = kind === 'remote';
+const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 ---
 <BaseLayout title="Open a session" noindex>
   <section class="app">
     <div class="osn">
-      <h1 class="app__title">Open a session</h1>
+      <h1 class="app__title">{remote ? 'Remote session' : kind && more ? 'In-person session' : 'Open a session'}</h1>
+      {kind && more && ready && live && <a class="osn__alt osn__back" href="/sessions/new">{remote ? 'In person instead' : 'Remote instead'}</a>}
       {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
       : !live ? (
         <div class="panel" style="margin-top:24px">
           <h2>Publish your profile first</h2>
           <div class="row" style="margin-top:16px"><a class="btn-app" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>
         </div>
+      ) : !kind ? (
+        <div class="osn__kinds">
+          <a class="osn__kind" href="/sessions/new?kind=remote">
+            <span class="osn__kind-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4.5" height="7" rx="2"/><rect x="16.5" y="13" width="4.5" height="7" rx="2"/></svg></span>
+            <b>Remote</b><small>Start now or pick a time</small>
+          </a>
+          <a class="osn__kind" href="/sessions/new?kind=place">
+            <span class="osn__kind-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.4"/></svg></span>
+            <b>In person</b><small>At a studio, on a date</small>
+          </a>
+        </div>
       ) : (
-        <form class="osn__form" data-session-form data-more={more ? '' : undefined} novalidate>
+        <form class="osn__form" data-session-form data-kind={kind} data-more={more ? '' : undefined} novalidate>
           <section class="osn__step" data-step="what">
-            <h2><i aria-hidden="true">1</i>The session</h2>
+            <h2><i aria-hidden="true"></i>The session</h2>
             <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required placeholder="Name it: Writing session, R&B" /></label>
-            <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>
+            {!remote && <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>}
             <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
           </section>
 
           <section class="osn__step" data-step="when">
-            <h2><i aria-hidden="true">2</i>When</h2>
-            <div class="osn__row">
+            <h2><i aria-hidden="true"></i>When</h2>
+            {remote && <div class="osn__pick" role="radiogroup" aria-label="When">
+              <label><input type="radio" name="start" value="now" checked /><span><b>Now</b><small>It goes live right away</small></span></label>
+              <label><input type="radio" name="start" value="later" /><span><b>Later</b><small>Pick a date and time</small></span></label>
+            </div>}
+            <div class="osn__row" data-later hidden={remote}>
               <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
               <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
               <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
@@ -52,12 +77,8 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
           </section>
 
           <section class="osn__step" data-step="where">
-            <h2><i aria-hidden="true">3</i>Where</h2>
-            {more && <div class="osn__pick" role="radiogroup" aria-label="Where">
-              <label><input type="radio" name="where" value="place" checked /><span><b>In person</b><small>At a studio</small></span></label>
-              <label><input type="radio" name="where" value="remote" /><span><b>Remote</b><small>Everyone from their own setup</small></span></label>
-            </div>}
-            <div data-where="place">
+            <h2><i aria-hidden="true"></i>Where</h2>
+            {!remote ? <div data-where="place">
               {more && <>
                 <div class="osn__find" data-find="studio">
                   <input class="input" type="search" data-q autocomplete="off" placeholder="Find the studio" aria-label="Find the studio" />
@@ -73,23 +94,24 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
               </div>
               <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
             </div>
-            <div data-where="remote" hidden>
-              {/* The quickest way to hold a remote session (Bogo 2026-12-02): one tap takes it to the Opus Discord. */}
+            : <div data-where="remote" data-discord={DISCORD_INVITE} data-needs-link={dcOn && !dcMine ? '' : undefined}>
+              {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
               {dcOn && !dcMine
-                ? <>
-                    <a class="osn__dc" href="/api/discord/link?next=/sessions/new"><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord to hold it there</span></a>
-                    <p class="osn__dcnote">One tap. It also adds you to the Opus Discord.</p>
-                  </>
-                : <>
-                    <button type="button" class="osn__dc" data-use-discord data-invite={DISCORD_INVITE} aria-pressed="false"><i class="dc-mark" aria-hidden="true"></i><span data-dc-label>Hold it in the Opus Discord</span></button>
-                    <p class="osn__dcnote" data-dc-note hidden>{dcOn ? 'A voice channel is made for this session. Everyone in it gets a link straight into the call.' : 'Everyone in the session gets a Join on Discord button. Start a voice channel there when it’s time.'}</p>
-                  </>}
-              <label class="field"><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="Or paste a call or shared project link" /><small>Only people in the session see this.</small></label>
-            </div>
+                ? <div data-dc>
+                    <a class="osn__dc" href={'/api/discord/link?next=' + encodeURIComponent('/sessions/new?kind=remote')}><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord</span></a>
+                    <p class="osn__dcnote">One tap, once. Your session gets its own voice channel in the Opus Discord.</p>
+                  </div>
+                : <div class="osn__dcon" data-dc>
+                    <i class="dc-mark" aria-hidden="true"></i>
+                    <span><b>The Opus Discord</b><small>{dcMine ? `${justLinked ? 'Connected as' : 'As'} ${dcMine.name}. This session gets its own voice channel.` : 'Everyone in the session gets a Join on Discord button.'}</small></span>
+                  </div>}
+              <button class="osn__alt" type="button" data-own-link>Use my own link instead</button>
+              <label class="field" data-link-field hidden><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /><small>Only people in the session see this.</small></label>
+            </div>}
           </section>
 
           <section class="osn__step" data-step="who">
-            <h2><i aria-hidden="true">4</i>Who</h2>
+            <h2><i aria-hidden="true"></i>Who</h2>
             {more && <>
               <ul class="osn__tags" data-tags role="list"></ul>
               <div class="osn__find" data-find="people">
@@ -101,7 +123,7 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
           </section>
 
           {more && <section class="osn__step is-done" data-step="open">
-            <h2><i aria-hidden="true">5</i>Open to</h2>
+            <h2><i aria-hidden="true"></i>Open to</h2>
             <div class="osn__pick" role="radiogroup" aria-label="Open to">
               <label><input type="radio" name="visibility" value="public" checked /><span><b>Public</b><small>Anyone can ask. You approve each person.</small></span></label>
               <label><input type="radio" name="visibility" value="invite" /><span><b>Invite only</b><small>Only the people you invite.</small></span></label>
@@ -109,7 +131,7 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
           </section>}
 
           <p class="fb__err osn__err" data-err role="alert"></p>
-          <div class="row"><button class="btn-app" type="submit">Open session</button></div>
+          <div class="row"><button class="btn-app" type="submit" data-go>{remote ? 'Start session' : 'Open session'}</button></div>
         </form>
       )}
     </div>
@@ -129,28 +151,29 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
     let studio: { id: string; name: string; city: string; photo: string | null } | null = null;
     const err = form.querySelector<HTMLElement>('[data-err]')!;
 
-    // Remote, the short way: one tap puts the Opus Discord in the link. Typing another link switches it off.
-    const dc = form.querySelector<HTMLButtonElement>('[data-use-discord]'), dcNote = form.querySelector<HTMLElement>('[data-dc-note]');
-    const syncDc = () => {
-      if (!dc) return;
-      const on = val('link') === dc.dataset.invite;
-      dc.setAttribute('aria-pressed', String(on));
-      dc.querySelector('[data-dc-label]')!.textContent = on ? 'In the Opus Discord' : 'Hold it in the Opus Discord';
-      if (dcNote) dcNote.hidden = !on;
-    };
-    dc?.addEventListener('click', () => { const l = f('link')!; l.value = val('link') === dc.dataset.invite ? '' : dc.dataset.invite!; syncDc(); l.dispatchEvent(new Event('input', { bubbles: true })); });
-    f('link')?.addEventListener('input', syncDc);
+    // Remote: the Opus Discord is the answer unless the host chooses their own link. Now or later.
+    const remote = form.dataset.kind === 'remote';
+    const rem = form.querySelector<HTMLElement>('[data-where="remote"]');
+    const linkField = form.querySelector<HTMLElement>('[data-link-field]'), dcBox = form.querySelector<HTMLElement>('[data-dc]'), own = form.querySelector<HTMLButtonElement>('[data-own-link]');
+    own?.addEventListener('click', () => {
+      const on = linkField!.hidden; linkField!.hidden = !on; if (dcBox) dcBox.hidden = on;
+      own.textContent = on ? 'Use the Opus Discord instead' : 'Use my own link instead';
+      if (on) f('link')?.focus();
+      tick();
+    });
+    const ownLink = () => !!linkField && !linkField.hidden;
+    const startNow = () => remote && radio('start') !== 'later';
+    const go = form.querySelector<HTMLButtonElement>('[data-go]')!, later = form.querySelector<HTMLElement>('[data-later]');
 
     // Each step ticks itself once it is answered.
     const tick = () => {
-      const remote = radio('where') === 'remote';
       const done: Record<string, boolean> = {
-        what: val('title').length >= 3, when: !!val('date') && !!val('time'),
-        where: remote || !!studio || (!!val('placeId') && !form.querySelector<HTMLElement>('[data-manual]')?.hidden),
+        what: val('title').length >= 3, when: startNow() || (!!val('date') && !!val('time')),
+        where: (remote && (ownLink() ? !!val('link') : !rem?.hasAttribute('data-needs-link'))) || !!studio || (!!val('placeId') && !form.querySelector<HTMLElement>('[data-manual]')?.hidden),
         who: invited.size > 0 || radio('visibility') !== 'invite', open: true,
       };
       form.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => s.classList.toggle('is-done', !!done[s.dataset.step!]));
-      form.querySelectorAll<HTMLElement>('[data-where]').forEach((w) => { w.hidden = w.dataset.where !== (remote ? 'remote' : 'place'); });
+      if (remote && later) { later.hidden = startNow(); go.textContent = startNow() ? 'Start session' : 'Open session'; }
     };
     form.addEventListener('input', tick); form.addEventListener('change', tick);
 
@@ -210,9 +233,10 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
-      const remote = radio('where') === 'remote';
-      const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
-        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? val('link') : val('address'),
+      if (remote && !ownLink() && rem?.hasAttribute('data-needs-link')) { err.textContent = 'Connect Discord, or use your own link.'; return; }
+      if (remote && ownLink() && !val('link')) { err.textContent = 'Paste the link.'; f('link')?.focus(); return; }
+      const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
+        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? (ownLink() ? val('link') : rem?.dataset.discord ?? '') : val('address'),
         visibility: radio('visibility') || 'public', invite: [...invited.keys()] };
       const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
       if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }
@@ -232,8 +256,19 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
   .osn__dc { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 16px; border: 0; border-radius: var(--r-card); background: var(--dc); color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
   .osn__dc:hover { opacity: .92; }
   .osn__dc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .osn__dc[aria-pressed='true'] { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
-  .osn__dc[aria-pressed='true']::after { content: '✓'; }
+  .osn__dc { text-decoration: none; }
+  .osn__dc .dc-mark { font-size: 19px; }
+  .osn__dcon { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 2px var(--dc); }
+  .osn__dcon > .dc-mark { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--dc); color: #fff; font-size: 21px; }
+  .osn__dcon span { display: grid; gap: 2px; min-width: 0; } .osn__dcon b { font-weight: 500; } .osn__dcon small { font-size: 13px; line-height: 1.35; color: var(--text-2); }
+  .osn__back { display: inline-block; margin-top: 8px; }
+  .osn__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
+  .osn__kind { display: grid; justify-items: start; gap: 4px; padding: 22px 20px 20px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); text-decoration: none; transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+  .osn__kind:hover, .osn__kind:focus-visible { background: var(--surface-hover); box-shadow: inset 0 0 0 2px var(--text); outline: none; }
+  .osn__kind-i { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 26px; border-radius: 50%; background: var(--surface-hover); }
+  .osn__kind-i svg { width: 22px; height: 22px; }
+  .osn__kind b { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; } .osn__kind small { font-size: 14px; color: var(--text-2); }
+  .osn__form { counter-reset: osn; } .osn__step { counter-increment: osn; } .osn__step h2 i::before { content: counter(osn); }
   .osn__dcnote { margin: -4px 0 0; font-size: 13px; color: var(--text-2); }
   .osn { width: 100%; max-width: 640px; margin-inline: auto; }
   .osn__form { margin-top: 20px; }

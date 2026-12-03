@@ -107,15 +107,19 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const placeId = (remote ? me.place_id : picked?.place_id) || str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
   if (!place || !(await ensurePlace(env, placeId))) throw new HttpError(400, remote ? 'Add your city to your profile first.' : 'Choose the studio or the city.', 'placeId');
   const timezone = tzForPlace(place) ?? 'UTC';
-  const date = str(body.date, 10);
-  if (!isDay(date)) throw new HttpError(400, 'Choose a date.', 'date');
   const t = now();
-  const startAt = zonedToUtc(date, minutesOf(str(body.time, 5), 'time'), timezone);
-  if (startAt < t) throw new HttpError(400, 'Choose a time that hasn’t passed yet.', 'date');
-  if (startAt > t + MAX_AHEAD_MS) throw new HttpError(400, 'Sessions can be opened up to four months ahead.', 'date');
-  let endAt: number | null = null;
-  const endTime = str(body.endTime, 5);
-  if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
+  // A remote session can start right away (Bogo 2026-12-03): no date to pick, it is live from this moment.
+  const rightNow = remote && body.now === true;
+  let startAt = t, endAt: number | null = null;
+  if (!rightNow) {
+    const date = str(body.date, 10);
+    if (!isDay(date)) throw new HttpError(400, 'Choose a date.', 'date');
+    startAt = zonedToUtc(date, minutesOf(str(body.time, 5), 'time'), timezone);
+    if (startAt < t) throw new HttpError(400, 'Choose a time that hasn’t passed yet.', 'date');
+    if (startAt > t + MAX_AHEAD_MS) throw new HttpError(400, 'Sessions can be opened up to four months ahead.', 'date');
+    const endTime = str(body.endTime, 5);
+    if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
+  }
   const spots = Math.round(Number(body.spots));
   if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
   // Held in the Opus Discord (Bogo 2026-12-03): the host has connected their Discord, and the session gets its own
