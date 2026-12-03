@@ -10,6 +10,7 @@ import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
 import { postsReady, sessionPosts } from '@/server/posts';
+import { linkOn, myDiscord } from '@/server/discord-link';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
 export const prerender = false;
@@ -24,6 +25,9 @@ const seat = await seatFor(db, s, user?.id ?? null);
 // Invite only: the host, the invited and the people in it. Nobody else learns it exists.
 if (s.inviteOnly && !seat.role) return new Response(null, { status: 404 });
 const studio = await studioOf(db, s).catch(() => null);
+// A session held in the Opus Discord: the first time, a member connects their Discord, then goes straight in.
+const env = Astro.locals.runtime.env;
+const needsDiscord = !!user && !!seat.address && s.remote && linkOn(env) && !(await myDiscord(env, user.id));
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
@@ -41,7 +45,9 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       {studio ? (
         <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
       ) : <p class="os__where">{s.remote ? 'Remote' : [s.studio, s.city].filter(Boolean).join(' · ')}</p>}
-      {s.remote && onDiscord(seat.address) && <a class="os__dc" href={seat.address} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>Join on Discord</a>}
+      {s.remote && onDiscord(seat.address) && (needsDiscord
+        ? <a class="os__dc" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
+        : <a class="os__dc" href={seat.address} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>Join on Discord</a>)}
       {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}

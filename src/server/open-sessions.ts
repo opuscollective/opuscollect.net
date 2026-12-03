@@ -18,6 +18,8 @@ import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { PLACE_BY_ID } from '@/data/places';
+import { DISCORD_INVITE } from '@/data/site';
+import { closeRoom, linkOn, myDiscord, openRoom } from './discord-link';
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
@@ -116,6 +118,10 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
   const spots = Math.round(Number(body.spots));
   if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
+  // Held in the Opus Discord (Bogo 2026-12-03): the host has connected their Discord, and the session gets its own
+  // voice channel. Until Discord is set up this is just the server's ordinary invite, as before.
+  const inDiscord = remote && str(body.address, 200) === DISCORD_INVITE && linkOn(env);
+  if (inDiscord && !(await myDiscord(env, user.id))) throw new HttpError(403, 'Connect your Discord first.', 'discord');
   const id = randomId(9);
   await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
@@ -124,6 +130,11 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     await env.DB.prepare('UPDATE open_sessions SET remote = ?, studio_profile_id = ?, visibility = ? WHERE id = ?').bind(remote ? 1 : 0, picked?.id ?? null, body.visibility === 'invite' ? 'invite' : 'public', id).run();
     const handles = Array.isArray(body.invite) ? [...new Set(body.invite.map((h) => str(h, 60)).filter(Boolean))].slice(0, MAX_INVITES) : [];
     for (const h of handles) await invite(env.DB, id, user.id, h, t).catch(() => undefined);
+  }
+  if (inDiscord) {
+    // If Discord refuses, the session still opens, on the server's ordinary invite.
+    const room = await openRoom(env, { id, title, startAt, endAt, spots });
+    if (room) await env.DB.prepare('UPDATE open_sessions SET address = ? WHERE id = ?').bind(room, id).run();
   }
   await audit(env.DB, user.id, 'open_session.create', { id });
   return { id, href: '/sessions/' + id };
@@ -218,6 +229,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   if (action === 'cancel') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
     await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
+    await closeRoom(env, s.id).catch(() => undefined);
     return { ok: true };
   }
   if (s.status !== 'open' || s.past) throw new HttpError(409, 'This session is closed.');

@@ -9,6 +9,7 @@ import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile } from '@/server/profiles';
 import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
 import { DISCORD_INVITE } from '@/data/site';
+import { linkOn, myDiscord } from '@/server/discord-link';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -17,6 +18,10 @@ if (!user) return Astro.redirect('/sign-in?next=/sessions/new');
 const db = Astro.locals.runtime.env.DB;
 const [ready, more, profile] = await Promise.all([sessionsReady(db), invitesReady(db), getMyProfile(db, user.id)]);
 const live = profile?.status === 'published';
+// Remote sessions in the Opus Discord need the member's own Discord connected (asked here, at their first one).
+const env = Astro.locals.runtime.env;
+const dcOn = linkOn(env);
+const dcMine = dcOn ? await myDiscord(env, user.id) : null;
 ---
 <BaseLayout title="Open a session" noindex>
   <section class="app">
@@ -70,8 +75,15 @@ const live = profile?.status === 'published';
             </div>
             <div data-where="remote" hidden>
               {/* The quickest way to hold a remote session (Bogo 2026-12-02): one tap takes it to the Opus Discord. */}
-              <button type="button" class="osn__dc" data-use-discord data-invite={DISCORD_INVITE} aria-pressed="false"><i class="dc-mark" aria-hidden="true"></i><span data-dc-label>Hold it in the Opus Discord</span></button>
-              <p class="osn__dcnote" data-dc-note hidden>Everyone in the session gets a Join on Discord button. Start a voice channel there when it’s time.</p>
+              {dcOn && !dcMine
+                ? <>
+                    <a class="osn__dc" href="/api/discord/link?next=/sessions/new"><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord to hold it there</span></a>
+                    <p class="osn__dcnote">One tap. It also adds you to the Opus Discord.</p>
+                  </>
+                : <>
+                    <button type="button" class="osn__dc" data-use-discord data-invite={DISCORD_INVITE} aria-pressed="false"><i class="dc-mark" aria-hidden="true"></i><span data-dc-label>Hold it in the Opus Discord</span></button>
+                    <p class="osn__dcnote" data-dc-note hidden>{dcOn ? 'A voice channel is made for this session. Everyone in it gets a link straight into the call.' : 'Everyone in the session gets a Join on Discord button. Start a voice channel there when it’s time.'}</p>
+                  </>}
               <label class="field"><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="Or paste a call or shared project link" /><small>Only people in the session see this.</small></label>
             </div>
           </section>

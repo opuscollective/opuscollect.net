@@ -8,6 +8,7 @@
  * indexed GROUP BY per source, a few hundred rows out at most, remembered for a few seconds), and the sessions
  * themselves are read a page at a time, only for the city someone opens. Real rows only.
  */
+import { sweepRooms } from './discord-link';
 import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { session, type HapRow } from './happening';
@@ -134,7 +135,7 @@ export async function upcomingExternal(env: Env, t = now(), max = 12): Promise<(
  * session that is live or coming up, from every source, live first then soonest. Real rows only.
  */
 export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {
-  await Promise.all([syncDiscord(env, t), syncVoice(env, t)]);
+  await Promise.all([syncDiscord(env, t), syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]);
   const [own, fed] = await Promise.all([listOpenSessions(env.DB, null, t, 40).catch(() => []), upcomingExternal(env, t, 40)]);
   const rows: HapRow[] = [...own.map((s) => ({ ...session(s, true), live: s.startAt <= t })), ...fed.map(({ metroId: _m, ...r }) => r)];
   return rows.sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at).slice(0, 60);

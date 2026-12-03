@@ -1,0 +1,131 @@
+/**
+ * A member's own Discord, and a voice channel per remote session (Bogo 2026-12-03).
+ *
+ * His flow: remote sessions happen in voice channels on the official Opus Discord. To open or join one, a member
+ * connects their Discord once, asked at their first remote session (his choice, not during sign-up). Connecting
+ * also adds them to the Opus server, so there is no second "join the server" step. When a remote session is opened,
+ * the Opus bot makes a voice channel named after it and an invite to that channel; Discord drops anyone who follows
+ * a voice channel's invite straight into the call. The channel is removed after the session.
+ *
+ * What is kept: the member's Discord id and name, in KV (`dc:u:<user>` and `dc:d:<discord id>`, one Discord per
+ * Opus account and the other way round). Their Discord access token is used once, to add them to the server, and
+ * never stored. No table, so no migration. A session's channel is `dc:room:<session>` with its removal time.
+ *
+ * Nothing runs on a timer: channels past their time are removed when someone next looks at Sessions
+ * (`sweepRooms`, at most every five minutes).
+ *
+ * Needs, all in the Worker's settings: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, and
+ * DISCORD_VOICE_GUILD_ID = the Opus server. The bot must be in that server with Manage Channels and Create Invite,
+ * and `<site>/api/discord/linked` must be listed under the Discord app's OAuth2 redirects. Optional:
+ * DISCORD_SESSIONS_CATEGORY_ID = the category the channels go under. Until then everything here is off and a
+ * remote session keeps the plain invite link.
+ */
+import { inviteUrl, roomName, roomUntil, safeNext } from '@/lib/discord-link';
+import { discordOn } from './discord';
+import { HttpError, audit, now, randomId, str } from './util';
+import { limit } from './ratelimit';
+import type { SessionUser } from './session';
+
+const API = 'https://discord.com/api/v10';
+const SNOWFLAKE = /^\d{5,25}$/;
+const VOICE = 2;
+
+export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(env.DISCORD_VOICE_GUILD_ID ?? '');
+const callback = (origin: string) => `${origin}/api/discord/linked`;
+const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
+
+export interface MyDiscord { id: string; name: string; at: number }
+export async function myDiscord(env: Env, userId: string): Promise<MyDiscord | null> {
+  return (await env.WAITLIST.get<MyDiscord>(`dc:u:${userId}`, 'json').catch(() => null)) ?? null;
+}
+
+/** Step 1: Discord's own consent screen. Asks for their name and to add them to the Opus server, nothing else. */
+export async function linkUrl(env: Env, user: SessionUser, origin: string, next: unknown): Promise<string> {
+  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  await limit(env.DB, `discord-link:${user.id}`, 10, 3_600_000);
+  const state = randomId(24);
+  await env.WAITLIST.put(`discord:lstate:${state}`, JSON.stringify({ u: user.id, next: safeNext(next) }), { expirationTtl: 600 });
+  const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID!, scope: 'identify guilds.join', response_type: 'code', redirect_uri: callback(origin), state, prompt: 'consent' });
+  return `https://discord.com/oauth2/authorize?${q}`;
+}
+
+/** Step 2: Discord sent them back. Who they are comes only from Discord's answer. Returns where to go next. */
+export async function completeLink(env: Env, user: SessionUser, code: string, state: string, origin: string): Promise<string> {
+  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  const key = `discord:lstate:${str(state, 80)}`;
+  const held = state ? await env.WAITLIST.get<{ u: string; next: string }>(key, 'json') : null;
+  if (!held || held.u !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
+  await env.WAITLIST.delete(key);
+  const tr = await fetch(`${API}/oauth2/token`, {
+    method: 'POST', signal: AbortSignal.timeout(6000),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`) },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: str(code, 200), redirect_uri: callback(origin) }),
+  });
+  const token = tr.ok ? ((await tr.json()) as { access_token?: string }).access_token : null;
+  if (!token) { console.error('discord link token', tr.status); throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.'); }
+  const ur = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
+  const who = ur.ok ? ((await ur.json()) as { id?: string; username?: string; global_name?: string | null }) : null;
+  if (!who || !SNOWFLAKE.test(String(who.id))) throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.');
+  const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
+  const owner = await env.WAITLIST.get(`dc:d:${id}`);
+  if (owner && owner !== user.id) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
+  // Into the Opus server. 201 = added, 204 = already there. Anything else: they are connected, and the invite still lets them in.
+  const jr = await fetch(`${API}/guilds/${env.DISCORD_VOICE_GUILD_ID}/members/${id}`, { method: 'PUT', headers: bot(env), body: JSON.stringify({ access_token: token }), signal: AbortSignal.timeout(6000) }).catch(() => null);
+  if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
+  const before = await myDiscord(env, user.id);
+  if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
+  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ id, name, at: now() } satisfies MyDiscord));
+  await env.WAITLIST.put(`dc:d:${id}`, user.id);
+  await audit(env.DB, user.id, 'discord.link');
+  return held.next;
+}
+
+/** Forget the member's Discord here. They stay in the server; leaving it is theirs to do in Discord. */
+export async function unlink(env: Env, user: SessionUser) {
+  const mine = await myDiscord(env, user.id);
+  if (mine) { await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`); await audit(env.DB, user.id, 'discord.unlink'); }
+  return { ok: true as const };
+}
+
+interface Room { channel: string; until: number }
+/**
+ * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
+ * server's ordinary invite), so opening a session never fails because of Discord.
+ */
+export async function openRoom(env: Env, s: { id: string; title: string; startAt: number; endAt: number | null; spots: number }): Promise<string | null> {
+  if (!linkOn(env)) return null;
+  try {
+    const parent = SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '') ? env.DISCORD_SESSIONS_CATEGORY_ID : undefined;
+    const cr = await fetch(`${API}/guilds/${env.DISCORD_VOICE_GUILD_ID}/channels`, {
+      method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(6000),
+      body: JSON.stringify({ name: roomName(s.title), type: VOICE, ...(parent ? { parent_id: parent } : {}) }),
+    });
+    const channel = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
+    if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
+    const until = roomUntil(s.startAt, s.endAt);
+    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until } satisfies Room), { metadata: { channel, until } });
+    const ir = await fetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
+    const url = ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
+    if (!url) { console.error('discord invite', ir.status); await closeRoom(env, s.id); return null; }
+    return url;
+  } catch (e) { console.error('discord room', e); return null; }
+}
+
+/** Remove a session's voice channel now (the session was canceled) or when its time is up. */
+export async function closeRoom(env: Env, sessionId: string) {
+  const key = `dc:room:${sessionId}`;
+  const room = await env.WAITLIST.get<Room>(key, 'json').catch(() => null);
+  if (!room) return;
+  const r = await fetch(`${API}/channels/${room.channel}`, { method: 'DELETE', headers: bot(env), signal: AbortSignal.timeout(6000) }).catch(() => null);
+  // Gone already (404) counts as done; anything else is tried again on the next sweep.
+  if (r && (r.ok || r.status === 404)) await env.WAITLIST.delete(key);
+}
+
+/** Channels whose sessions are over, removed while someone looks at Sessions. At most every five minutes, ten a pass. */
+export async function sweepRooms(env: Env, t = now()) {
+  if (!linkOn(env) || (await env.WAITLIST.get('dc:sweep'))) return;
+  await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 300 });
+  const { keys } = await env.WAITLIST.list<{ until?: number }>({ prefix: 'dc:room:', limit: 200 });
+  const due = keys.filter((k) => (k.metadata?.until ?? 0) < t).slice(0, 10);
+  for (const k of due) await closeRoom(env, k.name.slice('dc:room:'.length));
+}
