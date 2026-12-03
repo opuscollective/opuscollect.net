@@ -89,8 +89,16 @@ const ICON: Record<string, string> = {
         <a href="/account/bookings">Your bookings{myBookings ? ` (${myBookings})` : ''}</a>
         <a href="/events/new">Create an event</a>
         {groups.length > 0 && <a href="#group-chat" data-open-messages="group">Group chat</a>}
-        <a href="/account">Account settings</a>
       </p>
+
+      {/* Settings live here (Bogo 2026-12-03: this page is what Settings opens). */}
+      <h2 class="mw__h">Settings</h2>
+      <div class="mw__set">
+        <a href="/account"><b>Account</b><small>Email, password, appearance, online status</small></a>
+        <a href="/account/profile"><b>Profile</b><small>Name, photo, city, specialties</small></a>
+        <a href="/account/page"><b>Page and links</b><small>Look, banner, social links</small></a>
+        <a href="/account/discord"><b>Discord</b><small>Your Discord and your server</small></a>
+      </div>
     </div>
   </section>
 </BaseLayout>
@@ -119,6 +127,13 @@ const ICON: Record<string, string> = {
   .mw__s { max-width: 24ch; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, .7); }
   .mw__quick { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 26px; font-size: 14px; }
   .mw__quick a { color: var(--text-2); }
+  .mw__h { margin: 40px 0 10px; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; }
+  .mw__set { border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .mw__set a { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 22px; color: var(--text); text-decoration: none; }
+  .mw__set a + a { box-shadow: inset 0 1px 0 var(--line); }
+  .mw__set a:hover { background: var(--surface-sunken); }
+  .mw__set b { font-weight: 500; font-size: 16px; }
+  .mw__set small { color: var(--text-3); font-size: 13px; text-align: right; }
   .mw__quick a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   @media (max-width: 860px) { .mw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mw__me { flex-wrap: wrap; } .mw__acts { width: 100%; } .mw__acts .btn-app { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; } }
   @media (max-width: 860px) { .mw__tile { min-height: 190px; padding: 36px 16px 20px; } .mw__t { font-size: 21px; } .mw__s { font-size: 13px; } }

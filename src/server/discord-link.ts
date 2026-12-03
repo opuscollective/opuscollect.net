@@ -199,8 +199,8 @@ async function roomState(env: Env, sessionId: string, channel: string): Promise<
  * Channels whose sessions are over, and channels left empty, removed while someone looks at Sessions. At most every
  * five minutes, ten a pass. A room empty for EMPTY_MS after the session started also ends the session on Opus.
  */
-export async function sweepRooms(env: Env, t = now()) {
-  if (!linkOn(env) || (await env.WAITLIST.get('dc:sweep'))) return;
+export async function sweepRooms(env: Env, t = now(), timer = false) {
+  if (!linkOn(env) || (!timer && (await env.WAITLIST.get('dc:sweep')))) return;
   await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 300 });
   const { keys } = await env.WAITLIST.list<{ channel?: string; until?: number }>({ prefix: 'dc:room:', limit: 200 });
   let n = 0;
@@ -218,4 +218,10 @@ export async function sweepRooms(env: Env, t = now()) {
       await closeRoom(env, id);
     }
   }
+}
+
+/** The voice channels Opus made for its own sessions, so the same room is never listed twice as a live session. */
+export async function roomChannels(env: Env): Promise<Set<string>> {
+  const { keys } = await env.WAITLIST.list<{ channel?: string }>({ prefix: 'dc:room:', limit: 200 }).catch(() => ({ keys: [] as { metadata?: { channel?: string } }[] }));
+  return new Set(keys.map((k) => k.metadata?.channel ?? '').filter(Boolean));
 }

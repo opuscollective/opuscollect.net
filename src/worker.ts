@@ -8,6 +8,7 @@ import { handle } from '@astrojs/cloudflare/handler';
 import { GlobalChat } from './server/chat-room';
 import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
+import { sweepRooms } from './server/discord-link';
 
 export { GlobalChat };
 
@@ -20,6 +21,10 @@ export function createExports(manifest: SSRManifest) {
         if (url.pathname === '/api/chat/socket') return chatSocket(request, env, url);
         if (url.pathname === '/api/parties/socket') return partySocket(request, env, url);
         return handle(manifest, app, request as never, env as never, ctx as never);
+      },
+      /** The timer (Bogo's OK 2026-12-03): every five minutes, empty and finished session rooms are cleared without anyone looking at Sessions. */
+      async scheduled(_event: unknown, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
+        ctx.waitUntil(sweepRooms(env, Date.now(), true).catch((e) => console.error('sweep', e)));
       },
     },
     GlobalChat,

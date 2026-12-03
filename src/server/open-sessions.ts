@@ -91,10 +91,13 @@ async function member(db: D1Database, user: SessionUser) {
   return p;
 }
 
+/** Sessions one member can open in a day. Generous: a live remote session replaces the last, so this only stops flooding. */
+const DAILY_SESSIONS = 20;
+
 export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>) {
   if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
   const me = await member(env.DB, user);
-  await limit(env.DB, `osession:${user.id}`, 6, 24 * 3_600_000);
+  await limit(env.DB, `osession:${user.id}`, DAILY_SESSIONS, 24 * 3_600_000);
   const more = await invitesReady(env.DB);
   const remote = body.where === 'remote';
   // A studio picked from the directory gives its own name and city; nothing typed can stand in for it.
@@ -126,6 +129,14 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   // voice channel. Until Discord is set up this is just the server's ordinary invite, as before.
   const inDiscord = remote && str(body.address, 200) === DISCORD_INVITE && linkOn(env);
   if (inDiscord && !(await myDiscord(env, user.id))) throw new HttpError(403, 'Connect your Discord first.', 'discord');
+  // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
+  if (rightNow && more) {
+    const { results: running } = await env.DB.prepare("SELECT id FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND remote = 1 AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 5").bind(user.id, t).all<{ id: string }>();
+    for (const r of running) {
+      await env.DB.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, r.id).run();
+      await closeRoom(env, r.id).catch(() => undefined);
+    }
+  }
   const id = randomId(9);
   await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)

@@ -23,6 +23,9 @@
   // Global Chat: one worldwide room (SQLite-backed Durable Object, runs on the Free plan).
   "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "GlobalChat" }] },
   "migrations": [{ "tag": "v1-global-chat", "new_sqlite_classes": ["GlobalChat"] }],
+  // The timer (Bogo's OK 2026-12-03): every five minutes the Worker clears empty and finished session rooms in the
+  // Opus Discord (`scheduled` in src/worker.ts). Free. Runs on production only; previews have no timer.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": { "SITE_ENV": "production", "SHOW_SAMPLE_DATA": "0", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" },
 
   // PR preview builds use separate, throwaway data so testing never touches real members.

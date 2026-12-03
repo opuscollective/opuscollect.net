@@ -72,7 +72,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
     <span class="rail__l" data-rail-dc-l>Connect Discord</span>
   </a>
-  <a title="Settings" class="rail__i rail__desk" href="/account" aria-current={cur(under('/account'))}>
+  <a title="Settings" class="rail__i rail__desk" href="/account/world" aria-current={cur(under('/account'))}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.300l2-1.500-2-3.400-2.300.9a7 7 0 0 0-2.200-1.300L14 3h-4l-.4 2.400a7 7 0 0 0-2.200 1.300l-2.300-.9-2 3.400 2 1.500a7 7 0 0 0 0 2.600l-2 1.500 2 3.400 2.300-.9a7 7 0 0 0 2.200 1.300L10 21h4l.4-2.400a7 7 0 0 0 2.200-1.300l2.300.9 2-3.400-2-1.500c.1-.4.1-.9.1-1.300z"/></svg></span>
     <span class="rail__l">Settings</span>
   </a>
@@ -86,7 +86,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   <ul role="list">
     <li><a href="/network">Connections<b class="railm__n" data-hdr-req hidden></b></a></li>
     <li hidden><a href="/world/happening" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
-    <li><a href="/account/world">My World</a></li>
     <li><a href="/world/cities">My Cities</a></li>
     <li><a href="/business">List your studio</a></li>
     <li><button type="button" data-rail-ask>Ask Opus</button></li>
