@@ -155,6 +155,12 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
   } catch (e) { console.error('discord room', e); return null; }
 }
 
+/** The Discord app's own address for a session's voice channel (opens the app on that channel, no browser invite page). Null when it has none. */
+export async function roomAppLink(env: Env, sessionId: string): Promise<string | null> {
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  return room && SNOWFLAKE.test(room.channel) ? `discord://-/channels/${guildId(env)}/${room.channel}` : null;
+}
+
 /** Remove a session's voice channel now (the session was canceled) or when its time is up. */
 export async function closeRoom(env: Env, sessionId: string) {
   const key = `dc:room:${sessionId}`;

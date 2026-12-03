@@ -10,7 +10,7 @@ import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
 import { postsReady, sessionPosts } from '@/server/posts';
-import { linkOn, myDiscord } from '@/server/discord-link';
+import { linkOn, myDiscord, roomAppLink } from '@/server/discord-link';
 import { DISCORD_INVITE } from '@/data/site';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
@@ -31,6 +31,9 @@ const env = Astro.locals.runtime.env;
 const needsDiscord = !!user && !!seat.address && s.remote && linkOn(env) && !(await myDiscord(env, user.id));
 // The host is told when Discord didn't make the session its own voice channel and the button is only the server's invite.
 const noRoom = seat.role === 'host' && s.remote && linkOn(env) && seat.address === DISCORD_INVITE;
+// Members already in the Opus server (connecting Discord adds them) go straight to the channel in the Discord app.
+const appLink = !!user && !!seat.address && s.remote && !needsDiscord && !noRoom && linkOn(env) ? await roomAppLink(env, s.id).catch(() => null) : null;
+const liveNow = s.status === 'open' && !s.past && s.startAt <= Date.now();
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
@@ -42,7 +45,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   <section class="app">
     <article class="os" data-session={s.id}>
-      <p class="os__k">Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
+      <p class="os__k">{liveNow && <span class="os__live"><i aria-hidden="true"></i>Live</span>}Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
       <h1 class="os__title">{s.title}</h1>
       <p class="os__when">{s.when}</p>
       {studio ? (
@@ -54,7 +57,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       </a>
       {s.remote && onDiscord(seat.address) && (needsDiscord
         ? <a class="os__dc" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
-        : <a class="os__dc" href={seat.address} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>Join on Discord</a>)}
+        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
       {noRoom && <p class="os__hint">Discord didn’t make a voice channel for this one, so the button opens the Opus Collective server.</p>}
       {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
@@ -120,6 +123,17 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 
 <script>
   import '@/scripts/posts.ts';
+  // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
+  const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
+  join?.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    let left = false;
+    const gone = () => { left = true; };
+    window.addEventListener('blur', gone, { once: true }); document.addEventListener('visibilitychange', gone, { once: true });
+    location.href = join.dataset.app!;
+    setTimeout(() => { window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left) window.open(join.href, '_blank', 'noopener'); }, 1500);
+  });
   // The host tags more people in: type a name, tap, they are invited.
   const inv = document.querySelector<HTMLElement>('[data-invite]');
   if (inv) {
@@ -200,6 +214,9 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__dc { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 20px; border-radius: var(--r-card); background: var(--dc); color: #fff; font-size: 16px; font-weight: 500; text-decoration: none; }
   .os__dc:hover { opacity: .92; }
   .os__dc .dc-mark { font-size: 20px; }
+  .os__k { display: flex; align-items: center; gap: 10px; }
+  .os__live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--r-pill); background: #e5484d; color: #fff; font-weight: 600; letter-spacing: 0.06em; }
+  .os__live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
   .os__hint { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
   .os__act { margin-top: 22px; padding: 14px 16px; border: 0; border-radius: var(--r-card); background: var(--surface); }
   .os__spots { font-size: 15px; }
