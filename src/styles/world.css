@@ -1235,3 +1235,5 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .world[data-view='list'] .wg__track { overflow: visible; padding-inline: 0; }
   .world[data-view='list'] .wt--person .wt__more { display: block; margin: 2px 0 0; font-size: var(--wt-meta, 12px); color: var(--c-fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+/* Filters in List (Bogo 2026-12-03: the switch rows had blown up into page-high blocks): the same compact rows as Split. */
+.world[data-view='list'] .wp__switch { flex: none; }
