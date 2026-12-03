@@ -27,10 +27,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
     <span class="rail__l">World</span>
   </a>
-  <a title="Search" class="rail__i rail__desk" href="/world?focus=search" data-rail-search>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.300-4.300"/></svg></span>
-    <span class="rail__l">Search</span>
-  </a>
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
   <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
@@ -40,18 +36,25 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
     <span class="rail__l">Messages</span>
   </a>
-  <a title="You" class="rail__i" href="/me">
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.800"/><path d="M4.500 20.500c.900-3.900 3.800-6 7.500-6s6.600 2.100 7.500 6"/></svg></span>
-    <span class="rail__l">You</span>
+  {/* Phones keep a way to their own page in the tab bar; on desktop it is the row with their picture at the bottom. */}
+  <a title="Your profile" class="rail__i rail__phone" href="/me">
+    <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
+    <span class="rail__l">Profile</span>
   </a>
 
   <a title="Open a session" class="rail__i rail__desk rail__act" href="/sessions/new">
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>
     <span class="rail__l">Open a session</span>
   </a>
-  <a title="Connect Discord" class="rail__i rail__desk rail__dc" href="/account/discord">
+  {/* Discord, once connected, says so everywhere (Bogo 2026-12-03): the row turns into the member's Discord name with a sage dot. */}
+  <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
     <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
-    <span class="rail__l">Connect Discord</span>
+    <span class="rail__l" data-rail-dc-l>Connect Discord</span>
+  </a>
+
+  <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
+    <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
+    <span class="rail__l" data-rail-name>Profile</span>
   </a>
   <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
@@ -103,13 +106,21 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       worldLink?.addEventListener('click', (e) => { if (worldEl.hasAttribute('data-sessions')) go(false)(e); });
       new MutationObserver(mark).observe(worldEl, { attributes: true, attributeFilter: ['data-sessions'] }); mark();
     }
-    // Search: World's own search box. Already in World, it just takes the cursor.
-    rail.querySelector('[data-rail-search]')?.addEventListener('click', (e) => {
-      const q = document.querySelector<HTMLInputElement>('[data-world] [data-q], .world [data-q]');
-      if (!q || !q.offsetParent) return;
-      e.preventDefault(); q.focus();
-    });
   }
+  // Who is signed in, and whether their Discord is connected: from the header's own count request, remembered
+  // on this device so the next page draws it at once.
+  type Me = { me: { name: string; photo: string | null } | null; discord: string | null };
+  const drawMe = (d: Me) => {
+    document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
+    document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
+    const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
+    if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord ? 'Discord' : 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
+    // Any other "Connect Discord" on the page (World's Sessions) follows the same fact.
+    document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
+  };
+  try { const saved = localStorage.getItem('opus.rail.me'); if (saved && document.cookie.split('; ').indexOf('opus_in=1') > -1) drawMe(JSON.parse(saved) as Me); } catch { /* private window */ }
+  window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
+  window.addEventListener('opus:me-redraw', () => { try { const saved = localStorage.getItem('opus.rail.me'); if (saved) drawMe(JSON.parse(saved) as Me); } catch { /* nothing saved */ } });
 </script>
 
 <style is:global>
@@ -127,6 +138,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   .rail__i[aria-current] .rail__ic svg:not(.opus-mark) { stroke-width: 2.1; }
   /* With labels showing, a count sits at the end of its row, where the eye lands (like an unread count in a list). */
   @media (min-width: 1280px) { .rail__i .rail__b { position: absolute; top: 50%; right: calc(48px - var(--rail-w) + 36px); transform: translateY(-50%); box-shadow: none; } }
+  .rail__face { display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; }
   .rail__b, .railm__n { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
   .rail__b { position: absolute; top: -7px; right: -9px; box-shadow: 0 0 0 2px var(--bg); }
   .rail__b[hidden], .railm__n[hidden] { display: none; }
@@ -153,9 +165,14 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__brand { margin-bottom: 22px; color: var(--text); }
     .rail__brand:hover { background: none; }
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
-    .rail__more { margin-top: auto; }
-    .rail__act { margin-top: 10px; }
+    .rail__phone { display: none; }
+    .rail__me { margin-top: auto; }
+    .rail__me .rail__l { overflow: hidden; text-overflow: ellipsis; }
+    /* Open a session is the one action on the bar: a quiet outlined pill. */
+    .rail__act { margin-top: 14px; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .rail__dc { margin-top: 4px; }
     .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
+    .rail__dc[data-on] .rail__ic::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 2.5%, var(--bg)); }
 
     .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
     .railm ul { margin: 0; padding: 0; }
@@ -181,6 +198,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .is-signed-in .rail { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
       background: var(--bg); border-top: 1px solid var(--line-faint); }
     .rail__desk { display: none; }
+    .rail__face { width: 24px; height: 24px; }
     .rail__i { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 44px; }
     .rail__l { font-size: 10.5px; font-weight: 500; line-height: 1; }
     html.is-signed-in .hdr .hdr__social[data-auth-in] { display: none !important; }

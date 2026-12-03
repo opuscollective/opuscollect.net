@@ -150,7 +150,7 @@
         const top = el('div', 'wses__top');
         top.append(el('h2', 'wses__title', 'Sessions'));
         const open = el('a', 'wses__btn wses__btn--go', 'Open a session') as HTMLAnchorElement; open.href = '/sessions/new';
-        const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord'));
+        const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord')); dc.setAttribute('data-dc-hide', ''); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
         const acts = el('div', 'wses__head'); acts.append(open, dc);
         const pills = el('div', 'wses__where'); pills.setAttribute('role', 'radiogroup'); pills.setAttribute('aria-label', 'Remote or in person');
         for (const [k, label] of [['all', 'All'], ['remote', 'Remote'], ['place', 'In person']] as [Where, string][]) {
@@ -221,6 +221,7 @@
   .wses__h--live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
   @media (max-width: 860px) { .wses { padding-inline: 14px; } }
   .wses__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-card); font-size: 15px; font-weight: 500; color: var(--text); text-decoration: none; white-space: nowrap; }
+  .wses__btn[hidden] { display: none; }
   .wses__btn--go { border-color: transparent; background: var(--text); color: var(--bg); }
   .wses__btn--go::before { content: '+'; font-size: 19px; line-height: 1; font-weight: 400; }
   .wses__btn--dc { border-color: transparent; background: var(--dc); color: #fff; }

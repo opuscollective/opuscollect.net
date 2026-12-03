@@ -6,7 +6,11 @@
  *
  * Remote and In person are two different processes (Bogo 2026-12-03: "the first thing we were even worrying
  * about is remote or in person"; "remote, you can start a session right away"). The page opens on that one
- * choice; `?kind=remote` is the short one (name it, now or later, the Opus Discord), `?kind=place` finds a studio.
+ * choice; `?kind=remote` is the short one, `?kind=place` finds a studio.
+ *
+ * Remote is a couple of taps (Bogo 2026-12-03: "you shouldn't have to be reading a bunch of stuff. It should be a
+ * couple buttons and then bang, you have a session open"): the name is already filled in, Now is already picked,
+ * the Opus Discord is already the place. Everything else waits behind "More options".
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
@@ -55,19 +59,19 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
           </a>
         </div>
       ) : (
-        <form class="osn__form" data-session-form data-kind={kind} data-more={more ? '' : undefined} novalidate>
+        <form class={'osn__form' + (remote ? ' osn__form--quick' : '')} data-session-form data-kind={kind} data-more={more ? '' : undefined} novalidate>
           <section class="osn__step" data-step="what">
             <h2><i aria-hidden="true"></i>The session</h2>
-            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required placeholder="Name it: Writing session, R&B" /></label>
+            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required placeholder="Name it: Writing session, R&B" value={remote ? `${profile.displayName}’s session`.slice(0, 80) : undefined} /></label>
             {!remote && <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>}
-            <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
+            {!remote && <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>}
           </section>
 
           <section class="osn__step" data-step="when">
             <h2><i aria-hidden="true"></i>When</h2>
             {remote && <div class="osn__pick" role="radiogroup" aria-label="When">
-              <label><input type="radio" name="start" value="now" checked /><span><b>Now</b><small>It goes live right away</small></span></label>
-              <label><input type="radio" name="start" value="later" /><span><b>Later</b><small>Pick a date and time</small></span></label>
+              <label><input type="radio" name="start" value="now" checked /><span><b>Now</b></span></label>
+              <label><input type="radio" name="start" value="later" /><span><b>Later</b></span></label>
             </div>}
             <div class="osn__row" data-later hidden={remote}>
               <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
@@ -99,17 +103,34 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
               {dcOn && !dcMine
                 ? <div data-dc>
                     <a class="osn__dc" href={'/api/discord/link?next=' + encodeURIComponent('/sessions/new?kind=remote')}><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord</span></a>
-                    <p class="osn__dcnote">One tap, once. Your session gets its own voice channel in the Opus Discord.</p>
                   </div>
                 : <div class="osn__dcon" data-dc>
                     <i class="dc-mark" aria-hidden="true"></i>
-                    <span><b>The Opus Discord</b><small>{dcMine ? `${justLinked ? 'Connected as' : 'As'} ${dcMine.name}. This session gets its own voice channel.` : 'Everyone in the session gets a Join on Discord button.'}</small></span>
+                    <span><b>In the Opus Discord</b>{dcMine && <small>{justLinked ? 'Connected as' : 'As'} {dcMine.name}</small>}</span>
                   </div>}
-              <button class="osn__alt" type="button" data-own-link>Use my own link instead</button>
-              <label class="field" data-link-field hidden><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /><small>Only people in the session see this.</small></label>
             </div>}
           </section>
 
+          {remote
+            ? <details class="osn__more">
+                <summary>More options</summary>
+                <div class="osn__morein">
+                  <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
+                  <div class="osn__find" data-find="people">
+                    <ul class="osn__tags" data-tags role="list"></ul>
+                    <input class="input" type="search" data-q autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
+                    <ul class="osn__res" data-res role="list"></ul>
+                  </div>
+                  <div class="osn__pick" role="radiogroup" aria-label="Open to">
+                    <label><input type="radio" name="visibility" value="public" checked /><span><b>Public</b></span></label>
+                    <label><input type="radio" name="visibility" value="invite" /><span><b>Invite only</b></span></label>
+                  </div>
+                  <label class="field osn__spots"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
+                  <button class="osn__alt" type="button" data-own-link>Use my own link instead</button>
+                  <label class="field" data-link-field hidden><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /></label>
+                </div>
+              </details>
+            : <>
           <section class="osn__step" data-step="who">
             <h2><i aria-hidden="true"></i>Who</h2>
             {more && <>
@@ -129,9 +150,10 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
               <label><input type="radio" name="visibility" value="invite" /><span><b>Invite only</b><small>Only the people you invite.</small></span></label>
             </div>
           </section>}
+            </>}
 
           <p class="fb__err osn__err" data-err role="alert"></p>
-          <div class="row"><button class="btn-app" type="submit" data-go>{remote ? 'Start session' : 'Open session'}</button></div>
+          <div class="row"><button class={'btn-app' + (remote ? ' osn__start' : '')} type="submit" data-go>{remote ? 'Start session' : 'Open session'}</button></div>
         </form>
       )}
     </div>
@@ -210,6 +232,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     }
 
     const pBox = form.querySelector<HTMLElement>('[data-find="people"]'), tags = form.querySelector<HTMLElement>('[data-tags]');
+    // An error in a folded-away field opens More options, so it is never out of sight.
+    const moreBox = form.querySelector<HTMLDetailsElement>('.osn__more');
     if (pBox && tags) {
       const draw = () => {
         tags.replaceChildren(...[...invited.values()].map((p) => {
@@ -234,7 +258,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
       if (remote && !ownLink() && rem?.hasAttribute('data-needs-link')) { err.textContent = 'Connect Discord, or use your own link.'; return; }
-      if (remote && ownLink() && !val('link')) { err.textContent = 'Paste the link.'; f('link')?.focus(); return; }
+      if (remote && ownLink() && !val('link')) { err.textContent = 'Paste the link.'; if (moreBox) moreBox.open = true; f('link')?.focus(); return; }
       const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
         where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? (ownLink() ? val('link') : rem?.dataset.discord ?? '') : val('address'),
         visibility: radio('visibility') || 'public', invite: [...invited.keys()] };
@@ -245,7 +269,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       try {
         const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string };
-        if (!r.ok || !d.href) { if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
+        if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
         location.href = d.href;
       } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
     });
@@ -268,6 +292,18 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
   .osn__kind-i { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 26px; border-radius: 50%; background: var(--surface-hover); }
   .osn__kind-i svg { width: 22px; height: 22px; }
   .osn__kind b { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; } .osn__kind small { font-size: 14px; color: var(--text-2); }
+  /* Remote, the quick way: no numbered steps, no helper lines; a name, two taps and one big button. */
+  .osn__form--quick .osn__step { padding: 0 0 12px; border-top: 0; gap: 0; }
+  .osn__form--quick .osn__step h2 { display: none; }
+  .osn__form--quick .osn__big { min-height: 60px; font-size: 20px; }
+  .osn__form--quick .osn__pick span { padding: 14px 16px; text-align: center; }
+  .osn__form--quick .osn__row { margin-top: 12px; }
+  .osn__more { margin: 6px 0 18px; }
+  .osn__more summary { display: inline-block; font-size: 13.5px; color: var(--text-2); cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+  .osn__more summary::-webkit-details-marker { display: none; }
+  .osn__morein { display: grid; gap: 14px; padding-top: 16px; }
+  .osn__morein .osn__tags { margin-bottom: 8px; }
+  .osn__start { width: 100%; min-height: 54px; font-size: 16px; }
   .osn__form { counter-reset: osn; } .osn__step { counter-increment: osn; } .osn__step h2 i::before { content: counter(osn); }
   .osn__dcnote { margin: -4px 0 0; font-size: 13px; color: var(--text-2); }
   .osn { width: 100%; max-width: 640px; margin-inline: auto; }
