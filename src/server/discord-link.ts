@@ -30,7 +30,9 @@ const API = 'https://discord.com/api/v10';
 const SNOWFLAKE = /^\d{5,25}$/;
 const VOICE = 2;
 
-export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(env.DISCORD_VOICE_GUILD_ID ?? '');
+/** The Opus server's id as saved on the Worker, forgiving a stray space, line break or quotes around it. */
+export const guildId = (env: Env) => (env.DISCORD_VOICE_GUILD_ID ?? '').replace(/[\s"'`]/g, '');
+export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env));
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
@@ -70,7 +72,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   const owner = await env.WAITLIST.get(`dc:d:${id}`);
   if (owner && owner !== user.id) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
   // Into the Opus server. 201 = added, 204 = already there. Anything else: they are connected, and the invite still lets them in.
-  const jr = await fetch(`${API}/guilds/${env.DISCORD_VOICE_GUILD_ID}/members/${id}`, { method: 'PUT', headers: bot(env), body: JSON.stringify({ access_token: token }), signal: AbortSignal.timeout(6000) }).catch(() => null);
+  const jr = await fetch(`${API}/guilds/${guildId(env)}/members/${id}`, { method: 'PUT', headers: bot(env), body: JSON.stringify({ access_token: token }), signal: AbortSignal.timeout(6000) }).catch(() => null);
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
   const before = await myDiscord(env, user.id);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
@@ -96,7 +98,7 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
   if (!linkOn(env)) return null;
   try {
     const parent = SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '') ? env.DISCORD_SESSIONS_CATEGORY_ID : undefined;
-    const cr = await fetch(`${API}/guilds/${env.DISCORD_VOICE_GUILD_ID}/channels`, {
+    const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, {
       method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(6000),
       body: JSON.stringify({ name: roomName(s.title), type: VOICE, ...(parent ? { parent_id: parent } : {}) }),
     });
