@@ -172,3 +172,6 @@ export const FOOTER_NAV = [
   { label: 'Feedback', href: '/feedback' },
   { label: 'About', href: '/about' },
 ];
+
+/** The Opus Discord server's id (Bogo 2026-12-03). Not a secret; the Worker setting DISCORD_VOICE_GUILD_ID wins when it is set. */
+export const OPUS_DISCORD_GUILD_ID = '1338251499595104287';

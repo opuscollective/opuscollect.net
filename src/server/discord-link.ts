@@ -22,6 +22,7 @@
  */
 import { inviteUrl, roomName, roomUntil, safeNext } from '@/lib/discord-link';
 import { discordOn } from './discord';
+import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
@@ -31,7 +32,7 @@ const SNOWFLAKE = /^\d{5,25}$/;
 const VOICE = 2;
 
 /** The Opus server's id as saved on the Worker, forgiving a stray space, line break or quotes around it. */
-export const guildId = (env: Env) => (env.DISCORD_VOICE_GUILD_ID ?? '').replace(/[\s"'`]/g, '');
+export const guildId = (env: Env) => (env.DISCORD_VOICE_GUILD_ID ?? '').replace(/[\s"'`]/g, '') || OPUS_DISCORD_GUILD_ID;
 export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env));
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });

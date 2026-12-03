@@ -23,6 +23,7 @@
  * migration 0022 is applied.
  */
 import { PLACE_BY_ID } from '@/data/places';
+import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { fromDiscordEvent, voiceRooms, type DiscordEvent, type DiscordWidget } from '@/lib/discord-events';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
@@ -199,7 +200,7 @@ async function syncServer(env: Env, s: ServerRow, t: number): Promise<boolean> {
  */
 let lastVoice = 0;
 export async function syncVoice(env: Env, t = now()): Promise<'off' | 'fresh' | 'synced' | 'failed'> {
-  const guild = (env.DISCORD_VOICE_GUILD_ID ?? '').replace(/[\s"'`]/g, '');
+  const guild = (env.DISCORD_VOICE_GUILD_ID ?? '').replace(/[\s"'`]/g, '') || OPUS_DISCORD_GUILD_ID;
   if (!SNOWFLAKE.test(guild) || !(await externalReady(env.DB))) return 'off';
   if (t - lastVoice < EVERY_MS) return 'fresh';
   lastVoice = t;
