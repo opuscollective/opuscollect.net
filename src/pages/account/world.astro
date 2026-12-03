@@ -30,10 +30,10 @@ const ICON: Record<string, string> = {
   city: '<path d="M12 21s7-5.6 7-11a7 7 0 10-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
 };
 ---
-<BaseLayout title="My World" noindex assistant={false}>
+<BaseLayout title="Home" noindex assistant={false}>
   <section class="app">
     <div class="app__wrap app__wrap--wide mw" style="margin-inline:auto">
-      <p class="t-meta app__kicker">My World</p>
+      <p class="t-meta app__kicker">Home</p>
       <h1 class="app__title">Everything that’s yours.</h1>
 
       <div class="mw__me">
@@ -91,7 +91,7 @@ const ICON: Record<string, string> = {
         {groups.length > 0 && <a href="#group-chat" data-open-messages="group">Group chat</a>}
       </p>
 
-      {/* Settings live here (Bogo 2026-12-03: this page is what Settings opens). */}
+      {/* Settings are also reachable from here (Bogo 2026-12-03). */}
       <h2 class="mw__h">Settings</h2>
       <div class="mw__set">
         <a href="/account"><b>Account</b><small>Email, password, appearance, online status</small></a>
