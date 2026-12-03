@@ -217,6 +217,8 @@
   .wses[hidden] { display: none; }
   .wses__title { margin: 0 0 14px; font-size: var(--wt-head, 22px); font-weight: 500; letter-spacing: -0.02em; }
   .wses__head { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 0 12px; }
+  /* Alone (Discord already connected), Open a session spans the panel (Bogo 2026-12-03). */
+  .wses__head:has(.wses__btn[hidden]) { grid-template-columns: 1fr; }
   .wses__where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; margin: 0 0 6px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
   .wses__where button { min-height: 34px; border: 0; border-radius: calc(var(--r-card) - 3px); background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   .wses__where button[aria-checked='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }

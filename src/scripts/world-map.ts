@@ -30,7 +30,7 @@ function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
   return {
-    bg: v('--map-bg', '#000000'),
+    bg: v('--map-bg', '#0a0a0a'),
     land: v('--map-land', '#1c1d21'),
     border: v('--map-border', 'rgba(214,220,230,0.18)'),
     water: v('--map-water', '#0e0f11'),
