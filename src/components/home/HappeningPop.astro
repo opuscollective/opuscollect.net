@@ -102,6 +102,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     function open() {
       if (!wrap!.hidden) return;
       opener = document.activeElement as HTMLElement | null;
+      document.dispatchEvent(new CustomEvent('opus:happening-open'));
       wrap!.hidden = false; document.documentElement.classList.add('hap-open');
       requestAnimationFrame(() => wrap!.classList.add('is-open'));
       hap.focus();
@@ -116,6 +117,9 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     for (const b of tabs) b.addEventListener('click', () => { tab = b.dataset.hapTab as Tab; try { localStorage.setItem('opus.hap.tab', tab); } catch { /* private mode */ } draw(); });
     wrap.querySelectorAll('[data-hapx-close]').forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
+    // For members it is a section beside the side bar: going anywhere else from the bar, or opening Messages, leaves it.
+    document.addEventListener('opus:messages-open', close);
+    document.addEventListener('click', (e) => { if (!wrap.hidden && (e.target as HTMLElement | null)?.closest('.rail a:not([data-open-happening]), .rail button:not([data-rail-more]), .railm a')) close(); }, true);
     // Following a row leaves the page; close first so Back returns to a clean screen.
     hap.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a[href]')) close(); });
     document.addEventListener('click', (e) => {
@@ -186,6 +190,20 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
   .hap__tabs .hap__kinds button[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
   .hap__none:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 12px; }
   .hap__none a { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13.5px; color: var(--text); text-decoration: none; }
+
+  /* Members on desktop: Happening is its own section, the whole screen beside the side bar (Bogo 2026-12-03,
+     supersedes the centred pop-up for members). Visitors keep the pop-up. */
+  @media (min-width: 961px) {
+    html.is-signed-in .hapx { left: var(--rail-w); padding: 0; place-items: stretch; z-index: 68; }
+    html.is-signed-in .hapx__scrim, html.is-signed-in .hap__x { display: none; }
+    html.is-signed-in .hap { width: 100%; height: 100%; border-radius: 0; box-shadow: none; background: var(--bg); transform: none; }
+    html.is-signed-in .hap__head { padding: 40px clamp(28px, 4vw, 56px) 0; }
+    html.is-signed-in .hap__tabs { padding: 20px clamp(24px, 4vw, 52px) 16px; }
+    html.is-signed-in .hap__scroll { padding: 16px clamp(24px, 4vw, 52px) 40px; }
+    html.is-signed-in .hap__list { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    html.is-signed-in.hap-open .rail__sub { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+    html.is-signed-in.hap-open .rail__i[aria-current]:not(.rail__brand) { background: none; }
+  }
 
   /* Phones: the whole screen, like an app sheet. */
   @media (max-width: 720px) {

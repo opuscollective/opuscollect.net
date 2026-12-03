@@ -14,6 +14,8 @@ const under = (...roots: string[]) => roots.some((r) => path === r || path.start
 const at = {
   world: under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   sessions: under('/sessions'),
+  events: under('/events'),
+  future: under('/future'),
 };
 const cur = (on: boolean) => (on ? 'page' : undefined);
 ---
@@ -36,6 +38,15 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
     <span class="rail__l">Sessions</span>
+  </a>
+  {/* Events and Future are their own places (Bogo 2026-12-03: an event is not a session; "a future on the left"). */}
+  <a title="Events" class="rail__i rail__desk" href="/events" aria-current={cur(at.events)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.700a1.800 1.800 0 0 0 0 3.600v1.700a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.700a1.800 1.800 0 0 0 0-3.600z"/><path d="M14.500 7v10" stroke-dasharray="1.500 2.500"/></svg></span>
+    <span class="rail__l">Events</span>
+  </a>
+  <a title="Future" class="rail__i rail__desk" href="/future" aria-current={cur(at.future)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg></span>
+    <span class="rail__l">Future</span>
   </a>
   <a title="Messages" class="rail__i" href="/network?messages=1" data-open-messages="private">
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>

@@ -167,6 +167,15 @@ export async function findStudios(db: D1Database, q: string, userId: string): Pr
   return results.map((r) => { const pl = PLACE_BY_ID.get(r.place_id); return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) }; });
 }
 
+/** One studio by its id, in the finder's shape: opening a session straight from that studio in World. */
+export async function studioPick(db: D1Database, id: string): Promise<{ id: string; name: string; city: string; photo: string | null } | null> {
+  const r = await db.prepare("SELECT id, display_name, photo_key, cover_key, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(id, 60))
+    .first<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string | null }>();
+  if (!r) return null;
+  const pl = PLACE_BY_ID.get(r.place_id ?? '');
+  return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) };
+}
+
 /** The studio a session picked from the directory, for its card on the session page. */
 export async function studioOf(db: D1Database, s: OpenSession): Promise<{ handle: string; name: string; photo: string | null } | null> {
   if (!s.studioId) return null;

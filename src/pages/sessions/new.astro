@@ -18,6 +18,7 @@ import { getMyProfile } from '@/server/profiles';
 import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
 import { DISCORD_INVITE } from '@/data/site';
 import { linkOn, myDiscord } from '@/server/discord-link';
+import { studioPick } from '@/server/open-sessions';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -34,6 +35,9 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
 const asked = Astro.url.searchParams.get('kind');
 const kind: 'remote' | 'place' | null = !more ? 'place' : asked === 'remote' || asked === 'place' ? asked : null;
 const remote = kind === 'remote';
+// Opened straight from a studio in World (Bogo 2026-12-03): that studio is already the place.
+const preId = Astro.url.searchParams.get('studio');
+const pre = preId && more && kind === 'place' ? await studioPick(db, preId).catch(() => null) : null;
 const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 ---
 <BaseLayout title="Open a session" noindex>
@@ -84,8 +88,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
             <h2><i aria-hidden="true"></i>Where</h2>
             {!remote ? <div data-where="place">
               {more && <>
-                <div class="osn__find" data-find="studio">
-                  <input class="input" type="search" data-q autocomplete="off" placeholder="Find the studio" aria-label="Find the studio" />
+                <div class="osn__find" data-find="studio" data-pre={pre ? JSON.stringify(pre) : undefined}>
+                  <input class="input" type="search" data-q autocomplete="off" placeholder="Search studios on Opus" aria-label="Search studios on Opus" />
                   <ul class="osn__res" data-res role="list"></ul>
                 </div>
                 <div class="osn__studio" data-studio hidden></div>
@@ -95,8 +99,9 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
               <div data-manual hidden={more}>
                 <label class="field"><span>City</span><PlaceSelect selected={profile.placeId ?? null} /></label>
                 <label class="field"><span>Place</span><input class="input" name="studio" maxlength="80" placeholder="Studio or room name" /></label>
+                {/* An address is typed only for a place that isn't on Opus; a studio from the directory needs none. */}
+                <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
               </div>
-              <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
             </div>
             : <div data-where="remote" data-discord={DISCORD_INVITE} data-needs-link={dcOn && !dcMine ? '' : undefined}>
               {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
@@ -225,9 +230,10 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       };
       const sf = finder(sBox, async (q) => {
         const d = (await (await fetch('/api/sessions?studios=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { studios?: NonNullable<typeof studio>[] };
-        if (!d.studios?.length) return q ? [el('li', 'osn__none', 'No studio by that name on Opus yet.')] : [];
+        if (!d.studios?.length) { if (!q && manual && !studio) manual.hidden = false; return [el('li', 'osn__none', q ? 'No studio by that name on Opus yet.' : 'No studios on Opus near you yet. Add the place below.')]; }
         return d.studios.map((s) => { const li = el('li'), b = el('button', 'osn__r'); b.type = 'button'; const t = el('span', 'osn__st-t'); t.append(el('b', '', s.name), el('small', '', s.city)); b.append(face(s.photo, 'osn__st-img'), t); b.addEventListener('click', () => setStudio(s)); li.append(b); return li; });
       }, { first: true });
+      if (sBox.dataset.pre) { try { setStudio(JSON.parse(sBox.dataset.pre)); } catch { /* not a studio */ } }
       form.querySelector('[data-else]')?.addEventListener('click', () => { if (!manual) return; setStudio(null); manual.hidden = !manual.hidden; tick(); });
     }
 
@@ -260,7 +266,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       if (remote && !ownLink() && rem?.hasAttribute('data-needs-link')) { err.textContent = 'Connect Discord, or use your own link.'; return; }
       if (remote && ownLink() && !val('link')) { err.textContent = 'Paste the link.'; if (moreBox) moreBox.open = true; f('link')?.focus(); return; }
       const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
-        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? (ownLink() ? val('link') : rem?.dataset.discord ?? '') : val('address'),
+        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? (ownLink() ? val('link') : rem?.dataset.discord ?? '') : studio ? '' : val('address'),
         visibility: radio('visibility') || 'public', invite: [...invited.keys()] };
       const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
       if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }

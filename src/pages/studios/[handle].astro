@@ -39,6 +39,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
         {fromPrice !== null && <li>From <b>{money(fromPrice, 'USD')}</b></li>}
       </ul>
       {canBook && <a class="btn-app sh__cta" href="#book">Request a session</a>}
+      {Astro.locals.user && <a class="btn-app btn-app--ghost sh__cta" href={`/sessions/new?kind=place&studio=${studio.id}`}>Open a session here</a>}
     </div>
   </section>
   <div class="sp">
