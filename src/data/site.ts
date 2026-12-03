@@ -142,7 +142,7 @@ export const CREATE_MENU: { label: string; href: string }[] = [];
 
 export const ACCOUNT_MENU = [
   { label: 'My profile', href: '/me' },
-  { label: 'My World', href: '/account/world' },
+  { label: 'Home', href: '/account/world' },
   { label: 'Account settings', href: '/account' },
 ];
 

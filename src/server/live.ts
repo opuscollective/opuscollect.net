@@ -13,7 +13,7 @@ import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { session, type HapRow } from './happening';
 import { externalReady, syncDiscord, syncVoice } from './discord';
-import { invitesReady, listOpenSessions, sessionsReady } from './open-sessions';
+import { invitesReady, listOpenSessions, sessionsReady, mySessions } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
@@ -112,7 +112,7 @@ const SOURCE_TAG: Record<string, string> = { discord: 'Remote', 'discord-voice':
 export function externalRow(x: { id: string; source: string; title: string; image_url: string | null; host_name: string; join_url: string; start_at: number; people?: number }, live: boolean): HapRow {
   const voice = x.source === 'discord-voice';
   return {
-    kind: 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, image: x.image_url, tag: SOURCE_TAG[x.source] ?? 'Session', live,
+    kind: x.source === 'discord' ? 'event' : 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, image: x.image_url, tag: x.source === 'discord' ? 'Event' : SOURCE_TAG[x.source] ?? 'Session', live,
     sub: [x.host_name, !voice && !live && x.people ? `${x.people} interested` : ''].filter(Boolean).join(' · '),
     ...(x.source.startsWith('discord') ? { src: 'discord' as const, remote: true } : {}), ...(voice ? { voice: x.people ?? 0 } : {}),
   };
@@ -130,6 +130,20 @@ export async function upcomingExternal(env: Env, t = now(), max = 12): Promise<(
   } catch { return []; }
 }
 
+/** A fed-in row that is a session: a voice room. A Discord server Event is an event, not a session (Bogo 2026-12-03). */
+const isRoom = (r: HapRow) => r.src !== 'discord' || r.voice != null;
+
+/** Discord server Events that are live or coming up, for the Events page. */
+export async function discordEvents(env: Env, t = now()): Promise<HapRow[]> {
+  await syncDiscord(env, t).catch(() => undefined);
+  return (await upcomingExternal(env, t, 40)).filter((r) => !isRoom(r)).map(({ metroId: _m, ...r }) => r);
+}
+
+/** My sessions (Bogo 2026-12-03: get back to a session you started): the ones the member hosts or is in, live or scheduled, invite-only too. */
+export async function mySessionRows(env: Env, userId: string, t = now()): Promise<HapRow[]> {
+  return (await mySessions(env.DB, userId, t)).map((s) => ({ ...session(s, true), live: s.startAt <= t, mine: true, tag: s.mine === 'host' ? 'Hosting' : 'Going' }));
+}
+
 /**
  * The directory's Sessions tab (Bogo 2026-12-02: "find the sessions directly in the directory"): every public
  * session that is live or coming up, from every source, live first then soonest. Real rows only.
@@ -137,6 +151,6 @@ export async function upcomingExternal(env: Env, t = now(), max = 12): Promise<(
 export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {
   await Promise.all([syncDiscord(env, t), syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]);
   const [own, fed] = await Promise.all([listOpenSessions(env.DB, null, t, 40).catch(() => []), upcomingExternal(env, t, 40)]);
-  const rows: HapRow[] = [...own.map((s) => ({ ...session(s, true), live: s.startAt <= t })), ...fed.map(({ metroId: _m, ...r }) => r)];
+  const rows: HapRow[] = [...own.map((s) => ({ ...session(s, true), live: s.startAt <= t })), ...fed.filter(isRoom).map(({ metroId: _m, ...r }) => r)];
   return rows.sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at).slice(0, 60);
 }

@@ -631,7 +631,7 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
 .wg__follow:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 .wg__follow:disabled { cursor: progress; }
 .wg__follow .wg__fcheck { display: none; }
-.wg__follow.is-on { background: rgba(244, 242, 238, 0.92); color: #141416; border-color: transparent; }
+.wg__follow.is-on { background: rgba(244, 242, 238, 0.92); color: #000000; border-color: transparent; }
 .wg__follow.is-on .wg__fplus { display: none; }
 .wg__follow.is-on .wg__fcheck { display: inline; }
 .wg__follow.is-error { border-color: var(--c-danger, #d4544a); }
@@ -1155,3 +1155,83 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .wp__factions .wp__btn--quiet { padding: 0 4px; background: none; box-shadow: none; }
 @media (max-width: 860px) { .wp__field select { height: 44px; font-size: 16px; } .wp__fgrid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 861px) { .world[data-view='list'] .wp__switches { flex-direction: column; gap: 0; } }
+
+/* Cleaner, bigger, fluid (Bogo 2026-12-03: "everything could get a little bigger", one ecosystem, "like Apple";
+   the category control is a rounded pill whose highlight slides). One step up on World's type scale. */
+.world { --wt-head: 24px; --wt-body: 16px; --wt-sub: 14px; --wt-meta: 12.5px; --wt-sec: 19px; }
+.world .wg__shead h3, .wp__sec { font-size: var(--wt-sec); font-weight: 500; letter-spacing: -0.02em; }
+/* A mixed list: each kind under its own label, in its own rows. */
+.wp__sec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 18px 0 2px; padding: 0 4px; color: var(--c-text); }
+.wp__sec:first-child { margin-top: 6px; }
+.wp__sec--solo { margin: 0 0 2px; }
+.wp__sec-a { margin-left: auto; font-size: var(--wt-sub); font-weight: 500; letter-spacing: 0; color: var(--c-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.wp__sec span { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-faint); font-variant-numeric: tabular-nums; }
+.world .wp__results.is-sectioned { grid-auto-flow: row; }
+/* The pill. */
+.world .wp__kinds { position: relative; gap: 0; padding: 4px; border-radius: 999px; }
+.world .wp__kinds button { position: relative; z-index: 1; flex: 1 1 0; min-height: 40px; padding: 0 10px; border-radius: 999px; font-size: var(--wt-sub); background: none !important; box-shadow: none !important; transition: color var(--m-hover) var(--m-ease); }
+.wp__thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 25%; border-radius: 999px; background: var(--c-surface-3); box-shadow: 0 1px 3px var(--shadow-c); pointer-events: none; }
+.wp__kinds[data-ready] .wp__thumb { transition: transform .42s cubic-bezier(.3, 1.3, .45, 1), width .3s cubic-bezier(.3, 1, .4, 1); }
+html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .wp__thumb { transition: none !important; } }
+.world .vs { border-radius: 999px; padding: 4px; }
+.world .vs__b { height: 40px; width: 40px; border-radius: 999px; }
+@media (max-width: 860px) { .world .wp__kinds button { min-height: 38px; padding: 0 6px; } }
+/* The search bar keeps pace with the pill under it: the same height family and soft shape on every World page. */
+.world:not([data-home]) .wp__search { height: 48px; border-radius: 14px; }
+.world:not([data-home]) .wp__search input { font-size: 16px; }
+
+/* The city's Happening strip is off World's panel (Bogo 2026-12-03: "it's just filler"); Happening opens from the side bar. */
+.world [data-wh-on] { display: none !important; }
+
+/* One line under the category bar (Bogo 2026-12-03: the pills looked messy): where you are, any filters, then the
+   count, all one height on the search bar's left edge. The place is named once, by the location pill. */
+.wp__bar { flex-wrap: wrap; gap: 8px; padding-top: 6px; padding-bottom: 10px; }
+.wp__bar .wp__chips { display: contents; }
+.wp__bar .wp__chips[hidden] { display: none; }
+.wp__bar .wp__chip, .wp__bar .wp__where { height: 30px; font-size: 13px; }
+.wp__bar .wp__count { flex: 1 1 160px; font-size: 13px; }
+@media (max-width: 960px) { .wp__bar { padding-inline: 14px; } }
+
+/* Two views on desktop (Bogo 2026-12-03): Split and List. The directory can't be put away for a full map. */
+@media (min-width: 961px) { .vs__b--map { display: none; } }
+/* The welcome is the mark and the hello only (Bogo 2026-12-03): Happening is on the side bar, not above the search. */
+.wh__go, [data-w-greet-go] { display: none !important; }
+
+/* List, cleaned (Bogo 2026-12-03: it didn't look good): one centred column on every World page. The hello, the search,
+   the categories, the count, the cities and the results share the same two edges; people sit five to a row and
+   cards two, with room between them. */
+@media (min-width: 961px) {
+  .world[data-view='list'] { --wl: min(980px, 100% - 64px); }
+  .world[data-view='list'] .wp__head { display: flex; flex-direction: column; gap: 12px; width: var(--wl); padding-top: 28px; align-items: stretch; }
+  .world[data-view='list'] .wp__head > * { width: 100%; max-width: none; margin-inline: 0; }
+  .world[data-view='list'] :is(.wp__bar, .wp__results, .wp__empty, .wp__foot, .wg, .wmy, .wses) { width: var(--wl); margin-inline: auto; padding-inline: 0; }
+  .is-signed-in .world[data-home][data-view='list'] .wp__head > *,
+  .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wp__foot, .wmy) { width: var(--wl); }
+  .is-signed-in .world[data-home][data-view='list'] .wh { padding-top: clamp(40px, 9vh, 96px); }
+  .world[data-view='list'] .wmy { margin-top: 14px; }
+  .world[data-view='list'] .wp__bar { padding-top: 12px; padding-bottom: 16px; }
+  .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .world[data-view='list'] .wp__results > .wt--person, .world[data-view='list'] .wg__track > .wt--person { grid-column: span 3; }
+  .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person), .world[data-view='list'] .wg__track > .wt--grid:not(.wt--person) { grid-column: span 4; }
+  .world[data-view='list'] .wp__sec { margin-top: 28px; }
+  .world[data-view='list'] .wp__foot { margin-top: 24px; }
+}
+
+/* List is a grid of cards (Bogo 2026-12-03, with a listings homepage as the reference: graphics, an organised grid,
+   more to read on each card). Every listing sits on its own card: a person keeps the round picture, with the name,
+   specialty, sound and city under it; a studio or group keeps its photo with the details beneath. Four people or
+   three cards to a row. */
+.wt__more { display: none; }
+@media (min-width: 961px) {
+  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt { border-radius: var(--r-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--m-fast, .2s) ease, box-shadow var(--m-fast, .2s) ease; height: auto; width: auto; }
+  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-strong), 0 14px 30px -18px rgb(0 0 0 / .35); background: var(--surface); }
+  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt--person { padding: 26px 14px 20px; }
+  .world[data-view='list'] .wg__row { gap: 14px; padding: 8px 0 10px; scroll-padding-inline: 0; align-items: stretch; }
+  .world[data-view='list'] .wg__row > .wt--grid { flex-basis: 316px; }
+  .world[data-view='list'] .wg__row > .wt--person.wt--grid { flex-basis: 232px; }
+  .world[data-view='list'] .wg__shead { margin-inline: 0; }
+  .world[data-view='list'] .wg__shead, .world[data-view='list'] .wg__head { padding-inline: 0; }
+  .world[data-view='list'] .wg__track { overflow: visible; padding-inline: 0; }
+  .world[data-view='list'] .wt--person .wt__more { display: block; margin: 2px 0 0; font-size: var(--wt-meta, 12px); color: var(--c-fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

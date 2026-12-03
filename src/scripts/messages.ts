@@ -966,5 +966,9 @@ function init() {
   } else startPolling();
   renderComposer();
   // Reopen where the member left off (desktop), or when sent here after joining. Never on a first visit.
-  if (ask || (ui.open && !phone.matches)) open({ anim: false, focus: !!ask });
+  // Members: Messages is its own screen, so it never follows them onto the next page (Bogo 2026-12-03).
+  if (ask || (ui.open && !phone.matches && !signedIn())) open({ anim: false, focus: !!ask });
+  // Going anywhere else from the side bar puts Messages away.
+  document.addEventListener('click', (e) => { if (isOpen() && signedIn() && (e.target as HTMLElement | null)?.closest('.rail a:not([data-open-messages]), .rail button:not([data-rail-more]), .railm a')) close({ restore: false }); }, true);
+  document.addEventListener('opus:happening-open', () => { if (signedIn()) close({ restore: false }); });
 }

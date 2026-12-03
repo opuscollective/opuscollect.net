@@ -91,10 +91,13 @@ async function member(db: D1Database, user: SessionUser) {
   return p;
 }
 
+/** Sessions one member can open in a day. Generous: a live remote session replaces the last, so this only stops flooding. */
+const DAILY_SESSIONS = 20;
+
 export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>) {
   if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
   const me = await member(env.DB, user);
-  await limit(env.DB, `osession:${user.id}`, 6, 24 * 3_600_000);
+  await limit(env.DB, `osession:${user.id}`, DAILY_SESSIONS, 24 * 3_600_000);
   const more = await invitesReady(env.DB);
   const remote = body.where === 'remote';
   // A studio picked from the directory gives its own name and city; nothing typed can stand in for it.
@@ -126,6 +129,14 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   // voice channel. Until Discord is set up this is just the server's ordinary invite, as before.
   const inDiscord = remote && str(body.address, 200) === DISCORD_INVITE && linkOn(env);
   if (inDiscord && !(await myDiscord(env, user.id))) throw new HttpError(403, 'Connect your Discord first.', 'discord');
+  // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
+  if (rightNow && more) {
+    const { results: running } = await env.DB.prepare("SELECT id FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND remote = 1 AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 5").bind(user.id, t).all<{ id: string }>();
+    for (const r of running) {
+      await env.DB.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, r.id).run();
+      await closeRoom(env, r.id).catch(() => undefined);
+    }
+  }
   const id = randomId(9);
   await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
@@ -165,6 +176,15 @@ export async function findStudios(db: D1Database, q: string, userId: string): Pr
     ORDER BY (coalesce(pl.metro_id, pl.id) = ?2) DESC, p.display_name LIMIT ${term ? 8 : 6}`).bind(term ? `%${term}%` : '', metro)
     .all<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string }>();
   return results.map((r) => { const pl = PLACE_BY_ID.get(r.place_id); return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) }; });
+}
+
+/** One studio by its id, in the finder's shape: opening a session straight from that studio in World. */
+export async function studioPick(db: D1Database, id: string): Promise<{ id: string; name: string; city: string; photo: string | null } | null> {
+  const r = await db.prepare("SELECT id, display_name, photo_key, cover_key, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(id, 60))
+    .first<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string | null }>();
+  if (!r) return null;
+  const pl = PLACE_BY_ID.get(r.place_id ?? '');
+  return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) };
 }
 
 /** The studio a session picked from the directory, for its card on the session page. */

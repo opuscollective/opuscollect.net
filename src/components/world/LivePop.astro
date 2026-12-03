@@ -131,18 +131,21 @@
     const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
     if (panel) {
       type Where = 'all' | 'remote' | 'place';
-      let rows: HapRow[] = [], where: Where = 'all', loaded = false;
+      let rows: HapRow[] = [], own: HapRow[] = [], where: Where = 'all', loaded = false;
       const list = el('div', 'wses__body');
       const draw = () => {
         const now = Date.now();
-        const mine = rows.filter((r) => where === 'all' || (where === 'remote') === !!r.remote);
+        const fits = (r: HapRow) => where === 'all' || (where === 'remote') === !!r.remote;
+        // My sessions lead (Bogo 2026-12-03): the ones you host or are in, never repeated below.
+        const yours = own.filter(fits), seen = new Set(yours.map((r) => r.key));
+        const mine = rows.filter((r) => fits(r) && !seen.has(r.key));
         const group = (title: string, rs: HapRow[], live = false) => {
           if (!rs.length) return [];
           const h = el('h3', 'wses__h' + (live ? ' wses__h--live' : '')); if (live) h.append(el('i', 'wses__dot')); h.append(document.createTextNode(`${title} · ${rs.length}`));
           const ul = el('ul', 'hap__list wses__list'); ul.append(...rs.map((r) => hapCard(r, now)));
           return [h, ul];
         };
-        const kids = [...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
+        const kids = [...group('My sessions', yours), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
         const none = !loaded ? 'Loading sessions…' : where === 'remote' ? 'No remote sessions right now.' : where === 'place' ? 'No in-person sessions right now.' : 'No sessions right now.';
         list.replaceChildren(...(kids.length ? kids : [el('p', 'live__none', none)]));
       };
@@ -163,7 +166,8 @@
       async function fill() {
         if (!panel!.childElementCount) build();
         draw();
-        try { const r = await fetch('/api/live?sessions=1'); if (r.ok) rows = (await r.json() as { rows: HapRow[] }).rows; } catch { /* shown as none */ }
+        const get = async (q: string) => { try { const r = await fetch('/api/live?' + q, { credentials: 'same-origin' }); return r.ok ? (await r.json() as { rows: HapRow[] }).rows : []; } catch { return []; } };
+        [rows, own] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve([])]);
         loaded = true; draw();
       }
       function setOn(on: boolean) {
@@ -213,6 +217,8 @@
   .wses[hidden] { display: none; }
   .wses__title { margin: 0 0 14px; font-size: var(--wt-head, 22px); font-weight: 500; letter-spacing: -0.02em; }
   .wses__head { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 0 12px; }
+  /* Alone (Discord already connected), Open a session spans the panel (Bogo 2026-12-03). */
+  .wses__head:has(.wses__btn[hidden]) { grid-template-columns: 1fr; }
   .wses__where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; margin: 0 0 6px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
   .wses__where button { min-height: 34px; border: 0; border-radius: calc(var(--r-card) - 3px); background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   .wses__where button[aria-checked='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }

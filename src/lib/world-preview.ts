@@ -60,7 +60,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
   }
 
   const why = d.actions.primary.disabledReason ?? d.actions.profile.disabledReason;
-  const actions = `<div class="pv__actions">${actionHtml(d.actions.primary, true)}${actionHtml(d.actions.profile, false)}</div>${why ? `<p class="pv__why" id="pv-why">${esc(why)}${d.isSample ? '. Actions turn on for real members.' : '.'}</p>` : ''}`;
+  const actions = `<div class="pv__actions">${actionHtml(d.actions.primary, true)}${l.kind === 'studio' && !d.isSample && d.actions.primary.href ? `<a class="pv__btn pv__btn--quiet" href="/sessions/new?kind=place&amp;studio=${esc(l.id)}">Open a session here</a>` : ''}${actionHtml(d.actions.profile, false)}</div>${why ? `<p class="pv__why" id="pv-why">${esc(why)}${d.isSample ? '. Actions turn on for real members.' : '.'}</p>` : ''}`;
 
   const bio = d.bio ? `<p class="pv__bio">${esc(d.bio)}</p>` : '';
   let body = '';

@@ -37,7 +37,21 @@ export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
-export interface MyDiscord { id: string; name: string; at: number }
+export interface MyDiscord { id: string; name: string; at: number; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null }
+const AVATAR = /^(a_)?[0-9a-f]{32}$/;
+/** The member's Discord picture, from Discord's own image host. Links made before the picture was kept are filled in once with the bot. */
+export async function myDiscordFace(env: Env, userId: string, mine?: MyDiscord | null): Promise<string | null> {
+  const m = mine ?? await myDiscord(env, userId);
+  if (!m) return null;
+  let av = m.avatar;
+  if (av === undefined && env.DISCORD_BOT_TOKEN) {
+    try {
+      const r = await fetch(`${API}/users/${m.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) });
+      if (r.ok) { av = ((await r.json()) as { avatar?: string | null }).avatar ?? null; await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ ...m, avatar: av } satisfies MyDiscord)); }
+    } catch { /* shown without the picture */ }
+  }
+  return av && AVATAR.test(av) ? `https://cdn.discordapp.com/avatars/${m.id}/${av}.png?size=64` : null;
+}
 export async function myDiscord(env: Env, userId: string): Promise<MyDiscord | null> {
   return (await env.WAITLIST.get<MyDiscord>(`dc:u:${userId}`, 'json').catch(() => null)) ?? null;
 }
@@ -67,7 +81,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   const token = tr.ok ? ((await tr.json()) as { access_token?: string }).access_token : null;
   if (!token) { console.error('discord link token', tr.status); throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.'); }
   const ur = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
-  const who = ur.ok ? ((await ur.json()) as { id?: string; username?: string; global_name?: string | null }) : null;
+  const who = ur.ok ? ((await ur.json()) as { id?: string; username?: string; global_name?: string | null; avatar?: string | null }) : null;
   if (!who || !SNOWFLAKE.test(String(who.id))) throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.');
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const owner = await env.WAITLIST.get(`dc:d:${id}`);
@@ -77,7 +91,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
   const before = await myDiscord(env, user.id);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
-  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ id, name, at: now() } satisfies MyDiscord));
+  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, user.id);
   await audit(env.DB, user.id, 'discord.link');
   return held.next;
@@ -90,7 +104,30 @@ export async function unlink(env: Env, user: SessionUser) {
   return { ok: true as const };
 }
 
-interface Room { channel: string; until: number }
+const CAT_KEY = 'dc:cat', CATEGORY = 4, CAT_NAME = 'Sessions';
+/**
+ * The category session channels go under: the one named in DISCORD_SESSIONS_CATEGORY_ID, else a category called
+ * "Sessions" in the Opus server, found by name or made once and remembered. Null (channel made loose) if Discord refuses.
+ */
+async function sessionsCategory(env: Env): Promise<string | null> {
+  if (SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '')) return env.DISCORD_SESSIONS_CATEGORY_ID!;
+  try {
+    const saved = await env.WAITLIST.get(CAT_KEY);
+    if (saved && SNOWFLAKE.test(saved)) return saved;
+    const lr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
+    const all = lr.ok ? ((await lr.json()) as { id?: string; type?: number; name?: string }[]) : [];
+    let id = String(all.find((c) => c.type === CATEGORY && (c.name ?? '').trim().toLowerCase() === CAT_NAME.toLowerCase())?.id ?? '');
+    if (!SNOWFLAKE.test(id)) {
+      const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: CAT_NAME, type: CATEGORY }) });
+      id = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
+    }
+    if (!SNOWFLAKE.test(id)) return null;
+    await env.WAITLIST.put(CAT_KEY, id);
+    return id;
+  } catch (e) { console.error('discord category', e); return null; }
+}
+
+interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
  * server's ordinary invite), so opening a session never fails because of Discord.
@@ -98,20 +135,30 @@ interface Room { channel: string; until: number }
 export async function openRoom(env: Env, s: { id: string; title: string; startAt: number; endAt: number | null; spots: number }): Promise<string | null> {
   if (!linkOn(env)) return null;
   try {
-    const parent = SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '') ? env.DISCORD_SESSIONS_CATEGORY_ID : undefined;
-    const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, {
+    // Session channels sit together under one "Sessions" category (Bogo 2026-12-03: not loose at the top of the server),
+    // capped at the session's size plus the host.
+    const make = (parent: string | null) => fetch(`${API}/guilds/${guildId(env)}/channels`, {
       method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ name: roomName(s.title), type: VOICE, ...(parent ? { parent_id: parent } : {}) }),
+      body: JSON.stringify({ name: roomName(s.title), type: VOICE, user_limit: Math.min(99, Math.max(2, s.spots + 1)), ...(parent ? { parent_id: parent } : {}) }),
     });
+    let cr = await make(await sessionsCategory(env));
+    // The remembered category was deleted in Discord: find or make it again, once.
+    if (cr.status === 400 && !SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '')) { await env.WAITLIST.delete(CAT_KEY); cr = await make(await sessionsCategory(env)); }
     const channel = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
     const until = roomUntil(s.startAt, s.endAt);
-    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until } satisfies Room), { metadata: { channel, until } });
+    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: Math.max(now(), s.startAt) } satisfies Room), { metadata: { channel, until } });
     const ir = await fetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
     const url = ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
     if (!url) { console.error('discord invite', ir.status); await closeRoom(env, s.id); return null; }
     return url;
   } catch (e) { console.error('discord room', e); return null; }
+}
+
+/** The Discord app's own address for a session's voice channel (opens the app on that channel, no browser invite page). Null when it has none. */
+export async function roomAppLink(env: Env, sessionId: string): Promise<string | null> {
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  return room && SNOWFLAKE.test(room.channel) ? `discord://-/channels/${guildId(env)}/${room.channel}` : null;
 }
 
 /** Remove a session's voice channel now (the session was canceled) or when its time is up. */
@@ -124,11 +171,62 @@ export async function closeRoom(env: Env, sessionId: string) {
   if (r && (r.ok || r.status === 404)) await env.WAITLIST.delete(key);
 }
 
-/** Channels whose sessions are over, removed while someone looks at Sessions. At most every five minutes, ten a pass. */
-export async function sweepRooms(env: Env, t = now()) {
-  if (!linkOn(env) || (await env.WAITLIST.get('dc:sweep'))) return;
-  await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 300 });
-  const { keys } = await env.WAITLIST.list<{ until?: number }>({ prefix: 'dc:room:', limit: 200 });
-  const due = keys.filter((k) => (k.metadata?.until ?? 0) < t).slice(0, 10);
-  for (const k of due) await closeRoom(env, k.name.slice('dc:room:'.length));
+/** An empty room goes after this long with nobody from the session in it (Bogo 2026-12-03: empty rooms should go away). */
+const EMPTY_MS = 15 * 60_000;
+/**
+ * Is anyone from the session in its voice channel? Asked per person with the bot (the host and the people accepted,
+ * those who connected Discord), so it needs no always-open connection. 'unknown' whenever Discord's answer isn't a
+ * clear yes or a clear "not in voice": a room is only ever removed on a clear empty.
+ */
+async function roomState(env: Env, sessionId: string, channel: string): Promise<'busy' | 'empty' | 'unknown' | 'waiting'> {
+  const ses = await env.DB.prepare("SELECT host_user_id, start_at, status FROM open_sessions WHERE id = ?").bind(sessionId).first<{ host_user_id: string; start_at: number; status: string }>();
+  if (!ses || ses.status !== 'open') return 'empty';
+  if (ses.start_at > now()) return 'waiting';
+  const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 12").bind(sessionId).all<{ user_id: string }>();
+  for (const uid of [ses.host_user_id, ...results.map((r) => r.user_id)]) {
+    const d = await myDiscord(env, uid);
+    if (!d) continue;
+    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (!r) return 'unknown';
+    if (r.ok) { if (String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') === channel) return 'busy'; continue; }
+    // Only Discord's own "this person is not in voice" (code 10065) counts as absent; any other refusal is not an answer.
+    if (r.status !== 404 || ((await r.json().catch(() => ({}))) as { code?: number }).code !== 10065) return 'unknown';
+  }
+  return 'empty';
+}
+
+/**
+ * Channels whose sessions are over, and channels left empty, removed while someone looks at Sessions. At most every
+ * five minutes, ten a pass. A room empty for EMPTY_MS after the session started also ends the session on Opus.
+ */
+export async function sweepRooms(env: Env, t = now(), timer = false) {
+  if (!linkOn(env) || (!timer && (await env.WAITLIST.get('dc:sweep')))) return;
+  await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 120 });
+  const { keys } = await env.WAITLIST.list<{ channel?: string; until?: number }>({ prefix: 'dc:room:', limit: 200 });
+  let n = 0;
+  for (const k of keys) {
+    if (n >= 10) break;
+    const id = k.name.slice('dc:room:'.length);
+    if ((k.metadata?.until ?? 0) < t) { n++; await closeRoom(env, id); continue; }
+    const room = await env.WAITLIST.get<Room>(k.name, 'json').catch(() => null);
+    if (!room) continue;
+    n++;
+    const state = await roomState(env, id, room.channel).catch(() => 'unknown' as const);
+    if (state === 'busy') await env.WAITLIST.put(k.name, JSON.stringify({ ...room, seen: t, joined: true } satisfies Room), { metadata: { channel: room.channel, until: room.until } });
+    // Once people have been in the call and it empties, the session is over at this check (Bogo 2026-12-03); a room
+    // nobody has joined yet keeps the EMPTY_MS grace.
+    else if (state === 'empty' && (room.joined || t - (room.seen ?? 0) > EMPTY_MS)) {
+      await env.DB.prepare("UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2 AND status = 'open' AND start_at <= ?1").bind(t, id).run().catch(() => undefined);
+      await closeRoom(env, id);
+    }
+  }
+}
+
+/** The voice channels Opus made for its own sessions, so the same room is never listed twice as a live session. */
+let roomsMemo: { at: number; set: Set<string> } | null = null;
+export async function roomChannels(env: Env): Promise<Set<string>> {
+  if (roomsMemo && now() - roomsMemo.at < 120_000) return roomsMemo.set;
+  const { keys } = await env.WAITLIST.list<{ channel?: string }>({ prefix: 'dc:room:', limit: 200 }).catch(() => ({ keys: [] as { metadata?: { channel?: string } }[] }));
+  roomsMemo = { at: now(), set: new Set(keys.map((k) => k.metadata?.channel ?? '').filter(Boolean)) };
+  return roomsMemo.set;
 }

@@ -123,6 +123,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 
         <div class="wp__row">
           <div class="wp__kinds" role="radiogroup" aria-label="Category" data-kinds>
+            <i class="wp__thumb" aria-hidden="true" data-kinds-thumb></i>
             <button type="button" role="radio" aria-checked="true" data-kind="">All</button>
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
@@ -182,8 +183,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             </div>
           </div>
         </div>
-
-        <div class="wp__chips" data-chips hidden></div>
       </div>
 
       <div class="wp__bar">
@@ -191,6 +190,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
           <span data-where-label>Worldwide</span>
         </button>
+        <div class="wp__chips" data-chips hidden></div>
         <p class="wp__count" data-count aria-live="polite">Loading World…</p>
       </div>
 
@@ -270,6 +270,24 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   </div>
   <LivePop />
 </BaseLayout>
+
+<script>
+  // The category pill (Bogo 2026-12-03: a rounded pill whose highlight slides to what you tap, fluid like an app).
+  // The highlight is one element that follows whichever option is checked, however it got checked.
+  const kinds = document.querySelector<HTMLElement>('[data-kinds]'), thumb = kinds?.querySelector<HTMLElement>('[data-kinds-thumb]');
+  if (kinds && thumb) {
+    const place = () => {
+      const on = kinds.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!on || !on.offsetWidth) return;
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${on.offsetLeft - thumb.offsetLeft}px)`;
+      requestAnimationFrame(() => kinds.setAttribute('data-ready', ''));
+    };
+    new MutationObserver(place).observe(kinds, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] });
+    new ResizeObserver(place).observe(kinds);
+    place();
+  }
+</script>
 
 <script>
   import { initWorld } from '@/scripts/world-page';

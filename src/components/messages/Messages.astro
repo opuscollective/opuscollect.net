@@ -324,10 +324,13 @@
      The rail's Messages item opens a full-height column right next to the rail, like the rail unfolding into the
      inbox. It covers World's middle panel only; the map stays in view. A second tap on Messages puts it away. */
   @media (min-width: 961px) {
-    html.is-signed-in .om, html.is-signed-in body:has(.psb) .om { left: var(--rail-w); right: auto; top: 0; bottom: 0; width: var(--om-w, clamp(360px, 31vw, 460px)); height: 100svh;
-      border: 0; border-right: 1px solid var(--line); border-radius: 0; box-shadow: 30px 0 60px -44px rgba(0, 0, 0, 0.45); transform: translateX(-14px); z-index: 69; }
-    html.is-signed-in .om.is-open { transform: none; }
-    html.is-signed-in .om__head { padding-top: 14px; }
+    /* Its own screen (Bogo 2026-12-03, supersedes the narrow column): everything beside the rail, one centred column. */
+    html.is-signed-in .om, html.is-signed-in body:has(.psb) .om { left: var(--rail-w); right: 0; top: 0; bottom: 0; width: auto; height: 100svh;
+      border: 0; border-radius: 0; box-shadow: none; background: var(--bg); transform: none; z-index: 69; }
+    html.is-signed-in .om__head, html.is-signed-in .om__view { width: 100%; max-width: 760px; margin-inline: auto; }
+    html.is-signed-in .om__head { padding-top: 28px; }
+    html.is-signed-in .om__title { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
+    html.is-signed-in .om__min { visibility: hidden; }
     html.is-signed-in.om-open .rail__i[data-open-messages] { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
     html.is-signed-in.om-open .rail__i[aria-current]:not(.rail__brand) { background: none; }
   }

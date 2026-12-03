@@ -168,8 +168,9 @@ export async function initWorld(root: HTMLElement) {
   // ---------- View mode: Map, Split, List ----------
   const readPref = (): Partial<Record<'desktop' | 'mobile', View>> => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}'); } catch { return {}; } };
   const device = () => (mobile.matches ? 'mobile' : 'desktop');
-  /** Phones have Map and List only; a saved Split means Map there. */
-  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v ?? 'split');
+  /** Phones have Map and List only; a saved Split means Map there. Desktop has Split and List only (Bogo 2026-12-03:
+   *  the directory can't be put away for a full map), so a saved or asked Map means Split. */
+  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v === 'list' ? 'list' : 'split');
   // ?view=map|split|list (used by "Explore the World" on the homepage) wins over the saved choice for this visit.
   const askedView = new URLSearchParams(location.search).get('view');
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
@@ -337,7 +338,8 @@ export async function initWorld(root: HTMLElement) {
   function renderChips() {
     const c: string[] = [];
     // The city guide already names the place (and its photo is the way back out), so the chip only shows without it.
-    if (place && !guideMode()) c.push(chipHtml('place', `Near ${place.name}`));
+    // The location pill beside the count already names the place (Bogo 2026-12-03: two pills saying Birmingham looked messy).
+    if (place && !guideMode() && $('[data-where-label]').textContent !== place.name) c.push(chipHtml('place', `Near ${place.name}`));
     if (f.specialty) c.push(chipHtml('specialty', SPECIALTIES[f.specialty].plural));
     if (f.genre) c.push(chipHtml('genre', f.genre));
     if (f.studioType) c.push(chipHtml('studioType', { commercial: 'Recording studios', home: 'Home studios', remote: 'Remote services' }[f.studioType]));
@@ -441,6 +443,19 @@ export async function initWorld(root: HTMLElement) {
     }));
   }
 
+  /**
+   * A mixed list is never one grid (Bogo 2026-12-03: a studio card beside people circles "doesn't look clean"):
+   * People, then Studios, then Groups, each under its own label. One kind alone needs no label.
+   */
+  const SECTIONS: [string, (l: Listing) => boolean][] = [['People', (l) => l.kind === 'musician'], ['Studios', (l) => l.kind === 'studio'], ['Groups', (l) => l.kind !== 'musician' && l.kind !== 'studio']];
+  function tilesHtml(ls: Listing[]): string {
+    const parts = SECTIONS.map(([title, is]) => ({ title, items: ls.filter(is) })).filter((p) => p.items.length);
+    results.classList.toggle('is-sectioned', parts.length > 1);
+    // Studios alone: owners still see that they can add theirs (Bogo 2026-12-03: "people need to know they can").
+    if (parts.length < 2) return (parts[0]?.title === 'Studios' ? '<p class="wp__sec wp__sec--solo"><a class="wp__sec-a" href="/business">List your studio</a></p>' : '') + ls.map((l) => tileHtml(l, 'grid')).join('');
+    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span>${p.title === 'Studios' ? '<a class="wp__sec-a" href="/business">List your studio</a>' : ''}</h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
+  }
+
   let lastIds = '';
   function render(updateMap = true, animate = false) {
     if (!loaded) return;
@@ -454,7 +469,7 @@ export async function initWorld(root: HTMLElement) {
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
-      results.innerHTML = ls.map((l) => tileHtml(l, 'grid')).join('');
+      results.innerHTML = tilesHtml(ls);
       if (animate && !reduceMotion.matches) {
         results.classList.remove('is-entering'); void results.offsetWidth; results.classList.add('is-entering');
       }
@@ -486,7 +501,7 @@ export async function initWorld(root: HTMLElement) {
         // A place with nobody in it yet still answers: the nearest people and studios, closest first.
         const at = place;
         const nearest = pointed.sort((a, b) => km(at, a.location) - km(at, b.location)).slice(0, NEAREST_MAX);
-        results.innerHTML = nearest.map((l) => tileHtml(l, 'grid')).join(''); lastIds = '';
+        results.innerHTML = tilesHtml(nearest); lastIds = '';
         results.hidden = false; decorate(root);
         count.textContent = `${filtered ? 'No matches' : 'Nobody'} in ${place.name} yet. Nearest:`;
         empty.hidden = true;
@@ -1101,7 +1116,7 @@ export async function initWorld(root: HTMLElement) {
   const whereList = $<HTMLUListElement>('[data-where-list]');
   const whereCityBtn = $<HTMLButtonElement>('[data-where-city]');
   const whereBtns = () => root.querySelectorAll<HTMLButtonElement>('[data-where-opts] button');
-  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; };
+  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; renderChips(); };
   whereLabel();
 
   function showWhere() {

@@ -27,6 +27,7 @@ import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { fromDiscordEvent, voiceRooms, type DiscordEvent, type DiscordWidget } from '@/lib/discord-events';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
+import { roomChannels } from './discord-link';
 import type { SessionUser } from './session';
 
 const API = 'https://discord.com/api/v10';
@@ -210,7 +211,9 @@ export async function syncVoice(env: Env, t = now()): Promise<'off' | 'fresh' | 
     const r = await fetch(`https://discord.com/api/guilds/${guild}/widget.json`, { signal: AbortSignal.timeout(4000) });
     if (!r.ok) { console.error('discord widget', r.status); return 'failed'; }
     const w = (await r.json()) as DiscordWidget;
-    const rooms = voiceRooms(w, guild);
+    // A channel Opus made for one of its own sessions is already listed as that session.
+    const mine = await roomChannels(env);
+    const rooms = voiceRooms(w, guild).filter((v) => !mine.has(v.channelId));
     const db = env.DB;
     // Where the server's sessions are listed follows its connection, when the server is connected; else worldwide.
     const at = await db.prepare('SELECT place_id, metro_id FROM discord_servers WHERE guild_id = ?').bind(guild).first<{ place_id: string | null; metro_id: string | null }>();
