@@ -149,7 +149,9 @@ export async function myCreditRequests(db: D1Database, userId: string): Promise<
   }));
 }
 
-export interface ProfileReleaseItem { id: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean; coverKey: string | null; roles: string[]; own: boolean; artist: string }
+export interface ProfileReleaseItem { id: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean; coverKey: string | null; roles: string[]; own: boolean; artist: string;
+  /** What the work is, in the owner's words, plus where to hear it. Shown on the profile so a cover is never the only information. */
+  description: string; genres: string[]; links: Partial<Record<ReleaseLinkKey, string>>; tracks: number }
 
 /**
  * A member's record for their profile: releases they own and published, plus published releases
@@ -157,17 +159,19 @@ export interface ProfileReleaseItem { id: string; title: string; kind: ReleaseKi
  */
 export async function profileReleases(db: D1Database, userId: string): Promise<ProfileReleaseItem[]> {
   const { results } = await db.prepare(`
-    SELECT r.id, r.title, r.kind, r.release_date, r.released, r.cover_key, r.owner_user_id,
+    SELECT r.id, r.title, r.kind, r.release_date, r.released, r.cover_key, r.owner_user_id, r.description, r.genres, r.links,
+           (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS tracks,
            (SELECT group_concat(DISTINCT c.role) FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed') AS roles,
            (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist
     FROM releases r
     WHERE r.status = 'published'
       AND (r.owner_user_id = ? OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed'))
     ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 100`).bind(userId, userId, userId)
-    .all<{ id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_user_id: string; roles: string | null; artist: string | null }>();
+    .all<{ id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_user_id: string; roles: string | null; artist: string | null; description: string | null; genres: string | null; links: string | null; tracks: number }>();
   return results.map((r) => ({
     id: r.id, title: r.title, kind: r.kind, releaseDate: r.release_date, released: !!r.released, coverKey: r.cover_key,
     roles: (r.roles ? r.roles.split(',') : []).map(roleLabel), own: r.owner_user_id === userId, artist: r.artist ?? '',
+    description: r.description ?? '', genres: parse(r.genres, []), links: parse(r.links, {}), tracks: r.tracks ?? 0,
   }));
 }
 
