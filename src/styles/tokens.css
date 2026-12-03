@@ -195,8 +195,10 @@
   --c-paper-faint: #6b655e;
 
   /* Typography */
-  --font-sans: 'Geist', 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* The device's own font (Bogo's pick, 2026-12-03, over Geist and an all-mono option): San Francisco on Apple devices,
+     Segoe UI on Windows, Roboto on Android. No web font is downloaded; the wordmark keeps its own self-hosted face. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
 
   /* Fluid type scale (min at 375px, max at 1440px) */
   --t-display: clamp(3rem, 1.2rem + 7.6vw, 8.5rem);   /* hero */
