@@ -222,3 +222,7 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 /* No cover art: Discord's colour and mark, not a blank. */
 .hapc.is-discord .hapc__media.is-blank { background-image: radial-gradient(120% 100% at var(--hx, 20%) 0%, color-mix(in srgb, var(--dc) 55%, transparent), transparent 72%), linear-gradient(160deg, color-mix(in srgb, var(--dc) 30%, var(--surface-hover)), var(--surface-hover)); color: var(--dc); }
 .hapc.is-discord .hapc__media.is-blank::before { width: 54px; height: 54px; border-radius: 0; background: currentColor; opacity: .9; -webkit-mask: var(--dc-mark) center / contain no-repeat; mask: var(--dc-mark) center / contain no-repeat; }
+
+/* Font trial (Bogo 2026-12-03): the two candidates beside Geist, chosen per device with ?font=. Not a decision yet. */
+html[data-font='system'] { --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+html[data-font='mono'] { --font-sans: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: -0.02em; }

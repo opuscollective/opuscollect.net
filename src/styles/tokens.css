@@ -74,24 +74,27 @@
    once for visitors without JavaScript whose device prefers dark. Keep them in sync. */
 [data-theme='dark'], .tone-dark {
   color-scheme: dark;
+  /* True black and white (Bogo 2026-12-03: "Opus Collective is black and white"; the charcoal dark read gray, "no emotion").
+     Black page, white type, neutral grays; surfaces step up in small, even amounts so panels, cards and the side bar still separate.
+     The earlier charcoal, to restore: bg #141416, surface #1c1c1f, sunken #111113, hover #232327, raised #2a2a2f, text #f2efea / #b8b2ba / #9a949c. */
 
-  --bg: #141416;
-  --surface: #1c1c1f;
-  --surface-sunken: #111113;
-  --surface-hover: #232327;
-  --surface-raised: #2a2a2f;
-  --nav-hover: rgba(242, 239, 234, 0.09);
+  --bg: #000000;
+  --surface: #0b0b0c;
+  --surface-sunken: #101012;
+  --surface-hover: #17171a;
+  --surface-raised: #1d1d20;
+  --nav-hover: rgba(255, 255, 255, 0.09);
   --nav-scrim: rgba(8, 8, 10, 0.42);
-  --glass: rgba(28, 28, 31, 0.92);
-  --glass-header: rgba(20, 20, 22, 0.86);
+  --glass: rgba(11, 11, 12, 0.92);
+  --glass-header: rgba(0, 0, 0, 0.82);
   --scrim: rgba(0, 0, 0, 0.6);
 
-  --text: #f2efea;
-  --text-2: #b8b2ba;
-  --text-3: #9a949c;
-  --line-faint: rgba(242, 239, 234, 0.06);
-  --line: rgba(242, 239, 234, 0.1);
-  --line-strong: rgba(242, 239, 234, 0.18);
+  --text: #ffffff;
+  --text-2: #b4b4b9;
+  --text-3: #8e8e94;
+  --line-faint: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.2);
 
   --accent: #a9c7ec;
   --accent-strong: #d6e4f5;
@@ -108,40 +111,40 @@
 
   --shadow-c: rgba(0, 0, 0, 0.5);
   --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
-  --paper-band: #f2efea;
-  --wordmark: #1b1b1e;
+  --paper-band: #ffffff;
+  --wordmark: #111112;
   --logo-filter: none;
 
   /* World street map (2026-11-24): continues the Earth's look instead of going flat black.
      The earlier flat palette, to restore: bg #141416, water #0e0f11, land #1c1d21, park #181a1c, border rgba(214,220,230,.18),
      road #26282d, road-major #31343b, building #202125, label #8e8890, horizon #16181c. */
-  --map-bg: #141416;
-  --map-water: #0d1a2c;
-  --map-land: #1c2128;
-  --map-park: #1a2a24;
+  --map-bg: #000000;
+  --map-water: #05080d;
+  --map-land: #0e0f11;
+  --map-park: #0d1311;
   --map-border: rgba(214, 224, 240, 0.22);
-  --map-road: #2d343e;
-  --map-road-major: #46505e;
-  --map-building: #252b33;
+  --map-road: #202329;
+  --map-road-major: #383d46;
+  --map-building: #15161a;
   --map-label: #9aa5b4;
   --map-label-strong: #e8ecf2;
-  --map-horizon: #16181c;
+  --map-horizon: #050506;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #141416; --surface: #1c1c1f; --surface-sunken: #111113; --surface-hover: #232327; --surface-raised: #2a2a2f;
-    --nav-hover: rgba(242, 239, 234, 0.09); --nav-scrim: rgba(8, 8, 10, 0.42);
-    --glass: rgba(28, 28, 31, 0.92); --glass-header: rgba(20, 20, 22, 0.86); --scrim: rgba(0, 0, 0, 0.6);
-    --text: #f2efea; --text-2: #b8b2ba; --text-3: #9a949c;
-    --line-faint: rgba(242, 239, 234, 0.06); --line: rgba(242, 239, 234, 0.1); --line-strong: rgba(242, 239, 234, 0.18);
+    --bg: #000000; --surface: #0b0b0c; --surface-sunken: #101012; --surface-hover: #17171a; --surface-raised: #1d1d20;
+    --nav-hover: rgba(255, 255, 255, 0.09); --nav-scrim: rgba(8, 8, 10, 0.42);
+    --glass: rgba(11, 11, 12, 0.92); --glass-header: rgba(0, 0, 0, 0.82); --scrim: rgba(0, 0, 0, 0.6);
+    --text: #ffffff; --text-2: #b4b4b9; --text-3: #8e8e94;
+    --line-faint: rgba(255, 255, 255, 0.07); --line: rgba(255, 255, 255, 0.12); --line-strong: rgba(255, 255, 255, 0.2);
     --accent: #a9c7ec; --accent-strong: #d6e4f5; --accent-soft: rgba(169, 199, 236, 0.14); --accent-line: rgba(169, 199, 236, 0.4); --on-accent: #0a1220;
     --live: #9fcaa9; --live-soft: rgba(159, 202, 169, 0.14);
     --danger: #e58a7f; --danger-line: rgba(229, 138, 127, 0.4); --danger-soft: rgba(229, 138, 127, 0.08); --warn-line: rgba(214, 180, 110, 0.4);
     --shadow-c: rgba(0, 0, 0, 0.5); --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
-    --paper-band: #f2efea; --wordmark: #1b1b1e; --logo-filter: none;
-    --map-bg: #141416; --map-water: #0d1a2c; --map-land: #1c2128; --map-park: #1a2a24; --map-border: rgba(214, 224, 240, 0.22);
-    --map-road: #2d343e; --map-road-major: #46505e; --map-building: #252b33; --map-label: #9aa5b4; --map-label-strong: #e8ecf2; --map-horizon: #16181c;
+    --paper-band: #ffffff; --wordmark: #111112; --logo-filter: none;
+    --map-bg: #000000; --map-water: #05080d; --map-land: #0e0f11; --map-park: #0d1311; --map-border: rgba(214, 224, 240, 0.22);
+    --map-road: #202329; --map-road-major: #383d46; --map-building: #15161a; --map-label: #9aa5b4; --map-label-strong: #e8ecf2; --map-horizon: #050506;
   }
 }
 

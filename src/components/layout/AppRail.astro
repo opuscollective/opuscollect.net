@@ -27,6 +27,11 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
     <span class="rail__l">World</span>
   </a>
+  {/* Happening sits under World (Bogo 2026-12-03: reachable from the side bar, "like a subsection under World"); it opens the pop-up. */}
+  <a title="Happening" class="rail__i rail__desk rail__sub" href="/world/happening" data-open-happening>
+    <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
+    <span class="rail__l">Happening</span>
+  </a>
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
   <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
@@ -46,15 +51,19 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>
     <span class="rail__l">Open a session</span>
   </a>
-  {/* Discord, once connected, says so everywhere (Bogo 2026-12-03): the row turns into the member's Discord name with a sage dot. */}
+  <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
+    <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
+    <span class="rail__l" data-rail-name>Profile</span>
+  </a>
+  {/* Discord sits under the member's own row, the way Discord users expect (Bogo 2026-12-03): "Connect Discord" until
+      it is linked, then their Discord username with a sage dot. */}
   <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
     <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
     <span class="rail__l" data-rail-dc-l>Connect Discord</span>
   </a>
-
-  <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
-    <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
-    <span class="rail__l" data-rail-name>Profile</span>
+  <a title="Settings" class="rail__i rail__desk" href="/account" aria-current={cur(under('/account'))}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.300l2-1.500-2-3.400-2.300.9a7 7 0 0 0-2.200-1.300L14 3h-4l-.4 2.400a7 7 0 0 0-2.200 1.300l-2.300-.9-2 3.400 2 1.500a7 7 0 0 0 0 2.600l-2 1.500 2 3.400 2.300-.9a7 7 0 0 0 2.200 1.300L10 21h4l.4-2.400a7 7 0 0 0 2.200-1.300l2.300.9 2-3.400-2-1.500c.1-.4.1-.9.1-1.300z"/></svg></span>
+    <span class="rail__l">Settings</span>
   </a>
   <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
@@ -69,7 +78,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <li><a href="/account/world">My World</a></li>
     <li><a href="/world/cities">My Cities</a></li>
     <li><a href="/business">List your studio</a></li>
-    <li><a href="/account">Settings</a></li>
     <li><button type="button" data-rail-ask>Ask Opus</button></li>
   </ul>
   <div class="railm__theme"><ThemeSwitch variant="segmented" /></div>
@@ -114,7 +122,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
     document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
     const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
-    if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord ? 'Discord' : 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
+    if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord || 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
     // Any other "Connect Discord" on the page (World's Sessions) follows the same fact.
     document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
   };
@@ -150,7 +158,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .is-signed-in .hdr, .is-signed-in .nav-scrim { display: none !important; }
     .is-signed-in body { padding-left: var(--rail-w); }
     .is-signed-in .rail { display: flex; flex-direction: column; gap: 4px; position: fixed; inset: 0 auto 0 0; z-index: 70; width: var(--rail-w); padding: 18px 12px 14px; overflow: hidden;
-      background: color-mix(in srgb, var(--text) 2.5%, var(--bg)); border-right: 1px solid var(--line-faint); }
+      background: color-mix(in srgb, var(--text) 3.5%, var(--bg)); border-right: 1px solid var(--line-faint); }
     html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
     .is-signed-in .pnav[data-product='world'] { display: none; }
     /* Slicker (Bogo 2026-11-29): a quiet tinted column, tighter rows, and the place you are in as a soft filled pill. */
@@ -170,7 +178,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__me .rail__l { overflow: hidden; text-overflow: ellipsis; }
     /* Open a session is the one action on the bar: a quiet outlined pill. */
     .rail__act { margin-top: 14px; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
-    .rail__dc { margin-top: 4px; }
+    .rail__sub { height: 34px; }
+    .rail__sub .rail__l { font-size: 13.5px; font-weight: 400; }
+    .rail__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
+    .rail__dc .rail__l { overflow: hidden; text-overflow: ellipsis; }
     .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
     .rail__dc[data-on] .rail__ic::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 2.5%, var(--bg)); }
 
