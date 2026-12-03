@@ -177,6 +177,11 @@ export interface WorldMapApi {
   setHover(id: string | null): void;
   /** Marks the searched city with a quiet accent ring (null clears it). */
   setPlace(p: { lat: number; lng: number; name: string } | null): void;
+  /** Events and sessions in the city being looked at, as pins (Bogo 2026-12-03). A handful for one city only: the
+   *  world view keeps one Live pin per city. */
+  setCityPins(list: { lat: number; lng: number; label: string; title: string; href: string; live?: boolean }[]): void;
+  /** The city's own card, standing on its point on the map (Bogo 2026-12-03). Null takes it away. */
+  setCityCard(el: HTMLElement | null, p?: { lat: number; lng: number }): void;
   /** Listening parties pinned on their cities: live ones pulse, upcoming ones are quiet. Each opens its party page. */
   setParties(list: PartyPin[]): void;
   /** Live sessions, one pin per city with its count (never one per session). A pin asks the page to open that city's list. */
@@ -455,6 +460,8 @@ export async function mountWorldMap(
   spin();
 
   let place: maplibregl.Marker | null = null;
+  let cityCard: maplibregl.Marker | null = null;
+  let cityPins: maplibregl.Marker[] = [];
   // Every move after the entrance frames the visible map: the part not covered by the floating directory card
   // (desktop Map view) or the bottom sheet (phones). Passing this on each
   // move also drops the homepage framing, which an interrupted release() would otherwise leave behind.
@@ -543,6 +550,28 @@ export async function mountWorldMap(
       pe.setAttribute('aria-hidden', 'true');
       pe.innerHTML = '<i></i><span>' + p.name.replace(/[&<>"]/g, '') + '</span>';
       place = new maplibregl.Marker({ element: pe }).setLngLat([p.lng, p.lat]).addTo(map);
+    },
+    setCityPins(list) {
+      for (const m of cityPins) m.remove();
+      const safe = (t: string) => t.replace(/[&<>"]/g, '');
+      cityPins = list.map((p) => {
+        const a = document.createElement('a');
+        a.className = 'wm-party wm-party--pin' + (p.live ? ' wm-party--live' : '');
+        a.href = p.href;
+        if (/^https?:/.test(p.href)) { a.target = '_blank'; a.rel = 'noopener'; }
+        a.setAttribute('aria-label', `${p.live ? 'Live now' : p.label}: ${p.title}`);
+        a.innerHTML = '<i></i><span><b>' + safe(p.live ? 'Live · ' + p.label : p.label) + '</b>' + safe(p.title) + '</span>';
+        return new maplibregl.Marker({ element: a, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(map);
+      });
+    },
+    setCityCard(el, p) {
+      cityCard?.remove(); cityCard = null;
+      if (!el || !p) return;
+      const box = document.createElement('div');
+      box.className = 'wm-city';
+      box.append(el);
+      for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+      cityCard = new maplibregl.Marker({ element: box, anchor: 'bottom', offset: [0, -58] }).setLngLat([p.lng, p.lat]).addTo(map);
     },
     resetView() { stop(); map.flyTo({ padding: base(), zoom: homeZoom(), duration: dur(1100), essential: true }); },
     frameRadius(lat, lng, km) {

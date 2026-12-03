@@ -1247,3 +1247,32 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 /* No bar pinned under the directory (Bogo 2026-12-03): the numbers live on the city card. Sample listings and sample
    numbers keep their own "Sample" tags. */
 .world .wp__foot { display: none !important; }
+
+/* The city card at the top of the panel, in place of the hello (Bogo 2026-12-03). */
+.wct[hidden] { display: none; }
+.wct { flex: none; }
+.wct .wg__head { border-bottom: 0; padding-bottom: 6px; }
+.world[data-citytop] .wh, .world[data-citytop] .wp__greet { display: none !important; }
+.wct .wg__banner { height: clamp(150px, 20vh, 210px); }
+@media (min-width: 961px) {
+  .world[data-view='list'] .wct { width: var(--wl); margin: 28px auto 0; }
+  .world[data-view='list'] .wct .wg__banner { border-radius: var(--r-card); }
+  .world[data-view='list'][data-citytop] .wp__head { padding-top: 10px; }
+}
+
+/* The city card on the map (Bogo 2026-12-03): where the map shows, the card stands on the city's own point instead
+   of sitting in the panel. A small card: photo with the name, the score bar, the numbers. */
+.wm-city { width: min(340px, 78vw); z-index: 6 !important; border-radius: var(--r-card); overflow: hidden; background: var(--c-bg); color: var(--c-text); box-shadow: 0 0 0 1px var(--line), 0 24px 50px -20px rgb(0 0 0 / .5); cursor: default; }
+.wm-city .wg__head { position: relative; border-bottom: 0; padding-bottom: 12px; }
+.wm-city .wg__banner { height: 120px; }
+.wm-city::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; background: var(--c-bg); transform: translateX(-50%) rotate(45deg); box-shadow: 1px 1px 0 var(--line); }
+.wg__x { display: none; }
+.wm-city .wg__x { display: grid; place-items: center; position: absolute; top: 8px; right: 8px; z-index: 2; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.wm-city { overflow: visible; }
+.wm-city .wg__banner { border-radius: var(--r-card) var(--r-card) 0 0; }
+.wm-city .wg__stats { flex-wrap: wrap; row-gap: 10px; }
+.wm-city .wg__stats > div { flex: 1 1 40%; }
+.wm-party--pin { z-index: 4 !important; }
+.wm-party--pin { z-index: 7 !important; }
+/* On phones the map is short: the card on the pin is the photo, the bar and one line. */
+@media (max-width: 960px) { .wm-city { width: min(300px, 76vw); } .wm-city .wg__banner { height: 92px; } .wm-city .wg__stats { display: none; } }

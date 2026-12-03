@@ -102,6 +102,8 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         <span class="sr-only">Show or hide results</span><i aria-hidden="true"></i>
       </button>
 
+      {/* The city you are looking at sits here, at the very top, in place of the hello (Bogo 2026-12-03). */}
+      <div class="wct" data-city-top hidden></div>
       {/* A member is greeted here, inside World, by their own clock (Bogo 2026-11-29). Empty for visitors. */}
       {!kind && !city && <WorldHome />}
       <div class="wp__head">

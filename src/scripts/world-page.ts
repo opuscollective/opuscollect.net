@@ -73,6 +73,39 @@ export async function initWorld(root: HTMLElement) {
   const scrim = $('[data-scrim]');
   const host = $('[data-map]');
   const guide = $('[data-guide]');
+  // The city card (photo, name, score, numbers) is drawn with the guide, then lifted out of it (Bogo 2026-12-03:
+  // between the tabs and the results it got in the way). Where the map shows, it stands on the city's own point;
+  // in List, or with no map, it sits at the top of the panel in place of the hello.
+  const cityTop = $('[data-city-top]');
+  let cityHead: HTMLElement | null = null, cityShut = false;
+  function placeCityCard() {
+    const onMap = !!cityHead && !!map && !!place && view !== 'list' && !cityShut;
+    const onTop = !!cityHead && !onMap && (view === 'list' || !map);
+    if (onMap) { if (!cityHead!.closest('.wm-city')) map!.setCityCard(cityHead, place!); } else map?.setCityCard(null);
+    if (onTop && cityHead!.parentElement !== cityTop) cityTop.replaceChildren(cityHead!);
+    if (!onTop) cityTop.replaceChildren();
+    cityTop.hidden = !onTop; root.toggleAttribute('data-citytop', onTop);
+  }
+  const showCityTop = (on: boolean) => { if (!on) { cityHead = null; cityPinRows = []; map?.setCityPins([]); } placeCityCard(); };
+  // Events and sessions in the city being looked at, pinned on the map (Bogo 2026-12-03). Nothing here has an address
+  // the public may see, and a remote session has no place at all, so each pin stands at a spot inside the city that is
+  // made up from the row's own id: always the same spot for that row, never anyone's real location. Twelve at most.
+  type CityPin = { lat: number; lng: number; label: string; title: string; href: string; live?: boolean };
+  let cityPinRows: CityPin[] = [];
+  async function loadCityPins(slug: string | null, p: { lat: number; lng: number }, sig: string) {
+    cityPinRows = []; map?.setCityPins([]);
+    if (!slug) return;
+    type Row = { kind: string; key: string; when: string; href: string; title: string; tag?: string; live?: boolean; remote?: boolean };
+    const f = await fetch('/api/happening?city=' + encodeURIComponent(slug), { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { local: Row[] } | null;
+    if (!f || sig !== guideSig) return;
+    cityPinRows = f.local.filter((r) => r.when === 'up' && ['session', 'show', 'event'].includes(r.kind)).slice(0, 12).map((r) => {
+      let h = 2166136261; for (const c of r.key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+      const ang = (h % 360) * Math.PI / 180, km = 0.8 + ((h >>> 9) % 1000) / 1000 * 3.2;
+      return { lat: p.lat + (km / 111) * Math.cos(ang), lng: p.lng + (km / (111 * Math.cos(p.lat * Math.PI / 180))) * Math.sin(ang),
+        label: r.remote ? 'Remote session' : r.tag || 'Event', title: r.title, href: r.href, live: r.live };
+    });
+    map?.setCityPins(cityPinRows);
+  }
   const cards = $('[data-cards]');
   const track = $('[data-cards-track]');
   const mobile = matchMedia('(max-width: 860px)');
@@ -194,6 +227,7 @@ export async function initWorld(root: HTMLElement) {
     if (changedView) {
       // Previews follow the view: panel in Split, card in Map, drawer in List, sheet on phones.
       if (previewId) placePreview();
+      placeCityCard();
       requestAnimationFrame(() => map?.resize());
       // Once the new layout has settled, keep what was in the middle in the middle of the part you can see.
       setTimeout(() => { map?.resize(); map?.reframe(); }, 360);
@@ -533,12 +567,12 @@ export async function initWorld(root: HTMLElement) {
   /** The followable city for a place: a metro World knows (its id is what follows and events use). */
   const cityFor = (name: string) => { const c = CITIES.find((x) => x.name === name); return c ? { id: metroId(c), slug: citySlug(c.name), city: c } : null; };
   function renderGuide(): boolean {
-    if (!guideMode()) { guide.hidden = true; guideSig = ''; return false; }
+    if (!guideMode()) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
     const g = cityGuide(ALL, place!);
     const known = cityFor(place!.name);
     const ed = guideFor(known?.slug);
     // A city with an editorial guide always shows it, even before anyone there has published a profile.
-    if (!g.shelves.length && !ed) { guide.hidden = true; guideSig = ''; return false; }
+    if (!g.shelves.length && !ed) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
     const sig = `${place!.name}|${g.total}`;
     if (sig !== guideSig) {
       guideSig = sig;
@@ -553,11 +587,20 @@ export async function initWorld(root: HTMLElement) {
         + (g.total ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : '');
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
+      cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
+      if (cityHead) {
+        cityHead.remove();
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'wg__x'; x.setAttribute('aria-label', 'Hide the city card'); x.textContent = '×';
+        x.addEventListener('click', () => { cityShut = true; placeCityCard(); });
+        cityHead.append(x);
+      }
       void fillScore(sig, place!);
       guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
       if (known) loadHappening(known.id);
+      void loadCityPins(known?.slug ?? null, place!, sig);
     }
     guide.hidden = false;
+    placeCityCard();
     return true;
   }
   // ---------- Opus score ----------
@@ -569,11 +612,11 @@ export async function initWorld(root: HTMLElement) {
   }
   async function fillScore(sig: string, p: { name: string; lat: number; lng: number }) {
     const pop = await populationAround(p.lat, p.lng);
-    const box = guide.querySelector<HTMLElement>('[data-score]');
+    const box = cityHead?.querySelector<HTMLElement>('[data-score]');
     if (!pop || !box || sig !== guideSig) return;
     const m = scoreMembers(p), sc = score(m.n, pop);
     if (!sc) return;
-    const q = <T extends HTMLElement = HTMLElement>(k: string) => guide.querySelector<T>(`[data-score-${k}]`)!;
+    const q = <T extends HTMLElement = HTMLElement>(k: string) => cityHead!.querySelector<T>(`[data-score-${k}]`)!;
     q('pct').textContent = sc.pct;
     q('pct').title = `${sc.members.toLocaleString('en-US')} of ${pop.toLocaleString('en-US')} people. ${oneInText(sc)}.`;
     q('sample').hidden = !m.sample;
@@ -1346,6 +1389,7 @@ export async function initWorld(root: HTMLElement) {
         root.classList.add('is-ready');
         $('[data-map-loading]').hidden = true;
         if (place) map.setPlace(place);
+        placeCityCard(); map.setCityPins(cityPinRows);
         if (active) map.setActive(active);
         map.setParties(partyPins);
         map.setLive(livePins, openLive);
