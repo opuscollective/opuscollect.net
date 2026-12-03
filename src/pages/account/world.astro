@@ -32,7 +32,7 @@ const ICON: Record<string, string> = {
   city: '<path d="M12 21s7-5.6 7-11a7 7 0 10-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
 };
 ---
-<BaseLayout title="Home" noindex assistant={false}>
+<BaseLayout title="Home" noindex assistant={false} hideFooter>
   <section class="app">
     <div class="app__wrap app__wrap--wide mw" style="margin-inline:auto">
       <p class="t-meta app__kicker">Home</p>
@@ -89,27 +89,11 @@ const ICON: Record<string, string> = {
           <span class="mw__t">Cities</span>
           <span class="mw__s">The cities you follow and what’s happening there.</span>
         </a>
-        <a class="mw__tile" href="#settings">
+        <a class="mw__tile" href="/account">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.settings}></svg>
           <span class="mw__t">Settings</span>
-          <span class="mw__s">Account, profile, page and Discord.</span>
+          <span class="mw__s">Account, password and appearance.</span>
         </a>
-      </div>
-
-      <p class="mw__quick">
-        <a href="/works/mine?add=1">Add a work</a>
-        <a href="/account/bookings">Your bookings{myBookings ? ` (${myBookings})` : ''}</a>
-        <a href="/events/new">Create an event</a>
-        {groups.length > 0 && <a href="#group-chat" data-open-messages="group">Group chat</a>}
-      </p>
-
-      {/* Settings are also reachable from here (Bogo 2026-12-03). */}
-      <h2 class="mw__h" id="settings">Settings</h2>
-      <div class="mw__set">
-        <a href="/account"><b>Account</b><small>Email, password, appearance, online status</small></a>
-        <a href="/account/profile"><b>Profile</b><small>Name, photo, city, specialties</small></a>
-        <a href="/account/page"><b>Page and links</b><small>Look, banner, social links</small></a>
-        <a href="/account/discord"><b>Discord</b><small>Your Discord and your server</small></a>
       </div>
     </div>
   </section>
@@ -118,7 +102,6 @@ const ICON: Record<string, string> = {
 <style>
   .mw { max-width: 1040px; }
   html { scroll-behavior: smooth; }
-  .mw__h { scroll-margin-top: 24px; }
   .mw__me { display: flex; align-items: center; gap: 16px; margin-top: 32px; padding: 18px 22px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .mw__av { width: 56px; height: 56px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; flex: none; }
   .mw__who { flex: 1; min-width: 0; }
@@ -128,8 +111,10 @@ const ICON: Record<string, string> = {
   .mw__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
   /* Tiles are navigation only: one centered icon (or today's date), a title and what you'll find inside. */
   .mw__tile { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 8px; min-height: 210px; padding: 44px 20px 24px; border-radius: 20px; overflow: hidden; color: #f6f3ee; text-decoration: none;
-    background: linear-gradient(160deg, #1f1f1f, #0a0a0a); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); transition: transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s ease; }
-  /* Black and white (Bogo 2026-12-03): no coloured tiles. */
+    background: linear-gradient(155deg, hsl(var(--h, 220) 30% 30%), hsl(calc(var(--h, 220) + 40) 36% 15%)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); transition: transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s ease; }
+  /* Colour is back on the tiles (Bogo 2026-12-03: "we don't need to keep it all so dark"); the page stays black or white. */
+  .mw__tile:nth-child(1) { --h: 348; } .mw__tile:nth-child(2) { --h: 196; } .mw__tile:nth-child(3) { --h: 12; } .mw__tile:nth-child(4) { --h: 212; }
+  .mw__tile:nth-child(5) { --h: 148; } .mw__tile:nth-child(6) { --h: 266; } .mw__tile:nth-child(7) { --h: 38; } .mw__tile:nth-child(8) { --h: 230; }
   .mw__tile:hover { transform: translateY(-3px); box-shadow: 0 28px 50px -28px rgba(0, 0, 0, .65); }
   .mw__tile:focus-visible { outline: 2px solid var(--c-accent, #a9c7ec); outline-offset: 3px; }
   .mw__tile > svg { width: 44px; height: 44px; margin-bottom: 6px; fill: none; stroke: rgba(255, 255, 255, .78); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
@@ -138,16 +123,6 @@ const ICON: Record<string, string> = {
   .mw__date b { font-size: 34px; font-weight: 500; letter-spacing: -0.04em; margin-top: 4px; }
   .mw__t { font-size: 20px; font-weight: 500; letter-spacing: -0.03em; }
   .mw__s { max-width: 24ch; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, .7); }
-  .mw__quick { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 26px; font-size: 14px; }
-  .mw__quick a { color: var(--text-2); }
-  .mw__h { margin: 40px 0 10px; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; }
-  .mw__set { border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-  .mw__set a { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 22px; color: var(--text); text-decoration: none; }
-  .mw__set a + a { box-shadow: inset 0 1px 0 var(--line); }
-  .mw__set a:hover { background: var(--surface-sunken); }
-  .mw__set b { font-weight: 500; font-size: 16px; }
-  .mw__set small { color: var(--text-3); font-size: 13px; text-align: right; }
-  .mw__quick a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   @media (max-width: 860px) { .mw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mw__me { flex-wrap: wrap; } .mw__acts { width: 100%; } .mw__acts .btn-app { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; } }
   @media (max-width: 860px) { .mw__tile { min-height: 190px; padding: 36px 16px 20px; } .mw__t { font-size: 21px; } .mw__s { font-size: 13px; } }
 </style>

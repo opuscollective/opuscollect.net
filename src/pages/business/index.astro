@@ -167,7 +167,7 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
     )}
 
     <div class="panel" style="margin-top:16px">
-      <div class="row" style="justify-content:space-between"><h2>Requests waiting for you</h2><a class="link" href="/business/bookings" style="font-size:14px">All bookings</a></div>
+      <div class="row" style="justify-content:space-between"><h2>Requests waiting for you</h2><span style="display:flex;gap:18px"><a class="link" href="/account/bookings" style="font-size:14px">Sessions you booked</a><a class="link" href="/business/bookings" style="font-size:14px">All bookings</a></span></div>
       {pending.length === 0 ? <p class="empty"><b>No requests right now.</b>New requests appear here and in your email. Unanswered requests lapse after 48 hours.</p> : (
         <ul class="blist" role="list">{pending.slice(0, 5).map((b) => (
           <li class="bitem" data-booking={b.id}>

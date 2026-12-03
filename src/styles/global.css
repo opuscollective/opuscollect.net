@@ -223,3 +223,7 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .hapc.is-discord .hapc__media.is-blank { background-image: radial-gradient(120% 100% at var(--hx, 20%) 0%, color-mix(in srgb, var(--dc) 55%, transparent), transparent 72%), linear-gradient(160deg, color-mix(in srgb, var(--dc) 30%, var(--surface-hover)), var(--surface-hover)); color: var(--dc); }
 .hapc.is-discord .hapc__media.is-blank::before { width: 54px; height: 54px; border-radius: 0; background: currentColor; opacity: .9; -webkit-mask: var(--dc-mark) center / contain no-repeat; mask: var(--dc-mark) center / contain no-repeat; }
 
+
+/* A member is in an app, not on a website (Bogo 2026-12-03: "lose that bottom footer", "feel native"): no site footer
+   once signed in. About and the legal pages are in the side bar's More. */
+html.is-signed-in .ftr { display: none; }
