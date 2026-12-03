@@ -13,7 +13,7 @@ import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { session, type HapRow } from './happening';
 import { externalReady, syncDiscord, syncVoice } from './discord';
-import { invitesReady, listOpenSessions, sessionsReady } from './open-sessions';
+import { invitesReady, listOpenSessions, sessionsReady, mySessions } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
@@ -137,6 +137,11 @@ const isRoom = (r: HapRow) => r.src !== 'discord' || r.voice != null;
 export async function discordEvents(env: Env, t = now()): Promise<HapRow[]> {
   await syncDiscord(env, t).catch(() => undefined);
   return (await upcomingExternal(env, t, 40)).filter((r) => !isRoom(r)).map(({ metroId: _m, ...r }) => r);
+}
+
+/** My sessions (Bogo 2026-12-03: get back to a session you started): the ones the member hosts or is in, live or scheduled, invite-only too. */
+export async function mySessionRows(env: Env, userId: string, t = now()): Promise<HapRow[]> {
+  return (await mySessions(env.DB, userId, t)).map((s) => ({ ...session(s, true), live: s.startAt <= t, mine: true, tag: s.mine === 'host' ? 'Hosting' : 'Going' }));
 }
 
 /**
