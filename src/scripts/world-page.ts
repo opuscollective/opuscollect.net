@@ -449,8 +449,9 @@ export async function initWorld(root: HTMLElement) {
   function tilesHtml(ls: Listing[]): string {
     const parts = SECTIONS.map(([title, is]) => ({ title, items: ls.filter(is) })).filter((p) => p.items.length);
     results.classList.toggle('is-sectioned', parts.length > 1);
-    if (parts.length < 2) return ls.map((l) => tileHtml(l, 'grid')).join('');
-    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span></h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
+    // Studios alone: owners still see that they can add theirs (Bogo 2026-12-03: "people need to know they can").
+    if (parts.length < 2) return (parts[0]?.title === 'Studios' ? '<p class="wp__sec wp__sec--solo"><a class="wp__sec-a" href="/business">List your studio</a></p>' : '') + ls.map((l) => tileHtml(l, 'grid')).join('');
+    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span>${p.title === 'Studios' ? '<a class="wp__sec-a" href="/business">List your studio</a>' : ''}</h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
   }
 
   let lastIds = '';

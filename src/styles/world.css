@@ -1163,6 +1163,8 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 /* A mixed list: each kind under its own label, in its own rows. */
 .wp__sec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 18px 0 2px; padding: 0 4px; color: var(--c-text); }
 .wp__sec:first-child { margin-top: 6px; }
+.wp__sec--solo { margin: 0 0 2px; }
+.wp__sec-a { margin-left: auto; font-size: var(--wt-sub); font-weight: 500; letter-spacing: 0; color: var(--c-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .wp__sec span { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-faint); font-variant-numeric: tabular-nums; }
 .world .wp__results.is-sectioned { grid-auto-flow: row; }
 /* The pill. */

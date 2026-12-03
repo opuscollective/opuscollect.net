@@ -37,7 +37,21 @@ export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
-export interface MyDiscord { id: string; name: string; at: number }
+export interface MyDiscord { id: string; name: string; at: number; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null }
+const AVATAR = /^(a_)?[0-9a-f]{32}$/;
+/** The member's Discord picture, from Discord's own image host. Links made before the picture was kept are filled in once with the bot. */
+export async function myDiscordFace(env: Env, userId: string, mine?: MyDiscord | null): Promise<string | null> {
+  const m = mine ?? await myDiscord(env, userId);
+  if (!m) return null;
+  let av = m.avatar;
+  if (av === undefined && env.DISCORD_BOT_TOKEN) {
+    try {
+      const r = await fetch(`${API}/users/${m.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) });
+      if (r.ok) { av = ((await r.json()) as { avatar?: string | null }).avatar ?? null; await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ ...m, avatar: av } satisfies MyDiscord)); }
+    } catch { /* shown without the picture */ }
+  }
+  return av && AVATAR.test(av) ? `https://cdn.discordapp.com/avatars/${m.id}/${av}.png?size=64` : null;
+}
 export async function myDiscord(env: Env, userId: string): Promise<MyDiscord | null> {
   return (await env.WAITLIST.get<MyDiscord>(`dc:u:${userId}`, 'json').catch(() => null)) ?? null;
 }
@@ -67,7 +81,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   const token = tr.ok ? ((await tr.json()) as { access_token?: string }).access_token : null;
   if (!token) { console.error('discord link token', tr.status); throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.'); }
   const ur = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
-  const who = ur.ok ? ((await ur.json()) as { id?: string; username?: string; global_name?: string | null }) : null;
+  const who = ur.ok ? ((await ur.json()) as { id?: string; username?: string; global_name?: string | null; avatar?: string | null }) : null;
   if (!who || !SNOWFLAKE.test(String(who.id))) throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.');
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const owner = await env.WAITLIST.get(`dc:d:${id}`);
@@ -77,7 +91,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
   const before = await myDiscord(env, user.id);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
-  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ id, name, at: now() } satisfies MyDiscord));
+  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, user.id);
   await audit(env.DB, user.id, 'discord.link');
   return held.next;
