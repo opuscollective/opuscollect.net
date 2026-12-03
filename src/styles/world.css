@@ -1237,3 +1237,13 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 }
 /* Filters in List (Bogo 2026-12-03: the switch rows had blown up into page-high blocks): the same compact rows as Split. */
 .world[data-view='list'] .wp__switch { flex: none; }
+
+/* A city without a photograph (Bogo 2026-12-03): its own soft sky, the colour fixed by the city's name, with a
+   quiet horizon glow. The name and Follow sit on it exactly as on a photo. */
+.wg__banner--drawn { background:
+  radial-gradient(120% 90% at 78% 118%, hsl(calc(var(--h, 220) + 40) 60% 62% / .55), transparent 60%),
+  radial-gradient(90% 80% at 12% 0%, hsl(var(--h, 220) 45% 46% / .7), transparent 65%),
+  linear-gradient(160deg, hsl(var(--h, 220) 34% 26%), hsl(calc(var(--h, 220) + 50) 38% 13%)); }
+/* No bar pinned under the directory (Bogo 2026-12-03): the numbers live on the city card. Sample listings and sample
+   numbers keep their own "Sample" tags. */
+.world .wp__foot { display: none !important; }

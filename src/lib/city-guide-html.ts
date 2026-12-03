@@ -33,6 +33,14 @@ function scoreAndStats(g: GuideCounts): string {
 <p class="wg__sc-line" data-score-line hidden><span class="wt__sample" data-score-sample hidden>Sample</span><span data-score-next></span></p>`;
 }
 
+/** A city with no photograph still gets a face (Bogo 2026-12-03: every city should have a picture): a soft evening
+ *  sky in a colour that is always the same for that city, drawn in CSS. Never a stock photo of somewhere else. */
+export function cityHue(name: string): number {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 360;
+  return h;
+}
+
 export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: CityGuideEntry; followId?: string }): string {
   const e = o.entry;
   const p = e?.photo;
@@ -44,7 +52,7 @@ export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: Ci
   // No About section: Bogo 2026-12-03 found the city's history not relevant here. The copy stays in city-guides.ts.
   // The photo is the header: the city's name, region and live counts sit inside it, so the people are right beneath.
   return `<header class="wg__head">
-<div class="wg__banner${p ? '' : ' wg__banner--plain'}"${p ? ` style="--tone:${esc(p.tone)};--fx:${p.focusX ?? 50}%"` : ''}>
+<div class="wg__banner${p ? '' : ' wg__banner--drawn'}"${p ? ` style="--tone:${esc(p.tone)};--fx:${p.focusX ?? 50}%"` : ` style="--h:${cityHue(g.name)}"`}>
   ${img}
   <div class="wg__ov">
     <div class="wg__id">${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<h2 class="wg__title" id="wg-title">${esc(g.name)}</h2><p class="wg__meta" aria-live="polite">${esc([o.region, g.total ? '' : countsLine(g)].filter(Boolean).join(' · '))}</p></div>
