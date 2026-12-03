@@ -3,6 +3,8 @@
  * The member's navigation (Bogo 2026-11-29): one slim rail of icons on the left that shows its labels
  * beside them on wide screens (icons alone on narrower ones; it never slides over the page, Bogo found that messy), in place of the top bar, the floating Messages and Ask Opus chips and the profile's side bar.
  * Phones: the same destinations as a tab bar along the bottom.
+ * Trimmed (Bogo 2026-12-03): Home, World (Happening under it), Sessions, Messages; at the bottom the member, Discord, More.
+ * Events, Future and Settings are inside Home; Open a session is in Sessions.
  * Home (Bogo 2026-12-03: "Home then World") is the member's own hub, `/account/world`, first on the bar. Signing in still lands in World.
  * Signed-out visitors never see it (the marketing header stays); it shows on `html.is-signed-in`.
  * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
@@ -12,7 +14,7 @@ import ThemeSwitch from '../ui/ThemeSwitch.astro';
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
 const at = {
-  home: path === '/account/world',
+  home: under('/account', '/events', '/future'),
   world: under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   sessions: under('/sessions'),
   events: under('/events'),
@@ -26,7 +28,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l rail__word wordmark">Opus Collective</span>
   </a>
 
-  <a title="Home" class="rail__i rail__desk" href="/account/world" aria-current={cur(at.home)}>
+  <a title="Home" class="rail__i" href="/account/world" aria-current={cur(at.home)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/></svg></span>
     <span class="rail__l">Home</span>
   </a>
@@ -44,15 +46,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
     <span class="rail__l">Sessions</span>
   </a>
-  {/* Events and Future are their own places (Bogo 2026-12-03: an event is not a session; "a future on the left"). */}
-  <a title="Events" class="rail__i rail__desk" href="/events" aria-current={cur(at.events)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.700a1.800 1.800 0 0 0 0 3.600v1.700a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.700a1.800 1.800 0 0 0 0-3.600z"/><path d="M14.500 7v10" stroke-dasharray="1.500 2.500"/></svg></span>
-    <span class="rail__l">Events</span>
-  </a>
-  <a title="Future" class="rail__i rail__desk" href="/future" aria-current={cur(at.future)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg></span>
-    <span class="rail__l">Future</span>
-  </a>
   <a title="Messages" class="rail__i" href="/network?messages=1" data-open-messages="private">
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
     <span class="rail__l">Messages</span>
@@ -63,10 +56,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l">Profile</span>
   </a>
 
-  <a title="Open a session" class="rail__i rail__desk rail__act" href="/sessions/new">
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span>
-    <span class="rail__l">Open a session</span>
-  </a>
   <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
     <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
     <span class="rail__l" data-rail-name>Profile</span>
@@ -76,10 +65,6 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
     <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
     <span class="rail__l" data-rail-dc-l>Connect Discord</span>
-  </a>
-  <a title="Settings" class="rail__i rail__desk" href="/account" aria-current={cur(under('/account') && !at.home)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.300l2-1.500-2-3.400-2.300.9a7 7 0 0 0-2.200-1.300L14 3h-4l-.4 2.400a7 7 0 0 0-2.200 1.300l-2.300-.9-2 3.400 2 1.500a7 7 0 0 0 0 2.600l-2 1.500 2 3.400 2.300-.9a7 7 0 0 0 2.200 1.300L10 21h4l.4-2.400a7 7 0 0 0 2.200-1.300l2.300.9 2-3.400-2-1.500c.1-.4.1-.9.1-1.300z"/></svg></span>
-    <span class="rail__l">Settings</span>
   </a>
   <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>

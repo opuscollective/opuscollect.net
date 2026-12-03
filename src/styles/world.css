@@ -1192,3 +1192,28 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wp__bar .wp__chip, .wp__bar .wp__where { height: 30px; font-size: 13px; }
 .wp__bar .wp__count { flex: 1 1 160px; font-size: 13px; }
 @media (max-width: 960px) { .wp__bar { padding-inline: 14px; } }
+
+/* Two views on desktop (Bogo 2026-12-03): Split and List. The directory can't be put away for a full map. */
+@media (min-width: 961px) { .vs__b--map { display: none; } }
+/* The welcome is the mark and the hello only (Bogo 2026-12-03): Happening is on the side bar, not above the search. */
+.wh__go, [data-w-greet-go] { display: none !important; }
+
+/* List, cleaned (Bogo 2026-12-03: it didn't look good): one centred column on every World page. The hello, the search,
+   the categories, the count, the cities and the results share the same two edges; people sit five to a row and
+   cards two, with room between them. */
+@media (min-width: 961px) {
+  .world[data-view='list'] { --wl: min(980px, 100% - 64px); }
+  .world[data-view='list'] .wp__head { display: flex; flex-direction: column; gap: 12px; width: var(--wl); padding-top: 28px; align-items: stretch; }
+  .world[data-view='list'] .wp__head > * { width: 100%; max-width: none; margin-inline: 0; }
+  .world[data-view='list'] :is(.wp__bar, .wp__results, .wp__empty, .wp__foot, .wg, .wmy, .wses) { width: var(--wl); margin-inline: auto; padding-inline: 0; }
+  .is-signed-in .world[data-home][data-view='list'] .wp__head > *,
+  .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wp__foot, .wmy) { width: var(--wl); }
+  .is-signed-in .world[data-home][data-view='list'] .wh { padding-top: clamp(40px, 9vh, 96px); }
+  .world[data-view='list'] .wmy { margin-top: 14px; }
+  .world[data-view='list'] .wp__bar { padding-top: 12px; padding-bottom: 16px; }
+  .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 20px 12px; }
+  .world[data-view='list'] .wp__results > .wt--person, .world[data-view='list'] .wg__track > .wt--person { grid-column: span 2; }
+  .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person) { grid-column: span 5; }
+  .world[data-view='list'] .wp__sec { margin-top: 28px; }
+  .world[data-view='list'] .wp__foot { margin-top: 24px; }
+}

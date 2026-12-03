@@ -168,8 +168,9 @@ export async function initWorld(root: HTMLElement) {
   // ---------- View mode: Map, Split, List ----------
   const readPref = (): Partial<Record<'desktop' | 'mobile', View>> => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}'); } catch { return {}; } };
   const device = () => (mobile.matches ? 'mobile' : 'desktop');
-  /** Phones have Map and List only; a saved Split means Map there. */
-  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v ?? 'split');
+  /** Phones have Map and List only; a saved Split means Map there. Desktop has Split and List only (Bogo 2026-12-03:
+   *  the directory can't be put away for a full map), so a saved or asked Map means Split. */
+  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v === 'list' ? 'list' : 'split');
   // ?view=map|split|list (used by "Explore the World" on the homepage) wins over the saved choice for this visit.
   const askedView = new URLSearchParams(location.search).get('view');
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
