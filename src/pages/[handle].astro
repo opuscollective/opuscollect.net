@@ -16,7 +16,8 @@ import { connectionMetros, homeMetroOf, memberStats } from '@/server/progress';
 import { pageStyle } from '@/lib/page-style';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
-import { PLACE_BY_ID, visibleLabel } from '@/data/places';
+import { PLACE_BY_ID } from '@/data/places';
+import { flagOf, shortWhere } from '@/lib/place-short';
 import { getPublicProfile, mediaUrl } from '@/server/profiles';
 import { relationship, DEFAULT_INTRO, INTRO_MAX, profileConnections } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
@@ -50,7 +51,8 @@ if (p.status === 'published') await recordView(Astro.locals.runtime.env, Astro.l
 
 // Honour the member's location choice (city, metro area, state/country, or hidden).
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-const where = visibleLabel(p.placeId, p.locationVisibility);
+// US cities read "Birmingham, Alabama" (no country) with a small flag beside them (Bogo 2026-12-03).
+const { label: where, flag: whereFlag } = shortWhere(p.placeId, p.locationVisibility);
 // Links to the metro area on World, unless the member shows only a region or nothing.
 const metroPlace = p.placeId ? PLACE_BY_ID.get(PLACE_BY_ID.get(p.placeId)?.metroId ?? '') : undefined;
 const worldCity = p.locationVisibility === 'city' || p.locationVisibility === 'metro' ? metroPlace?.name : undefined;
@@ -160,7 +162,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           {(where || awayCity || (page.tagline && roles[0])) && (
             <p class="lp__city">
               {page.tagline && roles[0] && <span>{roles[0]}</span>}
-              {where && (worldCity ? <a class="mp__where" href={cityHref(worldCity)}>{where}</a> : <span>{where}</span>)}
+              {where && (worldCity ? <a class="mp__where" href={cityHref(worldCity)}>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</a> : <span>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</span>)}
               {awayCity && <a class="mp__where is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>}
             </p>
           )}
@@ -410,7 +412,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             <section class="lp__sec" id="cities">
               <h2 class="lp__h">Cities</h2>
               <ul class="lp__cities" role="list">{territory.map((t) => (
-                <li><a href={cityHref(t.name)}><b>{t.name}</b><small>{[t.kind === 'home' ? 'Home' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small></a></li>
+                <li><a href={cityHref(t.name)}><b>{flagOf(PLACE_BY_ID.get(t.id)?.country) && <i class="lp__flag" aria-hidden="true">{flagOf(PLACE_BY_ID.get(t.id)?.country)}</i>}{t.name}</b><small>{[t.kind === 'home' ? 'Home' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small></a></li>
               ))}</ul>
               {isOwner && <p class="lp__own"><a class="link" href="/account/page#cities">Add the cities you’ve been to</a></p>}
             </section>
@@ -773,6 +775,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .lp__what { margin: 16px 0 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--text-2); max-width: 46ch; text-wrap: balance; }
   .lp__city { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin: 8px 0 0; font-size: 15px; color: var(--text-3); }
   .lp__city > * + *::before { content: '·'; margin: 0 9px; color: var(--text-3); }
+  .lp__flag { margin-right: .45em; font-style: normal; font-size: .9em; }
   .lp__founder { margin: 14px 0 0; }
   .mp__soc { margin-top: 18px; }
   .mp__soc :global(.soc) { justify-content: center; gap: 10px; }
