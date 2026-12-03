@@ -1183,3 +1183,12 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 
 /* The city's Happening strip is off World's panel (Bogo 2026-12-03: "it's just filler"); Happening opens from the side bar. */
 .world [data-wh-on] { display: none !important; }
+
+/* One line under the category bar (Bogo 2026-12-03: the pills looked messy): where you are, any filters, then the
+   count, all one height on the search bar's left edge. The place is named once, by the location pill. */
+.wp__bar { flex-wrap: wrap; gap: 8px; padding-top: 6px; padding-bottom: 10px; }
+.wp__bar .wp__chips { display: contents; }
+.wp__bar .wp__chips[hidden] { display: none; }
+.wp__bar .wp__chip, .wp__bar .wp__where { height: 30px; font-size: 13px; }
+.wp__bar .wp__count { flex: 1 1 160px; font-size: 13px; }
+@media (max-width: 960px) { .wp__bar { padding-inline: 14px; } }

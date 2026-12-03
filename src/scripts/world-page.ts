@@ -337,7 +337,8 @@ export async function initWorld(root: HTMLElement) {
   function renderChips() {
     const c: string[] = [];
     // The city guide already names the place (and its photo is the way back out), so the chip only shows without it.
-    if (place && !guideMode()) c.push(chipHtml('place', `Near ${place.name}`));
+    // The location pill beside the count already names the place (Bogo 2026-12-03: two pills saying Birmingham looked messy).
+    if (place && !guideMode() && $('[data-where-label]').textContent !== place.name) c.push(chipHtml('place', `Near ${place.name}`));
     if (f.specialty) c.push(chipHtml('specialty', SPECIALTIES[f.specialty].plural));
     if (f.genre) c.push(chipHtml('genre', f.genre));
     if (f.studioType) c.push(chipHtml('studioType', { commercial: 'Recording studios', home: 'Home studios', remote: 'Remote services' }[f.studioType]));
@@ -1114,7 +1115,7 @@ export async function initWorld(root: HTMLElement) {
   const whereList = $<HTMLUListElement>('[data-where-list]');
   const whereCityBtn = $<HTMLButtonElement>('[data-where-city]');
   const whereBtns = () => root.querySelectorAll<HTMLButtonElement>('[data-where-opts] button');
-  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; };
+  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; renderChips(); };
   whereLabel();
 
   function showWhere() {
