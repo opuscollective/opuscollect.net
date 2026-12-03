@@ -113,7 +113,7 @@ export function externalRow(x: { id: string; source: string; title: string; imag
   return {
     kind: 'session', key: 'xsession:' + x.id, when: 'up', at: x.start_at, href: x.join_url, title: x.title, image: x.image_url, tag: SOURCE_TAG[x.source] ?? 'Session', live,
     sub: [x.host_name, !voice && !live && x.people ? `${x.people} interested` : ''].filter(Boolean).join(' · '),
-    ...(x.source.startsWith('discord') ? { src: 'discord' as const } : {}), ...(voice ? { voice: x.people ?? 0 } : {}),
+    ...(x.source.startsWith('discord') ? { src: 'discord' as const, remote: true } : {}), ...(voice ? { voice: x.people ?? 0 } : {}),
   };
 }
 

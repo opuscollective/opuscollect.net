@@ -125,12 +125,12 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
             <button type="button" role="radio" aria-checked="false" data-kind="organization">Groups</button>
-            <button type="button" role="radio" aria-checked="false" data-sessions-tab>Sessions</button>
           </div>
           <ViewSwitcher />
         </div>
 
-        <div class="wp__quick" data-quick role="group" aria-label="Quick filters"></div>
+        {/* The one-tap pills are gone from view (Bogo 2026-12-03: remove that section); the same filters live in Filters. */}
+        <div class="wp__quick" data-quick role="group" aria-label="Quick filters" hidden></div>
         <div class="wp__radius" data-radius hidden>
           <input type="range" min="10" max="300" step="10" value="50" aria-label="Radius in miles" data-radius-range />
           <output data-radius-out>50 mi</output>
@@ -173,6 +173,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
               {HIRE_ENABLED && <label class="wp__switch" data-only="musician"><input type="checkbox" role="switch" data-hire /><span>For hire</span></label>}
               <label class="wp__switch"><input type="checkbox" role="switch" data-inview checked /><span>Only show the area on the map</span></label>
             </div>
+            <button type="button" class="wp__radius-open" data-radius-open>Radius: everyone within a distance</button>
             <div class="wp__factions">
               <button type="button" class="wp__btn wp__btn--quiet" data-reset>Reset</button>
               <button type="button" class="wp__btn" data-filters-done>Show results</button>

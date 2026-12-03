@@ -87,23 +87,22 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     const guide = document.querySelector<HTMLButtonElement>('[data-oa-launch]');
     if (!guide) ask.closest('li')!.hidden = true;
     ask.addEventListener('click', () => { set(false); guide?.click(); });
-    // Sessions: already in World, switch to its Sessions tab without leaving the page.
+    // Sessions is its own part of World (Bogo 2026-12-03): the left panel becomes Sessions, the map stays.
+    // Already in World, it switches without leaving the page; World switches back.
     const ses = rail.querySelector<HTMLElement>('[data-rail-sessions]');
-    const world = rail.querySelector<HTMLElement>('a[href="/world"]');
-    const mark = () => {
-      const on = !!document.querySelector('[data-sessions-tab][aria-checked="true"]');
-      if (!document.querySelector('[data-sessions-tab]')) return;
-      on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
-      on ? world?.removeAttribute('aria-current') : world?.setAttribute('aria-current', 'page');
-    };
-    ses?.addEventListener('click', (e) => {
-      const tab = document.querySelector<HTMLElement>('[data-sessions-tab]');
-      if (!tab || !tab.offsetParent) return;
-      e.preventDefault(); if (tab.getAttribute('aria-checked') !== 'true') tab.click();
-      document.querySelector<HTMLElement>('[data-panel]')?.scrollTo({ top: 0 });
-    });
-    const kinds = document.querySelector('[data-kinds]');
-    if (kinds) { new MutationObserver(mark).observe(kinds, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] }); mark(); }
+    const worldLink = rail.querySelector<HTMLElement>('a[href="/world"]');
+    const worldEl = document.querySelector<HTMLElement>('[data-world]');
+    if (worldEl?.querySelector('[data-sessions-panel]')) {
+      const mark = () => {
+        const on = worldEl.hasAttribute('data-sessions');
+        on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
+        on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
+      };
+      const go = (on: boolean) => (e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
+      ses?.addEventListener('click', go(true));
+      worldLink?.addEventListener('click', (e) => { if (worldEl.hasAttribute('data-sessions')) go(false)(e); });
+      new MutationObserver(mark).observe(worldEl, { attributes: true, attributeFilter: ['data-sessions'] }); mark();
+    }
     // Search: World's own search box. Already in World, it just takes the cursor.
     rail.querySelector('[data-rail-search]')?.addEventListener('click', (e) => {
       const q = document.querySelector<HTMLInputElement>('[data-world] [data-q], .world [data-q]');

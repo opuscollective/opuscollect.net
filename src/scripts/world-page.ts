@@ -310,6 +310,8 @@ export async function initWorld(root: HTMLElement) {
     if (!x) return;
     x.toggle(); changed();
   });
+  // Radius, now reached from Filters: the same slider, opened under the tabs.
+  root.querySelector('[data-radius-open]')?.addEventListener('click', () => { QUICK[0].toggle(); setFilters(false); changed(); });
   function syncQuick() {
     syncRadius();
     quick.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => {
@@ -557,16 +559,15 @@ export async function initWorld(root: HTMLElement) {
     if (!sc) return;
     const q = <T extends HTMLElement = HTMLElement>(k: string) => guide.querySelector<T>(`[data-score-${k}]`)!;
     q('pct').textContent = sc.pct;
+    q('pct').title = `${sc.members.toLocaleString('en-US')} of ${pop.toLocaleString('en-US')} people. ${oneInText(sc)}.`;
     q('sample').hidden = !m.sample;
-    q('of').textContent = `${sc.members.toLocaleString('en-US')} of ${pop.toLocaleString('en-US')} people · ${oneInText(sc)}`;
     q('next').textContent = nextText(sc, p.name);
     const bar = q('bar'), pct = Math.round((sc.next?.progress ?? 1) * 100);
     bar.setAttribute('aria-valuenow', String(pct));
     bar.setAttribute('aria-valuetext', `${sc.pct} of ${p.name} is on Opus. ${nextText(sc, p.name)}.`);
     q('pop').textContent = compact(pop);
-    q('pop').title = `People living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
-    q('popbox').hidden = false;
-    box.hidden = false;
+    q('pop').title = `${pop.toLocaleString('en-US')} people living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
+    q('popbox').hidden = false; q('line').hidden = false; bar.hidden = false; box.hidden = false;
     // The bar fills from empty once it is on screen (a cut when motion is off).
     requestAnimationFrame(() => bar.style.setProperty('--p', `${Math.max(pct, sc.members ? 3 : 0)}%`));
   }
