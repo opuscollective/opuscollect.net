@@ -127,7 +127,7 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-interface Room { channel: string; until: number }
+interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
  * server's ordinary invite), so opening a session never fails because of Discord.
@@ -147,7 +147,7 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
     const channel = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
     const until = roomUntil(s.startAt, s.endAt);
-    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until } satisfies Room), { metadata: { channel, until } });
+    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: Math.max(now(), s.startAt) } satisfies Room), { metadata: { channel, until } });
     const ir = await fetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
     const url = ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
     if (!url) { console.error('discord invite', ir.status); await closeRoom(env, s.id); return null; }
@@ -171,11 +171,51 @@ export async function closeRoom(env: Env, sessionId: string) {
   if (r && (r.ok || r.status === 404)) await env.WAITLIST.delete(key);
 }
 
-/** Channels whose sessions are over, removed while someone looks at Sessions. At most every five minutes, ten a pass. */
+/** An empty room goes after this long with nobody from the session in it (Bogo 2026-12-03: empty rooms should go away). */
+const EMPTY_MS = 15 * 60_000;
+/**
+ * Is anyone from the session in its voice channel? Asked per person with the bot (the host and the people accepted,
+ * those who connected Discord), so it needs no always-open connection. 'unknown' whenever Discord's answer isn't a
+ * clear yes or a clear "not in voice": a room is only ever removed on a clear empty.
+ */
+async function roomState(env: Env, sessionId: string, channel: string): Promise<'busy' | 'empty' | 'unknown' | 'waiting'> {
+  const ses = await env.DB.prepare("SELECT host_user_id, start_at, status FROM open_sessions WHERE id = ?").bind(sessionId).first<{ host_user_id: string; start_at: number; status: string }>();
+  if (!ses || ses.status !== 'open') return 'empty';
+  if (ses.start_at > now()) return 'waiting';
+  const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 12").bind(sessionId).all<{ user_id: string }>();
+  for (const uid of [ses.host_user_id, ...results.map((r) => r.user_id)]) {
+    const d = await myDiscord(env, uid);
+    if (!d) continue;
+    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (!r) return 'unknown';
+    if (r.ok) { if (String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') === channel) return 'busy'; continue; }
+    // Only Discord's own "this person is not in voice" (code 10065) counts as absent; any other refusal is not an answer.
+    if (r.status !== 404 || ((await r.json().catch(() => ({}))) as { code?: number }).code !== 10065) return 'unknown';
+  }
+  return 'empty';
+}
+
+/**
+ * Channels whose sessions are over, and channels left empty, removed while someone looks at Sessions. At most every
+ * five minutes, ten a pass. A room empty for EMPTY_MS after the session started also ends the session on Opus.
+ */
 export async function sweepRooms(env: Env, t = now()) {
   if (!linkOn(env) || (await env.WAITLIST.get('dc:sweep'))) return;
   await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 300 });
-  const { keys } = await env.WAITLIST.list<{ until?: number }>({ prefix: 'dc:room:', limit: 200 });
-  const due = keys.filter((k) => (k.metadata?.until ?? 0) < t).slice(0, 10);
-  for (const k of due) await closeRoom(env, k.name.slice('dc:room:'.length));
+  const { keys } = await env.WAITLIST.list<{ channel?: string; until?: number }>({ prefix: 'dc:room:', limit: 200 });
+  let n = 0;
+  for (const k of keys) {
+    if (n >= 10) break;
+    const id = k.name.slice('dc:room:'.length);
+    if ((k.metadata?.until ?? 0) < t) { n++; await closeRoom(env, id); continue; }
+    const room = await env.WAITLIST.get<Room>(k.name, 'json').catch(() => null);
+    if (!room) continue;
+    n++;
+    const state = await roomState(env, id, room.channel).catch(() => 'unknown' as const);
+    if (state === 'busy') await env.WAITLIST.put(k.name, JSON.stringify({ ...room, seen: t } satisfies Room), { metadata: { channel: room.channel, until: room.until } });
+    else if (state === 'empty' && t - (room.seen ?? 0) > EMPTY_MS) {
+      await env.DB.prepare("UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2 AND status = 'open' AND start_at <= ?1").bind(t, id).run().catch(() => undefined);
+      await closeRoom(env, id);
+    }
+  }
 }
