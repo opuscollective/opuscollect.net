@@ -6,7 +6,6 @@ import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import MadeWith from '@/components/profile/MadeWith.astro';
 import FounderMark from '@/components/ui/FounderMark.astro';
 import OpusMark from '@/components/ui/OpusMark.astro';
-import Journey from '@/components/profile/Journey.astro';
 import SideBar from '@/components/profile/SideBar.astro';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
 import { tracksBy } from '@/server/feedback';
@@ -14,7 +13,6 @@ import { postsBy, type FeedItem } from '@/server/posts';
 import FeedRow from '@/components/feed/FeedRow.astro';
 import SocialRow from '@/components/profile/SocialRow.astro';
 import { connectionMetros, homeMetroOf, memberStats } from '@/server/progress';
-import { achievements, levelOf, points } from '@/lib/progress';
 import { pageStyle } from '@/lib/page-style';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
@@ -87,6 +85,8 @@ const featuredWork = record.find((x) => x.id === picks.featured) ?? null;
 const essentialIds = new Set(essentials.map((x) => x.id));
 const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
 const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
+// The landing-page top (Bogo 2026-12-03, his own site as the reference): one large picture that fades into the page.
+const hero = photo ?? (p.coverKey ? mediaUrl(p.coverKey) : null);
 const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includes(k);
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const founder = p.distinction === 'founder';
@@ -109,23 +109,22 @@ const territory = (() => {
   for (const id of page.cities) add(id, 'marked');
   return out;
 })();
-const lv = levelOf(points(stats));
 const rail = show('journey');
 const ord = (k: string) => page.order.indexOf(k as never);
 const hasAbout = !!(roles.length > 1 || p.achievements.length || p.collaborations.length || p.portfolio.length);
 const byLine = (x: (typeof record)[number]) => [x.artist && (!x.own || !x.roles.includes('Primary Artist')) ? x.artist : null, x.own && x.roles.length === 1 && x.roles[0] === 'Primary Artist' ? null : x.roles.length ? x.roles.join(', ') : null].filter(Boolean).join(' · ');
 const leadIds = essentials.length ? essentials.map((x) => x.id) : featuredWork ? [featuredWork.id] : [];
 const shelf = [...(leadIds.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record), ...record.filter((x) => !leadIds.includes(x.id))]
-  .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, line: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, genres: x.genres.slice(0, 3), with: made.get(x.id),
+  .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, kind: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), date: x.releaseDate && x.releaseDate.length >= 10 ? Number(x.releaseDate.slice(5, 7)) + '.' + x.releaseDate.slice(8, 10) : '', by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, genres: x.genres.slice(0, 3), with: made.get(x.id),
     listen: RELEASE_LINK_KEYS.filter((k) => /^https?:\/\//.test(x.links[k] ?? '')).slice(0, 3).map((k) => ({ label: k === 'other' ? 'Listen' : RELEASE_LINK_LABEL[k], url: x.links[k]! })) }));
 const FIRST = 4;
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
-const earned = achievements(stats).filter((a) => a.earned).sort((a, b) => (page.pins.includes(b.id) ? 1 : 0) - (page.pins.includes(a.id) ? 1 : 0) || b.tier - a.tier);
 const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
-const hasSide = feed.length > 0 || workedWith.length > 0 || clans.length > 0 || (show('about') && hasMore) || rail;
+// Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
+const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
 // Songs the member posted for feedback lead their Feed (Bogo 2026-11-28: the profile is where songs get heard and talked about).
 const songs = p.status === 'published' || isOwner ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
 // Rating needs a confirmed member with a live profile; the server checks again on every tap.
@@ -139,78 +138,41 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 <BaseLayout title={p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={`--mp-hue:${hue};${look.css}`}>
-    <div class="mp__wash" aria-hidden="true"></div>
     <div class="mp__inner">
-      <div class:list={['mp__banner', 'pf-bd', { 'has-cover': !!p.coverKey }]} data-backdrop={look.backdrop} role="img" aria-label={p.coverKey ? `Banner of ${p.displayName}` : undefined} aria-hidden={p.coverKey ? undefined : 'true'}>
-        {p.coverKey && <span class="mp__cover" style={`background-image:url(${mediaUrl(p.coverKey)})`}></span>}
-      </div>
-      <header class:list={['mp__head', { 'no-photo': !photo }]}>
-        <div class:list={['mp__photo', { 'st-blank': !photo }]} style={`view-transition-name:pf-${p.handle};` + (photo ? `background-image:url(${photo})` : '')} role="img" aria-label={photo ? `Photo of ${p.displayName}` : p.displayName}></div>
+      <header class="mp__head">
+        {hero ? (
+          <div class="lp__hero" style={`view-transition-name:pf-${p.handle};background-image:url(${hero})`} role="img" aria-label={`Photo of ${p.displayName}`}></div>
+        ) : <div class="lp__nohero st-blank" aria-hidden="true"></div>}
         <div class="mp__id">
           <div class="mp__line">
             <h1 class="mp__name"><span>{p.displayName}</span></h1>
             {p.verification === 'verified' && (
               <details class="mp__vf">
-                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={22} /></summary>
+                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={26} /></summary>
                 <div role="note">
                   <b>Opus Verified</b>
                   <p>Given by Opus, one person at a time, for real work in music. It can’t be bought or applied for.</p>
-                  <p>Verified members can pin up to six Signatures and show under the Verified filter in World.</p>
                 </div>
               </details>
             )}
-            {founder && <FounderMark />}
           </div>
-          <p class="mp__what">
-            <b>{roles[0] ?? 'Opus member'}</b>
-            {(where || awayCity) && (
-              <span class="mp__based">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.500-5.600-6.500-10.500a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21Z"/><circle cx="12" cy="10.300" r="2.200"/></svg>
-                <span>
-                  {awayCity && <><a class="mp__where is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>{where && ' · '}</>}
-                  {where && (worldCity ? <a class="mp__where" href={cityHref(worldCity)}>{where}</a> : where)}
-                </span>
-              </span>
-            )}
-          </p>
-          {page.tagline && <p class="mp__tag">{page.tagline}</p>}
+          <p class="lp__what">{page.tagline || roles[0] || 'Opus member'}</p>
+          {(where || awayCity || (page.tagline && roles[0])) && (
+            <p class="lp__city">
+              {page.tagline && roles[0] && <span>{roles[0]}</span>}
+              {where && (worldCity ? <a class="mp__where" href={cityHref(worldCity)}>{where}</a> : <span>{where}</span>)}
+              {awayCity && <a class="mp__where is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>}
+            </p>
+          )}
+          {founder && <p class="lp__founder"><FounderMark /></p>}
+          {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={24} /></div>}
+          {page.links.length > 0 && (
+            <div class="mp__linkrow">
+              {page.links.map((l) => <a class="mp__link" href={l.url} target="_blank" rel="noopener nofollow ugc"><span>{l.label}</span> ↗</a>)}
+            </div>
+          )}
           {p.bio && <p class="mp__bio" data-bio>{p.bio}</p>}
           {isOwner && !page.tagline && !p.bio && <a class="mp__hint" href="/account/profile">Add a bio so people know what you do</a>}
-          {(roles.length > 1 || p.genres.length > 0) && (
-            <ul class="mp__does" role="list" aria-label="Specialties and genres">
-              {roles.slice(1).map((r) => <li class="is-role">{r}</li>)}
-              {p.genres.slice(0, 5).map((g) => <li>{g}</li>)}
-            </ul>
-          )}
-          {(page.links.length > 0 || links.length > 0) && (
-            <div class="mp__linkrow">
-              {page.links.map((l) => (
-                <a class="mp__link" href={l.url} target="_blank" rel="noopener nofollow ugc">
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.500 4.500 0 0 0 6.400 0l3-3a4.500 4.500 0 0 0-6.400-6.400l-1.200 1.200M14 10a4.500 4.500 0 0 0-6.400 0l-3 3a4.500 4.500 0 0 0 6.400 6.400l1.200-1.200"/></svg>
-                  <span>{l.label}</span>
-                </a>
-              ))}
-              {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={18} /></div>}
-            </div>
-          )}
-          <ul class="mp__facts" role="list">
-            {hire.length > 0 && <li class="is-on">For hire</li>}
-            <li><a class="mp__where" href={record.length ? '#works' : undefined}><b>{record.length.toLocaleString('en-US')}</b> {record.length === 1 ? 'work' : 'works'}</a></li>
-            {stats.creditsEarned > 0 && <li><b>{stats.creditsEarned.toLocaleString('en-US')}</b> {stats.creditsEarned === 1 ? 'credit' : 'credits'}</li>}
-            <li><a class="mp__where" href={isOwner ? '/network' : undefined}><b>{connections.toLocaleString('en-US')}</b> {connections === 1 ? 'connection' : 'connections'}</a></li>
-            {joined && <li>Joined {joined}</li>}
-          </ul>
-          {/* When the visitor shares something with this member, that row replaces the general one. */}
-          {connections > 0 && shared.mutualCount === 0 && shared.works.length === 0 && (
-            <div class="mp__people">
-              {people.faces.length > 0 && <span class="mp__faces" aria-hidden="true">{people.faces.map((f) => (
-                <a href={`/${f.handle}`} tabindex="-1" title={f.name} style={f.photoKey ? `background-image:url(${mediaUrl(f.photoKey)})` : ''}>{!f.photoKey && f.name.slice(0, 1)}</a>
-              ))}</span>}
-              <span class="mp__people-t">
-                {people.faces.length > 0 ? <>Connected with {firstNames.join(', ')}{connections > firstNames.length && ` and ${connections - firstNames.length} ${connections - firstNames.length === 1 ? 'other' : 'others'}`}</> : `${connections} ${connections === 1 ? 'connection' : 'connections'}`}
-              </span>
-            </div>
-          )}
           {(shared.mutualCount > 0 || shared.works.length > 0) && (
             <div class="mp__shared">
               <span class="mp__faces">
@@ -331,11 +293,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       {isEmpty && !isOwner && hire.length === 0 ? (
         <p class="mp__new">{p.displayName} is new to Opus. Their works and credits will appear here.</p>
       ) : (
-      <div class:list={['mp__grid', { 'has-side': hasSide }]}>
-        <div class="mp__main">
+      <div class="lp">
           {HIRE_ENABLED && (hire.length > 0 || isOwner) && (
-            <section class="mp__sec mp__hire" id="hire" style="order:-3">
-              <h2 class="mp__h">Work with {p.displayName.split(' ')[0]}</h2>
+            <section class="lp__sec mp__hire" id="hire">
+              <h2 class="lp__h">Work with {p.displayName.split(' ')[0]}</h2>
               {hire.length > 0 ? (
                 <ul class="mp__svc" role="list">{hire.map((x) => (
                   <li>
@@ -348,45 +309,55 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
             </section>
           )}
-          {stream.length > 0 && (
-            <section class="mp__sec" id="feed" style="order:-2">
-              <h2 class="mp__h">Posts{isOwner && <a class="mp__h-act" href="/feedback">Post</a>}</h2>
-              <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
-            </section>
-          )}
           {show('works') && (record.length > 0 || isOwner) && (
-            <section class="mp__sec" id="works" style={`order:${ord('works')}`}>
-              <h2 class="mp__h">Works {record.length > 0 && <span>{record.length}</span>}{isOwner && record.length > 0 && <a class="mp__h-act" href="/works/mine?add=1">Add</a>}</h2>
+            <section class="lp__sec" id="works">
+              <h2 class="lp__h">Releases</h2>
               {record.length > 0 ? (
                 <>
-                  <ul class="wk" role="list" data-works>{shelf.map((x, i) => (
+                  <ul class:list={['rl', { 'is-one': shelf.length === 1 }]} role="list" data-works>{shelf.map((x, i) => (
                     <li>
-                      <a class="wk__cover mp__tile" href={`/r/${x.id}`} tabindex="-1" aria-hidden="true" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></a>
-                      <div class="wk__t">
-                        <small class="wk__k">{x.line}{x.mark && <i>{x.mark}</i>}</small>
-                        <a class="wk__n" href={`/r/${x.id}`}>{x.title}</a>
-                        {x.by && <span class="wk__by">{x.by}</span>}
-                        {x.about && <p class="wk__about">{x.about}</p>}
-                        {isOwner && !x.about && x.own && <a class="wk__hint" href={`/works/${x.id}`}>Say what this is</a>}
-                        {(x.genres.length > 0 || x.with || x.listen.length > 0) && (
-                          <div class="wk__meta">
-                            {x.genres.map((g) => <span class="wk__g">{g}</span>)}
-                            <MadeWith with={x.with} />
-                            {x.listen.map((l) => <a class="wk__l" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} ↗</a>)}
-                          </div>
-                        )}
-                      </div>
+                      <a class="rl__a" href={`/r/${x.id}`}>
+                        <span class="rl__cover mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></span>
+                        <b class="rl__n">{x.title}{x.date && <i> — {x.date}</i>}</b>
+                      </a>
+                      <small class="rl__k">{[x.kind, x.by].filter(Boolean).join(' · ')}</small>
+                      {x.about && <p class="rl__about">{x.about}</p>}
+                      {isOwner && !x.about && x.own && <a class="wk__hint" href={`/works/${x.id}`}>Say what this is</a>}
+                      {(x.with || x.listen.length > 0) && (
+                        <div class="rl__meta">
+                          <MadeWith with={x.with} />
+                          {x.listen.map((l) => <a class="wk__l" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} ↗</a>)}
+                        </div>
+                      )}
                     </li>
                   ))}</ul>
                   {shelf.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {record.length}</button>}
+                  {isOwner && <p class="lp__own"><a class="link" href="/works/mine?add=1">Add a release</a></p>}
                 </>
               ) : (
-                <a class="mp__addwork" href="/works/mine?add=1"><i aria-hidden="true">+</i><span><b>Add your first work</b><small>Search a song or paste a link</small></span></a>
+                <a class="mp__addwork" href="/works/mine?add=1"><i aria-hidden="true">+</i><span><b>Add your first release</b><small>Search a song or paste a link</small></span></a>
               )}
             </section>
           )}
+          {stream.length > 0 && (
+            <section class="lp__sec" id="feed">
+              <h2 class="lp__h">Posts</h2>
+              <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
+            </section>
+          )}
+          {ahead.length > 0 && (
+            <section class="lp__sec">
+              <h2 class="lp__h">Coming up</h2>
+              <ul class="act" role="list">{ahead.map((f, i) => (
+                <li><a href={f.href}>
+                  <span class:list={['act__i', 'mp__tile', { 'is-round': f.round }]} style={f.image ? `background-image:url(${f.image})` : `--c:${(hue + 20 + i * 53) % 360}`}></span>
+                  <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
+                </a></li>
+              ))}</ul>
+            </section>
+          )}
           {show('credits') && p.credits.length > 0 && (
-            <section class="mp__sec" style={`order:${ord('credits')}`}><h2 class="mp__h">{record.length ? 'Other credits' : 'Credits'}</h2>
+            <section class="lp__sec"><h2 class="lp__h">Credits</h2>
               <ul class="mp__credits" role="list">
                 {p.credits.map((c) => (
                   <li>
@@ -397,77 +368,59 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </ul>
             </section>
           )}
-        </div>
-        {hasSide && (
-          <aside class="mp__side" aria-label={'More about ' + p.displayName}>
-            {feed.length > 0 && (
-              <section>
-                <h2 class="sd__h">Activity</h2>
-                <ul class="act" role="list">{feed.slice(0, 6).map((f, i) => (
-                  <li><a href={f.href}>
-                    <span class:list={['act__i', 'mp__tile', { 'is-round': f.round }]} style={f.image ? `background-image:url(${f.image})` : `--c:${(hue + 20 + i * 53) % 360}`}></span>
-                    <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
-                  </a></li>
-                ))}</ul>
-              </section>
-            )}
-            {(workedWith.length > 0 || clans.length > 0) && (
-              <section>
-                <h2 class="sd__h">Works with</h2>
-                {workedWith.length > 0 && (
-                  <div class="mp__people">
-                    <span class="mp__faces" aria-hidden="true">{workedWith.slice(0, 5).map((f) => (
-                      <a title={f.name} class:list={{ 'st-blank': !f.photoKey }} style={f.photoKey ? `background-image:url(${mediaUrl(f.photoKey)})` : ''}></a>
-                    ))}</span>
-                    <span class="mp__people-t">{workedWith.slice(0, 2).map((f) => f.name).join(', ')}{workedWith.length > 2 && ` and ${workedWith.length - 2} more`}</span>
-                  </div>
-                )}
-                {clans.length > 0 && (
-                  <ul class="mp__groups" role="list" aria-label="Groups">
-                    {clans.map((m) => (
-                      <li><a href={m.clan.href} title={[m.clan.typeLabel, m.roles.join(', ')].filter(Boolean).join(' · ')}>
-                        <span class:list={['mp__gl', { 'st-blank': !m.clan.photo }]} style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}></span>
-                        <span class="mp__gn">{m.clan.name}</span>
-                      </a></li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
-            {show('about') && hasMore && (
-              <section>
-                <h2 class="sd__h">About</h2>
-                {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
-                {p.collaborations.length > 0 && <ul class="mp__tags" role="list">{p.collaborations.map((a) => <li>{a}</li>)}</ul>}
-                {p.portfolio.length > 0 && <ul class="mp__links" role="list">{p.portfolio.map((x) => <li><a href={x.url} target="_blank" rel="noopener nofollow ugc">{x.title || new URL(x.url).hostname} ↗</a></li>)}</ul>}
-              </section>
-            )}
-            {rail && (
-              <section id="journey">
-                <h2 class="sd__h">On Opus</h2>
-                {earned.length > 0 && (
-                  <ul class="bdg" role="list" aria-label="Earned on Opus">{earned.slice(0, 6).map((a) => <li title={a.how}>{a.name}</li>)}{earned.length > 6 && <li class="is-more">+{earned.length - 6}</li>}</ul>
-                )}
-                <dl class="sd__rows">
-                  {joined && <div><dt>Joined</dt><dd>{joined}</dd></div>}
-                  <div><dt>Level</dt><dd>{lv.level} · {lv.name}</dd></div>
-                  {territory.length > 0 && (
-                    <div><dt>{territory.length === 1 ? 'City' : 'Cities'}</dt><dd>{territory.slice(0, 4).map((t, i) => <>{i > 0 && ', '}<a class="mp__where" href={cityHref(t.name)} title={[t.kind === 'home' ? 'Home' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || undefined}>{t.name}</a></>)}{territory.length > 4 && ` and ${territory.length - 4} more`}</dd></div>
-                  )}
-                </dl>
-                {isOwner && (
-                  <details class="sd__own">
-                    <summary>Your progress <span>Only you see this</span></summary>
-                    <Journey stats={stats} pins={page.pins} isOwner={isOwner} firstName={p.displayName.split(' ')[0] ?? p.displayName} />
-                    {showPlace && <p class="tr__fine"><a class="link" href="/account/page#cities">Edit your cities</a></p>}
-                  </details>
-                )}
-              </section>
-            )}
-          </aside>
-        )}
+          {(workedWith.length > 0 || clans.length > 0) && (
+            <section class="lp__sec">
+              <h2 class="lp__h">Works with</h2>
+              {workedWith.length > 0 && (
+                <div class="mp__people">
+                  <span class="mp__faces" aria-hidden="true">{workedWith.slice(0, 5).map((f) => (
+                    <a title={f.name} class:list={{ 'st-blank': !f.photoKey }} style={f.photoKey ? `background-image:url(${mediaUrl(f.photoKey)})` : ''}></a>
+                  ))}</span>
+                  <span class="mp__people-t">{workedWith.slice(0, 2).map((f) => f.name).join(', ')}{workedWith.length > 2 && ` and ${workedWith.length - 2} more`}</span>
+                </div>
+              )}
+              {clans.length > 0 && (
+                <ul class="mp__groups" role="list" aria-label="Groups">
+                  {clans.map((m) => (
+                    <li><a href={m.clan.href} title={[m.clan.typeLabel, m.roles.join(', ')].filter(Boolean).join(' · ')}>
+                      <span class:list={['mp__gl', { 'st-blank': !m.clan.photo }]} style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}></span>
+                      <span class="mp__gn">{m.clan.name}</span>
+                    </a></li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+          {show('about') && (roles.length > 1 || p.genres.length > 0 || hasMore) && (
+            <section class="lp__sec">
+              <h2 class="lp__h">About</h2>
+              {(roles.length > 1 || p.genres.length > 0) && (
+                <ul class="mp__does" role="list" aria-label="Specialties and genres">
+                  {roles.slice(1).map((r) => <li class="is-role">{r}</li>)}
+                  {p.genres.slice(0, 5).map((g) => <li>{g}</li>)}
+                </ul>
+              )}
+              {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
+              {p.collaborations.length > 0 && <ul class="mp__tags" role="list">{p.collaborations.map((a) => <li>{a}</li>)}</ul>}
+              {p.portfolio.length > 0 && <ul class="mp__links" role="list">{p.portfolio.map((x) => <li><a href={x.url} target="_blank" rel="noopener nofollow ugc">{x.title || new URL(x.url).hostname} ↗</a></li>)}</ul>}
+            </section>
+          )}
+          {/* Cities replace levels (Bogo 2026-12-03): home first, then where they have connections or have been. */}
+          {rail && (territory.length > 1 || (isOwner && showPlace)) && (
+            <section class="lp__sec" id="cities">
+              <h2 class="lp__h">Cities</h2>
+              <ul class="lp__cities" role="list">{territory.map((t) => (
+                <li><a href={cityHref(t.name)}><b>{t.name}</b><small>{[t.kind === 'home' ? 'Home' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small></a></li>
+              ))}</ul>
+              {isOwner && <p class="lp__own"><a class="link" href="/account/page#cities">Add the cities you’ve been to</a></p>}
+            </section>
+          )}
       </div>
       )}
+      <p class="lp__join">
+        <a href={viewer ? '/world' : '/sign-up'}><span>Be a part of <u>the collective.</u></span> <i aria-hidden="true">→</i></a>
+        <small>opuscollect.net</small>
+      </p>
     </div>
   </article>
   {/* Members have the app rail (AppRail); this bar is the visitor's way around. */}
@@ -804,6 +757,76 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   @media (max-width: 860px) {
     .mp__actions { margin-top: 18px; }
     .mp__more div { right: auto; left: 0; }
+  }
+  /* Landing-page look (Bogo 2026-12-03, his own site ballerbogo.com as the reference): one centred column, a large
+     picture that fades into the page, the name big, one line, the city, socials, then releases as large covers.
+     Levels are gone; cities take their place. Every page closes with "Be a part of the collective." */
+  .mp__inner { max-width: 900px; padding-top: 0; text-align: center; }
+  .mp__head { padding: 0; }
+  .lp__hero { width: min(680px, 100%); aspect-ratio: 1 / 1; margin: 0 auto; background: center 20% / cover no-repeat; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, #000 38%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, #000 38%, transparent 100%); }
+  .lp__nohero { width: 96px; height: 96px; margin: 72px auto 0; border-radius: 50%; }
+  .mp__id { align-items: center; margin-top: -72px; position: relative; }
+  .lp__nohero + .mp__id { margin-top: 24px; }
+  .mp__line { justify-content: center; }
+  .mp__name { font-size: clamp(2.8rem, 1.6rem + 5vw, 5rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1; }
+  .mp__vf > div { left: 50%; transform: translateX(-50%); text-align: left; }
+  .lp__what { margin: 16px 0 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--text-2); max-width: 46ch; text-wrap: balance; }
+  .lp__city { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin: 8px 0 0; font-size: 15px; color: var(--text-3); }
+  .lp__city > * + *::before { content: '·'; margin: 0 9px; color: var(--text-3); }
+  .lp__founder { margin: 14px 0 0; }
+  .mp__soc { margin-top: 18px; }
+  .mp__soc :global(.soc) { justify-content: center; gap: 10px; }
+  .mp__soc :global(.soc a) { width: 48px; height: 48px; box-shadow: none; color: var(--text); }
+  .mp__linkrow { justify-content: center; margin-top: 6px; }
+  .mp__link { color: var(--text-2); font-weight: 400; }
+  .mp__head .mp__bio { margin: 18px auto 0; max-width: 54ch; font-size: 15.5px; color: var(--text-2); }
+  .mp__shared, .mp__people { justify-content: center; }
+  .mp__actions { justify-content: center; margin-top: 24px; }
+  @media (min-width: 861px) { .mp__actions { position: static; margin-top: 24px; } }
+  .mp__more div { right: auto; left: 50%; transform: translateX(-50%); text-align: left; }
+  .mp__new { margin-top: 48px; }
+  .lp { display: flex; flex-direction: column; gap: clamp(52px, 7vw, 76px); margin-top: clamp(48px, 7vw, 72px); }
+  .lp__h { margin: 0 0 22px; font-size: 13px; font-weight: 400; letter-spacing: .32em; text-transform: uppercase; color: var(--text-3); }
+  .lp__own { margin: 18px 0 0; font-size: 14px; }
+  /* Releases: large covers, two across, the title and date in tracked caps under each, then what it is. */
+  .rl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; max-width: 820px; margin: 0 auto; }
+  .rl.is-one { grid-template-columns: minmax(0, 400px); justify-content: center; }
+  .rl:not(.is-all) li:nth-child(n+5) { display: none; }
+  .rl:not(.is-one) li:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc(50% - 10px); justify-self: center; }
+  .rl li { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .rl__a { display: block; width: 100%; color: inherit; text-decoration: none; }
+  .rl__cover { width: 100%; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line); transition: transform .2s ease; }
+  .rl__a:hover .rl__cover { transform: translateY(-3px); }
+  .rl__n { display: block; margin-top: 16px; font-size: 15px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; overflow-wrap: anywhere; }
+  .rl__n i { font-style: normal; font-weight: 400; }
+  .rl__k { margin-top: 6px; font-size: 13.5px; color: var(--text-3); }
+  .rl__about { margin: 8px 0 0; max-width: 40ch; font-size: 14.5px; line-height: 1.5; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .rl__meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
+  .lp .mp__allb { align-self: center; }
+  .lp :global(.fb__rows), .lp .mp__credits, .lp .act, .lp .mp__svc { max-width: 620px; margin-inline: auto; text-align: left; }
+  .lp .mp__does, .lp .mp__tags, .lp .mp__groups { justify-content: center; }
+  .lp .mp__does { margin-top: 0; }
+  .lp .mp__list { display: inline-block; text-align: left; }
+  .lp .mp__links { align-items: center; }
+  .lp .mp__people, .lp .mp__groups { margin-top: 0; } .lp .mp__people + .mp__groups { margin-top: 16px; }
+  .lp__cities { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 36px; }
+  .lp__cities a { display: flex; flex-direction: column; gap: 3px; color: inherit; text-decoration: none; }
+  .lp__cities b { font-size: clamp(20px, 2.4vw, 26px); font-weight: 500; letter-spacing: -0.02em; }
+  .lp__cities a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+  .lp__cities small { font-size: 13px; color: var(--text-3); }
+  .lp__join { margin: clamp(72px, 10vw, 112px) 0 0; }
+  .lp__join a { display: inline-flex; align-items: baseline; gap: 14px; color: var(--text); text-decoration: none; font-size: clamp(1.7rem, 1rem + 3vw, 3rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; }
+  .lp__join u { color: var(--text-3); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .lp__join i { font-style: normal; font-size: .6em; color: var(--text-3); transition: transform .2s ease; }
+  .lp__join a:hover i { transform: translateX(4px); } .lp__join a:hover u { color: var(--text-2); }
+  .lp__join small { display: block; margin-top: 12px; font-size: 14px; color: var(--text-3); }
+  @media (max-width: 600px) {
+    .rl { gap: 28px 12px; }
+    .rl__n { font-size: 12.5px; letter-spacing: .12em; margin-top: 12px; }
+    .rl__about { font-size: 13.5px; }
+    .mp__id { margin-top: -48px; }
+    .mp__name { font-size: clamp(2.1rem, 10vw, 2.8rem); }
+    .mp__line { flex-wrap: nowrap; }
   }
 </style>
 
