@@ -1,0 +1,32 @@
+---
+/**
+ * Continue with Discord (Bogo 2026-12-04: every entry point as easy as possible). One blurple button above the
+ * email form on sign-in and sign-up. Discord's confirmed email stands in for the emailed code, and their Discord
+ * arrives connected. Drawn only when Discord is set up on the Worker (src/server/discord-link.ts).
+ */
+import { linkOn } from '@/server/discord-link';
+interface Props { next?: string; /** Sign-up: the terms line under the button. */ terms?: boolean; /** Sign-in: under the form, in its column, "or" first. */ under?: boolean }
+const { next = '', terms = false, under = false } = Astro.props;
+const on = linkOn(Astro.locals.runtime.env);
+const raw = Astro.url.searchParams.get('note');
+const note = raw ? raw.slice(0, 160) : '';
+---
+{note && <p class="dcc__note" role="alert">{note}</p>}
+{on && (
+  <div class:list={['dcc', under && 'dcc--under']}>
+    <a class="dcc__btn" href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
+    {terms && <p class="dcc__fine">By continuing you agree to the <a class="link" href="/legal#terms" target="_blank">Terms</a> and <a class="link" href="/legal#privacy" target="_blank">Privacy Policy</a>.</p>}
+    <p class="dcc__or" aria-hidden="true"><span>or</span></p>
+  </div>
+)}
+<style>
+  .dcc { display: grid; gap: 10px; margin: 0 0 18px; }
+  .dcc--under { box-sizing: border-box; max-width: 420px; margin: -8px 0 0; padding: 0 clamp(28px, 5vw, 44px); } .dcc--under .dcc__or { order: -1; margin: 0 0 6px; }
+  .dcc__btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 18px; border-radius: 999px; background: var(--dc); color: #fff; font-size: 16px; font-weight: 500; text-decoration: none; }
+  .dcc__btn:hover, .dcc__btn:focus-visible { filter: brightness(1.08); outline: none; }
+  .dcc__btn .dc-mark { font-size: 20px; }
+  .dcc__fine { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--text-2); text-align: center; }
+  .dcc__or { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
+  .dcc__or::before, .dcc__or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .dcc__note { margin: 0 0 14px; font-size: 14px; line-height: 1.4; color: var(--text); }
+</style>

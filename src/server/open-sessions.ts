@@ -19,7 +19,7 @@ import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
-import { closeRoom, linkOn, myDiscord, openRoom } from './discord-link';
+import { adoptRoom, closeRoom, linkOn, myDiscord, openRoom } from './discord-link';
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
@@ -94,7 +94,7 @@ async function member(db: D1Database, user: SessionUser) {
 /** Sessions one member can open in a day. Generous: a live remote session replaces the last, so this only stops flooding. */
 const DAILY_SESSIONS = 20;
 
-export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>) {
+export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>, opts: { /** A voice channel the host is already in (a call started inside the Discord server). */ channel?: string } = {}) {
   if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
   const me = await member(env.DB, user);
   await limit(env.DB, `osession:${user.id}`, DAILY_SESSIONS, 24 * 3_600_000);
@@ -148,7 +148,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   }
   if (inDiscord) {
     // If Discord refuses, the session still opens, on the server's ordinary invite.
-    const room = await openRoom(env, { id, title, startAt, endAt, spots });
+    const room = opts.channel ? await adoptRoom(env, { id, startAt, endAt }, opts.channel) : await openRoom(env, { id, title, startAt, endAt, spots });
     if (room) await env.DB.prepare('UPDATE open_sessions SET address = ? WHERE id = ?').bind(room, id).run();
   }
   await audit(env.DB, user.id, 'open_session.create', { id });

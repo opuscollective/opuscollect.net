@@ -22,8 +22,9 @@
  */
 import { inviteUrl, roomName, roomUntil, safeNext } from '@/lib/discord-link';
 import { discordOn } from './discord';
-import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
-import { HttpError, audit, now, randomId, str } from './util';
+import { DISCORD_INVITE, OPUS_DISCORD_GUILD_ID } from '@/data/site';
+import { HttpError, audit, isEmail, now, randomId, str } from './util';
+import { hashPassword } from './password';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 
@@ -37,7 +38,7 @@ export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
-export interface MyDiscord { id: string; name: string; at: number; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null }
+export interface MyDiscord { id: string; name: string; at: number; /** false = joining a voice channel in the server does not open a session here. */ auto?: boolean; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null }
 const AVATAR = /^(a_)?[0-9a-f]{32}$/;
 /** The member's Discord picture, from Discord's own image host. Links made before the picture was kept are filled in once with the bot. */
 export async function myDiscordFace(env: Env, userId: string, mine?: MyDiscord | null): Promise<string | null> {
@@ -66,41 +67,144 @@ export async function linkUrl(env: Env, user: SessionUser, origin: string, next:
   return `https://discord.com/oauth2/authorize?${q}`;
 }
 
-/** Step 2: Discord sent them back. Who they are comes only from Discord's answer. Returns where to go next. */
-export async function completeLink(env: Env, user: SessionUser, code: string, state: string, origin: string): Promise<string> {
-  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
-  const key = `discord:lstate:${str(state, 80)}`;
-  const held = state ? await env.WAITLIST.get<{ u: string; next: string }>(key, 'json') : null;
-  if (!held || held.u !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
-  await env.WAITLIST.delete(key);
+interface Who { id?: string; username?: string; global_name?: string | null; avatar?: string | null; email?: string | null; verified?: boolean }
+/** Trade Discord's code for who they are. Who they are comes only from Discord's own answer. */
+async function exchange(env: Env, code: string, origin: string): Promise<{ token: string; who: Who }> {
   const tr = await fetch(`${API}/oauth2/token`, {
     method: 'POST', signal: AbortSignal.timeout(6000),
     headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`) },
     body: new URLSearchParams({ grant_type: 'authorization_code', code: str(code, 200), redirect_uri: callback(origin) }),
   });
   const token = tr.ok ? ((await tr.json()) as { access_token?: string }).access_token : null;
-  if (!token) { console.error('discord link token', tr.status); throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.'); }
+  if (!token) { console.error('discord link token', tr.status); throw new HttpError(400, 'Discord didn’t confirm. Try again.'); }
   const ur = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
-  const who = ur.ok ? ((await ur.json()) as { id?: string; username?: string; global_name?: string | null; avatar?: string | null }) : null;
-  if (!who || !SNOWFLAKE.test(String(who.id))) throw new HttpError(400, 'Discord didn’t confirm. Tap Connect again.');
-  const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
-  const owner = await env.WAITLIST.get(`dc:d:${id}`);
-  if (owner && owner !== user.id) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
-  // Into the Opus server. 201 = added, 204 = already there. Anything else: they are connected, and the invite still lets them in.
+  const who = ur.ok ? ((await ur.json()) as Who) : null;
+  if (!who || !SNOWFLAKE.test(String(who.id))) throw new HttpError(400, 'Discord didn’t confirm. Try again.');
+  return { token, who };
+}
+/** Into the Opus server. 201 = added, 204 = already there. Anything else: they are connected, and the invite still lets them in. */
+async function addToServer(env: Env, id: string, token: string) {
   const jr = await fetch(`${API}/guilds/${guildId(env)}/members/${id}`, { method: 'PUT', headers: bot(env), body: JSON.stringify({ access_token: token }), signal: AbortSignal.timeout(6000) }).catch(() => null);
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
-  const before = await myDiscord(env, user.id);
+}
+/** One Discord per Opus account and the other way round, plus the list the voice check walks (`dc:all`). */
+async function saveLink(env: Env, userId: string, who: Who) {
+  const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
+  const before = await myDiscord(env, userId);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
-  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null } satisfies MyDiscord));
-  await env.WAITLIST.put(`dc:d:${id}`, user.id);
+  await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
+  await env.WAITLIST.put(`dc:d:${id}`, userId);
+  const all = (await linked(env)).filter((r) => r[0] !== userId);
+  all.push([userId, id]);
+  await env.WAITLIST.put(ALL_KEY, JSON.stringify(all));
+}
+const ALL_KEY = 'dc:all';
+/** Every linked member as [Opus user, Discord id]. Built once from the existing links, then kept by saveLink and unlink. */
+async function linked(env: Env): Promise<[string, string][]> {
+  const saved = await env.WAITLIST.get<[string, string][]>(ALL_KEY, 'json').catch(() => null);
+  if (Array.isArray(saved)) return saved;
+  const out: [string, string][] = [];
+  const { keys } = await env.WAITLIST.list({ prefix: 'dc:d:', limit: 1000 }).catch(() => ({ keys: [] as { name: string }[] }));
+  for (const k of keys.slice(0, 200)) { const u = await env.WAITLIST.get(k.name); if (u) out.push([u, k.name.slice(5)]); }
+  await env.WAITLIST.put(ALL_KEY, JSON.stringify(out));
+  return out;
+}
+
+/** Step 2: Discord sent them back. Who they are comes only from Discord's answer. Returns where to go next. */
+export async function completeLink(env: Env, user: SessionUser, code: string, state: string, origin: string): Promise<string> {
+  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  const key = `discord:lstate:${str(state, 80)}`;
+  const held = state ? await env.WAITLIST.get<{ u?: string; next: string }>(key, 'json') : null;
+  if (!held || held.u !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
+  await env.WAITLIST.delete(key);
+  const { token, who } = await exchange(env, code, origin);
+  const id = String(who.id);
+  const owner = await env.WAITLIST.get(`dc:d:${id}`);
+  if (owner && owner !== user.id) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
+  await addToServer(env, id, token);
+  await saveLink(env, user.id, who);
   await audit(env.DB, user.id, 'discord.link');
   return held.next;
+}
+
+/** The member's switch: open a session here when they join a voice channel in the server (on unless they turn it off). */
+export async function setAuto(env: Env, user: SessionUser, on: boolean) {
+  const mine = await myDiscord(env, user.id);
+  if (!mine) throw new HttpError(400, 'Connect your Discord first.');
+  await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ ...mine, auto: on } satisfies MyDiscord));
+  return { ok: true as const, auto: on };
+}
+
+/**
+ * Continue with Discord (Bogo 2026-12-04: "create an Opus account through Discord", every entry point as easy as
+ * possible). The same consent screen and the same return address as connecting, plus the member's email.
+ * `browser` is a random value also kept in a cookie, so the answer only counts in the browser that asked.
+ */
+export async function loginUrl(env: Env, origin: string, next: unknown, browser: string, ip: string): Promise<string> {
+  if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
+  await limit(env.DB, `discord-login:ip:${ip}`, 20, 3_600_000);
+  const state = randomId(24);
+  await env.WAITLIST.put(`discord:lstate:${state}`, JSON.stringify({ login: browser, next: safeNext(next, '') }), { expirationTtl: 600 });
+  const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID!, scope: 'identify email guilds.join', response_type: 'code', redirect_uri: callback(origin), state });
+  return `https://discord.com/oauth2/authorize?${q}`;
+}
+/** Is this return from Discord a sign-in (not a connect by someone already signed in)? */
+export async function isLoginState(env: Env, state: string): Promise<boolean> {
+  const held = state ? await env.WAITLIST.get<{ login?: string }>(`discord:lstate:${str(state, 80)}`, 'json').catch(() => null) : null;
+  return !!held?.login;
+}
+/**
+ * Who is signing in, in this order: the Opus account this Discord is already connected to; else the account with
+ * the email Discord has CONFIRMED (and that Discord gets connected to it); else a new account with that email,
+ * already confirmed, so there is no code to type. A Discord with no confirmed email creates nothing (Opus's rule:
+ * nobody is public or counted without a confirmed email, one account per email).
+ * Taking over an account whose email was never confirmed on Opus drops its password and sessions: whoever typed
+ * that email first never proved it was theirs.
+ */
+export async function completeLogin(env: Env, code: string, state: string, origin: string, browser: string): Promise<{ userId: string; next: string; created: boolean }> {
+  if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
+  const key = `discord:lstate:${str(state, 80)}`;
+  const held = state ? await env.WAITLIST.get<{ login?: string; next: string }>(key, 'json') : null;
+  if (!held?.login || !browser || held.login !== browser) throw new HttpError(400, 'That link expired. Try again.');
+  await env.WAITLIST.delete(key);
+  const { token, who } = await exchange(env, code, origin);
+  const id = String(who.id), db = env.DB, t = now();
+  let userId = await env.WAITLIST.get(`dc:d:${id}`), created = false;
+  if (userId && !(await db.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first())) userId = null;
+  if (!userId) {
+    const email = who.verified === true && typeof who.email === 'string' ? who.email.trim().toLowerCase() : '';
+    if (!isEmail(email)) throw new HttpError(403, 'Your Discord has no confirmed email. Join with your email, then connect Discord.');
+    const row = await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>();
+    if (row) {
+      userId = row.id;
+      const other = await myDiscord(env, userId);
+      if (other && other.id !== id) throw new HttpError(409, 'That email’s Opus account is connected to a different Discord. Sign in with your email.');
+      if (!row.email_verified_at) {
+        await db.prepare('UPDATE users SET email_verified_at = ?1, password_hash = ?2, updated_at = ?1 WHERE id = ?3').bind(t, await hashPassword(randomId(32)), userId).run();
+        await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+        await audit(db, userId, 'account.email_verified', { via: 'discord' });
+      }
+    } else {
+      userId = randomId(); created = true;
+      // No password: they come back with Discord, an emailed code, or set one with "Forgot password".
+      await db.prepare('INSERT INTO users (id, email, password_hash, email_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, email, await hashPassword(randomId(32)), t, t, t).run();
+      await audit(db, userId, 'account.created', { via: 'discord' });
+    }
+    await saveLink(env, userId, who);
+  }
+  await addToServer(env, id, token);
+  await audit(db, userId, 'account.signed_in', { via: 'discord' });
+  return { userId, next: held.next, created };
 }
 
 /** Forget the member's Discord here. They stay in the server; leaving it is theirs to do in Discord. */
 export async function unlink(env: Env, user: SessionUser) {
   const mine = await myDiscord(env, user.id);
-  if (mine) { await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`); await audit(env.DB, user.id, 'discord.unlink'); }
+  if (mine) {
+    await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`);
+    await env.WAITLIST.put(ALL_KEY, JSON.stringify((await linked(env)).filter((r) => r[0] !== user.id)));
+    await audit(env.DB, user.id, 'discord.unlink');
+  }
   return { ok: true as const };
 }
 
@@ -127,7 +231,7 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean }
+interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
  * server's ordinary invite), so opening a session never fails because of Discord.
@@ -166,6 +270,8 @@ export async function closeRoom(env: Env, sessionId: string) {
   const key = `dc:room:${sessionId}`;
   const room = await env.WAITLIST.get<Room>(key, 'json').catch(() => null);
   if (!room) return;
+  // A channel Opus did not make stays in the server; only Opus's note of it goes.
+  if (room.own === false) { await env.WAITLIST.delete(key); return; }
   const r = await fetch(`${API}/channels/${room.channel}`, { method: 'DELETE', headers: bot(env), signal: AbortSignal.timeout(6000) }).catch(() => null);
   // Gone already (404) counts as done; anything else is tried again on the next sweep.
   if (r && (r.ok || r.status === 404)) await env.WAITLIST.delete(key);
@@ -212,7 +318,7 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     if (!room) continue;
     n++;
     const state = await roomState(env, id, room.channel).catch(() => 'unknown' as const);
-    if (state === 'busy') await env.WAITLIST.put(k.name, JSON.stringify({ ...room, seen: t, joined: true } satisfies Room), { metadata: { channel: room.channel, until: room.until } });
+    if (state === 'busy') { if (!room.joined || t - (room.seen ?? 0) > 600_000) await env.WAITLIST.put(k.name, JSON.stringify({ ...room, seen: t, joined: true } satisfies Room), { metadata: { channel: room.channel, until: room.until } }); }
     // Once people have been in the call and it empties, the session is over at this check (Bogo 2026-12-03); a room
     // nobody has joined yet keeps the EMPTY_MS grace.
     else if (state === 'empty' && (room.joined || t - (room.seen ?? 0) > EMPTY_MS)) {
@@ -220,6 +326,61 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
       await closeRoom(env, id);
     }
   }
+  await adoptVoice(env, t, keys.map((k) => k.metadata?.channel ?? '')).catch((e) => console.error('discord adopt', e));
+}
+
+/** Members asked about per pass. Each is one request to Discord, so the pass stays inside a Worker's request budget. */
+const ADOPT_BATCH = 25;
+/**
+ * Start in the server, show on Opus (Bogo 2026-12-04): a member whose Discord is connected joins a voice channel in
+ * the Opus server, and a remote session opens here under their name, in that channel. It ends when they leave
+ * (the usual empty-room check). No always-open connection: each pass asks Discord about up to ADOPT_BATCH connected
+ * members, taking turns, so with more members than that a new call can take a few passes to show.
+ * Never: the AFK channel, a channel that already is a session's room, a member with a session already running,
+ * a member without a published profile, or one who switched this off.
+ */
+async function adoptVoice(env: Env, t: number, taken: string[]) {
+  const all = await linked(env);
+  if (!all.length) return;
+  const at = Number(await env.WAITLIST.get('dc:cur')) || 0, start = at % all.length;
+  const batch = all.length <= ADOPT_BATCH ? all : Array.from({ length: ADOPT_BATCH }, (_, i) => all[(start + i) % all.length]!);
+  if (all.length > ADOPT_BATCH) await env.WAITLIST.put('dc:cur', String((start + ADOPT_BATCH) % all.length));
+  const rooms = new Set(taken.filter(Boolean));
+  let afk: string | null | undefined;
+  for (const [userId, discordId] of batch) {
+    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (!r) return;               // Discord is not answering: try again next pass
+    if (r.status === 429) return; // asked too fast: stop for this pass
+    if (!r.ok) continue;          // not in voice
+    const channel = String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '');
+    if (!SNOWFLAKE.test(channel) || rooms.has(channel)) continue;
+    if (afk === undefined) {
+      const gr = await fetch(`${API}/guilds/${guildId(env)}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+      afk = gr?.ok ? ((await gr.json()) as { afk_channel_id?: string | null }).afk_channel_id ?? null : null;
+    }
+    if (channel === afk) continue;
+    const mine = await myDiscord(env, userId);
+    if (!mine || mine.id !== discordId || mine.auto === false) continue;
+    const p = await env.DB.prepare("SELECT display_name FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(userId).first<{ display_name: string }>();
+    if (!p) continue;
+    const busy = await env.DB.prepare("SELECT 1 FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 1").bind(userId, t).first();
+    if (busy) continue;
+    const { createSession } = await import('./open-sessions');
+    const made = await createSession(env, { id: userId } as SessionUser, { title: `${p.display_name}’s Session`.slice(0, 80), where: 'remote', now: true, spots: 8, address: DISCORD_INVITE, visibility: 'public' }, { channel }).catch((e) => { console.error('discord adopt session', e); return null; });
+    if (made) rooms.add(channel);
+  }
+}
+
+/** An existing voice channel becomes a session's room: an invite into it, and a note that Opus did not make it. */
+export async function adoptRoom(env: Env, s: { id: string; startAt: number; endAt: number | null }, channel: string): Promise<string | null> {
+  if (!linkOn(env) || !SNOWFLAKE.test(channel)) return null;
+  try {
+    const until = roomUntil(s.startAt, s.endAt);
+    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: now(), joined: true, own: false } satisfies Room), { metadata: { channel, until } });
+    roomsMemo = null;
+    const ir = await fetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
+    return ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
+  } catch (e) { console.error('discord adopt room', e); return null; }
 }
 
 /** The voice channels Opus made for its own sessions, so the same room is never listed twice as a live session. */
