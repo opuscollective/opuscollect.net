@@ -25,6 +25,7 @@ import { discordOn } from './discord';
 import { DISCORD_INVITE, OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { HttpError, audit, isEmail, now, randomId, str } from './util';
 import { hashPassword } from './password';
+import { mediaUrl } from './profiles';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 
@@ -458,4 +459,73 @@ export async function admitToRoom(env: Env, sessionId: string, userId: string) {
   const d = await myDiscord(env, userId);
   if (!d || room.let?.includes(d.id)) return;
   if (await allowIn(env, room.channel, d.id)) await putRoom(env, sessionId, { ...room, let: [...(room.let ?? []), d.id].slice(-60) });
+}
+
+/**
+ * Who is in a session's call, for its page (Bogo 2026-12-04: "show the members in the discord call on Opus site too,
+ * and then actions you can do with them"). Two honest sources, no always-open connection:
+ *  - members: the host and accepted people who connected Discord, asked about one by one with the bot (certain, and
+ *    they are Opus profiles, so the page can link them and the host can act on them);
+ *  - others: anyone else in that channel, by the name Discord's public widget shows (needs the server's Widget on;
+ *    no id comes with it, so nothing can be done to them from Opus).
+ * Remembered 15 seconds per session so a page that asks again every few seconds stays cheap.
+ */
+export interface CallPeople { members: { userId: string; handle: string; name: string; photo: string | null; host: boolean }[]; others: string[] }
+const callMemo = new Map<string, { at: number; v: CallPeople }>();
+export async function callPeople(env: Env, sessionId: string): Promise<CallPeople | null> {
+  if (!linkOn(env)) return null;
+  const hit = callMemo.get(sessionId);
+  if (hit && now() - hit.at < 15_000) return hit.v;
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  if (!room) return null;
+  const ses = await env.DB.prepare("SELECT host_user_id, start_at, status FROM open_sessions WHERE id = ?").bind(sessionId).first<{ host_user_id: string; start_at: number; status: string }>();
+  if (!ses || ses.status !== 'open' || ses.start_at > now()) return null;
+  const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 12").bind(sessionId).all<{ user_id: string }>();
+  const inCall: string[] = [], names = new Set<string>();
+  for (const uid of [ses.host_user_id, ...results.map((r) => r.user_id)]) {
+    const d = await myDiscord(env, uid);
+    if (!d) continue;
+    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (r?.ok && String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') === room.channel) { inCall.push(uid); names.add(d.name.trim().toLowerCase()); }
+  }
+  const members: CallPeople['members'] = [];
+  for (const uid of inCall) {
+    const p = await env.DB.prepare("SELECT handle, display_name, photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(uid).first<{ handle: string; display_name: string; photo_key: string | null }>();
+    if (p) members.push({ userId: uid, handle: p.handle, name: p.display_name, photo: mediaUrl(p.photo_key), host: uid === ses.host_user_id });
+  }
+  let others: string[] = [];
+  try {
+    const wr = await fetch(`https://discord.com/api/guilds/${guildId(env)}/widget.json`, { signal: AbortSignal.timeout(4000) });
+    const w = wr.ok ? ((await wr.json()) as { members?: { username?: string; channel_id?: string | null }[] }) : null;
+    const seen = (w?.members ?? []).filter((m) => m && m.channel_id === room.channel).map((m) => String(m.username ?? '').trim().slice(0, 40)).filter(Boolean);
+    // The widget also lists the members found above; one of each is left out by name, as far as the names match.
+    const left = new Set(names);
+    others = seen.filter((n) => !left.delete(n.toLowerCase())).slice(0, 30);
+    if (others.length > Math.max(0, seen.length - members.length)) others = others.slice(0, Math.max(0, seen.length - members.length));
+  } catch { /* the certain list still shows */ }
+  const v = { members, others };
+  callMemo.set(sessionId, { at: now(), v });
+  if (callMemo.size > 200) callMemo.clear();
+  return v;
+}
+
+/** The host takes someone out of the call (they can come back unless the call is locked and they aren't in the session). Needs the bot's Move Members. */
+export async function removeFromCall(env: Env, user: SessionUser, sessionId: string, targetUserId: unknown) {
+  if (!linkOn(env)) throw new HttpError(503, 'Discord isn’t set up here yet.');
+  const ses = await env.DB.prepare('SELECT host_user_id FROM open_sessions WHERE id = ?').bind(str(sessionId, 40)).first<{ host_user_id: string }>();
+  if (!ses || ses.host_user_id !== user.id) throw new HttpError(403, 'Only the host can do that.');
+  const target = str(targetUserId, 60);
+  if (!target || target === user.id) throw new HttpError(400, 'Choose someone else in the call.');
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  const d = await myDiscord(env, target);
+  if (!room || !d) throw new HttpError(400, 'They aren’t in this call.');
+  await limit(env.DB, `discord-kick:${user.id}`, 30, 3_600_000);
+  // Only out of THIS session's channel: never someone sitting in another call.
+  const vr = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+  if (!vr?.ok || String(((await vr.json()) as { channel_id?: string | null }).channel_id ?? '') !== room.channel) throw new HttpError(400, 'They aren’t in this call.');
+  const r = await fetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session host' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ channel_id: null }) }).catch(() => null);
+  if (!r?.ok) { console.error('discord remove', r?.status); throw new HttpError(502, r?.status === 403 ? 'The Opus bot isn’t allowed to move people in Discord.' : 'Discord didn’t answer. Try again.'); }
+  callMemo.delete(sessionId);
+  await audit(env.DB, user.id, 'open_session.remove_from_call', { id: sessionId });
+  return { ok: true as const };
 }

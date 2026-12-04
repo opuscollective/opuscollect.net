@@ -82,6 +82,14 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       </div>
       <p class="os__msg" data-msg role="status" aria-live="polite"></p>
 
+      {/* Who is in the call right now (Bogo 2026-12-04). Filled by the page, refreshed while it is open; not drawn when empty. */}
+      {user && liveNow && s.remote && (
+        <section class="os__sec os__call" data-call data-host={seat.role === 'host' ? '' : undefined} hidden>
+          <h2>In the call</h2>
+          <ul role="list" data-call-list></ul>
+        </section>
+      )}
+
       {seat.role === 'host' && seat.requests.length > 0 && (
         <section class="os__sec">
           <h2>Requests</h2>
@@ -150,6 +158,28 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       const any = document.querySelector<HTMLAnchorElement>('a.os__dc[data-live]');
       if (any?.dataset.app) any.click(); else if (any && /^https:\/\/discord\.(gg|com)\//.test(any.href)) location.href = any.href;
     }
+  }
+  // In the call: Opus members as their circle (their profile; the host can take someone out), anyone else by Discord name.
+  const call = document.querySelector<HTMLElement>('[data-call]');
+  if (call) {
+    const list = call.querySelector<HTMLElement>('[data-call-list]')!, sid = document.querySelector<HTMLElement>('[data-session]')!.dataset.session;
+    const el = (t: string, c: string, x = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; return e; };
+    const load = async () => {
+      if (document.hidden) return;
+      const d = (await (await fetch('/api/sessions/' + sid, { credentials: 'same-origin' })).json().catch(() => ({}))) as { members?: { userId: string; handle: string; name: string; photo: string | null; host: boolean }[]; others?: string[] };
+      const kids: HTMLElement[] = [];
+      for (const m of d.members ?? []) {
+        const li = el('li', ''), a = el('a', '') as HTMLAnchorElement; a.href = '/' + m.handle;
+        const f = el('span', 'os__face is-sm' + (m.photo ? '' : ' st-blank')); if (m.photo) f.style.backgroundImage = `url("${m.photo.replace(/"/g, '%22')}")`;
+        a.append(f, el('b', '', m.name)); if (m.host) a.append(el('small', 'os__callk', 'Host'));
+        li.append(a);
+        if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
+        kids.push(li);
+      }
+      for (const n of d.others ?? []) { const li = el('li', ''), w = el('span', 'os__callo'); w.append(el('span', 'os__face is-sm st-blank'), el('b', '', n), el('small', 'os__callk', 'On Discord')); li.append(w); kids.push(li); }
+      list.replaceChildren(...kids); call.hidden = !kids.length;
+    };
+    void load(); setInterval(load, 20_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
   }
   // The host tags more people in: type a name, tap, they are invited.
   const inv = document.querySelector<HTMLElement>('[data-invite]');
@@ -242,6 +272,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__quiet { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .os__quiet:hover { color: var(--text); }
   /* A real button (Bogo 2026-12-03: the text link was too small), still second to Join. */
+  .os__call a, .os__callo { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; } .os__callk { font-size: 12px; color: var(--text-2); }
   .os__end { height: 44px; padding: 0 20px; border: 0; border-radius: var(--r-pill, 999px); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); font: inherit; font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer; }
   .os__end:hover { background: var(--surface-sunken); }
   .os__end[data-sure] { box-shadow: inset 0 0 0 1px #d9534f; color: #d9534f; }
