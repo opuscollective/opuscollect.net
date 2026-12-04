@@ -21,7 +21,7 @@ import OpusMark from '../ui/OpusMark.astro';
   import { hapCard, personCard } from '@/scripts/hap-card';
   import { decorate, watchLive } from '@/scripts/live-status';
   import type { PersonCard } from '@/server/people';
-  import { greeting, dayOfYear } from '@/lib/greeting';
+  import { welcomeBack } from '@/lib/greeting';
   /**
    * Wave: one tap welcomes a new member. It is a connection request carrying a fixed line, so it lands in their
    * requests like any other, once per person, under the same daily limit. Nothing is sent without the tap.
@@ -97,12 +97,11 @@ import OpusMark from '../ui/OpusMark.astro';
       box.hidden = false; swipeRow(row);
     });
     watchLive(() => decorate(document.querySelector('[data-world]') ?? document));
-    const now = new Date();
     const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;
-    hi.textContent = greeting({ hour: now.getHours(), day: dayOfYear(now) }).line;
+    hi.textContent = welcomeBack();
     fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((t: { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null) => {
       if (!t?.signedIn) return;
-      hi.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
+      hi.textContent = welcomeBack(t.name);
       const city = t.away?.name ?? t.home?.name;
       if (city) wh.querySelector('[data-wh-go]')!.textContent = `See what’s happening in ${city}`;
     });

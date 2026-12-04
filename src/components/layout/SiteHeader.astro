@@ -281,7 +281,8 @@ import OpusMark from '../ui/OpusMark.astro';
       try {
         const r = await fetch('/api/messages/unread', { credentials: 'same-origin' });
         if (!r.ok) return;
-        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null };
+        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null; me?: unknown; discord?: string | null };
+        window.dispatchEvent(new CustomEvent('opus:me', { detail: { me: u.me ?? null, discord: u.discord ?? null } }));
         set('[data-hdr-msg]', (u.dm ?? 0) + (u.group ?? 0));
         set('[data-hdr-req], [data-req-count]', u.requests ?? 0);
         // The rail: session asks sit with their own row in More; More's badge is everything waiting inside it.

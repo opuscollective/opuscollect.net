@@ -10,7 +10,8 @@
  * Every card says what it is on the picture (Session, Show, Open mic, Listening party, Song, Joined), and the kinds
  * present can be tapped to filter. A session card also carries who it is looking for and "4 / 10".
  */
-const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This month']] as const;
+// Two views (Bogo 2026-12-03: "too much going on"): Tonight, and the Month as a strip of days to tap.
+const TABS = [['tonight', 'Tonight'], ['month', 'Month']] as const;
 ---
 <div class="hapx" data-hapx hidden>
   <div class="hapx__scrim" data-hapx-close></div>
@@ -27,65 +28,84 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     </header>
     <div class="hap__tabs" role="tablist" aria-label="When">
       {TABS.map(([k, label], i) => <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-hap-tab={k}>{label}</button>)}
-      <span class="hap__kinds" data-hap-kinds></span>
     </div>
+    <div class="hap__days" data-hap-days hidden></div>
     <div class="hap__scroll" data-hap-scroll>
-      <ul class="hap__list" role="list" data-hap-local></ul>
+      <div data-hap-local></div>
       <p class="hap__label" data-hap-glabel hidden>Global</p>
       <ul class="hap__list" role="list" data-hap-global></ul>
       <div class="hap__none" data-hap-none hidden>
-        <a href="/sessions/new">Open a session</a><a href="/feedback">Post a song</a><a href="/events/new">Create an event</a><a href="/world">Find people</a>
+        <p>Nothing on yet.</p>
+        <a href="/sessions/new">Open a session</a><a href="/events/new">Create an event</a><a href="/world">Find people</a>
       </div>
     </div>
   </section>
 </div>
 
 <script>
-  import type { HapRow, HapKind } from '@/server/happening';
+  import type { HapRow } from '@/server/happening';
   import { hapCard as row, tonightEnd } from '@/scripts/hap-card';
   import { decorate, watchLive } from '@/scripts/live-status';
   const wrap = document.querySelector<HTMLElement>('[data-hapx]');
   if (wrap) {
     const hap = wrap.querySelector<HTMLElement>('[data-hap]')!;
     const DAY = 86_400_000;
-    type Tab = 'tonight' | 'week' | 'month';
+    type Tab = 'tonight' | 'month';
     type Feed = { city: { name: string; slug: string } | null; local: HapRow[]; global: HapRow[] };
-    const SPAN: Record<Tab, number> = { tonight: DAY, week: 7 * DAY, month: 31 * DAY };
     const tabs = [...hap.querySelectorAll<HTMLButtonElement>('[data-hap-tab]')];
     const $ = (s: string) => hap.querySelector<HTMLElement>(s)!;
     const lists = { local: $('[data-hap-local]'), global: $('[data-hap-global]') };
-    const KINDS: [HapKind, string][] = [['session', 'Sessions'], ['show', 'Shows'], ['event', 'Events'], ['party', 'Parties'], ['song', 'Songs'], ['member', 'People']];
-    let only: HapKind | null = null;
     const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
-    let feed: Feed | null = null, tab: Tab = 'tonight', opener: HTMLElement | null = null;
-    try { const s = localStorage.getItem('opus.hap.tab'); if (s === 'week' || s === 'month') tab = s; } catch { /* private mode */ }
+    let feed: Feed | null = null, tab: Tab = 'tonight', opener: HTMLElement | null = null, day: number | null = null;
+    const dayStart = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const grid = (rows: HapRow[], now: number, end: number) => { const ul = el('ul', 'hap__list'); ul.setAttribute('role', 'list'); ul.append(...rows.map((r) => row(r, now, end))); return ul; };
 
     function draw() {
       for (const b of tabs) { const on = b.dataset.hapTab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
       if (!feed) return;
-      const now = Date.now();
-      const end = tonightEnd();
-      const fits = (r: HapRow, wide: boolean) => (r.when === 'up'
-        ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= (wide ? now + SPAN.month : tab === 'tonight' ? end : now + SPAN[tab]))
-        : wide || r.at >= now - SPAN[tab]);
-      const inTime = feed.local.filter((r) => fits(r, false));
-      // What is here, by kind: tap one to see only that.
-      const here = KINDS.filter(([k]) => inTime.some((r) => r.kind === k));
-      if (only && !here.some(([k]) => k === only)) only = null;
-      $('[data-hap-kinds]').replaceChildren(...(here.length > 1 ? here : []).map(([k, label]) => {
-        const b = el('button', '', label) as HTMLButtonElement; b.type = 'button'; b.setAttribute('aria-pressed', String(only === k));
-        b.addEventListener('click', () => { only = only === k ? null : k; draw(); }); return b;
-      }));
-      const local = only ? inTime.filter((r) => r.kind === only) : inTime;
-      // A quiet city: real rows from everywhere, so the panel is never blank.
-      const global = !only && local.length < 3 ? feed.global.filter((r) => fits(r, true)).slice(0, 8 - local.length) : [];
-      const ups = local.filter((r) => r.when === 'up').length;
-      void ups;
-      lists.local.replaceChildren(...local.map((r) => row(r, now, end)));
+      const now = Date.now(), end = tonightEnd(), today = dayStart(now);
+      const days = $('[data-hap-days]');
+      days.hidden = tab !== 'month';
+      let shown = 0;
+      let global: HapRow[] = [];
+      if (tab === 'tonight') {
+        // What is on now and until the night ends, then what is new here today.
+        const on = feed.local.filter((r) => r.when === 'up' && (!!r.live || (r.at > now - 3 * 3_600_000 && r.at <= end)));
+        const fresh = feed.local.filter((r) => r.when === 'new' && r.at >= now - DAY).slice(0, 6);
+        const kids: HTMLElement[] = [];
+        if (on.length) kids.push(grid(on, now, end));
+        if (fresh.length) kids.push(el('p', 'hap__label', 'New today'), grid(fresh, now, end));
+        lists.local.replaceChildren(...kids);
+        shown = on.length + fresh.length;
+        // A quiet night: real rows from everywhere, so the screen is never blank.
+        // Tonight means tonight: a dated row from elsewhere is listed only when it is live or starts before the night ends.
+        if (shown < 3) global = feed.global.filter((r) => r.when === 'up' ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= end) : r.at >= now - DAY).slice(0, 8 - shown);
+      } else {
+        // The month: one chip per day for the next 31 days, a dot on days with something; tap a day to see only it.
+        const up = feed.local.filter((r) => r.when === 'up' && (!!r.live || r.at > now - 3 * 3_600_000) && r.at <= today + 31 * DAY).sort((a, b) => a.at - b.at);
+        const by = new Map<number, HapRow[]>();
+        for (const r of up) { const k = Math.max(today, dayStart(r.at)); by.set(k, [...(by.get(k) ?? []), r]); }
+        if (day !== null && !by.has(day)) day = null;
+        days.replaceChildren(...Array.from({ length: 31 }, (_, i) => {
+          const d = new Date(today); d.setDate(d.getDate() + i); const k = d.getTime(), has = by.has(k);
+          const b = el('button', 'hap__day' + (has ? ' has' : '')) as HTMLButtonElement; b.type = 'button'; b.disabled = !has; b.setAttribute('aria-pressed', String(day === k));
+          b.setAttribute('aria-label', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + (has ? `, ${by.get(k)!.length}` : ''));
+          b.append(el('small', '', i === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' })), el('b', '', String(d.getDate())), el('i', ''));
+          b.addEventListener('click', () => { day = day === k ? null : k; draw(); });
+          return b;
+        }));
+        const kids: HTMLElement[] = [];
+        for (const [k, rows] of by) {
+          if (day !== null && day !== k) continue;
+          kids.push(el('p', 'hap__label', k === today ? 'Today' : new Date(k).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), grid(rows, now, end));
+        }
+        lists.local.replaceChildren(...kids);
+        shown = up.length;
+      }
       lists.global.replaceChildren(...global.map((r) => row(r, now, end)));
       watchLive(() => { decorate(lists.local); decorate(lists.global); });
       $('[data-hap-glabel]').hidden = !global.length;
-      $('[data-hap-none]').hidden = local.length + global.length > 0;
+      $('[data-hap-none]').hidden = shown + global.length > 0;
       $('[data-hap-scroll]').scrollTop = 0;
     }
     async function load() {
@@ -102,6 +122,7 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
     function open() {
       if (!wrap!.hidden) return;
       opener = document.activeElement as HTMLElement | null;
+      document.dispatchEvent(new CustomEvent('opus:happening-open'));
       wrap!.hidden = false; document.documentElement.classList.add('hap-open');
       requestAnimationFrame(() => wrap!.classList.add('is-open'));
       hap.focus();
@@ -113,9 +134,12 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
       setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
       opener?.focus?.();
     }
-    for (const b of tabs) b.addEventListener('click', () => { tab = b.dataset.hapTab as Tab; try { localStorage.setItem('opus.hap.tab', tab); } catch { /* private mode */ } draw(); });
+    for (const b of tabs) b.addEventListener('click', () => { tab = b.dataset.hapTab as Tab; day = null; draw(); });
     wrap.querySelectorAll('[data-hapx-close]').forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
+    // For members it is a section beside the side bar: going anywhere else from the bar, or opening Messages, leaves it.
+    document.addEventListener('opus:messages-open', close);
+    document.addEventListener('click', (e) => { if (!wrap.hidden && (e.target as HTMLElement | null)?.closest('.rail a:not([data-open-happening]), .rail button:not([data-rail-more]), .railm a')) close(); }, true);
     // Following a row leaves the page; close first so Back returns to a clean screen.
     hap.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a[href]')) close(); });
     document.addEventListener('click', (e) => {
@@ -187,12 +211,44 @@ const TABS = [['tonight', 'Tonight'], ['week', 'This week'], ['month', 'This mon
   .hap__none:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 12px; }
   .hap__none a { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13.5px; color: var(--text); text-decoration: none; }
 
+  /* The month as days: a row of chips that scrolls sideways; a dot marks a day with something on. */
+  .hap__days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 12px 24px; border-bottom: 1px solid var(--line-faint); }
+  .hap__days[hidden] { display: none; }
+  .hap__day { flex: none; display: grid; justify-items: center; gap: 2px; width: 52px; padding: 8px 0 6px; border: 0; border-radius: var(--r-card); background: none; color: var(--text-3); font: inherit; cursor: default; }
+  .hap__day small { font-size: 11px; }
+  .hap__day b { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .hap__day i { width: 5px; height: 5px; border-radius: 50%; }
+  .hap__day.has { color: var(--text); cursor: pointer; }
+  .hap__day.has i { background: var(--text); }
+  .hap__day.has:hover { background: var(--nav-hover); }
+  .hap__day[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+  .hap__day[aria-pressed='true'] i { background: var(--bg); }
+  .hap__day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hap__none p { flex-basis: 100%; margin: 0 0 4px; color: var(--text-2); font-size: 15px; }
+  [data-hap-local] > .hap__label:first-child { margin-top: 6px; }
+
+  /* Members on desktop: Happening is its own section, the whole screen beside the side bar (Bogo 2026-12-03,
+     supersedes the centred pop-up for members). Visitors keep the pop-up. */
+  @media (min-width: 961px) {
+    html.is-signed-in .hapx { left: var(--rail-w); padding: 0; place-items: stretch; z-index: 68; }
+    html.is-signed-in .hapx__scrim, html.is-signed-in .hap__x { display: none; }
+    html.is-signed-in .hap { width: 100%; height: 100%; border-radius: 0; box-shadow: none; background: var(--bg); transform: none; }
+    html.is-signed-in .hap__head { padding: 40px clamp(28px, 4vw, 56px) 0; }
+    html.is-signed-in .hap__tabs { padding: 20px clamp(24px, 4vw, 52px) 16px; }
+    html.is-signed-in .hap__days { padding-inline: clamp(24px, 4vw, 52px); }
+    html.is-signed-in .hap__scroll { padding: 16px clamp(24px, 4vw, 52px) 40px; }
+    html.is-signed-in .hap__list { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    html.is-signed-in.hap-open .rail__sub { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+    html.is-signed-in.hap-open .rail__i[aria-current]:not(.rail__brand) { background: none; }
+  }
+
   /* Phones: the whole screen, like an app sheet. */
   @media (max-width: 720px) {
     .hapx { padding: 0; place-items: stretch; z-index: 90; }
     .hap { width: 100%; height: 100%; border-radius: 0; }
     .hap__head { padding: calc(18px + env(safe-area-inset-top)) 18px 0; }
     .hap__tabs { padding: 14px 14px 12px; }
+    .hap__days { padding: 10px 14px; }
     .hap__scroll { padding: 3px 0 calc(16px + env(safe-area-inset-bottom)); }
     .hap__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hapc__need span { white-space: normal; }

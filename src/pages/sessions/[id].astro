@@ -10,10 +10,14 @@ import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
 import { postsReady, sessionPosts } from '@/server/posts';
+import { admitToRoom, linkOn, myDiscord, roomAppLink, roomLock } from '@/server/discord-link';
+import { DISCORD_INVITE } from '@/data/site';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
 export const prerender = false;
 
+/** A remote session held on Discord gets Discord's own button. Only ever discord.gg or discord.com. */
+const onDiscord = (u: string | null) => !!u && /^https:\/\/(discord\.gg|(www\.)?discord\.com)\/[\w\-/?=&.%]+$/.test(u);
 const user = Astro.locals.user;
 const db = Astro.locals.runtime.env.DB;
 const s = await getSession(db, Astro.params.id ?? '');
@@ -22,6 +26,18 @@ const seat = await seatFor(db, s, user?.id ?? null);
 // Invite only: the host, the invited and the people in it. Nobody else learns it exists.
 if (s.inviteOnly && !seat.role) return new Response(null, { status: 404 });
 const studio = await studioOf(db, s).catch(() => null);
+// A session held in the Opus Discord: the first time, a member connects their Discord, then goes straight in.
+const env = Astro.locals.runtime.env;
+const needsDiscord = !!user && !!seat.address && s.remote && linkOn(env) && !(await myDiscord(env, user.id));
+// The host is told when Discord didn't make the session its own voice channel and the button is only the server's invite.
+const noRoom = seat.role === 'host' && s.remote && linkOn(env) && seat.address === DISCORD_INVITE;
+// Members already in the Opus server (connecting Discord adds them) go straight to the channel in the Discord app.
+const appLink = !!user && !!seat.address && s.remote && !needsDiscord && !noRoom && linkOn(env) ? await roomAppLink(env, s.id).catch(() => null) : null;
+const liveNow = s.status === 'open' && !s.past && s.startAt <= Date.now();
+// The host can lock the call (only people in the session can connect) and unlock it. Someone accepted after it was
+// locked is let in when they open this page.
+const lock = s.remote && s.status === 'open' && !s.past && (seat.role === 'host' || seat.role === 'accepted') ? await roomLock(env, s.id).catch(() => null) : null;
+if (lock?.locked && user && seat.role === 'accepted') await admitToRoom(env, s.id, user.id).catch(() => undefined);
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
@@ -32,21 +48,24 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 ---
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   <section class="app">
-    <article class="os" data-session={s.id}>
-      <p class="os__k">Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
+    <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined}>
+      <p class="os__k">{liveNow && <span class="os__live"><i aria-hidden="true"></i>Live</span>}Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
       <h1 class="os__title">{s.title}</h1>
       <p class="os__when">{s.when}</p>
       {studio ? (
         <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
-      ) : <p class="os__where">{s.remote ? 'Remote' : [s.studio, s.city].filter(Boolean).join(' · ')}</p>}
-      {seat.address && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
-      {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
-      {s.note && <p class="os__note">{s.note}</p>}
-
+      ) : !s.remote && <p class="os__where">{[s.studio, s.city].filter(Boolean).join(' · ')}</p>}
       <a class="os__host" href={'/' + s.host.handle}>
-        <span class="os__face" style={face(s.host)} aria-hidden="true">{!s.host.photo && initial(s.host.name)}</span>
+        <span class:list={['os__face', !s.host.photo && 'st-blank']} style={face(s.host)} aria-hidden="true"></span>
         <span><small>Host</small><b>{s.host.name}</b></span>
       </a>
+      {s.remote && onDiscord(seat.address) && (needsDiscord
+        ? <a class="os__dc" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
+        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow && (seat.role === 'host' || seat.role === 'accepted') ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
+      {noRoom && <p class="os__hint">Discord didn’t make a voice channel for this one, so the button opens the Opus Collective server.</p>}
+      {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
+      {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
+      {s.note && <p class="os__note">{s.note}</p>}
 
       <div class="os__act">
         <span class="os__spots"><b>{s.taken} / {s.spots}</b> {s.left > 0 ? 'in' : 'Full'}</span>
@@ -57,9 +76,19 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
         {open && seat.role === 'requested' && <><span class="os__pill">Asked</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Withdraw</button></>}
         {open && seat.role === 'accepted' && <><span class="os__pill is-in">You’re in</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Leave</button></>}
         {seat.role === 'declined' && <span class="os__pill">Not this time</span>}
-        {open && seat.role === 'host' && <button class="btn-app btn-app--ghost" type="button" data-act="cancel" data-confirm="Cancel this session?">Cancel session</button>}
+        {lock?.locked && <span class="os__pill">Locked</span>}
+        {lock && seat.role === 'host' && <button class="os__end os__lock" type="button" data-act={lock.locked ? 'unlock' : 'lock'}>{lock.locked ? 'Unlock call' : 'Lock call'}</button>}
+        {open && seat.role === 'host' && <button class="os__end" type="button" data-act="cancel" data-confirm="Cancel this session?">{liveNow ? 'End session' : 'Cancel session'}</button>}
       </div>
       <p class="os__msg" data-msg role="status" aria-live="polite"></p>
+
+      {/* Who is in the call right now (Bogo 2026-12-04). Filled by the page, refreshed while it is open; not drawn when empty. */}
+      {user && liveNow && s.remote && (
+        <section class="os__sec os__call" data-call data-host={seat.role === 'host' ? '' : undefined} hidden>
+          <h2>In the call</h2>
+          <ul role="list" data-call-list></ul>
+        </section>
+      )}
 
       {seat.role === 'host' && seat.requests.length > 0 && (
         <section class="os__sec">
@@ -108,6 +137,50 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 
 <script>
   import '@/scripts/posts.ts';
+  // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
+  const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
+  join?.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    let left = false;
+    const gone = () => { left = true; };
+    window.addEventListener('blur', gone, { once: true }); document.addEventListener('visibilitychange', gone, { once: true });
+    location.href = join.dataset.app!;
+    // Arriving from "Start session" there was no tap, so a new tab would be blocked: the invite opens in this one.
+    setTimeout(() => { window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left) { if (e.isTrusted) window.open(join.href, '_blank', 'noopener'); else location.href = join.href; } }, 1500);
+  });
+  // Straight into the call (Bogo 2026-12-04: no second button): the host who just started a session, or someone who
+  // just joined a live one, arrives with ?call=1 and the page presses Join for them, once.
+  {
+    const u = new URL(location.href);
+    if (u.searchParams.has('call')) {
+      u.searchParams.delete('call'); history.replaceState(null, '', u.pathname + u.search);
+      const any = document.querySelector<HTMLAnchorElement>('a.os__dc[data-live]');
+      if (any?.dataset.app) any.click(); else if (any && /^https:\/\/discord\.(gg|com)\//.test(any.href)) location.href = any.href;
+    }
+  }
+  // In the call: Opus members as their circle (their profile; the host can take someone out), anyone else by Discord name.
+  const call = document.querySelector<HTMLElement>('[data-call]');
+  if (call) {
+    const list = call.querySelector<HTMLElement>('[data-call-list]')!, sid = document.querySelector<HTMLElement>('[data-session]')!.dataset.session;
+    const el = (t: string, c: string, x = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; return e; };
+    const load = async () => {
+      if (document.hidden) return;
+      const d = (await (await fetch('/api/sessions/' + sid, { credentials: 'same-origin' })).json().catch(() => ({}))) as { members?: { userId: string; handle: string; name: string; photo: string | null; host: boolean }[]; others?: string[] };
+      const kids: HTMLElement[] = [];
+      for (const m of d.members ?? []) {
+        const li = el('li', ''), a = el('a', '') as HTMLAnchorElement; a.href = '/' + m.handle;
+        const f = el('span', 'os__face is-sm' + (m.photo ? '' : ' st-blank')); if (m.photo) f.style.backgroundImage = `url("${m.photo.replace(/"/g, '%22')}")`;
+        a.append(f, el('b', '', m.name)); if (m.host) a.append(el('small', 'os__callk', 'Host'));
+        li.append(a);
+        if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
+        kids.push(li);
+      }
+      for (const n of d.others ?? []) { const li = el('li', ''), w = el('span', 'os__callo'); w.append(el('span', 'os__face is-sm st-blank'), el('b', '', n), el('small', 'os__callk', 'On Discord')); li.append(w); kids.push(li); }
+      list.replaceChildren(...kids); call.hidden = !kids.length;
+    };
+    void load(); setInterval(load, 20_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+  }
   // The host tags more people in: type a name, tap, they are invited.
   const inv = document.querySelector<HTMLElement>('[data-invite]');
   if (inv) {
@@ -131,12 +204,14 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
       if (!b || b.disabled) return;
       // A second tap confirms a cancel; no browser dialog.
-      if (b.dataset.confirm && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to cancel'; return; }
+      if (b.dataset.confirm && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = b.classList.contains('os__end') && /End/.test(b.textContent ?? '') ? 'Tap again to end' : 'Tap again to cancel'; return; }
       b.disabled = true; msg.textContent = '';
       try {
         const r = await fetch('/api/sessions/' + root.dataset.session, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, userId: b.dataset.user }) });
         const d = await r.json().catch(() => ({})) as { error?: string };
         if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+        // Accepting an invite to a session that is already running goes straight into the call.
+        if (b.dataset.act === 'accept-invite' && root.hasAttribute('data-live')) { location.href = location.pathname + '?call=1'; return; }
         location.reload();
       } catch (err) { msg.textContent = (err as Error).message; b.disabled = false; }
     });
@@ -144,6 +219,9 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 </script>
 
 <style>
+  .os__dc { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; margin-top: 12px; border-radius: var(--r-card); background: var(--dc); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+  .os__dc:hover { opacity: .92; }
+  .os__dc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .os { width: 100%; max-width: 620px; margin-inline: auto; }
   .os__k { margin: 0 0 10px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
   .os__title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); font-weight: 300; letter-spacing: -0.04em; line-height: 1.04; text-wrap: balance; }
@@ -177,4 +255,28 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__sec:not(.os__folder) li a { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
   .os__sec:not(.os__folder) li b { font-weight: 500; }
   .os__btns { display: flex; gap: 8px; }
+  /* Clean pass (Bogo 2026-12-03: "doesn't look slick"): one column, one weight, the host under the title, the join button full width, cancel as quiet text. */
+  .os { max-width: 640px; margin-inline: auto; }
+  .os__title { font-size: clamp(2rem, 1.5rem + 1.6vw, 2.6rem); font-weight: 500; letter-spacing: -0.03em; }
+  .os__when { margin-top: 10px; font-size: 16px; color: var(--text-2); }
+  .os__host { display: flex; margin-top: 22px; }
+  .os__dc { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 20px; border-radius: var(--r-card); background: var(--dc); color: #fff; font-size: 16px; font-weight: 500; text-decoration: none; }
+  .os__dc:hover { opacity: .92; }
+  .os__dc .dc-mark { font-size: 20px; }
+  .os__k { display: flex; align-items: center; gap: 10px; }
+  .os__live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--r-pill); background: #e5484d; color: #fff; font-weight: 600; letter-spacing: 0.06em; }
+  .os__live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+  .os__hint { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
+  .os__act { margin-top: 22px; padding: 14px 16px; border: 0; border-radius: var(--r-card); background: var(--surface); }
+  .os__spots { font-size: 15px; }
+  .os__quiet { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .os__quiet:hover { color: var(--text); }
+  /* A real button (Bogo 2026-12-03: the text link was too small), still second to Join. */
+  .os__call a, .os__callo { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; } .os__callk { font-size: 12px; color: var(--text-2); }
+  .os__end { height: 44px; padding: 0 20px; border: 0; border-radius: var(--r-pill, 999px); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); font: inherit; font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer; }
+  .os__end:hover { background: var(--surface-sunken); }
+  .os__end[data-sure] { box-shadow: inset 0 0 0 1px #d9534f; color: #d9534f; }
+  .os__msg:empty { display: none; }
+  .os__sec h2 { font-size: 15px; color: var(--text); }
+  .os__find .input { border-radius: var(--r-card); }
 </style>

@@ -12,8 +12,12 @@
 import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
-import { cityGuide, type Shelf } from '@/lib/world-guide';
-import { cityGuideHeader } from '@/lib/city-guide-html';
+import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
+import { score, AREA_KM } from '@/lib/territory';
+import { SCORE_ENABLED } from '@/lib/features';
+import { populationAround } from '@/scripts/territory';
+import type { TerritoryPin } from './world-map';
+import { cityGuideHeader, compact } from '@/lib/city-guide-html';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
 import { motion } from '@/lib/motion';
@@ -70,6 +74,39 @@ export async function initWorld(root: HTMLElement) {
   const scrim = $('[data-scrim]');
   const host = $('[data-map]');
   const guide = $('[data-guide]');
+  // The city card (photo, name, score, numbers) is drawn with the guide, then lifted out of it (Bogo 2026-12-03:
+  // between the tabs and the results it got in the way). Where the map shows, it stands on the city's own point;
+  // in List, or with no map, it sits at the top of the panel in place of the hello.
+  const cityTop = $('[data-city-top]');
+  let cityHead: HTMLElement | null = null, cityShut = false;
+  function placeCityCard() {
+    const onMap = !!cityHead && !!map && !!place && view !== 'list' && !cityShut;
+    const onTop = !!cityHead && !onMap && (view === 'list' || !map);
+    if (onMap) { if (!cityHead!.closest('.wm-city')) map!.setCityCard(cityHead, place!); } else map?.setCityCard(null);
+    if (onTop && cityHead!.parentElement !== cityTop) cityTop.replaceChildren(cityHead!);
+    if (!onTop) cityTop.replaceChildren();
+    cityTop.hidden = !onTop; root.toggleAttribute('data-citytop', onTop);
+  }
+  const showCityTop = (on: boolean) => { if (!on) { cityHead = null; cityPinRows = []; map?.setCityPins([]); } placeCityCard(); };
+  // Events and sessions in the city being looked at, pinned on the map (Bogo 2026-12-03). Nothing here has an address
+  // the public may see, and a remote session has no place at all, so each pin stands at a spot inside the city that is
+  // made up from the row's own id: always the same spot for that row, never anyone's real location. Twelve at most.
+  type CityPin = { lat: number; lng: number; label: string; title: string; href: string; live?: boolean };
+  let cityPinRows: CityPin[] = [];
+  async function loadCityPins(slug: string | null, p: { lat: number; lng: number }, sig: string) {
+    cityPinRows = []; map?.setCityPins([]);
+    if (!slug) return;
+    type Row = { kind: string; key: string; when: string; href: string; title: string; tag?: string; live?: boolean; remote?: boolean };
+    const f = await fetch('/api/happening?city=' + encodeURIComponent(slug), { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { local: Row[] } | null;
+    if (!f || sig !== guideSig) return;
+    cityPinRows = f.local.filter((r) => r.when === 'up' && ['session', 'show', 'event'].includes(r.kind)).slice(0, 12).map((r) => {
+      let h = 2166136261; for (const c of r.key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+      const ang = (h % 360) * Math.PI / 180, km = 0.8 + ((h >>> 9) % 1000) / 1000 * 3.2;
+      return { lat: p.lat + (km / 111) * Math.cos(ang), lng: p.lng + (km / (111 * Math.cos(p.lat * Math.PI / 180))) * Math.sin(ang),
+        label: r.remote ? 'Remote session' : r.tag || 'Event', title: r.title, href: r.href, live: r.live };
+    });
+    map?.setCityPins(cityPinRows);
+  }
   const cards = $('[data-cards]');
   const track = $('[data-cards-track]');
   const mobile = matchMedia('(max-width: 860px)');
@@ -165,8 +202,9 @@ export async function initWorld(root: HTMLElement) {
   // ---------- View mode: Map, Split, List ----------
   const readPref = (): Partial<Record<'desktop' | 'mobile', View>> => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}'); } catch { return {}; } };
   const device = () => (mobile.matches ? 'mobile' : 'desktop');
-  /** Phones have Map and List only; a saved Split means Map there. */
-  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v ?? 'split');
+  /** Phones have Map and List only; a saved Split means Map there. Desktop has Split and List only (Bogo 2026-12-03:
+   *  the directory can't be put away for a full map), so a saved or asked Map means Split. */
+  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v === 'list' ? 'list' : 'split');
   // ?view=map|split|list (used by "Explore the World" on the homepage) wins over the saved choice for this visit.
   const askedView = new URLSearchParams(location.search).get('view');
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
@@ -190,6 +228,7 @@ export async function initWorld(root: HTMLElement) {
     if (changedView) {
       // Previews follow the view: panel in Split, card in Map, drawer in List, sheet on phones.
       if (previewId) placePreview();
+      placeCityCard();
       requestAnimationFrame(() => map?.resize());
       // Once the new layout has settled, keep what was in the middle in the middle of the part you can see.
       setTimeout(() => { map?.resize(); map?.reframe(); }, 360);
@@ -287,6 +326,7 @@ export async function initWorld(root: HTMLElement) {
   function clearReach() { const had = reach > 0; reach = 0; reachAt = null; radiusOpen = false; if (had && place && map) map.flyToCity(place.lat, place.lng); }
   function syncRadius() {
     radiusEl.hidden = !radiusOpen;
+    const rs = root.querySelector('[data-radius-state]'); if (rs) rs.textContent = reach ? `Within ${miles()} mi` : 'Off';
     if (reach) radiusRange.value = String(miles());
     radiusOut.textContent = `${radiusRange.value} mi${reachAt && reachAt.name !== 'here' ? ` of ${reachAt.name}` : ''}`;
   }
@@ -307,6 +347,8 @@ export async function initWorld(root: HTMLElement) {
     if (!x) return;
     x.toggle(); changed();
   });
+  // Radius, now reached from Filters: the same slider, opened under the tabs.
+  root.querySelector('[data-radius-open]')?.addEventListener('click', () => { QUICK[0].toggle(); setFilters(false); changed(); });
   function syncQuick() {
     syncRadius();
     quick.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => {
@@ -331,7 +373,8 @@ export async function initWorld(root: HTMLElement) {
   function renderChips() {
     const c: string[] = [];
     // The city guide already names the place (and its photo is the way back out), so the chip only shows without it.
-    if (place && !guideMode()) c.push(chipHtml('place', `Near ${place.name}`));
+    // The location pill beside the count already names the place (Bogo 2026-12-03: two pills saying Birmingham looked messy).
+    if (place && !guideMode() && $('[data-where-label]').textContent !== place.name) c.push(chipHtml('place', `Near ${place.name}`));
     if (f.specialty) c.push(chipHtml('specialty', SPECIALTIES[f.specialty].plural));
     if (f.genre) c.push(chipHtml('genre', f.genre));
     if (f.studioType) c.push(chipHtml('studioType', { commercial: 'Recording studios', home: 'Home studios', remote: 'Remote services' }[f.studioType]));
@@ -435,6 +478,19 @@ export async function initWorld(root: HTMLElement) {
     }));
   }
 
+  /**
+   * A mixed list is never one grid (Bogo 2026-12-03: a studio card beside people circles "doesn't look clean"):
+   * People, then Studios, then Groups, each under its own label. One kind alone needs no label.
+   */
+  const SECTIONS: [string, (l: Listing) => boolean][] = [['People', (l) => l.kind === 'musician'], ['Studios', (l) => l.kind === 'studio'], ['Groups', (l) => l.kind !== 'musician' && l.kind !== 'studio']];
+  function tilesHtml(ls: Listing[]): string {
+    const parts = SECTIONS.map(([title, is]) => ({ title, items: ls.filter(is) })).filter((p) => p.items.length);
+    results.classList.toggle('is-sectioned', parts.length > 1);
+    // Studios alone: owners still see that they can add theirs (Bogo 2026-12-03: "people need to know they can").
+    if (parts.length < 2) return (parts[0]?.title === 'Studios' ? '<p class="wp__sec wp__sec--solo"><a class="wp__sec-a" href="/business">List your studio</a></p>' : '') + ls.map((l) => tileHtml(l, 'grid')).join('');
+    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span>${p.title === 'Studios' ? '<a class="wp__sec-a" href="/business">List your studio</a>' : ''}</h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
+  }
+
   let lastIds = '';
   function render(updateMap = true, animate = false) {
     if (!loaded) return;
@@ -448,7 +504,7 @@ export async function initWorld(root: HTMLElement) {
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
-      results.innerHTML = ls.map((l) => tileHtml(l, 'grid')).join('');
+      results.innerHTML = tilesHtml(ls);
       if (animate && !reduceMotion.matches) {
         results.classList.remove('is-entering'); void results.offsetWidth; results.classList.add('is-entering');
       }
@@ -480,7 +536,7 @@ export async function initWorld(root: HTMLElement) {
         // A place with nobody in it yet still answers: the nearest people and studios, closest first.
         const at = place;
         const nearest = pointed.sort((a, b) => km(at, a.location) - km(at, b.location)).slice(0, NEAREST_MAX);
-        results.innerHTML = nearest.map((l) => tileHtml(l, 'grid')).join(''); lastIds = '';
+        results.innerHTML = tilesHtml(nearest); lastIds = '';
         results.hidden = false; decorate(root);
         count.textContent = `${filtered ? 'No matches' : 'Nobody'} in ${place.name} yet. Nearest:`;
         empty.hidden = true;
@@ -512,12 +568,12 @@ export async function initWorld(root: HTMLElement) {
   /** The followable city for a place: a metro World knows (its id is what follows and events use). */
   const cityFor = (name: string) => { const c = CITIES.find((x) => x.name === name); return c ? { id: metroId(c), slug: citySlug(c.name), city: c } : null; };
   function renderGuide(): boolean {
-    if (!guideMode()) { guide.hidden = true; guideSig = ''; return false; }
+    if (!guideMode()) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
     const g = cityGuide(ALL, place!);
     const known = cityFor(place!.name);
     const ed = guideFor(known?.slug);
     // A city with an editorial guide always shows it, even before anyone there has published a profile.
-    if (!g.shelves.length && !ed) { guide.hidden = true; guideSig = ''; return false; }
+    if (!g.shelves.length && !ed) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
     const sig = `${place!.name}|${g.total}`;
     if (sig !== guideSig) {
       guideSig = sig;
@@ -532,12 +588,58 @@ export async function initWorld(root: HTMLElement) {
         + (g.total ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : '');
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
+      cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
+      if (cityHead) {
+        cityHead.remove();
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'wg__x'; x.setAttribute('aria-label', 'Hide the city card'); x.textContent = '×';
+        x.addEventListener('click', () => { cityShut = true; placeCityCard(); });
+        cityHead.append(x);
+      }
+      void fillScore(sig, place!);
       guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
       if (known) loadHappening(known.id);
+      void loadCityPins(known?.slug ?? null, place!, sig);
     }
     guide.hidden = false;
+    placeCityCard();
     return true;
   }
+  // ---------- Opus score ----------
+  /** The people a city's score counts: published professionals within AREA_KM. Preview samples count only when nobody real is there, and say so. */
+  function scoreMembers(p: { lat: number; lng: number }) {
+    const here = inPlace(ALL, { name: '', ...p }, AREA_KM).filter((l) => l.kind === 'musician');
+    const real = here.filter((l) => !l.isSample).length;
+    return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
+  }
+  /** The city card's Population (people living within AREA_KM, from the bundled towns). The score itself is off (SCORE_ENABLED). */
+  async function fillScore(sig: string, p: { name: string; lat: number; lng: number }) {
+    const pop = await populationAround(p.lat, p.lng);
+    const box = cityHead?.querySelector<HTMLElement>('[data-score-popbox]');
+    if (!pop || !box || sig !== guideSig) return;
+    const el = box.querySelector<HTMLElement>('[data-score-pop]')!;
+    el.textContent = compact(pop);
+    box.title = `${pop.toLocaleString('en-US')} people living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
+    box.hidden = false;
+  }
+  /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
+  let territory: TerritoryPin[] = [];
+  async function loadTerritory() {
+    const pts = new Map<string, { lat: number; lng: number; n: number }>();
+    for (const l of ALL) {
+      if (l.kind !== 'musician' || l.onMap === false || !hasPoint(l)) continue;
+      const c = l.metro ?? l.location, k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
+      const o = pts.get(k); if (o) o.n++; else pts.set(k, { lat: c.lat, lng: c.lng, n: 1 });
+    }
+    const top = [...pts.values()].sort((a, b) => b.n - a.n).slice(0, 300);
+    const out: TerritoryPin[] = [];
+    await Promise.all(top.map(async (c) => {
+      const pop = await populationAround(c.lat, c.lng);
+      const sc = pop ? score(scoreMembers(c).n, pop) : null;
+      if (sc && sc.members) out.push({ lat: c.lat, lng: c.lng, level: sc.level });
+    }));
+    territory = out; map?.setTerritory(territory);
+  }
+
   /** Every shelf is one row that runs past the edge (Bogo 2026-11-30). Touch and trackpads swipe it; a mouse gets two quiet arrows. */
   function swipeRow(row: HTMLElement) {
     const host = row.parentElement!;
@@ -1048,7 +1150,7 @@ export async function initWorld(root: HTMLElement) {
   const whereList = $<HTMLUListElement>('[data-where-list]');
   const whereCityBtn = $<HTMLButtonElement>('[data-where-city]');
   const whereBtns = () => root.querySelectorAll<HTMLButtonElement>('[data-where-opts] button');
-  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; };
+  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; renderChips(); };
   whereLabel();
 
   function showWhere() {
@@ -1278,9 +1380,11 @@ export async function initWorld(root: HTMLElement) {
         root.classList.add('is-ready');
         $('[data-map-loading]').hidden = true;
         if (place) map.setPlace(place);
+        placeCityCard(); map.setCityPins(cityPinRows);
         if (active) map.setActive(active);
         map.setParties(partyPins);
         map.setLive(livePins, openLive);
+        map.setTerritory(territory);
         render(false);
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
@@ -1335,6 +1439,7 @@ export async function initWorld(root: HTMLElement) {
       $('[data-stats]').hidden = ALL.length === 0;
       $('[data-sample-note]').hidden = !d.includesSample;
       loadError = false;
+      if (SCORE_ENABLED) void loadTerritory();
     } catch (err) {
       console.error('Could not load World', err);
       loadError = true;

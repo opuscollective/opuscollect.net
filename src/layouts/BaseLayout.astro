@@ -4,6 +4,7 @@ import SiteHeader from '@/components/layout/SiteHeader.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import AppRail from '@/components/layout/AppRail.astro';
 import HappeningPop from '@/components/home/HappeningPop.astro';
+import { HAPPENING_ENABLED } from '@/lib/features';
 import { SITE } from '@/data/site';
 import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
@@ -43,7 +44,7 @@ const ogImage = new URL(image, SITE.url).href;
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#141416" />
+    <meta name="theme-color" content="#0a0a0a" />
     <script is:inline>
       // Apply the saved theme before first paint (System, Light or Dark). See src/scripts/theme.ts.
       (function () {
@@ -60,9 +61,6 @@ const ogImage = new URL(image, SITE.url).href;
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <script is:inline>
       // Motion before first paint: the saved choice (Fluid, Reduced, Off) wins; Auto follows the device setting,
       // and a session that already found this device struggling stays Reduced. See src/lib/motion.ts.
@@ -84,7 +82,7 @@ const ogImage = new URL(image, SITE.url).href;
     {!hideFooter && <SiteFooter light={lightFooter} />}
     {assistant && <Assistant />}
     {messages && <Messages />}
-    <HappeningPop />
+    {HAPPENING_ENABLED && <HappeningPop />}
     <script>
       import { initMotion } from '@/scripts/motion-control';
       import { motion } from '@/lib/motion';

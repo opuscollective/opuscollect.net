@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
+import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import '@/styles/app.css';
 export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
@@ -17,6 +18,7 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
     <div class="app__wrap">
       <h1 class="sr-only">Sign in</h1>
       <div class="sm-inline" data-signin-mount data-next={next} data-invite={invite}></div>
+      {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
     </div>
   </section>
 </BaseLayout>

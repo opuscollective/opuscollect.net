@@ -133,13 +133,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 <BaseLayout title={p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {isOwner && (
     <div class="mp-preview">
-      <span><b>{p.status === 'published' ? 'This is your public page.' : 'Draft preview.'}</b> {p.status === 'published' ? 'Everyone sees it exactly like this.' : 'Only you can see it until you publish.'}</span>
+      {p.status !== 'published' && <span><b>Draft.</b> Only you can see it.</span>}
       <span class="mp-preview__a">
         <a class="btn-app btn-app--ghost" href="/account/profile">Edit profile</a>
-        <a class="btn-app btn-app--ghost" href="/account/page">Customize page</a>
+        <a class="btn-app btn-app--ghost" href="/account/page">Customize</a>
         <a class="btn-app btn-app--ghost" href="/works/mine?add=1">Add a work</a>
         <a class="btn-app btn-app--ghost" href={`/${p.handle}/links`}>Link in bio</a>
-        <a class="btn-app btn-app--ghost" href="/account/world">My World</a>
       </span>
     </div>
   )}
@@ -150,7 +149,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         {p.coverKey && <span class="mp__cover" style={`background-image:url(${mediaUrl(p.coverKey)})`}></span>}
       </div>
       <header class:list={['mp__head', { 'no-photo': !photo }]}>
-        <div class="mp__photo" style={`view-transition-name:pf-${p.handle};` + (photo ? `background-image:url(${photo})` : '')} role="img" aria-label={photo ? `Photo of ${p.displayName}` : p.displayName}>{!photo && initials(p.displayName)}</div>
+        <div class:list={['mp__photo', { 'st-blank': !photo }]} style={`view-transition-name:pf-${p.handle};` + (photo ? `background-image:url(${photo})` : '')} role="img" aria-label={photo ? `Photo of ${p.displayName}` : p.displayName}></div>
         <div class="mp__id">
           <div class="mp__line">
             <h1 class="mp__name"><span>{p.displayName}</span>{p.verification === 'verified' && <VerifiedBadge size={22} />}</h1>
@@ -344,7 +343,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
             </section>
           )}
-          {(feed.length > 0 || stream.length > 0 || isOwner) && (
+          {(feed.length > 0 || stream.length > 0) && (
             <section class="mp__sec" id="feed" style="order:-2">
               <h2 class="mp__h">Feed{isOwner && <a class="mp__h-act" href="/feedback">Post</a>}</h2>
               {stream.length > 0 && <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>}
@@ -358,7 +357,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                     <small>{[f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small>
                   </a></li>
                 ))}</ul>
-              ) : stream.length === 0 && <p class="mp__quiet">Nothing here yet. <a class="link" href="/feedback">Post something</a></p>}
+              ) : null}
             </section>
           )}
           {show('works') && (record.length > 0 || isOwner) && (
@@ -378,7 +377,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   {shelf.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {record.length}</button>}
                 </>
               ) : (
-                <ul class="mp__tiles mp__shelf--ghost" role="list">{[0, 1, 2, 3].map((i) => <li><a href="/works/mine?add=1"><span class="mp__tile" style={`--c:${(hue + i * 40) % 360}`}></span><b>{i === 0 ? 'Add your first work' : ' '}</b><small>{i === 0 ? 'Search a song or paste a link' : ' '}</small></a></li>)}</ul>
+                <a class="mp__addwork" href="/works/mine?add=1"><i aria-hidden="true">+</i><span><b>Add your first work</b><small>Search a song or paste a link</small></span></a>
               )}
             </section>
           )}
@@ -664,6 +663,23 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .mp__ess.is-one { grid-template-columns: minmax(0, 1fr); }
     .mp__year ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+
+  /* Clean pass (Bogo 2026-12-03: profiles must look like the rest of the app). One corner radius (--r-card), World's
+     type (500 for names and labels, 400 for the rest, no thin numerals), flat background, no shadows, fewer words. */
+  .mp__wash { display: none; }
+  .mp__banner, .mp__tiles .mp__tile, .mp__tile, .mp__ess-cover, .mp__ess.is-one a, .tr, .mp__svc li { border-radius: var(--r-card); }
+  .mp__tile.is-round { border-radius: 50%; }
+  .mp__banner { height: clamp(110px, 13vw, 176px); box-shadow: none; }
+  .mp__photo { border-width: 4px; box-shadow: none; font-size: 0; }
+  .mp__photo.st-blank { background: var(--surface-sunken); color: var(--text); }
+  .mp__photo.st-blank::before { opacity: .45; }
+  .mp__name { font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.5rem); font-weight: 500; letter-spacing: -0.03em; }
+  .mp__ess-cover { box-shadow: none; }
+  .mp__addwork { display: flex; align-items: center; gap: 14px; max-width: 420px; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); text-decoration: none; }
+  .mp__addwork:hover { background: var(--surface-hover); }
+  .mp__addwork i { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--surface-hover); font-style: normal; font-size: 22px; font-weight: 400; color: var(--text-2); }
+  .mp__addwork span { display: grid; gap: 2px; } .mp__addwork b { font-size: 15px; font-weight: 500; } .mp__addwork small { font-size: 13px; color: var(--text-2); }
+  .mp-preview { justify-content: flex-end; }
 </style>
 
 <script>

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { liveRows, liveSummary, sessionsFeed } from '@/server/live';
+import { liveRows, liveSummary, sessionsFeed, mySessionRows } from '@/server/live';
 import { fail, json } from '@/server/util';
 
 export const prerender = false;
@@ -13,6 +13,8 @@ export const prerender = false;
 export const GET: APIRoute = async ({ locals, url }) => {
   try {
     const env = locals.runtime.env;
+    // GET /api/live?mine=1: the member's own sessions (hosting or in), never cached.
+    if (url.searchParams.has('mine')) return json({ rows: locals.user ? await mySessionRows(env, locals.user.id) : [] }, { headers: { 'cache-control': 'private, no-store' } });
     if (url.searchParams.has('sessions')) return json({ rows: await sessionsFeed(env) }, { headers: { 'cache-control': 'public, max-age=20' } });
     const where = url.searchParams.get('in');
     const data = where ? await liveRows(env, where.slice(0, 80), Number(url.searchParams.get('offset')) || 0) : await liveSummary(env);

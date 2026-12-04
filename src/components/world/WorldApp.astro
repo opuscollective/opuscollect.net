@@ -9,7 +9,7 @@ import ProfilePreview from '@/components/world/ProfilePreview.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
 import WorldHome from '@/components/world/WorldHome.astro';
 import LivePop from '@/components/world/LivePop.astro';
-import MePin from '@/components/world/MePin.astro';
+import OpusMark from '@/components/ui/OpusMark.astro';
 import '@/styles/world.css';
 import '@/styles/party.css';
 import '@/styles/connect.css';
@@ -102,10 +102,13 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         <span class="sr-only">Show or hide results</span><i aria-hidden="true"></i>
       </button>
 
+      {/* The city you are looking at sits here, at the very top, in place of the hello (Bogo 2026-12-03). */}
+      <div class="wct" data-city-top hidden></div>
       {/* A member is greeted here, inside World, by their own clock (Bogo 2026-11-29). Empty for visitors. */}
       {!kind && !city && <WorldHome />}
       <div class="wp__head">
-        <p class="wp__greet" data-w-greet hidden><span data-w-greet-line></span> <button type="button" data-open-happening data-w-greet-go hidden></button></p>
+        {/* The same hello as on /world, on every World page a member opens: the mark, "Welcome back, <name>", the way into Happening. */}
+        <div class="wp__greet" data-w-greet hidden><span class="wp__greet-mark"><OpusMark size={26} /></span><h2 data-w-greet-line></h2><button type="button" data-open-happening data-w-greet-go hidden></button></div>
         <div class="wp__search" data-search role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/></svg>
           <label for="w-q" class="sr-only">Search people, studios, or cities</label>
@@ -122,16 +125,17 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 
         <div class="wp__row">
           <div class="wp__kinds" role="radiogroup" aria-label="Category" data-kinds>
+            <i class="wp__thumb" aria-hidden="true" data-kinds-thumb></i>
             <button type="button" role="radio" aria-checked="true" data-kind="">All</button>
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
             <button type="button" role="radio" aria-checked="false" data-kind="organization">Groups</button>
-            <button type="button" role="radio" aria-checked="false" data-sessions-tab>Sessions</button>
           </div>
           <ViewSwitcher />
         </div>
 
-        <div class="wp__quick" data-quick role="group" aria-label="Quick filters"></div>
+        {/* The one-tap pills are gone from view (Bogo 2026-12-03: remove that section); the same filters live in Filters. */}
+        <div class="wp__quick" data-quick role="group" aria-label="Quick filters" hidden></div>
         <div class="wp__radius" data-radius hidden>
           <input type="range" min="10" max="300" step="10" value="50" aria-label="Radius in miles" data-radius-range />
           <output data-radius-out>50 mi</output>
@@ -170,9 +174,10 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
               </label>
             </div>
             <div class="wp__switches">
-              <label class="wp__switch"><input type="checkbox" role="switch" data-verified /><span>Opus Verified only</span></label>
+              <label class="wp__switch"><input type="checkbox" role="switch" data-verified /><span>Verified only</span></label>
               {HIRE_ENABLED && <label class="wp__switch" data-only="musician"><input type="checkbox" role="switch" data-hire /><span>For hire</span></label>}
-              <label class="wp__switch"><input type="checkbox" role="switch" data-inview checked /><span>Only show the area on the map</span></label>
+              <label class="wp__switch"><input type="checkbox" role="switch" data-inview checked /><span>Only what’s on the map</span></label>
+              <button type="button" class="wp__switch wp__switch--go" data-radius-open><span>Radius</span><b data-radius-state>Off</b></button>
             </div>
             <div class="wp__factions">
               <button type="button" class="wp__btn wp__btn--quiet" data-reset>Reset</button>
@@ -180,8 +185,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             </div>
           </div>
         </div>
-
-        <div class="wp__chips" data-chips hidden></div>
       </div>
 
       <div class="wp__bar">
@@ -189,6 +192,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
           <span data-where-label>Worldwide</span>
         </button>
+        <div class="wp__chips" data-chips hidden></div>
         <p class="wp__count" data-count aria-live="polite">Loading World…</p>
       </div>
 
@@ -198,7 +202,9 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <!-- My Cities: the cities this member follows, one tap into each guide. Only for signed-in members who follow some. -->
       <nav class="wmy" data-mycities hidden aria-label="My Cities"></nav>
 
-      <!-- City guide: shown when a place is chosen and nothing else narrows the results. -->
+      <!-- City guide: shown when a place is chosen and nothing else narrows the results. It comes straight after the
+           search (Bogo 2026-12-02: the search, then the city you're in, then everything else). -->
+      <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
       {!kind && !city && (
         <div class="wh__on" data-wh-new hidden>
           <p class="wh__label"><span data-wh-new-label>New in your city</span></p>
@@ -206,7 +212,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <p class="wh__note" role="status" data-wh-new-note hidden></p>
         </div>
       )}
-      {!kind && !city && <MePin />}
       {!kind && !city && (
         <div class="wh__on" data-wh-on hidden>
           <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
@@ -219,7 +224,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <ul class="wh__row" role="list" data-wh-people-row></ul>
         </div>
       )}
-      <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
 
       <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). -->
       <section class="wses" data-sessions-panel hidden aria-label="Sessions"></section>
@@ -270,16 +274,33 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 </BaseLayout>
 
 <script>
+  // The category pill (Bogo 2026-12-03: a rounded pill whose highlight slides to what you tap, fluid like an app).
+  // The highlight is one element that follows whichever option is checked, however it got checked.
+  const kinds = document.querySelector<HTMLElement>('[data-kinds]'), thumb = kinds?.querySelector<HTMLElement>('[data-kinds-thumb]');
+  if (kinds && thumb) {
+    const place = () => {
+      const on = kinds.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!on || !on.offsetWidth) return;
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${on.offsetLeft - thumb.offsetLeft}px)`;
+      requestAnimationFrame(() => kinds.setAttribute('data-ready', ''));
+    };
+    new MutationObserver(place).observe(kinds, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] });
+    new ResizeObserver(place).observe(kinds);
+    place();
+  }
+</script>
+
+<script>
   import { initWorld } from '@/scripts/world-page';
   initWorld(document.querySelector<HTMLElement>('[data-world]')!);
   // The member's hello: time of day at home, their city when away. One line, and the way into Happening.
   if (document.cookie.split('; ').includes('opus_in=1')) {
-    import('@/lib/greeting').then(async ({ greeting, dayOfYear }) => {
+    import('@/lib/greeting').then(async ({ welcomeBack }) => {
       const t = await fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null;
       const el = document.querySelector<HTMLElement>('[data-w-greet]');
       if (!t?.signedIn || !el || document.querySelector('[data-wh]')) return;
-      const now = new Date();
-      el.querySelector('[data-w-greet-line]')!.textContent = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name }).line;
+      el.querySelector('[data-w-greet-line]')!.textContent = welcomeBack(t.name);
       // The way into Happening: their city by name, opening the pop-up.
       const city = t.away?.name ?? t.home?.name, go = el.querySelector<HTMLElement>('[data-w-greet-go]')!;
       go.textContent = city ? `See what’s happening in ${city}` : 'See what’s happening';

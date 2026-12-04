@@ -18,3 +18,17 @@ export const EMAIL_CONFIRM_REQUIRED = true;
  * arrive, emailed codes once they can. Flip to true when email sends for real.
  */
 export const EMAIL_SENDING = false;
+
+/**
+ * The Opus score (the share of a city that is on Opus, its bar, its milestone line and the glow on the map) is OFF
+ * (Bogo 2026-12-04: "abandon the Opus score for now", it wasn't playing a part). The rules and tests stay in
+ * src/lib/territory.ts; the city card shows People, Studios and Population only.
+ */
+export const SCORE_ENABLED = false;
+
+/**
+ * Happening is OFF (Bogo 2026-12-04: not enough events yet to build it on; "we build that up whenever stuff starts
+ * to pop up"). The side bar item, World's links and the screen are not drawn and /world/happening goes to World.
+ * The component, the feed and /api/happening stay, and the map's event and session pins still read that feed.
+ */
+export const HAPPENING_ENABLED = false;

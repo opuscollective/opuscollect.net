@@ -34,3 +34,9 @@ export function greeting(i: GreetInput): Greeting {
 
 /** Day of the year in the viewer's own clock, for the daily variant. */
 export const dayOfYear = (d: Date) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 86_400_000);
+
+/**
+ * The member's hello in World (Bogo 2026-12-03: "just do welcome back and then the artist name. Just keep it
+ * simple."). The time-of-day lines above stay for the other places that greet.
+ */
+export const welcomeBack = (name?: string | null) => (name?.trim() ? `Welcome back, ${name.trim()}` : 'Welcome back');
