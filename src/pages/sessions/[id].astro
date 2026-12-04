@@ -44,7 +44,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 ---
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   <section class="app">
-    <article class="os" data-session={s.id}>
+    <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined}>
       <p class="os__k">{liveNow && <span class="os__live"><i aria-hidden="true"></i>Live</span>}Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
       <h1 class="os__title">{s.title}</h1>
       <p class="os__when">{s.when}</p>
@@ -57,7 +57,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       </a>
       {s.remote && onDiscord(seat.address) && (needsDiscord
         ? <a class="os__dc" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
-        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
+        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow && (seat.role === 'host' || seat.role === 'accepted') ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
       {noRoom && <p class="os__hint">Discord didn’t make a voice channel for this one, so the button opens the Opus Collective server.</p>}
       {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
@@ -132,8 +132,19 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
     const gone = () => { left = true; };
     window.addEventListener('blur', gone, { once: true }); document.addEventListener('visibilitychange', gone, { once: true });
     location.href = join.dataset.app!;
-    setTimeout(() => { window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left) window.open(join.href, '_blank', 'noopener'); }, 1500);
+    // Arriving from "Start session" there was no tap, so a new tab would be blocked: the invite opens in this one.
+    setTimeout(() => { window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left) { if (e.isTrusted) window.open(join.href, '_blank', 'noopener'); else location.href = join.href; } }, 1500);
   });
+  // Straight into the call (Bogo 2026-12-04: no second button): the host who just started a session, or someone who
+  // just joined a live one, arrives with ?call=1 and the page presses Join for them, once.
+  {
+    const u = new URL(location.href);
+    if (u.searchParams.has('call')) {
+      u.searchParams.delete('call'); history.replaceState(null, '', u.pathname + u.search);
+      const any = document.querySelector<HTMLAnchorElement>('a.os__dc[data-live]');
+      if (any?.dataset.app) any.click(); else if (any && /^https:\/\/discord\.(gg|com)\//.test(any.href)) location.href = any.href;
+    }
+  }
   // The host tags more people in: type a name, tap, they are invited.
   const inv = document.querySelector<HTMLElement>('[data-invite]');
   if (inv) {
@@ -163,6 +174,8 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
         const r = await fetch('/api/sessions/' + root.dataset.session, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, userId: b.dataset.user }) });
         const d = await r.json().catch(() => ({})) as { error?: string };
         if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+        // Accepting an invite to a session that is already running goes straight into the call.
+        if (b.dataset.act === 'accept-invite' && root.hasAttribute('data-live')) { location.href = location.pathname + '?call=1'; return; }
         location.reload();
       } catch (err) { msg.textContent = (err as Error).message; b.disabled = false; }
     });

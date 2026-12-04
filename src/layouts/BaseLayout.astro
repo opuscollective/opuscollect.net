@@ -4,6 +4,7 @@ import SiteHeader from '@/components/layout/SiteHeader.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import AppRail from '@/components/layout/AppRail.astro';
 import HappeningPop from '@/components/home/HappeningPop.astro';
+import { HAPPENING_ENABLED } from '@/lib/features';
 import { SITE } from '@/data/site';
 import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
@@ -81,7 +82,7 @@ const ogImage = new URL(image, SITE.url).href;
     {!hideFooter && <SiteFooter light={lightFooter} />}
     {assistant && <Assistant />}
     {messages && <Messages />}
-    <HappeningPop />
+    {HAPPENING_ENABLED && <HappeningPop />}
     <script>
       import { initMotion } from '@/scripts/motion-control';
       import { motion } from '@/lib/motion';

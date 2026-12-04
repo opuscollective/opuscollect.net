@@ -10,6 +10,7 @@
  * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
  */
 import OpusMark from '../ui/OpusMark.astro';
+import { HAPPENING_ENABLED } from '@/lib/features';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
@@ -37,10 +38,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l">World</span>
   </a>
   {/* Happening sits under World (Bogo 2026-12-03: reachable from the side bar, "like a subsection under World"); it opens the pop-up. */}
-  <a title="Happening" class="rail__i rail__desk rail__sub" href="/world/happening" data-open-happening>
+  {HAPPENING_ENABLED && <a title="Happening" class="rail__i rail__desk rail__sub" href="/world/happening" data-open-happening>
     <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
     <span class="rail__l">Happening</span>
-  </a>
+  </a>}
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
   <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
@@ -75,7 +76,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 <div class="railm" id="rail-menu" data-rail-menu hidden>
   <ul role="list">
     <li><a href="/network">Connections<b class="railm__n" data-hdr-req hidden></b></a></li>
-    <li hidden><a href="/world/happening" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
+    <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
     <li><a href="/world/cities">My Cities</a></li>
     <li><a href="/business">List your studio</a></li>
     <li><a href="/account/bookings">Your bookings</a></li>

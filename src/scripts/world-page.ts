@@ -13,7 +13,8 @@ import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
-import { score, oneInText, nextText, AREA_KM } from '@/lib/territory';
+import { score, AREA_KM } from '@/lib/territory';
+import { SCORE_ENABLED } from '@/lib/features';
 import { populationAround } from '@/scripts/territory';
 import type { TerritoryPin } from './world-map';
 import { cityGuideHeader, compact } from '@/lib/city-guide-html';
@@ -610,25 +611,15 @@ export async function initWorld(root: HTMLElement) {
     const real = here.filter((l) => !l.isSample).length;
     return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
   }
+  /** The city card's Population (people living within AREA_KM, from the bundled towns). The score itself is off (SCORE_ENABLED). */
   async function fillScore(sig: string, p: { name: string; lat: number; lng: number }) {
     const pop = await populationAround(p.lat, p.lng);
-    const box = cityHead?.querySelector<HTMLElement>('[data-score]');
+    const box = cityHead?.querySelector<HTMLElement>('[data-score-popbox]');
     if (!pop || !box || sig !== guideSig) return;
-    const m = scoreMembers(p), sc = score(m.n, pop);
-    if (!sc) return;
-    const q = <T extends HTMLElement = HTMLElement>(k: string) => cityHead!.querySelector<T>(`[data-score-${k}]`)!;
-    q('pct').textContent = sc.pct;
-    q('pct').title = `${sc.members.toLocaleString('en-US')} of ${pop.toLocaleString('en-US')} people. ${oneInText(sc)}.`;
-    q('sample').hidden = !m.sample;
-    q('next').textContent = nextText(sc, p.name);
-    const bar = q('bar'), pct = Math.round((sc.next?.progress ?? 1) * 100);
-    bar.setAttribute('aria-valuenow', String(pct));
-    bar.setAttribute('aria-valuetext', `${sc.pct} of ${p.name} is on Opus. ${nextText(sc, p.name)}.`);
-    q('pop').textContent = compact(pop);
-    q('pop').title = `${pop.toLocaleString('en-US')} people living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
-    q('popbox').hidden = false; q('line').hidden = false; bar.hidden = false; box.hidden = false;
-    // The bar fills from empty once it is on screen (a cut when motion is off).
-    requestAnimationFrame(() => bar.style.setProperty('--p', `${Math.max(pct, sc.members ? 3 : 0)}%`));
+    const el = box.querySelector<HTMLElement>('[data-score-pop]')!;
+    el.textContent = compact(pop);
+    box.title = `${pop.toLocaleString('en-US')} people living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
+    box.hidden = false;
   }
   /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
   let territory: TerritoryPin[] = [];
@@ -1448,7 +1439,7 @@ export async function initWorld(root: HTMLElement) {
       $('[data-stats]').hidden = ALL.length === 0;
       $('[data-sample-note]').hidden = !d.includesSample;
       loadError = false;
-      void loadTerritory();
+      if (SCORE_ENABLED) void loadTerritory();
     } catch (err) {
       console.error('Could not load World', err);
       loadError = true;

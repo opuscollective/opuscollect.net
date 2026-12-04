@@ -14,8 +14,7 @@ export const PRODUCTS: Record<string, ProductDef> = {
     key: 'world', name: 'World', href: '/world',
     items: [
       { key: 'map', label: 'Map', href: '/world' },
-      // Working name (Bogo asked for a "what's happening" tab; one word per product).
-      { key: 'happening', label: 'Happening', href: '/world/happening' },
+      // Happening is off for now (Bogo 2026-12-04, HAPPENING_ENABLED in src/lib/features.ts); its entry was here.
       // People, Groups and Studios are also the category pills inside the map; "People" lived here too and dropped the
       // visitor's city, so it is the pill only now (checklist 2026-11-24; the wider navigation is Bogo's pending decision).
       { key: 'clans', label: 'Groups', href: '/clans' },
