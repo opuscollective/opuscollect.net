@@ -231,7 +231,7 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean }
+interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
  * server's ordinary invite), so opening a session never fails because of Discord.
@@ -390,4 +390,72 @@ export async function roomChannels(env: Env): Promise<Set<string>> {
   const { keys } = await env.WAITLIST.list<{ channel?: string }>({ prefix: 'dc:room:', limit: 200 }).catch(() => ({ keys: [] as { metadata?: { channel?: string } }[] }));
   roomsMemo = { at: now(), set: new Set(keys.map((k) => k.metadata?.channel ?? '').filter(Boolean)) };
   return roomsMemo.set;
+}
+
+/**
+ * The host locks or unlocks the call from Opus (Bogo 2026-12-04: "control the call from the Opus app"). One bot can't
+ * run another bot's commands, so the Opus bot changes the voice channel itself: locked = everyone is denied Connect,
+ * and the host and the people accepted (those with Discord connected) are each allowed. People already in the call
+ * stay. The channel's other permissions are kept as they were. Needs the bot's Manage Roles in the server (Discord's
+ * name for changing a channel's permissions) and a role above the people it lets in is not required.
+ */
+const CONNECT = 1n << 20n;
+const putRoom = (env: Env, sessionId: string, room: Room) => env.WAITLIST.put(`dc:room:${sessionId}`, JSON.stringify(room), { metadata: { channel: room.channel, until: room.until } });
+const allowIn = (env: Env, channel: string, discordId: string) => fetch(`${API}/channels/${channel}/permissions/${discordId}`, {
+  method: 'PUT', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ type: 1, allow: String(CONNECT), deny: '0' }),
+}).then((r) => r.ok || r.status === 204).catch(() => false);
+
+/** Does this session have a call the host can lock, and is it locked? Null when there is no room. */
+export async function roomLock(env: Env, sessionId: string): Promise<{ locked: boolean } | null> {
+  if (!linkOn(env)) return null;
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  return room ? { locked: !!room.locked } : null;
+}
+
+export async function setRoomLock(env: Env, user: SessionUser, sessionId: string, on: boolean) {
+  if (!linkOn(env)) throw new HttpError(503, 'Discord isn’t set up here yet.');
+  const ses = await env.DB.prepare('SELECT host_user_id, status FROM open_sessions WHERE id = ?').bind(str(sessionId, 40)).first<{ host_user_id: string; status: string }>();
+  if (!ses || ses.host_user_id !== user.id) throw new HttpError(403, 'Only the host can do that.');
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  if (!room || ses.status !== 'open') throw new HttpError(400, 'This session has no call to lock.');
+  await limit(env.DB, `discord-lock:${user.id}`, 30, 3_600_000);
+  const guild = guildId(env);
+  // Keep whatever the channel already allows or denies everyone; only the Connect bit changes.
+  const cr = await fetch(`${API}/channels/${room.channel}`, { headers: bot(env), signal: AbortSignal.timeout(5000) }).catch(() => null);
+  if (!cr?.ok) throw new HttpError(502, 'Discord didn’t answer. Try again.');
+  const ows = ((await cr.json()) as { permission_overwrites?: { id: string; type: number; allow: string; deny: string }[] }).permission_overwrites ?? [];
+  const every = ows.find((o) => o.id === guild);
+  let allow = BigInt(every?.allow ?? '0'), deny = BigInt(every?.deny ?? '0');
+  const let_: string[] = [];
+  if (on) {
+    // The people in the session first, so nobody who belongs is shut out for a moment.
+    const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 25").bind(sessionId).all<{ user_id: string }>();
+    for (const uid of [ses.host_user_id, ...results.map((r) => r.user_id)]) {
+      const d = await myDiscord(env, uid);
+      if (d && (await allowIn(env, room.channel, d.id))) let_.push(d.id);
+    }
+    // The bot keeps Connect for itself: Discord only lets a bot change a permission it holds, so without this it could not unlock.
+    if (SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '')) await allowIn(env, room.channel, env.DISCORD_CLIENT_ID!);
+    allow &= ~CONNECT; deny |= CONNECT;
+  } else deny &= ~CONNECT;
+  const pr = await fetch(`${API}/channels/${room.channel}/permissions/${guild}`, {
+    method: 'PUT', headers: { ...bot(env), 'x-audit-log-reason': on ? 'Opus session locked' : 'Opus session unlocked' }, signal: AbortSignal.timeout(5000),
+    body: JSON.stringify({ type: 0, allow: String(allow), deny: String(deny) }),
+  }).catch(() => null);
+  if (!pr || !(pr.ok || pr.status === 204)) {
+    console.error('discord lock', pr?.status);
+    throw new HttpError(502, pr?.status === 403 ? 'The Opus bot isn’t allowed to change this channel in Discord.' : 'Discord didn’t answer. Try again.');
+  }
+  await putRoom(env, sessionId, { ...room, locked: on, let: on ? let_ : [] });
+  await audit(env.DB, user.id, on ? 'open_session.lock' : 'open_session.unlock', { id: sessionId });
+  return { ok: true as const, locked: on };
+}
+
+/** Someone accepted after the call was locked is let in the first time they open the session's page. */
+export async function admitToRoom(env: Env, sessionId: string, userId: string) {
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  if (!room?.locked) return;
+  const d = await myDiscord(env, userId);
+  if (!d || room.let?.includes(d.id)) return;
+  if (await allowIn(env, room.channel, d.id)) await putRoom(env, sessionId, { ...room, let: [...(room.let ?? []), d.id].slice(-60) });
 }
