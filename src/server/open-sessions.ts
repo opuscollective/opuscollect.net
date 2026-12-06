@@ -19,7 +19,7 @@ import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
-import { adoptRoom, closeRoom, linkOn, myDiscord, openRoom } from './discord-link';
+import { adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom } from './discord-link';
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
@@ -138,6 +138,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     }
   }
   const id = randomId(9);
+  let moved = false;
   await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
     .bind(id, user.id, title, str(body.note, 600), str(body.lookingFor, 60), startAt, endAt, timezone, placeId, remote ? '' : picked?.display_name ?? str(body.studio, 80), str(body.address, 200), spots, t, t).run();
@@ -150,9 +151,15 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     // If Discord refuses, the session still opens, on the server's ordinary invite.
     const room = opts.channel ? await adoptRoom(env, { id, startAt, endAt }, opts.channel) : await openRoom(env, { id, title, startAt, endAt, spots });
     if (room) await env.DB.prepare('UPDATE open_sessions SET address = ? WHERE id = ?').bind(room, id).run();
+    // The Lobby (Bogo 2026-12-06): a host who is already in voice in the server (waiting in the Lobby, say) is moved
+    // straight into the new channel by the bot, with nothing to tap in Discord.
+    if (room && rightNow && !opts.channel) {
+      await lobbyChannel(env, true).catch(() => null);
+      moved = (await pullIntoRoom(env, id, user.id, false).catch(() => 'no')) === 'moved';
+    }
   }
   await audit(env.DB, user.id, 'open_session.create', { id });
-  return { id, href: '/sessions/' + id };
+  return { id, href: '/sessions/' + id, moved };
 }
 
 /** Invites one member by handle: a published member, not the host, not blocked either way, not already in or asked. */

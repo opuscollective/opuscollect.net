@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { actOnSession } from '@/server/open-sessions';
-import { callPeople, removeFromCall, setRoomLock } from '@/server/discord-link';
+import { callPeople, pullMe, removeFromCall, setRoomLock } from '@/server/discord-link';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
@@ -12,6 +12,7 @@ export const POST: APIRoute = async ({ locals, request, params }) => {
     const body = await readJson<{ action?: unknown; userId?: unknown }>(request);
     // The host locks or unlocks the call in Discord from here.
     if (body.action === 'lock' || body.action === 'unlock') return json(await setRoomLock(locals.runtime.env, locals.user, params.id ?? '', body.action === 'lock'));
+    if (body.action === 'pull') return json(await pullMe(locals.runtime.env, locals.user, params.id ?? ''));
     if (body.action === 'remove-from-call') return json(await removeFromCall(locals.runtime.env, locals.user, params.id ?? '', body.userId));
     return json(await actOnSession(locals.runtime.env, locals.user, params.id ?? '', body.action, body.userId));
   } catch (e) { return fail(e); }

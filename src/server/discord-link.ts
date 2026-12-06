@@ -348,6 +348,7 @@ async function adoptVoice(env: Env, t: number, taken: string[]) {
   if (all.length > ADOPT_BATCH) await env.WAITLIST.put('dc:cur', String((start + ADOPT_BATCH) % all.length));
   const rooms = new Set(taken.filter(Boolean));
   let afk: string | null | undefined;
+  const lobby = await lobbyChannel(env);
   for (const [userId, discordId] of batch) {
     const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
     if (!r) return;               // Discord is not answering: try again next pass
@@ -367,7 +368,9 @@ async function adoptVoice(env: Env, t: number, taken: string[]) {
     const busy = await env.DB.prepare("SELECT 1 FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 1").bind(userId, t).first();
     if (busy) continue;
     const { createSession } = await import('./open-sessions');
-    const made = await createSession(env, { id: userId } as SessionUser, { title: `${p.display_name}’s Session`.slice(0, 80), where: 'remote', now: true, spots: 8, address: DISCORD_INVITE, visibility: 'public' }, { channel }).catch((e) => { console.error('discord adopt session', e); return null; });
+    // In the Lobby: they get a channel of their own and are moved into it. Anywhere else: that channel becomes the session's.
+    const inLobby = channel === lobby;
+    const made = await createSession(env, { id: userId } as SessionUser, { title: `${p.display_name}’s Session`.slice(0, 80), where: 'remote', now: true, spots: 8, address: DISCORD_INVITE, visibility: 'public' }, inLobby ? {} : { channel }).catch((e) => { console.error('discord adopt session', e); return null; });
     if (made) rooms.add(channel);
   }
 }
@@ -389,7 +392,8 @@ let roomsMemo: { at: number; set: Set<string> } | null = null;
 export async function roomChannels(env: Env): Promise<Set<string>> {
   if (roomsMemo && now() - roomsMemo.at < 120_000) return roomsMemo.set;
   const { keys } = await env.WAITLIST.list<{ channel?: string }>({ prefix: 'dc:room:', limit: 200 }).catch(() => ({ keys: [] as { metadata?: { channel?: string } }[] }));
-  roomsMemo = { at: now(), set: new Set(keys.map((k) => k.metadata?.channel ?? '').filter(Boolean)) };
+  const lobby = await lobbyChannel(env).catch(() => null);
+  roomsMemo = { at: now(), set: new Set([...keys.map((k) => k.metadata?.channel ?? ''), lobby ?? ''].filter(Boolean)) };
   return roomsMemo.set;
 }
 
@@ -528,4 +532,75 @@ export async function removeFromCall(env: Env, user: SessionUser, sessionId: str
   callMemo.delete(sessionId);
   await audit(env.DB, user.id, 'open_session.remove_from_call', { id: sessionId });
   return { ok: true as const };
+}
+
+/**
+ * The Lobby (Bogo 2026-12-06: "a lobby ... the bot drags you out of that into your new VC with your new session").
+ * One voice channel called "Lobby" in the Opus Discord, under the Sessions category. Discord only lets a bot MOVE
+ * someone who is already connected to voice, so the Lobby is where people wait:
+ *  - someone sitting in it who starts a session on Opus is moved into their new channel, no tap in Discord;
+ *  - someone sitting in it who taps Join on a session's page is moved into that session's call;
+ *  - a connected member who joins it straight from Discord gets a session made and is moved into it at the next
+ *    check (the five-minute sweep until the always-open connection exists).
+ * Needs the bot's Move Members. DISCORD_LOBBY_CHANNEL_ID names the channel; else one called "Lobby" is found, or
+ * made once when a session is started (`make`), and remembered in KV `dc:lobby`.
+ */
+const LOBBY_KEY = 'dc:lobby', LOBBY_NAME = 'Lobby';
+export async function lobbyChannel(env: Env, make = false): Promise<string | null> {
+  if (!linkOn(env)) return null;
+  if (SNOWFLAKE.test(env.DISCORD_LOBBY_CHANNEL_ID ?? '')) return env.DISCORD_LOBBY_CHANNEL_ID!;
+  try {
+    const saved = await env.WAITLIST.get(LOBBY_KEY);
+    if (saved && SNOWFLAKE.test(saved)) return saved;
+    if (!make) return null;
+    const lr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
+    if (!lr.ok) return null;
+    const all = (await lr.json()) as { id?: string; type?: number; name?: string }[];
+    let id = String(all.find((c) => c.type === VOICE && (c.name ?? '').trim().toLowerCase() === LOBBY_NAME.toLowerCase())?.id ?? '');
+    if (!SNOWFLAKE.test(id)) {
+      const parent = await sessionsCategory(env);
+      const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions lobby' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: LOBBY_NAME, type: VOICE, position: 0, ...(parent ? { parent_id: parent } : {}) }) });
+      id = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
+    }
+    if (!SNOWFLAKE.test(id)) return null;
+    await env.WAITLIST.put(LOBBY_KEY, id);
+    return id;
+  } catch (e) { console.error('discord lobby', e); return null; }
+}
+
+/** The voice channel a Discord member is in right now, or null. */
+async function voiceOf(env: Env, discordId: string): Promise<string | null> {
+  const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+  const c = r?.ok ? String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') : '';
+  return SNOWFLAKE.test(c) ? c : null;
+}
+
+/**
+ * Move a member from where they are waiting into a session's call. 'in' = already there, 'moved' = the bot moved
+ * them, 'no' = they aren't in voice (or not in the Lobby when `lobbyOnly`), so nothing was done. Never pulls anyone
+ * out of another call unless they just started this session themselves.
+ */
+export async function pullIntoRoom(env: Env, sessionId: string, userId: string, lobbyOnly = true): Promise<'in' | 'moved' | 'no'> {
+  if (!linkOn(env)) return 'no';
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  const d = room ? await myDiscord(env, userId) : null;
+  if (!room || !d) return 'no';
+  const at = await voiceOf(env, d.id);
+  if (!at) return 'no';
+  if (at === room.channel) return 'in';
+  if (lobbyOnly && at !== (await lobbyChannel(env))) return 'no';
+  if (room.locked && !room.let?.includes(d.id)) await allowIn(env, room.channel, d.id);
+  const r = await fetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ channel_id: room.channel }) }).catch(() => null);
+  if (!r?.ok) { console.error('discord move', r?.status); return 'no'; }
+  callMemo.delete(sessionId);
+  return 'moved';
+}
+
+/** A session's host or an accepted member asks to be brought in from the Lobby (the session page asks after Join). */
+export async function pullMe(env: Env, user: SessionUser, sessionId: string) {
+  const id = str(sessionId, 40);
+  const row = await env.DB.prepare("SELECT s.host_user_id, s.status, s.start_at, (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?2 AND j.status = 'accepted') AS inside FROM open_sessions s WHERE s.id = ?1")
+    .bind(id, user.id).first<{ host_user_id: string; status: string; start_at: number; inside: number | null }>();
+  if (!row || row.status !== 'open' || row.start_at > now() || (row.host_user_id !== user.id && !row.inside)) return { state: 'no' as const };
+  return { state: await pullIntoRoom(env, id, user.id) };
 }

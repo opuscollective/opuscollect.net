@@ -34,7 +34,9 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
 const dcFace = dcMine ? await myDiscordFace(env, user.id, dcMine).catch(() => null) : null;
 // One choice first. Before migration 0021 there is no remote, so the page is the in-person form.
 const asked = Astro.url.searchParams.get('kind');
-const kind: 'remote' | 'place' | null = !more ? 'place' : asked === 'remote' || asked === 'place' ? asked : null;
+// Starting a session means a call, right away (Bogo 2026-12-06): no Remote / In person chooser. In person is opened
+// from a studio (`?kind=place`), or from the quiet link under the title.
+const kind: 'remote' | 'place' | null = !more || asked === 'place' ? 'place' : 'remote';
 const remote = kind === 'remote';
 // Opened straight from a studio in World (Bogo 2026-12-03): that studio is already the place.
 const preId = Astro.url.searchParams.get('studio');
@@ -44,8 +46,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 <BaseLayout title="Open a session" noindex>
   <section class="app">
     <div class="osn">
-      <h1 class="app__title">{remote ? 'Remote session' : kind && more ? 'In-person session' : 'Open a session'}</h1>
-      {kind && more && ready && live && <a class="osn__alt osn__back" href="/sessions/new">{remote ? 'In person instead' : 'Remote instead'}</a>}
+      <h1 class="app__title">{remote ? 'Start a session' : kind && more ? 'In-person session' : 'Open a session'}</h1>
+      {kind && more && ready && live && <a class="osn__alt osn__back" href={remote ? '/sessions/new?kind=place' : '/sessions/new'}>{remote ? 'In person instead' : 'Remote instead'}</a>}
       {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
       : !live ? (
         <div class="panel" style="margin-top:24px">
@@ -283,10 +285,10 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       btn.disabled = true;
       try {
         const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-        const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string };
+        const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string; moved?: boolean };
         if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
         // A session started now puts the host straight into the call: its page opens the Discord app on the voice channel.
-        location.href = d.href + (remote && startNow() && !ownLink() ? '?call=1' : '');
+        location.href = d.href + (remote && startNow() && !ownLink() && !d.moved ? '?call=1' : '');
       } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
     });
   }

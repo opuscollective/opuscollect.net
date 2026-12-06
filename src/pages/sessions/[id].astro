@@ -139,6 +139,18 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   import '@/scripts/posts.ts';
   // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
   const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
+  // The Lobby: after Join, anyone from this session who is waiting in the Lobby is moved into the call by the bot.
+  let pulling = false;
+  const pull = () => {
+    const sid = document.querySelector<HTMLElement>('[data-session][data-live]')?.dataset.session;
+    if (!sid || pulling) return;
+    pulling = true; let n = 0;
+    const t = setInterval(async () => {
+      const d = (await (await fetch('/api/sessions/' + sid, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pull' }) }).catch(() => null))?.json().catch(() => ({}))) as { state?: string } | undefined;
+      if (++n >= 15 || (d?.state && d.state !== 'no')) { clearInterval(t); pulling = false; }
+    }, 4000);
+  };
+  document.querySelector('a.os__dc[data-live]')?.addEventListener('click', pull);
   join?.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
