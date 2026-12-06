@@ -244,7 +244,7 @@ export async function createRelease(env: Env, user: SessionUser, body: CreateRel
   if (past && date && date > new Date(now() + DAY).toISOString().slice(0, 10)) throw new HttpError(400, 'Work that’s already out needs a date in the past.', 'releaseDate');
   const description = str(body.description, 1500);
 
-  await limit(db, `release-create:${user.id}`, 30, DAY);
+  await limit(db, `release-create:${user.id}`, 80, DAY);
   const me = await myMusicianProfile(db, user.id);
   if (!me) throw new HttpError(403, 'Set up your Opus profile first, so your work has a home.');
   const n = await db.prepare('SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ?').bind(user.id).first<{ n: number }>();
@@ -564,4 +564,49 @@ export async function findTalent(db: D1Database, user: SessionUser, releaseId: s
       releases: relCount.get(c.owner_user_id) ?? 0, credited: credited.has(c.owner_user_id),
     }));
   return rankByVibe(items).slice(0, 24) satisfies TalentResult[];
+}
+
+// ---------- one-tap credits (the résumé flow) ----------
+
+export interface QuickCreditInput { work?: unknown; role?: unknown }
+
+/**
+ * Search, tap the song, tap what you did: the work is on the member's profile (Bogo 2026-12-06, "a résumé that doesn't
+ * feel like filling one out"). No verification step: the member's own credit is saved as theirs. A song they already
+ * added gets the extra role instead of a second copy. Cover art comes from the lookup's own host, stored in R2.
+ */
+export async function quickCredit(env: Env, user: SessionUser, body: QuickCreditInput) {
+  const db = env.DB;
+  const w = (body.work && typeof body.work === 'object' ? body.work : {}) as Record<string, unknown>;
+  const title = str(w.title, 120), artist = str(w.artist, 80);
+  if (!title) throw new HttpError(400, 'Pick a song first.');
+  if (!isCreditRole(body.role)) throw new HttpError(400, 'Pick what you did on it.');
+  const role = body.role;
+  const me = await myMusicianProfile(db, user.id);
+  if (!me) throw new HttpError(403, 'Set up your Opus profile first, so your work has a home.');
+  const t = now();
+  const same = await db.prepare(
+    `SELECT r.id FROM releases r WHERE r.owner_user_id = ? AND lower(r.title) = lower(?)
+       AND (? = '' OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND lower(c.name) = lower(?))) LIMIT 1`)
+    .bind(user.id, title, artist, artist).first<{ id: string }>();
+  if (same) {
+    const has = await db.prepare('SELECT 1 FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL').bind(same.id, user.id, role).first();
+    if (!has) await db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
+      .bind(randomId(), same.id, role, user.id, me.display_name, user.id, t, t).run();
+    return { id: same.id, existing: true, published: true };
+  }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(w.releaseDate, 10)) ? str(w.releaseDate, 10) : '';
+  const { id } = await createRelease(env, user, { quick: true, past: !!date, title, kind: w.kind, role, artist: role === 'primary-artist' ? '' : artist || 'Unknown artist', releaseDate: date, links: w.links });
+  // The artwork the search showed, kept on Opus so the profile never depends on another site's image.
+  try {
+    const { fetchArtwork } = await import('./works-lookup');
+    const { body: img, type } = await fetchArtwork(str(w.artwork, 400));
+    if (type === 'image/png') throw new Error('png');
+    const key = `r/${id}/cover-${randomId(12)}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
+    await env.MEDIA.put(key, img, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined);
+    await db.prepare('UPDATE releases SET cover_key = ? WHERE id = ?').bind(key, id).run();
+  } catch { /* no artwork: the tile draws its own face */ }
+  let published = false;
+  if (me.status === 'published') { try { await setReleaseStatus(env, user, id, true); published = true; } catch { /* stays a draft in My Works */ } }
+  return { id, existing: false, published };
 }

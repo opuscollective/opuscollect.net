@@ -1,0 +1,49 @@
+---
+/**
+ * "When did you start making music?": one swipe row of years, one tap (Bogo 2026-12-06: ask how long they've made music,
+ * shown publicly, without it feeling like a form). The year is kept, so "N years" stays right. `live` saves on tap;
+ * otherwise the page reads the hidden input and saves it with its own form.
+ */
+interface Props { since?: number; live?: boolean }
+const { since = 0, live = false } = Astro.props;
+const y = new Date().getUTCFullYear();
+const years = Array.from({ length: y - 1959 }, (_, i) => y - i);
+---
+<div class="sr" data-since data-live={live ? '1' : undefined}>
+  <input type="hidden" name="since" value={since || ''} />
+  <div class="sr__row" role="radiogroup" aria-label="The year you started making music">
+    {years.map((n) => <button type="button" role="radio" aria-checked={n === since ? 'true' : 'false'} data-y={n}>{n}</button>)}
+  </div>
+  <small class="sr__say" data-since-say role="status">{since ? '' : ''}</small>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-since]').forEach((el) => {
+    const input = el.querySelector<HTMLInputElement>('input')!;
+    const say = el.querySelector<HTMLElement>('[data-since-say]')!;
+    const now = new Date().getFullYear();
+    const line = (y: number) => { const n = now - y; return n < 1 ? 'First year making music' : `${n} ${n === 1 ? 'year' : 'years'} making music`; };
+    if (input.value) { say.textContent = line(Number(input.value)); el.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+    el.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-y]');
+      if (!b) return;
+      el.querySelectorAll('[data-y]').forEach((x) => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
+      input.value = b.dataset.y!;
+      say.textContent = line(Number(input.value));
+      if (el.dataset.live) {
+        const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: Number(input.value) }) }).catch(() => null);
+        say.textContent = r?.ok ? line(Number(input.value)) + ' · on your profile' : 'That didn’t save. Tap it again.';
+      }
+    });
+  });
+</script>
+
+<style>
+  .sr { min-width: 0; contain: inline-size; }
+  .sr__row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+  .sr__row::-webkit-scrollbar { display: none; }
+  .sr__row button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: none; color: var(--text-2); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-snap-align: center; }
+  .sr__row button:hover { color: var(--text); border-color: var(--text-3); }
+  .sr__row button[aria-checked='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .sr__say { display: block; min-height: 18px; font-size: 13px; color: var(--text-3); }
+</style>

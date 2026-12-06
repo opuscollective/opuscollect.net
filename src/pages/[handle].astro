@@ -24,7 +24,7 @@ import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { connectionCount } from '@/server/messages';
 import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL } from '@/data/music';
-import { getPageConfig } from '@/server/page-config';
+import { getPageConfig, yearsLine } from '@/server/page-config';
 import { listHireServices } from '@/server/hire';
 import { HIRE_ENABLED } from '@/lib/features';
 import { membershipsOf, myInvites } from '@/server/clans';
@@ -117,9 +117,14 @@ const hasAbout = !!(roles.length > 1 || p.achievements.length || p.collaboration
 const byLine = (x: (typeof record)[number]) => [x.artist && (!x.own || !x.roles.includes('Primary Artist')) ? x.artist : null, x.own && x.roles.length === 1 && x.roles[0] === 'Primary Artist' ? null : x.roles.length ? x.roles.join(', ') : null].filter(Boolean).join(' · ');
 const leadIds = essentials.length ? essentials.map((x) => x.id) : featuredWork ? [featuredWork.id] : [];
 const shelf = [...(leadIds.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record), ...record.filter((x) => !leadIds.includes(x.id))]
-  .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, kind: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), date: x.releaseDate && x.releaseDate.length >= 10 ? Number(x.releaseDate.slice(5, 7)) + '.' + x.releaseDate.slice(8, 10) : '', by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, genres: x.genres.slice(0, 3), with: made.get(x.id),
+  .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, kind: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), date: x.releaseDate && x.releaseDate.length >= 10 ? Number(x.releaseDate.slice(5, 7)) + '.' + x.releaseDate.slice(8, 10) : '', by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, work: x.roles.includes('Primary Artist') || (x.own && !x.roles.length), artist: x.artist, roles: x.roles.filter((r) => r !== 'Primary Artist'), year: x.releaseDate?.slice(0, 4) ?? '', genres: x.genres.slice(0, 3), with: made.get(x.id),
     listen: RELEASE_LINK_KEYS.filter((k) => /^https?:\/\//.test(x.links[k] ?? '')).slice(0, 3).map((k) => ({ label: k === 'other' ? 'Listen' : RELEASE_LINK_LABEL[k], url: x.links[k]! })) }));
 const FIRST = 4;
+// The résumé split (Bogo 2026-12-06): Works = their own music (they are the artist); Credits = what they did on other people's.
+const works = shelf.filter((x) => x.work);
+const creditRows = shelf.filter((x) => !x.work);
+const CREDITS_FIRST = 8;
+const facts = [yearsLine(page.since), works.length ? `${works.length} ${works.length === 1 ? 'work' : 'works'}` : '', creditRows.length + p.credits.length ? `${creditRows.length + p.credits.length} ${creditRows.length + p.credits.length === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean);
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
@@ -166,6 +171,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {awayCity && <a class="mp__where is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>}
             </p>
           )}
+          {facts.length > 0 && <p class="lp__city lp__facts">{facts.map((f) => <span>{f}</span>)}</p>}
+          {isOwner && !page.since && <a class="mp__hint" href="/works/add">Say how long you’ve made music</a>}
           {founder && <p class="lp__founder"><FounderMark /></p>}
           {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={24} /></div>}
           {page.links.length > 0 && (
@@ -201,7 +208,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <details class="mp__more">
                 <summary aria-label="More">···</summary>
                 <div>
-                  <a class="mp__more-link" href="/works/mine?add=1">Add a work</a>
+                  <a class="mp__more-link" href="/works/add">Add a work</a>
                   <a class="mp__more-link" href="/account/page">Customize page</a>
                   <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
                 </div>
@@ -311,12 +318,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
             </section>
           )}
-          {show('works') && (record.length > 0 || isOwner) && (
+          {show('works') && (works.length > 0 || isOwner) && (
             <section class="lp__sec" id="works">
-              <h2 class="lp__h">Releases</h2>
-              {record.length > 0 ? (
+              <h2 class="lp__h">Works</h2>
+              {works.length > 0 ? (
                 <>
-                  <ul class:list={['rl', { 'is-one': shelf.length === 1 }]} role="list" data-works>{shelf.map((x, i) => (
+                  <ul class:list={['rl', { 'is-one': works.length === 1 }]} role="list" data-works>{works.map((x, i) => (
                     <li>
                       <a class="rl__a" href={`/r/${x.id}`}>
                         <span class="rl__cover mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></span>
@@ -333,11 +340,37 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                       )}
                     </li>
                   ))}</ul>
-                  {shelf.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {record.length}</button>}
-                  {isOwner && <p class="lp__own"><a class="link" href="/works/mine?add=1">Add a release</a></p>}
+                  {works.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {works.length}</button>}
+                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a work</a></p>}
                 </>
               ) : (
-                <a class="mp__addwork" href="/works/mine?add=1"><i aria-hidden="true">+</i><span><b>Add your first release</b><small>Search a song or paste a link</small></span></a>
+                <a class="mp__addwork" href="/works/add"><i aria-hidden="true">+</i><span><b>Add your music</b><small>Search a song, tap it, done</small></span></a>
+              )}
+            </section>
+          )}
+          {show('credits') && (creditRows.length > 0 || p.credits.length > 0 || isOwner) && (
+            <section class="lp__sec" id="credits">
+              <h2 class="lp__h">Credits</h2>
+              {creditRows.length > 0 || p.credits.length > 0 ? (
+                <>
+                  <ul class="crd" role="list" data-credits>
+                    {creditRows.map((x, i) => (
+                      <li class:list={{ 'is-more': i >= CREDITS_FIRST }}><a href={`/r/${x.id}`}>
+                        <span class="crd__art mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></span>
+                        <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
+                        <span class="crd__role">{x.roles.join(', ')}</span>
+                      </a></li>
+                    ))}
+                    {p.credits.map((c, i) => {
+                      const inner = <><span class="crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
+                      return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
+                    })}
+                  </ul>
+                  {creditRows.length + p.credits.length > CREDITS_FIRST && <button class="mp__allb" type="button" data-all-credits>Show all {creditRows.length + p.credits.length}</button>}
+                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a credit</a></p>}
+                </>
+              ) : (
+                <a class="mp__addwork" href="/works/add"><i aria-hidden="true">+</i><span><b>Add songs you worked on</b><small>Search the song, tap what you did</small></span></a>
               )}
             </section>
           )}
@@ -356,18 +389,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
                 </a></li>
               ))}</ul>
-            </section>
-          )}
-          {show('credits') && p.credits.length > 0 && (
-            <section class="lp__sec"><h2 class="lp__h">Credits</h2>
-              <ul class="mp__credits" role="list">
-                {p.credits.map((c) => (
-                  <li>
-                    <span class="mp__ct">{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{c.title}</a> : c.title}</span>
-                    <span class="dim">{[c.artist, c.role, c.year].filter(Boolean).join(' · ')}</span>
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
           {(workedWith.length > 0 || clans.length > 0) && (
@@ -832,12 +853,27 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .mp__name { font-size: clamp(2.1rem, 10vw, 2.8rem); }
     .mp__line { flex-wrap: nowrap; }
   }
+  /* Résumé (Bogo 2026-12-06): Works are their own music as covers; Credits are compact rows: cover, song, artist, what they did. */
+  .lp__facts { margin-top: 6px; font-size: 14px; }
+  .crd { max-width: 620px; margin: 0 auto; padding: 0; list-style: none; text-align: left; }
+  .crd li { border-bottom: 1px solid var(--line); }
+  .crd li:first-child { border-top: 1px solid var(--line); }
+  .crd li.is-more { display: none; }
+  .crd.is-all li.is-more { display: block; }
+  .crd li > * { display: flex; align-items: center; gap: 14px; padding: 10px 0; color: inherit; text-decoration: none; }
+  .crd__art { flex: none; width: 48px; height: 48px; border-radius: 6px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--line); }
+  .crd__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .crd__t b { font-size: 15.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crd__t small { font-size: 13.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crd__role { flex: none; max-width: 42%; font-size: 13.5px; color: var(--text-2); text-align: right; }
+  .crd a:hover .crd__t b { text-decoration: underline; text-underline-offset: 3px; }
 </style>
 
 <script>
   import '@/scripts/feedback-vote.ts';
   import '@/scripts/posts.ts';
   import { bindForm } from '@/scripts/form';
+  document.querySelector<HTMLButtonElement>('[data-all-credits]')?.addEventListener('click', (e) => { document.querySelector('[data-credits]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   document.querySelector<HTMLButtonElement>('[data-all-works]')?.addEventListener('click', (e) => { document.querySelector('[data-works]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   // The Verified note closes on a tap anywhere else.
   const vf = document.querySelector<HTMLDetailsElement>('.mp__vf');

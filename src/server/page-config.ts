@@ -23,12 +23,19 @@ export interface PageConfig { tagline: string; featured: string | null; links: P
   pins: string[];
   /** Travel. `away`: the metro the member says they are in right now ('' = at home; home is the profile city).
    *  `cities`: metros the member marked as places they have been or regularly are. Self-marked: they earn nothing. */
-  away: string; cities: string[] }
+  away: string; cities: string[];
+  /** The year the member started making music (0 = not said). Kept as a year so "N years" stays right over time. Public. */
+  since: number }
 export const MAX_PINS = 4;
 export const MAX_CITIES = 24;
 const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_ID.get(v)?.kind === 'metro';
 
-export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [] };
+/** A start year between 1930 and this year, else 0. */
+export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 1930 && n <= new Date().getUTCFullYear() ? n : 0; };
+/** "8 years making music", "1 year making music", "New to making music" under a year; '' when not said. */
+export const yearsLine = (since: number, year = new Date().getUTCFullYear()) => { if (!since) return ''; const n = year - since; return n < 1 ? 'First year making music' : `${n} ${n === 1 ? 'year' : 'years'} making music`; };
+
+export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0 };
 
 export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_SECTIONS): PageConfig {
   const keys = Object.keys(sections);
@@ -56,7 +63,7 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
   const key = (v: unknown) => (typeof v === 'string' && /^[a-z0-9:-]{1,40}$/.test(v) ? v : '');
   const pins = [...new Set((Array.isArray(o.pins) ? o.pins : []).map(key).filter(Boolean))].slice(0, MAX_PINS);
   return { tagline, featured, links, order, hide, essentials, notes, accent: key(o.accent), backdrop: key(o.backdrop), title: key(o.title), pins,
-    away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES) };
+    away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since) };
 }
 
 export async function getPageConfig(kv: KVNamespace | undefined, profileId: string, sections: Record<string, string> = PAGE_SECTIONS): Promise<PageConfig> {

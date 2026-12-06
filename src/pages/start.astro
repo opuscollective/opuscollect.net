@@ -8,6 +8,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { SPECIALTIES } from '@/data/specialties';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
+import SinceRow from '@/components/profile/SinceRow.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import { myDiscord } from '@/server/discord-link';
 import '@/styles/app.css';
@@ -40,7 +41,7 @@ const STEPS = ['You', 'Confirm', 'Live'];
       {step === 1 && (
         <>
           <h1 class="app__title">Who are you on Opus?</h1>
-          <p class="app__lead">{canPublish ? 'Four things and you’re in World. You can add the rest later.' : 'Four things, then confirm your email and you’re in World. You can add the rest later.'}</p>
+          <p class="app__lead">{canPublish ? 'A few taps and you’re in World. You can add the rest later.' : 'A few taps, then confirm your email and you’re in World. You can add the rest later.'}</p>
           <form class="form" data-basics data-has-photo={profile?.photoKey ? '1' : ''} data-can-publish={canPublish ? '1' : ''} novalidate>
             <div class="st__photo">
               <div class="st__face" data-photo-preview style={profile?.photoKey ? `background-image:url(${mediaUrl(profile.photoKey)})` : ''}>
@@ -62,6 +63,9 @@ const STEPS = ['You', 'Confirm', 'Live'];
               <PlaceSelect selected={profile?.placeId ?? null} required />
               <small>Type your city or ZIP code. Only your city is ever shown, never an address.</small>
             </label>
+            <div class="field"><span>When did you start making music?</span>
+              <SinceRow />
+            </div>
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--block" type="submit" data-go>Go live in World</button>
             <p class="st__fine" data-fine>Your page goes public when you press this. You can unpublish any time.</p>
@@ -104,7 +108,7 @@ const STEPS = ['You', 'Confirm', 'Live'];
           </div>
           <div class="st__next">
             <a class="btn-app btn-app--block" href="/world">Find people in World</a>
-            <a class="btn-app btn-app--ghost btn-app--block" href="/works/mine?add=1">Add your first work</a>
+            <a class="btn-app btn-app--ghost btn-app--block" href="/works/add">Add what you’ve worked on</a>
           </div>
           {!user.emailConfirmed && <p class="st__fine"><a class="link" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
         </>
@@ -153,6 +157,8 @@ const STEPS = ['You', 'Confirm', 'Live'];
         body: JSON.stringify({ displayName: v.displayName, primarySpecialty: v.primarySpecialty, placeId: v.placeId, ...(publish ? { publish: true } : {}) }) });
       const d = (await r.json().catch(() => ({}))) as { error?: string; field?: string };
       if (!r.ok) throw Object.assign(new Error(d.error ?? 'Something went wrong. Please try again.'), { field: d.field });
+      // The year they started making music is public on the profile; saved once the profile exists.
+      if (!publish && v.since) await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: Number(v.since) }) }).catch(() => null);
     };
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
