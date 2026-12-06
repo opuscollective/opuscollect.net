@@ -130,14 +130,15 @@
     // live now or coming up. Real rows only.
     const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
     if (panel) {
-      type Where = 'all' | 'remote' | 'place';
-      let rows: HapRow[] = [], own: HapRow[] = [], where: Where = 'all', loaded = false;
+      let rows: HapRow[] = [], own: HapRow[] = [], loaded = false;
       const list = el('div', 'wses__body');
       const draw = () => {
         const now = Date.now();
-        const fits = (r: HapRow) => where === 'all' || (where === 'remote') === !!r.remote;
+        // Sessions is for calls you can join or start right away (Bogo 2026-12-06): remote only. In-person ones are opened
+        // from a studio; the ones you host or are in still lead under My sessions.
+        const fits = (r: HapRow) => !!r.remote;
         // My sessions lead (Bogo 2026-12-03): the ones you host or are in, never repeated below.
-        const yours = own.filter(fits), seen = new Set(yours.map((r) => r.key));
+        const yours = own, seen = new Set(yours.map((r) => r.key));
         const mine = rows.filter((r) => fits(r) && !seen.has(r.key));
         const group = (title: string, rs: HapRow[], live = false) => {
           if (!rs.length) return [];
@@ -146,22 +147,16 @@
           return [h, ul];
         };
         const kids = [...group('My sessions', yours), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
-        const none = !loaded ? 'Loading sessions…' : where === 'remote' ? 'No remote sessions right now.' : where === 'place' ? 'No in-person sessions right now.' : 'No sessions right now.';
+        const none = !loaded ? 'Loading sessions…' : 'No sessions right now. Start one.';
         list.replaceChildren(...(kids.length ? kids : [el('p', 'live__none', none)]));
       };
       const build = () => {
         const top = el('div', 'wses__top');
         top.append(el('h2', 'wses__title', 'Sessions'));
-        const open = el('a', 'wses__btn wses__btn--go', 'Open a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        const open = el('a', 'wses__btn wses__btn--go', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
         const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord')); dc.setAttribute('data-dc-hide', ''); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
         const acts = el('div', 'wses__head'); acts.append(open, dc);
-        const pills = el('div', 'wses__where'); pills.setAttribute('role', 'radiogroup'); pills.setAttribute('aria-label', 'Remote or in person');
-        for (const [k, label] of [['all', 'All'], ['remote', 'Remote'], ['place', 'In person']] as [Where, string][]) {
-          const b = el('button', '', label) as HTMLButtonElement; b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === where));
-          b.addEventListener('click', () => { where = k; pills.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); draw(); });
-          pills.append(b);
-        }
-        panel.replaceChildren(top, acts, pills, list);
+        panel.replaceChildren(top, acts, list);
       };
       async function fill() {
         if (!panel!.childElementCount) build();

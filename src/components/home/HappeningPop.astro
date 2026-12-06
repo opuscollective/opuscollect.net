@@ -78,7 +78,8 @@ const TABS = [['tonight', 'Tonight'], ['month', 'Month']] as const;
         lists.local.replaceChildren(...kids);
         shown = on.length + fresh.length;
         // A quiet night: real rows from everywhere, so the screen is never blank.
-        if (shown < 3) global = feed.global.filter((r) => r.when === 'up' ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= now + 31 * DAY) : true).slice(0, 8 - shown);
+        // Tonight means tonight: a dated row from elsewhere is listed only when it is live or starts before the night ends.
+        if (shown < 3) global = feed.global.filter((r) => r.when === 'up' ? !!r.live || (r.at > now - 3 * 3_600_000 && r.at <= end) : r.at >= now - DAY).slice(0, 8 - shown);
       } else {
         // The month: one chip per day for the next 31 days, a dot on days with something; tap a day to see only it.
         const up = feed.local.filter((r) => r.when === 'up' && (!!r.live || r.at > now - 3 * 3_600_000) && r.at <= today + 31 * DAY).sort((a, b) => a.at - b.at);

@@ -1276,3 +1276,13 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wm-party--pin { z-index: 7 !important; }
 /* On phones the map is short: the card on the pin is the photo, the bar and one line. */
 @media (max-width: 960px) { .wm-city { width: min(300px, 76vw); } .wm-city .wg__banner { height: 92px; } .wm-city .wg__stats { display: none; } }
+
+/* The city card's numbers are part of the card (Bogo 2026-12-04: no Opus score, no bar; People, Studios, Population,
+   "integrated with the card"): one quiet line inside the photo, under the city's name. */
+.wg__nums { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 13px; line-height: 1.3; color: rgba(255, 255, 255, 0.82); font-variant-numeric: tabular-nums; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4); }
+.wg__nums strong { font-weight: 500; color: #fff; }
+.wg__nums [hidden] { display: none; }
+.wm-city .wg__banner, .wct .wg__banner { border-radius: var(--r-card); }
+.wm-city .wg__banner { height: 132px; }
+@media (max-width: 960px) { .wm-city .wg__banner { height: 108px; } .wm-city .wg__nums { font-size: 12px; gap: 2px 12px; } }
+.wm-city .wg__head { padding-bottom: 0; }

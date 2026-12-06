@@ -22,15 +22,14 @@ export function countsLine(g: GuideCounts): string {
 export const compact = (n: number) => (n < 10_000 ? n.toLocaleString('en-US') : new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(n));
 
 /**
- * Under the photo (Bogo 2026-12-03: "just a bar, and then the numbers under it"): the Opus score as one slim bar
- * (src/lib/territory.ts; the way to the next milestone), then the numbers in a row, small label over each.
- * The score and population arrive once the area's population has loaded and are left out when it can't be.
+ * Three numbers, part of the card itself (Bogo 2026-12-04: no Opus score, no bar, nothing extra; "just the studios,
+ * people, and then population", made to "look integrated with the card"): one quiet line inside the photo under the
+ * city's name. Population arrives once the area's total has loaded and is left out when it can't be.
+ * The Opus score (src/lib/territory.ts) is switched off, not deleted: see SCORE_ENABLED in src/lib/features.ts.
  */
-function scoreAndStats(g: GuideCounts): string {
-  const cell = (label: string, n: number) => `<div><dt>${label}</dt><dd>${compact(n)}</dd></div>`;
-  return `<div class="wg__sc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-score-bar hidden><i></i></div>
-<dl class="wg__stats"><div data-score hidden><dt>Opus score</dt><dd data-score-pct></dd></div>${cell(g.musicians === 1 ? 'Person' : 'People', g.musicians)}${cell(g.studios === 1 ? 'Studio' : 'Studios', g.studios)}<div data-score-popbox hidden><dt>Population</dt><dd data-score-pop></dd></div></dl>
-<p class="wg__sc-line" data-score-line hidden><span class="wt__sample" data-score-sample hidden>Sample</span><span data-score-next></span></p>`;
+function nums(g: GuideCounts): string {
+  const n = (v: number, label: string) => `<span><strong>${compact(v)}</strong> ${label}</span>`;
+  return `<p class="wg__nums">${n(g.musicians, g.musicians === 1 ? 'Person' : 'People')}${n(g.studios, g.studios === 1 ? 'Studio' : 'Studios')}<span data-score-popbox hidden><strong data-score-pop></strong> Population</span></p>`;
 }
 
 /** A city with no photograph still gets a face (Bogo 2026-12-03: every city should have a picture): a soft evening
@@ -55,11 +54,10 @@ export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: Ci
 <div class="wg__banner${p ? '' : ' wg__banner--drawn'}"${p ? ` style="--tone:${esc(p.tone)};--fx:${p.focusX ?? 50}%"` : ` style="--h:${cityHue(g.name)}"`}>
   ${img}
   <div class="wg__ov">
-    <div class="wg__id">${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<h2 class="wg__title" id="wg-title">${esc(g.name)}</h2><p class="wg__meta" aria-live="polite">${esc([o.region, g.total ? '' : countsLine(g)].filter(Boolean).join(' · '))}</p></div>
+    <div class="wg__id">${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<h2 class="wg__title" id="wg-title">${esc(g.name)}</h2><p class="wg__meta" aria-live="polite">${esc([o.region, g.total ? '' : countsLine(g)].filter(Boolean).join(' · '))}</p>${nums(g)}</div>
     ${follow}
   </div>
   ${credit}
 </div>
-${scoreAndStats(g)}
 </header>`;
 }

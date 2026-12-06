@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { linkUrl, unlink } from '@/server/discord-link';
+import { linkUrl, setAuto, unlink } from '@/server/discord-link';
 import { safeNext } from '@/lib/discord-link';
-import { HttpError, fail, json } from '@/server/util';
+import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
 
@@ -21,5 +21,13 @@ export const DELETE: APIRoute = async ({ locals }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
     return json(await unlink(locals.runtime.env, locals.user));
+  } catch (e) { return fail(e); }
+};
+
+/** POST { auto: boolean }: whether joining a voice channel in the Opus server opens a session under the member's name. */
+export const POST: APIRoute = async ({ locals, request }) => {
+  try {
+    if (!locals.user) throw new HttpError(401, 'Please sign in first.');
+    return json(await setAuto(locals.runtime.env, locals.user, (await readJson(request)).auto === true));
   } catch (e) { return fail(e); }
 };

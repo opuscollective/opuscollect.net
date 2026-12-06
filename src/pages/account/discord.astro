@@ -39,6 +39,11 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
         {me ? <button type="button" class="btn-app btn-app--ghost" data-dsc-unlink>Disconnect</button> : meOn && <a class="btn-app dsc__go" href="/api/discord/link">Connect</a>}
       </div>
 
+      {me && <label class="dsc__me dsc__auto">
+        <span class="dsc__name"><b>Sessions from the server</b><small>Join a voice channel in the Opus Discord and your session opens here</small></span>
+        <input type="checkbox" data-dsc-auto checked={me.auto !== false} />
+      </label>}
+
       <h2 class="dsc__sec">Your server <small>Optional</small></h2>
       <ul class="dsc__list" role="list" data-dsc-list>
         {servers.map((s) => (
@@ -72,6 +77,11 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
     if (!r.ok) throw new Error(d.error || 'That didn’t work. Try again.');
     return d;
   }
+  document.querySelector<HTMLInputElement>('[data-dsc-auto]')?.addEventListener('change', async (e) => {
+    const b = e.currentTarget as HTMLInputElement;
+    const r = await fetch('/api/discord/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auto: b.checked }) }).catch(() => null);
+    if (!r?.ok) { b.checked = !b.checked; say('That didn’t work. Try again.'); }
+  });
   document.querySelector('[data-dsc-unlink]')?.addEventListener('click', async () => {
     const r = await fetch('/api/discord/link', { method: 'DELETE' }).catch(() => null);
     if (r?.ok) location.replace('/account/discord'); else say('That didn’t work. Try again.');
@@ -94,6 +104,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
 <style>
   .dsc__me { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line); }
   .dsc__me .dsc__name { flex: 1; min-width: 0; }
+  .dsc__auto { margin-top: 8px; cursor: pointer; } .dsc__auto input { flex: none; width: 20px; height: 20px; accent-color: var(--dc); }
   .dsc__h { display: flex; align-items: center; gap: 12px; }
   .dsc__h .dc-mark { color: var(--dc); font-size: .8em; }
   .dsc__sec { display: flex; align-items: baseline; gap: 8px; margin: 28px 0 10px; font-size: 13px; font-weight: 500; color: var(--text-2); }

@@ -14,9 +14,12 @@ import { homeMetroOf } from '@/server/progress';
 import { followedIds } from '@/server/cities';
 import { happeningIn } from '@/server/happening';
 import { greeting } from '@/lib/greeting';
+import { HAPPENING_ENABLED } from '@/lib/features';
 import '@/styles/app.css';
 export const prerender = false;
 
+// Off for now (Bogo 2026-12-04): the address leads to World until there is enough going on.
+if (!HAPPENING_ENABLED) return Astro.redirect('/world', 302);
 const user = Astro.locals.user;
 const env = Astro.locals.runtime.env;
 const metros = PLACES.filter((p) => p.kind === 'metro');

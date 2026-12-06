@@ -34,7 +34,9 @@ const dcMine = dcOn ? await myDiscord(env, user.id) : null;
 const dcFace = dcMine ? await myDiscordFace(env, user.id, dcMine).catch(() => null) : null;
 // One choice first. Before migration 0021 there is no remote, so the page is the in-person form.
 const asked = Astro.url.searchParams.get('kind');
-const kind: 'remote' | 'place' | null = !more ? 'place' : asked === 'remote' || asked === 'place' ? asked : null;
+// Starting a session means a call, right away (Bogo 2026-12-06): no Remote / In person chooser. In person is opened
+// from a studio (`?kind=place`), or from the quiet link under the title.
+const kind: 'remote' | 'place' | null = !more || asked === 'place' ? 'place' : 'remote';
 const remote = kind === 'remote';
 // Opened straight from a studio in World (Bogo 2026-12-03): that studio is already the place.
 const preId = Astro.url.searchParams.get('studio');
@@ -44,8 +46,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 <BaseLayout title="Open a session" noindex>
   <section class="app">
     <div class="osn">
-      <h1 class="app__title">{remote ? 'Remote session' : kind && more ? 'In-person session' : 'Open a session'}</h1>
-      {kind && more && ready && live && <a class="osn__alt osn__back" href="/sessions/new">{remote ? 'In person instead' : 'Remote instead'}</a>}
+      <h1 class="app__title">{remote ? 'Start a session' : kind && more ? 'In-person session' : 'Open a session'}</h1>
+      {kind && more && ready && live && <a class="osn__alt osn__back" href={remote ? '/sessions/new?kind=place' : '/sessions/new'}>{remote ? 'In person instead' : 'Remote instead'}</a>}
       {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
       : !live ? (
         <div class="panel" style="margin-top:24px">
@@ -72,18 +74,15 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
             {!remote && <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>}
           </section>
 
-          <section class="osn__step" data-step="when">
+          {/* In person asks when. Remote starts now; "Later" waits in More options (Bogo 2026-12-04: fewer steps). */}
+          {!remote && <section class="osn__step" data-step="when">
             <h2><i aria-hidden="true"></i>When</h2>
-            {remote && <div class="osn__pick" role="radiogroup" aria-label="When">
-              <label><input type="radio" name="start" value="now" checked /><span><b>Now</b></span></label>
-              <label><input type="radio" name="start" value="later" /><span><b>Later</b></span></label>
-            </div>}
-            <div class="osn__row" data-later hidden={remote}>
+            <div class="osn__row" data-later>
               <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
               <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
               <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
             </div>
-          </section>
+          </section>}
 
           <section class="osn__step" data-step="where">
             <h2><i aria-hidden="true"></i>Where</h2>
@@ -121,6 +120,15 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
             ? <details class="osn__more">
                 <summary>More options</summary>
                 <div class="osn__morein">
+                  <div class="osn__pick" role="radiogroup" aria-label="When">
+                    <label><input type="radio" name="start" value="now" checked /><span><b>Now</b></span></label>
+                    <label><input type="radio" name="start" value="later" /><span><b>Later</b></span></label>
+                  </div>
+                  <div class="osn__row" data-later hidden>
+                    <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
+                    <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
+                    <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
+                  </div>
                   <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
                   <div class="osn__find" data-find="people">
                     <ul class="osn__tags" data-tags role="list"></ul>
@@ -277,9 +285,10 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       btn.disabled = true;
       try {
         const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-        const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string };
+        const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string; moved?: boolean };
         if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
-        location.href = d.href;
+        // A session started now puts the host straight into the call: its page opens the Discord app on the voice channel.
+        location.href = d.href + (remote && startNow() && !ownLink() && !d.moved ? '?call=1' : '');
       } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
     });
   }
@@ -310,7 +319,9 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
   .osn__form--quick .osn__big { min-height: 60px; font-size: 20px; }
   .osn__form--quick .osn__pick span { padding: 14px 16px; text-align: center; }
   .osn__form--quick .osn__row { margin-top: 12px; }
-  .osn__more { margin: 6px 0 18px; }
+  .osn__more { margin: 18px 0 0; }
+  /* Remote: name, place, one button; everything optional sits under the button. */
+  .osn__form--quick { display: flex; flex-direction: column; } .osn__form--quick > .osn__more { order: 2; } .osn__form--quick .osn__step[data-step='where'] { padding-bottom: 16px; }
   .osn__more summary { display: inline-block; font-size: 13.5px; color: var(--text-2); cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
   .osn__more summary::-webkit-details-marker { display: none; }
   .osn__morein { display: grid; gap: 14px; padding-top: 16px; }

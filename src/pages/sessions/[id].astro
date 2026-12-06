@@ -10,7 +10,7 @@ import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
 import { postsReady, sessionPosts } from '@/server/posts';
-import { linkOn, myDiscord, roomAppLink } from '@/server/discord-link';
+import { admitToRoom, linkOn, myDiscord, roomAppLink, roomLock } from '@/server/discord-link';
 import { DISCORD_INVITE } from '@/data/site';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
@@ -34,6 +34,10 @@ const noRoom = seat.role === 'host' && s.remote && linkOn(env) && seat.address =
 // Members already in the Opus server (connecting Discord adds them) go straight to the channel in the Discord app.
 const appLink = !!user && !!seat.address && s.remote && !needsDiscord && !noRoom && linkOn(env) ? await roomAppLink(env, s.id).catch(() => null) : null;
 const liveNow = s.status === 'open' && !s.past && s.startAt <= Date.now();
+// The host can lock the call (only people in the session can connect) and unlock it. Someone accepted after it was
+// locked is let in when they open this page.
+const lock = s.remote && s.status === 'open' && !s.past && (seat.role === 'host' || seat.role === 'accepted') ? await roomLock(env, s.id).catch(() => null) : null;
+if (lock?.locked && user && seat.role === 'accepted') await admitToRoom(env, s.id, user.id).catch(() => undefined);
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
@@ -44,7 +48,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 ---
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   <section class="app">
-    <article class="os" data-session={s.id}>
+    <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined}>
       <p class="os__k">{liveNow && <span class="os__live"><i aria-hidden="true"></i>Live</span>}Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
       <h1 class="os__title">{s.title}</h1>
       <p class="os__when">{s.when}</p>
@@ -57,7 +61,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       </a>
       {s.remote && onDiscord(seat.address) && (needsDiscord
         ? <a class="os__dc" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
-        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
+        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow && (seat.role === 'host' || seat.role === 'accepted') ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
       {noRoom && <p class="os__hint">Discord didn’t make a voice channel for this one, so the button opens the Opus Collective server.</p>}
       {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
       {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
@@ -72,9 +76,19 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
         {open && seat.role === 'requested' && <><span class="os__pill">Asked</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Withdraw</button></>}
         {open && seat.role === 'accepted' && <><span class="os__pill is-in">You’re in</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Leave</button></>}
         {seat.role === 'declined' && <span class="os__pill">Not this time</span>}
+        {lock?.locked && <span class="os__pill">Locked</span>}
+        {lock && seat.role === 'host' && <button class="os__end os__lock" type="button" data-act={lock.locked ? 'unlock' : 'lock'}>{lock.locked ? 'Unlock call' : 'Lock call'}</button>}
         {open && seat.role === 'host' && <button class="os__end" type="button" data-act="cancel" data-confirm="Cancel this session?">{liveNow ? 'End session' : 'Cancel session'}</button>}
       </div>
       <p class="os__msg" data-msg role="status" aria-live="polite"></p>
+
+      {/* Who is in the call right now (Bogo 2026-12-04). Filled by the page, refreshed while it is open; not drawn when empty. */}
+      {user && liveNow && s.remote && (
+        <section class="os__sec os__call" data-call data-host={seat.role === 'host' ? '' : undefined} hidden>
+          <h2>In the call</h2>
+          <ul role="list" data-call-list></ul>
+        </section>
+      )}
 
       {seat.role === 'host' && seat.requests.length > 0 && (
         <section class="os__sec">
@@ -125,6 +139,18 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   import '@/scripts/posts.ts';
   // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
   const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
+  // The Lobby: after Join, anyone from this session who is waiting in the Lobby is moved into the call by the bot.
+  let pulling = false;
+  const pull = () => {
+    const sid = document.querySelector<HTMLElement>('[data-session][data-live]')?.dataset.session;
+    if (!sid || pulling) return;
+    pulling = true; let n = 0;
+    const t = setInterval(async () => {
+      const d = (await (await fetch('/api/sessions/' + sid, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pull' }) }).catch(() => null))?.json().catch(() => ({}))) as { state?: string } | undefined;
+      if (++n >= 15 || (d?.state && d.state !== 'no')) { clearInterval(t); pulling = false; }
+    }, 4000);
+  };
+  document.querySelector('a.os__dc[data-live]')?.addEventListener('click', pull);
   join?.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -132,8 +158,41 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
     const gone = () => { left = true; };
     window.addEventListener('blur', gone, { once: true }); document.addEventListener('visibilitychange', gone, { once: true });
     location.href = join.dataset.app!;
-    setTimeout(() => { window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left) window.open(join.href, '_blank', 'noopener'); }, 1500);
+    // Arriving from "Start session" there was no tap, so a new tab would be blocked: the invite opens in this one.
+    setTimeout(() => { window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left) { if (e.isTrusted) window.open(join.href, '_blank', 'noopener'); else location.href = join.href; } }, 1500);
   });
+  // Straight into the call (Bogo 2026-12-04: no second button): the host who just started a session, or someone who
+  // just joined a live one, arrives with ?call=1 and the page presses Join for them, once.
+  {
+    const u = new URL(location.href);
+    if (u.searchParams.has('call')) {
+      u.searchParams.delete('call'); history.replaceState(null, '', u.pathname + u.search);
+      const any = document.querySelector<HTMLAnchorElement>('a.os__dc[data-live]');
+      if (any?.dataset.app) any.click(); else if (any && /^https:\/\/discord\.(gg|com)\//.test(any.href)) location.href = any.href;
+    }
+  }
+  // In the call: Opus members as their circle (their profile; the host can take someone out), anyone else by Discord name.
+  const call = document.querySelector<HTMLElement>('[data-call]');
+  if (call) {
+    const list = call.querySelector<HTMLElement>('[data-call-list]')!, sid = document.querySelector<HTMLElement>('[data-session]')!.dataset.session;
+    const el = (t: string, c: string, x = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; return e; };
+    const load = async () => {
+      if (document.hidden) return;
+      const d = (await (await fetch('/api/sessions/' + sid, { credentials: 'same-origin' })).json().catch(() => ({}))) as { members?: { userId: string; handle: string; name: string; photo: string | null; host: boolean }[]; others?: string[] };
+      const kids: HTMLElement[] = [];
+      for (const m of d.members ?? []) {
+        const li = el('li', ''), a = el('a', '') as HTMLAnchorElement; a.href = '/' + m.handle;
+        const f = el('span', 'os__face is-sm' + (m.photo ? '' : ' st-blank')); if (m.photo) f.style.backgroundImage = `url("${m.photo.replace(/"/g, '%22')}")`;
+        a.append(f, el('b', '', m.name)); if (m.host) a.append(el('small', 'os__callk', 'Host'));
+        li.append(a);
+        if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
+        kids.push(li);
+      }
+      for (const n of d.others ?? []) { const li = el('li', ''), w = el('span', 'os__callo'); w.append(el('span', 'os__face is-sm st-blank'), el('b', '', n), el('small', 'os__callk', 'On Discord')); li.append(w); kids.push(li); }
+      list.replaceChildren(...kids); call.hidden = !kids.length;
+    };
+    void load(); setInterval(load, 20_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+  }
   // The host tags more people in: type a name, tap, they are invited.
   const inv = document.querySelector<HTMLElement>('[data-invite]');
   if (inv) {
@@ -163,6 +222,8 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
         const r = await fetch('/api/sessions/' + root.dataset.session, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, userId: b.dataset.user }) });
         const d = await r.json().catch(() => ({})) as { error?: string };
         if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+        // Accepting an invite to a session that is already running goes straight into the call.
+        if (b.dataset.act === 'accept-invite' && root.hasAttribute('data-live')) { location.href = location.pathname + '?call=1'; return; }
         location.reload();
       } catch (err) { msg.textContent = (err as Error).message; b.disabled = false; }
     });
@@ -223,6 +284,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
   .os__quiet { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .os__quiet:hover { color: var(--text); }
   /* A real button (Bogo 2026-12-03: the text link was too small), still second to Join. */
+  .os__call a, .os__callo { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; } .os__callk { font-size: 12px; color: var(--text-2); }
   .os__end { height: 44px; padding: 0 20px; border: 0; border-radius: var(--r-pill, 999px); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); font: inherit; font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer; }
   .os__end:hover { background: var(--surface-sunken); }
   .os__end[data-sure] { box-shadow: inset 0 0 0 1px #d9534f; color: #d9534f; }

@@ -31,6 +31,8 @@ interface Env {
   DISCORD_VOICE_GUILD_ID?: string;
   /** Optional: the category on the Opus server that session voice channels are made under. */
   DISCORD_SESSIONS_CATEGORY_ID?: string;
+  /** The Lobby voice channel people wait in before the bot moves them into a session. */
+  DISCORD_LOBBY_CHANNEL_ID?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;
   EMAIL_FROM: string;
