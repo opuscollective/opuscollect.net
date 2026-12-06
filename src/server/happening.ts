@@ -65,7 +65,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
  */
 export type HapKind = 'session' | 'show' | 'event' | 'party' | 'song' | 'member';
 /** `need`: who a session is looking for. `count`: accepted people against the host's cap, "4 / 10". */
-export interface HapRow { /** Where a session runs when it isn't on Opus; the card wears that source's mark and opens there. */ src?: 'discord'; /** People in the voice channel right now. */ voice?: number; /** The member's profile id on 'member' rows, for their live status. */ pid?: string; kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
+export interface HapRow { /** A session held online rather than in a room. */ remote?: boolean; /** Where a session runs when it isn't on Opus; the card wears that source's mark and opens there. */ src?: 'discord'; /** People in the voice channel right now. */ voice?: number; /** The member's profile id on 'member' rows, for their live status. */ pid?: string; kind: HapKind; need?: string; count?: string; /** No time chip (a person to meet, not a moment). */ plain?: boolean; key: string; when: 'up' | 'new'; at: number; href: string; title: string; sub: string; image: string | null; round?: boolean; tag: string; live?: boolean; mine?: boolean }
 export interface HapFeed { city: Place | null; slug: string; local: HapRow[]; global: HapRow[] }
 
 const MONTH_MS = 31 * 86_400_000;
@@ -73,7 +73,7 @@ const SHOWS = new Set(['performance', 'open_mic', 'showcase']);
 /** What an event is, said plainly on its card: a show, or the kind of event. */
 const eventKind = (category: string, label: string): { kind: HapKind; tag: string } => (SHOWS.has(category) ? { kind: 'show', tag: category === 'performance' ? 'Show' : label } : { kind: 'event', tag: category === 'other' ? 'Event' : label });
 const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ kind: 'song', key: 'song:' + s.id, when: 'new', at: s.at, href: '/feedback/' + s.id, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
-export const session = (s: OpenSession, withCity: boolean): HapRow => ({ kind: 'session', need: s.lookingFor, count: `${s.taken} / ${s.spots}`, key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
+export const session = (s: OpenSession, withCity: boolean): HapRow => ({ kind: 'session', remote: s.remote, need: s.lookingFor, count: `${s.taken} / ${s.spots}`, key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
   sub: [s.studio || s.host.name, withCity ? s.city : ''].filter(Boolean).join(' · '), image: s.host.photo, round: true, tag: 'Session', live: s.startAt <= Date.now() });
 const order = (rows: HapRow[]) => [...rows.filter((r) => r.when === 'up').sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at), ...rows.filter((r) => r.when === 'new').sort((a, b) => b.at - a.at)];
 

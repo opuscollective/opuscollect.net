@@ -3,6 +3,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
 import { turnstileOn } from '@/server/turnstile';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
+import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import '@/styles/app.css';
 export const prerender = false;
 const raw = Astro.url.searchParams.get('next') ?? '';
@@ -63,6 +64,7 @@ const OPTIONS = [
           <h1 class="su__title">Create your account.</h1>
           <p class="su__lead">{joining ? `You’ll join ${inviteClan!.name} as soon as your account is ready.` : goal === 'group' ? 'One account, one email. Next, you’ll set up your group.' : 'An email and a password. We’ll email you a code, then it’s your photo, your name, what you do and where.'}</p>
 
+          {!joining && <DiscordContinue next={after} terms />}
           <form class="form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
             <label class="field"><span>Email</span>
               <input class="input" name="email" type="email" autocomplete="email" required inputmode="email" />

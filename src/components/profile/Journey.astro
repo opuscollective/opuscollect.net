@@ -39,7 +39,6 @@ const stat = [
       </>
     ) : <p class="jr__to"><span>Highest level</span></p>}
     <dl class="jr__stats">{stat.map((s) => <div><dd>{s.n.toLocaleString('en-US')}</dd><dt>{s.l}</dt></div>)}</dl>
-    <p class="jr__fine">Earned from real work on Opus: works, confirmed credits, connections and feedback given. Never bought.</p>
   </section>
 
   {(earned.length > 0 || isOwner) && (
@@ -49,7 +48,7 @@ const stat = [
         <ul class="jr__list" role="list">{top.map((a) => (
           <li><span class={'jr__medal t' + a.tier} aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d={ICON[a.group]} /></svg></span><span><b>{a.name}</b><small>{a.how}</small></span></li>
         ))}</ul>
-      ) : <p class="jr__none">Nothing yet. Your first work or your first connection starts it.</p>}
+      ) : null}
       {rest.length > 0 && (
         <details class="jr__more">
           <summary>{rest.length} more</summary>
@@ -110,4 +109,9 @@ const stat = [
   .jr__more summary::-webkit-details-marker { display: none; }
   .jr__more summary:hover { color: var(--text); }
   .jr__more[open] summary { margin-bottom: 12px; }
+
+  /* Clean pass (Bogo 2026-12-03): the app's corner radius and type weights, no thin numerals. */
+  .jr__card { border-radius: var(--r-card); background: none; }
+  .jr__num b, .jr__who b, .jr__stats dd { font-weight: 500; }
+  .jr__num b { font-size: 19px; } .jr__who b { font-size: 20px; letter-spacing: -0.02em; } .jr__stats dd { font-size: 20px; letter-spacing: -0.02em; }
 </style>

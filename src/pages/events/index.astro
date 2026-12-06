@@ -10,6 +10,8 @@ import { myEvents, ROLE_LABEL, type MyEvent } from '@/server/events';
 import { listPublicEvents } from '@/server/events';
 import { EVENTS } from '@/data/events';
 import { listFollows, type FollowedCity } from '@/server/cities';
+import { discordEvents } from '@/server/live';
+import type { HapRow } from '@/server/happening';
 import '@/styles/app.css';
 import '@/styles/events.css';
 import '@/styles/product.css';
@@ -33,12 +35,23 @@ const rest = events.filter((e) => !mineIds.has(e.id));
 // Returning members: what they're hosting, playing or saved, first.
 let next: MyEvent[] = [];
 if (user) { try { next = (await myEvents(Astro.locals.runtime.env.DB, user.id)).filter((m) => m.event.startAt >= Date.now() - 3 * 3600_000).slice(0, 3); } catch (e) { console.error('events: mine', e); } }
+// Events from connected Discord servers live here, not under Sessions (Bogo 2026-12-03: an event is not a session).
+let fromDiscord: HapRow[] = [];
+try { fromDiscord = await discordEvents(Astro.locals.runtime.env); } catch (e) { console.error('events: discord', e); }
+const dWhen = (r: HapRow) => r.live ? 'Live now' : new Date(r.at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' });
 const createHref = user ? '/events/new' : '/sign-in?next=/events/new';
 const cityNames = myCities.map((c) => c.name);
 const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.slice(0, -1).join(', ')} and ${cityNames.at(-1)}`;
 ---
 <BaseLayout title="Events" description="Events on Opus. Make something happen: shows, sessions, workshops and listening parties from Opus members.">
-  <ProductNav product="events" current="overview" />
+  {user ? (
+    <section class="px-sec px-sec--tight evm">
+      <div class="px-wrap evm__in">
+        <h1 class="evm__t">Events</h1>
+        <div class="evm__a"><a class="px-btn px-btn--text" href="/events/mine">Your events</a><a class="px-btn px-btn--go px-btn--sm" href={createHref}>Create event</a></div>
+      </div>
+    </section>
+  ) : <ProductNav product="events" current="overview" />}
 
   {next.length > 0 && (
     <section class="px-sec px-sec--tight" aria-labelledby="ev-next">
@@ -63,7 +76,7 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
     </section>
   )}
 
-  <section class="px-tone-ink evh" aria-labelledby="evh-title">
+  {!user && <section class="px-tone-ink evh" aria-labelledby="evh-title">
     <div class="px-wrap evh__in">
       <div class="evh__copy">
         <p class="px-kicker">Events</p>
@@ -82,7 +95,7 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
         <span class="evh__cap">Opus Collective community programs →</span>
       </a>
     </div>
-  </section>
+  </section>}
 
   <section class="px-sec px-sec--tight" id="upcoming">
     <div class="px-wrap">
@@ -139,6 +152,26 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
     </div>
   </section>
 
+  {fromDiscord.length > 0 && (
+    <section class="px-sec px-sec--tight" aria-labelledby="ev-dc">
+      <div class="px-wrap">
+        <div class="px-rowhead"><h2 class="px-h3" id="ev-dc">On Discord</h2></div>
+        <div class="ev-grid">
+          {fromDiscord.map((r) => (
+            <a class="ev-card" href={r.href} rel="noopener">
+              <span class="ev-dc" style={r.image ? `background-image:url('${r.image}')` : undefined}><i class="dc-mark" aria-hidden="true"></i></span>
+              <span class="ev-card__body">
+                <span class="ev-card__when">{dWhen(r)}</span>
+                <span class="ev-card__title">{r.title}</span>
+                <span class="ev-card__where">{r.sub}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
   <section class="px-sec px-sec--tight" aria-labelledby="ev-oc">
     <div class="px-wrap">
       <div class="px-rowhead"><h2 class="px-h3" id="ev-oc">From the Opus Collective</h2><a class="px-btn px-btn--text" href="/summit">The Summit</a></div>
@@ -167,6 +200,11 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
   .ev-sub { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
   .ev-block .ev-grid { margin-top: 0; }
   .ev-grid--3 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-top: 0; }
+  .evm__in { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .evm__t { margin: 0; font-size: clamp(28px, 3.4vw, 40px); font-weight: 500; letter-spacing: -0.03em; }
+  .evm__a { display: flex; align-items: center; gap: 14px; }
+  .ev-dc { display: grid; place-items: center; aspect-ratio: 3 / 2; border-radius: var(--r-card); background: var(--dc) center / cover no-repeat; color: #fff; font-size: 34px; }
+  .ev-dc[style] .dc-mark { display: none; }
   .ev-oc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 3px; margin: 0; padding: 0; }
   .ev-oc a { display: flex; flex-direction: column; gap: 4px; padding: 20px; background: var(--surface); transition: background-color var(--m-hover) var(--m-ease); }
   .ev-oc a:hover { background: #fff; }

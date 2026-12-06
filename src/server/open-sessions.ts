@@ -18,6 +18,8 @@ import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { PLACE_BY_ID } from '@/data/places';
+import { DISCORD_INVITE } from '@/data/site';
+import { adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom } from './discord-link';
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
@@ -89,10 +91,13 @@ async function member(db: D1Database, user: SessionUser) {
   return p;
 }
 
-export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>) {
+/** Sessions one member can open in a day. Generous: a live remote session replaces the last, so this only stops flooding. */
+const DAILY_SESSIONS = 20;
+
+export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>, opts: { /** A voice channel the host is already in (a call started inside the Discord server). */ channel?: string } = {}) {
   if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
   const me = await member(env.DB, user);
-  await limit(env.DB, `osession:${user.id}`, 6, 24 * 3_600_000);
+  await limit(env.DB, `osession:${user.id}`, DAILY_SESSIONS, 24 * 3_600_000);
   const more = await invitesReady(env.DB);
   const remote = body.where === 'remote';
   // A studio picked from the directory gives its own name and city; nothing typed can stand in for it.
@@ -105,18 +110,35 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const placeId = (remote ? me.place_id : picked?.place_id) || str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
   if (!place || !(await ensurePlace(env, placeId))) throw new HttpError(400, remote ? 'Add your city to your profile first.' : 'Choose the studio or the city.', 'placeId');
   const timezone = tzForPlace(place) ?? 'UTC';
-  const date = str(body.date, 10);
-  if (!isDay(date)) throw new HttpError(400, 'Choose a date.', 'date');
   const t = now();
-  const startAt = zonedToUtc(date, minutesOf(str(body.time, 5), 'time'), timezone);
-  if (startAt < t) throw new HttpError(400, 'Choose a time that hasn’t passed yet.', 'date');
-  if (startAt > t + MAX_AHEAD_MS) throw new HttpError(400, 'Sessions can be opened up to four months ahead.', 'date');
-  let endAt: number | null = null;
-  const endTime = str(body.endTime, 5);
-  if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
+  // A remote session can start right away (Bogo 2026-12-03): no date to pick, it is live from this moment.
+  const rightNow = remote && body.now === true;
+  let startAt = t, endAt: number | null = null;
+  if (!rightNow) {
+    const date = str(body.date, 10);
+    if (!isDay(date)) throw new HttpError(400, 'Choose a date.', 'date');
+    startAt = zonedToUtc(date, minutesOf(str(body.time, 5), 'time'), timezone);
+    if (startAt < t) throw new HttpError(400, 'Choose a time that hasn’t passed yet.', 'date');
+    if (startAt > t + MAX_AHEAD_MS) throw new HttpError(400, 'Sessions can be opened up to four months ahead.', 'date');
+    const endTime = str(body.endTime, 5);
+    if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
+  }
   const spots = Math.round(Number(body.spots));
   if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
+  // Held in the Opus Discord (Bogo 2026-12-03): the host has connected their Discord, and the session gets its own
+  // voice channel. Until Discord is set up this is just the server's ordinary invite, as before.
+  const inDiscord = remote && str(body.address, 200) === DISCORD_INVITE && linkOn(env);
+  if (inDiscord && !(await myDiscord(env, user.id))) throw new HttpError(403, 'Connect your Discord first.', 'discord');
+  // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
+  if (rightNow && more) {
+    const { results: running } = await env.DB.prepare("SELECT id FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND remote = 1 AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 5").bind(user.id, t).all<{ id: string }>();
+    for (const r of running) {
+      await env.DB.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, r.id).run();
+      await closeRoom(env, r.id).catch(() => undefined);
+    }
+  }
   const id = randomId(9);
+  let moved = false;
   await env.DB.prepare(`INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`)
     .bind(id, user.id, title, str(body.note, 600), str(body.lookingFor, 60), startAt, endAt, timezone, placeId, remote ? '' : picked?.display_name ?? str(body.studio, 80), str(body.address, 200), spots, t, t).run();
@@ -125,8 +147,19 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     const handles = Array.isArray(body.invite) ? [...new Set(body.invite.map((h) => str(h, 60)).filter(Boolean))].slice(0, MAX_INVITES) : [];
     for (const h of handles) await invite(env.DB, id, user.id, h, t).catch(() => undefined);
   }
+  if (inDiscord) {
+    // If Discord refuses, the session still opens, on the server's ordinary invite.
+    const room = opts.channel ? await adoptRoom(env, { id, startAt, endAt }, opts.channel) : await openRoom(env, { id, title, startAt, endAt, spots });
+    if (room) await env.DB.prepare('UPDATE open_sessions SET address = ? WHERE id = ?').bind(room, id).run();
+    // The Lobby (Bogo 2026-12-06): a host who is already in voice in the server (waiting in the Lobby, say) is moved
+    // straight into the new channel by the bot, with nothing to tap in Discord.
+    if (room && rightNow && !opts.channel) {
+      await lobbyChannel(env, true).catch(() => null);
+      moved = (await pullIntoRoom(env, id, user.id, false).catch(() => 'no')) === 'moved';
+    }
+  }
   await audit(env.DB, user.id, 'open_session.create', { id });
-  return { id, href: '/sessions/' + id };
+  return { id, href: '/sessions/' + id, moved };
 }
 
 /** Invites one member by handle: a published member, not the host, not blocked either way, not already in or asked. */
@@ -150,6 +183,15 @@ export async function findStudios(db: D1Database, q: string, userId: string): Pr
     ORDER BY (coalesce(pl.metro_id, pl.id) = ?2) DESC, p.display_name LIMIT ${term ? 8 : 6}`).bind(term ? `%${term}%` : '', metro)
     .all<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string }>();
   return results.map((r) => { const pl = PLACE_BY_ID.get(r.place_id); return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) }; });
+}
+
+/** One studio by its id, in the finder's shape: opening a session straight from that studio in World. */
+export async function studioPick(db: D1Database, id: string): Promise<{ id: string; name: string; city: string; photo: string | null } | null> {
+  const r = await db.prepare("SELECT id, display_name, photo_key, cover_key, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(id, 60))
+    .first<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string | null }>();
+  if (!r) return null;
+  const pl = PLACE_BY_ID.get(r.place_id ?? '');
+  return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) };
 }
 
 /** The studio a session picked from the directory, for its card on the session page. */
@@ -218,6 +260,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   if (action === 'cancel') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
     await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
+    await closeRoom(env, s.id).catch(() => undefined);
     return { ok: true };
   }
   if (s.status !== 'open' || s.past) throw new HttpError(409, 'This session is closed.');

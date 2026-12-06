@@ -144,7 +144,7 @@ export function tileHtml(l: Listing, variant: 'wide' | 'portrait' | 'grid'): str
   <div class="wt__body">
     <h3 class="wt__name"><button type="button" class="wt__hit" data-open aria-label="${esc(l.name)}, ${esc(what)}, ${esc(placeText(l))}${l.isSample ? ', sample listing' : ''}. Open preview"><span>${esc(l.name)}</span></button>${badgeHtml(l)}</h3>
     <p class="wt__meta">${esc(what)}${sample}${hours}</p>
-    ${over ? `<p class="wt__where">${esc(where)}</p>` : status}
+    ${over ? `<p class="wt__where">${esc(where)}</p>` : status}${person && where !== placeText(l) ? `<p class="wt__more">${esc(placeText(l))}</p>` : ''}
   </div>
 </article>`;
 }

@@ -9,6 +9,7 @@ import { SPECIALTIES } from '@/data/specialties';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
+import { myDiscord } from '@/server/discord-link';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -16,6 +17,8 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-up?next=/start');
 const db = Astro.locals.runtime.env.DB;
 const profile = await getMyProfile(db, user.id);
+// Arrived with Discord: their Discord name is offered as the artist name, theirs to change.
+const dcName = profile ? '' : (await myDiscord(Astro.locals.runtime.env, user.id).catch(() => null))?.name ?? '';
 const live = profile?.status === 'published';
 // Confirming your email is the last step before going public: real people only, one account per email.
 const canPublish = user.emailVerified;
@@ -48,7 +51,7 @@ const STEPS = ['You', 'Confirm', 'Live'];
                 <small data-photo-status role="status">A clear photo of you. People connect with faces.</small>
               </div>
             </div>
-            <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" maxlength="80" required autocomplete="nickname" value={profile?.displayName ?? ''} /></label>
+            <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" maxlength="80" required autocomplete="nickname" value={profile?.displayName ?? dcName} /></label>
             <label class="field"><span>What do you do?</span>
               <select class="select" name="primarySpecialty" required>
                 <option value="">Choose your main role</option>

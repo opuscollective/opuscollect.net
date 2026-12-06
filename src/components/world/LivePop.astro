@@ -125,36 +125,54 @@
       setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
       opener?.focus?.();
     }
-    // ---- Sessions, as a tab of the directory (Bogo 2026-12-02) ----
-    const tab = world.querySelector<HTMLButtonElement>('[data-sessions-tab]'), panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
-    if (tab && panel) {
-      const kinds = [...world.querySelectorAll<HTMLButtonElement>('[data-kind]')];
-      let before: HTMLButtonElement | null = null;
-      const card = hapCard;
-      async function fill() {
-        const head = el('div', 'wses__head'), list = el('ul', 'hap__list wses__list');
-        const open = el('a', 'wses__btn wses__btn--go', 'Open a session') as HTMLAnchorElement; open.href = '/sessions/new';
-        const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord'));
-        head.append(open, dc);
-        let rows: HapRow[] = [];
-        try { const r = await fetch('/api/live?sessions=1'); if (r.ok) rows = (await r.json() as { rows: HapRow[] }).rows; } catch { /* shown as none */ }
+    // ---- Sessions, its own part of World (Bogo 2026-12-03: out of the category row; opened from the left bar,
+    // in the left panel, with the map still there). Open one, or look through what is on: remote or in person,
+    // live now or coming up. Real rows only.
+    const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
+    if (panel) {
+      let rows: HapRow[] = [], own: HapRow[] = [], loaded = false;
+      const list = el('div', 'wses__body');
+      const draw = () => {
         const now = Date.now();
-        list.append(...rows.map((r) => card(r, now)));
-        panel!.replaceChildren(head, rows.length ? list : el('p', 'live__none', 'No sessions right now.'));
+        // Sessions is for calls you can join or start right away (Bogo 2026-12-06): remote only. In-person ones are opened
+        // from a studio; the ones you host or are in still lead under My sessions.
+        const fits = (r: HapRow) => !!r.remote;
+        // My sessions lead (Bogo 2026-12-03): the ones you host or are in, never repeated below.
+        const yours = own, seen = new Set(yours.map((r) => r.key));
+        const mine = rows.filter((r) => fits(r) && !seen.has(r.key));
+        const group = (title: string, rs: HapRow[], live = false) => {
+          if (!rs.length) return [];
+          const h = el('h3', 'wses__h' + (live ? ' wses__h--live' : '')); if (live) h.append(el('i', 'wses__dot')); h.append(document.createTextNode(`${title} · ${rs.length}`));
+          const ul = el('ul', 'hap__list wses__list'); ul.append(...rs.map((r) => hapCard(r, now)));
+          return [h, ul];
+        };
+        const kids = [...group('My sessions', yours), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
+        const none = !loaded ? 'Loading sessions…' : 'No sessions right now. Start one.';
+        list.replaceChildren(...(kids.length ? kids : [el('p', 'live__none', none)]));
+      };
+      const build = () => {
+        const top = el('div', 'wses__top');
+        top.append(el('h2', 'wses__title', 'Sessions'));
+        const open = el('a', 'wses__btn wses__btn--go', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord')); dc.setAttribute('data-dc-hide', ''); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
+        const acts = el('div', 'wses__head'); acts.append(open, dc);
+        panel.replaceChildren(top, acts, list);
+      };
+      async function fill() {
+        if (!panel!.childElementCount) build();
+        draw();
+        const get = async (q: string) => { try { const r = await fetch('/api/live?' + q, { credentials: 'same-origin' }); return r.ok ? (await r.json() as { rows: HapRow[] }).rows : []; } catch { return []; } };
+        [rows, own] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve([])]);
+        loaded = true; draw();
       }
-      // While Sessions is the tab, no other tab is marked, even if the directory re-marks one as it loads.
-      const unmark = () => { for (const k of kinds) if (k.getAttribute('aria-checked') === 'true') { before = k; k.setAttribute('aria-checked', 'false'); } };
-      new MutationObserver(() => { if (world!.hasAttribute('data-sessions')) unmark(); }).observe(tab.parentElement!, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] });
       function setOn(on: boolean) {
         if (on === world!.hasAttribute('data-sessions')) return;
         world!.toggleAttribute('data-sessions', on); panel!.hidden = !on;
-        tab!.setAttribute('aria-checked', String(on));
-        if (on) { before = kinds.find((k) => k.getAttribute('aria-checked') === 'true') ?? kinds[0] ?? null; unmark(); void fill(); }
-        // Leaving: if the directory didn't re-mark its own tab (the same one was tapped), put the mark back.
-        else setTimeout(() => { if (!kinds.some((k) => k.getAttribute('aria-checked') === 'true')) before?.setAttribute('aria-checked', 'true'); }, 0);
+        world!.querySelector<HTMLElement>('[data-panel]')?.scrollTo({ top: 0 });
+        if (on) void fill();
+        const u = new URL(location.href); on ? u.searchParams.set('show', 'sessions') : u.searchParams.delete('show'); history.replaceState(history.state, '', u);
       }
-      tab.addEventListener('click', () => setOn(true));
-      for (const k of kinds) k.addEventListener('click', () => setOn(false));
+      window.addEventListener('opus:sessions', (e) => setOn(!!(e as CustomEvent<boolean>).detail));
       if (new URLSearchParams(location.search).get('show') === 'sessions') setOn(true);
     }
 
@@ -188,12 +206,23 @@
   .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
   .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
   .live__none[hidden] { display: none; }
-  /* Sessions tab: the directory's own results step aside for the sessions. */
-  .world[data-sessions] [data-results], .world[data-sessions] [data-wh-on], .world[data-sessions] .wlive-bar { display: none; }
-  .wses { padding: 0 12px 16px; }
+  /* Sessions: the left panel is Sessions and nothing else; the map beside it is untouched. */
+  .world[data-sessions] .world__panel > :not([data-sessions-panel]):not(.world__grip) { display: none; }
+  .wses { padding: 18px 12px 24px; }
   .wses[hidden] { display: none; }
-  .wses__head { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 2px 0 12px; }
+  .wses__title { margin: 0 0 14px; font-size: var(--wt-head, 22px); font-weight: 500; letter-spacing: -0.02em; }
+  .wses__head { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 0 12px; }
+  /* Alone (Discord already connected), Open a session spans the panel (Bogo 2026-12-03). */
+  .wses__head:has(.wses__btn[hidden]) { grid-template-columns: 1fr; }
+  .wses__where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; margin: 0 0 6px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
+  .wses__where button { min-height: 34px; border: 0; border-radius: calc(var(--r-card) - 3px); background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .wses__where button[aria-checked='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .wses__where button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wses__h { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; font-size: 15px; font-weight: 500; }
+  .wses__h--live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
+  @media (max-width: 860px) { .wses { padding-inline: 14px; } }
   .wses__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-card); font-size: 15px; font-weight: 500; color: var(--text); text-decoration: none; white-space: nowrap; }
+  .wses__btn[hidden] { display: none; }
   .wses__btn--go { border-color: transparent; background: var(--text); color: var(--bg); }
   .wses__btn--go::before { content: '+'; font-size: 19px; line-height: 1; font-weight: 400; }
   .wses__btn--dc { border-color: transparent; background: var(--dc); color: #fff; }

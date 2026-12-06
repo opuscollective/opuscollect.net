@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
+import OpusMark from '@/components/ui/OpusMark.astro';
+import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import '@/styles/app.css';
 export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
@@ -14,9 +16,11 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
 ---
 <BaseLayout title="Sign in" noindex assistant={false} messages={false}>
   <section class="app app--center">
-    <div class="app__wrap">
+    <div class="app__wrap si">
+      <a class="si__mark" href="/" aria-label="Opus Collective"><OpusMark size={34} /></a>
       <h1 class="sr-only">Sign in</h1>
       <div class="sm-inline" data-signin-mount data-next={next} data-invite={invite}></div>
+      {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
     </div>
   </section>
 </BaseLayout>
@@ -30,3 +34,16 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
     onDone: (d) => { location.href = d.joined?.href || (invite ? `/clans/invite/${invite}` : next); },
   });
 </script>
+
+<style is:global>
+  /* Sign-in as a page (Bogo 2026-12-06: clean, like a page, with Continue with Discord): one centred 380px column,
+     the mark, the form, then Discord. No wash behind it. */
+  .app--center:has(.si) { place-items: center; min-height: calc(100dvh - var(--hdr-h, 52px) - 40px); }
+  .si { max-width: 380px; display: grid; gap: 0; justify-items: stretch; }
+  .si__mark { justify-self: center; display: grid; place-items: center; margin-bottom: 28px; color: var(--text); }
+  .si .sm-inline { max-width: none; padding: 0; }
+  .si .sm-inline::before { display: none; }
+  .si .sm__title { text-align: center; font-size: 30px; font-weight: 500; letter-spacing: -0.03em; margin-bottom: 8px; }
+  .si .sm__lead { text-align: center; }
+  .si .dcc--under { max-width: none; margin: 22px 0 0; padding: 0; }
+</style>

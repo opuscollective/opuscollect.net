@@ -30,7 +30,7 @@ function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
   return {
-    bg: v('--map-bg', '#141416'),
+    bg: v('--map-bg', '#0a0a0a'),
     land: v('--map-land', '#1c1d21'),
     border: v('--map-border', 'rgba(214,220,230,0.18)'),
     water: v('--map-water', '#0e0f11'),
@@ -177,10 +177,17 @@ export interface WorldMapApi {
   setHover(id: string | null): void;
   /** Marks the searched city with a quiet accent ring (null clears it). */
   setPlace(p: { lat: number; lng: number; name: string } | null): void;
+  /** Events and sessions in the city being looked at, as pins (Bogo 2026-12-03). A handful for one city only: the
+   *  world view keeps one Live pin per city. */
+  setCityPins(list: { lat: number; lng: number; label: string; title: string; href: string; live?: boolean }[]): void;
+  /** The city's own card, standing on its point on the map (Bogo 2026-12-03). Null takes it away. */
+  setCityCard(el: HTMLElement | null, p?: { lat: number; lng: number }): void;
   /** Listening parties pinned on their cities: live ones pulse, upcoming ones are quiet. Each opens its party page. */
   setParties(list: PartyPin[]): void;
   /** Live sessions, one pin per city with its count (never one per session). A pin asks the page to open that city's list. */
   setLive(list: LivePin[], onOpen: (cityId: string) => void): void;
+  /** Territory: a soft glow under each city with members, fuller the higher its Opus score level (src/lib/territory.ts). */
+  setTerritory(list: TerritoryPin[]): void;
   zoomOut(): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
   frameRadius(lat: number, lng: number, km: number): void;
@@ -203,6 +210,8 @@ export interface WorldMapApi {
 
 /** `n` live sessions in one city. */
 export interface LivePin { id: string; name: string; lat: number; lng: number; n: number }
+/** A city's standing on the map: `level` is the count of score milestones it has passed. */
+export interface TerritoryPin { lat: number; lng: number; level: number }
 export interface PartyPin { id: string; href: string; title: string; host: string; live: boolean; label: string; lat: number; lng: number }
 
 export interface MapCallbacks {
@@ -328,6 +337,18 @@ export async function mountWorldMap(
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
 
+  // Territory: drawn by the map itself (not HTML), so a thousand cities cost one layer. It starts faint and fills
+  // as a city passes score milestones; the glow is the same accent as the ring around the city in view.
+  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim() || '#a9c7ec';
+  map.addSource('territory', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'territory', type: 'circle', source: 'territory', paint: {
+    'circle-color': accent(), 'circle-blur': 0.55, 'circle-pitch-alignment': 'map',
+    // Fullest seen from far away, where the map is the story; close in it steps back behind the streets.
+    'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, ['min', 0.6, ['+', 0.18, ['*', 0.045, ['get', 'level']]]], 10, ['min', 0.3, ['+', 0.09, ['*', 0.022, ['get', 'level']]]]],
+    'circle-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 1, ['+', 6, ['get', 'level']], 5, ['+', 20, ['*', 3, ['get', 'level']]], 8, 56, 11, 96, 14, 180],
+  } });
+  window.addEventListener('opus:theme', () => { if (map.getLayer('territory')) map.setPaintProperty('territory', 'circle-color', accent()); });
+
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
   let onScreen = new Map<string, maplibregl.Marker>();
@@ -439,6 +460,8 @@ export async function mountWorldMap(
   spin();
 
   let place: maplibregl.Marker | null = null;
+  let cityCard: maplibregl.Marker | null = null;
+  let cityPins: maplibregl.Marker[] = [];
   // Every move after the entrance frames the visible map: the part not covered by the floating directory card
   // (desktop Map view) or the bottom sheet (phones). Passing this on each
   // move also drops the homepage framing, which an interrupted release() would otherwise leave behind.
@@ -510,6 +533,10 @@ export async function mountWorldMap(
         return new maplibregl.Marker({ element: a, anchor: 'bottom', offset: [same * 14, -same * 30] }).setLngLat([p.lng, p.lat]).addTo(map);
       });
     },
+    setTerritory(list) {
+      (map.getSource('territory') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: list.map((c) => (
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] }, properties: { level: c.level } })) });
+    },
     setLive(list, onOpen) {
       liveList = [...list].sort((x, y) => y.n - x.n).slice(0, 400);
       liveOpen = onOpen;
@@ -523,6 +550,28 @@ export async function mountWorldMap(
       pe.setAttribute('aria-hidden', 'true');
       pe.innerHTML = '<i></i><span>' + p.name.replace(/[&<>"]/g, '') + '</span>';
       place = new maplibregl.Marker({ element: pe }).setLngLat([p.lng, p.lat]).addTo(map);
+    },
+    setCityPins(list) {
+      for (const m of cityPins) m.remove();
+      const safe = (t: string) => t.replace(/[&<>"]/g, '');
+      cityPins = list.map((p) => {
+        const a = document.createElement('a');
+        a.className = 'wm-party wm-party--pin' + (p.live ? ' wm-party--live' : '');
+        a.href = p.href;
+        if (/^https?:/.test(p.href)) { a.target = '_blank'; a.rel = 'noopener'; }
+        a.setAttribute('aria-label', `${p.live ? 'Live now' : p.label}: ${p.title}`);
+        a.innerHTML = '<i></i><span><b>' + safe(p.live ? 'Live · ' + p.label : p.label) + '</b>' + safe(p.title) + '</span>';
+        return new maplibregl.Marker({ element: a, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(map);
+      });
+    },
+    setCityCard(el, p) {
+      cityCard?.remove(); cityCard = null;
+      if (!el || !p) return;
+      const box = document.createElement('div');
+      box.className = 'wm-city';
+      box.append(el);
+      for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+      cityCard = new maplibregl.Marker({ element: box, anchor: 'bottom', offset: [0, -58] }).setLngLat([p.lng, p.lat]).addTo(map);
     },
     resetView() { stop(); map.flyTo({ padding: base(), zoom: homeZoom(), duration: dur(1100), essential: true }); },
     frameRadius(lat, lng, km) {

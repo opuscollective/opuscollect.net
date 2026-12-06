@@ -6,6 +6,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
+import { linkOn, myDiscord } from '@/server/discord-link';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -15,19 +16,35 @@ const env = Astro.locals.runtime.env;
 const open = discordOn(env) && (await externalReady(env.DB));
 const servers = await myServersWithIcons(env, user.id);
 const connected = Astro.url.searchParams.get('connected');
+// The member's own Discord (remote sessions happen in voice channels on the Opus Discord).
+const meOn = linkOn(env);
+const me = meOn ? await myDiscord(env, user.id) : null;
+const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 const raw = Astro.url.searchParams.get('note');
 const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
 ---
 <BaseLayout title="Discord" noindex assistant={false}>
   <section class="app">
     <div class="app__wrap dsc" style="margin-inline:auto">
-      <p class="t-meta app__kicker dsc__k"><i class="dc-mark" aria-hidden="true"></i>Discord</p>
-      <h1 class="app__title">Your server, live on Opus.</h1>
-      <p class="dsc__sub">Start an Event in your Discord server and it shows in World as a live session.</p>
+      <h1 class="app__title dsc__h"><i class="dc-mark" aria-hidden="true"></i>Discord</h1>
 
       {connected && <p class="dsc__ok" role="status">{connected} is connected.</p>}
       {note && <p class="dsc__msg" role="alert">{note}</p>}
 
+      {/* The member first (Bogo 2026-12-03: "you should be able to connect to your profile"), their server second. */}
+      <h2 class="dsc__sec">You</h2>
+      <div class="dsc__me">
+        <span class="dsc__icon is-none" aria-hidden="true"><i class="dc-mark"></i></span>
+        <span class="dsc__name"><b>{me ? me.name : 'Your Discord'}</b><small>{me ? (justLinked ? 'Connected. Remote sessions are open to you.' : 'Connected to your Opus account') : meOn ? 'For remote sessions in the Opus Discord' : 'Opens here soon'}</small></span>
+        {me ? <button type="button" class="btn-app btn-app--ghost" data-dsc-unlink>Disconnect</button> : meOn && <a class="btn-app dsc__go" href="/api/discord/link">Connect</a>}
+      </div>
+
+      {me && <label class="dsc__me dsc__auto">
+        <span class="dsc__name"><b>Sessions from the server</b><small>Join a voice channel in the Opus Discord and your session opens here</small></span>
+        <input type="checkbox" data-dsc-auto checked={me.auto !== false} />
+      </label>}
+
+      <h2 class="dsc__sec">Your server <small>Optional</small></h2>
       <ul class="dsc__list" role="list" data-dsc-list>
         {servers.map((s) => (
           <li data-id={s.id}>
@@ -38,12 +55,15 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
           </li>
         ))}
       </ul>
-
-      {open
-        ? servers.length < MAX_SERVERS && <button type="button" class="btn-app dsc__go" data-dsc-connect><i class="dc-mark" aria-hidden="true"></i>{servers.length ? 'Connect another server' : 'Connect a server'}</button>
-        : <p class="dsc__msg">Connecting Discord opens here soon.</p>}
+      {servers.length < MAX_SERVERS && (
+        <div class="dsc__me">
+          <span class="dsc__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="dsc__name"><b>{servers.length ? 'Another server' : 'Run a server?'}</b><small>{open ? 'Its Events show in World as live sessions' : 'Opens here soon'}</small></span>
+          {open && <button type="button" class="btn-app btn-app--ghost" data-dsc-connect>Connect</button>}
+        </div>
+      )}
       <p class="dsc__msg" data-dsc-msg role="alert" hidden></p>
-      <p class="dsc__fine">Opus only reads your server’s Events. It can’t read messages and asks for no permissions.</p>
+      <p class="dsc__fine">Opus keeps your Discord name and nothing else. It can’t read messages.</p>
     </div>
   </section>
 </BaseLayout>
@@ -57,6 +77,15 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
     if (!r.ok) throw new Error(d.error || 'That didn’t work. Try again.');
     return d;
   }
+  document.querySelector<HTMLInputElement>('[data-dsc-auto]')?.addEventListener('change', async (e) => {
+    const b = e.currentTarget as HTMLInputElement;
+    const r = await fetch('/api/discord/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auto: b.checked }) }).catch(() => null);
+    if (!r?.ok) { b.checked = !b.checked; say('That didn’t work. Try again.'); }
+  });
+  document.querySelector('[data-dsc-unlink]')?.addEventListener('click', async () => {
+    const r = await fetch('/api/discord/link', { method: 'DELETE' }).catch(() => null);
+    if (r?.ok) location.replace('/account/discord'); else say('That didn’t work. Try again.');
+  });
   document.querySelector('[data-dsc-connect]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement; b.disabled = true; say('');
     try { const d = await post({ action: 'connect' }); if (d.url) location.href = d.url; } catch (err) { say((err as Error).message); b.disabled = false; }
@@ -73,14 +102,17 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
 </script>
 
 <style>
-  .dsc__k { display: flex; align-items: center; gap: 7px; }
-  .dsc__k .dc-mark { color: var(--dc); font-size: 15px; }
+  .dsc__me { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line); }
+  .dsc__me .dsc__name { flex: 1; min-width: 0; }
+  .dsc__auto { margin-top: 8px; cursor: pointer; } .dsc__auto input { flex: none; width: 20px; height: 20px; accent-color: var(--dc); }
+  .dsc__h { display: flex; align-items: center; gap: 12px; }
+  .dsc__h .dc-mark { color: var(--dc); font-size: .8em; }
+  .dsc__sec { display: flex; align-items: baseline; gap: 8px; margin: 28px 0 10px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .dsc__sec small { font-size: 12px; font-weight: 400; color: var(--text-3); }
   .dsc__icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--surface-hover) center / cover no-repeat; }
   .dsc__icon.is-none { background: var(--dc); color: #fff; font-size: 22px; }
-  .dsc__go { display: inline-flex; align-items: center; gap: 8px; background: var(--dc); color: #fff; }
-  .dsc__go .dc-mark { font-size: 18px; }
-  .dsc__sub { margin: 8px 0 24px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
-  .dsc__list { margin: 0 0 20px; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .dsc__go { background: var(--dc); color: #fff; }
+  .dsc__list { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 8px; }
   .dsc__list:empty { display: none; }
   .dsc__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
   .dsc__name { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }

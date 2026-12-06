@@ -117,7 +117,6 @@ export const NAV: NavItem[] = [
     groups: [{ links: [
       { label: 'Discover people', href: '/musicians' },
       { label: 'My connections', href: '/network' },
-      { label: 'Feedback', href: '/feedback' },
       { label: 'Received requests', href: '/network?tab=received', count: 'requests' },
       { label: 'Sent requests', href: '/network?tab=sent' },
       { label: 'Messages', href: '/network?messages=1', messages: true },
@@ -143,7 +142,7 @@ export const CREATE_MENU: { label: string; href: string }[] = [];
 
 export const ACCOUNT_MENU = [
   { label: 'My profile', href: '/me' },
-  { label: 'My World', href: '/account/world' },
+  { label: 'Home', href: '/account/world' },
   { label: 'Account settings', href: '/account' },
 ];
 
@@ -152,12 +151,15 @@ export const ACCOUNT = {
   join: { label: 'Join Opus', href: '/sign-up' },
 };
 
+/** The official Opus Discord. One address for the footer, and for a remote session held there. */
+export const DISCORD_INVITE = 'https://discord.gg/QudUMNB5yP';
+
 export const SOCIALS = [
   { label: 'Instagram', href: 'https://www.instagram.com/opuscollect_/' },
   { label: 'YouTube', href: 'https://www.youtube.com/@TheOpusCollective' },
   { label: 'TikTok', href: 'https://www.tiktok.com/@opuscollective' },
   { label: 'SoundCloud', href: 'https://soundcloud.com/opuscollective' },
-  { label: 'Discord', href: 'https://discord.gg/QudUMNB5yP' },
+  { label: 'Discord', href: DISCORD_INVITE },
 ];
 
 /** Footer: one short row. Everything else is reachable from the header or from these pages. */
@@ -170,3 +172,6 @@ export const FOOTER_NAV = [
   { label: 'Feedback', href: '/feedback' },
   { label: 'About', href: '/about' },
 ];
+
+/** The Opus Discord server's id (Bogo 2026-12-03). Not a secret; the Worker setting DISCORD_VOICE_GUILD_ID wins when it is set. */
+export const OPUS_DISCORD_GUILD_ID = '1338251499595104287';
