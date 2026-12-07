@@ -83,3 +83,15 @@ export function firstPreview(json: unknown): string {
   }
   return '';
 }
+
+/** A platform's own oEmbed answer for a song link → a suggestion. YouTube and SoundCloud name the uploader; "Song by Artist" and "Artist - Song" titles are split. */
+export function parseOembed(json: unknown, key: 'spotify' | 'youtube' | 'soundcloud', url: string): FoundWork | null {
+  const j = json as Record<string, unknown> | null;
+  let title = clean(j?.title, 160);
+  if (!title) return null;
+  let artist = key === 'spotify' ? '' : clean(j?.author_name, 80).replace(/ - Topic$/i, '');
+  const by = / by (.+)$/i.exec(title), dash = /^(.+?) [-–—] (.+)$/.exec(title);
+  if (key === 'soundcloud' && by) { artist = artist || by[1]!.trim(); title = title.slice(0, by.index).trim(); }
+  else if (key === 'youtube' && dash) { artist = dash[1]!.trim(); title = dash[2]!.replace(/\s*[([](official|audio|video|lyric|visuali[sz]er)[^)\]]*[)\]]/gi, '').trim() || dash[2]!.trim(); }
+  return { title: title.slice(0, 120), artist: artist.slice(0, 80), album: '', kind: /\/(album|sets|playlist)\b/.test(url) ? 'album' : 'single', releaseDate: '', genre: '', artwork: httpsUrl(j?.thumbnail_url), source: 'link', links: { [key]: url } };
+}

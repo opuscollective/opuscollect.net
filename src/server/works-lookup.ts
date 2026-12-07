@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from './util';
-import { artworkHostOk, firstPreview, parseItunes, parseOdesli, pickPreview, type FoundWork } from './works-parse';
+import { artworkHostOk, firstPreview, parseItunes, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
 export type { FoundWork } from './works-parse';
 export { artworkHostOk };
 
@@ -28,13 +28,51 @@ export async function searchSongs(q: string): Promise<FoundWork[]> {
   return parseItunes(await r.json().catch(() => null));
 }
 
+const getJson = async (u: string, ms = 7000): Promise<unknown> => {
+  try { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json().catch(() => null) : null; } catch { return null; }
+};
+
+/**
+ * A pasted link becomes a suggestion. song.link is asked first (it knows every platform's link for the song); when it
+ * doesn't answer or doesn't know the song, the platform itself is asked: Apple's catalogue for an Apple Music link,
+ * the public oEmbed of Spotify, YouTube and SoundCloud for theirs (all free, no key). null = nobody knew it.
+ */
 export async function lookupLink(link: string): Promise<FoundWork | null> {
-  const url = httpsUrl(link);
+  let url = httpsUrl(link.trim().split(/\s+/).find((x) => /^https:\/\//i.test(x)) ?? link);
   if (!url) throw new HttpError(400, 'That doesn’t look like a link.');
-  const r = await fetch(`https://api.song.link/v1-alpha.1/links?userCountry=US&url=${encodeURIComponent(url)}`, { headers: UA });
-  if (r.status === 404 || r.status === 400) return null;
-  if (!r.ok) throw new HttpError(502, 'Link lookup is unavailable right now. You can enter it by hand.');
-  return parseOdesli(await r.json().catch(() => null));
+  // The Spotify app's Share gives a short link (spotify.link/…): follow it to the song's real address first.
+  if (/^(spotify\.link|spotify\.app\.link)$/.test(new URL(url).hostname)) {
+    try { const r = await fetch(url, { headers: UA, redirect: 'follow', signal: AbortSignal.timeout(7000) }); if (/(^|\.)spotify\.com$/.test(new URL(r.url).hostname)) url = r.url; } catch { /* asked as it is */ }
+  }
+  // Tracking tails and the country folder (open.spotify.com/intl-de/track/…) are dropped so every lookup sees the plain link.
+  if (/(^|\.)spotify\.com$/.test(new URL(url).hostname)) { const u = new URL(url); u.search = ''; u.pathname = u.pathname.replace(/^\/intl-[a-z-]+\//i, '/'); url = u.href; }
+  const viaOdesli = parseOdesli(await getJson(`https://api.song.link/v1-alpha.1/links?userCountry=US&url=${encodeURIComponent(url)}`));
+  if (viaOdesli) return viaOdesli;
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  if (/(^|\.)apple\.com$/.test(host)) {
+    const song = /[?&]i=(\d+)/.exec(url)?.[1] ?? /\/song\/(?:[^/]+\/)?(\d+)/.exec(url)?.[1];
+    const album = /\/album\/(?:[^/]+\/)?(\d+)/.exec(url)?.[1];
+    if (song) { const w = parseItunes(await getJson(`https://itunes.apple.com/lookup?id=${song}`))[0]; if (w) return { ...w, source: 'link', links: { appleMusic: url } }; }
+    if (album) {
+      const tracks = parseItunes(await getJson(`https://itunes.apple.com/lookup?id=${album}&entity=song&limit=30`));
+      const t = tracks[0];
+      if (t) return { ...t, title: t.album.replace(/ - (EP|Single)$/i, '') || t.title, kind: tracks.length > 6 ? 'album' : tracks.length > 1 ? 'ep' : 'single', source: 'link', links: { appleMusic: url } };
+    }
+    return null;
+  }
+  const o = /(^|\.)spotify\.com$/.test(host) ? { key: 'spotify' as const, api: 'https://open.spotify.com/oembed?url=' }
+    : /(^|\.)(youtube\.com|youtu\.be)$/.test(host) ? { key: 'youtube' as const, api: 'https://www.youtube.com/oembed?format=json&url=' }
+    : /(^|\.)soundcloud\.com$/.test(host) ? { key: 'soundcloud' as const, api: 'https://soundcloud.com/oembed?format=json&url=' } : null;
+  if (!o) return null;
+  const w = parseOembed(await getJson(o.api + encodeURIComponent(url)), o.key, url);
+  if (!w) return null;
+  // Spotify's answer names the song but not the artist or the date: Apple's catalogue fills those in when it has the same title.
+  if (!w.artist || !w.releaseDate) {
+    const same = parseItunes(await getJson(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent([w.title, w.artist].join(' ').trim())}`))
+      .find((x) => x.title.toLowerCase() === w.title.toLowerCase() && (!w.artist || x.artist.toLowerCase().includes(w.artist.toLowerCase()) || w.artist.toLowerCase().includes(x.artist.toLowerCase())));
+    if (same) return { ...same, source: 'link', artwork: w.artwork || same.artwork, links: { ...same.links, ...w.links } };
+  }
+  return w;
 }
 
 export async function fetchArtwork(u: string): Promise<{ body: ArrayBuffer; type: string }> {

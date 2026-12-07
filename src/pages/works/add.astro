@@ -130,7 +130,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       const v = q.value.trim();
       const mine = ++seq;
       if (v.length < 2) { found = []; draw(); say.textContent = ''; return; }
-      const link = /^https?:\/\//i.test(v);
+      const link = /https?:\/\//i.test(v);
       say.textContent = link ? 'Looking up that link…' : 'Searching…';
       try {
         const res = await fetch(link ? '/api/works/link?url=' + encodeURIComponent(v) : '/api/works/search?q=' + encodeURIComponent(v), { credentials: 'same-origin' });
@@ -138,7 +138,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
         if (mine !== seq) return;
         if (!res.ok) throw new Error(d.error ?? 'Search is unavailable right now.');
         found = link ? (d.result ? [d.result] : []) : (d.results ?? []).slice(0, 12);
-        say.textContent = found.length ? '' : 'Nothing found. Try the artist’s name with the title, or paste a link to the song.';
+        say.textContent = found.length ? '' : link ? 'That link didn’t come up. Search the song’s name instead.' : 'Nothing found. Try the artist’s name with the title, or paste a link to the song.';
         draw();
         if (link && found.length) list.querySelector<HTMLButtonElement>('.aw__song')?.click();
       } catch (e) { if (mine === seq) { found = []; draw(); say.textContent = (e as Error).message; } }

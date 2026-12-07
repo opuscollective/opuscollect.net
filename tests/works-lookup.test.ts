@@ -61,3 +61,13 @@ test('pickPreview: a mixtape takes its first song', async () => {
   assert.equal(pickPreview(j, 'Scenic', 'Bogo'), 'https://audio-ssl.itunes.apple.com/1.m4a');
   assert.equal(firstPreview({ results: [{ wrapperType: 'collection' }, ...j.results] }), 'https://audio-ssl.itunes.apple.com/1.m4a');
 });
+
+test('parseOembed reads each platform', async () => {
+  const { parseOembed } = await import('../src/server/works-parse.ts');
+  assert.deepEqual([parseOembed({ title: 'Amazing', thumbnail_url: 'https://i.scdn.co/image/x' }, 'spotify', 'https://open.spotify.com/track/1')].map((w) => [w!.title, w!.artist, w!.links.spotify, w!.artwork]), [['Amazing', '', 'https://open.spotify.com/track/1', 'https://i.scdn.co/image/x']]);
+  const yt = parseOembed({ title: 'Bogo - Amazing (Official Video)', author_name: 'Bogo - Topic' }, 'youtube', 'https://youtu.be/x')!;
+  assert.deepEqual([yt.title, yt.artist], ['Amazing', 'Bogo']);
+  const sc = parseOembed({ title: 'Amazing by Bogo', author_name: 'Bogo' }, 'soundcloud', 'https://soundcloud.com/bogo/amazing')!;
+  assert.deepEqual([sc.title, sc.artist], ['Amazing', 'Bogo']);
+  assert.equal(parseOembed(null, 'spotify', 'x'), null);
+});
