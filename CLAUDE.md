@@ -25,6 +25,7 @@ npm test          # node --test tests/*.test.ts
 ## Branches, previews, deploys
 - `main` is the old v23 site and is stale. Work is a stacked PR chain; the active line is `claude/project-thread-imb3a0` (PR #6, base `claude/opus-world-views`). Check the open PRs/latest commit before choosing a base, and say which one you used.
 - Previews are Cloudflare Workers preview URLs, e.g. `https://claude-project-thread-imb3a0-opuscollect-net.mbogoleny.workers.dev` (pattern: `<branch-slug>-opuscollect-net.mbogoleny.workers.dev`).
+- **Previews don't get production's keys.** Cloudflare keeps a separate set for previews: Worker Settings, Variables and secrets, the **Previews Base** toggle (new previews receive them when created), or on the one preview itself for a preview that already exists. A key saved only under Production reads as missing on a preview (seen with the Spotify keys, 2026-12-07).
 - Push to the session's assigned `claude/...` branch and open a PR. **Do not deploy to production, switch the domain, make structural changes or add paid services without Bogo's approval.**
 
 ## Key directories
