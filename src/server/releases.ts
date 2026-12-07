@@ -657,3 +657,40 @@ export async function contributors(db: D1Database, releaseId: string): Promise<C
   }));
   return out.map(({ uid: _uid, ...x }) => x);
 }
+
+// ---------- claim a credit from the song's page ----------
+
+/**
+ * "I worked on this" (Bogo 2026-12-07: send your producer the song's page and they put themselves on it). A member
+ * adds or takes back their own credit on any published work, one tap per role. No approval step for now (his call:
+ * no verification yet); the work's owner can still remove any credit in the editor. A credit the owner had typed
+ * under the same name and role becomes this member's.
+ */
+export async function claimCredit(env: Env, user: SessionUser, releaseId: string, body: { role?: unknown; remove?: unknown }) {
+  const db = env.DB;
+  if (!isCreditRole(body.role)) throw new HttpError(400, 'Pick what you did on it.');
+  const role = body.role;
+  const r = await db.prepare("SELECT id, owner_user_id FROM releases WHERE id = ? AND status = 'published'").bind(releaseId).first<{ id: string; owner_user_id: string }>();
+  if (!r) throw new HttpError(404, 'That work isn’t on Opus.');
+  const me = await myMusicianProfile(db, user.id);
+  if (!me) throw new HttpError(403, 'Set up your Opus profile first, so the credit has a name.');
+  if (r.owner_user_id !== user.id && (await isBlockedEitherWay(db, user.id, r.owner_user_id))) throw new HttpError(404, 'That work isn’t on Opus.');
+  if (body.remove === true) {
+    // The owner's own artist credit stays: a work always has its artist.
+    if (r.owner_user_id === user.id && role === 'primary-artist') throw new HttpError(400, 'This is your work. Change its artist in the editor.');
+    await db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL').bind(r.id, user.id, role).run();
+    return { ok: true, on: false };
+  }
+  await limit(db, `credit-claim:${user.id}`, 60, DAY);
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM release_credits WHERE release_id = ?').bind(r.id).first<{ n: number }>();
+  if ((n?.n ?? 0) >= LIMITS.credits) throw new HttpError(400, 'This work has as many credits as it can hold.');
+  const t = now();
+  await db.batch([
+    db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id IS NULL AND role = ? AND track_id IS NULL AND lower(name) = lower(?)').bind(r.id, role, me.display_name),
+    db.prepare("DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL").bind(r.id, user.id, role),
+    db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
+      .bind(randomId(), r.id, role, user.id, me.display_name, user.id, t, t),
+  ]);
+  await audit(db, user.id, 'credit.claimed', { release: r.id, role });
+  return { ok: true, on: true };
+}

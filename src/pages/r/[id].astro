@@ -4,7 +4,7 @@
  * Drafts are visible to the owner and to members credited on them (so they can review a request).
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { RELEASE_LINK_LABEL, roleLabel, type ReleaseLinkKey } from '@/data/music';
+import { CREDIT_ROLE_KEYS, RELEASE_LINK_LABEL, roleLabel, type ReleaseLinkKey } from '@/data/music';
 import { artistLine, formatDate, getVisibleRelease, releaseMeta, type Credit } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
 import { clansForWork } from '@/server/clans';
@@ -37,6 +37,9 @@ const by = artistLine(r);
 // A listening party scheduled for this work, if there is one.
 const party = await activePartyForRelease(Astro.locals.runtime.env.DB, r.id);
 // Everyone on the song as people, gathered across every member who added it (Bogo 2026-12-07).
+// "I worked on this" (Bogo 2026-12-07): any member puts themselves on the song from its page; visitors join first and come back here.
+const myRoles = viewer ? r.credits.filter((c) => !c.trackId && c.status === 'confirmed' && c.userId === viewer.id).map((c) => c.role) : [];
+const canClaim = r.status === 'published';
 const crew = await contributors(Astro.locals.runtime.env.DB, r.id).catch(() => []);
 const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.runtime.env.DB, r.id).catch(() => []) : [];
 ---
@@ -110,6 +113,19 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
             })}</ul>
           </section>
         )}
+        {canClaim && (
+          <section class="rp__sec clm" data-claim={r.id}>
+            {viewer ? (
+              <details open={Astro.url.searchParams.has('claim') && myRoles.length === 0}>
+                <summary class="btn-app btn-app--ghost">{myRoles.length > 0 ? 'Change what you did' : 'I worked on this'}</summary>
+                <div class="clm__chips">{CREDIT_ROLE_KEYS.map((k) => <button type="button" class="clm__chip" data-role={k} aria-pressed={myRoles.includes(k) ? 'true' : 'false'}>{roleLabel(k)}</button>)}</div>
+                <p class="clm__say" data-claim-say role="status"></p>
+              </details>
+            ) : (
+              <a class="btn-app btn-app--ghost" href={`/sign-up?next=${encodeURIComponent(`/r/${r.id}?claim=1`)}`}>Worked on this? Add your credit</a>
+            )}
+          </section>
+        )}
       </div>
       <aside>
         {links.length > 0 && (
@@ -128,6 +144,19 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
 </BaseLayout>
 
 <script>
+  // One tap per role; the page redraws so the circles and counts are the saved ones.
+  const claim = document.querySelector<HTMLElement>('[data-claim]');
+  claim?.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-role]');
+    if (!b) return;
+    const on = b.getAttribute('aria-pressed') === 'true';
+    b.disabled = true;
+    const r = await fetch('/api/works/claim', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: claim.dataset.claim, role: b.dataset.role, remove: on }) }).catch(() => null);
+    if (r?.ok) { location.replace(location.pathname); return; }
+    b.disabled = false;
+    claim.querySelector('[data-claim-say]')!.textContent = ((await r?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? 'That didn’t save. Try again.';
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
     const host = b.closest<HTMLElement>('[data-ids]')!;
     host.querySelectorAll('button').forEach((x) => (x.disabled = true));
@@ -149,4 +178,12 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
   .crw small { font-size: 13.5px; color: var(--text-2); }
   .crw small.crw__n { color: var(--text-3); }
   @media (max-width: 520px) { .crw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .clm summary { display: inline-flex; list-style: none; cursor: pointer; }
+  .clm summary::-webkit-details-marker { display: none; }
+  .clm__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .clm__chip { height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: none; color: var(--text); font: inherit; font-size: 14.5px; cursor: pointer; }
+  .clm__chip:hover { border-color: var(--text-3); }
+  .clm__chip[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .clm__chip:disabled { opacity: .5; }
+  .clm__say { min-height: 18px; margin: 10px 0 0; font-size: 13.5px; color: var(--text-3); }
 </style>
