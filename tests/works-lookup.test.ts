@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parseSpotify } from '../src/server/works-parse.ts';
 import { artworkHostOk, parseItunes, parseOdesli } from '../src/server/works-parse.ts';
 
 test('iTunes results become suggestions with large artwork', () => {
@@ -70,4 +71,14 @@ test('parseOembed reads each platform', async () => {
   const sc = parseOembed({ title: 'Amazing by Bogo', author_name: 'Bogo' }, 'soundcloud', 'https://soundcloud.com/bogo/amazing')!;
   assert.deepEqual([sc.title, sc.artist], ['Amazing', 'Bogo']);
   assert.equal(parseOembed(null, 'spotify', 'x'), null);
+});
+
+test('Spotify tracks become suggestions', () => {
+  const r = parseSpotify({ tracks: { items: [null, { name: 'Scenic Route', artists: [{ name: 'A' }, { name: 'B' }], external_urls: { spotify: 'https://open.spotify.com/track/1' },
+    album: { name: 'Scenic', album_type: 'single', total_tracks: 1, release_date: '2026-10', images: [{ url: 'https://i.scdn.co/image/x' }] } }] } });
+  assert.equal(r.length, 1);
+  assert.equal(r[0]!.artist, 'A, B');
+  assert.equal(r[0]!.releaseDate, '2026-10-01');
+  assert.equal(r[0]!.kind, 'single');
+  assert.ok(artworkHostOk(r[0]!.artwork));
 });

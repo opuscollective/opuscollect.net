@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from './util';
-import { artworkHostOk, firstPreview, parseDeezer, parseItunes, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
+import { artworkHostOk, firstPreview, parseDeezer, parseItunes, parseSpotify, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
 export type { FoundWork } from './works-parse';
 export { artworkHostOk };
 
@@ -20,14 +20,39 @@ const UA = { 'user-agent': 'OpusCollective/1.0 (+https://opuscollect.net)' };
 const httpsUrl = (v: unknown) => { try { const u = new URL(String(v)); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
 const clean = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
+export const spotifyOn = (env: Env) => /^[0-9a-f]{32}$/i.test(env.SPOTIFY_CLIENT_ID ?? '') && !!env.SPOTIFY_CLIENT_SECRET;
+/** The app's own token (client credentials: no member signs in to Spotify), kept in KV for just under its hour. */
+async function spotifyToken(env: Env, fresh = false): Promise<string> {
+  if (!fresh) { const t = await env.WAITLIST.get('sp:tok').catch(() => null); if (t) return t; }
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: 'grant_type=client_credentials', signal: AbortSignal.timeout(7000),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`) } }).catch(() => null);
+  const d = (r?.ok ? await r.json().catch(() => null) : null) as { access_token?: string; expires_in?: number } | null;
+  if (!d?.access_token) { console.warn('spotify token refused', r?.status ?? 'no answer'); return ''; }
+  await env.WAITLIST.put('sp:tok', d.access_token, { expirationTtl: Math.max(60, (d.expires_in ?? 3600) - 300) }).catch(() => undefined);
+  return d.access_token;
+}
+async function spotifySongs(env: Env, term: string): Promise<FoundWork[]> {
+  for (const fresh of [false, true]) {
+    const tok = await spotifyToken(env, fresh);
+    if (!tok) return [];
+    const r = await fetch(`https://api.spotify.com/v1/search?type=track&limit=10&q=${encodeURIComponent(term)}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    if (r?.ok) return parseSpotify(await r.json().catch(() => null));
+    console.warn('spotify search refused', r?.status ?? 'no answer');
+    if (r?.status !== 401) return [];
+  }
+  return [];
+}
+
 /**
  * Song suggestions. Apple's catalogue first; `src: 'deezer'` asks Deezer's public search instead (free, no key).
  * Apple often refuses Cloudflare's shared addresses, so a refusal is a 502 the page answers by asking Apple from the
  * member's own browser (src/lib/apple-direct.ts), and Deezer only when that fails too.
  */
-export async function searchSongs(q: string, src = 'apple'): Promise<FoundWork[]> {
+export async function searchSongs(q: string, src = 'apple', env?: Env): Promise<FoundWork[]> {
   const term = clean(q, 100);
   if (term.length < 2) return [];
+  // Spotify first when its keys are set (Bogo 2026-12-07: "Spotify has all the options"); anything short of results falls through to Apple.
+  if (src === 'apple' && env && spotifyOn(env)) { const s = await spotifySongs(env, term); if (s.length) return s; }
   if (src === 'deezer') {
     const r = await fetch(`https://api.deezer.com/search?limit=8&q=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000) }).catch(() => null);
     if (!r?.ok) throw new HttpError(502, 'Song search is unavailable right now. You can paste a link or enter it by hand.');

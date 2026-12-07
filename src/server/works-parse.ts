@@ -31,6 +31,27 @@ export function parseItunes(json: unknown): FoundWork[] {
   return out;
 }
 
+/** Spotify's search answer (tracks) → suggestions. */
+export function parseSpotify(json: unknown): FoundWork[] {
+  const items = (json as { tracks?: { items?: unknown[] } } | null)?.tracks?.items;
+  if (!Array.isArray(items)) return [];
+  const out: FoundWork[] = [];
+  for (const r of items as Record<string, unknown>[]) {
+    if (!r) continue;
+    const title = clean(r.name, 120);
+    const artist = (Array.isArray(r.artists) ? r.artists : []).map((a) => clean((a as Record<string, unknown>)?.name, 80)).filter(Boolean).join(', ').slice(0, 80);
+    if (!title || !artist) continue;
+    const al = (r.album ?? {}) as Record<string, unknown>;
+    const d = clean(al.release_date, 12);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : /^\d{4}-\d{2}$/.test(d) ? d + '-01' : /^\d{4}$/.test(d) ? d + '-01-01' : '';
+    const n = Number(al.total_tracks) || 0;
+    const img = (Array.isArray(al.images) ? al.images : [])[0] as Record<string, unknown> | undefined;
+    out.push({ title, artist, album: clean(al.name, 120), kind: al.album_type === 'album' || n > 6 ? 'album' : n > 1 ? 'ep' : 'single', releaseDate: date, genre: '', artwork: httpsUrl(img?.url), source: 'link',
+      links: { spotify: httpsUrl((r.external_urls as Record<string, unknown> | undefined)?.spotify) || undefined } });
+  }
+  return out;
+}
+
 /** Deezer's public search answer → suggestions (the stand-in when Apple can't be reached; it has no date or genre). */
 export function parseDeezer(json: unknown): FoundWork[] {
   const data = (json as { data?: unknown[] } | null)?.data;
