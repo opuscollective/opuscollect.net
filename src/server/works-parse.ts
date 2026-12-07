@@ -4,6 +4,8 @@ export interface FoundWork {
   /** YYYY-MM-DD, or '' when unknown. */
   releaseDate: string; genre: string; artwork: string; source: 'apple' | 'link';
   links: { spotify?: string; appleMusic?: string; youtube?: string; soundcloud?: string; other?: string };
+  /** True when the result is a whole project (album, EP, mixtape), not one song. */
+  project?: boolean;
 }
 
 const clean = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -31,23 +33,71 @@ export function parseItunes(json: unknown): FoundWork[] {
   return out;
 }
 
-/** Spotify's search answer (tracks) → suggestions. */
-export function parseSpotify(json: unknown): FoundWork[] {
-  const items = (json as { tracks?: { items?: unknown[] } } | null)?.tracks?.items;
-  if (!Array.isArray(items)) return [];
+/** iTunes album results (entity=album) → whole projects. */
+export function parseItunesAlbums(json: unknown): FoundWork[] {
+  const results = (json as { results?: unknown[] } | null)?.results;
+  if (!Array.isArray(results)) return [];
   const out: FoundWork[] = [];
-  for (const r of items as Record<string, unknown>[]) {
-    if (!r) continue;
-    const title = clean(r.name, 120);
-    const artist = (Array.isArray(r.artists) ? r.artists : []).map((a) => clean((a as Record<string, unknown>)?.name, 80)).filter(Boolean).join(', ').slice(0, 80);
-    if (!title || !artist) continue;
-    const al = (r.album ?? {}) as Record<string, unknown>;
+  for (const r of results as Record<string, unknown>[]) {
+    if (r.wrapperType !== 'collection') continue;
+    const raw = clean(r.collectionName, 120), artist = clean(r.artistName, 80);
+    if (!raw || !artist) continue;
+    const n = Number(r.trackCount) || 0;
+    if (n < 2) continue; // a one-song release is already in the songs
+    out.push({ title: raw.replace(/ - (EP|Single)$/i, ''), artist, album: raw, kind: n > 6 ? 'album' : 'ep', project: true,
+      releaseDate: /^\d{4}-\d{2}-\d{2}/.exec(clean(r.releaseDate, 30))?.[0] ?? '', genre: clean(r.primaryGenreName, 40),
+      artwork: httpsUrl(r.artworkUrl100).replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, '/600x600bb.jpg'), source: 'apple', links: { appleMusic: httpsUrl(r.collectionViewUrl) || undefined } });
+  }
+  return out;
+}
+
+const words = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
+/**
+ * Order suggestions by how much of what was typed they answer: "scenic bogo" puts Scenic by Bogo above a song that
+ * only says Scenic. Every typed word found (in the title, artist or project) comes first, the member's own name
+ * counts extra, and a whole project sits just above its own songs. The catalogue's own order breaks ties.
+ */
+export function rankFound<T extends { title: string; artist: string; album: string; project?: boolean }>(list: T[], q: string, me = ''): T[] {
+  const toks = words(q).split(' ').filter(Boolean);
+  const mine = words(me);
+  const seen = new Set<string>();
+  return list.filter((w) => { const k = words(w.title) + '|' + words(w.artist) + '|' + (w.project ? 'p' : 's'); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((w, i) => {
+      const a = ' ' + words(w.artist) + ' ', all = ' ' + words(w.title + ' ' + w.album) + a;
+      let hit = 0, score = 0;
+      for (const t of toks) { if (all.includes(' ' + t)) { hit++; score += a.includes(' ' + t) ? 3 : 2; } }
+      if (toks.length && hit === toks.length) score += 20;
+      if (mine && (a.includes(' ' + mine + ' ') || words(w.artist) === mine)) score += 6;
+      if (w.project) score += 1;
+      return { w, i, score };
+    }).sort((x, y) => y.score - x.score || x.i - y.i).map((x) => x.w);
+}
+
+/** Spotify's search answer (tracks and albums) → suggestions. */
+export function parseSpotify(json: unknown): FoundWork[] {
+  const j = json as { tracks?: { items?: unknown[] }; albums?: { items?: unknown[] } } | null;
+  const out: FoundWork[] = [];
+  const names = (v: unknown) => (Array.isArray(v) ? v : []).map((a) => clean((a as Record<string, unknown>)?.name, 80)).filter(Boolean).join(', ').slice(0, 80);
+  const album = (al: Record<string, unknown>) => {
     const d = clean(al.release_date, 12);
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : /^\d{4}-\d{2}$/.test(d) ? d + '-01' : /^\d{4}$/.test(d) ? d + '-01-01' : '';
     const n = Number(al.total_tracks) || 0;
     const img = (Array.isArray(al.images) ? al.images : [])[0] as Record<string, unknown> | undefined;
-    out.push({ title, artist, album: clean(al.name, 120), kind: al.album_type === 'album' || n > 6 ? 'album' : n > 1 ? 'ep' : 'single', releaseDate: date, genre: '', artwork: httpsUrl(img?.url), source: 'link',
-      links: { spotify: httpsUrl((r.external_urls as Record<string, unknown> | undefined)?.spotify) || undefined } });
+    return { n, name: clean(al.name, 120), date: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : /^\d{4}-\d{2}$/.test(d) ? d + '-01' : /^\d{4}$/.test(d) ? d + '-01-01' : '', art: httpsUrl(img?.url),
+      kind: (al.album_type === 'album' || n > 6 ? 'album' : n > 1 ? 'ep' : 'single') as FoundWork['kind'] };
+  };
+  const link = (r: Record<string, unknown>) => httpsUrl((r.external_urls as Record<string, unknown> | undefined)?.spotify) || undefined;
+  for (const r of (Array.isArray(j?.albums?.items) ? j!.albums!.items! : []) as Record<string, unknown>[]) {
+    if (!r) continue;
+    const a = album(r), artist = names(r.artists);
+    if (!a.name || !artist || a.n < 2) continue;
+    out.push({ title: a.name, artist, album: a.name, kind: a.kind === 'single' ? 'ep' : a.kind, project: true, releaseDate: a.date, genre: '', artwork: a.art, source: 'link', links: { spotify: link(r) } });
+  }
+  for (const r of (Array.isArray(j?.tracks?.items) ? j!.tracks!.items! : []) as Record<string, unknown>[]) {
+    if (!r) continue;
+    const title = clean(r.name, 120), artist = names(r.artists);
+    if (!title || !artist) continue;
+    const a = album((r.album ?? {}) as Record<string, unknown>);
+    out.push({ title, artist, album: a.name, kind: a.kind, releaseDate: a.date, genre: '', artwork: a.art, source: 'link', links: { spotify: link(r) } });
   }
   return out;
 }

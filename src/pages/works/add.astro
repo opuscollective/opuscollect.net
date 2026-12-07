@@ -25,7 +25,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
 ---
 <BaseLayout title="Add your work" noindex assistant={false} messages={false}>
   <section class="app app--center">
-    <div class="app__wrap aw" data-aw data-roles={JSON.stringify(roles)} data-live={profile.status === 'published' ? '1' : ''}>
+    <div class="app__wrap aw" data-aw data-me={profile.displayName} data-roles={JSON.stringify(roles)} data-live={profile.status === 'published' ? '1' : ''}>
       <a class="aw__back" href={`/${profile.handle}`}>‹ {profile.displayName}</a>
       <h1 class="app__title">What have you worked on?</h1>
       <div class="aw__search">
@@ -52,8 +52,8 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
 
 <script>
   import { appleJson, appleSongSearch } from '@/lib/apple-direct';
-  import { parseItunes } from '@/server/works-parse';
-  interface Found { title: string; artist: string; album: string; kind: string; releaseDate: string; artwork: string; links: Record<string, string | undefined> }
+  import { parseItunes, parseItunesAlbums, rankFound } from '@/server/works-parse';
+  interface Found { project?: boolean; title: string; artist: string; album: string; kind: string; releaseDate: string; artwork: string; links: Record<string, string | undefined> }
   const root = document.querySelector<HTMLElement>('[data-aw]');
   if (root) {
     const q = root.querySelector<HTMLInputElement>('[data-q]')!;
@@ -70,7 +70,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     const keyOf = (w: Found) => (w.title + '|' + w.artist).toLowerCase();
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
     const art = (w: Found) => { const s = el('span', 'aw__art'); if (w.artwork) s.style.backgroundImage = `url(${JSON.stringify(w.artwork.replace('600x600', '120x120'))})`; return s; };
-    const sub = (w: Found) => [w.artist, w.releaseDate.slice(0, 4)].filter(Boolean).join(' · ');
+    const sub = (w: Found) => [w.project ? (w.kind === 'ep' ? 'EP' : 'Album') : '', w.artist, w.releaseDate.slice(0, 4)].filter(Boolean).join(' · ');
 
     const row = (w: Found) => {
       const li = el('li', 'aw__row');
@@ -129,9 +129,13 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
 
     const draw = () => list.replaceChildren(...found.map(row));
     let direct = false;
+    let via = '';
+    const me = root.dataset.me ?? '';
+    const VIA: Record<string, string> = { spotify: 'Results from Spotify', apple: 'Results from Apple Music', deezer: 'Results from Deezer' };
     const songsDirect = async (v: string): Promise<Found[]> => {
-      const apple = await appleJson(appleSongSearch(v));
-      if (apple) return parseItunes(apple) as Found[];
+      const [apple, albums] = await Promise.all([appleJson(appleSongSearch(v)), appleJson(appleSongSearch(v, 6, 'album'))]);
+      if (apple) { via = 'apple'; return [...parseItunesAlbums(albums), ...parseItunes(apple)] as Found[]; }
+      via = 'deezer';
       const res = await fetch('/api/works/search?src=deezer&q=' + encodeURIComponent(v), { credentials: 'same-origin' });
       const d = (await res.json().catch(() => ({}))) as { results?: Found[]; error?: string };
       if (!res.ok) throw new Error(d.error ?? 'Search is unavailable right now.');
@@ -144,18 +148,20 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       const link = /https?:\/\//i.test(v);
       say.textContent = link ? 'Looking up that link…' : 'Searching…';
       try {
-        let d: { results?: Found[]; result?: Found | null; error?: string } = {};
+        let d: { results?: Found[]; result?: Found | null; error?: string; via?: string } = {};
+        via = '';
         // Once Apple has refused Opus's server, this browser asks Apple itself for the rest of the visit.
         if (!link && direct) d = { results: await songsDirect(v) };
         else {
           const res = await fetch(link ? '/api/works/link?url=' + encodeURIComponent(v) : '/api/works/search?q=' + encodeURIComponent(v), { credentials: 'same-origin' });
           d = (await res.json().catch(() => ({}))) as typeof d;
+          via = d.via ?? '';
           if (!link && res.status === 502) { direct = true; d = { results: await songsDirect(v) }; }
           else if (!res.ok) { if (mine !== seq) return; throw new Error(d.error ?? 'Search is unavailable right now.'); }
         }
         if (mine !== seq) return;
-        found = link ? (d.result ? [d.result] : []) : (d.results ?? []).slice(0, 12);
-        say.textContent = found.length ? '' : link ? 'That link didn’t come up. Search the song’s name instead.' : 'Nothing found. Try the artist’s name with the title, or paste a link to the song.';
+        found = link ? (d.result ? [d.result] : []) : rankFound(d.results ?? [], v, me).slice(0, 12);
+        say.textContent = found.length ? (link ? '' : VIA[via] ?? '') : link ? 'That link didn’t come up. Search the song’s name instead.' : 'Nothing found. Try the artist’s name with the title, or paste a link to the song.';
         draw();
         if (link && found.length) list.querySelector<HTMLButtonElement>('.aw__song')?.click();
       } catch (e) { if (mine === seq) { found = []; draw(); say.textContent = (e as Error).message; } }

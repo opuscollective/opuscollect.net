@@ -74,11 +74,28 @@ test('parseOembed reads each platform', async () => {
 });
 
 test('Spotify tracks become suggestions', () => {
-  const r = parseSpotify({ tracks: { items: [null, { name: 'Scenic Route', artists: [{ name: 'A' }, { name: 'B' }], external_urls: { spotify: 'https://open.spotify.com/track/1' },
+  const r = parseSpotify({ albums: { items: [] }, tracks: { items: [null, { name: 'Scenic Route', artists: [{ name: 'A' }, { name: 'B' }], external_urls: { spotify: 'https://open.spotify.com/track/1' },
     album: { name: 'Scenic', album_type: 'single', total_tracks: 1, release_date: '2026-10', images: [{ url: 'https://i.scdn.co/image/x' }] } }] } });
   assert.equal(r.length, 1);
   assert.equal(r[0]!.artist, 'A, B');
   assert.equal(r[0]!.releaseDate, '2026-10-01');
   assert.equal(r[0]!.kind, 'single');
   assert.ok(artworkHostOk(r[0]!.artwork));
+});
+
+test('typed words and your own name order the results; projects are included', async () => {
+  const { rankFound, parseItunesAlbums } = await import('../src/server/works-parse.ts');
+  const list = [
+    { title: 'Scenic Zoo (2.0)', artist: 'TSIMECA', album: 'Scenic Zoo (2.0)' },
+    { title: 'Back To You (2.0)', artist: 'TSIMECA', album: 'Scenic Zoo (2.0)' },
+    { title: 'Intro', artist: 'Bogo', album: 'Scenic' },
+    { title: 'Scenic', artist: 'Bogo', album: 'Scenic', project: true },
+  ];
+  const r = rankFound(list, 'scenic bogo');
+  assert.equal(r[0]!.project, true);
+  assert.equal(r[1]!.title, 'Intro');
+  assert.equal(rankFound(list, 'scenic', 'Bogo')[0]!.artist, 'Bogo');
+  const al = parseItunesAlbums({ results: [{ wrapperType: 'collection', collectionName: 'Scenic', artistName: 'Bogo', trackCount: 9, releaseDate: '2026-10-01T07:00:00Z', artworkUrl100: 'https://is1-ssl.mzstatic.com/a/100x100bb.jpg', collectionViewUrl: 'https://music.apple.com/us/album/scenic/1' }] });
+  assert.equal(al[0]!.kind, 'album');
+  assert.equal(al[0]!.project, true);
 });

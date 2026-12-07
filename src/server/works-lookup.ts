@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from './util';
-import { artworkHostOk, firstPreview, parseDeezer, parseItunes, parseSpotify, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
+import { artworkHostOk, firstPreview, parseDeezer, parseItunes, parseItunesAlbums, parseSpotify, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
 export type { FoundWork } from './works-parse';
 export { artworkHostOk };
 
@@ -35,7 +35,7 @@ async function spotifySongs(env: Env, term: string): Promise<FoundWork[]> {
   for (const fresh of [false, true]) {
     const tok = await spotifyToken(env, fresh);
     if (!tok) return [];
-    const r = await fetch(`https://api.spotify.com/v1/search?type=track&limit=10&q=${encodeURIComponent(term)}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    const r = await fetch(`https://api.spotify.com/v1/search?type=track,album&limit=10&q=${encodeURIComponent(term)}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(7000) }).catch(() => null);
     if (r?.ok) return parseSpotify(await r.json().catch(() => null));
     console.warn('spotify search refused', r?.status ?? 'no answer');
     if (r?.status !== 401) return [];
@@ -48,19 +48,20 @@ async function spotifySongs(env: Env, term: string): Promise<FoundWork[]> {
  * Apple often refuses Cloudflare's shared addresses, so a refusal is a 502 the page answers by asking Apple from the
  * member's own browser (src/lib/apple-direct.ts), and Deezer only when that fails too.
  */
-export async function searchSongs(q: string, src = 'apple', env?: Env): Promise<FoundWork[]> {
+export async function searchSongs(q: string, src = 'apple', env?: Env): Promise<{ results: FoundWork[]; via: 'spotify' | 'apple' | 'deezer' }> {
   const term = clean(q, 100);
-  if (term.length < 2) return [];
+  if (term.length < 2) return { results: [], via: 'apple' };
   // Spotify first when its keys are set (Bogo 2026-12-07: "Spotify has all the options"); anything short of results falls through to Apple.
-  if (src === 'apple' && env && spotifyOn(env)) { const s = await spotifySongs(env, term); if (s.length) return s; }
+  if (src === 'apple' && env && spotifyOn(env)) { const s = await spotifySongs(env, term); if (s.length) return { results: s, via: 'spotify' }; }
   if (src === 'deezer') {
-    const r = await fetch(`https://api.deezer.com/search?limit=8&q=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    const r = await fetch(`https://api.deezer.com/search?limit=12&q=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000) }).catch(() => null);
     if (!r?.ok) throw new HttpError(502, 'Song search is unavailable right now. You can paste a link or enter it by hand.');
-    return parseDeezer(await r.json().catch(() => null));
+    return { results: parseDeezer(await r.json().catch(() => null)), via: 'deezer' };
   }
-  const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000), cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit).catch(() => null);
+  const ask = (entity: string, limit: number) => fetch(`https://itunes.apple.com/search?media=music&entity=${entity}&limit=${limit}&term=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000), cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit).catch(() => null);
+  const [r, al] = await Promise.all([ask('song', 15), ask('album', 6)]);
   if (!r?.ok) { console.warn('apple search refused', r?.status ?? 'no answer'); throw new HttpError(502, `Song search is unavailable right now (Apple ${r?.status ?? 'timeout'}). You can paste a link or enter it by hand.`); }
-  return parseItunes(await r.json().catch(() => null));
+  return { results: [...(al?.ok ? parseItunesAlbums(await al.json().catch(() => null)) : []), ...parseItunes(await r.json().catch(() => null))], via: 'apple' };
 }
 
 const getJson = async (u: string, ms = 7000): Promise<unknown> => {

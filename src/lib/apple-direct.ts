@@ -21,4 +21,4 @@ export async function appleJson(url: string): Promise<unknown> {
   return viaScript(url);
 }
 
-export const appleSongSearch = (term: string, limit = 8) => `https://itunes.apple.com/search?media=music&entity=song&limit=${limit}&term=${encodeURIComponent(term)}`;
+export const appleSongSearch = (term: string, limit = 15, entity = 'song') => `https://itunes.apple.com/search?media=music&entity=${entity}&limit=${limit}&term=${encodeURIComponent(term)}`;
