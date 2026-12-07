@@ -4,3 +4,5 @@
  */
 export const CREATING_ASK = 'When did you start creating?';
 export const creatingSince = (year: number) => (year ? `Creating since ${year}` : '');
+/** When they joined (Bogo 2026-12-07: "discovered Opus" over "Opus since"). `when` is "11.2026". */
+export const discoveredOpus = (when: string) => (when ? `Discovered Opus ${when}` : '');

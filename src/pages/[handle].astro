@@ -25,6 +25,7 @@ import { connectionCount } from '@/server/messages';
 import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL } from '@/data/music';
 import { getPageConfig, yearsLine } from '@/server/page-config';
+import { discoveredOpus } from '@/lib/creating';
 import { listHireServices } from '@/server/hire';
 import { HIRE_ENABLED } from '@/lib/features';
 import { membershipsOf, myInvites } from '@/server/clans';
@@ -176,7 +177,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           )}
           {facts.length > 0 && <p class="lp__city lp__facts">{facts.map((f) => <span>{f}</span>)}</p>}
           {creating && <p class="lp__since">{creating}</p>}
-          {since && <p class="lp__since">Opus since {since}</p>}
+          {since && <p class="lp__since">{discoveredOpus(since)}</p>}
           {isOwner && !page.since && <a class="mp__hint" href="/works/add">Say how long you’ve made music</a>}
           {founder && <p class="lp__founder"><FounderMark /></p>}
           {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={24} /></div>}
