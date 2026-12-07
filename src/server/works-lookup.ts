@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from './util';
-import { artworkHostOk, parseItunes, parseOdesli, pickPreview, type FoundWork } from './works-parse';
+import { artworkHostOk, firstPreview, parseItunes, parseOdesli, pickPreview, type FoundWork } from './works-parse';
 export type { FoundWork } from './works-parse';
 export { artworkHostOk };
 
@@ -68,7 +68,7 @@ export async function searchArtists(q: string): Promise<{ name: string; genre: s
  */
 export async function previewFor(env: Env, releaseId: string): Promise<string> {
   if (!/^[\w-]{1,40}$/.test(releaseId)) return '';
-  const key = `pv:${releaseId}`;
+  const key = `pv2:${releaseId}`;
   const hit = await env.WAITLIST.get(key).catch(() => null);
   if (hit !== null) return hit;
   const r = await env.DB.prepare(
@@ -80,9 +80,11 @@ export async function previewFor(env: Env, releaseId: string): Promise<string> {
   try {
     const apple = String((JSON.parse(r.links || '{}') as Record<string, unknown>).appleMusic ?? '');
     const id = /[?&]i=(\d+)/.exec(apple)?.[1] ?? /\/song\/[^/]+\/(\d+)/.exec(apple)?.[1];
+    const albumId = /\/album\/(?:[^/]+\/)?(\d+)/.exec(apple)?.[1];
     const ask = async (u: string) => { const res = await fetch(u, { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit); if (!res.ok) throw new Error('apple'); asked = true; return res.json().catch(() => null); };
     if (id) url = pickPreview(await ask(`https://itunes.apple.com/lookup?id=${id}`), r.title, '');
-    if (!url) url = pickPreview(await ask(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent([r.title, r.artist ?? ''].join(' ').trim())}`), r.title, r.artist ?? '');
+    if (!url && albumId) url = firstPreview(await ask(`https://itunes.apple.com/lookup?id=${albumId}&entity=song&limit=5`));
+    if (!url) url = pickPreview(await ask(`https://itunes.apple.com/search?media=music&entity=song&limit=25&term=${encodeURIComponent([r.title, r.artist ?? ''].join(' ').trim())}`), r.title, r.artist ?? '');
   } catch { /* Apple didn't answer: try again next time, remember nothing */ }
   if (asked) await env.WAITLIST.put(key, url, { expirationTtl: url ? 7 * 86400 : 86400 }).catch(() => undefined);
   return url;

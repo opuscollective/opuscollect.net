@@ -51,3 +51,13 @@ test('pickPreview takes the matching song from Apple hosts only', async () => {
   assert.equal(pickPreview(j, 'Night Bloom', 'Someone Else'), '');
   assert.equal(pickPreview(null, 'x', ''), '');
 });
+
+test('pickPreview: a mixtape takes its first song', async () => {
+  const { pickPreview, firstPreview } = await import('../src/server/works-parse.ts');
+  const j = { results: [
+    { trackName: 'Intro', collectionName: 'Scenic', artistName: 'BallerBogo', previewUrl: 'https://audio-ssl.itunes.apple.com/1.m4a' },
+    { trackName: 'Ascend', collectionName: 'Scenic', artistName: 'BallerBogo', previewUrl: 'https://audio-ssl.itunes.apple.com/2.m4a' },
+  ] };
+  assert.equal(pickPreview(j, 'Scenic', 'Bogo'), 'https://audio-ssl.itunes.apple.com/1.m4a');
+  assert.equal(firstPreview({ results: [{ wrapperType: 'collection' }, ...j.results] }), 'https://audio-ssl.itunes.apple.com/1.m4a');
+});

@@ -60,11 +60,26 @@ export function pickPreview(json: unknown, title: string, artist: string): strin
   const results = (json as { results?: unknown[] } | null)?.results;
   if (!Array.isArray(results)) return '';
   const t = norm(title), a = norm(artist);
+  let album = '';
   for (const r of results as Record<string, unknown>[]) {
     const u = httpsUrl(r.previewUrl);
     if (!u || !/(^|\.)(itunes\.apple\.com|mzstatic\.com)$/.test(new URL(u).hostname)) continue;
-    const rt = norm(clean(r.trackName, 200)) || norm(clean(r.collectionName, 200)), ra = norm(clean(r.artistName, 200));
-    if (rt && (rt === t || rt.startsWith(t) || t.startsWith(rt)) && (!a || !ra || ra.includes(a) || a.includes(ra))) return u;
+    const ra = norm(clean(r.artistName, 200));
+    if (a && ra && !ra.includes(a) && !a.includes(ra)) continue;
+    const like = (x: string) => !!x && (x === t || x.startsWith(t) || t.startsWith(x));
+    if (like(norm(clean(r.trackName, 200)))) return u;
+    // A mixtape, album or EP has no song by its own name: its first song with a preview stands for it.
+    if (!album && like(norm(clean(r.collectionName, 200)))) album = u;
+  }
+  return album;
+}
+
+/** The first preview in an answer that is already about one album (an Apple lookup by the album's own id). */
+export function firstPreview(json: unknown): string {
+  const results = (json as { results?: unknown[] } | null)?.results;
+  for (const r of (Array.isArray(results) ? results : []) as Record<string, unknown>[]) {
+    const u = httpsUrl(r.previewUrl);
+    if (u && /(^|\.)(itunes\.apple\.com|mzstatic\.com)$/.test(new URL(u).hostname)) return u;
   }
   return '';
 }
