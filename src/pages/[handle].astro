@@ -124,10 +124,12 @@ const FIRST = 4;
 const works = shelf.filter((x) => x.work);
 const creditRows = shelf.filter((x) => !x.work);
 const CREDITS_FIRST = 8;
-const facts = [yearsLine(page.since), works.length ? `${works.length} ${works.length === 1 ? 'work' : 'works'}` : '', creditRows.length + p.credits.length ? `${creditRows.length + p.credits.length} ${creditRows.length + p.credits.length === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean);
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
-const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
+const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
+// "Opus since 12.2026" (Bogo 2026-12-07: sleek and minimal, the same dotted date as the releases).
+const since = joinedAt ? `${new Date(joinedAt).getUTCMonth() + 1}.${new Date(joinedAt).getUTCFullYear()}` : '';
+const facts = [yearsLine(page.since), works.length ? `${works.length} ${works.length === 1 ? 'work' : 'works'}` : '', creditRows.length + p.credits.length ? `${creditRows.length + p.credits.length} ${creditRows.length + p.credits.length === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean);
 const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
@@ -172,6 +174,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </p>
           )}
           {facts.length > 0 && <p class="lp__city lp__facts">{facts.map((f) => <span>{f}</span>)}</p>}
+          {since && <p class="lp__since">Opus since {since}</p>}
           {isOwner && !page.since && <a class="mp__hint" href="/works/add">Say how long you’ve made music</a>}
           {founder && <p class="lp__founder"><FounderMark /></p>}
           {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={24} /></div>}
@@ -867,6 +870,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .crd__t small { font-size: 13.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crd__role { flex: none; max-width: 42%; font-size: 13.5px; color: var(--text-2); text-align: right; }
   .crd a:hover .crd__t b { text-decoration: underline; text-underline-offset: 3px; }
+  .lp__since { margin: 6px 0 0; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
 </style>
 
 <script>

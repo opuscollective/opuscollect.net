@@ -138,7 +138,8 @@ export function tileHtml(l: Listing, variant: 'wide' | 'portrait' | 'grid'): str
   const status = HIRE_ENABLED && l.kind === 'musician' && l.forHire ? '<span class="wt__live">For hire</span>' : '';
   const live = l.isSample ? '' : person ? ` data-pid="${esc(l.id)}"` : l.kind === 'studio' ? ` data-sid="${esc(l.id)}"` : '';
   const hours = l.kind === 'studio' ? '<span class="st-hours" data-hours hidden></span>' : '';
-  const where = person && soundLine(l) ? soundLine(l) : placeText(l);
+  // A person's one line under their specialty: proof first ("8 yrs · 12 credits"), else their sound, else their city.
+  const where = person && l.kind === 'musician' && l.proof ? l.proof : person && soundLine(l) ? soundLine(l) : placeText(l);
   return `<article class="wt wt--${variant}${variant === 'grid' ? ' wt--wide' : ''} wt--${l.kind}${person ? ' wt--person' : ''}" data-id="${esc(l.id)}"${live}>
   <div class="wt__media"${person ? ' data-face' : ''}>${media}</div>
   <div class="wt__body">

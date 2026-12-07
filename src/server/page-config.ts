@@ -66,6 +66,15 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
     away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since) };
 }
 
+const SINCE_KEY = 'since:v1';
+/** Every member's start year by profile id (see savePageConfig). Like `status:v1`: if writes ever get busy, move it to a column (a migration: ask Bogo). */
+export async function sinceIndex(kv: KVNamespace | undefined): Promise<Record<string, number>> {
+  try { const o = JSON.parse((await kv?.get(SINCE_KEY)) ?? '{}') as Record<string, unknown>; const out: Record<string, number> = {}; for (const [k, v] of Object.entries(o)) { const y = cleanSince(v); if (y) out[k] = y; } return out; } catch { return {}; }
+}
+/** The short proof line on a World circle: "8 yrs · 12 credits". Real numbers only; '' when there is nothing to say. */
+export const proofLine = (since: number, credits: number, year = new Date().getUTCFullYear()) =>
+  [since && year - since >= 1 ? `${year - since} ${year - since === 1 ? 'yr' : 'yrs'}` : '', credits > 0 ? `${credits} ${credits === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean).join(' · ');
+
 export async function getPageConfig(kv: KVNamespace | undefined, profileId: string, sections: Record<string, string> = PAGE_SECTIONS): Promise<PageConfig> {
   const fallback = cleanPage({}, sections);
   if (!kv) return fallback;
@@ -75,5 +84,7 @@ export async function getPageConfig(kv: KVNamespace | undefined, profileId: stri
 export async function savePageConfig(kv: KVNamespace, profileId: string, raw: unknown, sections: Record<string, string> = PAGE_SECTIONS) {
   const c = cleanPage(raw, sections);
   await kv.put(`page:${profileId}`, JSON.stringify(c));
+  // World's circles show "8 yrs": one small document holds every member's start year, so a directory of any size is one read.
+  try { const all = await sinceIndex(kv); if ((all[profileId] ?? 0) !== c.since) { if (c.since) all[profileId] = c.since; else delete all[profileId]; await kv.put(SINCE_KEY, JSON.stringify(all)); } } catch { /* the profile still shows it */ }
   return c;
 }

@@ -1286,3 +1286,26 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wm-city .wg__banner { height: 132px; }
 @media (max-width: 960px) { .wm-city .wg__banner { height: 108px; } .wm-city .wg__nums { font-size: 12px; gap: 2px 12px; } }
 .wm-city .wg__head { padding-bottom: 0; }
+
+/* First glance (Bogo 2026-12-07): proof under the city, socials as icons, and what they did with a 30-second listen. */
+.pv__proof { margin: 6px 0 0; font-size: var(--wt-sub, 14px); color: var(--text-2); }
+.pv__soc { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 0 -8px; }
+.pv__soc a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text-2); }
+.pv__soc a:hover { color: var(--text); background: var(--surface-hover); }
+.pv__top { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pv__top li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pv__tplay { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 8px; background: var(--surface-sunken) center / cover no-repeat; color: #fff; cursor: pointer; box-shadow: inset 0 0 0 99px rgba(0, 0, 0, .32); }
+.pv__tplay[data-blank] { background: linear-gradient(145deg, hsl(var(--h) 34% 30%), hsl(calc(var(--h) + 50) 30% 14%)); }
+.pv__tplay svg { width: 20px; height: 20px; }
+.pv__tplay:hover { box-shadow: inset 0 0 0 99px rgba(0, 0, 0, .18); }
+.pv__tplay[aria-busy] { opacity: .6; }
+.pv__tplay[data-playing] { box-shadow: inset 0 0 0 99px rgba(0, 0, 0, .5), 0 0 0 2px var(--text); }
+.pv__tplay[data-playing] svg { display: none; }
+.pv__tplay[data-playing]::after { content: ''; width: 14px; height: 14px; border-inline: 4px solid #fff; box-sizing: border-box; }
+.pv__tplay[data-noplay] { box-shadow: none; cursor: default; }
+.pv__tplay[data-noplay] svg { display: none; }
+.pv__top a { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
+.pv__top b { font-size: var(--wt-body, 16px); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv__top small { font-size: var(--wt-sub, 14px); color: var(--c-fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv__top a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.pv__all { display: inline-block; margin-top: 12px; font-size: var(--wt-sub, 14px); color: var(--text-2); }

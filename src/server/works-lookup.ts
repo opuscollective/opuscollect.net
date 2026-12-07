@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from './util';
-import { artworkHostOk, parseItunes, parseOdesli, type FoundWork } from './works-parse';
+import { artworkHostOk, parseItunes, parseOdesli, pickPreview, type FoundWork } from './works-parse';
 export type { FoundWork } from './works-parse';
 export { artworkHostOk };
 
@@ -59,4 +59,31 @@ export async function searchArtists(q: string): Promise<{ name: string; genre: s
     let url = ''; try { const u = new URL(String(a.artistLinkUrl)); if (u.protocol === 'https:' && u.hostname === 'music.apple.com') { u.search = ''; url = u.href; } } catch { /* skipped */ }
     return { name: clean(a.artistName, 120), genre: clean(a.primaryGenreName, 40), url };
   }).filter((a) => a.name && a.url);
+}
+
+/**
+ * A 30-second listen for a published work, from Apple's public catalogue (free, no key): the song's own Apple id when
+ * the work has an Apple Music link, else a search by title and artist. The answer (or "none") is remembered in KV, so
+ * Apple is asked about once a week per work. Nothing is stored or played from Opus: the browser plays Apple's own file.
+ */
+export async function previewFor(env: Env, releaseId: string): Promise<string> {
+  if (!/^[\w-]{1,40}$/.test(releaseId)) return '';
+  const key = `pv:${releaseId}`;
+  const hit = await env.WAITLIST.get(key).catch(() => null);
+  if (hit !== null) return hit;
+  const r = await env.DB.prepare(
+    `SELECT r.title, r.links, (SELECT c.name FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status <> 'declined' LIMIT 1) AS artist
+     FROM releases r WHERE r.id = ? AND r.status = 'published'`).bind(releaseId).first<{ title: string; links: string | null; artist: string | null }>();
+  if (!r) return '';
+  let url = '';
+  let asked = false;
+  try {
+    const apple = String((JSON.parse(r.links || '{}') as Record<string, unknown>).appleMusic ?? '');
+    const id = /[?&]i=(\d+)/.exec(apple)?.[1] ?? /\/song\/[^/]+\/(\d+)/.exec(apple)?.[1];
+    const ask = async (u: string) => { const res = await fetch(u, { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit); if (!res.ok) throw new Error('apple'); asked = true; return res.json().catch(() => null); };
+    if (id) url = pickPreview(await ask(`https://itunes.apple.com/lookup?id=${id}`), r.title, '');
+    if (!url) url = pickPreview(await ask(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent([r.title, r.artist ?? ''].join(' ').trim())}`), r.title, r.artist ?? '');
+  } catch { /* Apple didn't answer: try again next time, remember nothing */ }
+  if (asked) await env.WAITLIST.put(key, url, { expirationTtl: url ? 7 * 86400 : 86400 }).catch(() => undefined);
+  return url;
 }

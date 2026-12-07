@@ -53,3 +53,18 @@ export function parseOdesli(json: unknown): FoundWork | null {
 const ART_HOSTS = ['mzstatic.com', 'scdn.co', 'ytimg.com', 'sndcdn.com', 'dzcdn.net', 'tidal.com', 'googleusercontent.com', 'audiomack.com'];
 export const artworkHostOk = (u: string) => { try { const h = new URL(u).hostname; return new URL(u).protocol === 'https:' && ART_HOSTS.some((d) => h === d || h.endsWith('.' + d)); } catch { return false; } };
 
+
+const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+/** The 30-second preview for one song from an iTunes search or lookup answer: the first result whose title matches (and artist, when known). Apple's audio hosts only. */
+export function pickPreview(json: unknown, title: string, artist: string): string {
+  const results = (json as { results?: unknown[] } | null)?.results;
+  if (!Array.isArray(results)) return '';
+  const t = norm(title), a = norm(artist);
+  for (const r of results as Record<string, unknown>[]) {
+    const u = httpsUrl(r.previewUrl);
+    if (!u || !/(^|\.)(itunes\.apple\.com|mzstatic\.com)$/.test(new URL(u).hostname)) continue;
+    const rt = norm(clean(r.trackName, 200)) || norm(clean(r.collectionName, 200)), ra = norm(clean(r.artistName, 200));
+    if (rt && (rt === t || rt.startsWith(t) || t.startsWith(rt)) && (!a || !ra || ra.includes(a) || a.includes(ra))) return u;
+  }
+  return '';
+}

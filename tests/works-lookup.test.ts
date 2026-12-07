@@ -39,3 +39,15 @@ test('artwork only comes from known cover-art hosts', () => {
   assert.ok(!artworkHostOk('https://evil.example/mzstatic.com/a.jpg'));
   assert.ok(!artworkHostOk('https://mzstatic.com.evil.example/a.jpg'));
 });
+
+test('pickPreview takes the matching song from Apple hosts only', async () => {
+  const { pickPreview } = await import('../src/server/works-parse.ts');
+  const j = { results: [
+    { trackName: 'Other Song', artistName: 'Sora Kim', previewUrl: 'https://audio-ssl.itunes.apple.com/a.m4a' },
+    { trackName: 'Night Bloom (Deluxe)', artistName: 'Sora Kim & Friends', previewUrl: 'https://evil.example/x.m4a' },
+    { trackName: 'Night Bloom', artistName: 'Sora Kim', previewUrl: 'https://audio-ssl.itunes.apple.com/b.m4a' },
+  ] };
+  assert.equal(pickPreview(j, 'Night Bloom', 'Sora Kim'), 'https://audio-ssl.itunes.apple.com/b.m4a');
+  assert.equal(pickPreview(j, 'Night Bloom', 'Someone Else'), '');
+  assert.equal(pickPreview(null, 'x', ''), '');
+});

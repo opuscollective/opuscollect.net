@@ -10,6 +10,7 @@ import { esc } from './html';
 import { imageHtml } from './media';
 import { PIN, badgeHtml, initials, kindLabel, mainImage, placeText, priceHtml, ratingHtml } from './world';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
+import { SOCIALS } from '@/data/socials';
 
 const section = (title: string, body: string) => (body ? `<section class="pv__sec"><h3>${esc(title)}</h3>${body}</section>` : '');
 const chips = (xs: string[]) => (xs.length ? `<ul class="pv__chips">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
@@ -72,21 +73,25 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
     }).join('');
     // Releases as covers, with the title and year on the artwork. No artwork: a quiet tinted tile carries the same words.
     const rel = (d.releases ?? []).map((r, i) => `<li><a href="${esc(r.url)}" title="${esc(r.meta)}"${r.cover ? '' : ` class="is-blank" style="--h:${(i * 47 + 210) % 360}"`}>${r.cover ? `<img src="${esc(r.cover)}" alt="" loading="lazy" decoding="async">` : ''}<span class="pv__cv"><b>${esc(r.title)}</b>${r.year ? `<small>${esc(r.year)}</small>` : ''}</span></a></li>`).join('');
-    const links = d.links.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.label)}${EXT}</a></li>`).join('');
+    // Their other platforms as one row of icons: the deeper look, one tap away (Bogo 2026-12-07).
+    const icons = d.links.map((x) => { const s = SOCIALS.find((k) => k.key === x.key) as { icon: string; fill?: string } | undefined; return s ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.label)}" title="${esc(x.label)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.icon}"/>${s.fill ? `<path d="${s.fill}" fill="currentColor" stroke="none"/>` : ''}</svg></a>` : ''; }).join('');
+    // What they did, first: three works with their role, each with a 30-second listen when Apple has one.
+    const top = (d.top ?? []).map((t, i) => `<li><button type="button" class="pv__tplay" data-play="${esc(t.id)}" aria-label="Play a preview of ${esc(t.title)}"${t.cover ? ` style="background-image:url('${esc(t.cover)}')"` : ` data-blank style="--h:${(i * 47 + 210) % 360}"`}>${PLAY}</button><a href="${esc(t.url)}"><b>${esc(t.title)}</b><small>${esc(t.line)}</small></a></li>`).join('');
+    const more = (d.worksTotal ?? 0) > 3 && d.actions.profile.href ? `<a class="pv__all" href="${esc(d.actions.profile.href)}#works">All ${d.worksTotal} on their profile</a>` : '';
     // At a glance, above the buttons: their own line, then what they do. Below: something to hear, then who they've made work with.
-    glance = (d.tagline ? `<p class="pv__tag">${esc(d.tagline)}</p>` : '') + tags;
+    const proof = [d.years, l.credits ? `${l.credits} ${l.credits === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean).join(' · ');
+    glance = (proof && !l.isSample ? `<p class="pv__proof">${esc(proof)}</p>` : '') + (d.tagline ? `<p class="pv__tag">${esc(d.tagline)}</p>` : '') + tags + (icons ? `<div class="pv__soc">${icons}</div>` : '');
     const song = d.song ? `<li><a href="${esc(d.song.url)}" target="_blank" rel="noopener noreferrer nofollow"><span class="pv__play"${d.song.artwork ? ` style="background-image:url('${esc(encodeURI(d.song.artwork))}')"` : ''}>${PLAY}</span><span><b>${esc(d.song.title)}</b><small>${d.song.ups > 0 ? `${UP} ${d.song.ups}` : 'Latest post'}</small></span>${EXT}</a></li>` : '';
     const ww = d.workedWith;
     const faces = ww ? `<span class="pv__ovf">${ww.people.map((x) => `<span title="${esc(x.name)}"${x.photo ? ` style="background-image:url('${esc(x.photo)}')"` : ''}>${x.photo ? '' : esc(x.name.slice(0, 1))}</span>`).join('')}</span><p class="pv__ov">${ww.people.slice(0, 2).map((x) => `<b>${esc(x.name)}</b>`).join(', ')}${ww.n > 2 ? ` and ${ww.n - 2} more` : ''}</p>` : '';
     const groups = (d.groups ?? []).map((g) => `<li><a href="${esc(g.href)}">${esc(g.name)}</a></li>`).join('');
-    body = section('Listen', song || featured ? `<ul class="pv__list pv__list--media">${song}${featured}</ul>` : '')
-      + section('Releases', rel ? `<ul class="pv__covers" role="list">${rel}</ul>` : '')
+    body = section('Work', top ? `<ul class="pv__top" role="list">${top}</ul>${more}` : rel ? `<ul class="pv__covers" role="list">${rel}</ul>` : '')
+      + section('Listen', song || featured ? `<ul class="pv__list pv__list--media">${song}${featured}</ul>` : '')
       + section('Worked with', faces ? `<div class="pv__with">${faces}</div>` : '')
       + section('Groups', groups ? `<ul class="pv__links">${groups}</ul>` : '')
       + section('About', bio)
       + section('Credits', credits ? `<ul class="pv__list">${credits}</ul>` : '')
-      + section('Highlights', d.achievements.length ? `<ul class="pv__bullets">${d.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '')
-      + section('Elsewhere', links ? `<ul class="pv__links">${links}</ul>` : '');
+      + section('Highlights', d.achievements.length ? `<ul class="pv__bullets">${d.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '');
   } else if (l.kind === 'studio') {
     const services = d.services.map((s) => `<li><span><b>${esc(s.name)}</b><small>${esc([s.detail, s.description].filter(Boolean).join(' · '))}</small></span>${s.price ? `<em>${esc(s.price)}</em>` : ''}</li>`).join('');
     body = section('Gallery', galleryHtml(d.gallery, l.id, l.name))
