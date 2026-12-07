@@ -2,6 +2,7 @@
  * Page settings: how a member's public page is presented (tagline, featured work, link buttons, which sections show
  * and in what order). Stored in KV as `page:<profileId>` so it needs no database change.
  */
+import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
 
@@ -24,7 +25,7 @@ export interface PageConfig { tagline: string; featured: string | null; links: P
   /** Travel. `away`: the metro the member says they are in right now ('' = at home; home is the profile city).
    *  `cities`: metros the member marked as places they have been or regularly are. Self-marked: they earn nothing. */
   away: string; cities: string[];
-  /** The year the member started making music (0 = not said). Kept as a year so "N years" stays right over time. Public. */
+  /** The year the member started creating (0 = not said). Kept as a year so "N years" stays right over time. Public. */
   since: number }
 export const MAX_PINS = 4;
 export const MAX_CITIES = 24;
@@ -32,8 +33,8 @@ const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_I
 
 /** A start year between 1930 and this year, else 0. */
 export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 1930 && n <= new Date().getUTCFullYear() ? n : 0; };
-/** "8 years making music", "1 year making music", "New to making music" under a year; '' when not said. */
-export const yearsLine = (since: number, year = new Date().getUTCFullYear()) => { if (!since) return ''; const n = year - since; return n < 1 ? 'First year making music' : `${n} ${n === 1 ? 'year' : 'years'} making music`; };
+/** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
+export const yearsLine = (since: number) => creatingSince(since);
 
 export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0 };
 

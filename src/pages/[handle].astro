@@ -129,7 +129,8 @@ const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
 // "Opus since 12.2026" (Bogo 2026-12-07: sleek and minimal, the same dotted date as the releases).
 const since = joinedAt ? `${new Date(joinedAt).getUTCMonth() + 1}.${new Date(joinedAt).getUTCFullYear()}` : '';
-const facts = [yearsLine(page.since), works.length ? `${works.length} ${works.length === 1 ? 'work' : 'works'}` : '', creditRows.length + p.credits.length ? `${creditRows.length + p.credits.length} ${creditRows.length + p.credits.length === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean);
+const creating = yearsLine(page.since);
+const facts = [works.length ? `${works.length} ${works.length === 1 ? 'work' : 'works'}` : '', creditRows.length + p.credits.length ? `${creditRows.length + p.credits.length} ${creditRows.length + p.credits.length === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean);
 const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
@@ -174,6 +175,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </p>
           )}
           {facts.length > 0 && <p class="lp__city lp__facts">{facts.map((f) => <span>{f}</span>)}</p>}
+          {creating && <p class="lp__since">{creating}</p>}
           {since && <p class="lp__since">Opus since {since}</p>}
           {isOwner && !page.since && <a class="mp__hint" href="/works/add">Say how long you’ve made music</a>}
           {founder && <p class="lp__founder"><FounderMark /></p>}
