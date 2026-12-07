@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from './util';
-import { artworkHostOk, firstPreview, parseItunes, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
+import { artworkHostOk, firstPreview, parseDeezer, parseItunes, parseOdesli, parseOembed, pickPreview, type FoundWork } from './works-parse';
 export type { FoundWork } from './works-parse';
 export { artworkHostOk };
 
@@ -20,11 +20,21 @@ const UA = { 'user-agent': 'OpusCollective/1.0 (+https://opuscollect.net)' };
 const httpsUrl = (v: unknown) => { try { const u = new URL(String(v)); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
 const clean = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
-export async function searchSongs(q: string): Promise<FoundWork[]> {
+/**
+ * Song suggestions. Apple's catalogue first; `src: 'deezer'` asks Deezer's public search instead (free, no key).
+ * Apple often refuses Cloudflare's shared addresses, so a refusal is a 502 the page answers by asking Apple from the
+ * member's own browser (src/lib/apple-direct.ts), and Deezer only when that fails too.
+ */
+export async function searchSongs(q: string, src = 'apple'): Promise<FoundWork[]> {
   const term = clean(q, 100);
   if (term.length < 2) return [];
-  const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(term)}`, { headers: UA, cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit);
-  if (!r.ok) throw new HttpError(502, 'Song search is unavailable right now. You can paste a link or enter it by hand.');
+  if (src === 'deezer') {
+    const r = await fetch(`https://api.deezer.com/search?limit=8&q=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    if (!r?.ok) throw new HttpError(502, 'Song search is unavailable right now. You can paste a link or enter it by hand.');
+    return parseDeezer(await r.json().catch(() => null));
+  }
+  const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000), cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit).catch(() => null);
+  if (!r?.ok) { console.warn('apple search refused', r?.status ?? 'no answer'); throw new HttpError(502, `Song search is unavailable right now (Apple ${r?.status ?? 'timeout'}). You can paste a link or enter it by hand.`); }
   return parseItunes(await r.json().catch(() => null));
 }
 
@@ -104,26 +114,31 @@ export async function searchArtists(q: string): Promise<{ name: string; genre: s
  * the work has an Apple Music link, else a search by title and artist. The answer (or "none") is remembered in KV, so
  * Apple is asked about once a week per work. Nothing is stored or played from Opus: the browser plays Apple's own file.
  */
-export async function previewFor(env: Env, releaseId: string): Promise<string> {
-  if (!/^[\w-]{1,40}$/.test(releaseId)) return '';
+export interface PreviewAsk { title: string; artist: string; song?: string; album?: string }
+/** `ask` comes back when Apple didn't answer the Worker: the browser asks Apple itself with it (play-preview.ts). */
+export async function previewFor(env: Env, releaseId: string): Promise<string> { return (await previewOrAsk(env, releaseId)).url; }
+export async function previewOrAsk(env: Env, releaseId: string): Promise<{ url: string; ask?: PreviewAsk }> {
+  if (!/^[\w-]{1,40}$/.test(releaseId)) return { url: '' };
   const key = `pv2:${releaseId}`;
   const hit = await env.WAITLIST.get(key).catch(() => null);
-  if (hit !== null) return hit;
+  if (hit !== null) return { url: hit };
   const r = await env.DB.prepare(
     `SELECT r.title, r.links, (SELECT c.name FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status <> 'declined' LIMIT 1) AS artist
      FROM releases r WHERE r.id = ? AND r.status = 'published'`).bind(releaseId).first<{ title: string; links: string | null; artist: string | null }>();
-  if (!r) return '';
+  if (!r) return { url: '' };
   let url = '';
   let asked = false;
+  let want: PreviewAsk = { title: r.title, artist: r.artist ?? '' };
   try {
     const apple = String((JSON.parse(r.links || '{}') as Record<string, unknown>).appleMusic ?? '');
     const id = /[?&]i=(\d+)/.exec(apple)?.[1] ?? /\/song\/[^/]+\/(\d+)/.exec(apple)?.[1];
     const albumId = /\/album\/(?:[^/]+\/)?(\d+)/.exec(apple)?.[1];
+    want = { ...want, song: id, album: albumId };
     const ask = async (u: string) => { const res = await fetch(u, { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit); if (!res.ok) throw new Error('apple'); asked = true; return res.json().catch(() => null); };
     if (id) url = pickPreview(await ask(`https://itunes.apple.com/lookup?id=${id}`), r.title, '');
     if (!url && albumId) url = firstPreview(await ask(`https://itunes.apple.com/lookup?id=${albumId}&entity=song&limit=5`));
     if (!url) url = pickPreview(await ask(`https://itunes.apple.com/search?media=music&entity=song&limit=25&term=${encodeURIComponent([r.title, r.artist ?? ''].join(' ').trim())}`), r.title, r.artist ?? '');
   } catch { /* Apple didn't answer: try again next time, remember nothing */ }
   if (asked) await env.WAITLIST.put(key, url, { expirationTtl: url ? 7 * 86400 : 86400 }).catch(() => undefined);
-  return url;
+  return asked ? { url } : { url, ask: want };
 }

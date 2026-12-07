@@ -31,6 +31,20 @@ export function parseItunes(json: unknown): FoundWork[] {
   return out;
 }
 
+/** Deezer's public search answer → suggestions (the stand-in when Apple can't be reached; it has no date or genre). */
+export function parseDeezer(json: unknown): FoundWork[] {
+  const data = (json as { data?: unknown[] } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  const out: FoundWork[] = [];
+  for (const r of data as Record<string, unknown>[]) {
+    const title = clean(r.title, 120), artist = clean((r.artist as Record<string, unknown> | undefined)?.name, 80);
+    if (!title || !artist) continue;
+    const al = r.album as Record<string, unknown> | undefined;
+    out.push({ title, artist, album: clean(al?.title, 120), kind: 'single', releaseDate: '', genre: '', artwork: httpsUrl(al?.cover_xl) || httpsUrl(al?.cover_big), source: 'link', links: { other: httpsUrl(r.link) || undefined } });
+  }
+  return out;
+}
+
 /** Odesli /links response → one suggestion, or null when it knows nothing useful. */
 export function parseOdesli(json: unknown): FoundWork | null {
   const j = json as { entityUniqueId?: string; entitiesByUniqueId?: Record<string, Record<string, unknown>>; linksByPlatform?: Record<string, { url?: string }> } | null;

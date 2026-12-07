@@ -1,4 +1,5 @@
-export {};
+import { appleJson, appleSongSearch } from '@/lib/apple-direct';
+import { firstPreview, pickPreview } from '@/server/works-parse';
 /**
  * 30-second previews (Bogo 2026-12-07: hear someone from World without leaving). Any `[data-play="<work id>"]` button
  * plays Apple's own preview for that work; one sound at a time; a work Apple doesn't have quietly loses its button.
@@ -23,7 +24,19 @@ document.addEventListener('click', async (e) => {
   if (!known.get(id)) { audio.src = SILENCE; audio.play().catch(() => {}); }
   b.setAttribute('aria-busy', 'true');
   if (!known.has(id)) {
-    try { const r = await fetch('/api/works/preview?id=' + encodeURIComponent(id)); known.set(id, r.ok ? ((await r.json()) as { url: string | null }).url : null); } catch { /* try again on the next tap */ }
+    try {
+      const r = await fetch('/api/works/preview?id=' + encodeURIComponent(id));
+      const d = (r.ok ? await r.json() : {}) as { url?: string | null; ask?: { title: string; artist: string; song?: string; album?: string } };
+      let url = d.url ?? null;
+      // Apple didn't answer Opus's server: this browser asks Apple itself.
+      if (!url && d.ask) {
+        const a = d.ask;
+        if (a.song) url = pickPreview(await appleJson(`https://itunes.apple.com/lookup?id=${a.song}`), a.title, '') || null;
+        if (!url && a.album) url = firstPreview(await appleJson(`https://itunes.apple.com/lookup?id=${a.album}&entity=song&limit=5`)) || null;
+        if (!url) url = pickPreview(await appleJson(appleSongSearch([a.title, a.artist].join(' ').trim(), 25)), a.title, a.artist) || null;
+      }
+      known.set(id, url);
+    } catch { /* try again on the next tap */ }
   }
   b.removeAttribute('aria-busy');
   const url = known.get(id);
