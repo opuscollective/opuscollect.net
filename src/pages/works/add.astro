@@ -128,18 +128,36 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     };
 
     const draw = () => list.replaceChildren(...found.map(row));
+    // Spotify and Apple are asked together. Once Apple has refused Opus's server, this browser asks Apple itself
+    // (and the server only Spotify) for the rest of the visit; Deezer stands in when nothing else answered.
     let direct = false;
-    let via = '';
     const me = root.dataset.me ?? '';
-    const VIA: Record<string, string> = { spotify: 'Results from Spotify', apple: 'Results from Apple Music', deezer: 'Results from Deezer' };
-    const songsDirect = async (v: string): Promise<Found[]> => {
-      const [apple, albums] = await Promise.all([appleJson(appleSongSearch(v)), appleJson(appleSongSearch(v, 6, 'album'))]);
-      if (apple) { via = 'apple'; return [...parseItunesAlbums(albums), ...parseItunes(apple)] as Found[]; }
-      via = 'deezer';
-      const res = await fetch('/api/works/search?src=deezer&q=' + encodeURIComponent(v), { credentials: 'same-origin' });
-      const d = (await res.json().catch(() => ({}))) as { results?: Found[]; error?: string };
-      if (!res.ok) throw new Error(d.error ?? 'Search is unavailable right now.');
-      return d.results ?? [];
+    const NAME: Record<string, string> = { spotify: 'Spotify', apple: 'Apple Music', deezer: 'Deezer' };
+    type Ans = { results?: Found[]; error?: string; via?: string[]; apple?: boolean; spotifyNote?: string };
+    const server = async (v: string, src = '') => {
+      const res = await fetch('/api/works/search?q=' + encodeURIComponent(v) + (src ? '&src=' + src : ''), { credentials: 'same-origin' });
+      return { ok: res.ok, status: res.status, d: (await res.json().catch(() => ({}))) as Ans };
+    };
+    const appleDirect = async (v: string): Promise<Found[] | null> => {
+      const [songs, albums] = await Promise.all([appleJson(appleSongSearch(v)), appleJson(appleSongSearch(v, 6, 'album'))]);
+      return songs ? ([...parseItunesAlbums(albums), ...parseItunes(songs)] as Found[]) : null;
+    };
+    const songs = async (v: string): Promise<{ list: Found[]; note: string }> => {
+      let list: Found[] = []; let via: string[] = []; let spNote = '';
+      if (!direct) {
+        const a = await server(v);
+        if (a.ok) { list = a.d.results ?? []; via = a.d.via ?? []; spNote = a.d.spotifyNote ?? ''; }
+        else if (a.status !== 502) throw new Error(a.d.error ?? 'Search is unavailable right now.');
+        if (!a.ok || a.d.apple === false) direct = true;
+        if (direct) { const ap = await appleDirect(v); if (ap?.length) { list = [...list, ...ap]; via.push('apple'); } }
+      } else {
+        const [a, ap] = await Promise.all([server(v, 'spotify').catch(() => null), appleDirect(v)]);
+        if (a?.ok) { list = a.d.results ?? []; via = a.d.via ?? []; spNote = a.d.spotifyNote ?? ''; }
+        if (ap?.length) { list = [...list, ...ap]; via.push('apple'); }
+      }
+      if (!list.length && !via.length) { const z = await server(v, 'deezer').catch(() => null); if (z?.ok) { list = z.d.results ?? []; if (list.length) via = ['deezer']; } }
+      const from = via.length ? 'Results from ' + via.map((k) => NAME[k] ?? k).join(' and ') : '';
+      return { list: rankFound(list, v, me).slice(0, 14), note: [from, spNote].filter(Boolean).join(' · ') };
     };
     const run = async () => {
       const v = q.value.trim();
@@ -148,20 +166,19 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       const link = /https?:\/\//i.test(v);
       say.textContent = link ? 'Looking up that link…' : 'Searching…';
       try {
-        let d: { results?: Found[]; result?: Found | null; error?: string; via?: string } = {};
-        via = '';
-        // Once Apple has refused Opus's server, this browser asks Apple itself for the rest of the visit.
-        if (!link && direct) d = { results: await songsDirect(v) };
-        else {
-          const res = await fetch(link ? '/api/works/link?url=' + encodeURIComponent(v) : '/api/works/search?q=' + encodeURIComponent(v), { credentials: 'same-origin' });
-          d = (await res.json().catch(() => ({}))) as typeof d;
-          via = d.via ?? '';
-          if (!link && res.status === 502) { direct = true; d = { results: await songsDirect(v) }; }
-          else if (!res.ok) { if (mine !== seq) return; throw new Error(d.error ?? 'Search is unavailable right now.'); }
+        let note = '';
+        if (link) {
+          const res = await fetch('/api/works/link?url=' + encodeURIComponent(v), { credentials: 'same-origin' });
+          const d = (await res.json().catch(() => ({}))) as { result?: Found | null; error?: string };
+          if (mine !== seq) return;
+          if (!res.ok) throw new Error(d.error ?? 'Search is unavailable right now.');
+          found = d.result ? [d.result] : [];
+        } else {
+          const r = await songs(v);
+          if (mine !== seq) return;
+          found = r.list; note = r.note;
         }
-        if (mine !== seq) return;
-        found = link ? (d.result ? [d.result] : []) : rankFound(d.results ?? [], v, me).slice(0, 12);
-        say.textContent = found.length ? (link ? '' : VIA[via] ?? '') : link ? 'That link didn’t come up. Search the song’s name instead.' : 'Nothing found. Try the artist’s name with the title, or paste a link to the song.';
+        say.textContent = found.length ? note : link ? 'That link didn’t come up. Search the song’s name instead.' : ['Nothing found. Try the artist’s name with the title, or paste a link to the song.', note].filter(Boolean).join(' ');
         draw();
         if (link && found.length) list.querySelector<HTMLButtonElement>('.aw__song')?.click();
       } catch (e) { if (mine === seq) { found = []; draw(); say.textContent = (e as Error).message; } }

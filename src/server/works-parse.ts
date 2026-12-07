@@ -60,8 +60,19 @@ const words = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9
 export function rankFound<T extends { title: string; artist: string; album: string; project?: boolean }>(list: T[], q: string, me = ''): T[] {
   const toks = words(q).split(' ').filter(Boolean);
   const mine = words(me);
-  const seen = new Set<string>();
-  return list.filter((w) => { const k = words(w.title) + '|' + words(w.artist) + '|' + (w.project ? 'p' : 's'); if (seen.has(k)) return false; seen.add(k); return true; })
+  // The same song from two catalogues is one row that keeps both listen links.
+  const seen = new Map<string, T>();
+  const one: T[] = [];
+  for (const w of list) {
+    const k = words(w.title) + '|' + words(w.artist) + '|' + (w.project ? 'p' : 's');
+    const had = seen.get(k) as (T & { links?: Record<string, unknown>; releaseDate?: string; genre?: string }) | undefined;
+    const x = w as T & { links?: Record<string, unknown>; releaseDate?: string; genre?: string };
+    if (!had) { seen.set(k, w); one.push(w); continue; }
+    if (had.links && x.links) had.links = { ...x.links, ...had.links };
+    if (!had.releaseDate && x.releaseDate) had.releaseDate = x.releaseDate;
+    if (!had.genre && x.genre) had.genre = x.genre;
+  }
+  return one
     .map((w, i) => {
       const a = ' ' + words(w.artist) + ' ', all = ' ' + words(w.title + ' ' + w.album) + a;
       let hit = 0, score = 0;

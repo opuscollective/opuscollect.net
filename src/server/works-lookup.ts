@@ -22,46 +22,58 @@ const clean = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+
 
 export const spotifyOn = (env: Env) => /^[0-9a-f]{32}$/i.test(env.SPOTIFY_CLIENT_ID ?? '') && !!env.SPOTIFY_CLIENT_SECRET;
 /** The app's own token (client credentials: no member signs in to Spotify), kept in KV for just under its hour. */
-async function spotifyToken(env: Env, fresh = false): Promise<string> {
-  if (!fresh) { const t = await env.WAITLIST.get('sp:tok').catch(() => null); if (t) return t; }
+async function spotifyToken(env: Env, fresh = false): Promise<{ tok: string; why: string }> {
+  if (!fresh) { const t = await env.WAITLIST.get('sp:tok').catch(() => null); if (t) return { tok: t, why: '' }; }
   const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: 'grant_type=client_credentials', signal: AbortSignal.timeout(7000),
-    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`) } }).catch(() => null);
+    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${(env.SPOTIFY_CLIENT_ID ?? '').trim()}:${(env.SPOTIFY_CLIENT_SECRET ?? '').trim()}`) } }).catch(() => null);
   const d = (r?.ok ? await r.json().catch(() => null) : null) as { access_token?: string; expires_in?: number } | null;
-  if (!d?.access_token) { console.warn('spotify token refused', r?.status ?? 'no answer'); return ''; }
+  if (!d?.access_token) { console.warn('spotify token refused', r?.status ?? 'no answer'); return { tok: '', why: `Spotify refused the keys (${r?.status ?? 'no answer'})` }; }
   await env.WAITLIST.put('sp:tok', d.access_token, { expirationTtl: Math.max(60, (d.expires_in ?? 3600) - 300) }).catch(() => undefined);
-  return d.access_token;
+  return { tok: d.access_token, why: '' };
 }
-async function spotifySongs(env: Env, term: string): Promise<FoundWork[]> {
+/** `why` says in plain words what kept Spotify from answering ('' when it answered); the page shows it on previews. */
+async function spotifySongs(env: Env, term: string): Promise<{ results: FoundWork[]; why: string }> {
+  if (!env.SPOTIFY_CLIENT_ID && !env.SPOTIFY_CLIENT_SECRET) return { results: [], why: 'Spotify keys are not set on this build' };
+  if (!env.SPOTIFY_CLIENT_ID) return { results: [], why: 'SPOTIFY_CLIENT_ID is not set on this build' };
+  if (!env.SPOTIFY_CLIENT_SECRET) return { results: [], why: 'SPOTIFY_CLIENT_SECRET is not set on this build' };
+  if (!spotifyOn(env)) return { results: [], why: 'SPOTIFY_CLIENT_ID is not a Spotify client id (32 letters and digits)' };
+  let why = '';
   for (const fresh of [false, true]) {
-    const tok = await spotifyToken(env, fresh);
-    if (!tok) return [];
-    const r = await fetch(`https://api.spotify.com/v1/search?type=track,album&limit=10&q=${encodeURIComponent(term)}`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(7000) }).catch(() => null);
-    if (r?.ok) return parseSpotify(await r.json().catch(() => null));
+    const t = await spotifyToken(env, fresh);
+    if (!t.tok) return { results: [], why: t.why };
+    const r = await fetch(`https://api.spotify.com/v1/search?type=track,album&limit=10&q=${encodeURIComponent(term)}`, { headers: { authorization: `Bearer ${t.tok}` }, signal: AbortSignal.timeout(7000) }).catch(() => null);
+    if (r?.ok) return { results: parseSpotify(await r.json().catch(() => null)), why: '' };
     console.warn('spotify search refused', r?.status ?? 'no answer');
-    if (r?.status !== 401) return [];
+    why = `Spotify refused the search (${r?.status ?? 'no answer'})`;
+    if (r?.status !== 401) break;
   }
-  return [];
+  return { results: [], why };
 }
 
+export interface SongSearch { results: FoundWork[]; via: string[]; /** false = Apple refused the Worker: the page asks Apple from the browser. */ apple: boolean; /** Why Spotify gave nothing, previews only. */ spotifyNote?: string }
 /**
- * Song suggestions. Apple's catalogue first; `src: 'deezer'` asks Deezer's public search instead (free, no key).
- * Apple often refuses Cloudflare's shared addresses, so a refusal is a 502 the page answers by asking Apple from the
- * member's own browser (src/lib/apple-direct.ts), and Deezer only when that fails too.
+ * Song suggestions from Spotify and Apple together (Bogo 2026-12-07: his mixtape is only on Spotify, other music only
+ * on Apple): both are asked at once and the page merges and orders them (`rankFound`). `src: 'spotify'` asks Spotify
+ * alone (the page does that once it is asking Apple from the browser), `src: 'deezer'` is the last stand-in. Apple
+ * often refuses Cloudflare's shared addresses: that is `apple: false`, or a 502 when Spotify had nothing either.
  */
-export async function searchSongs(q: string, src = 'apple', env?: Env): Promise<{ results: FoundWork[]; via: 'spotify' | 'apple' | 'deezer' }> {
+export async function searchSongs(q: string, src = 'all', env?: Env): Promise<SongSearch> {
   const term = clean(q, 100);
-  if (term.length < 2) return { results: [], via: 'apple' };
-  // Spotify first when its keys are set (Bogo 2026-12-07: "Spotify has all the options"); anything short of results falls through to Apple.
-  if (src === 'apple' && env && spotifyOn(env)) { const s = await spotifySongs(env, term); if (s.length) return { results: s, via: 'spotify' }; }
+  if (term.length < 2) return { results: [], via: [], apple: true };
   if (src === 'deezer') {
     const r = await fetch(`https://api.deezer.com/search?limit=12&q=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000) }).catch(() => null);
     if (!r?.ok) throw new HttpError(502, 'Song search is unavailable right now. You can paste a link or enter it by hand.');
-    return { results: parseDeezer(await r.json().catch(() => null)), via: 'deezer' };
+    return { results: parseDeezer(await r.json().catch(() => null)), via: ['deezer'], apple: false };
   }
   const ask = (entity: string, limit: number) => fetch(`https://itunes.apple.com/search?media=music&entity=${entity}&limit=${limit}&term=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000), cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit).catch(() => null);
-  const [r, al] = await Promise.all([ask('song', 15), ask('album', 6)]);
-  if (!r?.ok) { console.warn('apple search refused', r?.status ?? 'no answer'); throw new HttpError(502, `Song search is unavailable right now (Apple ${r?.status ?? 'timeout'}). You can paste a link or enter it by hand.`); }
-  return { results: [...(al?.ok ? parseItunesAlbums(await al.json().catch(() => null)) : []), ...parseItunes(await r.json().catch(() => null))], via: 'apple' };
+  const [sp, r, al] = await Promise.all([env ? spotifySongs(env, term) : { results: [], why: '' }, src === 'spotify' ? null : ask('song', 15), src === 'spotify' ? null : ask('album', 6)]);
+  const note = env?.SITE_ENV === 'preview' && sp.why ? sp.why : undefined;
+  const apple = r?.ok ? [...(al?.ok ? parseItunesAlbums(await al.json().catch(() => null)) : []), ...parseItunes(await r.json().catch(() => null))] : [];
+  if (src !== 'spotify' && !r?.ok) {
+    console.warn('apple search refused', r?.status ?? 'no answer');
+    if (!sp.results.length) throw new HttpError(502, `Song search is unavailable right now (Apple ${r?.status ?? 'timeout'}). You can paste a link or enter it by hand.`);
+  }
+  return { results: [...sp.results, ...apple], via: [...(sp.results.length ? ['spotify'] : []), ...(apple.length ? ['apple'] : [])], apple: !!r?.ok, spotifyNote: note };
 }
 
 const getJson = async (u: string, ms = 7000): Promise<unknown> => {
