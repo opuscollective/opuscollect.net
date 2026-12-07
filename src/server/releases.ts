@@ -610,3 +610,50 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
   if (me.status === 'published') { try { await setReleaseStatus(env, user, id, true); published = true; } catch { /* stays a draft in My Works */ } }
   return { id, existing: false, published };
 }
+
+// ---------- everyone on a song ----------
+
+export interface Contributor { name: string; handle: string | null; photoKey: string | null; roles: string[]; songs: number; collaborators: number }
+
+/**
+ * Everyone credited on a song, as people (Bogo 2026-12-07: the song at the top, then each person who worked on it with
+ * their role and real counts). Members each add the song to their own profile, so the same song can exist as several
+ * works: this gathers the credits of every published work with the same title and artist, one entry per person, the
+ * artist first. Counts are Opus rows only: works they are credited on, and other people credited on those works.
+ */
+export async function contributors(db: D1Database, releaseId: string): Promise<Contributor[]> {
+  const base = await db.prepare(
+    `SELECT r.title, (SELECT lower(c.name) FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status <> 'declined' LIMIT 1) AS artist FROM releases r WHERE r.id = ?`)
+    .bind(releaseId).first<{ title: string; artist: string | null }>();
+  if (!base) return [];
+  const { results } = await db.prepare(
+    `SELECT c.role, c.user_id, c.name, c.status, p.handle, p.display_name, p.photo_key
+     FROM release_credits c JOIN releases r ON r.id = c.release_id
+     LEFT JOIN profiles p ON p.owner_user_id = c.user_id AND p.kind = 'musician' AND p.status = 'published'
+     WHERE c.track_id IS NULL AND c.status <> 'declined'
+       AND (r.id = ?1 OR (r.status = 'published' AND lower(r.title) = lower(?2) AND ?3 <> ''
+            AND EXISTS (SELECT 1 FROM release_credits a WHERE a.release_id = r.id AND a.role = 'primary-artist' AND a.track_id IS NULL AND lower(a.name) = ?3)))
+     ORDER BY (c.role = 'primary-artist') DESC, c.created_at LIMIT 200`).bind(releaseId, base.title, base.artist ?? '')
+    .all<{ role: string; user_id: string | null; name: string; status: string; handle: string | null; display_name: string | null; photo_key: string | null }>();
+  const people = new Map<string, Contributor & { uid: string | null }>();
+  for (const c of results) {
+    const member = c.status === 'confirmed' && c.user_id && c.handle ? c.user_id : null;
+    const name = (member ? c.display_name : null) ?? c.name;
+    const key = name.trim().toLowerCase();
+    const cur = people.get(key) ?? { name, handle: null, photoKey: null, roles: [], songs: 0, collaborators: 0, uid: null };
+    if (member && !cur.uid) { cur.uid = member; cur.handle = c.handle; cur.photoKey = c.photo_key; cur.name = name; }
+    const label = roleLabel(c.role);
+    if (!cur.roles.includes(label)) cur.roles.push(label);
+    people.set(key, cur);
+  }
+  const out = [...people.values()].slice(0, 24);
+  await Promise.all(out.filter((x) => x.uid).map(async (x) => {
+    const n = await db.prepare(
+      `SELECT (SELECT COUNT(DISTINCT c.release_id) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = ?1 AND c.status = 'confirmed' AND r.status = 'published') AS songs,
+              (SELECT COUNT(DISTINCT lower(o.name)) FROM release_credits o JOIN releases r ON r.id = o.release_id WHERE r.status = 'published' AND o.status <> 'declined' AND (o.user_id IS NULL OR o.user_id <> ?1)
+                 AND o.release_id IN (SELECT m.release_id FROM release_credits m WHERE m.user_id = ?1 AND m.status = 'confirmed')) AS collaborators`)
+      .bind(x.uid).first<{ songs: number; collaborators: number }>().catch(() => null);
+    x.songs = n?.songs ?? 0; x.collaborators = n?.collaborators ?? 0;
+  }));
+  return out.map(({ uid: _uid, ...x }) => x);
+}

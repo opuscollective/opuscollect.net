@@ -70,6 +70,8 @@ export interface MusicianListing extends ListingBase {
   art?: string;
   /** Published works they are credited on (their own included). A real count. */
   credits?: number;
+  /** Other people credited on those works (members or named). A real count. */
+  collaborators?: number;
   /** One short line of proof for the circle: "8 yrs · 12 credits". Absent when there is nothing true to say. */
   proof?: string;
 }

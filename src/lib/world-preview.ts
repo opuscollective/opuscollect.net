@@ -79,7 +79,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
     const top = (d.top ?? []).map((t, i) => `<li><button type="button" class="pv__tplay" data-play="${esc(t.id)}" aria-label="Play a preview of ${esc(t.title)}"${t.cover ? ` style="background-image:url('${esc(t.cover)}')"` : ` data-blank style="--h:${(i * 47 + 210) % 360}"`}>${PLAY}</button><a href="${esc(t.url)}"><b>${esc(t.title)}</b><small>${esc(t.line)}</small></a></li>`).join('');
     const more = (d.worksTotal ?? 0) > 3 && d.actions.profile.href ? `<a class="pv__all" href="${esc(d.actions.profile.href)}#works">All ${d.worksTotal} on their profile</a>` : '';
     // At a glance, above the buttons: their own line, then what they do. Below: something to hear, then who they've made work with.
-    const proof = [d.years, l.credits ? `${l.credits} ${l.credits === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean).join(' · ');
+    const proof = [d.years, l.collaborators ? `${l.collaborators} ${l.collaborators === 1 ? 'collaborator' : 'collaborators'}` : '', l.credits ? `${l.credits} ${l.credits === 1 ? 'work' : 'works'}` : ''].filter(Boolean).join(' · ');
     glance = (proof && !l.isSample ? `<p class="pv__proof">${esc(proof)}</p>` : '') + (d.tagline ? `<p class="pv__tag">${esc(d.tagline)}</p>` : '') + tags + (icons ? `<div class="pv__soc">${icons}</div>` : '');
     const song = d.song ? `<li><a href="${esc(d.song.url)}" target="_blank" rel="noopener noreferrer nofollow"><span class="pv__play"${d.song.artwork ? ` style="background-image:url('${esc(encodeURI(d.song.artwork))}')"` : ''}>${PLAY}</span><span><b>${esc(d.song.title)}</b><small>${d.song.ups > 0 ? `${UP} ${d.song.ups}` : 'Latest post'}</small></span>${EXT}</a></li>` : '';
     const ww = d.workedWith;
