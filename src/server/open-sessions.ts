@@ -209,6 +209,26 @@ export async function myInvites(db: D1Database, userId: string, t = now()): Prom
   return results.map((r) => view(r, t));
 }
 
+/** Sessions this member asked to join and is still waiting on, soonest first. */
+export async function myAsks(db: D1Database, userId: string, t = now()): Promise<OpenSession[]> {
+  if (!(await sessionsReady(db))) return [];
+  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
+    AND EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'requested') ORDER BY s.start_at LIMIT 20`).bind(userId, t).all<Row>();
+  return results.map((r) => view(r, t));
+}
+
+/** Up to three pictures of the people accepted into each session (null = no photo yet), for the faces on a session row. One query for the whole list. */
+export async function facesFor(db: D1Database, ids: string[]): Promise<Map<string, (string | null)[]>> {
+  const out = new Map<string, (string | null)[]>();
+  const list = [...new Set(ids)].slice(0, 80);
+  if (!list.length || !(await sessionsReady(db))) return out;
+  const { results } = await db.prepare(`SELECT j.session_id, p.photo_key FROM open_session_joins j
+    JOIN profiles p ON p.owner_user_id = j.user_id AND p.kind = 'musician' AND p.status = 'published'
+    WHERE j.status = 'accepted' AND j.session_id IN (${list.map(() => '?').join(',')}) ORDER BY j.updated_at LIMIT 400`).bind(...list).all<{ session_id: string; photo_key: string | null }>();
+  for (const r of results) { const a = out.get(r.session_id) ?? out.set(r.session_id, []).get(r.session_id)!; if (a.length < 3) a.push(mediaUrl(r.photo_key)); }
+  return out;
+}
+
 export async function getSession(db: D1Database, id: string, t = now()): Promise<OpenSession | null> {
   if (!(await sessionsReady(db))) return null;
   const r = await db.prepare(`${SELECT} WHERE s.id = ?`).bind(str(id, 40)).first<Row>();

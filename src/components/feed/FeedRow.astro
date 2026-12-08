@@ -15,6 +15,7 @@ const mine = item.kind === 'post' ? item.post.mine : item.track.mine;
 const href = by.handle ? '/' + by.handle : undefined;
 const target = item.kind === 'post' ? { 'data-post': item.post.id } : { 'data-track': item.track.id };
 const on = item.kind === 'post' ? item.post.reposted : item.reposted;
+import { FEED_ENABLED } from '@/lib/features';
 ---
 <li class:list={['fi', item.kind === 'post' ? 'fi--post' : 'fi--song']} data-fi>
   {item.via && <p class="fi__via"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={REPOST} /></svg>{item.viaMine ? 'You reposted' : <>{item.via.handle ? <a href={'/' + item.via.handle}>{item.via.name}</a> : item.via.name} reposted</>}</p>}
@@ -54,7 +55,7 @@ const on = item.kind === 'post' ? item.post.reposted : item.reposted;
           {mine || !can || !item.post.onFeed
             ? item.post.reposts > 0 && <span class="fi__rp is-still"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={REPOST} /></svg>{item.post.reposts}</span>
             : <button class="fi__rp" type="button" data-repost {...target} aria-pressed={on ? 'true' : 'false'} aria-label="Repost"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={REPOST} /></svg><span data-n>{item.post.reposts || ''}</span></button>}
-          {mine && item.post.session && <button class="po__feed" type="button" data-po-feed aria-pressed={item.post.onFeed ? 'true' : 'false'}>{item.post.onFeed ? 'On my feed' : 'Put on my feed'}</button>}
+          {FEED_ENABLED && mine && item.post.session && <button class="po__feed" type="button" data-po-feed aria-pressed={item.post.onFeed ? 'true' : 'false'}>{item.post.onFeed ? 'On my feed' : 'Put on my feed'}</button>}
           {mine && <button class="po__rm" type="button" data-po-del>Delete</button>}
         </p>
       </div>

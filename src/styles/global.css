@@ -155,7 +155,7 @@ html:not(.is-signed-in) body:has([data-hero]) .oa-launch, html:not(.is-signed-in
 .gl-chip { z-index: 2; }
 .gl-chip--live { z-index: 3; }
 .gl-chip.is-cut { opacity: 0 !important; pointer-events: none !important; }
-.gl-chip--live i { background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, .3); }
+.gl-chip--live i { background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
 html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out infinite; }
 .gl-chip:hover span, .gl-chip:focus-visible span { background: rgba(17, 17, 19, .9); box-shadow: 0 0 0 1px rgba(242, 239, 234, .32), 0 12px 28px -14px rgba(0, 0, 0, .8); }
 .gl-chip:focus-visible { outline: none; }
@@ -178,7 +178,7 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .st-hours.is-open::before { opacity: 1; }
 .st-hours[hidden] { display: none; }
 /* No photo and no release yet: the quiet mark on a soft wash. Never an empty face. */
-.st-blank.st-blank { display: grid; place-items: center; background: radial-gradient(110% 95% at 25% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%), var(--surface-hover); color: var(--text); }
+.st-blank.st-blank { display: grid; place-items: center; background: linear-gradient(160deg, var(--surface-sunken), var(--surface-hover)); box-shadow: inset 0 0 0 1px var(--line-faint); color: var(--text); }
 .st-blank::before { content: ''; width: 30%; max-width: 40px; aspect-ratio: 34 / 22; border-radius: 4px; background: linear-gradient(90deg, currentColor 0 30%, transparent 30% 40%, currentColor 40% 70%, transparent 70% 80%, currentColor 80%); opacity: .3; }
 
 /* The person card outside World's grid: People to meet, Happening's "Joined", shelves. */

@@ -46,3 +46,19 @@ Happening, Opus Score, paid hiring (flags in `src/lib/features.ts`); Feed and Fe
 - **M5**: Events links to the retired Summit and Community pages; `/legal` is a placeholder and Privacy and Terms both go to it; sign-up's large tile buttons; Business forms are denser than the rest; remove `legacy.css` with its three pages.
 - **M6**: literal radii, sizes and colours across feature sheets to move onto tokens; Ask Opus is not reachable from the phone menu.
 - **Decisions for Bogo**: are Events and Future active (they are Home tiles) or deferred (the 12-08 brief lists Future)? Should About and Works keep their colour wash now that Opus is black and white? Headline weight on visitor pages: thin on the hero, bold on About / Works / Studios.
+
+## 6. Milestone 2, World and Sessions (2026-12-08)
+Found on a local build with six members (active city, quiet city, host, invited, asked, accepted), dark and light, 1440 and 390:
+- A quiet city was one circle and "See everyone as a list". Nothing to do next.
+- Sessions were large picture cards with an empty picture; live and upcoming looked the same apart from a pill; "My sessions" left out invitations and pending requests; Connect Discord was a blurple button the same size as Start a session.
+- The session page: initials for people, request rows that overlapped on phones, "0 / 6 in" as the only word on who is there, no line telling someone who asked what happens next, "Also on my feed" although Feed is off, no way back to Sessions.
+- The map: remote sessions pinned at invented spots, stacked on the city card and the Live pin; the city card's title clipped when the numbers wrapped.
+- Type and colour: thin hello and card titles, a tinted blank face, a colour per city on drawn banners, three hard-coded Live reds.
+
+Changed: all of the above (see CLAUDE.md Part 1 and "Refinement milestone 2"). Build clean, 134 tests pass.
+
+Not changed, for later:
+- `world.css` override layers (about 100 KB). Fold on the preview, where the map can be judged.
+- Light theme map colours (`--map-*`) and the entrance sheet could not be judged locally: the sandbox cannot load map tiles.
+- Nothing in Discord was exercised (no keys locally): Join the call, Lock, In the call, the Lobby.
+- **M3 handoff (Profiles and Works)**: the World slide-out card (`world-preview.ts`, `.pv__*`) still has its own buttons (`.pv__btn`, `.wp__btn`) and should move to `.btn-app` with the profile; `imageHtml` in `src/lib/world.ts` still takes initials as a label; the session page's people circles and the song page's credit circles should become one shared "person circle" with the profile's Works with; remove `.lp` / `.mp` rules; the unknown-specialty 500; "Your page is live" glow; My Works' three blank boxes. Local QA recipe: `/tmp` scripts are gone, but the steps are in project memory (`opus-refinement-phase`).

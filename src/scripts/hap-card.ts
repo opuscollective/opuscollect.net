@@ -45,3 +45,42 @@ export function hapCard(r: HapRow, now = Date.now(), end = tonightEnd()) {
   if (r.need || r.count) { const n = el('span', 'hapc__need'); n.append(el('span', '', r.need ? 'Looking for ' + r.need : '')); if (r.count) n.append(el('b', '', r.count)); body.append(n); }
   a.append(media, body); li.append(a); return li;
 }
+
+const dayName = new Intl.DateTimeFormat(undefined, { weekday: 'short' }), dayNum = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+/** "Started 12m ago" for a running session. */
+export const since = (at: number, now = Date.now()) => (now - at < 90_000 ? 'Just started' : 'Started ' + ago(now - at) + ' ago');
+/** A row of small round pictures (the Opus mark when someone has no photo yet). */
+export function faceStack(faces: (string | null)[]) {
+  const w = el('span', 'sx__faces');
+  for (const f of faces.slice(0, 3)) { const i = el('i', f ? '' : 'st-blank'); if (f) i.style.backgroundImage = `url("${f.replace(/"/g, '%22')}")`; w.append(i); }
+  return w;
+}
+/**
+ * One session, as a row about people (refinement 2026-12-08): the host's round picture, what it is, who is hosting
+ * and where it is listed, who it is looking for, the people already in. A running session says Live and how long ago
+ * it started; an upcoming one says its day and time. The member's own rows say where they stand (Hosting, Going,
+ * Invited, Asked). A voice room fed in from Discord keeps its server picture, the count in voice and Discord's mark.
+ */
+export function sesCard(r: HapRow, now = Date.now(), end = tonightEnd()) {
+  const li = el('li', 'sx' + (r.live ? ' is-live' : '') + (r.mine ? ' is-mine' : '')), a = el('a', 'sx__a') as HTMLAnchorElement; a.href = r.href;
+  const dc = r.src === 'discord';
+  const pic = el('span', 'sx__pic' + (r.round ? ' is-round' : '') + (r.image ? '' : dc ? ' is-dc' : ' st-blank'));
+  if (r.image) pic.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`; else if (dc) pic.append(el('i', 'dc-mark'));
+  const body = el('span', 'sx__body');
+  body.append(el('b', 'sx__title', r.title));
+  const who = r.host ? [r.host, r.city].filter(Boolean).join(' · ') : r.sub;
+  if (who) body.append(el('span', 'sx__who', who));
+  if (r.need) body.append(el('span', 'sx__need', 'Looking for ' + r.need));
+  const foot = el('span', 'sx__foot');
+  if (r.role) foot.append(el('span', 'sx__role' + (r.role === 'invited' ? ' is-on' : ''), r.role === 'host' ? 'Hosting' : r.role === 'going' ? 'You’re in' : r.role === 'invited' ? 'Invited' : 'Asked'));
+  if (r.faces?.length) foot.append(faceStack(r.faces));
+  if (dc && r.voice) foot.append(el('span', 'sx__in', `${r.voice} in voice`));
+  else if (r.spots) foot.append(el('span', 'sx__in', r.taken ? `${r.taken} of ${r.spots} in` : `${r.spots} ${r.spots === 1 ? 'spot' : 'spots'}`));
+  if (r.asking) foot.append(el('span', 'sx__ask', `${r.asking} asking`));
+  if (foot.childElementCount) body.append(foot);
+  const when = el('span', 'sx__when');
+  if (r.live) { const l = el('span', 'sx__live'); l.append(el('i', ''), document.createTextNode('Live')); when.append(l, el('small', '', dc ? 'Discord' : since(r.at, now).replace('Started ', ''))); }
+  else when.append(el('b', '', r.at <= end ? 'Today' : r.at <= end + DAY ? 'Tomorrow' : dayName.format(r.at)), el('small', '', r.at <= end + DAY ? clock(r.at) : dayNum.format(r.at) + ' · ' + clock(r.at)));
+  if (dc) { li.classList.add('is-discord'); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', `${r.title}, on Discord`); }
+  a.append(pic, body, when); li.append(a); return li;
+}

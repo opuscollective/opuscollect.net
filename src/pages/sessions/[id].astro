@@ -14,6 +14,7 @@ import { admitToRoom, linkOn, myDiscord, roomAppLink, roomLock } from '@/server/
 import { DISCORD_INVITE } from '@/data/site';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
+import '@/styles/sessions.css';
 export const prerender = false;
 
 /** A remote session held on Discord gets Discord's own button. Only ever discord.gg or discord.com. */
@@ -43,85 +44,101 @@ const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
 const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
 const canPost = folder.member && s.status !== 'canceled' && !!user?.emailVerified;
-const initial = (n: string) => n.slice(0, 1).toUpperCase();
 const face = (p: { name: string; photo: string | null }) => (p.photo ? `background-image:url("${p.photo}")` : undefined);
+const mins = Math.max(0, Math.round((Date.now() - s.startAt) / 60_000));
+const started = mins < 2 ? 'Just started' : mins < 60 ? `Started ${mins}m ago` : `Started ${Math.round(mins / 60)}h ago`;
+const closed = s.status === 'canceled' ? 'Canceled' : s.past ? 'Ended' : '';
+const inside = seat.role === 'host' || seat.role === 'accepted';
+const dcCall = s.remote && onDiscord(seat.address);
+const hostFirst = s.host.name.split(' ')[0];
 ---
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   <section class="app">
     <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined}>
-      <p class="os__k">{liveNow && <span class="os__live"><i aria-hidden="true"></i>Live</span>}Session{s.remote ? ' · Remote' : ''}{s.inviteOnly ? ' · Invite only' : ''}{s.status === 'canceled' ? ' · Canceled' : s.past ? ' · Ended' : ''}</p>
+      <a class="os__back" href="/world?show=sessions"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Sessions</a>
+      <p class="os__state">
+        {liveNow ? <><span class="live-word"><i aria-hidden="true"></i>Live</span><span>{started}</span></> : closed ? <span class="os__closed">{closed}</span> : <span>{s.when}</span>}
+      </p>
       <h1 class="os__title">{s.title}</h1>
-      <p class="os__when">{s.when}</p>
+      <p class="os__kind">{[s.remote ? 'Remote session' : 'In-person session', s.inviteOnly ? 'Invite only' : '', (liveNow || closed) ? s.when : ''].filter(Boolean).join(' · ')}</p>
       {studio ? (
         <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
       ) : !s.remote && <p class="os__where">{[s.studio, s.city].filter(Boolean).join(' · ')}</p>}
-      <a class="os__host" href={'/' + s.host.handle}>
-        <span class:list={['os__face', !s.host.photo && 'st-blank']} style={face(s.host)} aria-hidden="true"></span>
-        <span><small>Host</small><b>{s.host.name}</b></span>
-      </a>
-      {s.remote && onDiscord(seat.address) && (needsDiscord
-        ? <a class="os__dc" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
-        : <a class="os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow && (seat.role === 'host' || seat.role === 'accepted') ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Join on Discord'}</a>)}
-      {noRoom && <p class="os__hint">Discord didn’t make a voice channel for this one, so the button opens the Opus Collective server.</p>}
-      {seat.address && !(s.remote && onDiscord(seat.address)) && <p class="os__addr"><span>{s.remote ? 'Link' : 'Address'}</span>{s.remote && /^https:\/\/\S+$/.test(seat.address) ? <a class="link" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{seat.address}</a> : seat.address}</p>}
-      {s.lookingFor && <p class="os__need"><span>Looking for</span>{s.lookingFor}</p>}
+      {s.lookingFor && <p class="os__need"><span class="label">Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}
 
-      <div class="os__act">
-        <span class="os__spots"><b>{s.taken} / {s.spots}</b> {s.left > 0 ? 'in' : 'Full'}</span>
-        {open && seat.role === 'invited' && <><span class="os__pill is-in">You’re invited</span><button class="btn-app" type="button" data-act="accept-invite">Join</button><button class="btn-app btn-app--ghost" type="button" data-act="decline-invite">Decline</button></>}
-        {open && seat.role === null && (user
-          ? (s.left > 0 && <button class="btn-app" type="button" data-act="join">Ask to join</button>)
-          : <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a>)}
-        {open && seat.role === 'requested' && <><span class="os__pill">Asked</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Withdraw</button></>}
-        {open && seat.role === 'accepted' && <><span class="os__pill is-in">You’re in</span><button class="btn-app btn-app--ghost" type="button" data-act="leave">Leave</button></>}
-        {seat.role === 'declined' && <span class="os__pill">Not this time</span>}
-        {lock?.locked && <span class="os__pill">Locked</span>}
-        {lock && seat.role === 'host' && <button class="os__end os__lock" type="button" data-act={lock.locked ? 'unlock' : 'lock'}>{lock.locked ? 'Unlock call' : 'Lock call'}</button>}
-        {open && seat.role === 'host' && <button class="os__end" type="button" data-act="cancel" data-confirm="Cancel this session?">{liveNow ? 'End session' : 'Cancel session'}</button>}
-      </div>
-      <p class="os__msg" data-msg role="status" aria-live="polite"></p>
+      {/* The one thing this person can do now. Who they are decides it: host, in, invited, asked, or looking. */}
+      {!closed && (
+        <div class="os__go">
+          {inside && dcCall && (needsDiscord
+            ? <a class="btn-app btn-app--lg btn-app--block" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
+            : <a class="btn-app btn-app--lg btn-app--block os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Open the call room'}</a>)}
+          {inside && dcCall && <p class="os__hint">{noRoom ? 'Discord didn’t make a room for this one, so the button opens the Opus Collective server.' : needsDiscord ? 'Calls run on Discord. Connect once and every session opens in one tap.' : 'The call opens in Discord.'}</p>}
+          {inside && seat.address && !dcCall && (s.remote && /^https:\/\/\S+$/.test(seat.address)
+            ? <><a class="btn-app btn-app--lg btn-app--block" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{liveNow ? 'Join the call' : 'Open the link'}</a><p class="os__hint os__link">{seat.address}</p></>
+            : <p class="os__addr"><span class="label">{s.remote ? 'Link' : 'Address'}</span>{seat.address}</p>)}
+          {seat.role === 'invited' && <>
+            <p class="os__lead"><b>{hostFirst} invited you.</b> {s.left > 0 ? (liveNow ? 'It is running now.' : 'Say yes and you are in.') : 'Every spot is taken for now.'}</p>
+            <div class="os__pair"><button class="btn-app btn-app--lg" type="button" data-act="accept-invite">{liveNow ? 'Join now' : 'Join'}</button><button class="btn-app btn-app--lg btn-app--ghost" type="button" data-act="decline-invite">Decline</button></div>
+          </>}
+          {seat.role === null && (user
+            ? (s.left > 0
+              ? <><button class="btn-app btn-app--lg btn-app--block" type="button" data-act="join">Ask to join</button><p class="os__hint">{hostFirst} lets each person in.</p></>
+              : <p class="os__lead"><b>Every spot is taken.</b> Sessions open all the time; start your own or look at what else is on.</p>)
+            : <><a class="btn-app btn-app--lg btn-app--block" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a><p class="os__hint">Members ask to join and {hostFirst} lets each person in.</p></>)}
+          {seat.role === 'requested' && <>
+            <p class="os__lead"><b>You asked to join.</b> {hostFirst} will let you in from here{liveNow ? '; keep this page open' : ''}.</p>
+            <div class="os__pair"><button class="btn-app btn-app--ghost" type="button" data-message-handle={s.host.handle}>Message {hostFirst}</button><button class="btn-app btn-app--ghost" type="button" data-act="leave">Withdraw</button></div>
+          </>}
+          {seat.role === 'declined' && <p class="os__lead"><b>Not this time.</b> {hostFirst} couldn’t fit you into this one.</p>}
+          <p class="os__msg" data-msg role="status" aria-live="polite"></p>
+        </div>
+      )}
+      {closed && <p class="os__lead os__lead--closed">{s.status === 'canceled' ? 'This session was canceled.' : 'This session has ended.'} <a class="link" href="/world?show=sessions">See what is on now</a></p>}
+
+      {/* Who is in it: people are circles. The host first, then everyone the host let in. */}
+      <section class="os__sec os__people" aria-labelledby="os-people">
+        <h2 id="os-people">In this session <small>{s.taken + 1} {s.taken ? 'people' : 'person'}{open ? (s.left > 0 ? ` · ${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : ' · Full') : ''}</small>{lock?.locked && <span class="os__tag">Locked</span>}</h2>
+        <ul role="list" class="os__circles">
+          <li><a href={'/' + s.host.handle}><span class:list={['os__face', !s.host.photo && 'st-blank']} style={face(s.host)} aria-hidden="true"></span><b>{s.host.name}</b><small>Host</small></a></li>
+          {seat.going.map((p) => (
+            <li><a href={'/' + p.handle}><span class:list={['os__face', !p.photo && 'st-blank']} style={face(p)} aria-hidden="true"></span><b>{p.name}</b>{p.userId === user?.id && <small>You</small>}</a></li>
+          ))}
+        </ul>
+      </section>
 
       {/* Who is in the call right now (Bogo 2026-12-04). Filled by the page, refreshed while it is open; not drawn when empty. */}
       {user && liveNow && s.remote && (
-        <section class="os__sec os__call" data-call data-host={seat.role === 'host' ? '' : undefined} hidden>
+        <section class="os__sec os__call os__rows" data-call data-host={seat.role === 'host' ? '' : undefined} hidden>
           <h2>In the call</h2>
           <ul role="list" data-call-list></ul>
         </section>
       )}
 
       {seat.role === 'host' && seat.requests.length > 0 && (
-        <section class="os__sec">
-          <h2>Requests</h2>
+        <section class="os__sec os__rows">
+          <h2>Asking to join <small>{seat.requests.length}</small></h2>
           <ul role="list">{seat.requests.map((p) => (
             <li>
-              <a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a>
-              <span class="os__btns"><button class="btn-app btn-app--ghost" type="button" data-message-handle={p.handle}>Message</button><button class="btn-app" type="button" data-act="accept" data-user={p.userId}>Accept</button><button class="btn-app btn-app--ghost" type="button" data-act="decline" data-user={p.userId}>Decline</button></span>
+              <a href={'/' + p.handle}><span class:list={['os__face is-sm', !p.photo && 'st-blank']} style={face(p)} aria-hidden="true"></span><b>{p.name}</b></a>
+              <span class="os__btns"><button class="btn-app btn-app--sm" type="button" data-act="accept" data-user={p.userId}>Let in</button><button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="decline" data-user={p.userId}>Decline</button><button class="btn-app btn-app--sm btn-app--ghost" type="button" data-message-handle={p.handle}>Message</button></span>
             </li>
           ))}</ul>
         </section>
       )}
       {canInvite && open && (
-        <section class="os__sec">
-          <h2>Invited</h2>
-          {seat.invited.length > 0 && <ul role="list">{seat.invited.map((p) => (
-            <li>
-              <a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a>
-              <span class="os__btns"><button class="btn-app btn-app--ghost" type="button" data-act="uninvite" data-user={p.userId}>Remove</button></span>
-            </li>
-          ))}</ul>}
+        <section class="os__sec os__rows">
+          <h2>Invite</h2>
           <div class="os__find" data-invite>
-            <input class="input" type="search" autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
+            <input class="input" type="search" autocomplete="off" placeholder="Search people on Opus" aria-label="Invite people on Opus" />
             <ul role="list" data-res></ul>
           </div>
-        </section>
-      )}
-      {seat.going.length > 0 && (
-        <section class="os__sec">
-          <h2>Going</h2>
-          <ul role="list">{seat.going.map((p) => (
-            <li><a href={'/' + p.handle}><span class="os__face is-sm" style={face(p)} aria-hidden="true">{!p.photo && initial(p.name)}</span><b>{p.name}</b></a></li>
-          ))}</ul>
+          {seat.invited.length > 0 && <ul role="list">{seat.invited.map((p) => (
+            <li>
+              <a href={'/' + p.handle}><span class:list={['os__face is-sm', !p.photo && 'st-blank']} style={face(p)} aria-hidden="true"></span><b>{p.name}</b><small>Invited</small></a>
+              <span class="os__btns"><button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="uninvite" data-user={p.userId}>Remove</button></span>
+            </li>
+          ))}</ul>}
         </section>
       )}
       {(canPost || folder.posts.length > 0) && (
@@ -130,6 +147,15 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
           {canPost && <Composer sessionId={s.id} placeholder="Post to this session" />}
           {folder.posts.length > 0 && <ul class="fb__rows" role="list">{folder.posts.map((post) => <FeedRow item={{ kind: 'post', at: post.at, post, via: null, viaMine: false }} can={!!user} folder />)}</ul>}
         </section>
+      )}
+
+      {/* Quiet controls at the foot: the host runs the session, someone in it can step out. */}
+      {open && inside && (
+        <div class="os__manage">
+          {lock && seat.role === 'host' && <button class="btn-app btn-app--ghost" type="button" data-act={lock.locked ? 'unlock' : 'lock'}>{lock.locked ? 'Unlock call' : 'Lock call'}</button>}
+          {seat.role === 'host' && <button class="btn-app btn-app--danger os__end" type="button" data-act="cancel" data-confirm="1">{liveNow ? 'End session' : 'Cancel session'}</button>}
+          {seat.role === 'accepted' && <button class="btn-app btn-app--ghost" type="button" data-act="leave">Leave session</button>}
+        </div>
       )}
     </article>
   </section>
@@ -185,7 +211,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
         const f = el('span', 'os__face is-sm' + (m.photo ? '' : ' st-blank')); if (m.photo) f.style.backgroundImage = `url("${m.photo.replace(/"/g, '%22')}")`;
         a.append(f, el('b', '', m.name)); if (m.host) a.append(el('small', 'os__callk', 'Host'));
         li.append(a);
-        if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
+        if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--sm btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
         kids.push(li);
       }
       for (const n of d.others ?? []) { const li = el('li', ''), w = el('span', 'os__callo'); w.append(el('span', 'os__face is-sm st-blank'), el('b', '', n), el('small', 'os__callk', 'On Discord')); li.append(w); kids.push(li); }
@@ -204,7 +230,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       if (mine !== n) return;
       res.replaceChildren(...(d.people ?? []).filter((p) => !p.self).map((p) => {
         const li = document.createElement('li'), b = document.createElement('b'), btn = document.createElement('button');
-        b.textContent = p.name; btn.type = 'button'; btn.className = 'btn-app btn-app--ghost'; btn.textContent = 'Invite'; btn.dataset.act = 'invite'; btn.dataset.user = p.handle;
+        b.textContent = p.name; btn.type = 'button'; btn.className = 'btn-app btn-app--sm btn-app--ghost'; btn.textContent = 'Invite'; btn.dataset.act = 'invite'; btn.dataset.user = p.handle;
         li.append(b, btn); return li;
       }));
     }, 160); });
@@ -216,7 +242,7 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
       if (!b || b.disabled) return;
       // A second tap confirms a cancel; no browser dialog.
-      if (b.dataset.confirm && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = b.classList.contains('os__end') && /End/.test(b.textContent ?? '') ? 'Tap again to end' : 'Tap again to cancel'; return; }
+      if (b.dataset.confirm && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = /End/.test(b.textContent ?? '') ? 'Tap again to end' : 'Tap again to cancel'; return; }
       b.disabled = true; msg.textContent = '';
       try {
         const r = await fetch('/api/sessions/' + root.dataset.session, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, userId: b.dataset.user }) });
@@ -231,64 +257,61 @@ const face = (p: { name: string; photo: string | null }) => (p.photo ? `backgrou
 </script>
 
 <style>
-  .os__dc { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; margin-top: 12px; border-radius: var(--r-card); background: var(--dc); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
-  .os__dc:hover { opacity: .92; }
-  .os__dc:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .os { width: 100%; max-width: 620px; margin-inline: auto; }
-  .os__k { margin: 0 0 10px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
-  .os__title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); font-weight: 300; letter-spacing: -0.04em; line-height: 1.04; text-wrap: balance; }
-  .os__when { margin: 16px 0 0; font-size: 17px; color: var(--text); }
-  .os__where { margin: 4px 0 0; font-size: 15px; color: var(--text-2); }
-  .os__addr { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
-  .os__addr span { display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
-  .os__need { margin: 18px 0 0; font-size: 17px; letter-spacing: -0.01em; }
-  .os__need span { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
-  .os__spots b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
-  .os__note { margin: 18px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-2); white-space: pre-line; }
-  .os__studio { display: flex; align-items: center; gap: 14px; margin-top: 14px; color: inherit; text-decoration: none; }
+  /* The session page (refinement 2026-12-08): one reading column, the state first, one clear action for whoever is
+     looking, then the people as circles. Shared pieces (button, label, Live) come from system.css and sessions.css. */
+  .os { width: 100%; max-width: var(--w-read); margin-inline: auto; }
+  .os__back { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: 0 0 14px -4px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
+  .os__back:hover { color: var(--text); }
+  .os__back:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .os__state { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: var(--fs-ui); color: var(--text-2); }
+  .os__closed { color: var(--text-3); }
+  .os__title { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
+  .os__kind { margin: 10px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
+  .os__where { margin: 4px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
+  .os__studio { display: flex; align-items: center; gap: 14px; margin-top: 18px; color: inherit; text-decoration: none; }
   .os__studio-img { flex: none; width: 120px; aspect-ratio: 3 / 2; border-radius: var(--r-card); background: var(--surface-hover) center / cover no-repeat; }
-  .os__studio b { display: block; font-weight: 500; font-size: 17px; } .os__studio small { font-size: 14px; color: var(--text-2); }
-  .os__find { margin-top: 10px; } .os__find ul:empty { display: none; }
-  .os__host { display: inline-flex; align-items: center; gap: 12px; margin-top: 24px; color: inherit; text-decoration: none; }
-  .os__host small { display: block; font-size: 12px; color: var(--text-3); }
-  .os__host b { font-weight: 500; }
-  .os__face { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; color: var(--text-3); font-size: 15px; font-weight: 500; }
-  .os__face.is-sm { width: 36px; height: 36px; font-size: 13px; }
-  .os__act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
-  .os__spots { margin-right: auto; font-size: 14px; color: var(--text-2); }
-  .os__pill { padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 13px; color: var(--text-2); }
-  .os__pill.is-in { border-color: var(--accent); color: var(--text); }
-  .os__msg { min-height: 1.2em; margin: 10px 0 0; font-size: 13.5px; color: var(--danger, #e5484d); }
-  .os__sec { margin-top: 28px; }
-  .os__sec h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--text-3); }
-  .os__sec ul { margin: 0; padding: 0; }
-  .os__folder .pn { margin-top: 4px; }
-  .os__sec:not(.os__folder) li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-faint); }
-  .os__sec:not(.os__folder) li a { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
-  .os__sec:not(.os__folder) li b { font-weight: 500; }
-  .os__btns { display: flex; gap: 8px; }
-  /* Clean pass (Bogo 2026-12-03: "doesn't look slick"): one column, one weight, the host under the title, the join button full width, cancel as quiet text. */
-  .os { max-width: 640px; margin-inline: auto; }
-  .os__title { font-size: clamp(2rem, 1.5rem + 1.6vw, 2.6rem); font-weight: 500; letter-spacing: -0.03em; }
-  .os__when { margin-top: 10px; font-size: 16px; color: var(--text-2); }
-  .os__host { display: flex; margin-top: 22px; }
-  .os__dc { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 20px; border-radius: var(--r-card); background: var(--dc); color: #fff; font-size: 16px; font-weight: 500; text-decoration: none; }
-  .os__dc:hover { opacity: .92; }
-  .os__dc .dc-mark { font-size: 20px; }
-  .os__k { display: flex; align-items: center; gap: 10px; }
-  .os__live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--r-pill); background: #e5484d; color: #fff; font-weight: 600; letter-spacing: 0.06em; }
-  .os__live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
-  .os__hint { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
-  .os__act { margin-top: 22px; padding: 14px 16px; border: 0; border-radius: var(--r-card); background: var(--surface); }
-  .os__spots { font-size: 15px; }
-  .os__quiet { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-  .os__quiet:hover { color: var(--text); }
-  /* A real button (Bogo 2026-12-03: the text link was too small), still second to Join. */
-  .os__call a, .os__callo { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; } .os__callk { font-size: 12px; color: var(--text-2); }
-  .os__end { height: 44px; padding: 0 20px; border: 0; border-radius: var(--r-pill, 999px); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); font: inherit; font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer; }
-  .os__end:hover { background: var(--surface-sunken); }
-  .os__end[data-sure] { box-shadow: inset 0 0 0 1px #d9534f; color: #d9534f; }
+  .os__studio b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-body); } .os__studio small { font-size: var(--fs-sub); color: var(--text-2); }
+  .os__need { margin: 22px 0 0; font-size: var(--fs-sec); letter-spacing: -0.01em; }
+  .os__need .label, .os__addr .label { display: block; margin-bottom: 4px; }
+  .os__note { margin: 14px 0 0; font-size: var(--fs-body); line-height: 1.55; color: var(--text-2); white-space: pre-line; }
+  .os__go { display: grid; gap: 10px; margin-top: 26px; }
+  .os__go .dc-mark { font-size: 19px; }
+  .os__hint { margin: 0; font-size: var(--fs-sub); color: var(--text-3); text-align: center; }
+  .os__link { overflow-wrap: anywhere; }
+  .os__lead { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+  .os__lead b { color: var(--text); font-weight: var(--fw-ui); }
+  .os__lead--closed { margin-top: 24px; }
+  .os__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .os__addr { margin: 0; padding: 14px 16px; border-radius: var(--r-card); background: var(--surface-sunken); font-size: var(--fs-body); overflow-wrap: anywhere; }
+  .os__msg { margin: 0; font-size: var(--fs-sub); color: var(--danger); }
   .os__msg:empty { display: none; }
-  .os__sec h2 { font-size: 15px; color: var(--text); }
-  .os__find .input { border-radius: var(--r-card); }
+  .os__sec { margin-top: 36px; }
+  .os__sec h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; }
+  .os__sec h2 small { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-2); }
+  .os__tag { margin-left: auto; padding: 2px 10px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: var(--fs-meta); font-weight: var(--fw-ui); }
+  .os__sec ul { margin: 0; padding: 0; list-style: none; }
+  .os__face { flex: none; width: 72px; height: 72px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; }
+  .os__face.is-sm { width: 40px; height: 40px; }
+  .os__circles { display: flex; flex-wrap: wrap; gap: 18px 14px; }
+  .os__circles li { width: 96px; }
+  .os__circles a { display: grid; justify-items: center; gap: 2px; color: inherit; text-decoration: none; text-align: center; }
+  .os__circles .os__face { margin-bottom: 6px; }
+  .os__circles b { max-width: 100%; font-size: var(--fs-sub); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .os__circles small { font-size: var(--fs-meta); color: var(--text-2); }
+  [data-live] .os__circles li:first-child .os__face { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+  .os__circles a:focus-visible, .os__rows li a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-sm); }
+  .os__rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
+  .os__rows li a, .os__callo { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+  .os__rows li b { font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .os__rows li small, .os__callk { font-size: var(--fs-meta); color: var(--text-2); }
+  .os__btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .os__find { margin-bottom: 4px; } .os__find ul:empty { display: none; }
+  .os__folder .pn { margin-top: 4px; }
+  .os__manage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
+  .os__end[data-sure] { background: var(--danger-soft); }
+  @media (max-width: 560px) {
+    .os__circles { gap: 16px 8px; } .os__circles li { width: calc((100% - 16px) / 3); } .os__face { width: 64px; height: 64px; }
+    .os__rows li { align-items: flex-start; flex-direction: column; } .os__btns { width: 100%; } .os__btns .btn-app { flex: 1; }
+    .os__manage .btn-app { flex: 1; }
+  }
 </style>
