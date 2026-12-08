@@ -13,7 +13,6 @@ const VALUES = [
 <BaseLayout title="About" description="Opus is a home for independent creatives, where they find their people, grow together and shape the culture on their own terms. Founded by Bogo in Birmingham, AL." image="/images/bogo-scenic.jpg">
   <main class="ab">
     <section class="ab__hero">
-      <div class="ab__wash" aria-hidden="true"></div>
       <p class="ab__kick">About Opus</p>
       <h1>A home for independent creatives.</h1>
       <p class="ab__lede">Find your people, grow together and shape the culture on your own terms.</p>
@@ -58,7 +57,6 @@ const VALUES = [
 <style>
   .ab { overflow: hidden; }
   .ab__hero { position: relative; max-width: 1040px; margin: 0 auto; padding: clamp(72px, 12vw, 160px) var(--gutter) clamp(40px, 6vw, 80px); }
-  .ab__wash { position: absolute; inset: -40px -10% auto; height: 420px; background: radial-gradient(50% 70% at 30% 30%, hsl(24 70% 55% / .28), transparent 70%), radial-gradient(40% 60% at 75% 20%, hsl(260 60% 55% / .22), transparent 70%); filter: blur(50px); pointer-events: none; }
   .ab__kick { position: relative; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
   .ab h1 { position: relative; margin: 14px 0 0; max-width: 14ch; font-size: clamp(2.8rem, 1rem + 6.4vw, 6rem); line-height: .96; letter-spacing: -0.055em; font-weight: 600; text-wrap: balance; }
   .ab__lede { position: relative; margin-top: 22px; max-width: 40ch; font-size: clamp(17px, 1.5vw, 21px); color: var(--text-2); }

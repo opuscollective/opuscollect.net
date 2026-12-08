@@ -44,6 +44,6 @@ const { people } = Astro.props;
   .nm__t b { font-size: 14px; font-weight: 500; letter-spacing: -0.01em; }
   .nm__t small { font-size: 12px; color: rgba(255, 255, 255, .55); }
   .nm__row a:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-  .nm__row a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .nm__row a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: 6px; }
   @media (max-width: 720px) { .nm__in { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; } .nm__row { gap: 22px; width: 100%; } }
 </style>

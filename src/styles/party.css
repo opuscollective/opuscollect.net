@@ -51,7 +51,7 @@ html[data-motion='fluid'] .lp.is-playing .lp__wash { animation: lp-drift 26s eas
 .lp-btn--solid:hover { background: #fff; }
 .lp-btn--quiet { background: none; color: rgba(242, 239, 234, 0.7); box-shadow: inset 0 0 0 1px rgba(242, 239, 234, 0.2); }
 .lp-btn[aria-pressed='true'] { box-shadow: inset 0 0 0 1px rgba(242, 239, 234, 0.5); }
-.lp-btn:focus-visible, .lp__share:focus-visible, .lp__reacts button:focus-visible { outline: 2px solid #a9c7ec; outline-offset: 2px; }
+.lp-btn:focus-visible, .lp__share:focus-visible, .lp__reacts button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .lp-btn[hidden], .lp__reacts[hidden] { display: none; }
 .lp__status { min-height: 20px; margin: 12px 0 0; font-size: 13.5px; color: rgba(242, 239, 234, 0.8); }
 .lp__reacts { display: flex; gap: 6px; margin-top: 8px; }
@@ -143,7 +143,7 @@ html[data-motion='fluid'] .lp-credits--roll li, html[data-motion='fluid'] .lp-cr
 .pm-file { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 13.5px; color: var(--text); cursor: pointer; }
 .pm-file:hover { background: var(--surface-hover); }
 .pm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.pm-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pm-file:focus-within { outline: var(--focus-ring); outline-offset: 2px; }
 .pm-quiet { border: 0; background: none; padding: 0 4px; font: inherit; font-size: 13px; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pm-progress { height: 2px; background: var(--line); }
 .pm-progress i { display: block; height: 100%; width: 0; background: var(--text); transition: width 0.2s linear; }

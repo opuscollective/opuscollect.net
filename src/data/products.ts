@@ -51,7 +51,6 @@ export const PRODUCTS: Record<string, ProductDef> = {
     items: [
       { key: 'overview', label: 'Discover', href: '/events' },
       { key: 'mine', label: 'My Events', href: '/events/mine', members: true },
-      { key: 'summit', label: 'The Summit', href: '/summit' },
     ],
     cta: { label: 'Create Event', href: '/events/new', signedOut: signIn('/events/new') },
   },
@@ -76,7 +75,6 @@ export const PRODUCTS: Record<string, ProductDef> = {
       { key: 'connections', label: 'My Network', href: '/network', members: true },
       { key: 'discover', label: 'Discover People', href: '/musicians' },
       // Feedback Wednesdays from the Discord, open all week. Placement here is a working choice for Bogo.
-      { key: 'feedback', label: 'Feedback', href: '/feedback' },
     ],
     cta: { label: 'Messages', href: '/network?messages=1', signedOut: signIn('/network'), action: ['data-open-messages', 'private'] },
   },
@@ -84,8 +82,6 @@ export const PRODUCTS: Record<string, ProductDef> = {
     key: 'collective', name: 'Collective', href: '/collective',
     items: [
       { key: 'about', label: 'About', href: '/collective' },
-      { key: 'community', label: 'Community', href: '/community' },
-      { key: 'summit', label: 'The Summit', href: '/summit' },
     ],
     cta: { label: 'Join Opus', href: '/sign-up' },
   },

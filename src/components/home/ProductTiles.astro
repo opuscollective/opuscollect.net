@@ -203,7 +203,7 @@ const SEGS: [[number, number], [number, number]][] = [
   .tile__btn { display: inline-flex; align-items: center; height: 42px; padding: 0 20px; border-radius: var(--r-pill); border: 1px solid currentColor; font-size: 15px; font-weight: 500; white-space: nowrap;
     transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
   .tile__btn:hover { opacity: 0.84; }
-  .tile__btn:focus-visible { outline: 2px solid #2997ff; outline-offset: 3px; }
+  .tile__btn:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   /* The filled button takes the opposite of the tile's surface. */
   .tile--dark .tile__btn--go { background: #f4f2ee; color: #0d0d0f; border-color: #f4f2ee; }
   .tile--ink .tile__btn--go { background: #f4f2ee; color: #0a0f1a; border-color: #f4f2ee; }
@@ -218,7 +218,7 @@ const SEGS: [[number, number], [number, number]][] = [
   /* The whole card is the link: the action's hit area stretches over the card. */
   .tile__link::after { content: ''; position: absolute; inset: 0; z-index: 3; }
   .tile { cursor: pointer; }
-  .tile:has(.tile__link:focus-visible) { outline: 2px solid #2997ff; outline-offset: 3px; }
+  .tile:has(.tile__link:focus-visible) { outline: var(--focus-ring); outline-offset: 3px; }
   .tile__link:focus-visible { outline: none; }
 
   /* Studios: a symmetric console under one soft light. */

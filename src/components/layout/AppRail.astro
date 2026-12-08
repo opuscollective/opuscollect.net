@@ -12,11 +12,13 @@
 import OpusMark from '../ui/OpusMark.astro';
 import { HAPPENING_ENABLED } from '@/lib/features';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
+import { MEMBER_MORE } from '@/data/site';
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
 const at = {
-  home: under('/account', '/events', '/future'),
-  world: under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
+  // Home holds everything that is the member's own: its tiles lead to these places, so Home stays lit there.
+  home: under('/account', '/events', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
+  world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   sessions: under('/sessions'),
   events: under('/events'),
   future: under('/future'),
@@ -75,13 +77,9 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 
 <div class="railm" id="rail-menu" data-rail-menu hidden>
   <ul role="list">
-    <li><a href="/network">Connections<b class="railm__n" data-hdr-req hidden></b></a></li>
+    {MEMBER_MORE.slice(0, 1).map((l) => <li><a href={l.href}>{l.label}<b class="railm__n" data-hdr-req hidden></b></a></li>)}
     <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
-    <li><a href="/world/cities">My Cities</a></li>
-    <li><a href="/business">List your studio</a></li>
-    <li><a href="/account/bookings">Your bookings</a></li>
-    <li><a href="/about">About</a></li>
-    <li><a href="/legal">Privacy and terms</a></li>
+    {MEMBER_MORE.slice(1).map((l) => <li><a href={l.href}>{l.label}</a></li>)}
     <li><button type="button" data-rail-ask>Ask Opus</button></li>
   </ul>
   <div class="railm__theme"><ThemeSwitch variant="segmented" /></div>
@@ -144,7 +142,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   .rail__i { position: relative; display: flex; align-items: center; color: var(--text-2); text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
     transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
   .rail__i:hover, .rail__i[aria-current], .rail__i[aria-expanded='true'] { color: var(--text); }
-  .rail__i:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rail__i:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   .rail__ic { position: relative; flex: none; display: grid; place-items: center; }
   .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .rail__i[aria-current] .rail__ic svg:not(.opus-mark) { stroke-width: 2.1; }
@@ -215,8 +213,13 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__desk { display: none; }
     .rail__face { width: 24px; height: 24px; }
     .rail__i { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 44px; }
-    .rail__l { font-size: 10.5px; font-weight: 500; line-height: 1; }
+    .rail__l { font-size: 11px; font-weight: 500; line-height: 1; }
     html.is-signed-in .hdr .hdr__social[data-auth-in] { display: none !important; }
+    /* One bar at the top, one at the bottom: World's own sub-bar repeats the tab bar and the menu, so it is folded away here too. */
+    html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
+    .is-signed-in .pnav[data-product='world'] { display: none; }
+    .is-signed-in .rail { -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); background: color-mix(in srgb, var(--bg) 88%, transparent); }
+    .rail__i[aria-current] .rail__l { font-weight: 600; }
     .om-open .rail { display: none; }
     /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
     .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }

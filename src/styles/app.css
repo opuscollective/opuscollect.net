@@ -1,10 +1,11 @@
-/* Account, onboarding and profile pages. Same palette as Opus World: near-black, graphite, thin borders, icy accent. */
+/* Account, onboarding and settings pages: the page frame, its one title, forms, notices and panels.
+   Sizes come from tokens.css; buttons, labels, menus and states from system.css. */
 .app { min-height: calc(100svh - var(--hdr-h, 52px)); padding: clamp(28px, 5vw, 56px) var(--gutter) 64px; }
 .app--center { display: grid; place-items: start center; }
-.app__wrap { width: 100%; max-width: 440px; }
-.app__wrap--wide { max-width: 760px; }
-.app__kicker { color: var(--c-fg-faint); margin-bottom: 14px; }
-.app__title { font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem); line-height: 1.05; letter-spacing: -0.04em; font-weight: 500; }
+.app__wrap { width: 100%; max-width: var(--w-form); }
+.app__wrap--wide { max-width: var(--w-page); }
+.app__kicker { color: var(--text-3); margin-bottom: 12px; }
+.app__title { font-size: var(--fs-title); line-height: 1.08; letter-spacing: -0.03em; font-weight: var(--fw-title); }
 .app__lead { margin-top: 12px; color: var(--c-fg-subtle); font-size: 15px; line-height: 1.6; }
 .app__alt { margin-top: 24px; font-size: 14px; color: var(--c-fg-faint); }
 .app__alt a, .link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
@@ -14,36 +15,26 @@
 .field { display: flex; flex-direction: column; gap: 8px; }
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 .field legend { padding: 0; margin-bottom: 8px; }
-.field > span, .field legend { font-size: 13px; color: var(--c-fg-muted); }
+.field > span, .field legend { font-size: 13px; font-weight: var(--fw-ui); color: var(--text-2); }
 .field small { font-size: 12px; color: var(--c-fg-ghost); line-height: 1.5; }
 .input, .select, .textarea {
-  width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--c-ink-600); border-radius: var(--r-sm);
-  background: var(--c-ink-900); color: var(--text); font: inherit; font-size: 14px; outline: none;
+  width: 100%; min-height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-ui); outline: none;
   transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .textarea { min-height: 120px; padding: 12px 14px; line-height: 1.55; resize: vertical; }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--c-ink-500); }
-.input:focus, .select:focus, .textarea:focus { border-color: var(--c-accent); background: var(--surface); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--focus); background: var(--surface); }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
 .input::placeholder, .textarea::placeholder { color: var(--text-3); }
 .field.has-error .input, .field.has-error .select, .field.has-error .textarea { border-color: var(--danger); }
 .field__error { font-size: 13px; color: var(--danger); }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--c-fg-subtle); line-height: 1.5; }
 .check input { margin-top: 3px; accent-color: var(--c-accent); width: 16px; height: 16px; flex-shrink: 0; }
 
-.btn-app {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px;
-  border: 1px solid transparent; border-radius: var(--r-pill); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
-  background: var(--text); color: var(--bg); transition: opacity var(--dur) var(--ease), background var(--dur) var(--ease), border-color var(--dur) var(--ease);
-}
-.btn-app:hover { background: var(--c-accent-strong); }
-.btn-app[disabled] { opacity: 0.55; cursor: progress; }
-.btn-app--ghost { background: none; color: var(--text); border-color: var(--c-ink-500); }
-.btn-app--ghost:hover { background: var(--surface-hover); border-color: var(--line-strong); }
-.btn-app--danger { background: none; color: var(--danger); border-color: var(--danger-line); }
-.btn-app--danger:hover { background: var(--danger-soft); }
-.btn-app--block { width: 100%; }
+/* Buttons: .btn-app is defined once, in system.css. */
 
-.notice { padding: 14px 16px; border: 1px solid var(--c-ink-600); border-radius: var(--r-md); background: var(--c-ink-900); font-size: 14px; line-height: 1.55; color: var(--c-fg-subtle); }
+.notice { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: 14px; line-height: 1.55; color: var(--c-fg-subtle); }
 .notice b { color: var(--text); font-weight: 500; }
 .notice--ok { border-color: var(--c-accent-line); }
 .notice--warn { border-color: var(--warn-line); }
@@ -52,7 +43,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 .panel { border: 1px solid var(--c-line); border-radius: var(--r-lg); padding: clamp(20px, 3vw, 28px); background: var(--surface); }
 .panel + .panel { margin-top: 16px; }
-.panel h2 { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.panel h2 { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
 .panel p.dim { margin-top: 6px; font-size: 14px; line-height: 1.55; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -67,7 +58,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
   font-size: 13px; color: var(--c-fg-subtle); transition: background var(--dur), border-color var(--dur), color var(--dur);
 }
 .chip input:checked + span { background: var(--surface-hover); border-color: var(--c-accent); color: var(--text); }
-.chip input:focus-visible + span { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+.chip input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
 .chip input:disabled + span { opacity: 0.4; }
 
 /* Phones keep 44px fields and 16px text (no iOS zoom). */

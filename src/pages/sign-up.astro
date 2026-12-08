@@ -122,19 +122,19 @@ const OPTIONS = [
 <style>
   .su .app__alt a, .su .check .link { text-decoration: none; }
   .su .app__alt a:hover, .su .check .link:hover, .su .app__alt a:focus-visible, .su .check .link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-  .su .app__alt a:focus-visible, .su .check .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .su .app__alt a:focus-visible, .su .check .link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
   /* Account step: Recognition look. Thin display type, a blurred wash, hairline fields, a pill action. */
   .app--center:has([data-signup]) { position: relative; isolation: isolate; overflow: clip; padding-top: clamp(56px, 9vh, 112px); }
   .app--center:has([data-signup])::before { content: ''; position: absolute; z-index: -1; inset: -10% -10% auto; height: 560px; pointer-events: none;
     background: radial-gradient(48% 60% at 28% 20%, rgba(154,174,255,.22), transparent 70%), radial-gradient(40% 50% at 72% 10%, rgba(255,196,160,.16), transparent 70%); filter: blur(40px); }
   .su:has([data-signup]) { max-width: 480px; }
-  .su:has([data-signup]) .su__title { font-weight: 300; font-size: clamp(2.4rem, 1.8rem + 2.6vw, 3.6rem); letter-spacing: -0.05em; }
-  .su:has([data-signup]) .su__lead { font-weight: 300; color: var(--text-3); margin-bottom: 40px; }
+  .su:has([data-signup]) .su__title { font-weight: 600; font-size: clamp(2.4rem, 1.8rem + 2.6vw, 3.6rem); letter-spacing: -0.05em; }
+  .su:has([data-signup]) .su__lead { font-weight: 400; color: var(--text-3); margin-bottom: 40px; }
   .su:has([data-signup]) .app__kicker { margin-bottom: 28px; }
   .su:has([data-signup]) .app__kicker a { text-transform: uppercase; letter-spacing: .14em; font-size: 11.5px; color: var(--text-3); text-decoration: none; }
   [data-signup] { display: flex; flex-direction: column; gap: 22px; }
   [data-signup] .field > span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-  [data-signup] .input { background: transparent; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding-left: 0; padding-right: 0; min-height: 48px; font-size: 18px; font-weight: 300; box-shadow: none; }
+  [data-signup] .input { background: transparent; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding-left: 0; padding-right: 0; min-height: 48px; font-size: 18px; font-weight: 400; box-shadow: none; }
   [data-signup] .input:focus { background: transparent; border-bottom-color: var(--accent); }
   [data-signup] .field small { font-size: 12.5px; }
   [data-signup] .check { flex-direction: row; align-items: center; gap: 12px; font-size: 13.5px; }
@@ -157,12 +157,12 @@ const OPTIONS = [
     transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease), background var(--m-hover) var(--m-ease); }
   a.su__opt:hover { transform: translateY(-3px); box-shadow: var(--ds-elev-2, 0 18px 40px -20px rgba(0,0,0,.4)); }
   a.su__opt:active { transform: translateY(-1px); }
-  a.su__opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  a.su__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   .su__ico { display: grid; place-items: center; width: 64px; height: 64px; color: var(--text); transition: transform var(--m-card) var(--m-ease); }
   .su__ico svg { width: 100%; height: 100%; }
   a.su__opt:hover .su__ico { transform: scale(1.06); }
   .su__txt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .su__txt b { font-size: 24px; font-weight: 300; letter-spacing: -0.03em; }
+  .su__txt b { font-size: 24px; font-weight: 500; letter-spacing: -0.03em; }
   .su__txt small { font-size: 14px; line-height: 1.4; color: var(--text-3); }
   .su__opt.is-soon .su__ico, .su__opt.is-soon .su__txt { opacity: 0.45; }
   .su__soon { position: absolute; top: 14px; right: 14px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }

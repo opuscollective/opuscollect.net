@@ -58,7 +58,7 @@
 .mb-person__top small { display: block; font-size: 12px; color: var(--c-fg-faint); }
 .mb-person__why { font-size: 13px; color: var(--c-fg-subtle); line-height: 1.5; }
 .mb-person__why strong { color: var(--text); font-weight: 500; }
-.mb-person .btn-app { min-height: 40px; font-size: 14px; }
+.mb-person .btn-app { min-height: var(--h-ctl-sm); font-size: var(--fs-sub); }
 
 /* Release page */
 .rp { max-width: 1000px; margin: 0 auto; padding: clamp(32px, 7vw, 88px) var(--gutter) 96px; }

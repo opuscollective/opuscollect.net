@@ -302,7 +302,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
   .fut__filters { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); }
   .fut__filters button { min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font-size: 14px; }
   .fut__filters button[aria-checked='true'] { background: var(--text); color: var(--bg); }
-  .fut__filters button:focus-visible, .fut__item:focus-visible, .fut__btn:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+  .fut__filters button:focus-visible, .fut__item:focus-visible, .fut__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
   .fut__signin { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; }
   .fut__mine { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--text-2); font-size: 14px; font-weight: 500; white-space: nowrap;

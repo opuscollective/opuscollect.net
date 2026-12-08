@@ -50,7 +50,7 @@ const user = Astro.locals.user;
   .pp__ctas { display: flex; flex-wrap: wrap; gap: 10px; }
   .pp__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); color: var(--text); font-size: 15px; font-weight: 500; }
   .pp__btn--go { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .pp__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pp__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   @media (max-width: 760px) {
     .pp__hero { margin: 0; border-radius: 0; }
     .pp__cols { grid-template-columns: 1fr; margin-top: 44px; }

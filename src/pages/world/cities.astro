@@ -23,7 +23,7 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
     <div class="app__wrap app__wrap--wide mc" style="margin-inline:auto">
       <p class="t-meta app__kicker"><a href="/world" class="mc__back">World</a></p>
       <h1 class="app__title">My Cities</h1>
-      <p class="app__lead">Follow the cities you work in, travel to or want to reach. Their events lead in Events and Our Future, and you can save any of them to My Future. Following a city doesn’t change your profile location.</p>
+      <p class="app__lead">Follow the cities you work in, travel to or want to reach. Their events lead in Events, and you can save any of them to My Future. Following a city doesn’t change your profile location.</p>
 
       {!user && (
         <div class="row" style="margin-top:24px">
@@ -96,7 +96,7 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
   @media (hover: hover) { .mc__card:hover { transform: translateY(-2px); } }
   .mc__card.is-off { opacity: 0.55; }
   .mc__hit { position: absolute; inset: 0; z-index: 1; }
-  .mc__hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .mc__hit:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   .mc__media { aspect-ratio: 2.4; background: var(--tone, var(--surface-sunken)); display: grid; place-items: center; }
   .mc__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .mc__initial { font-size: 44px; font-weight: 500; letter-spacing: -0.04em; color: var(--text-3); }
@@ -106,5 +106,5 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
   .mc__follow { position: relative; z-index: 2; flex-shrink: 0; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer;
     transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease), border-color var(--m-control) var(--m-ease); }
   .mc__follow:not(.is-on) { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .mc__follow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mc__follow:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 </style>

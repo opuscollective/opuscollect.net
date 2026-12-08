@@ -14,7 +14,7 @@
 .bz-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .bz-in2 { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text); font-weight: 500; font-size: 15px; }
 .bz-in2:hover { background: var(--surface-hover); }
-.bz-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bz-go:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .bz-roll { margin: 0; padding: 0; list-style: none; }
 .bz-roll li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 18px; align-items: center; padding: 16px 0; }
 .bz-roll li + li { border-top: 1px solid var(--line-faint); }

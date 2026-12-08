@@ -18,7 +18,7 @@ if (!e || e.organizer.userId !== user.id || e.status === 'canceled' || e.past) r
     <div class="app__wrap" style="margin-inline:auto">
       <p class="t-meta app__kicker"><a class="link" href={e.href}>{e.title}</a></p>
       <h1 class="app__title">Edit event</h1>
-      <p class="app__lead">If you change the date or time, everyone who saved it sees the new one in My Future.</p>
+      <p class="app__lead">If you change the date or time, everyone who saved it sees the new one in their events.</p>
       <EventForm event={e} />
     </div>
   </section>
