@@ -19,10 +19,6 @@
 .wk-shadow { box-shadow: 0 30px 60px -28px var(--wk-shadow), 0 2px 6px rgba(0, 0, 0, 0.18); }
 
 /* Artwork-tinted light: the cover, scaled up and blurred, fades into the page. Decorative only. */
-.wk-wash { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 92%); mask-image: linear-gradient(to bottom, #000 30%, transparent 92%); }
-.wk-wash img { position: absolute; left: 50%; top: -40%; width: 70%; max-width: none; aspect-ratio: 1; object-fit: cover; transform: translateX(-10%); filter: blur(90px) saturate(1.1); opacity: var(--wk-wash); }
-.wk-wash--b img { top: -10%; transform: translateX(-90%); }
 
 /* ---------- Overview: the stage ---------- */
 .wk-stage { position: relative; isolation: isolate; min-height: clamp(560px, calc(100svh - var(--hdr-h) - var(--pnav-h)), 840px); display: flex; align-items: center; }

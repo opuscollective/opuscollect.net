@@ -220,7 +220,7 @@ const STEPS = ['You', 'Confirm', 'Live'];
   .st__steps .is-now { color: var(--text); }
   .st__steps .is-now span { background: var(--text); color: var(--bg); border-color: var(--text); }
   .st__steps .is-done span { background: var(--surface); }
-  :global(.st .app__title) { font-weight: 300; letter-spacing: -0.045em; }
+  :global(.st .app__title) { font-weight: 600; letter-spacing: -0.045em; }
   /* The photo leads: it is the one thing people skip, and the one thing World needs. */
   .st__photo { display: flex; align-items: center; gap: 18px; }
   .st__face { flex: none; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
@@ -234,8 +234,8 @@ const STEPS = ['You', 'Confirm', 'Live'];
   .st__fine { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-3); text-align: center; }
   .st__live { position: relative; isolation: isolate; overflow: hidden; padding: clamp(24px, 5vw, 36px); border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .st__live::before { content: ''; position: absolute; z-index: -1; inset: -40% -10% auto 30%; height: 240px; filter: blur(40px); background: radial-gradient(50% 60% at 50% 40%, rgba(154,174,255,.26), transparent 70%); pointer-events: none; }
-  .st__live-t { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 2.8rem); font-weight: 300; letter-spacing: -0.045em; line-height: 1.05; }
-  .st__live-u { margin: 12px 0 0; font-size: clamp(1rem, .9rem + .6vw, 1.3rem); font-weight: 300; word-break: break-all; }
+  .st__live-t { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 2.8rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1.05; }
+  .st__live-u { margin: 12px 0 0; font-size: clamp(1rem, .9rem + .6vw, 1.3rem); font-weight: 400; word-break: break-all; }
   .st__live-s { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-3); }
   .st__live-a { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   .st__next { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }

@@ -13,7 +13,7 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 - Never without Bogo's OK: production deploys, migrations on the preview or production database, paid services, payments, brand or homepage-hero changes, new top-level destinations, a database change made only for a visual improvement.
 
 ## Brand and look
-- **Black and white.** Dark is the default and is matte black (`--bg` #0a0a0a, type #f4f4f4); light is pure white. Grays are purely neutral, no warm or cool cast. Colour appears only where it means something: Verified blue, sage for Online / Open now, red for Live, Discord blurple on Discord things, the Home tiles, artwork and photography.
+- **Black and white.** Dark is the default and is matte black (`--bg` #0a0a0a, type #f4f4f4); light is pure white. Grays are purely neutral, no warm or cool cast. Colour appears only where it means something: Verified blue, sage for Online / Open now, red for Live, Discord blurple on Discord things, the Home tiles, artwork and photography. No colour wash behind pages (removed from About and Works, Bogo 2026-12-08).
 - **Type: the device's system font.** No web font; only the wordmark ("OPUS COLLECTIVE", Space Grotesk caps, beside the OC mark) has its own face. No mono for labels.
 - "Apple-inspired presentation. Opus-original interaction." Hierarchy, composition and imagery; minimal never means tiny type or empty space.
 - **People are circles; places, experiences and works are rectangles** (`--r-card`). An image on everything: photo, else latest release art, else the quiet Opus mark. Never initials.
@@ -24,14 +24,14 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 - `src/styles/tokens.css`: colour roles per theme, and one scale for type (`--fs-*`, weights `--fw-copy` 400 / `--fw-ui` 500 / `--fw-title` 600), space (`--s-*`), corners (`--r-xs` 4 pictures, `--r-sm` 6 fields, `--r-md` / `--r-card` 10 cards and menus, `--r-lg` 14 panels, `--r-xl` 20 dialogs, `--r-pill`), control heights (`--h-ctl-sm` 36, `--h-ctl` 44, `--h-ctl-lg` 48), content widths (`--w-form` 440, `--w-read` 640, `--w-page` 760, `--w-list` 980, `--w-wide` 1200), focus (`--focus-ring`) and motion (`--m-*`, follows the Motion setting).
 - `src/styles/system.css` (loaded on every page): **one button** (`.btn-app`, `.px-btn`, `.ds-btn` are the same component: filled, `--ghost` / `--line` outline, `--danger`, `--sm`, `--lg`, `--block`), the caps **label** (`.label`, `.t-meta`, `.app__kicker`, eyebrows), **menus** (`.menu`, `.menu__row`), **states** (`.state` empty and error, `.skel` loading), marketing type (`.ds-*`).
 - `src/styles/app.css`: the app page frame (`.app`, `.app__wrap`), the one page title (`.app__title`), forms (`.field`, `.input`), `.notice`, `.panel`, chips. `src/styles/product.css`: the product sub-nav and editorial sections for visitor pages. Feature sheets (`world.css`, `business.css`, `works.css`, ...) hold only what is particular to that feature.
-- Rules: weight 300 only on the marketing hero, the member hello and the sign-in / sign-up titles. One focus ring everywhere. Buttons are sized with modifiers, never restyled per page. Touch targets are 44px on phones. New literal colours, radii or font sizes need a reason; prefer a token.
+- Rules: weight 300 only on the homepage hero (Bogo 2026-12-08: the hero is the one typography exception; stronger type everywhere else). World's "Welcome back" hello is still light and goes with the World milestone. One focus ring everywhere. Buttons are sized with modifiers, never restyled per page. Touch targets are 44px on phones. New literal colours, radii or font sizes need a reason; prefer a token.
 - Known debt, by milestone, is listed in `docs/refinement-audit.md` (for example the profile file's superseded `.lp` / `.mp` rules, World's 110 KB sheet, 260 distinct font sizes).
 
 ## Navigation and shell
 - **Visitors**: the marketing header (wordmark left, World and Network centred, Sign in and Join Opus right) and the footer. **Members**: an app, no marketing header on desktop and no footer.
 - **Member rail** (`AppRail.astro`), desktop: Home (`/account/world`), World, Sessions, Messages; at the bottom the member's row, Discord, More. Phones: a bottom tab bar (Home, World, Sessions, Messages, Profile) and the slim top bar with the wordmark and a menu.
 - **More is one list** (`MEMBER_MORE` in `src/data/site.ts`), shown by the rail's More on desktop and by the top-bar menu on phones: Connections, My Cities, List your studio, Your bookings, Settings, About, Privacy and terms (plus theme, motion, Sign out).
-- Home is eight colour tiles and nothing else (Events, Future, Works, Studios, Groups, Network, Cities, Settings); the rail keeps Home lit on those places.
+- Home is seven colour tiles and nothing else (Events, Works, Studios, Groups, Network, Cities, Settings); the rail keeps Home lit on those places. Future is off Home (Bogo 2026-12-08); its pages and data stay.
 - No stacked bars: World's own sub-bar is hidden for members at every width. Never add a top-level item without asking Bogo. Signing in lands in World.
 
 ## Product areas
@@ -45,7 +45,7 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 - Opus = the technology; Opus Collective = the people and culture. Opus's assistant is "Opus" (structured intents, no generative AI).
 
 ## Intentionally off or deferred (do not expose; flag ambiguity)
-Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), paid hiring (`HIRE_ENABLED`, migration 0013 must not be applied), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, Demos, the old Community / Join / Summit pages (Bogo retired them 2026-12-02; still to be removed with the Events pass). Future and Events are listed as deferred in the 2026-12-08 brief but are tiles on Home since 2026-12-03: asked Bogo, unchanged until he answers.
+Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), paid hiring (`HIRE_ENABLED`, migration 0013 must not be applied), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, Demos, **Future** (Bogo 2026-12-08: off Home and unlinked, `/future` and its data kept; a saved event lives in `/events/mine`). The old Community / Join / Summit pages are redirects (to About, sign-up, Events) and `legacy.css` is gone. **Events stays** as a working area (create, list, save, Discord events); it promotes nothing unfinished: no Summit section, no links to retired pages.
 
 # Part 2 — Reference and decision history
 

@@ -216,7 +216,7 @@
 
   /* App type (signed-in screens, forms, lists). One scale; World's --wt-* sizes are the same steps.
      Weights: 400 copy, 500 names, labels and buttons, 600 page and section titles. 300 is reserved for
-     the marketing hero, the member hello and the sign-in title; nowhere else. */
+     the homepage hero; nowhere else. */
   --fs-title: clamp(1.75rem, 1.45rem + 1.1vw, 2.25rem); /* an app page's one title */
   --fs-head: 1.375rem;   /* 22: section heading */
   --fs-sec: 1.1875rem;   /* 19: sub-section, card title */

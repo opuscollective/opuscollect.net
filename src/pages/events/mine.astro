@@ -31,7 +31,7 @@ const hosting = upcoming.filter((m) => m.role === 'hosting').length;
           <h1 class="px-title">My Events</h1>
           <p class="me-sub">{upcoming.length} coming up{hosting ? ` · hosting ${hosting}` : ''}</p>
         </div>
-        <div class="px-ctas"><a class="px-btn px-btn--go" href="/events/new">Create Event</a><a class="px-btn px-btn--line" href="/future?tab=mine">My Future</a></div>
+        <div class="px-ctas"><a class="px-btn px-btn--go" href="/events/new">Create Event</a></div>
       </div>
       {failed ? <div class="px-state px-state--error"><h3>Your events couldn’t be loaded just now.</h3><p>Please try again in a moment.</p></div>
       : upcoming.length === 0 ? (

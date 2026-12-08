@@ -11,12 +11,12 @@
 .sm-inline { max-width: 420px; }
 .sm__step { display: grid; gap: 16px; }
 .sm__step[hidden] { display: none; }
-.sm__title { margin: 0; font-size: 28px; font-weight: 300; letter-spacing: -0.04em; line-height: 1.1; }
+.sm__title { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; }
 .sm__lead { margin: -6px 0 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .sm__field { display: grid; gap: 6px; font-size: 13px; color: var(--text-3); }
 .sm__field input { height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1px var(--line); }
 .sm__field input:focus { outline: var(--focus-ring); outline-offset: 1px; }
-.sm__code { text-align: center; font-size: 26px !important; letter-spacing: 0.4em; font-weight: 300; }
+.sm__code { text-align: center; font-size: 26px !important; letter-spacing: 0.4em; font-weight: 400; }
 .sm__btn { height: 46px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: opacity var(--m-hover, 160ms), transform var(--m-hover, 160ms); }
 .sm__btn:hover { opacity: 0.88; } .sm__btn:active { transform: scale(0.99); } .sm__btn:disabled { opacity: 0.5; cursor: wait; }
 .sm__msg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--danger-soft, rgba(163, 54, 43, 0.08)); color: var(--danger, #a3362b); font-size: 13.5px; }
@@ -34,9 +34,9 @@
 .sm [data-mount]::before, .sm-inline::before { content: ''; position: absolute; z-index: -1; inset: -30% -20% auto; height: 260px; pointer-events: none; filter: blur(36px);
   background: radial-gradient(50% 60% at 25% 30%, rgba(154,174,255,.24), transparent 70%), radial-gradient(40% 50% at 75% 20%, rgba(255,196,160,.16), transparent 70%); }
 .sm__title { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.6rem); letter-spacing: -0.05em; }
-.sm__lead { color: var(--text-3); font-weight: 300; }
+.sm__lead { color: var(--text-3); font-weight: 400; }
 .sm__field { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-.sm__field input { background: transparent; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line-strong); padding: 0; height: 46px; font-weight: 300; font-size: 18px; }
+.sm__field input { background: transparent; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line-strong); padding: 0; height: 46px; font-weight: 400; font-size: 18px; }
 .sm__field input:focus { outline: 0; border-bottom-color: var(--accent); }
 .sm__btn { height: 52px; font-weight: 400; font-size: 16px; }
 .sm__code { text-transform: none; }

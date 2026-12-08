@@ -38,7 +38,7 @@ const description = `${e.when} · ${e.venue}${e.place ? `, ${e.place}` : ''}. ${
   <ProductNav product="events" />
   <section class="app">
     <div class:list={['app__wrap app__wrap--wide', { 'ev-canceled': canceled }]} style="margin-inline:auto">
-      <p class="t-meta app__kicker"><a class="link" href="/future?tab=our">Our Future</a> · Event</p>
+      <p class="t-meta app__kicker"><a class="link" href="/events">Events</a></p>
       {flash && <p class="notice notice--ok" role="status" style="margin-top:16px">{flash}</p>}
       {canceled && <p class="notice notice--error" style="margin-top:16px"><b>This event was canceled</b> by the organizer.</p>}
       {!canceled && e.past && <p class="notice" style="margin-top:16px"><b>This event has ended.</b></p>}
@@ -80,27 +80,27 @@ const description = `${e.when} · ${e.venue}${e.place ? `, ${e.place}` : ''}. ${
               <>
                 <span class="ev__badge">{canceled ? 'Canceled' : 'You’re hosting'}</span>
                 {!closed && <div class="row"><a class="btn-app" href={`/events/${e.id}/edit`}>Edit event</a><button class="btn-app btn-app--ghost" type="button" data-cancel>Cancel event</button></div>}
-                <p class="ev__fine">It’s in your My Future as Hosting.</p>
+                <p class="ev__fine">It’s in your events as Hosting.</p>
               </>
             ) : !user ? (
               <>
-                {!closed && <a class="btn-app btn-app--block" href={`/sign-in?next=${encodeURIComponent(`/events/${e.id}`)}`}>Sign in to add to My Future</a>}
+                {!closed && <a class="btn-app btn-app--block" href={`/sign-in?next=${encodeURIComponent(`/events/${e.id}`)}`}>Sign in to save this event</a>}
                 <p class="ev__fine">Saving keeps it in your timeline. It isn’t a ticket or an RSVP.</p>
               </>
             ) : save ? (
               <>
-                <span class="ev__badge" data-save-badge>In My Future</span>
+                <span class="ev__badge" data-save-badge>Saved</span>
                 <div class="ev__seg" role="group" aria-label="Your plans">
                   {Object.entries(RELATIONS).map(([k, v]) => <button type="button" data-rel={k} aria-pressed={save === k ? "true" : "false"}>{v}</button>)}
                 </div>
-                <button class="btn-app btn-app--ghost" type="button" data-unsave>Remove from My Future</button>
+                <button class="btn-app btn-app--ghost" type="button" data-unsave>Remove from saved</button>
                 <p class="ev__fine">Only you see this. It isn’t a ticket or an RSVP{e.link ? '; use the organizer’s link for that' : ''}.</p>
               </>
             ) : closed ? (
               <p class="ev__fine">{canceled ? 'Canceled events can’t be saved.' : 'This event has ended.'}</p>
             ) : (
               <>
-                <button class="btn-app btn-app--block" type="button" data-save>Add to My Future</button>
+                <button class="btn-app btn-app--block" type="button" data-save>Save event</button>
                 <p class="ev__fine">Keeps it in your timeline. It isn’t a ticket or an RSVP.</p>
               </>
             )}
@@ -110,7 +110,7 @@ const description = `${e.when} · ${e.venue}${e.place ? `, ${e.place}` : ''}. ${
           {myInvite === 'invited' && !closed && (
             <div class="panel ev__act" data-invite>
               <h2 style="margin:0">You’re invited to perform</h2>
-              <p class="dim" style="margin:0">{e.organizer.name} wants to feature you. Accept and you’ll be listed as performing, and it goes into your My Future.</p>
+              <p class="dim" style="margin:0">{e.organizer.name} wants to feature you. Accept and you’ll be listed as performing, and it goes into your events.</p>
               <div class="row"><button class="btn-app" type="button" data-respond="accept">Accept</button><button class="btn-app btn-app--ghost" type="button" data-respond="decline">Decline</button></div>
             </div>
           )}

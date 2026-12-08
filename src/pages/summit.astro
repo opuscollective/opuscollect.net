@@ -1,14 +1,5 @@
 ---
-/** Opus Collective page carried over from the v23 site. Content lives in src/legacy/events.html. */
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import ProductNav from '@/components/product/ProductNav.astro';
-import html from '@/legacy/events.html?raw';
-import '@/styles/legacy.css';
+/** Retired (Bogo 2026-12-02): one of the three original pages. The address still works and leads somewhere current. */
+export const prerender = false;
+return Astro.redirect('/events', 301);
 ---
-<BaseLayout title="The Opus Summit" description="Opus Collective events: The Opus Summit, conferences and community sessions for independent music." image="/images/event-opus-sessions.jpg">
-  <ProductNav product="collective" current="summit" />
-  <div class="legacy"><Fragment set:html={html} /></div>
-</BaseLayout>
-<script>
-  import '@/scripts/legacy-site.js';
-</script>

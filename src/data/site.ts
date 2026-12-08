@@ -88,7 +88,6 @@ export const NAV: NavItem[] = [
     groups: [{ links: [
       { label: 'Upcoming events', href: '/events' },
       { label: 'Create an event', href: '/events/new' },
-      { label: 'The Opus Summit', href: '/summit' },
     ] }],
   },
   {
@@ -126,8 +125,6 @@ export const NAV: NavItem[] = [
     label: 'Collective', href: '/collective', line: 'Beyond the platform.',
     groups: [{ links: [
       { label: 'About the Collective', href: '/collective' },
-      { label: 'Community programs', href: '/community' },
-      { label: 'The Opus Summit', href: '/summit' },
     ] }],
   },
 ];

@@ -80,8 +80,8 @@
 .px-sec + .px-sec:not([class*='px-tone']) { padding-top: 0; }
 
 /* Surfaces: white (default page), cream, paper and ink. Ink and cream fix their own text colours. */
-.px-tone-cream { background: var(--px-cream); color: var(--px-cream-ink); --text: #1a1a1a; --text-2: #484848; --text-3: #666666; --line: #dcdcdc; --line-faint: #e6e6e6; --line-strong: #c8c8c8; --surface: #fafafa; }
-.px-tone-ink { background: var(--px-ink); color: var(--px-ink-text); --text: #f4f4f4; --text-2: #b0b0b0; --text-3: #8a8a8a;
+.px-tone-cream { background: var(--px-cream); color: var(--px-cream-ink); --bg: var(--px-cream); --text: #1a1a1a; --text-2: #484848; --text-3: #666666; --line: #dcdcdc; --line-faint: #e6e6e6; --line-strong: #c8c8c8; --surface: #fafafa; }
+.px-tone-ink { background: var(--px-ink); color: var(--px-ink-text); --bg: var(--px-ink); --text: #f4f4f4; --text-2: #b0b0b0; --text-3: #8a8a8a;
   --line: rgba(255, 255, 255, 0.12); --line-faint: rgba(255, 255, 255, 0.07); --line-strong: rgba(255, 255, 255, 0.2); --surface: #111111; --surface-hover: #1b1b1b; --surface-sunken: #151515; }
 .px-tone-paper { background: var(--bg); }
 .px-tone-white { background: var(--surface); }

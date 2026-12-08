@@ -17,7 +17,6 @@ const REL: Rel[] = [
 const [main, ...rest] = REL;
 ---
 <div class="wp" data-wp role="group" aria-label="Example Opus Profile with a résumé section">
-  <div class="wp__glow" aria-hidden="true"></div>
   <div class="wp__card">
     <span class="px-tag px-tag--example wp__ex">Example profile</span>
     <header class="wp__id">
@@ -74,8 +73,6 @@ const [main, ...rest] = REL;
 
 <style>
   .wp { position: relative; isolation: isolate; }
-  .wp__glow { position: absolute; z-index: -1; inset: -14% -10%; background: radial-gradient(60% 55% at 70% 30%, rgba(232,161,91,0.30), transparent 70%), radial-gradient(50% 50% at 25% 80%, rgba(181,71,107,0.22), transparent 70%); filter: blur(30px); pointer-events: none; }
-  :global(:root[data-theme='light']) .wp__glow { opacity: 0.55; }
   .wp__card { position: relative; display: grid; gap: 20px; padding: clamp(20px, 2.6vw, 34px); border-radius: 18px; background: var(--surface); box-shadow: var(--ds-elev-3); }
   .wp__ex { position: absolute; top: 16px; right: 16px; }
   .wp__id { display: flex; align-items: center; gap: 16px; padding-right: 110px; }
