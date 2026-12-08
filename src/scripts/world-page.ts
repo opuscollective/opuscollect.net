@@ -25,6 +25,7 @@ import type { WorldStats } from '@/lib/world';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
 import { countryName } from '@/data/places';
+import './play-preview';
 import { previewHtml, previewSkeleton, previewError, overlapHtml, type OverlapView } from '@/lib/world-preview';
 import { installImageFallbacks } from '@/lib/media';
 import { CITIES, citySlug, findCity } from '@/data/cities';

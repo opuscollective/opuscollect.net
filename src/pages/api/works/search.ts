@@ -10,6 +10,6 @@ export const GET: APIRoute = async ({ locals, url }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
     await limit(locals.runtime.env.DB, `works-find:${locals.user.id}`, 120, 10 * 60_000);
-    return json({ results: await searchSongs(url.searchParams.get('q') ?? '') });
+    return json(await searchSongs(url.searchParams.get('q') ?? '', ['deezer', 'spotify'].includes(url.searchParams.get('src') ?? '') ? url.searchParams.get('src')! : 'all', locals.runtime.env));
   } catch (e) { return fail(e); }
 };

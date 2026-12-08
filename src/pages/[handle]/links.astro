@@ -13,7 +13,7 @@ import SocialRow from '@/components/profile/SocialRow.astro';
 import { socialLabel } from '@/data/socials';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import { memberStats } from '@/server/progress';
-import { levelOf, points, resolveTitle } from '@/lib/progress';
+import { resolveTitle } from '@/lib/progress';
 import { pageStyle } from '@/lib/page-style';
 import '@/styles/app.css';
 import '@/styles/profile.css';
@@ -37,7 +37,6 @@ const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
 const founder = p.distinction === 'founder';
 const look = pageStyle(page.accent, page.backdrop, p.distinction);
 const stats = await memberStats(db, ownerId, p);
-const lv = levelOf(points(stats));
 const title = resolveTitle(page.title || (founder ? 'founder' : ''), stats, p.distinction);
 const showLevel = !page.hide.includes('journey');
 const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
@@ -49,11 +48,10 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
       {isOwner && p.status !== 'published' && <p class="lk__draft">Draft preview. Publish your profile to share this link.</p>}
       <div class="lk__photo" style={photo ? `background-image:url(${photo})` : ''} role="img" aria-label={p.displayName}>{!photo && p.displayName.slice(0, 1).toUpperCase()}</div>
       <h1>{p.displayName}{p.verification === 'verified' && <VerifiedBadge size={18} />}</h1>
-      {(title || founder || showLevel) && (
+      {(title || founder) && (
         <p class="lk__rank">
           {founder && <FounderMark />}
           {title && !(founder && title === 'Founder') && <span class="lk__title">{title}</span>}
-          {showLevel && <span class="lk__lv">Level {lv.level}{title !== lv.name && ' · ' + lv.name}</span>}
         </p>
       )}
       <p class="lk__sub">{[roles[0], where].filter(Boolean).join(' · ')}</p>

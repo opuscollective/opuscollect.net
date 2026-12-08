@@ -10,11 +10,11 @@ import type { Listing } from '@/types/directory';
 import { madeWith, profileReleases } from './releases';
 import { RELEASE_KINDS } from '@/data/music';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
-import { publicClans, publicMusicians, publicStudios } from './directory';
+import { publicClans, publicMusicians, publicStudios, withProof } from './directory';
 import { membershipsOf, roster } from './clans';
 import { money } from '@/lib/booking-time';
 import { feedbackReady, tracksBy } from './feedback';
-import { getPageConfig } from './page-config';
+import { getPageConfig, yearsLine } from './page-config';
 
 export interface PreviewLink { key: string; label: string; url: string }
 export interface PreviewService { name: string; detail: string; price: string; description: string }
@@ -48,6 +48,12 @@ export interface ProfileDetail {
   workedWith?: { n: number; people: { name: string; photo: string | null }[] };
   /** Published groups they are an active member of. */
   groups?: { name: string; href: string; photo: string | null }[];
+  /** "8 years making music", from the year they gave. */
+  years?: string;
+  /** What they did, first: up to three works with their role on each (their Signatures or Featured work lead). `id` asks for a 30-second preview. */
+  top?: { id: string; title: string; url: string; cover: string | null; line: string }[];
+  /** Everything they are credited on. */
+  worksTotal?: number;
 }
 
 const LINK_LABEL: Record<string, string> = Object.fromEntries(SOCIALS.map((x) => [x.key, x.label]));
@@ -103,8 +109,14 @@ async function realDetail(env: Env, l: Listing): Promise<ProfileDetail | null> {
     ]);
     const seen = new Map<string, { name: string; photo: string | null }>();
     for (const m of made.values()) for (const x of m.people) if (!seen.has(x.name)) seen.set(x.name, { name: x.name, photo: mediaUrl(x.photoKey) });
+    const lead = [...(page?.essentials ?? []), page?.featured ?? ''];
+    const ranked = [...rels.filter((x) => lead.includes(x.id)).sort((a, b) => lead.indexOf(a.id) - lead.indexOf(b.id)), ...rels.filter((x) => !lead.includes(x.id))];
     return {
       ...base,
+      years: yearsLine(page?.since ?? 0) || undefined,
+      top: ranked.slice(0, 3).map((x) => ({ id: x.id, title: x.title, url: '/r/' + x.id, cover: mediaUrl(x.coverKey),
+        line: [x.roles.filter((r) => r !== 'Primary Artist' || !x.own).join(', ') || RELEASE_KINDS[x.kind], x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),
+      worksTotal: rels.length,
       tagline: page?.tagline || undefined,
       song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,
       workedWith: seen.size ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
@@ -190,6 +202,7 @@ export async function worldDetail(env: Env, id: string): Promise<{ listing: List
     return l ? { listing: l, detail: sampleDetail(l) } : null;
   }
   const [m, s, c] = await Promise.all([publicMusicians(env.DB, id), publicStudios(env.DB, id), publicClans(env.DB, id).catch(() => [])]);
+  if (m[0]) await withProof(env, m);
   const l: Listing | undefined = m[0] ?? s[0] ?? c[0];
   if (!l) return null;
   const detail = await realDetail(env, l);

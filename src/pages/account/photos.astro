@@ -1,0 +1,95 @@
+---
+/**
+ * The member's photo portfolio (Bogo 2026-12-08: photographers upload their photos straight into Opus).
+ * Few words: a title, one Add button, the photos. They show on the profile as a collage and back the visual
+ * specialties (src/lib/specialty-proof.ts). Each photo is shrunk in the browser and its metadata stripped.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { PHOTOS_MAX, getMyProfile, listGallery } from '@/server/profiles';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/photos');
+const db = Astro.locals.runtime.env.DB;
+const profile = await getMyProfile(db, user.id);
+if (!profile) return Astro.redirect('/start');
+const photos = await listGallery(db, profile.id).catch(() => []);
+---
+<BaseLayout title="Photos" noindex assistant={false}>
+  <section class="app">
+    <div class="app__wrap ph" style="margin-inline:auto" data-ph data-max={PHOTOS_MAX}>
+      <a class="ph__back" href={`/${profile.handle}#photos`}>‹ {profile.displayName}</a>
+      <h1 class="app__title">Photos</h1>
+      <div class="ph__bar">
+        <label class="btn-app ph__add"><input type="file" accept="image/*" multiple hidden data-pick />Add photos</label>
+        <span class="ph__n" data-n>{photos.length} / {PHOTOS_MAX}</span>
+      </div>
+      <p class="ph__say" data-say role="status"></p>
+      <ul class="ph__grid" role="list" data-grid>{photos.map((x) => (
+        <li data-id={x.id}><img src={x.url} alt="" loading="lazy" /><button type="button" data-rm aria-label="Remove photo">×</button></li>
+      ))}</ul>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { prepareImage } from '@/scripts/image';
+  const root = document.querySelector<HTMLElement>('[data-ph]');
+  if (root) {
+    const max = Number(root.dataset.max);
+    const grid = root.querySelector<HTMLElement>('[data-grid]')!;
+    const say = root.querySelector<HTMLElement>('[data-say]')!;
+    const n = root.querySelector<HTMLElement>('[data-n]')!;
+    const pick = root.querySelector<HTMLInputElement>('[data-pick]')!;
+    const count = () => { n.textContent = `${grid.children.length} / ${max}`; };
+    const tile = (id: string, url: string) => {
+      const li = document.createElement('li'); li.dataset.id = id;
+      const img = document.createElement('img'); img.src = url; img.alt = '';
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.rm = ''; b.setAttribute('aria-label', 'Remove photo'); b.textContent = '×';
+      li.append(img, b); return li;
+    };
+    pick.addEventListener('change', async () => {
+      const files = [...(pick.files ?? [])].slice(0, Math.max(0, max - grid.children.length));
+      if (!files.length) { say.textContent = pick.files?.length ? `Your portfolio holds ${max} photos. Remove one first.` : ''; return; }
+      let done = 0;
+      for (const f of files) {
+        say.textContent = `Adding ${done + 1} of ${files.length}…`;
+        try {
+          const blob = await prepareImage(f, 2000, 'free');
+          const res = await fetch('/api/photos', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg' }, body: blob });
+          const d = (await res.json().catch(() => ({}))) as { photo?: { id: string; url: string }; error?: string };
+          if (!res.ok || !d.photo) throw new Error(d.error ?? 'That photo didn’t upload. Try again.');
+          grid.append(tile(d.photo.id, d.photo.url)); done++; count();
+        } catch (e) { say.textContent = (e as Error).message; pick.value = ''; return; }
+      }
+      say.textContent = done === 1 ? 'Added. It’s on your profile.' : `${done} added. They’re on your profile.`;
+      pick.value = '';
+    });
+    grid.addEventListener('click', async (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rm]');
+      const li = b?.closest<HTMLElement>('li');
+      if (!b || !li) return;
+      // Two taps: the first arms it.
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Remove?'; window.setTimeout(() => { delete b.dataset.sure; b.textContent = '×'; }, 3000); return; }
+      b.disabled = true;
+      const res = await fetch('/api/photos?id=' + encodeURIComponent(li.dataset.id!), { method: 'DELETE', credentials: 'same-origin' });
+      if (res.ok) { li.remove(); count(); say.textContent = ''; } else { b.disabled = false; say.textContent = 'That didn’t remove. Try again.'; }
+    });
+  }
+</script>
+
+<style is:global>
+  .ph { max-width: 720px; }
+  .ph__back { display: inline-block; margin-bottom: 18px; font-size: 14px; color: var(--text-3); text-decoration: none; }
+  .ph__back:hover { color: var(--text); }
+  .ph__bar { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
+  .ph__add { cursor: pointer; }
+  .ph__n { font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ph__say { min-height: 20px; margin: 12px 0 8px; font-size: 14px; color: var(--text-3); }
+  .ph__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .ph__grid li { position: relative; aspect-ratio: 1; border-radius: var(--r-card); overflow: hidden; background: var(--surface-sunken); }
+  .ph__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ph__grid button { position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; padding: 0 9px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+  @media (max-width: 600px) { .ph__grid { grid-template-columns: repeat(3, 1fr); } }
+</style>

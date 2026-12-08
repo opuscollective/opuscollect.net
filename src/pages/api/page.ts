@@ -37,7 +37,11 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
     }
     const p = await getMyProfile(env.DB, locals.user.id);
     if (!p) throw new HttpError(404, 'Set up your profile first.');
-    const body = await readJson<Record<string, unknown>>(request);
+    let body = await readJson<Record<string, unknown>>(request);
+    const cur0 = await getPageConfig(env.WAITLIST, p.id);
+    // Years making music is asked on its own (setup, the add-a-credit screen): only that one answer changes.
+    if (body.sinceOnly === true) body = { ...cur0, since: body.since };
+    else if (!('since' in body)) body.since = cur0.since;
     // The full showcase is for Verified members. Picks and lines saved earlier are kept, never dropped,
     // so they return when the member is verified.
     if (!canShowcase(p.verification)) { const cur = await getPageConfig(env.WAITLIST, p.id); body.essentials = cur.essentials; body.notes = cur.notes; }

@@ -26,6 +26,9 @@ interface Env {
   /** Discord servers connected by members (src/server/discord.ts). Optional: off until the app's id, its client secret and the bot token are all set (the last two as secrets, `wrangler secret put`). */
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
+  /** Spotify developer app (Bogo 2026-12-07): song search asks Spotify first when both are set. */
+  SPOTIFY_CLIENT_ID?: string;
+  SPOTIFY_CLIENT_SECRET?: string;
   DISCORD_BOT_TOKEN?: string;
   /** The official Opus Discord server's id: its busy voice channels show as live sessions (syncVoice in src/server/discord.ts). Needs the server's Widget switched on. */
   DISCORD_VOICE_GUILD_ID?: string;
