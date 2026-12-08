@@ -180,17 +180,16 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             )}
           </div>
           <p class="lp__what">{page.tagline || roles[0] || 'Opus member'}</p>
-          {(where || awayCity || (page.tagline && roles[0])) && (
+          {(where || awayCity || facts.length > 0 || (page.tagline && roles[0])) && (
             <p class="lp__city">
               {page.tagline && roles[0] && <span>{roles[0]}</span>}
               {where && (worldCity ? <a class="mp__where" href={cityHref(worldCity)}>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</a> : <span>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</span>)}
               {awayCity && <a class="mp__where is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>}
+              {facts.map((f) => <span>{f}</span>)}
             </p>
           )}
-          {facts.length > 0 && <p class="lp__city lp__facts">{facts.map((f) => <span>{f}</span>)}</p>}
-          {creating && <p class="lp__since">{creating}</p>}
-          {since && <p class="lp__since">{discoveredOpus(since)}</p>}
-          {isOwner && !page.since && <a class="mp__hint" href="/works/add">Say how long you’ve made music</a>}
+          {(creating || since) && <p class="lp__since">{creating && <span>{creating}</span>}{since && <span>{discoveredOpus(since)}</span>}</p>}
+          {isOwner && !page.since && <a class="mp__hint" href="/works/add">Say when you started creating</a>}
           {founder && <p class="lp__founder"><FounderMark /></p>}
           {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={24} /></div>}
           {page.links.length > 0 && (
@@ -341,7 +340,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             <section class="lp__sec lp__hid">
               <h2 class="lp__h">Only you see these</h2>
               <ul class="lp__hidl" role="list">{unbacked.map((u) => (
-                <li><b>{u.label}</b><span>Shows once you add {u.need}.</span><a class="link" href={u.href}>{u.cta}</a></li>
+                <li><b>{u.label}</b><span>Shows once you add {u.need}.</span><a href={u.href}>{u.cta}</a></li>
               ))}</ul>
             </section>
           )}
@@ -358,7 +357,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           )}
           {show('works') && (works.length > 0 || isOwner) && (
             <section class="lp__sec" id="works">
-              <h2 class="lp__h">Works</h2>
+              <h2 class="lp__h">Collection</h2>
               {works.length > 0 ? (
                 <>
                   <ul class:list={['rl', { 'is-one': works.length === 1 }]} role="list" data-works>{works.map((x, i) => (
@@ -379,16 +378,16 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                     </li>
                   ))}</ul>
                   {works.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {works.length}</button>}
-                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a work</a></p>}
+                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a release</a></p>}
                 </>
               ) : (
                 <a class="mp__addwork" href="/works/add"><i aria-hidden="true">+</i><span><b>Add your music</b><small>Search a song, tap it, done</small></span></a>
               )}
             </section>
           )}
-          {show('credits') && (creditRows.length > 0 || p.credits.length > 0 || isOwner) && (
+          {show('credits') && (creditRows.length > 0 || p.credits.length > 0 || (isOwner && works.length === 0)) && (
             <section class="lp__sec" id="credits">
-              <h2 class="lp__h">Credits</h2>
+              <h2 class="lp__h">Works</h2>
               {creditRows.length > 0 || p.credits.length > 0 ? (
                 <>
                   <ul class="crd" role="list" data-credits>
@@ -405,7 +404,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                     })}
                   </ul>
                   {creditRows.length + p.credits.length > CREDITS_FIRST && <button class="mp__allb" type="button" data-all-credits>Show all {creditRows.length + p.credits.length}</button>}
-                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a credit</a></p>}
+                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a work</a></p>}
                 </>
               ) : (
                 <a class="mp__addwork" href="/works/add"><i aria-hidden="true">+</i><span><b>Add songs you worked on</b><small>Search the song, tap what you did</small></span></a>
@@ -822,23 +821,23 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   /* Landing-page look (Bogo 2026-12-03, his own site ballerbogo.com as the reference): one centred column, a large
      picture that fades into the page, the name big, one line, the city, socials, then releases as large covers.
      Levels are gone; cities take their place. Every page closes with "Be a part of the collective." */
-  .mp__inner { max-width: 900px; padding-top: 0; text-align: center; }
+  .mp__inner { --lp-w: 600px; max-width: 900px; padding-top: 0; text-align: center; }
   .mp__head { padding: 0; }
-  .lp__hero { width: min(680px, 100%); aspect-ratio: 1 / 1; margin: 0 auto; background: center 20% / cover no-repeat; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, #000 38%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, #000 38%, transparent 100%); }
+  .lp__hero { width: min(440px, 80vw); aspect-ratio: 1 / 1; margin: 0 auto; background: center 20% / cover no-repeat; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, #000 38%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 46%, #000 38%, transparent 100%); }
   .lp__nohero { width: 96px; height: 96px; margin: 72px auto 0; border-radius: 50%; }
-  .mp__id { align-items: center; margin-top: -72px; position: relative; }
+  .mp__id { align-items: center; margin-top: -44px; position: relative; }
   .lp__nohero + .mp__id { margin-top: 24px; }
   .mp__line { justify-content: center; }
-  .mp__name { font-size: clamp(2.8rem, 1.6rem + 5vw, 5rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1; }
+  .mp__name { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
   .mp__vf > div { left: 50%; transform: translateX(-50%); text-align: left; }
-  .lp__what { margin: 16px 0 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--text-2); max-width: 46ch; text-wrap: balance; }
-  .lp__city { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin: 8px 0 0; font-size: 15px; color: var(--text-3); }
+  .lp__what { margin: 12px 0 0; font-size: 16px; color: var(--text-2); max-width: 46ch; text-wrap: balance; }
+  .lp__city { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin: 6px 0 0; font-size: 14px; color: var(--text-3); }
   .lp__city > * + *::before { content: '·'; margin: 0 9px; color: var(--text-3); }
   .lp__flag { margin-right: .45em; font-style: normal; font-size: .9em; }
   .lp__founder { margin: 14px 0 0; }
-  .mp__soc { margin-top: 18px; }
+  .mp__soc { margin-top: 14px; }
   .mp__soc :global(.soc) { justify-content: center; gap: 10px; }
-  .mp__soc :global(.soc a) { width: 48px; height: 48px; box-shadow: none; color: var(--text); }
+  .mp__soc :global(.soc a) { width: 40px; height: 40px; box-shadow: none; color: var(--text); }
   .mp__linkrow { justify-content: center; margin-top: 6px; }
   .mp__link { color: var(--text-2); font-weight: 400; }
   .mp__head .mp__bio { margin: 18px auto 0; max-width: 54ch; font-size: 15.5px; color: var(--text-2); }
@@ -847,42 +846,47 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   @media (min-width: 861px) { .mp__actions { position: static; margin-top: 24px; } }
   .mp__more div { right: auto; left: 50%; transform: translateX(-50%); text-align: left; }
   .mp__new { margin-top: 48px; }
-  .lp { display: flex; flex-direction: column; gap: clamp(52px, 7vw, 76px); margin-top: clamp(48px, 7vw, 72px); }
-  .lp__h { margin: 0 0 22px; font-size: 13px; font-weight: 400; letter-spacing: .32em; text-transform: uppercase; color: var(--text-3); }
-  .lp__own { margin: 18px 0 0; font-size: 14px; }
+  .lp { display: flex; flex-direction: column; gap: clamp(40px, 5vw, 56px); margin-top: clamp(40px, 5vw, 56px); }
+  /* One column (Bogo 2026-12-08: "clunky and oversize, uneven"): every section sits on the same two edges, --lp-w. */
+  .lp > * { width: 100%; max-width: var(--lp-w); margin-inline: auto; }
+  .lp__h { margin: 0 0 18px; font-size: 12px; font-weight: 400; letter-spacing: .32em; text-transform: uppercase; color: var(--text-3); }
+  .lp__own { margin: 16px 0 0; font-size: 14px; }
   /* Photo collage (Bogo 2026-12-08: "a collage mode that makes it look really nice"): rows of two and three at uneven widths, every row full. */
   .clg { display: flex; flex-direction: column; gap: 8px; }
-  .clg__row { display: flex; gap: 8px; height: clamp(170px, 30vw, 320px); }
+  .clg__row { display: flex; gap: 8px; height: clamp(150px, 26vw, 230px); }
   .clg__row a { flex: 1; min-width: 0; border-radius: var(--r-card); overflow: hidden; background: var(--surface-sunken); }
   .clg__row img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--m-med, .3s) ease; }
   .clg__row a:hover img { transform: scale(1.03); }
   .clg__row[data-n='2'] a:first-child { flex: 1.7; }
   .clg__row[data-n='2'][data-flip] a:first-child { flex: 1; }
   .clg__row[data-n='2'][data-flip] a:last-child { flex: 1.7; }
-  .clg__row[data-n='1'] { height: clamp(220px, 46vw, 480px); }
+  .clg__row[data-n='1'] { height: clamp(200px, 44vw, 340px); }
   @media (max-width: 600px) { .clg__row[data-n='3'] { height: 30vw; } .clg__row[data-n='2'] { height: 44vw; } }
   @media (prefers-reduced-motion: reduce) { .clg__row img { transition: none; } }
   .lp__hidl { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; text-align: left; }
-  .lp__hidl li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .lp__hidl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 2px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .lp__hidl li:first-child { border-top: 1px solid var(--line); }
   .lp__hidl b { font-weight: 500; }
-  .lp__hidl span { flex: 1; min-width: 160px; color: var(--text-3); }
+  .lp__hidl span { grid-column: 1; font-size: 13px; color: var(--text-3); }
+  .lp__hidl a { grid-column: 2; grid-row: 1 / span 2; padding: 7px 13px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; color: var(--text); text-decoration: none; white-space: nowrap; }
+  .lp__hidl a:hover { background: var(--surface-hover); }
   /* Releases: large covers, two across, the title and date in tracked caps under each, then what it is. */
-  .rl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; max-width: 820px; margin: 0 auto; }
-  .rl.is-one { grid-template-columns: minmax(0, 400px); justify-content: center; }
+  .rl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; margin: 0 auto; }
+  .rl.is-one { grid-template-columns: minmax(0, 320px); justify-content: center; }
   .rl:not(.is-all) li:nth-child(n+5) { display: none; }
-  .rl:not(.is-one) li:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc(50% - 10px); justify-self: center; }
+  .rl:not(.is-one) li:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc(50% - 8px); justify-self: center; }
   .rl li { display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .rl__a { display: block; width: 100%; color: inherit; text-decoration: none; }
   .rl__cover { width: 100%; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line); transition: transform .2s ease; }
   .rl__a:hover .rl__cover { transform: translateY(-3px); }
-  .rl__n { display: block; margin-top: 16px; font-size: 15px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; overflow-wrap: anywhere; }
+  .rl__n { display: block; margin-top: 14px; font-size: 13px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; overflow-wrap: anywhere; }
   .rl__n i { font-style: normal; font-weight: 400; }
   .rl__k { margin-top: 6px; font-size: 13.5px; color: var(--text-3); }
   .rl__about { margin: 8px 0 0; max-width: 40ch; font-size: 14.5px; line-height: 1.5; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .rl__meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
   .lp .mp__allb { align-self: center; }
-  .lp .mp__addwork { margin-inline: auto; text-align: left; }
-  .lp :global(.fb__rows), .lp .mp__credits, .lp .act, .lp .mp__svc { max-width: 620px; margin-inline: auto; text-align: left; }
+  .lp .mp__addwork { max-width: none; text-align: left; }
+  .lp :global(.fb__rows), .lp .mp__credits, .lp .act, .lp .mp__svc { text-align: left; }
   .lp .mp__does, .lp .mp__tags, .lp .mp__groups { justify-content: center; }
   .lp .mp__does { margin-top: 0; }
   .lp .mp__list { display: inline-block; text-align: left; }
@@ -890,11 +894,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .lp .mp__people, .lp .mp__groups { margin-top: 0; } .lp .mp__people + .mp__groups { margin-top: 16px; }
   .lp__cities { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 36px; }
   .lp__cities a { display: flex; flex-direction: column; gap: 3px; color: inherit; text-decoration: none; }
-  .lp__cities b { font-size: clamp(20px, 2.4vw, 26px); font-weight: 500; letter-spacing: -0.02em; }
+  .lp__cities b { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
   .lp__cities a:hover b { text-decoration: underline; text-underline-offset: 4px; }
   .lp__cities small { font-size: 13px; color: var(--text-3); }
-  .lp__join { margin: clamp(72px, 10vw, 112px) 0 0; }
-  .lp__join a { display: inline-flex; align-items: baseline; gap: 14px; color: var(--text); text-decoration: none; font-size: clamp(1.7rem, 1rem + 3vw, 3rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; }
+  .lp__join { margin: clamp(56px, 7vw, 80px) 0 0; }
+  .lp__join a { display: inline-flex; align-items: baseline; gap: 14px; color: var(--text); text-decoration: none; font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; }
   .lp__join u { color: var(--text-3); text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .lp__join i { font-style: normal; font-size: .6em; color: var(--text-3); transition: transform .2s ease; }
   .lp__join a:hover i { transform: translateX(4px); } .lp__join a:hover u { color: var(--text-2); }
@@ -903,13 +907,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .rl { gap: 28px 12px; }
     .rl__n { font-size: 12.5px; letter-spacing: .12em; margin-top: 12px; }
     .rl__about { font-size: 13.5px; }
-    .mp__id { margin-top: -48px; }
-    .mp__name { font-size: clamp(2.1rem, 10vw, 2.8rem); }
+    .mp__id { margin-top: -36px; }
     .mp__line { flex-wrap: nowrap; }
   }
   /* Résumé (Bogo 2026-12-06): Works are their own music as covers; Credits are compact rows: cover, song, artist, what they did. */
   .lp__facts { margin-top: 6px; font-size: 14px; }
-  .crd { max-width: 620px; margin: 0 auto; padding: 0; list-style: none; text-align: left; }
+  .crd { margin: 0 auto; padding: 0; list-style: none; text-align: left; }
   .crd li { border-bottom: 1px solid var(--line); }
   .crd li:first-child { border-top: 1px solid var(--line); }
   .crd li.is-more { display: none; }
@@ -921,7 +924,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .crd__t small { font-size: 13.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crd__role { flex: none; max-width: 42%; font-size: 13.5px; color: var(--text-2); text-align: right; }
   .crd a:hover .crd__t b { text-decoration: underline; text-underline-offset: 3px; }
-  .lp__since { margin: 6px 0 0; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .lp__since { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin: 12px 0 0; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .lp__since span + span::before { content: '·'; margin: 0 10px; }
+  @media (max-width: 480px) { .lp__since { flex-direction: column; } .lp__since span + span::before { content: none; } }
 </style>
 
 <script>
