@@ -343,6 +343,8 @@ export async function cleanUpload(request: Request): Promise<{ clean: Uint8Array
 
 // ---------- galleries ----------
 export const GALLERY_MAX = 8;
+/** A person's photo portfolio (studios keep 8). Each photo is shrunk to 2000px in the browser, so 24 is a few megabytes. */
+export const PHOTOS_MAX = 24;
 export interface GalleryImage { id: string; url: string }
 
 export async function listGallery(db: D1Database, profileId: string): Promise<GalleryImage[]> {
@@ -351,11 +353,11 @@ export async function listGallery(db: D1Database, profileId: string): Promise<Ga
 }
 
 /** Adds a photo to a profile's gallery. The caller passes a profile the user owns. */
-export async function addGalleryImage(env: Env, user: SessionUser, request: Request, profile: { id: string }) {
+export async function addGalleryImage(env: Env, user: SessionUser, request: Request, profile: { id: string }, max = GALLERY_MAX) {
   const db = env.DB;
-  await limit(db, `upload:${user.id}`, 30, 60 * 60_000);
+  await limit(db, `upload:${user.id}`, 60, 60 * 60_000);
   const n = await db.prepare('SELECT COUNT(*) AS n FROM profile_gallery WHERE profile_id = ?').bind(profile.id).first<{ n: number }>();
-  if ((n?.n ?? 0) >= GALLERY_MAX) throw new HttpError(400, `A gallery holds up to ${GALLERY_MAX} photos. Remove one first.`);
+  if ((n?.n ?? 0) >= max) throw new HttpError(400, `A gallery holds up to ${max} photos. Remove one first.`);
   const { clean, ext, type } = await cleanUpload(request);
   const key = `p/${profile.id}/gallery-${randomId(12)}.${ext}`;
   await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined); // R2Object is not serializable through the local dev proxy

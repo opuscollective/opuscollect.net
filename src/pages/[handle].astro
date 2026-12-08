@@ -18,7 +18,9 @@ import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
 import { PLACE_BY_ID } from '@/data/places';
 import { flagOf, shortWhere } from '@/lib/place-short';
-import { getPublicProfile, mediaUrl } from '@/server/profiles';
+import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
+import { backing } from '@/server/specialty-proof';
+import { isBacked, proofAsk } from '@/lib/specialty-proof';
 import { relationship, DEFAULT_INTRO, INTRO_MAX, profileConnections } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { connectionCount } from '@/server/messages';
@@ -57,7 +59,15 @@ const { label: where, flag: whereFlag } = shortWhere(p.placeId, p.locationVisibi
 // Links to the metro area on World, unless the member shows only a region or nothing.
 const metroPlace = p.placeId ? PLACE_BY_ID.get(PLACE_BY_ID.get(p.placeId)?.metroId ?? '') : undefined;
 const worldCity = p.locationVisibility === 'city' || p.locationVisibility === 'metro' ? metroPlace?.name : undefined;
-const roles = p.primarySpecialty ? allSpecialties(p.primarySpecialty, p.specialties).map((s) => SPECIALTIES[s].label) : [];
+// A specialty beyond the primary shows to others only once real work backs it (Bogo 2026-12-08); its owner still sees it, with what to add.
+const photos = await listGallery(db, p.id).catch(() => []);
+// The collage: rows of two and three, every row full (a lone last photo gets a wide row of its own).
+const photoRows: (typeof photos)[] = [];
+for (let i = 0, take = 2; i < photos.length; take = take === 2 ? 3 : 2) { const left = photos.length - i; const n = left <= 3 ? left : left - take === 1 ? take + 1 : take; photoRows.push(photos.slice(i, i + n)); i += n; }
+const proof = await backing(db, ownerId, p.id);
+const extraSpecs = p.primarySpecialty ? allSpecialties(p.primarySpecialty, p.specialties).slice(1) : [];
+const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: SPECIALTIES[s].label, ...proofAsk(s) })) : [];
+const roles = p.primarySpecialty ? [p.primarySpecialty, ...extraSpecs.filter((s) => isBacked(s, proof))].map((s) => SPECIALTIES[s].label) : [];
 const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
 // Accepted connections only; never estimated.
 const connections = await connectionCount(db, ownerId);
@@ -217,6 +227,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <summary aria-label="More">···</summary>
                 <div>
                   <a class="mp__more-link" href="/works/add">Add a work</a>
+                  <a class="mp__more-link" href="/account/photos">Photos</a>
                   <a class="mp__more-link" href="/account/page">Customize page</a>
                   <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
                 </div>
@@ -324,6 +335,25 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               ) : <p class="dim">Offer a beat, a mix or a session, remote or in person, and show “For hire” here and in World. <a class="link" href="/account/hire">List a service</a></p>}
               {isOwner && hire.length > 0 && <p class="dim mp__fine"><a class="link" href="/account/hire">Edit services and requests</a></p>}
               {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
+            </section>
+          )}
+          {unbacked.length > 0 && (
+            <section class="lp__sec lp__hid">
+              <h2 class="lp__h">Only you see these</h2>
+              <ul class="lp__hidl" role="list">{unbacked.map((u) => (
+                <li><b>{u.label}</b><span>Shows once you add {u.need}.</span><a class="link" href={u.href}>{u.cta}</a></li>
+              ))}</ul>
+            </section>
+          )}
+          {photos.length > 0 && (
+            <section class="lp__sec" id="photos">
+              <h2 class="lp__h">Photos</h2>
+              <div class="clg">{photoRows.map((row, r) => (
+                <div class="clg__row" data-n={row.length} data-flip={r % 4 === 2 ? '' : undefined}>{row.map((x) => (
+                  <a href={x.url} target="_blank" rel="noopener"><img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" /></a>
+                ))}</div>
+              ))}</div>
+              {isOwner && <p class="lp__own"><a class="link" href="/account/photos">Add or remove photos</a></p>}
             </section>
           )}
           {show('works') && (works.length > 0 || isOwner) && (
@@ -820,6 +850,22 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .lp { display: flex; flex-direction: column; gap: clamp(52px, 7vw, 76px); margin-top: clamp(48px, 7vw, 72px); }
   .lp__h { margin: 0 0 22px; font-size: 13px; font-weight: 400; letter-spacing: .32em; text-transform: uppercase; color: var(--text-3); }
   .lp__own { margin: 18px 0 0; font-size: 14px; }
+  /* Photo collage (Bogo 2026-12-08: "a collage mode that makes it look really nice"): rows of two and three at uneven widths, every row full. */
+  .clg { display: flex; flex-direction: column; gap: 8px; }
+  .clg__row { display: flex; gap: 8px; height: clamp(170px, 30vw, 320px); }
+  .clg__row a { flex: 1; min-width: 0; border-radius: var(--r-card); overflow: hidden; background: var(--surface-sunken); }
+  .clg__row img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--m-med, .3s) ease; }
+  .clg__row a:hover img { transform: scale(1.03); }
+  .clg__row[data-n='2'] a:first-child { flex: 1.7; }
+  .clg__row[data-n='2'][data-flip] a:first-child { flex: 1; }
+  .clg__row[data-n='2'][data-flip] a:last-child { flex: 1.7; }
+  .clg__row[data-n='1'] { height: clamp(220px, 46vw, 480px); }
+  @media (max-width: 600px) { .clg__row[data-n='3'] { height: 30vw; } .clg__row[data-n='2'] { height: 44vw; } }
+  @media (prefers-reduced-motion: reduce) { .clg__row img { transition: none; } }
+  .lp__hidl { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; text-align: left; }
+  .lp__hidl li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .lp__hidl b { font-weight: 500; }
+  .lp__hidl span { flex: 1; min-width: 160px; color: var(--text-3); }
   /* Releases: large covers, two across, the title and date in tracked caps under each, then what it is. */
   .rl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; max-width: 820px; margin: 0 auto; }
   .rl.is-one { grid-template-columns: minmax(0, 400px); justify-content: center; }
