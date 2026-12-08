@@ -36,8 +36,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 ::selection { background: var(--c-white); color: var(--c-black); }
 
-:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 4px; border-radius: 2px; }
-.on-paper :focus-visible { --c-focus: var(--c-paper-ink); }
+:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 2px; }
+.on-paper :focus-visible { --focus: var(--c-paper-ink); }
 
 .skip-link {
   position: absolute; left: var(--s-4); top: -100px; z-index: 100;
@@ -66,10 +66,7 @@ button { cursor: pointer; }
 .t-h3 { font-size: var(--t-h3); line-height: var(--lh-snug); letter-spacing: -0.025em; font-weight: 500; }
 .t-lead { font-size: var(--t-lead); line-height: 1.55; color: var(--c-fg-subtle); }
 .on-paper .t-lead, .section--paper .t-lead { color: var(--c-paper-muted); }
-.t-meta {
-  font-family: var(--font-mono); font-size: var(--t-meta); font-weight: 500;
-  letter-spacing: var(--tr-meta); text-transform: uppercase;
-}
+/* .t-meta is the shared caps label (system.css): sans, never mono. */
 .dim { color: var(--c-fg-faint); }
 .section--paper .dim { color: var(--c-paper-faint); }
 
@@ -192,14 +189,14 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .pc a:hover .pc__img { transform: scale(1.03); }
 .pc b { max-width: 100%; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc small { max-width: 100%; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pc a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.pc a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: 10px; }
 
 /* Wave: the one-tap welcome under a new member's circle. Quiet pill; "Waved" once sent. */
 .pc__wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; margin: -6px auto 12px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
   background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background-color var(--m-hover, .15s) var(--ease, ease); }
 .pc__wave:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--surface-hover)); }
 .pc__wave:disabled { background: none; color: var(--text-3); cursor: default; }
-.pc__wave:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pc__wave:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wh__note { margin: 0 12px 6px; font-size: 12px; color: var(--text-3); text-align: center; }
 
 /* More air around people (Bogo 2026-11-29: more spacious reads simpler): smaller circles, wider gaps. */

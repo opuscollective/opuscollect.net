@@ -197,7 +197,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .so__chip svg .f { fill: currentColor; stroke: none; }
   .so__chip:hover { color: var(--text); }
   .so__chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
-  .so__chip:focus-visible, .so__x:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+  .so__chip:focus-visible, .so__x:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .so__rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .so__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
   .so__row[hidden] { display: none; }

@@ -1,5 +1,5 @@
 ---
-import { HEADER_NAV, ACCOUNT, ACCOUNT_MENU, SITE } from '@/data/site';
+import { HEADER_NAV, ACCOUNT, ACCOUNT_MENU, MEMBER_MORE, SITE } from '@/data/site';
 import Icon from '../ui/Icon.astro';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 interface Props { overlay?: boolean }
@@ -118,7 +118,10 @@ import OpusMark from '../ui/OpusMark.astro';
       </ul>
       <div class="mmenu__actions">
         <ul role="list" class="mmenu__acct" data-auth-in hidden>
-          {ACCOUNT_MENU.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+          {/* Members on phones: the same More list as the desktop rail, never the marketing nav (the tab bar is the navigation). */}
+          {MEMBER_MORE.map((l) => <li><a href={l.href}>{l.label}{'badge' in l && <b class="hdr__count" data-req-count hidden></b>}</a></li>)}
+          <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests</a></li>
+          <li><a href="/account/discord">Discord</a></li>
           <li><button type="button" data-logout>Sign out</button></li>
         </ul>
         <a href={ACCOUNT.signIn.href} class="mmenu__signin" data-auth-out>{ACCOUNT.signIn.label}</a>
@@ -336,7 +339,7 @@ import OpusMark from '../ui/OpusMark.astro';
   .hdr__item:hover > .hdr__link, .hdr__item.is-open > .hdr__link { background: var(--nav-hover); color: var(--text); }
   .hdr__link[aria-current] { color: var(--text); font-weight: 500; }
   .hdr__link[aria-current]::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; opacity: .55; }
-  .hdr__link:focus-visible, .hdr__disc:focus-visible, .navp a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hdr__link:focus-visible, .hdr__disc:focus-visible, .navp a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   /* Keyboard-only: a small chevron appears beside a focused item to open its panel. */
   .hdr__disc { position: absolute; right: -6px; top: 50%; width: 18px; height: 18px; margin-top: -9px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px;
     background: var(--surface-raised); color: var(--text-2); opacity: 0; pointer-events: none; z-index: 1; }
@@ -437,8 +440,11 @@ import OpusMark from '../ui/OpusMark.astro';
   .mmenu__list a[aria-current] .mmenu__name { color: var(--accent); }
   .mmenu__soon { padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
   .mmenu__actions { display: flex; flex-direction: column; gap: 12px; }
-  .mmenu__acct { margin: 0 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
-  .mmenu__acct a, .mmenu__acct button { display: flex; align-items: center; min-height: 44px; font-size: 15px; color: var(--text-2); background: none; border: 0; padding: 0; }
+  .mmenu__acct { margin: 0 0 8px; display: grid; }
+  .mmenu__acct a, .mmenu__acct button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; font-size: 17px; font-weight: 500; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--line-faint); padding: 0; text-align: left; }
+  .mmenu__acct li:last-child button { border-bottom: 0; color: var(--text-2); font-weight: 400; }
+  :global(.is-signed-in) .mmenu__list { display: none; }
+  :global(.is-signed-in) .mmenu__actions { margin-top: 0; }
   .mmenu__theme { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line-faint); color: var(--text-3); }
   .mmenu__signin { display: flex; align-items: center; min-height: 44px; font-size: 17px; color: var(--text-2); }
   :global(.is-signed-in) .mmenu__acct { display: grid !important; }

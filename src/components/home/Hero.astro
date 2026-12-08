@@ -288,7 +288,7 @@ const topCities = CITIES.slice(0, 8);
   .hero__studios { flex-basis: 100%; margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; color: rgba(244, 242, 238, 0.7); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
   .hero__studios a { color: #f4f2ee; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(244, 242, 238, 0.4); text-underline-offset: 4px; padding: 10px 2px; }
   .hero__studios a:hover { text-decoration-color: #f4f2ee; }
-  .hero__studios a:focus-visible { outline: 2px solid #a9c7ec; outline-offset: 2px; border-radius: 4px; }
+  .hero__studios a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
   .hero__title { margin: 0; font-size: clamp(4rem, 8.4vw, 9.5rem); line-height: 0.9; letter-spacing: -0.06em; font-weight: 600; color: #f4f2ee; }
   .hero__promise { margin: clamp(10px, 1.2vw, 18px) 0 0; font-size: clamp(1.7rem, 3.1vw, 3.4rem); line-height: 1.08; letter-spacing: -0.035em; font-weight: 500; color: #f4f2ee; }
   .hero__value { margin: clamp(12px, 1.2vw, 18px) 0 0; font-size: clamp(1.14rem, 0.96rem + 0.48vw, 1.55rem); line-height: 1.35; letter-spacing: -0.018em; color: rgba(244, 242, 238, 0.82); }
@@ -306,7 +306,7 @@ const topCities = CITIES.slice(0, 8);
   .hero__go:active { background: #e6e3dd; }
   .hero__mark { border-color: rgba(244, 242, 238, 0.5); color: #f4f2ee; background: rgba(12, 13, 16, 0.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .hero__mark:hover { background: rgba(244, 242, 238, 0.12); border-color: rgba(244, 242, 238, 0.8); }
-  .hero__go:focus-visible, .hero__mark:focus-visible { outline: 2px solid #a9c7ec; outline-offset: 3px; }
+  .hero__go:focus-visible, .hero__mark:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   /* Members: keep the button's place but don't flash the guest label before their own appears. */
   :global(.is-signed-in) .hero__join:not([data-ready]) { color: transparent; }
 

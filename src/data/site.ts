@@ -146,6 +146,18 @@ export const ACCOUNT_MENU = [
   { label: 'Account settings', href: '/account' },
 ];
 
+/** A member's "More": the one list behind the rail's More button on desktop and the top-bar menu on phones.
+ *  Destinations that are real but not worth a place on the bar. Keep it short; ask Bogo before adding. */
+export const MEMBER_MORE = [
+  { label: 'Connections', href: '/network', badge: 'req' },
+  { label: 'My Cities', href: '/world/cities' },
+  { label: 'List your studio', href: '/business' },
+  { label: 'Your bookings', href: '/account/bookings' },
+  { label: 'Settings', href: '/account' },
+  { label: 'About', href: '/about' },
+  { label: 'Privacy and terms', href: '/legal' },
+] as const;
+
 export const ACCOUNT = {
   signIn: { label: 'Sign In', href: '/sign-in' },
   join: { label: 'Join Opus', href: '/sign-up' },
@@ -169,7 +181,6 @@ export const FOOTER_NAV = [
   { label: 'Studios', href: '/studios' },
   { label: 'List your studio', href: '/business' },
   { label: 'Network', href: '/network' },
-  { label: 'Feedback', href: '/feedback' },
   { label: 'About', href: '/about' },
 ];
 

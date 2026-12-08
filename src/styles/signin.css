@@ -15,7 +15,7 @@
 .sm__lead { margin: -6px 0 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .sm__field { display: grid; gap: 6px; font-size: 13px; color: var(--text-3); }
 .sm__field input { height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1px var(--line); }
-.sm__field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sm__field input:focus { outline: var(--focus-ring); outline-offset: 1px; }
 .sm__code { text-align: center; font-size: 26px !important; letter-spacing: 0.4em; font-weight: 300; }
 .sm__btn { height: 46px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: opacity var(--m-hover, 160ms), transform var(--m-hover, 160ms); }
 .sm__btn:hover { opacity: 0.88; } .sm__btn:active { transform: scale(0.99); } .sm__btn:disabled { opacity: 0.5; cursor: wait; }
@@ -44,6 +44,6 @@
 /* Links underline only on hover or keyboard focus. */
 .sm__alt a, .sm__link { text-decoration: none; }
 .sm__alt a:hover, .sm__link:hover, .sm__alt a:focus-visible, .sm__link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-.sm__alt a:focus-visible, .sm__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.sm__alt a:focus-visible, .sm__link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 .sm-inline .sm__alt a, .sm-inline .sm__link { text-decoration: none; }
 .sm-inline .sm__alt a:hover, .sm-inline .sm__link:hover { text-decoration: underline; }

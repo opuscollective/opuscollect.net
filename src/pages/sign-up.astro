@@ -122,7 +122,7 @@ const OPTIONS = [
 <style>
   .su .app__alt a, .su .check .link { text-decoration: none; }
   .su .app__alt a:hover, .su .check .link:hover, .su .app__alt a:focus-visible, .su .check .link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-  .su .app__alt a:focus-visible, .su .check .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .su .app__alt a:focus-visible, .su .check .link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
   /* Account step: Recognition look. Thin display type, a blurred wash, hairline fields, a pill action. */
   .app--center:has([data-signup]) { position: relative; isolation: isolate; overflow: clip; padding-top: clamp(56px, 9vh, 112px); }
   .app--center:has([data-signup])::before { content: ''; position: absolute; z-index: -1; inset: -10% -10% auto; height: 560px; pointer-events: none;
@@ -157,7 +157,7 @@ const OPTIONS = [
     transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease), background var(--m-hover) var(--m-ease); }
   a.su__opt:hover { transform: translateY(-3px); box-shadow: var(--ds-elev-2, 0 18px 40px -20px rgba(0,0,0,.4)); }
   a.su__opt:active { transform: translateY(-1px); }
-  a.su__opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  a.su__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   .su__ico { display: grid; place-items: center; width: 64px; height: 64px; color: var(--text); transition: transform var(--m-card) var(--m-ease); }
   .su__ico svg { width: 100%; height: 100%; }
   a.su__opt:hover .su__ico { transform: scale(1.06); }

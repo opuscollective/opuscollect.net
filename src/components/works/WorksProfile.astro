@@ -90,7 +90,7 @@ const [main, ...rest] = REL;
   .wp__works { display: grid; gap: 14px; }
   .wp__more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .wp__rel { all: unset; box-sizing: border-box; display: grid; gap: 10px; cursor: pointer; border-radius: 10px; transition: transform var(--m-card) var(--ds-ease); }
-  .wp__rel:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .wp__rel:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
   .wp__art { position: relative; display: block; aspect-ratio: 1; border-radius: 4px; overflow: hidden; box-shadow: 0 22px 40px -26px rgba(0,0,0,.7); transition: box-shadow var(--m-card), transform var(--m-card) var(--ds-ease); }
   .wp__art i { position: absolute; left: 10px; bottom: 8px; font: 600 11px/1 var(--font-sans); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.85); }
   .wp__rel--main .wp__art { aspect-ratio: 16 / 10; }

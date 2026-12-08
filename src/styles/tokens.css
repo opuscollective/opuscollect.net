@@ -1,7 +1,9 @@
 /* ==========================================================================
    Opus design tokens
-   Components use ROLE tokens (--bg, --surface, --text, --line, --accent ...).
-   Each theme only swaps the values. Light is the default; dark is charcoal.
+   Opus is black and white. Dark (matte black) is the default theme; light is pure white. Grays are purely neutral.
+   Components use ROLE tokens (--bg, --surface, --text, --line, --accent ...). Each theme only swaps the values.
+   The one scale for type, space, shape, controls, widths and motion is at the end of this file: use it, don't
+   write a new literal. Shared components built on it live in system.css.
 
    How a theme is chosen (see layouts/BaseLayout.astro):
    - <html data-theme="light|dark"> is set before first paint from the saved
@@ -10,28 +12,28 @@
      whatever the page theme is.
    ========================================================================== */
 
-/* ---------- Light (default) ----------
+/* ---------- Light (pure white) ----------
    .tone-light forces these values on one section (the homepage footer) in either theme. */
 :root, .tone-light {
   color-scheme: light;
 
   --bg: #ffffff;               /* pure white */
   --surface: #ffffff;          /* cards, panels, sheets */
-  --surface-sunken: #f3f3f4;   /* inputs on panels, wells, segmented tracks, image placeholders */
-  --surface-hover: #f7f7f8;    /* row and button hover on a surface */
+  --surface-sunken: #f3f3f3;   /* inputs on panels, wells, segmented tracks, image placeholders */
+  --surface-hover: #f7f7f7;    /* row and button hover on a surface */
   --surface-raised: #ffffff;   /* selected segment, menus, popovers */
-  --nav-hover: rgba(26, 26, 28, 0.06);   /* header item hover, menu rows */
+  --nav-hover: rgba(26, 26, 26, 0.06);   /* header item hover, menu rows */
   --nav-scrim: rgba(255, 255, 255, 0.5); /* the page behind an open header panel */
   --glass: rgba(255, 255, 255, 0.9);        /* translucent panels over the map */
   --glass-header: rgba(255, 255, 255, 0.86);
-  --scrim: rgba(10, 10, 12, 0.32);
+  --scrim: rgba(10, 10, 10, 0.32);
 
-  --text: #1a1a1c;             /* charcoal: headings, names, body */
-  --text-2: #48484c;           /* secondary copy */
-  --text-3: #66666c;           /* captions, meta, placeholders */
-  --line-faint: #ececee;       /* quiet hairlines */
-  --line: #e0e0e3;             /* borders */
-  --line-strong: #c8c8cd;      /* inputs, dividers, scrollbars */
+  --text: #1a1a1a;             /* charcoal: headings, names, body */
+  --text-2: #484848;           /* secondary copy */
+  --text-3: #666666;           /* captions, meta, placeholders */
+  --line-faint: #ececec;       /* quiet hairlines */
+  --line: #e0e0e0;             /* borders */
+  --line-strong: #c8c8c8;      /* inputs, dividers, scrollbars */
 
   --accent: #2f5d8f;           /* deep icy blue: selection, links, focus, verification */
   --accent-strong: #1f4570;
@@ -49,7 +51,7 @@
   --shadow-c: rgba(10, 10, 14, 0.14);
   --shadow-pop: 0 18px 48px -12px rgba(10, 10, 14, 0.22), 0 0 0 1px var(--line);
   --paper-band: #ffffff;       /* "paper" editorial sections */
-  --wordmark: #ededef;         /* oversized footer wordmark */
+  --wordmark: #ededed;         /* oversized footer wordmark */
   --logo-filter: invert(1);    /* the logo file is white; shown charcoal on light */
 
   /* Opus World map (MapLibre reads these at runtime) */
@@ -69,7 +71,7 @@
   --map-horizon: #e6e6e9;
 }
 
-/* ---------- Dark (charcoal) ---------- */
+/* ---------- Dark (matte black, the default) ---------- */
 /* The same values are written twice: once for an explicit choice (and dark sections),
    once for visitors without JavaScript whose device prefers dark. Keep them in sync. */
 [data-theme='dark'], .tone-dark {
@@ -112,7 +114,7 @@
   --shadow-c: rgba(0, 0, 0, 0.5);
   --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
   --paper-band: #ffffff;
-  --wordmark: #111112;
+  --wordmark: #111111;
   --logo-filter: none;
 
   /* World street map (2026-11-24): continues the Earth's look instead of going flat black.
@@ -142,7 +144,7 @@
     --live: #9fcaa9; --live-soft: rgba(159, 202, 169, 0.14);
     --danger: #e58a7f; --danger-line: rgba(229, 138, 127, 0.4); --danger-soft: rgba(229, 138, 127, 0.08); --warn-line: rgba(214, 180, 110, 0.4);
     --shadow-c: rgba(0, 0, 0, 0.5); --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
-    --paper-band: #ffffff; --wordmark: #111112; --logo-filter: none;
+    --paper-band: #ffffff; --wordmark: #111111; --logo-filter: none;
     --map-bg: #0a0a0a; --map-water: #05080d; --map-land: #101010; --map-park: #0d1311; --map-border: rgba(214, 224, 240, 0.22);
     --map-road: #202329; --map-road-major: #383d46; --map-building: #15161a; --map-label: #9aa5b4; --map-label-strong: #e8ecf2; --map-horizon: #050506;
   }
@@ -190,9 +192,9 @@
   /* Paper: the fixed light editorial band (same in both themes; text on it stays dark) */
   --c-paper: var(--paper-band);
   --c-paper-ink: #111111;
-  --c-paper-muted: #4a464c;
-  --c-paper-line: #d9d4cd;
-  --c-paper-faint: #6b655e;
+  --c-paper-muted: #484848;
+  --c-paper-line: #d9d9d9;
+  --c-paper-faint: #666666;
 
   /* Typography */
   /* The device's own font (Bogo's pick, 2026-12-03, over Geist and an all-mono option): San Francisco on Apple devices,
@@ -210,7 +212,21 @@
   --t-small: 0.875rem;
   --t-ui: 0.875rem;     /* compact app scale: dense lists and forms */
   --t-ui-sm: 0.8125rem;
-  --t-meta: 0.6875rem;  /* uppercase mono labels */
+  --t-meta: 0.6875rem;  /* small caps labels */
+
+  /* App type (signed-in screens, forms, lists). One scale; World's --wt-* sizes are the same steps.
+     Weights: 400 copy, 500 names, labels and buttons, 600 page and section titles. 300 is reserved for
+     the marketing hero, the member hello and the sign-in title; nowhere else. */
+  --fs-title: clamp(1.75rem, 1.45rem + 1.1vw, 2.25rem); /* an app page's one title */
+  --fs-head: 1.375rem;   /* 22: section heading */
+  --fs-sec: 1.1875rem;   /* 19: sub-section, card title */
+  --fs-body: 1rem;       /* 16 */
+  --fs-ui: 0.9375rem;    /* 15: buttons, rows, fields */
+  --fs-sub: 0.875rem;    /* 14: secondary copy */
+  --fs-meta: 0.75rem;    /* 12: captions, counts */
+  --fs-label: 0.6875rem; /* 11: tracked caps label */
+  --tr-label: 0.1em;
+  --fw-copy: 400; --fw-ui: 500; --fw-title: 600;
 
   --lh-tight: 0.95;
   --lh-snug: 1.1;
@@ -225,13 +241,23 @@
   --section-y: clamp(88px, 11vw, 168px);
   --gutter: clamp(20px, 4.5vw, 72px);
   --max-w: 1440px;
+  /* Content widths. A page picks one; don't add another. */
+  --w-form: 440px;   /* sign-in, single forms */
+  --w-read: 640px;   /* a session, a thread, reading */
+  --w-page: 760px;   /* settings and editors */
+  --w-list: 980px;   /* World in List view, grids of cards */
+  --w-wide: 1200px;  /* profiles, studios */
+  /* Controls: one set of heights. Touch targets on phones are never under 44px. */
+  --h-ctl-sm: 36px; --h-ctl: 44px; --h-ctl-lg: 48px;
   /* Main navigation: 52px (56px on phones/tablets). Global, so every page (homepage included) gets the same bar. */
   --hdr-h: 52px;
 
   /* Shape */
-  --r-sm: 6px;
+  --r-xs: 4px;   /* pictures, covers */
+  --r-sm: 6px;   /* fields, menu rows */
   --r-md: 10px;
-  --r-lg: 14px;
+  --r-lg: 14px;  /* panels */
+  --r-xl: 20px;  /* dialogs and sheets */
   --r-card: 10px; /* every rectangular card: studios, events, sessions (Bogo 2026-11-29: softer, never sharp) */
   --r-pill: 999px;
 
@@ -255,6 +281,10 @@
   --dur-fast: var(--m-hover);
   --dur: var(--m-card);
   --dur-slow: calc(480ms * var(--m-scale));
+
+  /* Focus: one ring everywhere (keyboard only). */
+  --focus: var(--accent);
+  --focus-ring: 2px solid var(--focus);
 
   /* Layers */
   --z-header: 50;

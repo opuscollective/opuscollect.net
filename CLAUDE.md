@@ -2,6 +2,55 @@
 
 Read this first instead of re-exploring the repo. Keep Claude usage low: batch small fixes into one pass, avoid rebuild/re-screenshot loops, keep reports short.
 
+**How this file is organised.** Part 1, **Current standards**, is the authoritative direction: follow it. Part 2, **Decision history**, is how we got here, kept so that rejected layouts and features are not brought back by accident. Where the two differ, Part 1 wins. When Bogo decides something new, update Part 1 and add a dated line to Part 2.
+
+# Part 1 — Current standards (as of 2026-12-08)
+
+## Phase: refinement, not expansion (Bogo 2026-12-08)
+- No new features, nav items, layouts or visual directions. Refine what exists until every section "feels designed by the same team". Premium is consistency, not uniformity: sections keep their own composition and share one visual language.
+- Milestones: 1 shared design system and shell (done, see `docs/refinement-audit.md`), 2 World and Sessions, 3 Profiles and Works, 4 Network and Messages, 5 auth, onboarding, Studios, Business, Music, Groups, 6 product-wide consistency, responsive, accessibility, performance, regression.
+- Each milestone reports: found, preserved, changed, why, tested, unresolved, decisions for Bogo. Test dark and light; send one 1440 and one 390 screenshot, light only.
+- Never without Bogo's OK: production deploys, migrations on the preview or production database, paid services, payments, brand or homepage-hero changes, new top-level destinations, a database change made only for a visual improvement.
+
+## Brand and look
+- **Black and white.** Dark is the default and is matte black (`--bg` #0a0a0a, type #f4f4f4); light is pure white. Grays are purely neutral, no warm or cool cast. Colour appears only where it means something: Verified blue, sage for Online / Open now, red for Live, Discord blurple on Discord things, the Home tiles, artwork and photography.
+- **Type: the device's system font.** No web font; only the wordmark ("OPUS COLLECTIVE", Space Grotesk caps, beside the OC mark) has its own face. No mono for labels.
+- "Apple-inspired presentation. Opus-original interaction." Hierarchy, composition and imagery; minimal never means tiny type or empty space.
+- **People are circles; places, experiences and works are rectangles** (`--r-card`). An image on everything: photo, else latest release art, else the quiet Opus mark. Never initials.
+- Real content and real activity only. Sample or example data is always labelled and never reaches production.
+- The homepage hero is approved: do not redesign it.
+
+## The design system (use it; don't write one-off values)
+- `src/styles/tokens.css`: colour roles per theme, and one scale for type (`--fs-*`, weights `--fw-copy` 400 / `--fw-ui` 500 / `--fw-title` 600), space (`--s-*`), corners (`--r-xs` 4 pictures, `--r-sm` 6 fields, `--r-md` / `--r-card` 10 cards and menus, `--r-lg` 14 panels, `--r-xl` 20 dialogs, `--r-pill`), control heights (`--h-ctl-sm` 36, `--h-ctl` 44, `--h-ctl-lg` 48), content widths (`--w-form` 440, `--w-read` 640, `--w-page` 760, `--w-list` 980, `--w-wide` 1200), focus (`--focus-ring`) and motion (`--m-*`, follows the Motion setting).
+- `src/styles/system.css` (loaded on every page): **one button** (`.btn-app`, `.px-btn`, `.ds-btn` are the same component: filled, `--ghost` / `--line` outline, `--danger`, `--sm`, `--lg`, `--block`), the caps **label** (`.label`, `.t-meta`, `.app__kicker`, eyebrows), **menus** (`.menu`, `.menu__row`), **states** (`.state` empty and error, `.skel` loading), marketing type (`.ds-*`).
+- `src/styles/app.css`: the app page frame (`.app`, `.app__wrap`), the one page title (`.app__title`), forms (`.field`, `.input`), `.notice`, `.panel`, chips. `src/styles/product.css`: the product sub-nav and editorial sections for visitor pages. Feature sheets (`world.css`, `business.css`, `works.css`, ...) hold only what is particular to that feature.
+- Rules: weight 300 only on the marketing hero, the member hello and the sign-in / sign-up titles. One focus ring everywhere. Buttons are sized with modifiers, never restyled per page. Touch targets are 44px on phones. New literal colours, radii or font sizes need a reason; prefer a token.
+- Known debt, by milestone, is listed in `docs/refinement-audit.md` (for example the profile file's superseded `.lp` / `.mp` rules, World's 110 KB sheet, 260 distinct font sizes).
+
+## Navigation and shell
+- **Visitors**: the marketing header (wordmark left, World and Network centred, Sign in and Join Opus right) and the footer. **Members**: an app, no marketing header on desktop and no footer.
+- **Member rail** (`AppRail.astro`), desktop: Home (`/account/world`), World, Sessions, Messages; at the bottom the member's row, Discord, More. Phones: a bottom tab bar (Home, World, Sessions, Messages, Profile) and the slim top bar with the wordmark and a menu.
+- **More is one list** (`MEMBER_MORE` in `src/data/site.ts`), shown by the rail's More on desktop and by the top-bar menu on phones: Connections, My Cities, List your studio, Your bookings, Settings, About, Privacy and terms (plus theme, motion, Sign out).
+- Home is eight colour tiles and nothing else (Events, Future, Works, Studios, Groups, Network, Cities, Settings); the rail keeps Home lit on those places.
+- No stacked bars: World's own sub-bar is hidden for members at every width. Never add a top-level item without asking Bogo. Signing in lands in World.
+
+## Product areas
+- **World** is the centre: rail, directory panel, map, always all three on desktop (Split default, List; phones Map / List). Member hello "Welcome back, <name>" in the panel, one sticky search bar, people shelves by Primary Specialty as single swipe rows, mixed results always sectioned (People, Studios, Groups), never one mixed grid, no quick-filter pills. City card: photo, name, People / Studios / Population. One Live pin per city (holds at 100,000 sessions). Any city anywhere through the type-to-search city box; never a dropdown of cities.
+- **Sessions** is part of World (the panel becomes Sessions, the map stays): remote and instant first, no All / Remote / In person switch; My sessions, Live now, Coming up. Start session goes straight into the call. In person is made from "In person instead" or a studio's "Open a session here". Host approves requests; invited people join in one tap; invite-only sessions, addresses and links stay private. Discord is an integration (voice channels in the Opus Discord, Continue with Discord), never Opus's identity. No native voice now.
+- **Profiles**: the `op` design in `[handle].astro` (two columns to 1200px, 4:5 portrait, commanding name, Primary Specialty with backed specialties, colophon "Creating since" / "Discovered Opus", sections Collection, Credited on, Photos, Works with, Cities, adapting to the person's work; the owner sees the public page). Extra specialties show only once real work backs them. Verified is granted by hand. No levels, achievements, scores or follower counts.
+- **Works**: search a song (Spotify and Apple together) or paste a link, tap what you did; one work carries all of a person's roles. Words: Collection, Credited on, Works, Specialty / Primary Specialty, Creating since. Credits are Confirmed / Self-reported / Awaiting confirmation, never "verified".
+- **Network and Messages**: connection requests, Wave, Global pinned first in Messages; Messages fills the area beside the rail.
+- **Studios and Business**: free to list; booking is request-to-book; payments are not built and must never look built.
+- **Joining**: email confirmed by code during sign-up (or Continue with Discord with a confirmed email); nobody is public, counted or able to connect before that. Setup is photo, name, role, city.
+- Opus = the technology; Opus Collective = the people and culture. Opus's assistant is "Opus" (structured intents, no generative AI).
+
+## Intentionally off or deferred (do not expose; flag ambiguity)
+Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), paid hiring (`HIRE_ENABLED`, migration 0013 must not be applied), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, Demos, the old Community / Join / Summit pages (Bogo retired them 2026-12-02; still to be removed with the Events pass). Future and Events are listed as deferred in the 2026-12-08 brief but are tiles on Home since 2026-12-03: asked Bogo, unchanged until he answers.
+
+# Part 2 — Reference and decision history
+
+Everything below is reference (stack, commands) and the dated record of decisions. Later entries supersede earlier ones, and Part 1 supersedes all of it.
+
 ## Stack
 - Astro 5 + TypeScript, `@astrojs/cloudflare` adapter (static pages + server routes in the Worker).
 - Hosted as the Cloudflare **Worker** project `opuscollect-net` (config: `wrangler.jsonc`). Not Pages, not Supabase.
@@ -23,7 +72,7 @@ npm test          # node --test tests/*.test.ts
 - New D1 migration = new numbered file in `migrations/`. Apply to the **preview** D1 only unless Bogo approves production.
 
 ## Branches, previews, deploys
-- `main` is the old v23 site and is stale. Work is a stacked PR chain; the active line is `claude/project-thread-imb3a0` (PR #6, base `claude/opus-world-views`). Check the open PRs/latest commit before choosing a base, and say which one you used.
+- `main` is the old v23 site and is stale. Work is a long chain of stacked PRs; in December 2026 the tip is `claude/project-thread-v9xvye` (PR 33) with the refinement milestones stacked on it. Check the open PRs/latest commit before choosing a base, and say which one you used.
 - Previews are Cloudflare Workers preview URLs, e.g. `https://claude-project-thread-imb3a0-opuscollect-net.mbogoleny.workers.dev` (pattern: `<branch-slug>-opuscollect-net.mbogoleny.workers.dev`).
 - **Previews don't get production's keys.** Cloudflare keeps a separate set for previews: Worker Settings, Variables and secrets, the **Previews Base** toggle (new previews receive them when created), or on the one preview itself for a preview that already exists. A key saved only under Production reads as missing on a preview (seen with the Spotify keys, 2026-12-07).
 - Push to the session's assigned `claude/...` branch and open a PR. **Do not deploy to production, switch the domain, make structural changes or add paid services without Bogo's approval.**
@@ -36,7 +85,7 @@ src/components/   UI by area (layout, ui, directory, home, world, ...)
 src/server/       Worker-side logic: auth, profiles, directory, cities, connections, messages, chat, releases, bookings, business, events, future, email
 src/lib/          shared client/server helpers
 src/data/         site nav, cities, placeholder data (labeled)
-src/styles/       tokens.css (design tokens), global.css, product.css (shared product system), world.css, music.css, events.css, business.css, app.css
+src/styles/       tokens.css (tokens), system.css (shared components), global.css, app.css, product.css, then feature sheets (world, business, works, ...)
 src/worker.ts, src/middleware.ts   Worker entry and request middleware
 migrations/       D1 SQL migrations
 tests/            node --test suites (e.g. reserved usernames)
@@ -45,7 +94,7 @@ out/, scripts/    build outputs and helper scripts
 ```
 Use design tokens (`tokens.css`, `--m-*` motion tokens) and the shared product system; don't invent one-off styles.
 
-## Product and naming
+## Product and naming (history; see Part 1)
 - Brand: **Opus Collective**. Motto: "The Future. The Legacy. The Sound." Ask Bogo before brand changes.
 - Opus = the tech platform; Opus Collective = people/community/culture; **World** = geographic discovery (user-facing name is just "World", routes unchanged); **Charts** = public location-based rankings.
 - Every product is one word: World, Music, Charts, Network, Collective, Future. Studios live under World, Releases under Music. Verified is a trust feature, not a top-level nav item.
@@ -178,7 +227,7 @@ Use design tokens (`tokens.css`, `--m-*` motion tokens) and the shared product s
 - A member changes their artist name in Edit profile; never a second account.
 - Social links and link buttons are edited in one place, Customize page (`/account/page#links`); a profile save that sends no `links` keeps them.
 
-## Design rules
+## Design rules (history; see Part 1 for the current set)
 - "Apple-inspired presentation. Opus-original interaction." Cinematic technology meets editorial minimalism.
 - Premium = **consistency**: World must look and behave identically from every entry point and stay sharp when zoomed. Differentiate from Apple (e.g. Opus OC location marker, not a blue dot).
 - **Black and white** (Bogo 2026-12-03: "Opus Collective is black and white. That's our color"; the charcoal dark read gray, "no emotion"). **Dark is the default theme** for visitors with no saved choice (Bogo 2026-11-20) and it is **matte black** (Bogo 2026-12-03, later the same day: true #000 with pure white "feels DARK"): `--bg` #0a0a0a, type #f4f4f4, purely neutral grays (no blue or warm cast), surfaces stepping up in small even amounts (`tokens.css`; the old charcoal is in a comment there). Light is pure white. Saved Light/Dark/System choices win; the inline script in `BaseLayout.astro` applies it before paint. Never a warm or gray-tinted dark.
@@ -197,7 +246,6 @@ Use design tokens (`tokens.css`, `--m-*` motion tokens) and the shared product s
 
 ## Screenshots and QA (usage limits, Bogo 2026-11-19)
 - Send only **one desktop (1440) and one phone (390)** screenshot per change, **light mode only**, unless Bogo asks for more.
-- Prefer Sonnet; use Opus only for big builds (3D globe, World map, major architecture).
 - Keep PR descriptions and replies short. Read this file rather than rediscovering the stack.
 - **Happening is two views** (Bogo 2026-12-03: "too much going on", Tonight wasn't showing): **Tonight** (live and until the night ends, then "New today"; fewer than three rows = real Global rows fill in) and **Month** (a strip of the next 31 days, a dot on days with something, tap a day to see only it; rows grouped under their date). No kind filters, no This week, always opens on Tonight (`HappeningPop.astro`).
 - **The timer** (Bogo's OK 2026-12-03): `triggers.crons` in `wrangler.jsonc` runs `scheduled` in `src/worker.ts` every five minutes, which calls `sweepRooms` (empty for 15 minutes or finished = channel removed). Production only; previews have no timer and still sweep when someone looks at Sessions.

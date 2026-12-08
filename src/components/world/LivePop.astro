@@ -190,7 +190,7 @@
   .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #ff8a80; }
   .wm-live span { font-variant-numeric: tabular-nums; }
   .wm-live:hover { background: rgba(28, 28, 31, 0.94); }
-  .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   html[data-motion='fluid'] .wm-live i { animation: wparty 1.8s ease-out infinite; }
   /* Sessions that belong to no city: one chip at the top of the map. */
   .wm-live--global { position: absolute; z-index: 5 !important; top: calc(14px + var(--hdr-h, 0px)); left: 50%; transform: translateX(-50%); height: 32px; }
@@ -217,7 +217,7 @@
   .wses__where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; margin: 0 0 6px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
   .wses__where button { min-height: 34px; border: 0; border-radius: calc(var(--r-card) - 3px); background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   .wses__where button[aria-checked='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-  .wses__where button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wses__where button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .wses__h { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; font-size: 15px; font-weight: 500; }
   .wses__h--live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
   @media (max-width: 860px) { .wses { padding-inline: 14px; } }
@@ -228,7 +228,7 @@
   .wses__btn--dc { border-color: transparent; background: var(--dc); color: #fff; }
   .wses__btn--dc .dc-mark { font-size: 17px; }
   .wses__btn:hover { opacity: .9; }
-  .wses__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wses__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .wses__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 720px) { .wm-live--global { top: calc(10px + var(--hdr-h, 0px)); } .livex .hap { height: 100%; } }
 </style>

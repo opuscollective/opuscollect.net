@@ -187,14 +187,12 @@ const p = profile;
   .pe-live__a { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   /* Recognition look: thin type, soft wash, hairline panels, pill pickers. */
   :global(main:has([data-profile])) { position: relative; isolation: isolate; }
-  :global(main:has([data-profile]))::before { content: ''; position: absolute; z-index: -1; inset: 0 -10% auto; height: 420px; pointer-events: none; filter: blur(44px);
-    background: radial-gradient(48% 60% at 26% 10%, rgba(154,174,255,.2), transparent 70%), radial-gradient(40% 50% at 74% 0%, rgba(255,196,160,.13), transparent 70%); }
-  :global(.app__title) { font-weight: 300; letter-spacing: -0.045em; }
+
   .pe-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .pe-pick button { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 300; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
   .pe-pick button:hover { background: var(--surface-hover); color: var(--text); }
   .pe-pick button[aria-checked='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
-  .pe-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pe-pick button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .pe-pick__sel { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .pe-more { margin-top: 28px; }
   .pe-more > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; list-style: none; font-size: 20px; font-weight: 300; letter-spacing: -0.02em; }
