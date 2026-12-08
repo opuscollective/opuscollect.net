@@ -16,14 +16,14 @@
         <p class="hap__k live__k"><i></i>Live now</p>
         <h2 class="hap__city" id="live-title" data-live-title>&nbsp;</h2>
       </div>
-      <a class="hap__host" href="/sessions/new">Open a session</a>
+      <a class="hap__host" href="/sessions/new">Start a session</a>
       <button type="button" class="hap__x" data-livex-close aria-label="Close">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </header>
     <div class="hap__tabs" role="tablist" aria-label="Where" data-live-tabs></div>
     <div class="hap__scroll" data-live-scroll>
-      <ul class="hap__list" role="list" data-live-list></ul>
+      <ul class="sx-list live__list" role="list" data-live-list></ul>
       <p class="live__more"><button type="button" data-live-more hidden>Show more</button></p>
       <p class="live__none" data-live-none hidden>Nothing is live here right now.</p>
     </div>
@@ -33,7 +33,8 @@
 <script>
   import type { HapRow } from '@/server/happening';
   import type { LiveSummary } from '@/server/live';
-  import { hapCard } from '@/scripts/hap-card';
+  import { hapCard, sesCard } from '@/scripts/hap-card';
+  import '@/styles/sessions.css';
   import { liveCount } from '@/lib/discord-events';
 
   const wrap = document.querySelector<HTMLElement>('[data-livex]');
@@ -53,7 +54,7 @@
     chip.addEventListener('click', () => open('global'));
     mapEl?.append(chip);
     const bar = el('button', 'wlive-bar') as HTMLButtonElement; bar.type = 'button'; bar.hidden = true;
-    bar.addEventListener('click', () => open(sum.cities[0]?.id ?? 'global'));
+    bar.addEventListener('click', () => (world.querySelector('[data-sessions-panel]') ? window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true })) : open(sum.cities[0]?.id ?? 'global')));
     world.querySelector('[data-parties]')?.before(bar);
 
     function paint() {
@@ -61,8 +62,9 @@
       chip.replaceChildren(el('i', ''), el('b', '', 'Live'), el('span', '', liveCount(sum.global) + ' worldwide'));
       chip.setAttribute('aria-label', `${sessions(sum.global)} live worldwide`);
       bar.hidden = !sum.total;
-      bar.replaceChildren(el('i', ''), el('b', '', 'Live now'), el('span', '', sessions(sum.total)));
+      bar.replaceChildren(el('i', ''), el('b', '', 'Live now'), el('span', '', sessions(sum.total)), el('em', '', 'Join'));
       window.dispatchEvent(new CustomEvent('opus:live', { detail: sum.cities }));
+      window.dispatchEvent(new CustomEvent('opus:live-total', { detail: sum.total }));
     }
     async function refresh() {
       try {
@@ -101,7 +103,7 @@
       } catch { /* shown as nothing live */ }
       if (mine !== turn) return;
       const now = Date.now();
-      list.append(...data.rows.map((row) => hapCard(row, now)));
+      list.append(...data.rows.map((row) => (row.kind === 'session' ? sesCard(row, now) : hapCard(row, now))));
       shown += data.rows.length;
       more.hidden = !data.more;
       $('[data-live-none]').hidden = shown > 0;
@@ -142,21 +144,30 @@
         const mine = rows.filter((r) => fits(r) && !seen.has(r.key));
         const group = (title: string, rs: HapRow[], live = false) => {
           if (!rs.length) return [];
-          const h = el('h3', 'wses__h' + (live ? ' wses__h--live' : '')); if (live) h.append(el('i', 'wses__dot')); h.append(document.createTextNode(`${title} · ${rs.length}`));
-          const ul = el('ul', 'hap__list wses__list'); ul.append(...rs.map((r) => hapCard(r, now)));
+          const h = el('h3', 'wses__h'); if (live) h.append(el('i', 'live-dot')); h.append(document.createTextNode(title), el('small', '', String(rs.length)));
+          const ul = el('ul', 'sx-list' + (rs.some((r) => r.live) ? '' : ' sx-list--quiet')); ul.setAttribute('role', 'list'); ul.append(...rs.map((r) => sesCard(r, now)));
           return [h, ul];
         };
-        const kids = [...group('My sessions', yours), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
-        const none = !loaded ? 'Loading sessions…' : 'No sessions right now. Start one.';
-        list.replaceChildren(...(kids.length ? kids : [el('p', 'live__none', none)]));
+        // Yours: an invitation first (one tap to join), then what is running, then what is ahead.
+        const rank = (r: HapRow) => (r.role === 'invited' ? 0 : r.live ? 1 : 2);
+        const kids = [...group('Yours', [...yours].sort((x, y) => rank(x) - rank(y) || x.at - y.at)), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
+        if (kids.length) { list.replaceChildren(...kids); return; }
+        if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
+        // Nothing on: say so plainly and offer the one thing that changes it. Never a made-up room.
+        const st = el('div', 'state'); st.append(el('h3', '', 'No one is in a session right now.'), el('p', '', 'Start one and it shows here and on the map for everyone on Opus, wherever they are.'));
+        const go = el('a', 'btn-app', 'Start a session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
+        list.replaceChildren(st);
       };
       const build = () => {
         const top = el('div', 'wses__top');
-        top.append(el('h2', 'wses__title', 'Sessions'));
-        const open = el('a', 'wses__btn wses__btn--go', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
-        const dc = el('a', 'wses__btn wses__btn--dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.append(el('i', 'dc-mark'), document.createTextNode('Connect Discord')); dc.setAttribute('data-dc-hide', ''); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
-        const acts = el('div', 'wses__head'); acts.append(open, dc);
-        panel.replaceChildren(top, acts, list);
+        const open = el('a', 'btn-app', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        top.append(el('h2', 'wses__title', 'Sessions'), open);
+        const lede = el('p', 'wses__lede', 'Create with people anywhere, right now.');
+        // Discord is how a call connects, not what Sessions is: one quiet row, only until the member has connected.
+        const dc = el('a', 'wses__dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.setAttribute('data-dc-hide', '');
+        const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'), document.createTextNode('Calls open there in one tap.'));
+        dc.append(el('i', 'dc-mark'), dt); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
+        panel.replaceChildren(top, lede, list, dc);
       };
       async function fill() {
         if (!panel!.childElementCount) build();
@@ -184,10 +195,10 @@
 <style is:global>
   /* One pin per city: a red dot, "Live", and how many. Dark glass like the party pins, on either theme. */
   .wm-live { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border: 0; border-radius: 999px; background: rgba(17, 17, 19, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    color: #f2efea; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; z-index: 4 !important;
-    box-shadow: 0 0 0 1px rgba(242, 239, 234, 0.14), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
-  .wm-live i, .wlive-bar i, .live__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
-  .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #ff8a80; }
+    color: #f4f4f4; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; z-index: 4 !important;
+    box-shadow: 0 0 0 1px rgba(244, 244, 244, 0.14), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
+  .wm-live i, .wlive-bar i, .live__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+  .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--now); }
   .wm-live span { font-variant-numeric: tabular-nums; }
   .wm-live:hover { background: rgba(28, 28, 31, 0.94); }
   .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -199,7 +210,8 @@
   .wlive-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 10px; padding: 0 14px; border: 0; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .wlive-bar:hover { background: var(--surface-hover); }
   .wlive-bar b { font-weight: 600; }
-  .wlive-bar span { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wlive-bar span { flex: 1; color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wlive-bar em { font-style: normal; font-weight: var(--fw-ui); }
   .live__k { display: flex; align-items: center; gap: 8px; }
   .livex .hap { height: min(720px, 100%); }
   .live__more { margin: 14px 0 0; text-align: center; }
@@ -208,27 +220,8 @@
   .live__none[hidden] { display: none; }
   /* Sessions: the left panel is Sessions and nothing else; the map beside it is untouched. */
   .world[data-sessions] .world__panel > :not([data-sessions-panel]):not(.world__grip) { display: none; }
-  .wses { padding: 18px 12px 24px; }
-  .wses[hidden] { display: none; }
-  .wses__title { margin: 0 0 14px; font-size: var(--wt-head, 22px); font-weight: 500; letter-spacing: -0.02em; }
-  .wses__head { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 0 12px; }
-  /* Alone (Discord already connected), Open a session spans the panel (Bogo 2026-12-03). */
-  .wses__head:has(.wses__btn[hidden]) { grid-template-columns: 1fr; }
-  .wses__where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; margin: 0 0 6px; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); }
-  .wses__where button { min-height: 34px; border: 0; border-radius: calc(var(--r-card) - 3px); background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-  .wses__where button[aria-checked='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-  .wses__where button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .wses__h { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; font-size: 15px; font-weight: 500; }
-  .wses__h--live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 3px rgba(255, 90, 79, 0.28); }
-  @media (max-width: 860px) { .wses { padding-inline: 14px; } }
-  .wses__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-card); font-size: 15px; font-weight: 500; color: var(--text); text-decoration: none; white-space: nowrap; }
-  .wses__btn[hidden] { display: none; }
-  .wses__btn--go { border-color: transparent; background: var(--text); color: var(--bg); }
-  .wses__btn--go::before { content: '+'; font-size: 19px; line-height: 1; font-weight: 400; }
-  .wses__btn--dc { border-color: transparent; background: var(--dc); color: #fff; }
-  .wses__btn--dc .dc-mark { font-size: 17px; }
-  .wses__btn:hover { opacity: .9; }
-  .wses__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .wses__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .livex .live__list { max-width: var(--w-page); }
+  .livex .live__list > .hapc, .livex .live__list > .pc { max-width: 320px; }
+  @media (min-width: 961px) { .world[data-view='list'] .wlive-bar { width: var(--wl, calc(100% - 24px)); margin-inline: auto; } }
   @media (max-width: 720px) { .wm-live--global { top: calc(10px + var(--hdr-h, 0px)); } .livex .hap { height: 100%; } }
 </style>

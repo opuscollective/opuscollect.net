@@ -32,3 +32,9 @@ export const SCORE_ENABLED = false;
  * The component, the feed and /api/happening stay, and the map's event and session pins still read that feed.
  */
 export const HAPPENING_ENABLED = false;
+
+/**
+ * The Feed is OFF the navigation (Bogo 2026-12-02: "remove the feed entirely for right now"). While it is, nothing
+ * offers to put a post "on my feed": a session's posts stay in the session. The pages and tables are kept.
+ */
+export const FEED_ENABLED = false;

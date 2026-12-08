@@ -42,6 +42,8 @@
   --on-accent: #ffffff;
 
   --live: #376c48;             /* availability only */
+  --now: #d93a3f;              /* Live, happening this minute: sessions only */
+  --now-soft: rgba(217, 58, 63, 0.2);
   --live-soft: rgba(55, 108, 72, 0.1);
   --danger: #a3362b;
   --danger-line: rgba(163, 54, 43, 0.4);
@@ -105,6 +107,8 @@
   --on-accent: #0a1220;
 
   --live: #9fcaa9;
+  --now: #ff5a4f;
+  --now-soft: rgba(255, 90, 79, 0.26);
   --live-soft: rgba(159, 202, 169, 0.14);
   --danger: #e58a7f;
   --danger-line: rgba(229, 138, 127, 0.4);
@@ -141,7 +145,7 @@
     --text: #f4f4f4; --text-2: #b0b0b0; --text-3: #8a8a8a;
     --line-faint: rgba(255, 255, 255, 0.07); --line: rgba(255, 255, 255, 0.12); --line-strong: rgba(255, 255, 255, 0.2);
     --accent: #a9c7ec; --accent-strong: #d6e4f5; --accent-soft: rgba(169, 199, 236, 0.14); --accent-line: rgba(169, 199, 236, 0.4); --on-accent: #0a1220;
-    --live: #9fcaa9; --live-soft: rgba(159, 202, 169, 0.14);
+    --live: #9fcaa9; --live-soft: rgba(159, 202, 169, 0.14); --now: #ff5a4f; --now-soft: rgba(255, 90, 79, 0.26);
     --danger: #e58a7f; --danger-line: rgba(229, 138, 127, 0.4); --danger-soft: rgba(229, 138, 127, 0.08); --warn-line: rgba(214, 180, 110, 0.4);
     --shadow-c: rgba(0, 0, 0, 0.5); --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
     --paper-band: #ffffff; --wordmark: #111111; --logo-filter: none;

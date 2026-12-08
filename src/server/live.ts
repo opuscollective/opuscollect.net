@@ -13,7 +13,7 @@ import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { session, type HapRow } from './happening';
 import { externalReady, syncDiscord, syncVoice } from './discord';
-import { invitesReady, listOpenSessions, sessionsReady, mySessions } from './open-sessions';
+import { facesFor, invitesReady, listOpenSessions, myAsks, myInvites, sessionsReady, mySessions } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
@@ -141,16 +141,24 @@ export async function discordEvents(env: Env, t = now()): Promise<HapRow[]> {
 
 /** My sessions (Bogo 2026-12-03: get back to a session you started): the ones the member hosts or is in, live or scheduled, invite-only too. */
 export async function mySessionRows(env: Env, userId: string, t = now()): Promise<HapRow[]> {
-  return (await mySessions(env.DB, userId, t)).map((s) => ({ ...session(s, true), live: s.startAt <= t, mine: true, tag: s.mine === 'host' ? 'Hosting' : 'Going' }));
+  // Everything that is the member's: hosting, in, invited (one tap to join) and asked (waiting on the host).
+  const [mine, invited, asked] = await Promise.all([mySessions(env.DB, userId, t), myInvites(env.DB, userId, t).catch(() => []), myAsks(env.DB, userId, t).catch(() => [])]);
+  const rows: HapRow[] = [
+    ...invited.map((s) => ({ ...session(s, true), live: s.startAt <= t, mine: true, tag: 'Invited', role: 'invited' as const })),
+    ...mine.map((s) => ({ ...session(s, true), live: s.startAt <= t, mine: true, tag: s.mine === 'host' ? 'Hosting' : 'Going', role: s.mine, asking: s.waiting })),
+    ...asked.map((s) => ({ ...session(s, true), live: s.startAt <= t, mine: true, tag: 'Asked', role: 'asked' as const })),
+  ];
+  return withFaces(env, rows);
 }
-
-/**
- * The directory's Sessions tab (Bogo 2026-12-02: "find the sessions directly in the directory"): every public
- * session that is live or coming up, from every source, live first then soonest. Real rows only.
- */
+/** Adds the pictures of the people already in to Opus's own session rows. */
+async function withFaces(env: Env, rows: HapRow[]): Promise<HapRow[]> {
+  const ids = rows.filter((r) => r.key.startsWith('osession:')).map((r) => r.key.slice(9));
+  const faces = await facesFor(env.DB, ids).catch(() => new Map<string, (string | null)[]>());
+  return rows.map((r) => (r.key.startsWith('osession:') && faces.has(r.key.slice(9)) ? { ...r, faces: faces.get(r.key.slice(9)) } : r));
+}
 export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {
   await Promise.all([syncDiscord(env, t), syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]);
   const [own, fed] = await Promise.all([listOpenSessions(env.DB, null, t, 40).catch(() => []), upcomingExternal(env, t, 40)]);
   const rows: HapRow[] = [...own.map((s) => ({ ...session(s, true), live: s.startAt <= t })), ...fed.filter(isRoom).map(({ metroId: _m, ...r }) => r)];
-  return rows.sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at).slice(0, 60);
+  return withFaces(env, rows.sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at).slice(0, 60));
 }

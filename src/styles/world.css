@@ -80,7 +80,7 @@
 }
 .world__grip { display: none; }
 .wp__head { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 6px; }
-.wp__greet { margin: 6px 2px 2px; font-size: 19px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; color: var(--text); }
+.wp__greet { margin: 6px 2px 2px; font-size: 19px; font-weight: var(--fw-ui); letter-spacing: -0.02em; line-height: 1.2; color: var(--text); }
 .wp__greet[hidden] { display: none; }
 .wp__greet button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
 .wp__greet button:hover { color: var(--text); }
@@ -130,7 +130,6 @@
 .wp__kinds button:hover { color: var(--c-text); }
 .wp__kinds button[aria-checked='true'] { background: var(--c-surface-3); color: var(--c-text); box-shadow: 0 1px 0 transparent inset, 0 1px 2px var(--shadow-c); }
 .wp__kinds button:focus-visible, .wp__filterbtn:focus-visible, .wp__chip:focus-visible, .wp__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wp__long { display: inline; }
 .wp__filterbtn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; flex-shrink: 0;
   border: 0; border-radius: 8px; background: var(--c-surface-2); color: var(--c-fg-muted); font-size: 12.5px; font-weight: 500; cursor: pointer;
@@ -185,7 +184,6 @@
 .wp__chip--clear { background: none; color: var(--c-fg-faint); padding: 0 8px; }
 .wp__chip--clear:hover { background: none; color: var(--c-text); }
 
-
 /* ---------- Count bar + view switcher ---------- */
 .wp__bar { display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; }
 .wp__count { flex: 1; min-width: 0; font-size: 12px; color: var(--c-fg-faint); min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -225,12 +223,6 @@
 .wc:hover { background: var(--c-surface-2); }
 .wc:hover::before, .wc.is-active::before, .wc:hover + .wc::before, .wc.is-active + .wc::before { opacity: 0; }
 .wc.is-active { background: var(--c-accent-dim); }
-.wc__media .im { width: 92px; height: 92px; aspect-ratio: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--c-hairline); }
-.wc:hover .wc__media img { transform: scale(1.04); }
-.wc.is-active .wc__media .im { box-shadow: 0 0 0 2px var(--c-accent); }
-.wc__body { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; }
-.wc__top { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.wc__name { min-width: 0; font-size: 15px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.3; }
 .wc__hit { all: unset; display: block; color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .wc__hit::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .wc__hit:focus-visible::after { outline: var(--focus-ring); outline-offset: -2px; }
@@ -239,27 +231,15 @@
 .wc__where { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--c-fg-faint); min-width: 0; }
 .wc__where svg { flex-shrink: 0; opacity: 0.8; }
 .wc__where span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wc__note { font-size: 12px; color: var(--c-fg-subtle); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.wc__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.wc__row:empty { display: none; }
 .wc__price { font-size: 13px; color: var(--c-fg-subtle); white-space: nowrap; }
 .wc__price b { color: var(--c-text); font-weight: 500; }
 .wc__price span { color: var(--c-fg-faint); font-size: 12px; }
 .wc__rating { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--c-text); }
 .wc__rating svg { color: var(--c-accent); }
 .wc__rating span { color: var(--c-fg-faint); }
-.wc__tags { display: flex; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; overflow: hidden; }
-.wc__tags li { flex-shrink: 0; padding: 2px 7px; border-radius: 5px; background: var(--c-surface-2); color: var(--c-fg-subtle); font-size: 11px; white-space: nowrap; }
-.wc:hover .wc__tags li, .wc.is-active .wc__tags li { background: var(--c-surface-3); }
 .wc__status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-fg-faint); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc__status.is-live { color: var(--c-live); }
 .wc__status.is-live::before { content: ''; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 3px var(--c-live-dim); }
-
-.wc--skeleton { pointer-events: none; grid-template-columns: 92px 1fr; min-height: 116px; align-content: start; }
-.wc--skeleton span { display: block; height: 12px; border-radius: 4px; background: linear-gradient(90deg, var(--surface-sunken) 0%, var(--surface-hover) 50%, var(--surface-sunken) 100%); background-size: 200% 100%; animation: wc-shimmer 1.4s ease-in-out infinite; }
-.wc--skeleton span:first-child { width: 92px; height: 92px; border-radius: 12px; grid-row: span 3; }
-.wc--skeleton span:nth-child(2) { width: 55%; margin-top: 6px; }
-.wc--skeleton span:nth-child(3) { width: 38%; }
 @keyframes wc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 /* ---------- Grouped markers: country, region, metro (lib/world-geo.ts) ---------- */
@@ -322,7 +302,6 @@
 .pv__roles { display: flex; flex-wrap: wrap; gap: 0 4px; font-size: 13px; color: var(--c-fg-faint); }
 .pv__roles span + span::before { content: '·'; margin-right: 4px; color: var(--c-fg-ghost); }
 .pv__roles .is-primary { color: var(--c-text); }
-.pv__genres { font-size: 13px; color: var(--c-fg-subtle); }
 .pv__head .wc__where { font-size: 13px; }
 .pv__price { display: flex; align-items: center; gap: 12px; }
 .pv__price .wc__price { font-size: 15px; }
@@ -336,10 +315,9 @@
 .pv__btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 .pv__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .pv__why { margin-top: 8px; font-size: 12px; color: var(--c-fg-faint); }
-.pv__samplenote { margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; font-size: 12px; color: var(--text-3); }
 
 .pv__sec { padding: 14px 0 2px; }
-.pv__sec + .pv__sec, .pv__samplenote + .pv__sec, .pv__actions + .pv__sec { border-top: 1px solid var(--c-hairline); margin-top: 12px; }
+.pv__sec + .pv__sec, .pv__actions + .pv__sec { border-top: 1px solid var(--c-hairline); margin-top: 12px; }
 .pv__sec h3 { margin-bottom: 8px; font-size: 12px; font-weight: 500; color: var(--c-fg-faint); letter-spacing: 0.01em; }
 .pv__bio { font-size: 13px; line-height: 1.55; color: var(--c-fg-subtle); white-space: pre-line; }
 .pv__muted { font-size: 13px; color: var(--c-fg-faint); }
@@ -401,7 +379,6 @@
 .vb .c, .vchip .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .vchip { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 1px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--c-hairline-strong); font-size: 10px; color: var(--c-fg-muted); white-space: nowrap; }
 
-
 .world__mode { display: none; }
 
 /* ---------- Views (desktop): Split is the base layout above ---------- */
@@ -448,7 +425,7 @@
   .world[data-view='list'] .world__preview, .world[data-view='list'] .world__scrim { position: fixed; top: calc(var(--hdr-h, 52px) + var(--pnav-h, 0px)); }
 }
 
-html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv__skel { animation: none; }
+html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv__skel { animation: none; }
   html:not([data-motion='fluid']) .wp__results.is-entering .wc, html:not([data-motion='fluid']) .wp__suggest, html:not([data-motion='fluid']) .wp__chip, html:not([data-motion='fluid']) .wm-place i, html:not([data-motion='fluid']) .world.is-ready .world__map canvas, html:not([data-motion='fluid']) .world__scrim, html:not([data-motion='fluid']) .world[data-view='map'] .world__panel { animation: none; }
   html:not([data-motion='fluid']) .wp__filters, html:not([data-motion='fluid']) .world, html:not([data-motion='fluid']) .world__preview, html:not([data-motion='fluid']) .im img { transition: none; }
 
@@ -482,7 +459,6 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
   .wp__results { overflow: visible; padding: 2px 14px 96px; }
   .wp__bar { padding: 2px 16px 6px; }
   .vs { display: none; }
-  .wp__long { display: none; }
   .wp__kinds button { padding: 0 6px; min-height: 40px; font-size: 13px; }
   .wp__filterbtn { height: 44px; width: 44px; padding: 0; justify-content: center; }
   .wp__filterbtn > span { display: none; }
@@ -496,7 +472,6 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
   .wp__where { height: 36px; }
   .wp__fgrid { grid-template-columns: 1fr; }
   .wc { grid-template-columns: 96px minmax(0, 1fr); padding: 12px 10px; }
-  .wc__media .im { width: 96px; height: 96px; }
   .wc + .wc::before { left: 120px; }
   .wp__foot { padding-bottom: 100px; }
   .world .maplibregl-ctrl-bottom-right { bottom: calc(var(--peek) + 4px); }
@@ -559,11 +534,6 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
 
 /* Portrait: image on top, words below, for guide shelves. */
 .wt--portrait { width: 148px; scroll-snap-align: start; }
-.wt--portrait .im { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--c-hairline); }
-.wt--portrait .wt__body { padding: 10px 2px 0; }
-.wt--portrait .wt__name { font-size: 14.5px; }
-.wt--portrait .wt__meta { color: var(--c-fg-faint); }
-.wt--portrait .wt__hit::after { border-radius: 10px; }
 
 /* ---------- Directory: the same visual cards, two to a row ----------
    Name, what they do and where, over the picture. Nothing else, so the directory stays quiet. */
@@ -612,14 +582,10 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
 .wg__banner { position: relative; height: clamp(120px, 15vh, 150px); overflow: hidden; background: var(--tone, var(--c-surface-2)); color: #fff; }
 .wg__banner img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--fx, 50%) 50%; }
 .wg__banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 8, 10, 0.78) 0%, rgba(8, 8, 10, 0.32) 48%, rgba(8, 8, 10, 0) 80%); pointer-events: none; }
-.wg__banner--plain { background: var(--c-surface-2); color: var(--c-text); }
-.wg__banner--plain::after { display: none; }
 .wg__ov { position: absolute; z-index: 1; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 12px 10px; }
 .wg__id { min-width: 0; }
 .wg__title { margin: 0; font-size: 24px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 500; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
-.wg__banner--plain .wg__title { text-shadow: none; }
 .wg__meta { margin: 3px 0 0; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.86); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wg__banner--plain .wg__meta { color: var(--c-fg-faint); }
 .wg__credit { position: absolute; z-index: 1; top: 6px; right: 8px; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.4); color: rgba(255, 255, 255, 0.8); font-size: 10px; line-height: 1.4; opacity: 0; transition: opacity var(--m-control) var(--m-ease); }
 .wg__banner:hover .wg__credit, .wg__banner:focus-within .wg__credit { opacity: 1; }
 .wg__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255, 255, 255, 0.4); }
@@ -637,21 +603,12 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
 .wg__follow.is-error { border-color: var(--c-danger, #d4544a); }
 /* About: lede and history, one quiet row that opens in place. */
 .wg__about { margin: 0 12px; border-bottom: 1px solid var(--c-hairline); }
-.wg__about summary { display: flex; align-items: center; justify-content: space-between; min-height: 36px; cursor: pointer; list-style: none; font-size: 12.5px; font-weight: 500; color: var(--c-fg-muted); }
-.wg__about summary::-webkit-details-marker { display: none; }
-.wg__about summary:hover { color: var(--c-text); }
-.wg__about summary svg { transition: transform var(--m-control) var(--m-ease); }
-.wg__about[open] summary svg { transform: rotate(180deg); }
-.wg__about summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wg__histbody { padding: 0 0 8px; }
-.wg__histbody p { margin: 0 0 8px; max-width: 62ch; font-size: 13px; line-height: 1.55; color: var(--c-fg-muted); }
-.wg__about[open] .wg__histbody { animation: wg-hist var(--m-card) var(--m-ease) both; }
 @media (min-width: 861px) {
   .world[data-view='list'] .wg__banner { height: 150px; }
-  .world[data-view='list'] .wg__ov, .world[data-view='list'] .wg__about { padding-inline: 0; margin-inline: 0; }
+  .world[data-view='list'] .wg__ov { padding-inline: 0; margin-inline: 0; }
   .world[data-view='list'] .wg__ov { padding-inline: 16px; }
 }
-@media (max-width: 860px) { .wg__banner { height: 128px; } .wg__ov { padding: 0 14px 12px; } .wg__follow { height: 36px; padding: 0 14px; } .wg__about { margin: 0 14px; } .wg__about summary { min-height: 44px; } }
+@media (max-width: 860px) { .wg__banner { height: 128px; } .wg__ov { padding: 0 14px 12px; } .wg__follow { height: 36px; padding: 0 14px; } }
 @keyframes wg-hist { from { opacity: 0; transform: translateY(-3px); } }
 .wg__shelf { margin-top: 14px; }
 .wg-ev { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 0; }
@@ -664,7 +621,6 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
 .wg__shead h3 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: -0.02em; color: var(--c-text); }
 .wg__all { flex-shrink: 0; min-height: 28px; padding: 0; border: 0; background: none; color: var(--c-fg-muted); font-size: 12px; font-weight: 500; cursor: pointer; transition: color var(--dur-fast); }
 .wg__all:hover { color: var(--accent); }
-.wg__track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 8px 12px 4px; }
 .wg__everyone { display: flex; align-items: center; justify-content: center; width: calc(100% - 24px); min-height: 38px; margin: 18px 12px 0; font-size: 13px; border: 1px solid var(--c-hairline-strong); border-radius: var(--r-pill); background: none; color: var(--c-text); font-size: 14px; font-weight: 500; cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast); }
 .wg__everyone:hover { background: var(--c-surface-2); border-color: var(--line-strong); }
 .wg.is-entering .wg__head, .wg.is-entering .wg__shelf { animation: wg-in var(--m-card) var(--m-ease) both; animation-delay: calc(var(--i, -1) * 40ms + 40ms); }
@@ -679,7 +635,6 @@ html:not([data-motion='fluid']) .wc--skeleton span, html:not([data-motion='fluid
   /* With cards showing, the Map/List pill moves to the top of the map and the zoom buttons sit above the cards. */
   .world.has-cards .world__mode:not([hidden]) { bottom: auto; top: 14px; }
   .world.has-cards .maplibregl-ctrl-bottom-right, .world.has-cards .maplibregl-ctrl-bottom-left { bottom: calc(var(--peek) + 196px); }
-  .wt--portrait { width: 136px; }
 }
 html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fluid']) .wg.is-entering .wg__head, html:not([data-motion='fluid']) .wg.is-entering .wg__shelf { animation: none; }
 /* Desktop: keep the cards clear of the Ask Opus button in the corner. */
@@ -781,7 +736,6 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
    Like a property feed: a big picture, the details right under it, cards nearly touching with sharp corners,
    so the directory reads as one connected surface. Two per row beside the map, one per row on phones. */
 .world .wp__results, .world .wg__track { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 6px 0 0; }
-.world .wg__track { padding: 8px 6px 0; }
 .world .wt--grid { height: auto; overflow: hidden; border-radius: 0; background: var(--c-surface-2); box-shadow: none; transition: background-color var(--m-card) var(--ease); }
 .world .wt--grid::before { display: none; }
 .world .wt--grid:hover { transform: none; box-shadow: none; background: var(--surface-hover); }
@@ -801,12 +755,12 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 @media (min-width: 861px) { .world[data-view='map'] .world__panel { border-radius: 4px; } .world[data-view='map'] .wp__results { max-height: 62vh; } }
 /* List view (full page): more per row, same cards. */
 @media (min-width: 861px) {
-  .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 3px; }
+  .world[data-view='list'] .wp__results { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 3px; }
   .world[data-view='list'] .wg { width: min(1240px, 100% - 64px); margin-inline: auto; }
-  .world[data-view='list'] .wg__track, .world[data-view='list'] .wg__head { padding-inline: 0; }
+  .world[data-view='list'] .wg__head { padding-inline: 0; }
 }
 @media (max-width: 860px) {
-  .world .wp__results, .world .wg__track { grid-template-columns: 1fr; gap: 3px; }
+  .world .wp__results { grid-template-columns: 1fr; gap: 3px; }
   .world .wp__results { padding-bottom: 96px; }
 }
 
@@ -857,12 +811,12 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 
 /* Tablets: the directory is the page, so the feed uses the width (several cards per row). */
 @media (max-width: 860px) {
-  .world .wp__results, .world .wg__track { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .world .wp__results { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 }
 /* Phones: their own layout. Results are compact rows (thumbnail left, details right) so a screen shows many people,
    and every row is still a full-width touch target. */
 @media (max-width: 560px) {
-  .world .wp__results, .world .wg__track { grid-template-columns: 1fr; gap: 1px; }
+  .world .wp__results { grid-template-columns: 1fr; gap: 1px; }
   .world .wt--grid { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; background: var(--c-surface-2); min-height: 84px; }
   .world .wt--grid .wt__media { aspect-ratio: 1; align-self: stretch; height: 100%; }
   .world .wt--grid .wt__body { padding: 8px 12px; }
@@ -882,12 +836,12 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 .pv__wash { position: absolute; z-index: -1; inset: -10% -30% auto; height: 62%; background-size: cover; background-position: center; filter: blur(70px) saturate(1.3); opacity: 0.34; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
 :root[data-theme='light'] .pv__wash { opacity: 0.2; }
-.pv__title h2 { font-size: clamp(26px, 2.2vw, 32px); font-weight: 300; letter-spacing: -0.04em; line-height: 1.05; }
+.pv__title h2 { font-size: clamp(26px, 2.2vw, 32px); font-weight: var(--fw-title); letter-spacing: -0.04em; line-height: 1.05; }
 .pv__roles { font-size: 14px; }
 .pv__sec h3 { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-.pv__sec + .pv__sec, .pv__samplenote + .pv__sec, .pv__actions + .pv__sec { border-top-color: var(--line-faint); }
-.pv__list b { font-size: 16px; font-weight: 300; letter-spacing: -0.02em; }
-.pv__list--svc em { font-weight: 300; font-size: 16px; }
+.pv__sec + .pv__sec, .pv__actions + .pv__sec { border-top-color: var(--line-faint); }
+.pv__list b { font-size: 16px; font-weight: var(--fw-ui); letter-spacing: -0.02em; }
+.pv__list--svc em { font-weight: var(--fw-ui); font-size: 16px; }
 .pv__chips li { border-radius: 999px; padding: 4px 11px; }
 /* Status pills: Open to collaborate stays the only green; everything else is quiet. */
 .pv__head .wc__status { width: fit-content; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: var(--ds-wash-2, rgba(128,128,128,.12)); }
@@ -895,7 +849,7 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 .pv__head .wc__status.is-live::before { box-shadow: none; width: 5px; height: 5px; }
 .pv__btn { border-radius: 999px; min-height: 40px; }
 /* City guide */
-.wg__title { font-weight: 300; font-size: 28px; letter-spacing: -0.045em; }
+.wg__title { font-weight: var(--fw-title); font-size: 28px; letter-spacing: -0.045em; }
 .wg__meta { letter-spacing: 0.02em; }
 .wg__banner::after { background: linear-gradient(to top, rgba(8,8,10,.82) 0%, rgba(8,8,10,.35) 52%, rgba(8,8,10,0) 85%); }
 @media (prefers-reduced-motion: reduce) { .pv__wash { filter: blur(70px) saturate(1.3); } }
@@ -943,13 +897,11 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 .pv--musician .pv__hero .im { width: clamp(120px, 34%, 152px); max-height: none; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line-faint, rgba(128,128,128,.2)), 0 18px 40px -18px rgba(0,0,0,.45); }
 .pv--musician .pv__head, .pv--musician.pv--loading .pv__head { margin-top: 18px; align-items: center; text-align: center; }
 .pv--musician .pv__title, .pv--musician .pv__roles, .pv--musician .wc__where { justify-content: center; }
-.pv--musician .pv__genres { text-wrap: balance; }
 .pv--musician .pv__why { text-align: center; }
 .pv__cn { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pv__cn::before { content: '·'; margin: 0 6px 0 1px; color: var(--c-fg-ghost); }
 /* A city's designation above its name on the guide banner (e.g. Birmingham, "Home of Opus"). */
 .wg__kicker { margin: 0 0 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.9); }
-.wg__banner--plain .wg__kicker { color: var(--c-fg-faint); }
 
 /* Live: listening parties in the directory and pinned on their cities. */
 .wlive { display: grid; gap: 3px; padding: 0 12px 10px; }
@@ -957,12 +909,12 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 .wlive__head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 0 4px; }
 .wlive__head h3 { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 .wlive__head a { font-size: 12.5px; color: var(--text-2); }
-.wm-party { display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; color: #f2efea; text-decoration: none; z-index: 3 !important; }
-.wm-party i { width: 12px; height: 12px; border-radius: 50%; background: #f2efea; box-shadow: 0 0 0 4px rgba(242, 239, 234, 0.22); }
-.wm-party span { display: flex; flex-direction: column; max-width: 180px; padding: 6px 11px; border-radius: 12px; background: rgba(17, 17, 19, 0.86); backdrop-filter: blur(10px); font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 1px rgba(242, 239, 234, 0.12), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
-.wm-party b { font-size: 10.5px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(242, 239, 234, 0.66); }
-.wm-party--live i { background: #ff5a4f; box-shadow: 0 0 0 4px rgba(255, 90, 79, 0.28); }
-.wm-party--live b { color: #ff8a80; }
+.wm-party { display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; color: #f4f4f4; text-decoration: none; z-index: 3 !important; }
+.wm-party i { width: 12px; height: 12px; border-radius: 50%; background: #f4f4f4; box-shadow: 0 0 0 4px rgba(244, 244, 244, 0.22); }
+.wm-party span { display: flex; flex-direction: column; max-width: 180px; padding: 6px 11px; border-radius: 12px; background: rgba(17, 17, 19, 0.86); backdrop-filter: blur(10px); font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 1px rgba(244, 244, 244, 0.12), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
+.wm-party b { font-size: 10.5px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(244, 244, 244, 0.66); }
+.wm-party--live i { background: var(--now); box-shadow: 0 0 0 4px var(--now-soft); }
+.wm-party--live b { color: var(--now); }
 html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out infinite; }
 .wm-party:focus-visible span { outline: var(--focus-ring); outline-offset: 2px; }
 @keyframes wparty { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 79, 0.55); } 100% { box-shadow: 0 0 0 16px rgba(255, 90, 79, 0); } }
@@ -971,7 +923,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .terr { position: fixed; z-index: 60; left: 50%; top: calc(var(--hdr-h) + 18px); width: min(420px, calc(100vw - 24px)); padding: 18px 20px 16px; border-radius: 20px; background: var(--surface-raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-pop); opacity: 0; transform: translate(-50%, -10px); pointer-events: none; transition: opacity .35s var(--ease), transform .35s var(--ease); }
 .terr.is-in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .terr small { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--c-accent-strong, var(--text-2)); }
-.terr b { display: block; margin-top: 6px; font-size: 24px; font-weight: 300; letter-spacing: -0.035em; line-height: 1.1; }
+.terr b { display: block; margin-top: 6px; font-size: 24px; font-weight: var(--fw-ui); letter-spacing: -0.035em; line-height: 1.1; }
 .terr p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
 .terr__row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .terr__row button { min-height: 36px; padding: 0 15px; border: 0; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; background: var(--text); color: var(--bg); }
@@ -992,8 +944,8 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
    In the directory a person is a round picture with name, specialty and one line under it, three to a row;
    studios, groups and venues keep the rectangular card, two to a row. Six columns make both fit one grid. */
 .world .wp__results, .world .wg__track { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: dense; }
-.world .wp__results > .wt--grid, .world .wg__track > .wt--grid { grid-column: span 3; }
-.world .wp__results > .wt--person, .world .wg__track > .wt--person { grid-column: span 2; }
+.world .wp__results > .wt--grid { grid-column: span 3; }
+.world .wp__results > .wt--person { grid-column: span 2; }
 .world .wt--person.wt--grid { overflow: visible; background: none; padding: 16px 8px 14px; text-align: center; }
 .world .wt--person.wt--grid:hover { background: var(--c-surface-2); }
 .world .wt--person.wt--grid .wt__media { width: min(74%, 150px); margin: 0 auto; aspect-ratio: 1; overflow: visible; }
@@ -1002,19 +954,15 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wt--person.wt--grid .wt__name, .world .wt--person.wt--grid .wt__meta { justify-content: center; }
 .world .wt--person.wt--grid.is-active { box-shadow: none; background: var(--c-surface-2); }
 .world .wt--person.wt--grid.is-active .wt__media .im { box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-accent); }
-.wt--portrait.wt--person { text-align: center; }
-.wt--portrait.wt--person .wt__media { overflow: visible; }
-.wt--portrait.wt--person .im { aspect-ratio: 1; border-radius: 50%; overflow: hidden; }
-.wt--portrait.wt--person .wt__name, .wt--portrait.wt--person .wt__meta { justify-content: center; }
 @media (max-width: 860px) {
-  .world .wp__results, .world .wg__track { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .world .wp__results > .wt--grid, .world .wg__track > .wt--grid { grid-column: span 2; }
-  .world .wp__results > .wt--person, .world .wg__track > .wt--person { grid-column: span 1; }
+  .world .wp__results { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .world .wp__results > .wt--grid { grid-column: span 2; }
+  .world .wp__results > .wt--person { grid-column: span 1; }
 }
 /* Phones keep their compact rows; a person's thumbnail is simply round. */
 @media (max-width: 560px) {
-  .world .wp__results, .world .wg__track { grid-template-columns: 1fr; }
-  .world .wp__results > .wt--grid, .world .wg__track > .wt--grid { grid-column: auto; }
+  .world .wp__results { grid-template-columns: 1fr; }
+  .world .wp__results > .wt--grid { grid-column: auto; }
   .world .wt--person.wt--grid { padding: 0; text-align: left; background: var(--c-surface-2); }
   .world .wt--person.wt--grid .wt__media { width: 64px; height: 64px; margin: 10px; align-self: center; }
   .world .wt--person.wt--grid .wt__body { padding: 8px 12px 8px 2px; }
@@ -1035,9 +983,9 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wh__label, .world .wg__shead { align-items: baseline; margin: 0 12px 10px; padding: 0; }
 .world .wh__label > span, .world .wg__shead h3 { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; color: var(--c-text); }
 .world .wh__label button, .world .wh__label a, .world .wg__all { min-height: 0; font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
-.world .wp__kinds button, .world .wp__quick > *, .world .wg__about summary, .world .wg__everyone { font-size: var(--wt-sub); }
-.world .hapc__body b, .world .wt--grid .wt__name, .world .wt--portrait .wt__name, .world .pc b, .world .wg-ev__item b { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; }
-.world .hapc__body small, .world .hapc__need, .world .wt--grid .wt__meta, .world .wt--portrait .wt__meta, .world .pc small, .world .wg-ev__item small { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
+.world .wp__kinds button, .world .wp__quick > *, .world .wg__everyone { font-size: var(--wt-sub); }
+.world .hapc__body b, .world .wt--grid .wt__name, .world .pc b, .world .wg-ev__item b { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; }
+.world .hapc__body small, .world .hapc__need, .world .wt--grid .wt__meta, .world .pc small, .world .wg-ev__item small { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
 .world .hapc__need b { font-size: var(--wt-sub); }
 .world .wt--grid .wt__where { font-size: var(--wt-sub); color: var(--c-fg-faint); }
 .world .hapc__pill, .world .hapc__time, .world .wg-ev__when, .world .st-note { font-size: var(--wt-meta); }
@@ -1050,8 +998,8 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
    The sharp corners felt hard, studio cards most of all. Every rectangular card now takes --r-card with a
    small even gap, so rounded corners never touch. People stay circles. */
 .world .wp__results, .world .wg__track { gap: 8px; padding-inline: 8px; }
-@media (min-width: 861px) { .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { gap: 8px; } }
-@media (max-width: 860px) { .world .wp__results, .world .wg__track { gap: 8px; } }
+@media (min-width: 861px) { .world[data-view='list'] .wp__results { gap: 8px; } }
+@media (max-width: 860px) { .world .wp__results { gap: 8px; } }
 .world .wt--grid:not(.wt--person), .world .wt--skeleton { border-radius: var(--r-card); }
 .world .wt--grid:not(.wt--person) .wt__hit::after { border-radius: var(--r-card); }
 .world .wt--grid:not(.wt--person).is-active { box-shadow: inset 0 0 0 2px var(--c-accent); }
@@ -1061,7 +1009,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wt--person.wt--grid { padding: 22px 10px 20px; }
 .world .wt--person.wt--grid .wt__media { width: min(64%, 136px); }
 .world .wt--person.wt--grid .wt__body { padding-top: 14px; }
-.world .wp__results, .world .wg__track { row-gap: 12px; }
+.world .wp__results { row-gap: 12px; }
 .is-signed-in .world[data-home] .wh__on:not([hidden]):not(.is-searching) { padding-top: 14px; padding-bottom: 26px; }
 .is-signed-in .world[data-home] .wh__label { margin-bottom: 10px; }
 
@@ -1109,28 +1057,18 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
    score as one slim bar. The bar is the way to the next milestone; the percentage beside it is the real share. */
 .wg__banner { height: clamp(150px, 20vh, 196px); }
 .wg__title { font-size: 30px; }
-.wg__sc-bar { height: 4px; margin: 14px 12px 0; border-radius: 2px; background: color-mix(in srgb, var(--c-text) 10%, transparent); overflow: hidden; }
-.wg__sc-bar[hidden], .wg__sc-line[hidden] { display: none; }
-.wg__sc-bar i { display: block; width: var(--p, 0%); height: 100%; border-radius: 2px; background: var(--c-text); transition: width calc(900ms * var(--m-scale, 1)) var(--m-ease); }
-.wg__stats { display: flex; gap: 0; margin: 0; padding: 12px 12px 0; }
-.wg__stats > div { flex: 1 1 0; min-width: 0; padding: 0 10px; border-left: 1px solid var(--c-hairline); }
-.wg__stats > div:first-child, .wg__stats > div[hidden]:first-child + div { padding-left: 0; border-left: 0; }
-.wg__stats > div[hidden] { display: none; }
-.wg__stats dt { font-size: var(--wt-meta, 12px); font-weight: 400; color: var(--c-fg-faint); white-space: nowrap; }
-.wg__stats dd { margin: 2px 0 0; font-size: 19px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--c-text); white-space: nowrap; }
-.wg__sc-line { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; font-size: var(--wt-meta, 12px); line-height: 1.4; color: var(--c-fg-muted); font-variant-numeric: tabular-nums; }
 .wg__head { padding-bottom: 14px; border-bottom: 1px solid var(--c-hairline); }
-@media (min-width: 861px) { .world[data-view='list'] .wg__stats { padding-inline: 0; } .world[data-view='list'] .wg__sc-bar, .world[data-view='list'] .wg__sc-line { margin-inline: 0; } }
-@media (max-width: 860px) { .wg__banner { height: 168px; } .wg__stats { padding: 12px 14px 0; } .wg__stats > div { padding: 0 8px; } .wg__stats dd { font-size: 16px; } .wg__sc-bar, .wg__sc-line { margin-inline: 14px; } }
+
+@media (max-width: 860px) { .wg__banner { height: 168px; } }
 
 /* ---------- The hello (Bogo 2026-12-03) ----------
    "Welcome back, <name>", roomy, with the mark above it, in the light large type of the sign-in box he likes.
    One look on /world and on every other World page a member opens. This is the one place World uses light type. */
-.is-signed-in .world .wh, .world .wp__greet { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0; padding: 52px 20px 26px; color: var(--c-text); }
+.is-signed-in .world .wh, .world .wp__greet { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0; padding: 40px 20px 22px; color: var(--c-text); }
 .world .wp__greet[hidden] { display: none; }
 .wp__greet-mark, .world .wh__mark { display: block; color: var(--c-text); }
 .wp__greet-mark svg, .world .wh__mark svg { width: 34px; height: auto; }
-.is-signed-in .world .wh__hi, .world .wp__greet h2 { margin: 20px 0 0; font-size: clamp(34px, 3.1vw, 46px); font-weight: 300; letter-spacing: -0.04em; line-height: 1.05; }
+.is-signed-in .world .wh__hi, .world .wp__greet h2 { margin: 18px 0 0; font-size: clamp(30px, 2.5vw, 38px); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.08; }
 .world .wh__go, .world .wp__greet button { margin-top: 12px; font-size: var(--wt-body); font-weight: 400; letter-spacing: -0.005em; color: var(--c-fg-muted); }
 @media (max-width: 860px) { .is-signed-in .world .wh, .world .wp__greet { padding: 30px 16px 18px; } .is-signed-in .world .wh__hi, .world .wp__greet h2 { font-size: 32px; margin-top: 16px; } }
 
@@ -1210,9 +1148,9 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .is-signed-in .world[data-home][data-view='list'] .wh { padding-top: clamp(40px, 9vh, 96px); }
   .world[data-view='list'] .wmy { margin-top: 14px; }
   .world[data-view='list'] .wp__bar { padding-top: 12px; padding-bottom: 16px; }
-  .world[data-view='list'] .wp__results, .world[data-view='list'] .wg__track { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
-  .world[data-view='list'] .wp__results > .wt--person, .world[data-view='list'] .wg__track > .wt--person { grid-column: span 3; }
-  .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person), .world[data-view='list'] .wg__track > .wt--grid:not(.wt--person) { grid-column: span 4; }
+  .world[data-view='list'] .wp__results { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .world[data-view='list'] .wp__results > .wt--person { grid-column: span 3; }
+  .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person) { grid-column: span 4; }
   .world[data-view='list'] .wp__sec { margin-top: 28px; }
   .world[data-view='list'] .wp__foot { margin-top: 24px; }
 }
@@ -1223,15 +1161,14 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
    three cards to a row. */
 .wt__more { display: none; }
 @media (min-width: 961px) {
-  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt { border-radius: var(--r-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--m-fast, .2s) ease, box-shadow var(--m-fast, .2s) ease; height: auto; width: auto; }
-  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-strong), 0 14px 30px -18px rgb(0 0 0 / .35); background: var(--surface); }
-  .world[data-view='list'] :is(.wp__results, .wg__track, .wg__row) > .wt--person { padding: 26px 14px 20px; }
+  .world[data-view='list'] :is(.wp__results, .wg__row) > .wt { border-radius: var(--r-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--m-fast, .2s) ease, box-shadow var(--m-fast, .2s) ease; height: auto; width: auto; }
+  .world[data-view='list'] :is(.wp__results, .wg__row) > .wt:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-strong), 0 14px 30px -18px rgb(0 0 0 / .35); background: var(--surface); }
+  .world[data-view='list'] :is(.wp__results, .wg__row) > .wt--person { padding: 26px 14px 20px; }
   .world[data-view='list'] .wg__row { gap: 14px; padding: 8px 0 10px; scroll-padding-inline: 0; align-items: stretch; }
   .world[data-view='list'] .wg__row > .wt--grid { flex-basis: 316px; }
   .world[data-view='list'] .wg__row > .wt--person.wt--grid { flex-basis: 232px; }
   .world[data-view='list'] .wg__shead { margin-inline: 0; }
   .world[data-view='list'] .wg__shead, .world[data-view='list'] .wg__head { padding-inline: 0; }
-  .world[data-view='list'] .wg__track { overflow: visible; padding-inline: 0; }
   .world[data-view='list'] .wt--person .wt__more { display: block; margin: 2px 0 0; font-size: var(--wt-meta, 12px); color: var(--c-fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* Filters in List (Bogo 2026-12-03: the switch rows had blown up into page-high blocks): the same compact rows as Split. */
@@ -1240,9 +1177,9 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 /* A city without a photograph (Bogo 2026-12-03): its own soft sky, the colour fixed by the city's name, with a
    quiet horizon glow. The name and Follow sit on it exactly as on a photo. */
 .wg__banner--drawn { background:
-  radial-gradient(120% 90% at 78% 118%, hsl(calc(var(--h, 220) + 40) 60% 62% / .55), transparent 60%),
-  radial-gradient(90% 80% at 12% 0%, hsl(var(--h, 220) 45% 46% / .7), transparent 65%),
-  linear-gradient(160deg, hsl(var(--h, 220) 34% 26%), hsl(calc(var(--h, 220) + 50) 38% 13%)); }
+  radial-gradient(120% 90% at calc(15% + var(--h, 220) * 0.2%) 118%, rgb(255 255 255 / .17), transparent 60%),
+  radial-gradient(90% 80% at calc(90% - var(--h, 220) * 0.2%) 0%, rgb(255 255 255 / .09), transparent 65%),
+  linear-gradient(160deg, #2b2b2b, #0e0e0e); }
 /* No bar pinned under the directory (Bogo 2026-12-03): the numbers live on the city card. Sample listings and sample
    numbers keep their own "Sample" tags. */
 .world .wp__foot { display: none !important; }
@@ -1269,12 +1206,10 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wm-city .wg__x { display: grid; place-items: center; position: absolute; top: 8px; right: 8px; z-index: 2; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
 .wm-city { overflow: visible; }
 .wm-city .wg__banner { border-radius: var(--r-card) var(--r-card) 0 0; }
-.wm-city .wg__stats { flex-wrap: wrap; row-gap: 10px; }
-.wm-city .wg__stats > div { flex: 1 1 40%; }
 .wm-party--pin { z-index: 4 !important; }
 .wm-party--pin { z-index: 7 !important; }
 /* On phones the map is short: the card on the pin is the photo, the bar and one line. */
-@media (max-width: 960px) { .wm-city { width: min(300px, 76vw); } .wm-city .wg__banner { height: 92px; } .wm-city .wg__stats { display: none; } }
+@media (max-width: 960px) { .wm-city { width: min(300px, 76vw); } .wm-city .wg__banner { height: 92px; } }
 
 /* The city card's numbers are part of the card (Bogo 2026-12-04: no Opus score, no bar; People, Studios, Population,
    "integrated with the card"): one quiet line inside the photo, under the city's name. */
@@ -1282,7 +1217,7 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wg__nums strong { font-weight: 500; color: #fff; }
 .wg__nums [hidden] { display: none; }
 .wm-city .wg__banner, .wct .wg__banner { border-radius: var(--r-card); }
-.wm-city .wg__banner { height: 132px; }
+.wm-city .wg__banner { height: 168px; }
 @media (max-width: 960px) { .wm-city .wg__banner { height: 108px; } .wm-city .wg__nums { font-size: 12px; gap: 2px 12px; } }
 .wm-city .wg__head { padding-bottom: 0; }
 
@@ -1308,3 +1243,28 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .pv__top small { font-size: var(--wt-sub, 14px); color: var(--c-fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__top a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .pv__all { display: inline-block; margin-top: 12px; font-size: var(--wt-sub, 14px); color: var(--text-2); }
+
+
+/* ---------- Refinement milestone 2 (2026-12-08) ---------- */
+/* A quiet city: real things to do from here, as one list of rows. Never a dead end, never invented activity. */
+.wq { margin: 28px 12px 8px; padding-top: 24px; border-top: 1px solid var(--line-faint); }
+.wg__shelf + .wq { margin-top: 32px; }
+.wq h3 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+.wq p { margin: 6px 0 14px; font-size: var(--fs-ui); color: var(--text-2); }
+.wq ul { margin: 0; padding: 0; list-style: none; }
+.wq li + li { border-top: 1px solid var(--line-faint); }
+.wq__row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.wq__row:hover { background: var(--surface-hover); }
+.wq__row:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wq__t { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.wq__t b { font-size: var(--fs-body); font-weight: var(--fw-ui); }
+.wq__t small { font-size: var(--fs-sub); color: var(--text-2); }
+.wq__row svg { flex: none; color: var(--text-3); }
+@media (min-width: 861px) { .world[data-view='list'] .wq { max-width: var(--w-read); margin-inline: auto; } }
+@media (max-width: 860px) { .wq { margin-inline: 14px; } }
+/* Live sessions on the open city card (the city's own Live pin is not drawn while its card stands there). */
+.wg__live { position: absolute; z-index: 2; top: 10px; left: 12px; display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 11px 0 9px; border: 0; border-radius: var(--r-pill); background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+.wg__live b { font-weight: var(--fw-title); }
+.wg__live:hover { background: rgb(0 0 0 / .7); }
+.wg__live:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.live-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }

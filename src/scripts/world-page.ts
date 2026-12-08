@@ -87,6 +87,21 @@ export async function initWorld(root: HTMLElement) {
     if (onTop && cityHead!.parentElement !== cityTop) cityTop.replaceChildren(cityHead!);
     if (!onTop) cityTop.replaceChildren();
     cityTop.hidden = !onTop; root.toggleAttribute('data-citytop', onTop);
+    cityLive();
+  }
+  let livePins: LivePin[] = [];
+  const openLive = (cityId: string) => window.dispatchEvent(new CustomEvent('opus:live-open', { detail: cityId }));
+  /** The city whose card is open shows its live sessions on the card itself, so the Live pin and the card never sit on top of each other. */
+  function cityLive() {
+    const c = cityHead && place ? livePins.find((x) => x.name === place!.name) : undefined;
+    const onMap = !!cityHead?.closest('.wm-city');
+    map?.setLive(livePins.filter((x) => !(onMap && c && x.id === c.id)), openLive);
+    if (!cityHead) return;
+    let b = cityHead.querySelector<HTMLButtonElement>('.wg__live');
+    if (!c) { b?.remove(); return; }
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'wg__live'; cityHead.querySelector('.wg__banner')?.append(b); }
+    b.innerHTML = `<i class="live-dot" aria-hidden="true"></i><b>Live</b> ${c.n.toLocaleString()} ${c.n === 1 ? 'session' : 'sessions'}`;
+    b.onclick = () => openLive(c.id);
   }
   const showCityTop = (on: boolean) => { if (!on) { cityHead = null; cityPinRows = []; map?.setCityPins([]); } placeCityCard(); };
   // Events and sessions in the city being looked at, pinned on the map (Bogo 2026-12-03). Nothing here has an address
@@ -100,11 +115,13 @@ export async function initWorld(root: HTMLElement) {
     type Row = { kind: string; key: string; when: string; href: string; title: string; tag?: string; live?: boolean; remote?: boolean };
     const f = await fetch('/api/happening?city=' + encodeURIComponent(slug), { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { local: Row[] } | null;
     if (!f || sig !== guideSig) return;
-    cityPinRows = f.local.filter((r) => r.when === 'up' && ['session', 'show', 'event'].includes(r.kind)).slice(0, 12).map((r) => {
+    // A remote session has no place (refinement 2026-12-08): a running one is counted in the city's Live pin and all
+    // of them are listed in Sessions, so it is not also pinned at an invented spot. In-person sessions, shows and events keep their pin.
+    cityPinRows = f.local.filter((r) => r.when === 'up' && !r.remote && ['session', 'show', 'event'].includes(r.kind)).slice(0, 12).map((r) => {
       let h = 2166136261; for (const c of r.key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
       const ang = (h % 360) * Math.PI / 180, km = 0.8 + ((h >>> 9) % 1000) / 1000 * 3.2;
       return { lat: p.lat + (km / 111) * Math.cos(ang), lng: p.lng + (km / (111 * Math.cos(p.lat * Math.PI / 180))) * Math.sin(ang),
-        label: r.remote ? 'Remote session' : r.tag || 'Event', title: r.title, href: r.href, live: r.live };
+        label: r.tag || 'Event', title: r.title, href: r.href, live: r.live };
     });
     map?.setCityPins(cityPinRows);
   }
@@ -496,6 +513,7 @@ export async function initWorld(root: HTMLElement) {
   function render(updateMap = true, animate = false) {
     if (!loaded) return;
     empty.hidden = true;
+    quietBox.hidden = true;
     if (loadError) {
       results.innerHTML = ''; results.hidden = true;
       count.textContent = '';
@@ -539,7 +557,8 @@ export async function initWorld(root: HTMLElement) {
         const nearest = pointed.sort((a, b) => km(at, a.location) - km(at, b.location)).slice(0, NEAREST_MAX);
         results.innerHTML = tilesHtml(nearest); lastIds = '';
         results.hidden = false; decorate(root);
-        count.textContent = `${filtered ? 'No matches' : 'Nobody'} in ${place.name} yet. Nearest:`;
+        count.textContent = filtered ? `No matches in ${place.name} yet. Nearest:` : 'Nearest to here';
+        if (!filtered) { quietBox.innerHTML = quietHtml(place.name, 0); quietBox.hidden = false; results.before(quietBox); }
         empty.hidden = true;
       } else if ((inArea() || nearPlace() || inReach()) && anywhere.length) {
         const near = nearbyCities(anywhere);
@@ -560,6 +579,53 @@ export async function initWorld(root: HTMLElement) {
     if (updateMap) map?.setData(matching());
     writeUrl();
   }
+
+  // ---------- A quiet city ----------
+  // A city with few people (or none) never ends in a dead end (Bogo 2026-12-08): under whoever is there, real things
+  // to do from here: sessions running right now anywhere, the nearest cities that do have people, your own profile,
+  // and bringing someone in. Every number is a real count; nothing is invented to fill the space.
+  const QUIET_MAX = 6;
+  let liveTotal = 0;
+  const quietBox = document.createElement('div'); quietBox.hidden = true; results.after(quietBox);
+  function quietHtml(name: string, here: number): string {
+    const signedIn = document.documentElement.classList.contains('is-signed-in');
+    const at = place;
+    const group = (ls: Listing[]) => {
+      const m = new Map<string, { name: string; lat: number; lng: number; n: number }>();
+      for (const l of ls) { if (!hasPoint(l)) continue; const c = metroOf(l); (m.get(c.name) ?? m.set(c.name, { name: c.name, lat: c.lat, lng: c.lng, n: 0 }).get(c.name)!).n++; }
+      return [...m.values()].filter((c) => c.name !== name && at && km(at, c) > 5).sort((a, b) => km(at!, a) - km(at!, b)).slice(0, 3);
+    };
+    const real = group(ALL.filter((l) => !l.isSample)), cities = real.length ? real : group(ALL), sample = !real.length && cities.length > 0;
+    const row = (attrs: string, title: string, sub: string, lead = '') => `<li><${attrs} class="wq__row">${lead}<span class="wq__t"><b>${esc(title)}</b><small>${esc(sub)}</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></${attrs.split(' ')[0]}></li>`;
+    const rows = [
+      liveTotal > 0
+        ? row('button type="button" data-quiet="sessions"', `${liveTotal.toLocaleString()} ${liveTotal === 1 ? 'session is' : 'sessions are'} live right now`, 'Remote. Join from anywhere.', '<i class="live-dot" aria-hidden="true"></i>')
+        : row('a href="/sessions/new"', 'Start a session', 'Remote. Members anywhere can ask to join.'),
+      ...cities.map((c, i) => row(`button type="button" data-quiet="city" data-i="${i}"`, c.name, `${c.n} on Opus${sample ? ' (sample)' : ''} · ${Math.round(km(at!, c) * 0.621).toLocaleString()} mi away`)),
+      signedIn ? row('a href="/works/add"', 'Add your work', 'Your profile is how people everywhere find you.') : row('a href="/sign-up"', 'Join Opus', `Be one of the first in ${name}.`),
+      row('button type="button" data-quiet="share"', `Invite someone from ${name}`, 'Send them a link to Opus.'),
+    ];
+    quietCities = cities;
+    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3><p>Opus is bigger than one city. From here you can:</p><ul role="list">${rows.join('')}</ul></section>`;
+  }
+  let quietCities: { name: string; lat: number; lng: number }[] = [];
+  root.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-quiet]');
+    if (!b) return;
+    if (b.dataset.quiet === 'sessions') window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true }));
+    else if (b.dataset.quiet === 'city') { const c = quietCities[Number(b.dataset.i)]; if (c) goPlace(c); }
+    else if (b.dataset.quiet === 'share') {
+      const url = location.origin + '/', small = b.querySelector('small');
+      if (navigator.share) void navigator.share({ title: 'Opus Collective', url }).catch(() => undefined);
+      else void navigator.clipboard?.writeText(url).then(() => { if (small) small.textContent = 'Link copied.'; }).catch(() => undefined);
+    }
+  });
+  window.addEventListener('opus:live-total', (e) => {
+    const n = Number((e as CustomEvent<number>).detail) || 0;
+    if (n === liveTotal) return;
+    liveTotal = n;
+    if (root.querySelector('.wq')) { guideSig = ''; render(false); }
+  });
 
   // ---------- City guide ----------
   /** A place is chosen and nothing else narrows it: show the place as an editorial guide. */
@@ -586,7 +652,7 @@ export async function initWorld(root: HTMLElement) {
   <div class="wg__shead"><h3 id="wg-s${i}">${esc(sh.title)}</h3>${sh.total > 2 ? `<button type="button" class="wg__all" data-shelf="${i}">See all ${sh.total}</button>` : ''}</div>
   <div class="wg__rowwrap"><div class="wg__row" role="list" data-guide-row>${sh.items.map((l) => tileHtml(l, 'grid')).join('')}</div></div>
 </section>`).join('')
-        + (g.total ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : '');
+        + (g.total >= QUIET_MAX ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : quietHtml(g.name, g.total));
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
       cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
@@ -1384,7 +1450,7 @@ export async function initWorld(root: HTMLElement) {
         placeCityCard(); map.setCityPins(cityPinRows);
         if (active) map.setActive(active);
         map.setParties(partyPins);
-        map.setLive(livePins, openLive);
+        cityLive();
         map.setTerritory(territory);
         render(false);
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
@@ -1462,9 +1528,7 @@ export async function initWorld(root: HTMLElement) {
   interface PartyItem { id: string; href: string; title: string; host: string; cover: string | null; live: boolean; soon: boolean; label: string; city: string | null; lat: number | null; lng: number | null; listening?: number }
   let partyPins: PartyPin[] = [];
   // Live sessions: LivePop.astro keeps the count per city and hands it over; a pin opens that city's list there.
-  let livePins: LivePin[] = [];
-  const openLive = (cityId: string) => window.dispatchEvent(new CustomEvent('opus:live-open', { detail: cityId }));
-  window.addEventListener('opus:live', (e) => { livePins = (e as CustomEvent<LivePin[]>).detail ?? []; map?.setLive(livePins, openLive); });
+  window.addEventListener('opus:live', (e) => { livePins = (e as CustomEvent<LivePin[]>).detail ?? []; cityLive(); });
   window.dispatchEvent(new Event('opus:live-ask'));
   async function loadParties() {
     let list: PartyItem[] = [];
