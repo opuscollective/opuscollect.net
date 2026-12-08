@@ -6,3 +6,6 @@ export const CREATING_ASK = 'When did you start creating?';
 export const creatingSince = (year: number) => (year ? `Creating since ${year}` : '');
 /** When they joined (Bogo 2026-12-07: "discovered Opus" over "Opus since"). `when` is "11.2026". */
 export const discoveredOpus = (when: string) => (when ? `Discovered Opus ${when}` : '');
+/** The same two facts as label and value, for the profile's facts strip. */
+export const CREATING_LABEL = 'Creating since';
+export const DISCOVERED_LABEL = 'Discovered Opus';
