@@ -6,7 +6,7 @@ import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
 
-export const PAGE_SECTIONS: Record<string, string> = { works: 'Collection', journey: 'Level and achievements', credits: 'Works', about: 'About' };
+export const PAGE_SECTIONS: Record<string, string> = { works: 'Collection', journey: 'Level and achievements', credits: 'Credited on', about: 'About' };
 /** Groups arrange their own sections. */
 export const GROUP_SECTIONS: Record<string, string> = { members: 'Members', works: 'Works', events: 'Upcoming' };
 export type PageSection = string;
