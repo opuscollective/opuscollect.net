@@ -40,17 +40,21 @@ import '@/styles/feedback.css';
 export const prerender = false;
 
 const handle = Astro.params.handle ?? '';
-const viewer = Astro.locals.user;
+const me = Astro.locals.user;
 const db = Astro.locals.runtime.env.DB;
-const found = await getPublicProfile(db, handle, viewer?.id ?? null);
+const found = await getPublicProfile(db, handle, me?.id ?? null);
 if (!found) {
   Astro.response.status = 404;
   // Empty 404: Astro renders the site's own 404 page (header, footer, both themes).
   return new Response(null, { status: 404, statusText: 'Not found' });
 }
-const { profile: p, isOwner, ownerId } = found;
+const { profile: p, isOwner: ownerReal, ownerId } = found;
+// "View as a visitor" (owner only, live profiles): the page exactly as someone signed out gets it.
+const asVisitor = ownerReal && p.status === 'published' && Astro.url.searchParams.get('as') === 'visitor';
+const isOwner = ownerReal && !asVisitor;
+const viewer = asVisitor ? null : me;
 if (p.handle !== handle) return Astro.redirect(`/${p.handle}`, 301);
-if (p.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, p.id, Astro.request, isOwner);
+if (p.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, p.id, Astro.request, ownerReal);
 
 // Honour the member's location choice (city, metro area, state/country, or hidden).
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
@@ -130,11 +134,21 @@ const leadIds = essentials.length ? essentials.map((x) => x.id) : featuredWork ?
 const shelf = [...(leadIds.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record), ...record.filter((x) => !leadIds.includes(x.id))]
   .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, kind: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), date: x.releaseDate && x.releaseDate.length >= 10 ? Number(x.releaseDate.slice(5, 7)) + '.' + x.releaseDate.slice(8, 10) : '', by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, work: x.roles.includes('Primary Artist') || (x.own && !x.roles.length), artist: x.artist, roles: x.roles.filter((r) => r !== 'Primary Artist'), year: x.releaseDate?.slice(0, 4) ?? '', genres: x.genres.slice(0, 3), with: made.get(x.id),
     listen: RELEASE_LINK_KEYS.filter((k) => /^https?:\/\//.test(x.links[k] ?? '')).slice(0, 3).map((k) => ({ label: k === 'other' ? 'Listen' : RELEASE_LINK_LABEL[k], url: x.links[k]! })) }));
-const FIRST = 4;
+const FIRST = 6;
 // The résumé split (Bogo 2026-12-06): Works = their own music (they are the artist); Credits = what they did on other people's.
 const works = shelf.filter((x) => x.work);
 const creditRows = shelf.filter((x) => !x.work);
 const CREDITS_FIRST = 8;
+const creditN = creditRows.length + p.credits.length;
+// One work leads the Collection beside its story: the Signature or Featured pick, or the only release there is.
+const lead = works.length === 1 ? works[0]! : works[0] && leadIds.includes(works[0].id) ? works[0] : null;
+const grid = lead ? works.slice(1) : works;
+// A long list of credits can be read by role (a producer with 300 credits): only roles they really hold, most first.
+const roleCount = new Map<string, number>();
+for (const r of [...creditRows.flatMap((x) => x.roles), ...p.credits.map((c) => c.role)]) if (r) roleCount.set(r, (roleCount.get(r) ?? 0) + 1);
+const roleTabs = creditN > CREDITS_FIRST ? [...roleCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) : [];
+// The page leads with the kind of work the person does: pictures for visual creatives, credits when they have no releases of their own.
+const order: ('works' | 'credits' | 'photos')[] = ['photographer', 'videographer', 'creative'].includes(p.primarySpecialty ?? '') ? ['photos', 'works', 'credits'] : works.length === 0 ? ['credits', 'photos', 'works'] : ['works', 'credits', 'photos'];
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
@@ -153,20 +167,28 @@ const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prep
 // Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
 const posted: FeedItem[] = p.status === 'published' || isOwner ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
 const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
+// What the owner could still add, kept in one closed list at the foot of their own view.
+const todo = !isOwner ? [] : [
+  !hero && { label: 'Portrait', hint: 'A photograph leads your page.', href: '/account/profile', cta: 'Add a photo' },
+  !p.bio && { label: 'Bio', hint: 'A few lines on who you are and what you make.', href: '/account/profile', cta: 'Add a bio' },
+  !page.since && { label: 'Creating since', hint: 'The year you started.', href: '/works/add', cta: 'Add the year' },
+  works.length + creditRows.length + p.credits.length === 0 && { label: 'Your work', hint: 'Search a song or project, then tap what you did.', href: '/works/add', cta: 'Add a work' },
+  ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),
+].filter(Boolean) as { label: string; hint: string; href: string; cta: string }[];
 const isEmpty = !record.length && !p.credits.length && !hasAbout && !feed.length && !stream.length;
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
-<BaseLayout title={p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={`--mp-hue:${hue};${look.css}`}>
-    <div class="mp__inner">
-      <header class="mp__head">
-        {hero ? (
-          <div class="lp__hero" style={`view-transition-name:pf-${p.handle};background-image:url(${hero})`} role="img" aria-label={`Photo of ${p.displayName}`}></div>
-        ) : <div class="lp__nohero st-blank" aria-hidden="true"></div>}
-        <div class="mp__id">
-          <div class="mp__line">
-            <h1 class="mp__name"><span>{p.displayName}</span></h1>
+    <div class="op">
+      {/* Masthead: the portrait, then the name as the largest thing on the page, with everything that says who they are set beside it. */}
+      <header class:list={['op-hd', { 'has-ph': !!hero }]}>
+        {hero && <div class="op-hd__ph" style={`view-transition-name:pf-${p.handle};background-image:url(${hero})`} role="img" aria-label={`Photo of ${p.displayName}`}></div>}
+        <div class="op-hd__id">
+          {founder && <p class="op-hd__over"><FounderMark /></p>}
+          <div class="op-hd__line">
+            <h1 class="op-hd__name">{p.displayName}</h1>
             {p.verification === 'verified' && (
               <details class="mp__vf">
                 <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={26} /></summary>
@@ -177,16 +199,78 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </details>
             )}
           </div>
-          <p class="lp__what">{page.tagline || roles[0] || 'Opus member'}</p>
-          {(founder || (page.tagline && roles[0])) && <p class="lp__role">{page.tagline && roles[0] && <span>{roles[0]}</span>}{founder && <FounderMark />}</p>}
-          {p.bio && <p class="mp__bio" data-bio>{p.bio}</p>}
-          {isOwner && !page.tagline && !p.bio && <a class="mp__hint" href="/account/profile">Add a bio so people know what you do</a>}
-          {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={24} /></div>}
-          {page.links.length > 0 && (
-            <div class="mp__linkrow">
-              {page.links.map((l) => <a class="mp__link" href={l.url} target="_blank" rel="noopener nofollow ugc"><span>{l.label}</span> ↗</a>)}
+          {roles.length > 0 && <p class="op-hd__roles">{roles.map((r, i) => <span class:list={{ 'is-main': i === 0 }}>{r}</span>)}</p>}
+          {(where || awayCity) && (
+            <p class="op-hd__where">
+              {where && (worldCity ? <a href={cityHref(worldCity)}>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</a> : <span>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</span>)}
+              {awayCity && <a class="is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>}
+            </p>
+          )}
+          {page.tagline && <p class="op-hd__tag">{page.tagline}</p>}
+          {p.bio && <p class="op-hd__bio">{p.bio}</p>}
+          {(links.length > 0 || page.links.length > 0) && (
+            <div class="op-hd__links">
+              {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={22} /></div>}
+              {page.links.map((l) => <a class="op-hd__link" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} <i aria-hidden="true">↗</i></a>)}
             </div>
           )}
+          <div class="op-hd__act">
+          {isOwner ? (
+            <>
+              <a class="btn-app btn-app--ghost" href="/account/profile">Edit profile</a>
+              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+              <details class="mp__more">
+                <summary aria-label="More">···</summary>
+                <div>
+                  <a class="mp__more-link" href="/works/add">Add a work</a>
+                  <a class="mp__more-link" href="/account/photos">Photos</a>
+                  <a class="mp__more-link" href="/account/page">Customize page</a>
+                  <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
+                  {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
+                </div>
+              </details>
+            </>
+          ) : !viewer ? (
+            <>
+              <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Connect</a>
+              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Message</a>
+              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+            </>
+          ) : rel?.state === 'connected' ? (
+            <>
+              <button class="btn-app" type="button" data-message-handle={p.handle}>Message</button>
+              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+              <span class="mp__state" data-conn-state="connected">Connected</span>
+            </>
+          ) : rel?.state === 'sent' ? (
+            <>
+              <span class="mp__state" data-conn-state="sent">Request sent</span>
+              <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
+              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+            </>
+          ) : rel?.state === 'received' ? (
+            <>
+              <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
+              <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+            </>
+          ) : rel?.state === 'none' ? (
+            <>
+              <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
+              <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
+              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+            </>
+          ) : <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>}
+          {viewer && !isOwner && (
+            <details class="mp__more">
+              <summary aria-label="More actions">···</summary>
+              <div>
+                {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
+                {rel?.state === 'connected' && <a class="mp__more-link" href="/network">My Network</a>}
+                <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+              </div>
+            </details>
+          )}
+          </div>
           {(shared.mutualCount > 0 || shared.works.length > 0) && (
             <div class="mp__shared">
               <span class="mp__faces">
@@ -206,63 +290,16 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </p>
             </div>
           )}
-          <div class="mp__actions">
-          {isOwner ? (
-            <>
-              <a class="btn-app btn-app--ghost" href="/account/profile">Edit profile</a>
-              <details class="mp__more">
-                <summary aria-label="More">···</summary>
-                <div>
-                  <a class="mp__more-link" href="/works/add">Add a work</a>
-                  <a class="mp__more-link" href="/account/photos">Photos</a>
-                  <a class="mp__more-link" href="/account/page">Customize page</a>
-                  <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
-                </div>
-              </details>
-            </>
-          ) : !viewer ? (
-            <>
-              <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Connect</a>
-              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Message</a>
-            </>
-          ) : rel?.state === 'connected' ? (
-            <>
-              <span class="mp__state" data-conn-state="connected">Connected</span>
-              <button class="btn-app" type="button" data-message-handle={p.handle}>Message</button>
-            </>
-          ) : rel?.state === 'sent' ? (
-            <>
-              <span class="mp__state" data-conn-state="sent">Request sent</span>
-              <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
-            </>
-          ) : rel?.state === 'received' ? (
-            <>
-              <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-              <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
-            </>
-          ) : rel?.state === 'none' ? (
-            <>
-              <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
-              <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
-            </>
-          ) : null}
-          {viewer && !isOwner && (
-            <details class="mp__more">
-              <summary aria-label="More actions">···</summary>
-              <div>
-                {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
-                {rel?.state === 'connected' && <a class="mp__more-link" href="/network">My Network</a>}
-                <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
-              </div>
-            </details>
-          )}
-          </div>
         </div>
       </header>
+      {/* The colophon: the two dates as a quiet detail, and the page's own address, which copies on a tap. */}
+      <div class="op-col">
+        <p>{page.since > 0 && <span>{CREATING_LABEL} {page.since}</span>}{since && <span>{DISCOVERED_LABEL} {since}</span>}</p>
+        {p.status === 'published' && <button type="button" data-share data-quiet>opuscollect.net/{p.handle}</button>}
+      </div>
       {invites.length > 0 && <p class="notice" style="margin-top:20px"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
-
       {viewer && !isOwner && rel?.state === 'none' && (
         <dialog class="cdlg" data-connect aria-labelledby="cdlg-title">
           <form class="cdlg__form" data-connect-form novalidate>
@@ -305,21 +342,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
 
-      {/* Facts strip (Bogo 2026-12-08: creating since on the left, discovered on the right, the city needn't be at the top). */}
-      <dl class="lp__strip">
-        {page.since ? <div><dt>{CREATING_LABEL}</dt><dd>{page.since}</dd></div> : isOwner && <div><dt>{CREATING_LABEL}</dt><dd><a href="/works/add">Add the year</a></dd></div>}
-        {since && <div><dt>{DISCOVERED_LABEL}</dt><dd>{since}</dd></div>}
-        {where && <div><dt>Based in</dt><dd>{worldCity ? <a href={cityHref(worldCity)}>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</a> : <>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</>}</dd></div>}
-        {awayCity && <div><dt>Right now</dt><dd><a href={cityHref(awayCity.name)}>{awayCity.name}</a></dd></div>}
-        {allWorks > 0 && <div><dt>Works</dt><dd>{allWorks}</dd></div>}
-      </dl>
-      {isEmpty && !isOwner && hire.length === 0 ? (
-        <p class="mp__new">{p.displayName} is new to Opus. Their works and credits will appear here.</p>
-      ) : (
-      <div class="lp">
+      {isEmpty && !isOwner && hire.length === 0 && <p class="mp__new">{p.displayName} is new to Opus. Their work will appear here.</p>}
+      <div class="op-body">
           {HIRE_ENABLED && (hire.length > 0 || isOwner) && (
-            <section class="lp__sec mp__hire" id="hire">
-              <h2 class="lp__h">Work with {p.displayName.split(' ')[0]}</h2>
+            <section class="op-sec mp__hire" id="hire">
+              <div class="op-sec__h"><h2>Work with {p.displayName.split(' ')[0]}</h2>{isOwner && <a href="/account/hire">Manage</a>}</div>
+              <div class="op-sec__b">
               {hire.length > 0 ? (
                 <ul class="mp__svc" role="list">{hire.map((x) => (
                   <li>
@@ -327,44 +355,53 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                     {isOwner ? null : viewer ? <button class="btn-app btn-app--ghost" type="button" data-work-open data-sid={x.id} data-sname={x.name}>Request</button> : <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Request</a>}
                   </li>
                 ))}</ul>
-              ) : <p class="dim">Offer a beat, a mix or a session, remote or in person, and show “For hire” here and in World. <a class="link" href="/account/hire">List a service</a></p>}
-              {isOwner && hire.length > 0 && <p class="dim mp__fine"><a class="link" href="/account/hire">Edit services and requests</a></p>}
+              ) : <p class="dim">Offer a beat, a mix or a session, remote or in person. <a class="link" href="/account/hire">List a service</a></p>}
               {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
+              </div>
             </section>
           )}
-          {unbacked.length > 0 && (
-            <section class="lp__sec lp__hid">
-              <h2 class="lp__h">Only you see these</h2>
-              <ul class="lp__hidl" role="list">{unbacked.map((u) => (
-                <li><b>{u.label}</b><span>Shows once you add {u.need}.</span><a href={u.href}>{u.cta}</a></li>
-              ))}</ul>
-            </section>
-          )}
-          {photos.length > 0 && (
-            <section class="lp__sec" id="photos">
-              <h2 class="lp__h">Photos</h2>
-              <div class="clg">{photoRows.map((row, r) => (
-                <div class="clg__row" data-n={row.length} data-flip={r % 4 === 2 ? '' : undefined}>{row.map((x) => (
-                  <a href={x.url} target="_blank" rel="noopener"><img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" /></a>
+          {order.map((key) => key === 'photos' ? photos.length > 0 && (
+            <section class="op-sec" id="photos">
+              <div class="op-sec__h"><h2>Photos</h2>{isOwner && <a href="/account/photos">Manage</a>}</div>
+              <div class="op-sec__b">
+                <div class="clg">{photoRows.map((row, r) => (
+                  <div class="clg__row" data-n={row.length} data-flip={r % 4 === 2 ? '' : undefined}>{row.map((x) => (
+                    <a href={x.url} target="_blank" rel="noopener"><img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" /></a>
+                  ))}</div>
                 ))}</div>
-              ))}</div>
-              {isOwner && <p class="lp__own"><a class="link" href="/account/photos">Add or remove photos</a></p>}
+              </div>
             </section>
-          )}
-          {show('works') && (works.length > 0 || isOwner) && (
-            <section class="lp__sec" id="works">
-              <h2 class="lp__h">Collection</h2>
-              {works.length > 0 ? (
-                <>
-                  <ul class:list={['rl', { 'is-one': works.length === 1 }]} role="list" data-works>{works.map((x, i) => (
+          ) : key === 'works' ? show('works') && works.length > 0 && (
+            <section class="op-sec" id="works">
+              <div class="op-sec__h"><h2>Collection</h2><small>{works.length} {works.length === 1 ? 'release' : 'releases'}</small>{isOwner && <a href="/works/add">Add</a>}</div>
+              <div class="op-sec__b">
+                {lead && (
+                  <div class="rl-lead">
+                    <a class="rl-lead__c" href={`/r/${lead.id}`} aria-label={lead.title}><span class="rl__cover mp__tile" style={lead.cover ? `background-image:url(${lead.cover})` : `--c:${(hue + 40) % 360}`}></span></a>
+                    <div class="rl-lead__t">
+                      <small class="rl__k">{lead.kind}</small>
+                      <h3><a href={`/r/${lead.id}`}>{lead.title}</a></h3>
+                      {lead.by && <p class="rl-lead__by">{lead.by}</p>}
+                      {lead.about && <p class="rl__about">{lead.about}</p>}
+                      {isOwner && !lead.about && lead.own && <a class="op-quiet" href={`/works/${lead.id}`}>Add a line about it</a>}
+                      {(lead.with || lead.listen.length > 0) && (
+                        <div class="rl__meta">
+                          <MadeWith with={lead.with} />
+                          {lead.listen.map((l) => <a class="wk__l" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} ↗</a>)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {grid.length > 0 && (
+                  <ul class="rl" role="list" data-works>{grid.map((x, i) => (
                     <li>
                       <a class="rl__a" href={`/r/${x.id}`}>
-                        <span class="rl__cover mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></span>
-                        <b class="rl__n">{x.title}{x.date && <i> — {x.date}</i>}</b>
+                        <span class="rl__cover mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 87 + i * 47) % 360}`}></span>
+                        <b class="rl__n">{x.title}</b>
                       </a>
                       <small class="rl__k">{[x.kind, x.by].filter(Boolean).join(' · ')}</small>
                       {x.about && <p class="rl__about">{x.about}</p>}
-                      {isOwner && !x.about && x.own && <a class="wk__hint" href={`/works/${x.id}`}>Say what this is</a>}
                       {(x.with || x.listen.length > 0) && (
                         <div class="rl__meta">
                           <MadeWith with={x.with} />
@@ -373,67 +410,64 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                       )}
                     </li>
                   ))}</ul>
-                  {works.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {works.length}</button>}
-                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a release</a></p>}
-                </>
-              ) : (
-                <a class="mp__addwork" href="/works/add"><i aria-hidden="true">+</i><span><b>Add your music</b><small>Search a song, tap it, done</small></span></a>
-              )}
+                )}
+                {grid.length > FIRST && <button class="mp__allb" type="button" data-all-works>Show all {works.length}</button>}
+              </div>
             </section>
-          )}
-          {show('credits') && (creditRows.length > 0 || p.credits.length > 0 || (isOwner && works.length === 0)) && (
-            <section class="lp__sec" id="credits">
-              <h2 class="lp__h">Credited on</h2>
-              {creditRows.length > 0 || p.credits.length > 0 ? (
-                <>
-                  <ul class="crd" role="list" data-credits>
-                    {creditRows.map((x, i) => (
-                      <li class:list={{ 'is-more': i >= CREDITS_FIRST }}><a href={`/r/${x.id}`}>
-                        <span class="crd__art mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></span>
-                        <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
-                        <span class="crd__role">{x.roles.join(', ')}</span>
-                      </a></li>
-                    ))}
-                    {p.credits.map((c, i) => {
-                      const inner = <><span class="crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
-                      return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
-                    })}
-                  </ul>
-                  {creditRows.length + p.credits.length > CREDITS_FIRST && <button class="mp__allb" type="button" data-all-credits>Show all {creditRows.length + p.credits.length}</button>}
-                  {isOwner && <p class="lp__own"><a class="link" href="/works/add">Add a work</a></p>}
-                </>
-              ) : (
-                <a class="mp__addwork" href="/works/add"><i aria-hidden="true">+</i><span><b>Add songs you worked on</b><small>Search the song, tap what you did</small></span></a>
-              )}
+          ) : show('credits') && creditN > 0 && (
+            <section class="op-sec" id="credits">
+              <div class="op-sec__h"><h2>Credited on</h2><small>{creditN} {creditN === 1 ? 'work' : 'works'}</small>{isOwner && <a href="/works/add">Add</a>}</div>
+              <div class="op-sec__b">
+                {roleTabs.length > 1 && (
+                  <div class="op-flt" role="group" aria-label="Show by role" data-role-filter>
+                    <button type="button" aria-pressed="true" data-role="">All</button>
+                    {roleTabs.map(([r, n]) => <button type="button" aria-pressed="false" data-role={r}>{r} <i>{n}</i></button>)}
+                  </div>
+                )}
+                <ul class="crd" role="list" data-credits>
+                  {creditRows.map((x, i) => (
+                    <li class:list={{ 'is-more': i >= CREDITS_FIRST }} data-roles={x.roles.join('|')}><a href={`/r/${x.id}`}>
+                      <span class="crd__art mp__tile" style={x.cover ? `background-image:url(${x.cover})` : `--c:${(hue + 40 + i * 47) % 360}`}></span>
+                      <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
+                      <span class="crd__role">{x.roles.join(', ')}</span>
+                    </a></li>
+                  ))}
+                  {p.credits.map((c, i) => {
+                    const inner = <><span class="crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
+                    return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }} data-roles={c.role}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
+                  })}
+                </ul>
+                {creditN > CREDITS_FIRST && <button class="mp__allb" type="button" data-all-credits>Show all {creditN}</button>}
+              </div>
             </section>
-          )}
+          ))}
           {stream.length > 0 && (
-            <section class="lp__sec" id="feed">
-              <h2 class="lp__h">Posts</h2>
-              <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
+            <section class="op-sec" id="feed">
+              <div class="op-sec__h"><h2>Posts</h2></div>
+              <div class="op-sec__b"><ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul></div>
             </section>
           )}
           {ahead.length > 0 && (
-            <section class="lp__sec">
-              <h2 class="lp__h">Coming up</h2>
+            <section class="op-sec">
+              <div class="op-sec__h"><h2>Coming up</h2></div>
+              <div class="op-sec__b">
               <ul class="act" role="list">{ahead.map((f, i) => (
                 <li><a href={f.href}>
                   <span class:list={['act__i', 'mp__tile', { 'is-round': f.round }]} style={f.image ? `background-image:url(${f.image})` : `--c:${(hue + 20 + i * 53) % 360}`}></span>
                   <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
                 </a></li>
               ))}</ul>
+              </div>
             </section>
           )}
           {(workedWith.length > 0 || clans.length > 0) && (
-            <section class="lp__sec">
-              <h2 class="lp__h">Works with</h2>
+            <section class="op-sec">
+              <div class="op-sec__h"><h2>Works with</h2></div>
+              <div class="op-sec__b">
               {workedWith.length > 0 && (
-                <div class="mp__people">
-                  <span class="mp__faces" aria-hidden="true">{workedWith.slice(0, 5).map((f) => (
-                    <a title={f.name} class:list={{ 'st-blank': !f.photoKey }} style={f.photoKey ? `background-image:url(${mediaUrl(f.photoKey)})` : ''}></a>
-                  ))}</span>
-                  <span class="mp__people-t">{workedWith.slice(0, 2).map((f) => f.name).join(', ')}{workedWith.length > 2 && ` and ${workedWith.length - 2} more`}</span>
-                </div>
+                <ul class="op-ppl" role="list">{workedWith.slice(0, 12).map((f) => (
+                  <li><span class:list={['op-ppl__f', { 'st-blank': !f.photoKey }]} style={f.photoKey ? `background-image:url(${mediaUrl(f.photoKey)})` : ''} aria-hidden="true"></span>{f.name}</li>
+                ))}{workedWith.length > 12 && <li class="is-n">and {workedWith.length - 12} more</li>}</ul>
               )}
               {clans.length > 0 && (
                 <ul class="mp__groups" role="list" aria-label="Groups">
@@ -445,42 +479,48 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   ))}
                 </ul>
               )}
+              </div>
             </section>
           )}
-          {show('about') && (roles.length > 1 || p.genres.length > 0 || hasMore) && (
-            <section class="lp__sec">
-              <h2 class="lp__h">About</h2>
-              {(roles.length > 1 || p.genres.length > 0) && (
-                <ul class="mp__does" role="list" aria-label="Specialties and genres">
-                  {roles.slice(1).map((r) => <li class="is-role">{r}</li>)}
-                  {p.genres.slice(0, 5).map((g) => <li>{g}</li>)}
-                </ul>
-              )}
+          {show('about') && (p.genres.length > 0 || hasMore) && (
+            <section class="op-sec">
+              <div class="op-sec__h"><h2>About</h2></div>
+              <div class="op-sec__b op-about">
+              {p.genres.length > 0 && <p class="op-about__g">{p.genres.slice(0, 6).join(' · ')}</p>}
               {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
-              {p.collaborations.length > 0 && <ul class="mp__tags" role="list">{p.collaborations.map((a) => <li>{a}</li>)}</ul>}
+              {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
               {p.portfolio.length > 0 && <ul class="mp__links" role="list">{p.portfolio.map((x) => <li><a href={x.url} target="_blank" rel="noopener nofollow ugc">{x.title || new URL(x.url).hostname} ↗</a></li>)}</ul>}
+              </div>
             </section>
           )}
-          {/* Cities replace levels (Bogo 2026-12-03): home first, then where they have connections or have been. */}
-          {rail && (territory.length > 1 || (isOwner && showPlace)) && (
-            <section class="lp__sec" id="cities">
-              <h2 class="lp__h">Cities</h2>
-              <ul class="lp__cities" role="list">{territory.map((t) => (
-                <li><a href={cityHref(t.name)}><b>{flagOf(PLACE_BY_ID.get(t.id)?.country) && <i class="lp__flag" aria-hidden="true">{flagOf(PLACE_BY_ID.get(t.id)?.country)}</i>}{t.name}</b><small>{[t.kind === 'home' ? 'Home' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small></a></li>
+          {/* Cities are doors into World: home first, then where they have connections or have been. */}
+          {rail && territory.length > 1 && (
+            <section class="op-sec" id="cities">
+              <div class="op-sec__h"><h2>Cities</h2>{isOwner && <a href="/account/page#cities">Edit</a>}</div>
+              <div class="op-sec__b">
+              <ul class="op-cities" role="list">{territory.map((t) => (
+                <li><a href={cityHref(t.name)}><b>{flagOf(PLACE_BY_ID.get(t.id)?.country) && <i class="lp__flag" aria-hidden="true">{flagOf(PLACE_BY_ID.get(t.id)?.country)}</i>}{t.name}</b><small>{[t.kind === 'home' ? 'Based here' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small><i aria-hidden="true">→</i></a></li>
               ))}</ul>
-              {isOwner && <p class="lp__own"><a class="link" href="/account/page#cities">Add the cities you’ve been to</a></p>}
+              </div>
             </section>
+          )}
+          {/* The owner's own to-do, closed and last: the page above is what everyone else sees. */}
+          {isOwner && todo.length > 0 && (
+            <details class="op-todo">
+              <summary><span>Finish your profile</span><small>{todo.length} {todo.length === 1 ? 'suggestion' : 'suggestions'} · only you see this</small></summary>
+              <ul role="list">{todo.map((u) => <li><b>{u.label}</b><span>{u.hint}</span><a href={u.href}>{u.cta}</a></li>)}</ul>
+            </details>
           )}
       </div>
-      )}
-      <p class="lp__join">
-        <a href={viewer ? '/world' : '/sign-up'}><span>Be a part of <u>the collective.</u></span> <i aria-hidden="true">→</i></a>
+      <footer class="op-ft">
+        <a href={viewer ? '/world' : '/sign-up'}>Be a part of the collective. <i aria-hidden="true">→</i></a>
         <small>opuscollect.net</small>
-      </p>
+      </footer>
     </div>
   </article>
+  {asVisitor && <a class="op-asv" href={`/${p.handle}`}>Viewing as a visitor · <u>Back to your view</u></a>}
   {/* Members have the app rail (AppRail); this bar is the visitor's way around. */}
-  {!viewer && <SideBar signedIn={false} next={'/' + p.handle} />}
+  {!me && <SideBar signedIn={false} next={'/' + p.handle} />}
 </BaseLayout>
 
 <style>
@@ -956,6 +996,139 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .rl.is-one { grid-template-columns: minmax(0, 1fr); }
     .mp__actions > :global(.btn-app), .mp__actions > a, .mp__actions > button { flex: 1; }
   }
+  /* ───────── The Opus profile (Bogo's brief, 2026-12-08: "the definitive professional identity of a creative") ─────────
+     One wide page on a two-column measure: a narrow left column (the portrait, then each section's name) and a wide
+     right column (the name, then the work). Hairlines separate; nothing sits in a box. Type carries the hierarchy:
+     the name is the largest thing, section names are quiet sentence case, tracked caps are kept for captions only. */
+  .op { --col: 264px; --gap: clamp(28px, 4.4vw, 64px); max-width: 1200px; margin: 0 auto; padding: clamp(28px, 5vw, 76px) var(--gutter) 88px; text-align: left; }
+  .op-hd { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-items: end; }
+  .op-hd.has-ph { grid-template-columns: var(--col) minmax(0, 1fr); }
+  .op-hd__ph { aspect-ratio: 4 / 5; border-radius: 4px; background: var(--surface-sunken) center 22% / cover no-repeat; }
+  .is-founder .op-hd__ph { box-shadow: 0 0 0 1px color-mix(in oklab, #c99a3c 55%, transparent); }
+  .op-hd__id { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .op-hd__over { margin: 0 0 14px; }
+  .op-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; letter-spacing: .2em; }
+  .op-hd__line { display: flex; align-items: flex-end; gap: 14px; max-width: 100%; position: relative; }
+  .op-hd__name { margin: 0; font-size: clamp(2.6rem, 1.3rem + 4.4vw, 5.25rem); font-weight: 600; letter-spacing: -0.045em; line-height: .96; text-wrap: balance; overflow-wrap: anywhere; }
+  .op-hd__line .mp__vf { margin-bottom: .5em; flex: none; }
+  .op-hd__line .mp__vf > div { left: 0; transform: none; }
+  .op-hd__roles { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 18px 0 0; font-size: clamp(17px, 1rem + .45vw, 21px); line-height: 1.35; color: var(--text-3); }
+  .op-hd__roles .is-main { color: var(--text); font-weight: 500; }
+  .op-hd__roles span + span::before { content: '/'; margin: 0 .6em; color: var(--line-strong); font-weight: 400; }
+  .op-hd__where { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 6px 0 0; font-size: 15px; color: var(--text-3); }
+  .op-hd__where a { color: inherit; text-decoration: none; } .op-hd__where a:hover { color: var(--text); }
+  .op-hd__where .is-away { color: var(--text-2); }
+  .op-hd__tag { margin: 22px 0 0; max-width: 34ch; font-size: clamp(19px, 1rem + .7vw, 24px); line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
+  .op-hd__bio { margin: 18px 0 0; max-width: 62ch; font-size: 16px; line-height: 1.6; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+  .op-hd__tag + .op-hd__bio { margin-top: 12px; }
+  .op-hd__links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 16px; }
+  .op-hd__links .mp__soc { margin: 0 0 0 -9px; }
+  .op-hd__links .mp__soc :global(.soc) { justify-content: flex-start; gap: 0; margin: 0; }
+  .op-hd__links .mp__soc :global(.soc a) { width: 40px; height: 40px; box-shadow: none; color: var(--text); }
+  .op-hd__link { font-size: 15px; color: var(--text-2); text-decoration: none; } .op-hd__link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+  .op-hd__link i { font-style: normal; color: var(--text-3); }
+  .op-hd__act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
+  .op-hd__act .mp__more div { left: 0; right: auto; transform: none; text-align: left; }
+  .op-hd .mp__shared { justify-content: flex-start; margin-top: 18px; }
+  /* Colophon */
+  .op-col { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; margin-top: clamp(28px, 4vw, 48px); padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .op-col p { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; }
+  .op-col button { all: unset; cursor: pointer; text-transform: none; letter-spacing: .02em; font-size: 13px; color: var(--text-2); }
+  .op-col button:hover { color: var(--text); } .op-col button:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; border-radius: 2px; }
+  /* Sections */
+  .op-sec { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); gap: 20px var(--gap); padding: clamp(36px, 5vw, 68px) 0; border-bottom: 1px solid var(--line); }
+  .op-body > .op-sec:last-of-type { border-bottom: 0; }
+  .op-sec__h { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; position: sticky; top: 24px; align-self: start; }
+  .op-sec__h h2 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+  .op-sec__h small { font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .op-sec__h a, .op-quiet { margin-top: 6px; font-size: 13px; color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+  .op-sec__h a:hover, .op-quiet:hover { color: var(--text); }
+  .op-sec__b { min-width: 0; }
+  /* Collection: one work leads at full height beside its story; the rest are three across. */
+  .rl-lead { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: end; }
+  .rl-lead + .rl { margin-top: clamp(32px, 4vw, 52px); }
+  .rl-lead__c { display: block; } .rl-lead__c .rl__cover { display: block; width: 100%; }
+  .rl-lead__c:hover .rl__cover { transform: translateY(-3px); }
+  .rl-lead__t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding-bottom: 4px; }
+  .rl-lead__t h3 { margin: 8px 0 0; font-size: clamp(1.6rem, 1rem + 2vw, 2.6rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.02; overflow-wrap: anywhere; }
+  .rl-lead__t h3 a { color: inherit; text-decoration: none; }
+  .rl-lead__by { margin: 10px 0 0; font-size: 15px; color: var(--text-2); }
+  .rl-lead__t .rl__about { max-width: 44ch; margin-top: 12px; font-size: 15px; -webkit-line-clamp: 5; }
+  .rl-lead__t .rl__k { margin: 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+  .op .rl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 20px; max-width: none; margin: 0; }
+  .op .rl:not(.is-all) li:nth-child(n+5) { display: flex; } .op .rl:not(.is-all) li:nth-child(n+7) { display: none; }
+  .op .rl li, .op .rl:not(.is-one) li:last-child:nth-child(odd) { grid-column: auto; width: auto; justify-self: stretch; align-items: flex-start; }
+  .op .rl__cover { border-radius: 4px; }
+  .op .rl__n { margin-top: 14px; font-size: 12.5px; letter-spacing: .14em; }
+  .op .rl__meta { justify-content: flex-start; }
+  /* Credited on */
+  .op .crd { max-width: none; margin: 0; }
+  .op .crd__art { border-radius: 3px; }
+  .op .crd.is-filtered li { display: none; } .op .crd.is-filtered li.is-hit { display: block; }
+  .op-flt { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 18px; }
+  .op-flt button { all: unset; cursor: pointer; padding: 4px 0; font-size: 14px; color: var(--text-3); border-bottom: 1px solid transparent; }
+  .op-flt button i { font-style: normal; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .op-flt button[aria-pressed='true'] { color: var(--text); border-color: var(--text); }
+  .op-flt button:hover { color: var(--text); } .op-flt button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .op .mp__allb { margin-top: 20px; }
+  /* Photos */
+  .op .clg__row { height: clamp(150px, 19vw, 250px); } .op .clg__row[data-n='1'] { height: clamp(220px, 36vw, 420px); }
+  .op .clg__row a { border-radius: 4px; }
+  /* People, about, cities */
+  .op-ppl { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+  .op-ppl li { display: flex; align-items: center; gap: 10px; } .op-ppl .is-n { color: var(--text-3); }
+  .op-ppl__f { width: 32px; height: 32px; border-radius: 50%; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--line); }
+  .op .mp__groups { justify-content: flex-start; margin-top: 0; } .op-ppl + .mp__groups { margin-top: 22px; }
+  .op-about { display: grid; gap: 14px; } .op-about__g { margin: 0; font-size: 16px; color: var(--text-2); }
+  .op-about .mp__list { display: block; margin: 0; } .op-about .mp__links { align-items: flex-start; margin: 0; }
+  .op-cities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); margin: 0; padding: 0; list-style: none; }
+  .op-cities a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+  .op-cities b { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; } .op-cities small { grid-column: 1; font-size: 13px; color: var(--text-3); }
+  .op-cities a > i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform .2s ease; }
+  .op-cities a:hover > i { transform: translateX(4px); color: var(--text); }
+  /* The owner's to-do: closed, last, never in the way. */
+  .op-todo { margin-top: clamp(28px, 4vw, 48px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .op-todo summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 0; cursor: pointer; list-style: none; font-size: 15px; font-weight: 500; }
+  .op-todo summary::-webkit-details-marker { display: none; } .op-todo summary small { font-size: 13px; font-weight: 400; color: var(--text-3); }
+  .op-todo ul { margin: 0; padding: 0 0 8px; list-style: none; }
+  .op-todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 11px 0; border-top: 1px solid var(--line-faint, var(--line)); font-size: 14.5px; }
+  .op-todo li b { font-weight: 500; } .op-todo li span { grid-column: 1; font-size: 13px; color: var(--text-3); }
+  .op-todo li a { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; white-space: nowrap; }
+  /* Foot */
+  .op-ft { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-top: clamp(40px, 6vw, 80px); padding-top: 18px; border-top: 1px solid var(--line); }
+  .op-ft a { font-size: clamp(1.1rem, 1rem + .5vw, 1.4rem); font-weight: 500; letter-spacing: -0.02em; color: var(--text); text-decoration: none; }
+  .op-ft a i { font-style: normal; display: inline-block; color: var(--text-3); transition: transform .2s ease; } .op-ft a:hover i { transform: translateX(4px); }
+  .op-ft small { font-size: 13px; color: var(--text-3); }
+  .op-asv { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; padding: 10px 16px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 13px; text-decoration: none; white-space: nowrap; }
+  @media (min-width: 961px) { .op-asv { bottom: 24px; } }
+  .op .mp__new { margin: 48px 0 0; }
+  @media (max-width: 1100px) { .op { --col: 220px; } }
+  @media (max-width: 860px) {
+    .op { --col: 168px; }
+    .op-sec { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .op-sec__h { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; }
+    .op-sec__h a { margin: 0 0 0 auto; }
+    .op-cities { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* Phones are their own composition: the portrait and the name stack, actions span the width, works go two across. */
+  @media (max-width: 600px) {
+    .op { padding-top: 24px; padding-bottom: 56px; }
+    .op-hd.has-ph { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .op-hd__ph { width: 46%; }
+    .op-hd__name { font-size: clamp(2.5rem, 12.5vw, 3.4rem); }
+    .op-hd__line { gap: 10px; }
+    .op-hd__roles { margin-top: 14px; }
+    .op-hd__act { margin-top: 22px; }
+    .op-hd__act > :global(.btn-app) { flex: 1; min-height: 46px; padding-inline: 12px; white-space: nowrap; }
+    .op-col { flex-direction: column; gap: 8px; }
+    .op-col p { gap: 4px 20px; }
+    .rl-lead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .op .rl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; }
+    .op .clg__row[data-n='3'] { height: 30vw; } .op .clg__row[data-n='2'] { height: 44vw; }
+    .op-flt { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; white-space: nowrap; }
+    .op-ft { flex-direction: column; }
+  }
+  @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .rl-lead__c .rl__cover { transition: none; } }
 </style>
 
 <script>
@@ -964,6 +1137,23 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { bindForm } from '@/scripts/form';
   document.querySelector<HTMLButtonElement>('[data-all-credits]')?.addEventListener('click', (e) => { document.querySelector('[data-credits]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   document.querySelector<HTMLButtonElement>('[data-all-works]')?.addEventListener('click', (e) => { document.querySelector('[data-works]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
+  // Share: the phone's own share sheet, else the address is copied.
+  document.querySelectorAll<HTMLButtonElement>('[data-share]').forEach((b) => b.addEventListener('click', async () => {
+    const url = location.origin + location.pathname;
+    try { if (navigator.share && !b.dataset.quiet) { await navigator.share({ title: document.title, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(url); const was = b.textContent; b.textContent = 'Link copied'; setTimeout(() => { b.textContent = was; }, 1600); } catch { /* nothing to copy to */ }
+  }));
+  // Credits by role.
+  const flt = document.querySelector<HTMLElement>('[data-role-filter]');
+  flt?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b) return;
+    const list = document.querySelector<HTMLElement>('[data-credits]'); if (!list) return;
+    flt.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const role = b.dataset.role ?? '';
+    list.classList.toggle('is-filtered', !!role);
+    list.querySelectorAll<HTMLElement>('li').forEach((li) => li.classList.toggle('is-hit', !!role && (li.dataset.roles ?? '').split('|').includes(role)));
+    const all = document.querySelector<HTMLElement>('[data-all-credits]'); if (all) all.hidden = !!role;
+  });
   // The Verified note closes on a tap anywhere else.
   const vf = document.querySelector<HTMLDetailsElement>('.mp__vf');
   if (vf) document.addEventListener('click', (e) => { if (vf.open && !vf.contains(e.target as Node)) vf.open = false; });
