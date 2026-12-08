@@ -1288,7 +1288,7 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wm-city .wg__head { padding-bottom: 0; }
 
 /* First glance (Bogo 2026-12-07): proof under the city, socials as icons, and what they did with a 30-second listen. */
-.pv__proof { margin: 6px 0 0; font-size: var(--wt-sub, 14px); color: var(--text-2); }
+.pv__proof { margin: 8px 0 0; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .pv__soc { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 0 -8px; }
 .pv__soc a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text-2); }
 .pv__soc a:hover { color: var(--text); background: var(--surface-hover); }

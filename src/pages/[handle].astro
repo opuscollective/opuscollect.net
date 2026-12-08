@@ -131,7 +131,9 @@ const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year
 // "Opus since 12.2026" (Bogo 2026-12-07: sleek and minimal, the same dotted date as the releases).
 const since = joinedAt ? `${new Date(joinedAt).getUTCMonth() + 1}.${new Date(joinedAt).getUTCFullYear()}` : '';
 const creating = yearsLine(page.since);
-const facts = [works.length ? `${works.length} ${works.length === 1 ? 'work' : 'works'}` : '', creditRows.length + p.credits.length ? `${creditRows.length + p.credits.length} ${creditRows.length + p.credits.length === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean);
+// One count (Bogo 2026-12-08: "works", not "credits"): their own releases and what they did on other people's.
+const allWorks = works.length + creditRows.length + p.credits.length;
+const facts = [allWorks ? `${allWorks} ${allWorks === 1 ? 'work' : 'works'}` : ''].filter(Boolean);
 const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.

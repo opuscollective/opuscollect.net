@@ -76,7 +76,7 @@ export async function sinceIndex(kv: KVNamespace | undefined): Promise<Record<st
 export const proofLine = (since: number, credits: number, collaborators = 0, year = new Date().getUTCFullYear()) =>
   [since && year - since >= 1 ? `${year - since} ${year - since === 1 ? 'yr' : 'yrs'}` : '',
     // Collaborations lead (Bogo 2026-12-07: who you've worked with says more than a credits count); credits when there are none yet.
-    collaborators > 0 ? `${collaborators} ${collaborators === 1 ? 'collaborator' : 'collaborators'}` : credits > 0 ? `${credits} ${credits === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean).join(' · ');
+    collaborators > 0 ? `${collaborators} ${collaborators === 1 ? 'collaborator' : 'collaborators'}` : credits > 0 ? `${credits} ${credits === 1 ? 'work' : 'works'}` : ''].filter(Boolean).join(' · ');
 
 export async function getPageConfig(kv: KVNamespace | undefined, profileId: string, sections: Record<string, string> = PAGE_SECTIONS): Promise<PageConfig> {
   const fallback = cleanPage({}, sections);
