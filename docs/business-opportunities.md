@@ -34,6 +34,19 @@ Written 2026-12-08 during refinement milestone 2. Nothing here is built. No spon
 - Studios stay rectangles with photographs; people stay circles. A studio's page should show the people who work there as circles.
 - Payments must not look built before they are.
 
+## Bogo's direction (2026-12-09)
+- Studios and Opus Business are fundamental to the revenue model and get **their own dedicated milestone**. The philosophy is "value, value, value": studios are active participants with reasons to open Opus regularly, update their presence, say when they are available, celebrate work made in their rooms, and get business.
+- He sees particular value in **Open time**, **Studio updates** and **Made here**.
+- **Sessions at this studio** is approved as a direction, on condition that the visibility and privacy of those sessions is respected (public sessions only; invite-only sessions, addresses and links never appear).
+- **Made here** is to be explored as **mutual confirmation between the creative and the studio**, never a one-sided claim.
+- Not now: no pricing change, no payments, no new commercial policy. None of this is built in Milestone 3.
+
+## What profiles and works already leave room for (Milestone 3)
+- **Made here fits the credit model.** A credit is already a row on a work (`release_credits`: `role`, `user_id`, `status` of confirmed / pending / declined, `created_by`, `responded_at`). A studio can be credited the same way: a row naming the studio's profile with a "made at" role, created by the creative and confirmed by the studio's owner, or the other way round. The confirm and decline flow on My Works ("Credits waiting for you") is the same flow a studio owner would use. That needs one migration (a studio reference on the credit, or a small `release_places` table) and Bogo's OK; nothing was added now.
+- **Where it would show**: on a work's page as one line with the studio as a rectangle (places are rectangles, people are circles), on the profile's work rows next to "With <person>", and on the studio's page as the works made there. The profile's sections are driven by one ordered list (`order` in `[handle].astro`), so a studio line is an addition to a row, not a new layout.
+- **People at a studio**: the shared Person component (`src/lib/person.ts`) is what a studio page should use for staff, session hosts and the people on works made there.
+- **Sessions at this studio** only needs a read of existing public session rows that carry `studio_profile_id`.
+
 ## Questions for Bogo
 - Is 1 (sessions shown on the studio) fine to build in the Business milestone without waiting for payments?
 - Should "Made here" be claimed by the member, by the studio, or need both?

@@ -55,7 +55,6 @@ await Promise.all(members.filter((m) => m.status === 'active' && m.userId && m.p
   if (r.length) outside.set(m.userId!, r);
 }));
 const T = GROUP_TYPES[clan.groupType];
-const initials = (s: string) => s.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const onRoster = !!viewer && active.some((m) => m.userId === viewer.id);
 // Private to managers: what's still missing. Public sections with nothing in them simply don't render.
 const todo = admin ? [
@@ -127,7 +126,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         <ul class="cl-roster" role="list">
           {active.map((m) => {
             const inner = <>
-              <span class="cl-m__ph" style={m.photo ? `background-image:url(${m.photo})` : ''}>{!m.photo && initials(m.name)}</span>
+              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
               <span class="cl-m__name">{m.name}</span>{m.roles.length > 0 && <span class="cl-m__roles">{m.roles.join(', ')}</span>}
             </>;
             return (

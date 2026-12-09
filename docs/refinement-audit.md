@@ -62,3 +62,23 @@ Not changed, for later:
 - Light theme map colours (`--map-*`) and the entrance sheet could not be judged locally: the sandbox cannot load map tiles.
 - Nothing in Discord was exercised (no keys locally): Join the call, Lock, In the call, the Lobby.
 - **M3 handoff (Profiles and Works)**: the World slide-out card (`world-preview.ts`, `.pv__*`) still has its own buttons (`.pv__btn`, `.wp__btn`) and should move to `.btn-app` with the profile; `imageHtml` in `src/lib/world.ts` still takes initials as a label; the session page's people circles and the song page's credit circles should become one shared "person circle" with the profile's Works with; remove `.lp` / `.mp` rules; the unknown-specialty 500; "Your page is live" glow; My Works' three blank boxes. Local QA recipe: `/tmp` scripts are gone, but the steps are in project memory (`opus-refinement-phase`).
+
+## 7. Milestone 3, Profiles and Works (2026-12-09)
+Found on a local build with six members (an artist with five releases and credits, a producer with sixteen credits, a photographer, an engineer with no photo and one credit, a multi-specialty creative with a long name, a brand-new member), visitor, signed-in visitor and owner, dark and light, 1440 and 390:
+- The portrait was small beside a very large name and did not line up with it; a member with no photo lost the left column, so the name and the sections started on different edges. On phones the portrait was a small box at the left.
+- Collection had no lead unless a Featured work was picked, so most pages opened on an even grid with titles in tracked caps. A missing cover was a blue or green gradient chosen from the handle (invented colour).
+- "Works with" listed names that were not links, with no word on what the person did. "Made with 1 person" showed a letter for a face.
+- Five different drawings of a person: profile, song page, session page, the made-with faces, mutual connections; two of them used initials.
+- The same song appeared twice under Credited on when a member had both added it from search and added themselves on the artist's page.
+- Visitors got a second navigation bar (World, Connections, Messages) on the profile that duplicated the header and covered the foot of the page on phones.
+- A profile whose specialty key is not in the catalogue returned a 500 (confirmed: 500 before, 200 after).
+- 290 style rules in `[handle].astro` matched nothing.
+- World's card and filters had their own two button styles; initials on listing images; a blue glow on the two "Your page is live" cards; three blank boxes on an empty My Works.
+
+Changed: see CLAUDE.md Part 1 (Profiles, Works, Person) and "Refinement milestone 3". Build clean, 138 tests pass.
+
+Not changed, for later:
+- **M4 Network and Messages**: initials are still drawn in Messages and group chat (`messages.ts`, `group-chat.ts`); move them to `facePic` from `src/lib/person.ts`. Network's sample tiles. Session notifications (invites, requests to join, approvals) belong here.
+- **M5**: the blue and peach glow on sign-in and sign-up (`signin.css`, `sign-up.astro`); the work editor (`/works/<id>`) and Customize page (`/account/page`) were not redesigned, only checked; `/works/add` could not be exercised against the song catalogues locally.
+- World's person tile (`.wt--person`) keeps its own markup because the map and list scripts depend on it; it follows the same rules (circle, photo, else artwork, else the mark).
+- World stylesheet consolidation and map-specific visual QA are still open (Bogo 2026-12-09: not to be considered resolved). The Discord-dependent session lifecycle must be tested on a preview with keys before launch.

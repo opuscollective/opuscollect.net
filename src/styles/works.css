@@ -157,7 +157,6 @@
 .wk-add:hover { border-color: var(--text-2); color: var(--text); background: var(--surface-hover); }
 .wk-add svg { opacity: 0.8; }
 .wk-add:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-.wk-ghost { aspect-ratio: 1; border-radius: 3px; background: var(--surface-sunken); opacity: 0.5; }
 @media (max-width: 860px) { .wk-mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wk-mosaic--row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .wk-bar__n { width: 100%; margin: 0; } .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } }
 

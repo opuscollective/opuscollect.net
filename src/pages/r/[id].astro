@@ -14,6 +14,7 @@ import '@/styles/app.css';
 import '@/styles/music.css';
 import '@/styles/product.css';
 import { contributors } from '@/server/releases';
+import Person from '@/components/ui/Person.astro';
 export const prerender = false;
 
 const viewer = Astro.locals.user;
@@ -102,15 +103,11 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
         )}
         {crew.length > 0 && (
           <section class="rp__sec"><h2 class="t-meta">Credits</h2>
-            <ul class="crw" role="list">{crew.map((c) => {
-              const inner = <>
-                <span class:list={['crw__face', { 'st-blank': !c.photoKey }]} style={c.photoKey ? `background-image:url(${mediaUrl(c.photoKey)})` : ''}></span>
-                <b>{c.name}</b>
-                <small>{c.roles[0]}{c.roles.length > 1 && ` + ${c.roles.length - 1} ${c.roles.length === 2 ? 'role' : 'roles'}`}</small>
-                <small class="crw__n">{c.handle ? [c.collaborators > 0 ? `${c.collaborators} ${c.collaborators === 1 ? 'collaborator' : 'collaborators'}` : '', `${c.songs} ${c.songs === 1 ? 'work' : 'works'}`].filter(Boolean).join(' · ') : 'Not on Opus'}</small>
-              </>;
-              return <li>{c.handle ? <a href={`/${c.handle}`} title={c.roles.join(', ')}>{inner}</a> : <div title={c.roles.join(', ')}>{inner}</div>}</li>;
-            })}</ul>
+            <ul class="crw" role="list">{crew.map((c) => (
+              <li><Person name={c.name} href={c.handle ? `/${c.handle}` : null} photo={c.photoKey ? mediaUrl(c.photoKey) : null} size="xl" stack title={c.roles.join(', ')}
+                line={c.roles[0] + (c.roles.length > 1 ? ` + ${c.roles.length - 1} ${c.roles.length === 2 ? 'role' : 'roles'}` : '')}
+                note={c.handle ? [c.collaborators > 0 ? `${c.collaborators} ${c.collaborators === 1 ? 'collaborator' : 'collaborators'}` : '', `${c.songs} ${c.songs === 1 ? 'work' : 'works'}`].filter(Boolean).join(' · ') : 'Not on Opus'} /></li>
+            ))}</ul>
           </section>
         )}
         {canClaim && (
@@ -170,13 +167,8 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
 
 <style>
   /* Everyone on the song: circles with the name, what they did, and their real counts on Opus. */
+  .crw li { min-width: 0; } .crw :global(.person) { width: 100%; }
   .crw { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 28px 12px; margin: 0; padding: 0; list-style: none; }
-  .crw li > * { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; color: inherit; text-decoration: none; min-width: 0; }
-  .crw__face { width: min(112px, 70%); aspect-ratio: 1; margin-bottom: 10px; border-radius: 50%; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--line); transition: transform .2s ease; }
-  .crw a:hover .crw__face { transform: translateY(-3px); }
-  .crw b { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
-  .crw small { font-size: 13.5px; color: var(--text-2); }
-  .crw small.crw__n { color: var(--text-3); }
   @media (max-width: 520px) { .crw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .clm summary { display: inline-flex; list-style: none; cursor: pointer; }
   .clm summary::-webkit-details-marker { display: none; }

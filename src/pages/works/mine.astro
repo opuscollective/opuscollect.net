@@ -78,15 +78,13 @@ const none = !failed && releases.length === 0;
         </section>
       )}
 
+      {/* Nothing yet: one plain state and the one-tap way in (search a song, tap what you did). No blank boxes. */}
       {profile && none && (
-        <section class="wk-sec" aria-labelledby="mw-first">
-          <h2 class="wk-label" id="mw-first">Your record</h2>
-          <ul class="wk-grid" role="list">
-            <li><button class="wk-add" type="button" data-add-work><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add your first work</span></button></li>
-            <li class="wk-ghost" aria-hidden="true"></li><li class="wk-ghost" aria-hidden="true"></li><li class="wk-ghost" aria-hidden="true"></li>
-          </ul>
-          <p class="wk-hint">Artwork, a title, the type and your role are all it takes. Credits, tracks and links can come later.</p>
-        </section>
+        <div class="state">
+          <h3>Your works start here</h3>
+          <p>Search a song or project and tap what you did on it. It joins your profile straight away, under Collection if it is yours and Credited on if you worked on someone else’s.</p>
+          <div class="row" style="margin-top:8px"><a class="btn-app" href="/works/add">Add your first work</a><button class="btn-app btn-app--ghost" type="button" data-add-work>Add it by hand</button></div>
+        </div>
       )}
 
       {building.length > 0 && (
