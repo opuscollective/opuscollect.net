@@ -112,3 +112,29 @@ dialog::backdrop { background: var(--scrim); }
 .skel { border-radius: var(--r-sm); background: var(--surface-hover); }
 html[data-motion='fluid'] .skel { animation: skel 1.4s ease-in-out infinite; }
 @keyframes skel { 50% { opacity: 0.5; } }
+
+/* ───────── Person ─────────
+   The one way a person is drawn outside their own profile page: a circle (their photo, else the quiet Opus mark,
+   never initials), the name, one true line. Markup comes from src/lib/person.ts (Person.astro on the server).
+   Sizes: --sm 28 (inline), default 40 (rows), --lg 72 and --xl 112 (stacked, the name under the circle). */
+.person { --person: 40px; display: inline-flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; color: inherit; text-decoration: none; text-align: left; }
+.person__pic { flex: none; width: var(--person, 40px); height: var(--person, 40px); border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); }
+.person__t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.person__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person__t small { font-size: var(--fs-meta); line-height: 1.35; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person__t small.person__n { color: var(--text-3); }
+.person--sm { --person: 28px; gap: 8px; }
+.person--sm .person__t b { font-size: var(--fs-sub); }
+.person--lg { --person: 72px; }
+.person--xl { --person: min(112px, 70%); }
+.person--stack { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.person--stack .person__t { align-items: center; max-width: 100%; }
+.person--stack.person--xl .person__pic { width: var(--person); height: auto; aspect-ratio: 1; }
+.person--stack.person--xl .person__t b { font-size: var(--fs-body); white-space: normal; overflow-wrap: anywhere; }
+.person--stack .person__t small { font-size: var(--fs-sub); max-width: 100%; }
+.person--stack .person__t small.person__n { font-size: var(--fs-meta); }
+a.person:hover .person__t b { text-decoration: underline; text-underline-offset: 3px; }
+a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-sm); }
+.faces { display: inline-flex; flex: none; }
+.faces .person__pic { --person: 24px; box-shadow: 0 0 0 2px var(--bg); }
+.faces .person__pic + .person__pic { margin-left: -7px; }

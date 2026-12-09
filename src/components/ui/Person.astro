@@ -1,0 +1,7 @@
+---
+/** One person, drawn the Opus way (see src/lib/person.ts). */
+import { personHtml, type PersonOpts, type PersonView } from '@/lib/person';
+interface Props extends PersonView, PersonOpts {}
+const { name, href, photo, line, note, size, stack, className, title } = Astro.props;
+---
+<Fragment set:html={personHtml({ name, href, photo, line, note }, { size, stack, className, title })} />

@@ -62,13 +62,6 @@ export function byCity(listings: Listing[]) {
 }
 
 export { esc };
-// Placeholder avatars show the sample number (e.g. "07"); real members will have photos.
-export const initials = (s: string) => {
-  const num = s.match(/(\d+)\s*$/)?.[1];
-  if (/^Sample\s/.test(s) && num) return num;
-  return s.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-};
-
 const SEAL =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M14.54 2.53A4.2 4.2 0 0 1 18.93 5.07A4.2 4.2 0 0 1 21.47 9.46A4.2 4.2 0 0 1 21.47 14.54A4.2 4.2 0 0 1 18.93 18.93A4.2 4.2 0 0 1 14.54 21.47A4.2 4.2 0 0 1 9.46 21.47A4.2 4.2 0 0 1 5.07 18.93A4.2 4.2 0 0 1 2.53 14.54A4.2 4.2 0 0 1 2.53 9.46A4.2 4.2 0 0 1 5.07 5.07A4.2 4.2 0 0 1 9.46 2.53A4.2 4.2 0 0 1 14.54 2.53Z"/><path class="c" d="M8.4 12.3l2.4 2.4 4.9-5"/></svg>';
 
@@ -133,7 +126,7 @@ export function tileHtml(l: Listing, variant: 'wide' | 'portrait' | 'grid'): str
   const src = mainImage(l);
   // A person always has a picture: their photo, else their latest release, else the quiet Opus mark. Never a blank face.
   const media = person && !src ? '<span class="im im--square st-blank"></span>'
-    : imageHtml({ src, seed: l.id, kind: l.kind, ratio: person ? 'square' : variant === 'wide' ? 'photo' : 'portrait', label: l.isSample ? undefined : initials(l.name) });
+    : imageHtml({ src, seed: l.id, kind: l.kind, ratio: person ? 'square' : variant === 'wide' ? 'photo' : 'portrait' });
   const sample = l.isSample ? '<span class="wt__sample">Sample</span>' : '';
   const status = HIRE_ENABLED && l.kind === 'musician' && l.forHire ? '<span class="wt__live">For hire</span>' : '';
   const live = l.isSample ? '' : person ? ` data-pid="${esc(l.id)}"` : l.kind === 'studio' ? ` data-sid="${esc(l.id)}"` : '';

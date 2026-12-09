@@ -6,6 +6,7 @@
  * after. They see all of it; everyone else sees only what an author also put on their own feed.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
 import FeedRow from '@/components/feed/FeedRow.astro';
 import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
@@ -44,7 +45,6 @@ const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
 const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
 const canPost = folder.member && s.status !== 'canceled' && !!user?.emailVerified;
-const face = (p: { name: string; photo: string | null }) => (p.photo ? `background-image:url("${p.photo}")` : undefined);
 const mins = Math.max(0, Math.round((Date.now() - s.startAt) / 60_000));
 const started = mins < 2 ? 'Just started' : mins < 60 ? `Started ${mins}m ago` : `Started ${Math.round(mins / 60)}h ago`;
 const closed = s.status === 'canceled' ? 'Canceled' : s.past ? 'Ended' : '';
@@ -100,9 +100,9 @@ const hostFirst = s.host.name.split(' ')[0];
       <section class="os__sec os__people" aria-labelledby="os-people">
         <h2 id="os-people">In this session <small>{s.taken + 1} {s.taken ? 'people' : 'person'}{open ? (s.left > 0 ? ` · ${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : ' · Full') : ''}</small>{lock?.locked && <span class="os__tag">Locked</span>}</h2>
         <ul role="list" class="os__circles">
-          <li><a href={'/' + s.host.handle}><span class:list={['os__face', !s.host.photo && 'st-blank']} style={face(s.host)} aria-hidden="true"></span><b>{s.host.name}</b><small>Host</small></a></li>
+          <li><Person name={s.host.name} href={'/' + s.host.handle} photo={s.host.photo} line="Host" size="lg" stack /></li>
           {seat.going.map((p) => (
-            <li><a href={'/' + p.handle}><span class:list={['os__face', !p.photo && 'st-blank']} style={face(p)} aria-hidden="true"></span><b>{p.name}</b>{p.userId === user?.id && <small>You</small>}</a></li>
+            <li><Person name={p.name} href={'/' + p.handle} photo={p.photo} line={p.userId === user?.id ? 'You' : null} size="lg" stack /></li>
           ))}
         </ul>
       </section>
@@ -120,7 +120,7 @@ const hostFirst = s.host.name.split(' ')[0];
           <h2>Asking to join <small>{seat.requests.length}</small></h2>
           <ul role="list">{seat.requests.map((p) => (
             <li>
-              <a href={'/' + p.handle}><span class:list={['os__face is-sm', !p.photo && 'st-blank']} style={face(p)} aria-hidden="true"></span><b>{p.name}</b></a>
+              <Person name={p.name} href={'/' + p.handle} photo={p.photo} />
               <span class="os__btns"><button class="btn-app btn-app--sm" type="button" data-act="accept" data-user={p.userId}>Let in</button><button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="decline" data-user={p.userId}>Decline</button><button class="btn-app btn-app--sm btn-app--ghost" type="button" data-message-handle={p.handle}>Message</button></span>
             </li>
           ))}</ul>
@@ -135,7 +135,7 @@ const hostFirst = s.host.name.split(' ')[0];
           </div>
           {seat.invited.length > 0 && <ul role="list">{seat.invited.map((p) => (
             <li>
-              <a href={'/' + p.handle}><span class:list={['os__face is-sm', !p.photo && 'st-blank']} style={face(p)} aria-hidden="true"></span><b>{p.name}</b><small>Invited</small></a>
+              <Person name={p.name} href={'/' + p.handle} photo={p.photo} line="Invited" />
               <span class="os__btns"><button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="uninvite" data-user={p.userId}>Remove</button></span>
             </li>
           ))}</ul>}
@@ -162,6 +162,7 @@ const hostFirst = s.host.name.split(' ')[0];
 </BaseLayout>
 
 <script>
+  import { personHtml } from '@/lib/person';
   import '@/scripts/posts.ts';
   // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
   const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
@@ -206,15 +207,13 @@ const hostFirst = s.host.name.split(' ')[0];
       if (document.hidden) return;
       const d = (await (await fetch('/api/sessions/' + sid, { credentials: 'same-origin' })).json().catch(() => ({}))) as { members?: { userId: string; handle: string; name: string; photo: string | null; host: boolean }[]; others?: string[] };
       const kids: HTMLElement[] = [];
+      const row = (html: string) => { const li = el('li', ''); li.innerHTML = html; return li; };
       for (const m of d.members ?? []) {
-        const li = el('li', ''), a = el('a', '') as HTMLAnchorElement; a.href = '/' + m.handle;
-        const f = el('span', 'os__face is-sm' + (m.photo ? '' : ' st-blank')); if (m.photo) f.style.backgroundImage = `url("${m.photo.replace(/"/g, '%22')}")`;
-        a.append(f, el('b', '', m.name)); if (m.host) a.append(el('small', 'os__callk', 'Host'));
-        li.append(a);
+        const li = row(personHtml({ name: m.name, href: '/' + m.handle, photo: m.photo, line: m.host ? 'Host' : null }));
         if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--sm btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
         kids.push(li);
       }
-      for (const n of d.others ?? []) { const li = el('li', ''), w = el('span', 'os__callo'); w.append(el('span', 'os__face is-sm st-blank'), el('b', '', n), el('small', 'os__callk', 'On Discord')); li.append(w); kids.push(li); }
+      for (const n of d.others ?? []) kids.push(row(personHtml({ name: n, line: 'On Discord' })));
       list.replaceChildren(...kids); call.hidden = !kids.length;
     };
     void load(); setInterval(load, 20_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
@@ -290,27 +289,18 @@ const hostFirst = s.host.name.split(' ')[0];
   .os__sec h2 small { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-2); }
   .os__tag { margin-left: auto; padding: 2px 10px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: var(--fs-meta); font-weight: var(--fw-ui); }
   .os__sec ul { margin: 0; padding: 0; list-style: none; }
-  .os__face { flex: none; width: 72px; height: 72px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; }
-  .os__face.is-sm { width: 40px; height: 40px; }
   .os__circles { display: flex; flex-wrap: wrap; gap: 18px 14px; }
-  .os__circles li { width: 96px; }
-  .os__circles a { display: grid; justify-items: center; gap: 2px; color: inherit; text-decoration: none; text-align: center; }
-  .os__circles .os__face { margin-bottom: 6px; }
-  .os__circles b { max-width: 100%; font-size: var(--fs-sub); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .os__circles small { font-size: var(--fs-meta); color: var(--text-2); }
-  [data-live] .os__circles li:first-child .os__face { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
-  .os__circles a:focus-visible, .os__rows li a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-sm); }
+  .os__circles li { width: 96px; min-width: 0; }
+  .os__circles :global(.person) { width: 100%; }
+  [data-live] .os__circles li:first-child :global(.person__pic) { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
   .os__rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
-  .os__rows li a, .os__callo { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
-  .os__rows li b { font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .os__rows li small, .os__callk { font-size: var(--fs-meta); color: var(--text-2); }
   .os__btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .os__find { margin-bottom: 4px; } .os__find ul:empty { display: none; }
   .os__folder .pn { margin-top: 4px; }
   .os__manage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
   .os__end[data-sure] { background: var(--danger-soft); }
   @media (max-width: 560px) {
-    .os__circles { gap: 16px 8px; } .os__circles li { width: calc((100% - 16px) / 3); } .os__face { width: 64px; height: 64px; }
+    .os__circles { gap: 16px 8px; } .os__circles li { width: calc((100% - 16px) / 3); } .os__circles :global(.person) { --person: 64px; }
     .os__rows li { align-items: flex-start; flex-direction: column; } .os__btns { width: 100%; } .os__btns .btn-app { flex: 1; }
     .os__manage .btn-app { flex: 1; }
   }

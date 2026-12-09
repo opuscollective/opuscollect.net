@@ -8,7 +8,7 @@ import type { Listing } from '@/types/directory';
 import type { ProfileDetail, PreviewAction } from '@/server/world-detail';
 import { esc } from './html';
 import { imageHtml } from './media';
-import { PIN, badgeHtml, initials, kindLabel, mainImage, placeText, priceHtml, ratingHtml } from './world';
+import { PIN, badgeHtml, kindLabel, mainImage, placeText, priceHtml, ratingHtml } from './world';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { SOCIALS } from '@/data/socials';
 
@@ -20,7 +20,7 @@ const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
 
 /** A button only looks live when it does something. Otherwise it is disabled and says why. */
 function actionHtml(a: PreviewAction, primary: boolean): string {
-  const cls = primary ? 'pv__btn' : 'pv__btn pv__btn--quiet';
+  const cls = primary ? 'btn-app btn-app--sm pv__btn' : 'btn-app btn-app--ghost btn-app--sm pv__btn pv__btn--quiet';
   if (a.href) return `<a class="${cls}" href="${esc(a.href)}">${esc(a.label)}</a>`;
   return `<button type="button" class="${cls}" disabled aria-describedby="pv-why">${esc(a.label)}</button>`;
 }
@@ -36,7 +36,7 @@ export function galleryHtml(images: string[], seed: string, name: string): strin
 }
 
 export function previewHtml(l: Listing, d: ProfileDetail): string {
-  const hero = imageHtml({ src: mainImage(l), seed: l.id, kind: l.kind, ratio: l.kind === 'musician' ? 'portrait' : 'wide', alt: l.kind === 'musician' ? `Photo of ${l.name}` : `${l.name}`, eager: true, label: l.isSample ? undefined : initials(l.name) });
+  const hero = imageHtml({ src: mainImage(l), seed: l.id, kind: l.kind, ratio: l.kind === 'musician' ? 'portrait' : 'wide', alt: l.kind === 'musician' ? `Photo of ${l.name}` : `${l.name}`, eager: true });
   const sample = l.isSample ? '<span class="wc__sample">Sample</span>' : '';
 
   let roles = '';
@@ -46,7 +46,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
   let glance = '';
   if (l.kind === 'musician') {
     // The header names the Primary Specialty; everything else they do, and their genres, follow as chips.
-    const all = allSpecialties(l.primarySpecialty, l.specialties).map((s) => SPECIALTIES[s]?.label ?? s);
+    const all = allSpecialties(l.primarySpecialty, l.specialties).map((s) => SPECIALTIES[s]?.label).filter(Boolean) as string[];
     roles = `<p class="pv__roles"><span class="is-primary">${esc(all[0] ?? '')}</span></p>`;
     tags = chips([...all.slice(1), ...l.genres].slice(0, 8));
     status = HIRE_ENABLED && l.forHire ? '<p class="wc__status is-live">For hire</p>' : '';
@@ -61,7 +61,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
   }
 
   const why = d.actions.primary.disabledReason ?? d.actions.profile.disabledReason;
-  const actions = `<div class="pv__actions">${actionHtml(d.actions.primary, true)}${l.kind === 'studio' && !d.isSample && d.actions.primary.href ? `<a class="pv__btn pv__btn--quiet" href="/sessions/new?kind=place&amp;studio=${esc(l.id)}">Open a session here</a>` : ''}${actionHtml(d.actions.profile, false)}</div>${why ? `<p class="pv__why" id="pv-why">${esc(why)}${d.isSample ? '. Actions turn on for real members.' : '.'}</p>` : ''}`;
+  const actions = `<div class="pv__actions">${actionHtml(d.actions.primary, true)}${l.kind === 'studio' && !d.isSample && d.actions.primary.href ? `<a class="btn-app btn-app--ghost btn-app--sm pv__btn pv__btn--quiet" href="/sessions/new?kind=place&amp;studio=${esc(l.id)}">Open a session here</a>` : ''}${actionHtml(d.actions.profile, false)}</div>${why ? `<p class="pv__why" id="pv-why">${esc(why)}${d.isSample ? '. Actions turn on for real members.' : '.'}</p>` : ''}`;
 
   const bio = d.bio ? `<p class="pv__bio">${esc(d.bio)}</p>` : '';
   let body = '';
@@ -136,7 +136,7 @@ export const previewSkeleton = (l?: Listing) => `<div class="pv pv--loading" ari
 
 export const previewError = (msg: string, retry: boolean) => `<div class="pv pv--error" role="alert">
   <div class="pv__body"><p class="wp__empty-title">${esc(msg)}</p>
-  <div class="wp__empty-actions">${retry ? '<button type="button" class="wp__btn" data-preview-retry>Try again</button>' : ''}<button type="button" class="wp__btn wp__btn--quiet" data-preview-close>Back to results</button></div></div>
+  <div class="wp__empty-actions">${retry ? '<button type="button" class="btn-app btn-app--sm" data-preview-retry>Try again</button>' : ''}<button type="button" class="btn-app btn-app--ghost btn-app--sm" data-preview-close>Back to results</button></div></div>
 </div>`;
 
 /** What the signed-in visitor shares with this member (see /api/world/:id/overlap). Empty string when nothing overlaps. */

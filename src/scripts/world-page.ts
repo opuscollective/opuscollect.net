@@ -490,7 +490,7 @@ export async function initWorld(root: HTMLElement) {
     const box = $('[data-empty-actions]');
     box.replaceChildren(...actions.map((a) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = `wp__btn${a.primary ? '' : ' wp__btn--quiet'}`; b.textContent = a.label;
+      b.type = 'button'; b.className = `btn-app btn-app--sm${a.primary ? '' : ' btn-app--ghost'}`; b.textContent = a.label;
       b.addEventListener('click', a.run);
       return b;
     }));

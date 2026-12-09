@@ -129,7 +129,7 @@
 }
 .wp__kinds button:hover { color: var(--c-text); }
 .wp__kinds button[aria-checked='true'] { background: var(--c-surface-3); color: var(--c-text); box-shadow: 0 1px 0 transparent inset, 0 1px 2px var(--shadow-c); }
-.wp__kinds button:focus-visible, .wp__filterbtn:focus-visible, .wp__chip:focus-visible, .wp__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.wp__kinds button:focus-visible, .wp__filterbtn:focus-visible, .wp__chip:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wp__filterbtn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; flex-shrink: 0;
   border: 0; border-radius: 8px; background: var(--c-surface-2); color: var(--c-fg-muted); font-size: 12.5px; font-weight: 500; cursor: pointer;
@@ -165,11 +165,6 @@
 .wp__factions { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--c-hairline); }
 
 /* Buttons used in the panel */
-.wp__btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--c-text); color: var(--bg); font-size: 13px; font-weight: 500; cursor: pointer; transition: background var(--dur-fast), transform var(--m-control); }
-.wp__btn:hover { background: var(--text); }
-.wp__btn:active { transform: scale(0.98); }
-.wp__btn--quiet { background: var(--c-surface-2); color: var(--c-fg-muted); box-shadow: inset 0 0 0 1px var(--c-hairline-strong); }
-.wp__btn--quiet:hover { background: var(--c-surface-3); color: var(--c-text); }
 
 /* Active filter chips */
 .wp__chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -202,7 +197,6 @@
 .im--wide { aspect-ratio: 16 / 9; }
 .im--portrait { aspect-ratio: 4 / 5; }
 .wc--musician .im img, .pv--musician .pv__hero .im img { object-position: center 28%; }
-.im__label { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font: 500 15px var(--font-sans); letter-spacing: 0.02em; }
 .im.is-skel { background: linear-gradient(90deg, var(--surface-sunken) 0%, var(--surface-hover) 50%, var(--surface-sunken) 100%); background-size: 200% 100%; animation: wc-shimmer 1.4s ease-in-out infinite; }
 
 /* ---------- Results ---------- */
@@ -306,14 +300,11 @@
 .pv__price { display: flex; align-items: center; gap: 12px; }
 .pv__price .wc__price { font-size: 15px; }
 
-.pv__actions { display: flex; gap: 8px; margin-top: 12px; }
-.pv__btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--c-text); color: var(--bg); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; transition: background var(--dur-fast), transform var(--m-control); }
-.pv__btn:hover { background: var(--text); }
-.pv__btn:active { transform: scale(0.98); }
-.pv__btn--quiet { background: var(--c-surface-2); color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-hairline-strong); }
-.pv__btn--quiet:hover { background: var(--c-surface-3); }
-.pv__btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-.pv__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.pv__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Card and filter actions are the one Opus button (system.css), small; full touch height on phones. */
+.pv__actions .btn-app { flex: 1 1 auto; }
+.wp__factions .btn-app--ghost { padding: 0 4px; background: none; box-shadow: none; }
+@media (max-width: 960px) { .pv__actions .btn-app, .wp__empty-actions .btn-app, .wp__factions .btn-app { min-height: var(--h-ctl); } }
 .pv__why { margin-top: 8px; font-size: 12px; color: var(--c-fg-faint); }
 
 .pv__sec { padding: 14px 0 2px; }
@@ -467,7 +458,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   .wp__clearq { width: 36px; height: 36px; }
   .wp__field select { height: 44px; font-size: 16px; }
   .wp__switch { min-height: 44px; }
-  .wp__btn { min-height: 44px; }
   .wmy__city, .wmy__all { height: 36px; }
   .wp__where { height: 36px; }
   .wp__fgrid { grid-template-columns: 1fr; }
@@ -500,7 +490,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   .world__scrim { position: fixed; z-index: 55; }
   .pv__body { padding: 0 18px 40px; }
   .pv__title h2 { font-size: 24px; }
-  .pv__btn { min-height: 48px; }
 }
 .wp__results[hidden] { display: none; }
 
@@ -529,7 +518,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 .wt--wide .wt__name { font-size: 16px; }
 .wt--wide .wt__meta { color: rgba(255, 255, 255, 0.78); }
 .wt--wide .wt__where { margin: 1px 0 0; font-size: 12px; color: rgba(255, 255, 255, 0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wt--wide .im__label { color: rgba(255, 255, 255, 0.5); font-size: 28px; place-items: start end; padding: 14px 16px; }
 .wt--wide.is-active { box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--c-accent); }
 
 /* Portrait: image on top, words below, for guide shelves. */
@@ -546,7 +534,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 .wt--grid .wt__name { font-size: 15.5px; }
 .wt--grid .wt__meta { font-size: 12px; }
 .wt--grid .wt__where { font-size: 11.5px; }
-.wt--grid .im__label { font-size: 22px; padding: 12px; }
 .wt--grid:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line-strong); }
 .wt--grid.is-active { box-shadow: 0 0 0 2px var(--c-accent); }
 .wt--skeleton::before { content: ''; display: block; padding-top: 62.5%; }
@@ -746,7 +733,6 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 .world .wt--grid .wt__name { font-size: 14.5px; }
 .world .wt--grid .wt__meta { margin-top: 2px; font-size: 12.5px; color: var(--c-fg-muted); }
 .world .wt--grid .wt__where { margin-top: 1px; font-size: 12px; color: var(--c-fg-faint); }
-.world .wt--grid .im__label { color: var(--c-fg-faint); }
 .world .wt--grid .wt__hit::after { border-radius: 0; }
 .world .wt--grid.is-active { box-shadow: inset 0 0 0 2px var(--c-accent); }
 .world .wt--skeleton { border-radius: 0; }
@@ -823,7 +809,6 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
   .world .wt--grid .wt__name { font-size: 15px; }
   .world .wt--grid .wt__meta { font-size: 13px; }
   .world .wt--skeleton::before { padding-top: 84px; }
-  .world .wt--grid .im__label { font-size: 18px; place-items: center; padding: 0; }
   .wg__shelf { margin-top: 10px; }
 }
 
@@ -847,7 +832,6 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 .pv__head .wc__status { width: fit-content; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: var(--ds-wash-2, rgba(128,128,128,.12)); }
 .pv__head .wc__status.is-live { background: var(--live-soft, rgba(55,108,72,.12)); }
 .pv__head .wc__status.is-live::before { box-shadow: none; width: 5px; height: 5px; }
-.pv__btn { border-radius: 999px; min-height: 40px; }
 /* City guide */
 .wg__title { font-weight: var(--fw-title); font-size: 28px; letter-spacing: -0.045em; }
 .wg__meta { letter-spacing: 0.02em; }
@@ -1088,8 +1072,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .wp__switch--go b::after { content: '›'; margin-left: 8px; }
 .wp__switch--go:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wp__factions { align-items: center; margin-top: 12px; padding-top: 0; border-top: 0; }
-.wp__factions .wp__btn { min-height: 38px; border-radius: var(--r-card); }
-.wp__factions .wp__btn--quiet { padding: 0 4px; background: none; box-shadow: none; }
 @media (max-width: 860px) { .wp__field select { height: 44px; font-size: 16px; } .wp__fgrid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 861px) { .world[data-view='list'] .wp__switches { flex-direction: column; gap: 0; } }
 
