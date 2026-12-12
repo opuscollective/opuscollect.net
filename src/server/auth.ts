@@ -240,6 +240,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   const { demoKeysOf } = await import('./demos');
   keys.push(...(await demoKeysOf(db, user.id).catch(() => [])));
   for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
+  // Private settings kept outside the database: why they came to Opus, and the email switch.
+  await Promise.all([env.WAITLIST.delete('intent:' + user.id), env.WAITLIST.delete('mailoff:' + user.id)]).catch(() => {});
   await db.batch([
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),
