@@ -1,0 +1,219 @@
+---
+/**
+ * A project: one piece of paid work between two people. The page answers, in order: where it stands, what you do
+ * next, what was agreed, where the files and conversation are, and the record. Private to the two people (an
+ * admin sees it only while it is under review). Every button's rule is checked again on the server.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
+import { SERVICE_LIMITS, can, money, nextLine, revisionsLabel, turnaroundLabel, type Action } from '@/lib/services';
+import { getProject, payoutState, servicesReady } from '@/server/services';
+import { demosReady } from '@/server/demos';
+import { feeBps } from '@/server/pay';
+import '@/styles/app.css';
+import '@/styles/services.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const id = Astro.params.id ?? '';
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/projects/' + id));
+const env = Astro.locals.runtime.env;
+if (!(await servicesReady(env))) return new Response(null, { status: 404 });
+const hit = await getProject(env, id, user);
+if (!hit) return new Response(null, { status: 404 });
+const { project: p, events } = hit;
+const admin = p.role === 'admin';
+const role = admin ? 'client' : (p.role as 'client' | 'provider');
+const ok = (a: Action) => !admin && can(p.facts, role, a);
+const pay = await payoutState(env, user);
+const first = p.other.name.split(' ')[0];
+const testRef = Astro.url.searchParams.get('testpay') ?? '';
+const showTestPay = pay.provider === 'mock' && role === 'client' && p.status === 'accepted' && !!testRef;
+const STEPS = ['inquiry', 'proposed', 'accepted', 'active', 'delivered', 'completed'];
+const at = p.status === 'revision' ? 3 : p.status === 'disputed' ? 4 : STEPS.indexOf(p.status);
+const closed = ['declined', 'withdrawn', 'cancelled'].includes(p.status);
+const needPayouts = role === 'provider' && pay.on && !pay.ready && (p.status === 'inquiry' || p.status === 'proposed');
+const myDemos = !admin && !p.demoId && ['accepted', 'active', 'delivered', 'revision'].includes(p.status) && (await demosReady(env.DB))
+  ? (await env.DB.prepare("SELECT id, title FROM demos WHERE owner_user_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 40").bind(user.id).all<{ id: string; title: string }>()).results : [];
+// Every payment today is a test: the record says so on each line, so nothing reads as if real money moved.
+const pm = pay.test ? 'Test payment' : 'Payment';
+const po = pay.test ? 'Test payout' : 'Payout';
+const WHAT: Record<string, string> = {
+  inquire: 'asked about this', propose: 'sent a proposal', accept: 'accepted the proposal', decline: 'declined', withdraw: 'withdrew', paid: pm + ' received', deliver: 'marked it delivered',
+  revise: 'asked for changes', complete: 'approved the delivery', cancel: 'cancelled the project', dispute: 'raised a problem', refund: pm + ' refunded', release: po + ' sent to ' + (role === 'provider' && !admin ? 'you' : p.provider.name.split(' ')[0]),
+  release_failed: po + ' not sent yet. It is asked again when this page is opened', workroom: 'linked a Demo for files', chargeback: 'The card’s bank disputed the payment', refunded: pm + ' refunded',
+  resolve_complete: 'Opus reviewed this and completed it', resolve_cancel: 'Opus reviewed this and cancelled it', payment_mismatch: 'A payment did not match the agreed price and was not accepted',
+  payment_returned: 'A payment arrived that this project could not use and was sent back',
+};
+const early = p.status === 'inquiry' || p.status === 'proposed';
+const otherLine = role === 'provider' ? 'Your client' : early ? (p.origin === 'opportunity' ? 'Sent this proposal' : 'Offers this service') : 'Doing the work';
+const feePct = pay.on ? feeBps(env) / 100 : 0;
+const who = (by: string) => (by === 'opus' ? '' : by === role && !admin ? 'You ' : (by === 'client' ? p.client.name : p.provider.name).split(' ')[0] + ' ');
+const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const payout = p.priceCents != null ? p.priceCents - p.feeCents : 0;
+const body = (o: unknown) => JSON.stringify(o);
+---
+<BaseLayout title={p.title} noindex>
+  <section class="app">
+    <div class="sv sv--page" data-sv-scope data-project={p.id} data-price={p.priceCents ?? ''} data-seen={p.updatedAt}>
+      <a class="sv__back" href="/services?tab=projects"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Your projects</a>
+      <p class="sv-top"><span class="paid">Paid</span><span>Project</span></p>
+      <h1 class="app__title">{p.title}</h1>
+      <div class="sv-by">
+        {admin
+          ? <p class="sv-fine">Client: {p.client.name}. Provider: {p.provider.name}.</p>
+          : <Person name={p.other.name} href={p.other.handle ? '/' + p.other.handle : null} photo={p.other.photo} line={otherLine} />}
+      </div>
+
+      <div class="pj-now">
+        <p class="pj-now__s"><span class="sv-state">{p.statusLabel}</span>{pay.test && p.payState !== 'none' && <span class="sv-state">Test mode</span>}</p>
+        <p class="pj-now__l">{admin ? 'Under review. Read the record, then settle it.' : nextLine(p.facts, role, first)}</p>
+        {!closed && <div class="pj-steps" aria-hidden="true">{STEPS.map((_, i) => <i data-on={i <= at ? '' : undefined}></i>)}</div>}
+
+        {needPayouts && <p class="notice notice--warn" style="margin-top:var(--s-4)"><b>Set up payouts first.</b> Then you can send the proposal. <a class="link" href="/services/payouts">Set up payouts</a></p>}
+
+        {ok('propose') && !needPayouts && (
+          <form class="sv-form" data-propose novalidate>
+            <label class="field"><span>What you will deliver</span><textarea class="textarea" name="scope" maxlength="1200" placeholder="Exactly what they get from you, and in what form.">{p.scope}</textarea></label>
+            <div class="sv-two">
+              <label class="field"><span>Price, US dollars</span><input class="input" name="price" inputmode="decimal" autocomplete="off" value={p.priceCents != null ? String(p.priceCents / 100) : ''} /><small>From ${SERVICE_LIMITS.minCents / 100}.{feePct > 0 && ' In this test, Opus keeps ' + feePct + '% of the price (a test rate, not final) and you receive the rest.'}</small></label>
+              <label class="field"><span>Days to deliver</span><input class="input" name="turnaroundDays" inputmode="numeric" maxlength="3" value={p.turnaroundDays ?? ''} /></label>
+            </div>
+            <label class="field"><span>Revisions included</span><input class="input" name="revisions" inputmode="numeric" maxlength="2" value={p.revisions} /></label>
+            <div data-status class="form-status"></div>
+            <button class="btn-app btn-app--lg" type="submit">{p.status === 'proposed' ? 'Update proposal' : 'Send proposal'}</button>
+          </form>
+        )}
+
+        {ok('accept') && (
+          <div class="sv-form">
+            <dl class="sv-facts">
+              {p.priceCents != null && <div><dt>Price</dt><dd>{money(p.priceCents, p.currency)}</dd></div>}
+              {p.turnaroundDays && <div><dt>Delivery</dt><dd>{turnaroundLabel(p.turnaroundDays)}</dd></div>}
+              <div><dt>Revisions</dt><dd>{revisionsLabel(p.revisions)}</dd></div>
+            </dl>
+            {p.scope && <p class="sv-text">{p.scope}</p>}
+            <label class="sv-check"><input type="checkbox" data-agree /><span>I agree to the scope, price and dates below, and to the <a class="link" href="/legal/terms" target="_blank" rel="noopener">service terms</a>.{!pay.on && ' Opus does not process payment yet: ' + first + ' and I arrange payment ourselves.'}</span></label>
+          </div>
+        )}
+        {ok('deliver') && (
+          <label class="field" style="margin-top:var(--s-4)"><span>Note with your delivery (optional)</span><textarea class="textarea" data-note maxlength="1000" placeholder="Where the files are, anything they should know."></textarea></label>
+        )}
+        {ok('deliver') && !p.demoId && <p class="sv-fine">No files are linked to this project yet. Link a Demo under Work together so {first} can download the delivery, or say in the note where the files are.</p>}
+
+        {showTestPay && (
+          <div class="pj-test">
+            <p><b>Test payment.</b> This stands in for the card form. No money moves and no card is asked for.</p>
+            <div class="pj-now__a"><button class="btn-app" type="button" data-sv-act="test-pay" data-body={body({ id: p.id, ref: testRef })} data-go={'/projects/' + p.id}>Complete test payment of {p.priceCents != null && money(p.priceCents, p.currency)}</button></div>
+          </div>
+        )}
+
+        <div class="pj-now__a">
+          {ok('accept') && <button class="btn-app btn-app--lg" type="button" data-pj="accept">Accept proposal</button>}
+          {role === 'client' && p.status === 'accepted' && !showTestPay && !admin && <button class="btn-app btn-app--lg" type="button" data-sv-act="checkout" data-body={body({ id: p.id })}>Pay {p.priceCents != null && money(p.priceCents, p.currency)}</button>}
+          {ok('deliver') && <button class="btn-app btn-app--lg" type="button" data-pj="deliver">Mark as delivered</button>}
+          {ok('complete') && <button class="btn-app btn-app--lg" type="button" data-pj="complete" data-confirm={p.payState === 'paid' ? 'Tap again: approve and release the ' + pm.toLowerCase() : 'Tap again to approve'}>Approve delivery</button>}
+          {ok('revise') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="revise">Ask for changes ({p.revisions - p.revisionsUsed} left)</button>}
+          {ok('decline') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="decline" data-confirm="Tap again to decline">Decline</button>}
+          {ok('withdraw') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="withdraw" data-confirm="Tap again to withdraw">Withdraw</button>}
+          {admin && <button class="btn-app" type="button" data-pj="resolve_complete" data-confirm="Tap again: complete and pay the provider">Complete it</button>}
+          {admin && <button class="btn-app btn-app--ghost" type="button" data-pj="resolve_cancel" data-confirm="Tap again: cancel and refund the client">Cancel and refund</button>}
+        </div>
+        {role === 'provider' && p.status === 'completed' && p.payState === 'paid' && <p class="sv-fine" style="margin-top:var(--s-3)">Your payout has not gone out yet (the payment may still be settling). <button class="report-link" type="button" data-sv-act="release" data-body={body({ id: p.id })}>Try again</button></p>}
+        {ok('revise') && (
+          <label class="field" style="margin-top:var(--s-4)"><span>Only to ask for changes: what should change</span><textarea class="textarea" data-note maxlength="1000"></textarea></label>
+        )}
+        <div data-sv-status class="form-status" style="margin-top:var(--s-3)"></div>
+      </div>
+
+      <section class="sv-block">
+        <h2>{p.status === 'inquiry' ? 'The request' : 'The agreement'}</h2>
+        {p.status !== 'inquiry' && (
+          <dl class="sv-facts" style="margin-top:var(--s-2)">
+            {p.priceCents != null && <div><dt>Price</dt><dd>{money(p.priceCents, p.currency)}</dd></div>}
+            {p.turnaroundDays && <div><dt>Delivery</dt><dd>{turnaroundLabel(p.turnaroundDays)}</dd></div>}
+            <div><dt>Revisions</dt><dd>{revisionsLabel(p.revisions)}{p.revisionsUsed > 0 && ', ' + p.revisionsUsed + ' used'}</dd></div>
+          </dl>
+        )}
+        {p.scope && p.status !== 'inquiry' && <p class="sv-text">{p.scope}</p>}
+        {p.brief && <Fragment><p class="sv-fine" style="margin-top:var(--s-4)">{role === 'client' && !admin ? 'You asked for' : p.client.name.split(' ')[0] + ' asked for'}</p><p class="sv-text">{p.brief}</p></Fragment>}
+        {p.payState !== 'none' && p.priceCents != null && role === 'provider' && (
+          <div class="pj-money" style="max-width:360px;margin-top:var(--s-4)">
+            <div><span>Client pays</span><span>{money(p.priceCents, p.currency)}</span></div>
+            <div><span>Opus fee{pay.test && ' (test rate, not final)'}</span><span>−{money(p.feeCents, p.currency)}</span></div>
+            <div><span>You receive</span><span>{money(payout, p.currency)}</span></div>
+          </div>
+        )}
+        {p.payState !== 'none' && p.priceCents != null && role === 'client' && !admin && <p class="sv-fine" style="margin-top:var(--s-4)">You pay {money(p.priceCents, p.currency)}. Opus adds nothing on top.{pay.test && ' This is a test: no real money moves.'}</p>}
+        {p.payState === 'none' && !['inquiry', 'proposed'].includes(p.status) && !closed && <p class="sv-fine" style="margin-top:var(--s-4)">Opus did not process payment for this project. Payment is between the two of you.</p>}
+      </section>
+
+      {!admin && !['inquiry', 'proposed'].includes(p.status) && !closed && (
+        <section class="sv-block">
+          <h2>Work together</h2>
+          <div class="pj-now__a" style="margin-top:var(--s-2)">
+            {p.other.handle && <button class="btn-app btn-app--ghost" type="button" data-message-handle={p.other.handle}>Message {first}</button>}
+            {p.demoId && <a class="btn-app btn-app--ghost" href={'/demos/' + p.demoId}>Open the files</a>}
+          </div>
+          {!p.demoId && p.status !== 'completed' && (
+            myDemos.length > 0 ? (
+              <form class="sv-form" data-room novalidate style="max-width:420px">
+                <label class="field"><span>Share files through one of your Demos</span><select class="input select" name="demoId">{myDemos.map((d) => <option value={d.id}>{d.title}</option>)}</select><small>{first} will be able to listen, download and send files back on that Demo. Versions and files stay there.</small></label>
+                <div data-status class="form-status"></div>
+                <button class="btn-app btn-app--ghost" type="submit">Use this Demo</button>
+              </form>
+            ) : <p class="sv-fine" style="margin-top:var(--s-3)">Files move through Demos, so versions stay private and in order. <a class="link" href="/demos/new">Add the audio as a Demo</a> first. When you come back to this page, you can choose it here to share it with {first}.</p>
+          )}
+        </section>
+      )}
+
+      <section class="sv-block">
+        <h2>Record</h2>
+        <ol class="pj-log">{events.map((e) => (
+          <li><time datetime={new Date(e.at).toISOString()}>{day(e.at)}</time><div>{who(e.by)}{WHAT[e.action] ?? e.action}.{e.note && e.action !== 'propose' && e.action !== 'inquire' && <p>{e.note}</p>}</div></li>
+        ))}</ol>
+      </section>
+
+      {!admin && (ok('cancel') || ok('dispute')) && (
+        <details class="sv-block">
+          <summary class="link">Something wrong?</summary>
+          <div class="pj-now__a" style="margin-top:var(--s-3)">
+            {ok('cancel') && <button class="btn-app btn-app--ghost" type="button" data-pj="cancel" data-confirm={p.payState === 'paid' ? 'Tap again: cancel and refund in full' : 'Tap again to cancel'}>Cancel project</button>}
+            {ok('dispute') && <button class="btn-app btn-app--ghost" type="button" data-pj="dispute">Ask Opus to review</button>}
+          </div>
+          {ok('dispute') && !ok('deliver') && !ok('revise') && <label class="field" style="margin-top:var(--s-3)"><span>What went wrong</span><textarea class="textarea" data-note maxlength="1000"></textarea></label>}
+          <p class="sv-fine" style="margin-top:var(--s-2)">{ok('dispute') ? (ok('deliver') || ok('revise') ? 'Write what went wrong in the box above first. ' : '') + 'A person at Opus reads the record and the messages. Once work has been delivered, a paid project is settled this way, not cancelled.' : 'Cancelling before delivery ends the project for both of you.'}</p>
+        </details>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { bindForm, values } from '@/scripts/form';
+  import { bindActions, svPost } from '@/scripts/services';
+  const root = document.querySelector<HTMLElement>('[data-project]')!;
+  const id = root.dataset.project!;
+  const box = root.querySelector<HTMLElement>('[data-sv-status]')!;
+  const say = (m: string) => { box.className = 'form-status notice notice--error'; box.setAttribute('role', 'alert'); box.textContent = m; box.scrollIntoView({ block: 'nearest' }); };
+  const prop = root.querySelector<HTMLFormElement>('[data-propose]');
+  if (prop) bindForm(prop, { url: '/api/services/act', busyLabel: 'Sending…', body: (f) => ({ ...values(f), id, action: 'propose' }), onSuccess: () => location.reload() });
+  const room = root.querySelector<HTMLFormElement>('[data-room]');
+  if (room) bindForm(room, { url: '/api/services/workroom', busyLabel: 'Sharing…', body: (f) => ({ ...values(f), id }), onSuccess: () => location.reload() });
+  root.querySelectorAll<HTMLButtonElement>('[data-pj]').forEach((b) => {
+    const label = b.textContent ?? '';
+    let armed = 0;
+    b.addEventListener('click', async () => {
+      const action = b.dataset.pj!;
+      const note = root.querySelector<HTMLTextAreaElement>('[data-note]')?.value.trim() ?? '';
+      const agree = root.querySelector<HTMLInputElement>('[data-agree]')?.checked ?? false;
+      if (action === 'accept' && !agree) return say('Tick the box to agree first.');
+      if ((action === 'revise' && note.length < 10) || (action === 'dispute' && note.length < 20)) { root.querySelector<HTMLTextAreaElement>('[data-note]')?.focus(); return say(action === 'revise' ? 'Say what should change, in the box.' : 'Describe what went wrong, in a sentence or two.'); }
+      if (b.dataset.confirm && Date.now() - armed > 4000) { armed = Date.now(); b.textContent = b.dataset.confirm; setTimeout(() => { if (!b.disabled) b.textContent = label; }, 4000); return; }
+      b.disabled = true; b.textContent = 'Working…';
+      const { ok, data } = await svPost('act', { id, action, note, agree, price: Number(root.dataset.price), seen: Number(root.dataset.seen) });
+      if (ok) return location.assign('/projects/' + id);
+      b.disabled = false; b.textContent = label; say(String(data.error ?? 'That didn’t work. Try again.'));
+    });
+  });
+  bindActions(root);
+</script>

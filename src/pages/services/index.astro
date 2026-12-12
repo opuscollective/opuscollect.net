@@ -1,0 +1,127 @@
+---
+/**
+ * Services: paid professional work on Opus. Three views on one page: services offered, paid opportunities posted,
+ * and the member's own projects. Members only. Order is newest first and is never paid for.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
+import { CATEGORIES, MODE_LABEL, budgetLabel, categoryLabel, isCategory, money, priceLabel, turnaroundLabel } from '@/lib/services';
+import { browseOpportunities, browseServices, disputedProjects, listMyProjects, servicesReady } from '@/server/services';
+import { ago } from '@/lib/demos';
+import '@/styles/app.css';
+import '@/styles/services.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/services'));
+const env = Astro.locals.runtime.env;
+if (!(await servicesReady(env))) return new Response(null, { status: 404 });
+const tabRaw = Astro.url.searchParams.get('tab');
+const tab = tabRaw === 'opportunities' || tabRaw === 'projects' ? tabRaw : 'services';
+const catRaw = Astro.url.searchParams.get('cat');
+const cat = isCategory(catRaw) ? catRaw : '';
+const [services, opps, projects] = await Promise.all([
+  tab === 'services' ? browseServices(env, user, { category: cat }) : Promise.resolve([]),
+  tab === 'opportunities' ? browseOpportunities(env, user, { category: cat }) : Promise.resolve([]),
+  listMyProjects(env, user),
+]);
+const review = tab === 'projects' ? await disputedProjects(env, user) : [];
+const NEEDS_ME: Record<string, string[]> = { provider: ['inquiry', 'active', 'revision'], client: ['proposed', 'accepted', 'delivered'] };
+const needsMe = (p: (typeof projects)[number]) => (NEEDS_ME[p.role] ?? []).includes(p.status);
+const waiting = projects.filter(needsMe).length;
+const open = projects.filter((p) => !['completed', 'declined', 'withdrawn', 'cancelled'].includes(p.status));
+const past = projects.filter((p) => !open.includes(p));
+const link = (t: string, c = '') => '/services' + (t === 'services' && !c ? '' : '?' + new URLSearchParams({ ...(t !== 'services' ? { tab: t } : {}), ...(c ? { cat: c } : {}) }).toString());
+---
+<BaseLayout title="Services" description="Paid professional work on Opus." noindex>
+  <section class="app">
+    <div class="sv">
+      <header class="sv__head">
+        <h1 class="app__title">Services</h1>
+        <div class="sv__acts">
+          <a class="btn-app btn-app--ghost" href="/opportunities/new">Post a paid opportunity</a>
+          <a class="btn-app" href="/services/mine">Offer a service</a>
+        </div>
+      </header>
+      <p class="sv__lede">Hire a professional, or get hired. Everything here is paid work, agreed in writing before it starts.</p>
+
+      <nav class="sv__tabs" aria-label="Services">
+        <a href={link('services')} aria-current={tab === 'services' ? 'page' : undefined}>Professionals</a>
+        <a href={link('opportunities')} aria-current={tab === 'opportunities' ? 'page' : undefined}>Paid opportunities</a>
+        <a href={link('projects')} aria-current={tab === 'projects' ? 'page' : undefined}>Your projects{waiting > 0 && <span class="sv-state" data-needs>{waiting}</span>}</a>
+      </nav>
+
+      {tab !== 'projects' && (
+        <nav class="sv__cats" aria-label="Kind of work">
+          <a href={link(tab)} aria-current={!cat ? 'true' : undefined}>All</a>
+          {CATEGORIES.map(([k, label]) => <a href={link(tab, k)} aria-current={cat === k ? 'true' : undefined}>{label}</a>)}
+        </nav>
+      )}
+
+      {tab === 'services' && (services.length > 0 ? (
+        <ul class="sv-grid" role="list">{services.map((s) => (
+          <li>
+            <a class="sv-card" href={'/services/' + s.id}>
+              <span class="sv-card__cat"><span>{categoryLabel(s.category)}</span><span class="paid">Paid</span></span>
+              <Person name={s.by.name} photo={s.by.photo} line={s.by.kind === 'studio' ? 'Studio' : MODE_LABEL[s.mode]} />
+              <b class="sv-card__t">{s.title}</b>
+              {s.description && <span class="sv-card__d">{s.description}</span>}
+              <span class="sv-card__f"><span class="sv-card__p">{priceLabel(s.priceKind, s.priceCents, s.currency)}</span><span class="sv-card__m">{turnaroundLabel(s.turnaroundDays)}</span></span>
+            </a>
+          </li>
+        ))}</ul>
+      ) : (
+        <div class="state">
+          <h3>{cat ? 'Nobody offers ' + categoryLabel(cat).toLowerCase() + ' yet.' : 'No services yet.'}</h3>
+          <p>Be the first: list what you do and what it costs. It takes a minute.</p>
+          <a class="btn-app" href="/services/mine">Offer a service</a>
+        </div>
+      ))}
+
+      {tab === 'opportunities' && (opps.length > 0 ? (
+        <ul class="sv-rows" role="list">{opps.map((o) => (
+          <li><a class="sv-row" href={'/opportunities/' + o.id}>
+            <span class="sv-row__t">{o.title}</span>
+            <span class="sv-row__s">{[o.mine ? 'Yours' : o.by.name, categoryLabel(o.category), MODE_LABEL[o.mode], o.neededBy && 'Needed ' + o.neededBy].filter(Boolean).join(' · ')}</span>
+            <span class="sv-row__r"><b>{budgetLabel(o.budgetMin, o.budgetMax, o.currency)}</b><span class="paid">Paid</span></span>
+          </a></li>
+        ))}</ul>
+      ) : (
+        <div class="state">
+          <h3>No paid opportunities{cat ? ' for ' + categoryLabel(cat).toLowerCase() : ''} right now.</h3>
+          <p>Need a mix, a feature, a part played? Say what you need and what you can pay.</p>
+          <a class="btn-app" href="/opportunities/new">Post a paid opportunity</a>
+        </div>
+      ))}
+
+      {tab === 'projects' && review.length > 0 && (
+        <section class="sv__sec" style="margin:0 0 var(--s-6)">
+          <h2>Under review <small>Admins only</small></h2>
+          <ul class="sv-rows" role="list">{review.map((d) => <li><a class="sv-row" href={'/projects/' + d.id}><span class="sv-row__t">{d.title}</span><span class="sv-row__s">Waiting since {ago(d.at)}</span><span class="sv-row__r"><span class="sv-state" data-needs>Settle</span></span></a></li>)}</ul>
+        </section>
+      )}
+      {tab === 'projects' && (projects.length > 0 ? (
+        <Fragment>
+          {[['In progress', open], ['Finished', past]].map(([label, list]) => (list as typeof projects).length > 0 && (
+            <section class="sv__sec" style={label === 'In progress' ? 'margin-top:0' : ''}>
+              <h2>{label as string}</h2>
+              <ul class="sv-rows" role="list">{(list as typeof projects).map((p) => (
+                <li><a class="sv-row" href={'/projects/' + p.id}>
+                  <span class="sv-row__t">{p.title}</span>
+                  <span class="sv-row__s">{(p.role === 'client' ? 'You hired ' : 'For ') + p.other.name} · {ago(p.updatedAt)}</span>
+                  <span class="sv-row__r">{p.priceCents != null && <b>{money(p.priceCents, p.currency)}</b>}<span class="sv-state" data-needs={needsMe(p) ? '' : undefined}>{needsMe(p) ? 'Your move' : p.statusLabel}</span></span>
+                </a></li>
+              ))}</ul>
+            </section>
+          ))}
+        </Fragment>
+      ) : (
+        <div class="state">
+          <h3>No projects yet.</h3>
+          <p>A project starts when you ask a professional about a service, or answer a paid opportunity.</p>
+          <a class="btn-app" href="/services">Find a professional</a>
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

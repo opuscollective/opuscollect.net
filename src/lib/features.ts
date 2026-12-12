@@ -1,8 +1,19 @@
 /**
- * Feature switches. Hiring through Opus is built but OFF: without payments there is no refund path and too much
- * liability, so Bogo put it on hold (2026-11-23). Turn it on only together with payments and migration 0013.
+ * Feature switches.
+ *
+ * World's "For hire" filter, badge and shelf. Still OFF: they were written for the first hiring build (removed
+ * 2026-12-12, replaced by Services below) and count rows in the studio `services` table. Point them at
+ * `pro_services` before turning this on. Nothing else reads it.
  */
 export const HIRE_ENABLED = false;
+
+/**
+ * Professional Services, paid opportunities and projects (Bogo 2026-12-12; src/lib/services.ts, src/server/services.ts,
+ * migration 0045). With this true they are on for local work and previews; production ALSO needs SERVICES_LIVE=1 in
+ * its configuration, which is set only with Bogo's OK. Payments are a separate switch (PAY_MODE, src/server/pay.ts)
+ * and are off unless configured; no build can take real money (LIVE_PAYMENTS_APPROVED).
+ */
+export const SERVICES_ENABLED = true;
 
 /**
  * Email confirmation is REQUIRED (Bogo, 2026-11-24): Opus is a directory of real people, so nobody is public,
