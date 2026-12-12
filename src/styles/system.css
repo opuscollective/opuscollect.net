@@ -62,14 +62,17 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 .btn-app, .px-btn, .ds-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--h-ctl); height: auto; padding: 0 20px;
   border: 1px solid transparent; border-radius: var(--r-pill); box-shadow: none; background: var(--text); color: var(--bg);
-  font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-ui); line-height: 1; letter-spacing: -0.005em; white-space: nowrap; text-decoration: none; cursor: pointer;
+  font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-title); line-height: 1; letter-spacing: -0.005em; white-space: nowrap; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none;
   transition: opacity var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease), border-color var(--m-hover) var(--m-ease), color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease);
 }
 .btn-app:hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover, .ds-btn--accent:hover { background: var(--text); opacity: 0.86; }
-.btn-app:active, .px-btn:active, .ds-btn:active { transform: scale(0.98); }
+.btn-app:active, .px-btn:active, .ds-btn:active { transform: scale(0.97); }
+/* Busy: the label stays, a small ring turns beside it, taps are ignored (ui.ts sets data-busy on submit). */
+.btn-app[data-busy], .px-btn[data-busy] { pointer-events: none; opacity: 0.75; }
+.btn-app[data-busy]::before, .px-btn[data-busy]::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
 .btn-app:focus-visible, .px-btn:focus-visible, .ds-btn:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .btn-app[disabled], .px-btn[disabled], .ds-btn[disabled], .btn-app[aria-disabled='true'] { opacity: 0.5; cursor: default; pointer-events: none; }
-.btn-app[data-busy], .px-btn[data-busy] { cursor: progress; }
 /* Quiet: an outline. */
 .btn-app--ghost, .px-btn--line, .ds-btn--ghost { background: none; color: var(--text); border-color: var(--line-strong); }
 .btn-app--ghost:hover, .px-btn--line:hover, .ds-btn--ghost:hover { background: var(--surface-hover); border-color: var(--line-strong); opacity: 1; }
@@ -91,7 +94,7 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 }
 
 /* Menus and popovers: one raised surface, one row. */
-.menu { padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+.menu { padding: 6px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
 .menu__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
   background: none; color: var(--text); font: inherit; font-size: var(--fs-sub); text-align: left; text-decoration: none; cursor: pointer; }
 .menu__row:hover { background: var(--surface-hover); }
@@ -102,16 +105,23 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 dialog { color: var(--text); }
 dialog::backdrop { background: var(--scrim); }
 
-/* States. Empty: what this is and one next step, on a hairline, never a dashed box. Loading: a quiet
-   shimmer in the shape of what is coming. Error: plain words and a way to retry. */
-.state, .px-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: clamp(20px, 3.5vw, 32px); border: 1px solid var(--line-faint); border-radius: var(--r-card); background: none; }
-.state h3, .px-state h3 { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
-.state p, .px-state p { margin: 0; max-width: 52ch; font-size: var(--fs-ui); line-height: 1.55; color: var(--text-2); }
+/* States. Empty: what this is and one real next step, on a quiet filled area, never a bordered or dashed box.
+   Loading: a soft shimmer in the shape of what is coming. Error: plain words and a way to retry. */
+.state, .px-state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: clamp(24px, 4vw, 36px); border: 0; border-radius: var(--r-panel); background: var(--fill); }
+.state h2, .state h3, .px-state h3 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance; }
+.state p, .px-state p { margin: 0; max-width: 46ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.state > .btn-app, .state > .row, .state > .state__acts { margin-top: 8px; }
+.state__acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.state__ic { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: var(--fill-2); color: var(--text); }
+.state__ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .state--center { align-items: center; text-align: center; }
-.state--error, .px-state--error { border-color: var(--danger-line); }
-.skel { border-radius: var(--r-sm); background: var(--surface-hover); }
-html[data-motion='fluid'] .skel { animation: skel 1.4s ease-in-out infinite; }
-@keyframes skel { 50% { opacity: 0.5; } }
+.state--plain { padding: 0; background: none; }
+.state--error, .px-state--error { box-shadow: inset 0 0 0 1px var(--danger-line); }
+.skel { border-radius: var(--r-sm); background: var(--fill-2); color: transparent !important; user-select: none; }
+.skel--line { height: 0.9em; margin: 0.3em 0; border-radius: 4px; }
+.skel--circle { border-radius: 50%; }
+html[data-motion='fluid'] .skel { background: linear-gradient(100deg, var(--fill-2) 40%, color-mix(in srgb, var(--text) 9%, var(--fill-2)) 50%, var(--fill-2) 60%) 0 0 / 300% 100%; animation: skel 1.6s linear infinite; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* ───────── Person ─────────
    The one way a person is drawn outside their own profile page: a circle (their photo, else the quiet Opus mark,
@@ -138,3 +148,144 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .faces { display: inline-flex; flex: none; }
 .faces .person__pic { --person: 24px; box-shadow: 0 0 0 2px var(--bg); }
 .faces .person__pic + .person__pic { margin-left: -7px; }
+
+/* ==========================================================================
+   Maturation pass (Bogo 2026-12-12): the shared pieces every screen builds from. Opus is black and white; depth
+   comes from two quiet fills (--fill, --fill-2), strong type and real pictures, not from borders around everything.
+   ========================================================================== */
+
+/* ───────── The app page ─────────
+   <section class="app"><div class="pg"> … one frame for every member page, so each page starts on the same left edge.
+   .pg is as wide as the frame; --read / --form keep a comfortable measure inside it without re-centring the page. */
+.pg { width: 100%; max-width: var(--w-app, 1120px); margin-inline: auto; }
+.pg--read > * { max-width: var(--w-page); }
+.pg--form > * { max-width: var(--w-form); }
+.pg-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; max-width: none !important; margin-bottom: clamp(20px, 3vw, 32px); }
+.pg-title, .app__title { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.04; text-wrap: balance; }
+.pg-sub { margin: 8px 0 0; max-width: 56ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.pg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pg-sec { margin-top: clamp(32px, 5vw, 56px); }
+
+/* Section header: a strong heading, an optional quiet link at the end of the line. */
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+.sec-head h2, .sec-head h3 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+.sec-head a, .sec-head button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+.sec-head a:hover, .sec-head button:hover { color: var(--text); }
+.sec-head small { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
+
+/* Shelf: one row that runs past the edge and moves with the device's own momentum. Children are the page's cards. */
+.shelf { display: flex; gap: 14px; margin-inline: calc(var(--page-x) * -1); padding: 2px var(--page-x) 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.shelf::-webkit-scrollbar { display: none; }
+.shelf > * { flex: none; scroll-snap-align: start; }
+
+/* Tabs: views of one page. The current one is full-strength ink on a 2px line. */
+.tabs { display: flex; gap: 24px; margin: 0 0 20px; border-bottom: 1px solid var(--line-faint); overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs__tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 2px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; white-space: nowrap; text-decoration: none; cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
+.tabs__tab:hover { color: var(--text); }
+.tabs__tab[aria-selected='true'], .tabs__tab[aria-current], .tabs__tab.is-on { color: var(--text); }
+.tabs__tab[aria-selected='true']::after, .tabs__tab[aria-current]::after, .tabs__tab.is-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: currentColor; }
+.tabs__tab:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--r-sm); }
+.tabs__n { font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* Rows: a grouped list (settings, menus of places, things to do). One filled group, hairlines inside, no outer border. */
+.rows { margin: 0; padding: 0; list-style: none; border-radius: var(--r-panel); background: var(--fill); overflow: hidden; }
+.rowi { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
+.rows > li + li .rowi::before, .rows > .rowi + .rowi::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--line-faint); }
+a.rowi:hover, button.rowi:hover { background: var(--fill-2); }
+.rowi:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.rowi__ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--fill-2); }
+.rowi__ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rowi__t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rowi__t b { font-size: var(--fs-body); font-weight: var(--fw-ui); letter-spacing: -0.01em; }
+.rowi__t small { font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); }
+.rowi__end { flex: none; font-size: var(--fs-sub); color: var(--text-3); }
+.rowi__go { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Icon button: 44px target, round. */
+.icon-btn { display: inline-grid; place-items: center; flex: none; width: var(--h-ctl); height: var(--h-ctl); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
+.icon-btn:hover { background: var(--nav-hover); }
+.icon-btn:active { transform: scale(0.94); }
+.icon-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn--fill { background: var(--fill-2); }
+
+/* Paid: the one mark that says money is involved. Plain words on an outline, never a colour, so it reads the same
+   beside voluntary collaboration everywhere (profiles, Demos, Sessions, Discover). */
+.paid { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); font-size: var(--fs-meta); font-weight: var(--fw-title); letter-spacing: 0.01em; line-height: 1; white-space: nowrap; }
+
+/* ───────── Sheets ─────────
+   <dialog class="sheet">: one overlay. A centred dialog where there is room; on phones it rises from the bottom edge,
+   as wide as the screen, with a grab handle, clear of the home indicator. src/scripts/ui.ts closes it on a tap outside,
+   on Escape and on a downward swipe. Parts: .sheet__head (title + close), .sheet__body, .sheet__foot. */
+dialog.sheet { width: min(480px, calc(100vw - 32px)); max-width: none; max-height: min(86dvh, 760px); margin: auto; padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow-pop); overflow: hidden; }
+dialog.sheet[open] { display: flex; flex-direction: column; }
+dialog.sheet--wide { width: min(640px, calc(100vw - 32px)); }
+dialog.sheet::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.sheet__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 8px 24px; }
+.sheet__head h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+.sheet__body { flex: 1; min-height: 0; padding: 8px 24px 20px; overflow-y: auto; overscroll-behavior: contain; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.sheet__body > :first-child { margin-top: 0; }
+.sheet__foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 24px 20px; }
+html[data-motion='fluid'] dialog.sheet[open] { animation: sheet-in var(--m-modal) var(--m-spring) both; }
+html[data-motion='fluid'] dialog.sheet[open]::backdrop { animation: fade-in var(--m-menu) var(--m-ease) both; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (max-width: 640px) {
+  dialog.sheet, dialog.sheet--wide { width: 100%; max-height: 90dvh; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  dialog.sheet::before { content: ''; flex: none; align-self: center; width: 36px; height: 5px; margin-top: 8px; border-radius: 3px; background: var(--line-strong); }
+  .sheet__head { padding: 12px 12px 4px 20px; }
+  .sheet__body { padding: 8px 20px 16px; }
+  .sheet__foot { padding: 8px 20px 16px; }
+  .sheet__foot > .btn-app { flex: 1 1 100%; min-height: var(--h-ctl-lg); }
+  html[data-motion='fluid'] dialog.sheet[open] { animation-name: sheet-up; }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
+}
+
+/* ───────── Toast ─────────
+   window.opusToast('Saved'): one short confirmation above the tab bar, read out politely, gone by itself. */
+.toasts { position: fixed; z-index: var(--z-toast); left: 0; right: 0; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 16px); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
+@media (min-width: 961px) { .toasts { left: var(--rail-w, 0px); bottom: 28px; } }
+.toast { display: inline-flex; align-items: center; gap: 10px; max-width: min(440px, 100%); min-height: 44px; padding: 10px 18px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-ui); font-weight: var(--fw-ui); line-height: 1.3; box-shadow: 0 12px 32px -10px var(--shadow-c); pointer-events: auto; }
+.toast--error { background: var(--danger); color: #fff; }
+.toast svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-motion='fluid'] .toast { animation: toast-in var(--m-menu) var(--m-spring) both; }
+html[data-motion='fluid'] .toast.is-out { animation: toast-out var(--m-hover) var(--m-ease-in) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+
+/* ───────── Feature guidance (src/scripts/guide.ts, src/lib/guide.ts) ─────────
+   Three shapes, one voice. A hint is anchored to the thing it describes; an announcement sits in the page and can be
+   put away; an introduction is a sheet (bottom sheet on phones). Guidance is inverted (white on the dark theme, black
+   on the light one) so it is never mistaken for a menu or for content. Only one shows at a time. */
+.hint { position: fixed; z-index: var(--z-hint); top: 0; left: 0; width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 14px 16px 12px; border-radius: 14px; background: var(--text); color: var(--bg); box-shadow: 0 16px 40px -12px var(--shadow-c); }
+.hint[hidden] { display: none; }
+.hint__arrow { position: absolute; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.hint h3 { margin: 0 0 4px; font-size: var(--fs-ui); font-weight: var(--fw-title); letter-spacing: -0.01em; line-height: 1.25; }
+.hint p { margin: 0; font-size: var(--fs-sub); line-height: 1.45; opacity: 0.82; }
+.hint__acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; margin-right: -8px; }
+.hint__btn { min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: inherit; font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-title); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.hint__btn:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); }
+.hint__btn:focus-visible { outline: 2px solid var(--bg); outline-offset: -2px; }
+.hint__btn--quiet { font-weight: var(--fw-ui); opacity: 0.75; }
+html[data-motion='fluid'] .hint:not([hidden]) { animation: hint-in var(--m-menu) var(--m-spring) both; }
+@keyframes hint-in { from { opacity: 0; transform: translateY(var(--hint-from, 6px)) scale(0.97); } }
+/* The thing a hint points at gets a soft ring while the hint is up. */
+[data-guide-on] { outline: 2px solid var(--text); outline-offset: 4px; border-radius: var(--r-md); }
+
+.announce { position: relative; display: flex; align-items: flex-start; gap: 14px; margin: 0 0 clamp(20px, 3vw, 28px); padding: 16px 52px 16px 18px; border-radius: var(--r-panel); background: var(--text); color: var(--bg); }
+.announce__t { flex: 1; min-width: 0; }
+.announce h3 { margin: 0 0 2px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; line-height: 1.3; }
+.announce p { margin: 0; font-size: var(--fs-sub); line-height: 1.45; opacity: 0.82; }
+.announce__new { flex: none; align-self: flex-start; margin-top: 1px; padding: 3px 8px; border-radius: 6px; background: var(--bg); color: var(--text); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; }
+.announce__go { display: inline-flex; align-items: center; min-height: 36px; margin-top: 6px; padding: 0 14px; border-radius: var(--r-pill); background: var(--bg); color: var(--text); font-size: var(--fs-sub); font-weight: var(--fw-title); text-decoration: none; }
+.announce__x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; opacity: 0.7; }
+.announce__x:hover { opacity: 1; background: color-mix(in srgb, var(--bg) 12%, transparent); }
+.announce__x:focus-visible { outline: 2px solid var(--bg); outline-offset: -2px; opacity: 1; }
+.announce__x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+html[data-motion='fluid'] .announce { animation: fade-in var(--m-card) var(--m-ease) both; }
+html[data-motion='fluid'] .announce.is-out { animation: toast-out var(--m-hover) var(--m-ease-in) both; }
+/* A quiet "new" dot for a navigation item or a button: guide.ts sets data-guide-dot on its anchor. */
+[data-guide-dot] { position: relative; }
+[data-guide-dot]::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

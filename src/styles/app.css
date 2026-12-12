@@ -1,12 +1,16 @@
 /* Account, onboarding and settings pages: the page frame, its one title, forms, notices and panels.
    Sizes come from tokens.css; buttons, labels, menus and states from system.css. */
-.app { min-height: calc(100svh - var(--hdr-h, 52px)); padding: clamp(28px, 5vw, 56px) var(--gutter) 64px; }
+.app { min-height: calc(100svh - var(--hdr-h, 52px)); padding: clamp(20px, 3.4vw, 44px) var(--page-x) 80px; }
 .app--center { display: grid; place-items: start center; }
-.app__wrap { width: 100%; max-width: var(--w-form); }
-.app__wrap--wide { max-width: var(--w-page); }
-.app__kicker { color: var(--text-3); margin-bottom: 12px; }
-.app__title { font-size: var(--fs-title); line-height: 1.08; letter-spacing: -0.03em; font-weight: var(--fw-title); }
-.app__lead { margin-top: 12px; color: var(--c-fg-subtle); font-size: 15px; line-height: 1.6; }
+/* One frame (see .pg in system.css): every member page starts on the same left edge. A form or a reading page keeps
+   its own comfortable measure inside the frame instead of floating as a narrow column in the middle of a wide screen. */
+.app__wrap { width: 100%; max-width: var(--w-app, 1120px); margin-inline: auto; }
+.app__wrap > * { max-width: var(--w-form); }
+.app__wrap--wide > * { max-width: var(--w-page); }
+.app--center .app__wrap { max-width: var(--w-form); }
+/* The small caps line above a title repeated the navigation ("NETWORK" over "My Network"); the bar already says where you are. */
+.app__kicker { display: none; }
+.app__lead { margin-top: 10px; max-width: 56ch; color: var(--text-2); font-size: var(--fs-body); line-height: 1.5; }
 .app__alt { margin-top: 24px; font-size: 14px; color: var(--c-fg-faint); }
 .app__alt a, .link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .app__alt a:hover, .link:hover { text-decoration-color: var(--c-accent); }
@@ -15,17 +19,18 @@
 .field { display: flex; flex-direction: column; gap: 8px; }
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 .field legend { padding: 0; margin-bottom: 8px; }
-.field > span, .field legend { font-size: 13px; font-weight: var(--fw-ui); color: var(--text-2); }
-.field small { font-size: 12px; color: var(--c-fg-ghost); line-height: 1.5; }
+.field > span, .field legend { font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); }
+.field small { font-size: var(--fs-meta); color: var(--c-fg-ghost); line-height: 1.5; }
 .input, .select, .textarea {
-  width: 100%; min-height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
-  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-ui); outline: none;
+  width: 100%; min-height: var(--h-ctl-lg); padding: 0 14px; border: 1px solid transparent; border-radius: var(--r-md);
+  background: var(--fill); color: var(--text); font: inherit; font-size: var(--fs-body); outline: none;
   transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .textarea { min-height: 120px; padding: 12px 14px; line-height: 1.55; resize: vertical; }
-.input:hover, .select:hover, .textarea:hover { border-color: var(--c-ink-500); }
-.input:focus, .select:focus, .textarea:focus { border-color: var(--focus); background: var(--surface); }
-.input:focus-visible, .select:focus-visible, .textarea:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
+.input:hover, .select:hover, .textarea:hover { background: var(--fill-2); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--text); background: var(--fill); }
+.panel .input, .panel .select, .panel .textarea, .state .input, .sheet .input, .sheet .textarea { background: var(--fill-2); }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { box-shadow: none; }
 .input::placeholder, .textarea::placeholder { color: var(--text-3); }
 .field.has-error .input, .field.has-error .select, .field.has-error .textarea { border-color: var(--danger); }
 .field__error { font-size: 13px; color: var(--danger); }
@@ -34,14 +39,14 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Buttons: .btn-app is defined once, in system.css. */
 
-.notice { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: 14px; line-height: 1.55; color: var(--c-fg-subtle); }
+.notice { padding: 14px 16px; border: 0; border-radius: var(--r-md); background: var(--fill); box-shadow: inset 3px 0 0 var(--line-strong); font-size: 14px; line-height: 1.55; color: var(--c-fg-subtle); }
 .notice b { color: var(--text); font-weight: 500; }
-.notice--ok { border-color: var(--c-accent-line); }
-.notice--warn { border-color: var(--warn-line); }
-.notice--error { border-color: var(--danger-line); color: var(--danger); }
+.notice--ok { box-shadow: inset 3px 0 0 var(--live); }
+.notice--warn { box-shadow: inset 3px 0 0 var(--warn-line); }
+.notice--error { box-shadow: inset 3px 0 0 var(--danger); color: var(--danger); }
 .form-status:empty { display: none; }
 
-.panel { border: 1px solid var(--c-line); border-radius: var(--r-lg); padding: clamp(20px, 3vw, 28px); background: var(--surface); }
+.panel { border: 0; border-radius: var(--r-panel); padding: clamp(20px, 3vw, 28px); background: var(--fill); }
 .panel + .panel { margin-top: 16px; }
 .panel h2 { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
 .panel p.dim { margin-top: 6px; font-size: 14px; line-height: 1.55; }
@@ -54,10 +59,11 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .chip span {
-  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--c-ink-600); border-radius: var(--r-pill);
-  font-size: 13px; color: var(--c-fg-subtle); transition: background var(--dur), border-color var(--dur), color var(--dur);
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r-pill); background: var(--fill);
+  font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); transition: background var(--dur), border-color var(--dur), color var(--dur);
 }
-.chip input:checked + span { background: var(--surface-hover); border-color: var(--c-accent); color: var(--text); }
+.chip input:checked + span { background: var(--text); border-color: var(--text); color: var(--bg); }
+.chip:hover input:not(:checked):not(:disabled) + span { background: var(--fill-2); color: var(--text); }
 .chip input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
 .chip input:disabled + span { opacity: 0.4; }
 
