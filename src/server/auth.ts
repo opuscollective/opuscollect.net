@@ -237,6 +237,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   const covers = await db.prepare('SELECT cover_key FROM releases WHERE owner_user_id = ? AND cover_key IS NOT NULL').bind(user.id).all<{ cover_key: string }>();
   const keys = [...media.results.flatMap((r) => [r.photo_key, r.cover_key]), ...gallery.results.map((g) => g.key), ...covers.results.map((c) => c.cover_key)].filter((k): k is string => !!k);
   if (keys.length) await env.MEDIA.delete(keys);
+  // Private settings kept outside the database: why they came to Opus, and the email switch.
+  await Promise.all([env.WAITLIST.delete('intent:' + user.id), env.WAITLIST.delete('mailoff:' + user.id)]).catch(() => {});
   await db.batch([
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),

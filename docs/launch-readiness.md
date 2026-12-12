@@ -1,0 +1,94 @@
+# Launch readiness: early access, week of 2026-12-14
+
+Written 2026-12-12 on branch `claude/project-thread-jysov3`. Keep it current: when something here changes state, change the line.
+
+Words used below, and they are not interchangeable:
+- **Tested on a preview**: run on a Cloudflare preview build with real services.
+- **Tested locally**: run in the sandbox against a local database. No real email, Discord, Apple, Spotify or map tiles.
+- **Built, untested**: the code exists and type checks; nobody has run it against the real service.
+- **Not built**.
+
+Nothing in this document is "production ready". Production has never been deployed from this chain.
+
+## 1. What blocks real people next week (in order)
+
+| # | Blocker | Who | State |
+|---|---|---|---|
+| 1 | **Email cannot be sent.** No provider is connected, so confirmation codes, password resets and notification emails never arrive in production. Nobody can finish joining. | Bogo: create a Resend account, verify `opuscollect.net` (DNS records), give the key | Not done |
+| 2 | **Production database is empty.** Every migration must be applied (see section 4). | Bogo's OK, then Claude or Bogo runs them | Not done |
+| 3 | **Nothing is deployed.** 37 stacked pull requests, none merged; `main` is the old site; the domain serves the old site. | Bogo's OK to merge the chain and deploy | Not done |
+| 4 | **Legal pages are drafts** written without a lawyer, with no company name, contact address or governing state. | Bogo: the three facts; a lawyer before public launch | Drafts built |
+| 5 | **Discord sessions have never run against real Discord.** Start, join, Lobby, lock, end, sweep. | Needs the Discord keys on a preview, then a real test with two people | Built, untested |
+
+Without 1 to 3 there is no early access at all. 4 can launch as a clearly marked draft for an invited group if Bogo accepts that. 5: if the test cannot happen in time, Sessions should launch with "use my own link" as the default, or stay hidden.
+
+## 2. Assessment by area
+
+| Area | State | Notes |
+|---|---|---|
+| Sign-up, email code, sign-in, reset | Tested locally | Real email untested (blocker 1). Turnstile bot check wired, keys not set. |
+| Invitation-only access | Tested locally | `EARLY_ACCESS=1` in production config. Create, use, exhaust, expire, end; members get 3. Group invite links do **not** bypass it. |
+| First minutes (setup, intention, next steps) | Tested locally | Photo, name, role, city, then one tap "What do you want to do first?", then Home's Next. No tutorial. |
+| Home and notifications | Tested locally | One list, "For you". Connection, session, credit, booking kinds wired; Demo kinds worded and waiting for Demos. Email for the kinds that need an answer: built, untested. |
+| World | Tested locally (earlier milestones) | Street map tiles and labels never seen in the sandbox; stylesheet consolidation still owed. |
+| Sessions | Built, untested against Discord | See blocker 5. |
+| Profiles and Works | Tested locally (milestone 3) | Song search against Spotify and Apple only verified on a preview by Bogo; Spotify keys must be set for Production too. |
+| Messages, Network | Tested locally | Initials still appear in Messages and group chat (design debt, not a blocker). |
+| Studios and Business | Tested locally | Request-to-book, no payments. Owner screens are the furthest from the design standard. |
+| Groups | Built | Migrations 0010 to 0012 and 0014 were never applied to the preview database, so Groups has not been used on a preview. |
+| Demos | In progress in its own thread | Hidden until it lands. |
+| Reporting and moderation | Tested locally | Report a person, studio, work, session, post (and Demo). Admin queue with Keep / Hide. Nothing is removed automatically. |
+| Help and feedback | Tested locally | "Help and feedback" in More; notes and browser errors land on the admin page. |
+| Numbers | Tested locally | Counts of first actions per member per day. No third-party analytics, no IP or device stored. |
+| Account deletion | Tested locally (earlier) | Removes the account, profile, media. A member who joined with Discord has no password and must set one with Forgot password first (needs email). Post pictures in storage are not removed on deletion: fix before public launch. |
+| Phone | Partly reviewed | New screens checked at 390 wide. A full phone pass on the older journeys is still owed. |
+| Accessibility | Not audited | One focus ring and 44px targets are in the system; no screen-reader pass has been done. |
+| Performance | Not measured | World's stylesheet is about 100 KB. No measurement on a real phone. |
+
+## 3. Security and privacy notes
+
+- Admin pages (`/account/access`, `/account/moderation`) and the resolve / close actions refuse non-admins (tested locally: 302 and 403).
+- Admins are named by the Cloudflare variable `ADMIN_EMAILS` (comma separated). An address only becomes an admin after its email is confirmed. Never put it in the repository.
+- Invitation codes are 8 random characters, checked at most 20 times per 15 minutes per address.
+- Reports: one per member per thing, 20 a day, the reported person is never told who reported.
+- Product events store an event name, a member id and a time. Deleting the account deletes them.
+- The legal drafts promise: members own their music; Opus takes only the permission needed to store and show it; no selling of content; no training AI on it. **These are commitments. Bogo must confirm them** before real members agree to them.
+- A copyright complaint route exists (Report, "Uses my music or images without permission", and the Content Policy). In the US the safe-harbour protection also needs a **designated agent registered with the Copyright Office** (a small fee, done online). Not done. Lawyer question.
+- Minimum age is written as 18. Bogo to confirm.
+
+## 4. Launch checklist (exact order)
+
+Nothing here is done without Bogo's go-ahead.
+
+1. **Email**: Resend account, add the DNS records Resend gives for `opuscollect.net`, wait for "verified", create an API key.
+2. **Cloudflare, Worker `opuscollect-net`, Settings, Variables and secrets, Production** (and again under **Previews Base** for testing):
+   - `RESEND_API_KEY` (secret)
+   - `ADMIN_EMAILS` (variable): Bogo's sign-in email
+   - `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` (secret)
+   - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` (secrets), if Sessions launches
+   - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (optional while invitation only)
+   - `EARLY_ACCESS` is already "1" in `wrangler.jsonc` for production. Previews are open so testing needs no invitation; set `EARLY_ACCESS=1` under Previews Base to try the invitation flow there.
+3. **Preview database** (`opus-db-preview`): apply what is missing: 0010, 0011, 0012, 0014, 0017, 0030, then the Demos migrations when that work lands. Test there first.
+4. **Real tests on the preview**: join with a real email and the emailed code; an invitation link on a phone; song search; a Discord session with two people; the street map.
+5. **Merge** the stacked chain into `main` (one pull request from the tip is simplest; the old site's files are replaced).
+6. **Production database** (`opus-db`), in number order: 0001 to 0005, 0007 to 0012, 0014 to 0022, 0030, then Demos. **Never 0013** (paid hiring). 0006 and 0023 are not in this chain.
+7. **Deploy** the Worker to production. Check the Durable Object and the five-minute timer came up.
+8. **Discord app**: add `https://opuscollect.net/api/discord/linked` and `/api/discord/callback` to its redirects.
+9. **Domain**: point `opuscollect.net` at the Worker (Bogo 2026-12-12: early access happens on opuscollect.net). The old waitlist page goes away; its sign-ups stay in storage.
+10. **Bogo joins first** at `/sign-up?team=1` with the `ADMIN_EMAILS` address, confirms, sets up his profile, then makes invitations at `/account/access`.
+11. Send the first invitations. Watch `/account/access` (numbers, notes) and `/account/moderation`.
+
+Rollback: the domain can be pointed back at the old site; the database is new, so nothing existing is at risk.
+
+## 5. Cost
+
+| Item | Cost now | When it changes |
+|---|---|---|
+| Cloudflare Workers, D1, R2, KV | Free plan | Durable Objects and the timer run on the free plan today; heavy use moves to the $5 a month plan. |
+| Resend | Free tier (has been 3,000 emails a month, 100 a day: check their pricing page when signing up) | A busy launch day could pass 100 a day; the first paid tier has been about $20 a month. |
+| Turnstile, Spotify, Discord, Apple search, map tiles | Free | |
+| Lawyer review, copyright agent registration | Not free | Before public launch. |
+
+## 6. Later, on purpose
+
+Discover, available for hire, payments, Demos audio security review (owned by the Demos thread), always-on Discord connection, native voice, Charts, Airplay, Venues, Happening, Opus Score, Future, the app-store apps, Messages as a two-column inbox, World stylesheet consolidation, the accessibility audit.

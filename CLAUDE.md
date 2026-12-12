@@ -72,6 +72,16 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), paid hiring (`HIR
 - Keep the navigation hierarchy and the intentional deferrals above.
 - **Business** is its own milestone ("value, value, value"; studios as active participants): Open time, Studio updates, Made here by **mutual confirmation between creative and studio**, Sessions at this studio (respecting session visibility and privacy). No pricing, payments or commercial policy yet. Details and how the credit model leaves room for Made here: `docs/business-opportunities.md`.
 
+## Early access machinery (built 2026-12-12; details in `docs/launch-readiness.md`)
+- **Invitation only**: `EARLY_ACCESS=1` (production config) makes account creation need an invitation (`src/server/access.ts`, table `access_invites`). A link is `/invite/<code>` (remembered in a cookie through sign-up, Discord too); the code box is on `/sign-up`. Admins (`ADMIN_EMAILS`, set in Cloudflare, never in the repo; door `/sign-up?team=1`) make any number at `/account/access`; a published member has 3 single-use ones at `/account/invite` (my number, Bogo to confirm). Group invite links do not bypass it.
+- **Home** shows "For you" (the notification list, `listNotifications`) and "Next" (`src/server/next-steps.ts`: one lead step and two more, ordered by the member's intention). The intention is asked once on `/start` after the page goes live (`src/lib/intent.ts`, KV `intent:<userId>`, private). No tutorials or tooltips.
+- **Reporting**: `ReportDialog.astro` is in `BaseLayout`; any element with `data-report-kind` (profile, work, demo, session, post), `data-report-id`, `data-report-name` opens it. Queue at `/account/moderation` (Keep / Hide). Nothing is removed automatically.
+- **Help and feedback** (`/account/help`, in More) and browser errors land in `member_feedback`, read at `/account/access`.
+- **Numbers**: `track()` / `trackDaily()` in `src/server/track.ts` (table `product_events`: name, member, time; nothing else). `audit()` also records the first-action events. No third-party analytics.
+- **Email for notifications**: only kinds that wait for an answer, at most 6 a day, switch in Settings (KV `mailoff:<userId>`).
+- **Legal**: `/legal/privacy`, `/legal/terms`, `/legal/content` are drafts with a visible draft notice; facts live in `LEGAL` in `src/data/site.ts` (entity, email, state are empty until Bogo gives them; `reviewed: false` until a lawyer has).
+- Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
+
 # Part 2 — Reference and decision history
 
 Everything below is reference (stack, commands) and the dated record of decisions. Later entries supersede earlier ones, and Part 1 supersedes all of it.
