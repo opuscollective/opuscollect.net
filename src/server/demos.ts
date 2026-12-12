@@ -20,7 +20,8 @@ import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
 import { isBlockedEitherWay } from './connections';
 import { areConnected } from './messages';
-import { notify } from './notify';
+import { notify, settleNotice } from './notify';
+import { track } from './track';
 import type { SessionUser } from './session';
 
 let ready: Promise<boolean> | null = null;
@@ -175,6 +176,7 @@ export async function updateDemo(env: Env, user: SessionUser, id: string, body: 
   // No longer public: requests nobody answered are closed, so nothing lingers that the owner can no longer see a reason for.
   if (d.visibility === 'public' && visibility !== 'public') await db.prepare("UPDATE demo_requests SET status = 'declined', answered_at = ? WHERE demo_id = ? AND status = 'pending'").bind(now(), d.id).run();
   if (visibility !== d.visibility) await audit(db, user.id, 'demo.visibility', { id: d.id, from: d.visibility, to: visibility });
+  if (visibility === 'public' && d.visibility !== 'public') await track(env, user.id, 'demo_published');
   return { ok: true };
 }
 
@@ -256,12 +258,13 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
       db.prepare("UPDATE demos SET current_file_id = ?, status = CASE WHEN status = 'pending' THEN 'active' ELSE status END, updated_at = ? WHERE id = ?").bind(fileId, t, d.id),
     ]);
     if (n > 1) for (const c of await collaboratorIds(db, d.id)) await tell(env, c, 'demo_version', user.id, d);
+    else { await track(env, user.id, 'demo_uploaded'); if (d.visibility === 'public') await track(env, user.id, 'demo_published'); }
   } else {
     await db.batch([
       db.prepare("UPDATE demo_files SET status = 'active' WHERE id = ?").bind(fileId),
       db.prepare('UPDATE demos SET updated_at = ? WHERE id = ?').bind(t, d.id),
     ]);
-    if (role === 'contribution') await tell(env, d.owner_user_id, 'demo_contribution', user.id, d);
+    if (role === 'contribution') { await tell(env, d.owner_user_id, 'demo_contribution', user.id, d); await track(env, user.id, 'demo_contribution'); }
   }
   return { ok: true, fileId, href: '/demos/' + d.id };
 }
@@ -361,7 +364,8 @@ export async function requestDemo(env: Env, user: SessionUser, id: string, kindR
   const r = await db.prepare(`INSERT INTO demo_requests (id, demo_id, user_id, kind, note, status, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?) ON CONFLICT DO NOTHING`)
     .bind(reqId, d.id, user.id, kind, text(noteRaw, 300), now()).run();
   if (!r.meta.changes) throw new HttpError(409, 'You’ve already asked. The owner will answer.');
-  await tell(env, d.owner_user_id, kind === 'session' ? 'demo_session_request' : 'demo_contribute_request', user.id, d);
+  await tell(env, d.owner_user_id, kind === 'session' ? 'demo_session_request' : 'demo_contribute_request', user.id, d, true);
+  await track(env, user.id, 'demo_request');
   return { ok: true };
 }
 
@@ -388,7 +392,8 @@ export async function answerRequest(env: Env, user: SessionUser, id: string, req
   }
   await db.prepare('UPDATE demo_requests SET status = ?, answered_at = ? WHERE id = ?').bind(accept ? 'accepted' : 'declined', t, r.id).run();
   // A decline is told quietly: no notification, the asker simply sees it on the Demo.
-  if (accept) await tell(env, r.user_id, 'demo_request_accepted', user.id, d);
+  await settleNotice(db, user.id, r.kind === 'session' ? 'demo_session_request' : 'demo_contribute_request', d.id, r.user_id);
+  if (accept) await tell(env, r.user_id, 'demo_request_accepted', user.id, d, true);
   return { ok: true };
 }
 
@@ -509,7 +514,7 @@ export async function linkSession(env: Env, user: SessionUser, demoId: unknown, 
 }
 
 /** For the new-Session page: the Demo's title, and (for the owner) the person whose accepted request this Session answers. Null when the viewer may not tie a Session to it. */
-export async function sessionSeed(db: D1Database, user: SessionUser, demoId: string, requestId: string | null): Promise<{ id: string; title: string; requestId: string | null; invite: { handle: string; name: string; photo: string | null } | null } | null> {
+export async function sessionSeed(db: D1Database, user: SessionUser, demoId: string, requestId: string | null): Promise<{ id: string; title: string; closed: boolean; requestId: string | null; invite: { handle: string; name: string; photo: string | null } | null } | null> {
   const d = await getRow(db, demoId);
   if (!d || d.status !== 'active') return null;
   const a = await accessOf(db, d, user);
@@ -527,7 +532,7 @@ export async function sessionSeed(db: D1Database, user: SessionUser, demoId: str
     const o = await db.prepare(`SELECT ${P_COLS} FROM users u ${P_JOIN('u.id')} WHERE u.id = ?`).bind(d.owner_user_id).first<PRow>();
     if (o?.p_handle) invite = { handle: o.p_handle, name: o.p_name ?? 'Opus member', photo: mediaUrl(o.p_photo) };
   }
-  return { id: d.id, title: d.title, requestId: rid, invite };
+  return { id: d.id, title: d.title, closed: d.visibility !== 'public', requestId: rid, invite };
 }
 
 /** The Demo a Session is for, when this viewer may know the Demo exists. For the Session page. */
@@ -693,7 +698,7 @@ export async function getDemoPage(db: D1Database, id: string, user: SessionUser 
 // ---------- notifications ----------
 
 /** One notification through the shared system (src/server/notify.ts). Never lets a failure there break the action. */
-async function tell(env: Env, to: string, kind: string, actorId: string, d: Pick<Row, 'id' | 'title'>) {
+async function tell(env: Env, to: string, kind: string, actorId: string, d: Pick<Row, 'id' | 'title'>, mail = false) {
   if (to === actorId) return;
-  await notify(env, to, kind, actorId, d.id, { title: d.title, href: '/demos/' + d.id }).catch((e) => console.error('demo notify', e));
+  await notify(env, to, kind, actorId, d.id, { title: d.title, href: '/demos/' + d.id }, { mail }).catch((e) => console.error('demo notify', e));
 }
