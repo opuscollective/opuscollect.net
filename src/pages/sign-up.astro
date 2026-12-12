@@ -4,6 +4,7 @@ import { readInvite } from '@/server/clans';
 import { turnstileOn } from '@/server/turnstile';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
+import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import '@/styles/app.css';
 export const prerender = false;
 const raw = Astro.url.searchParams.get('next') ?? '';
@@ -18,7 +19,12 @@ const inviteClan = inviteToken ? await readInvite(Astro.locals.runtime.env.DB, i
 const joining = !!inviteClan && Astro.url.searchParams.get('join') === '1';
 const after = next || (goal ? GOALS[goal] : '/start');
 if (Astro.locals.user) return Astro.redirect(inviteClan ? `/clans/invite/${inviteToken}` : next || (goal ? GOALS[goal] : '/account'));
-const choosing = !next && !goal && !joining;
+// Early access: without a good invitation on this device, the page asks for one instead of offering the form.
+// (An admin address can still create an account with no invitation: that check is in the Worker, by email.)
+const gated = earlyAccess(Astro.locals.runtime.env) && !(await findInvite(Astro.locals.runtime.env.DB, rememberedInvite(Astro.cookies)))?.live;
+const adminDoor = Astro.url.searchParams.get('team') === '1';
+const note = (Astro.url.searchParams.get('note') ?? '').slice(0, 200);
+const choosing = !next && !goal && !joining && !(gated && !adminDoor);
 // Bot check (Cloudflare Turnstile): shown only when both keys are set on the Worker. See src/server/turnstile.ts.
 const env = Astro.locals.runtime.env;
 const turnstileKey = turnstileOn(env) ? env.TURNSTILE_SITE_KEY! : '';
@@ -32,7 +38,33 @@ const OPTIONS = [
 <BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with musicians around the world." noindex assistant={false} messages={false}>
   <section class="app app--center">
     <div class="app__wrap su">
-      {choosing ? (
+      {gated && !adminDoor ? (
+        <div class="su__gate">
+          <h1 class="su__title">Opus is open by invitation.</h1>
+          <p class="su__lead">We’re starting with a small group of creatives. If someone sent you an invitation, open their link or type the code from it.</p>
+          {note && <p class="notice" role="status">{note}</p>}
+          <form class="form" data-code novalidate>
+            <label class="field"><span>Invitation code</span>
+              <input class="input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16" required />
+            </label>
+            <div data-status class="form-status"></div>
+            <button class="btn-app btn-app--block" type="submit">Continue</button>
+          </form>
+          <details class="su__ask">
+            <summary>I don’t have an invitation</summary>
+            <form class="form" data-ask novalidate>
+              <p class="su__lead">Leave your email and we’ll send you one as places open.</p>
+              <label class="field"><span>Your name</span><input class="input" name="name" autocomplete="name" maxlength="120" required /></label>
+              <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" required /></label>
+              <label class="field"><span>What you do <small>(optional)</small></span><input class="input" name="artist_name" maxlength="120" placeholder="Producer in Atlanta" /></label>
+              <label class="field check"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation.</span></label>
+              <div data-status class="form-status"></div>
+              <button class="btn-app btn-app--ghost btn-app--block" type="submit">Ask for an invitation</button>
+            </form>
+          </details>
+          <p class="app__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+        </div>
+      ) : choosing ? (
         <>
           <h1 class="su__title">What are you setting up on Opus?</h1>
           <ul class="su__opts" role="list">
@@ -74,7 +106,7 @@ const OPTIONS = [
               <small>At least 10 characters. A short phrase works well.</small>
             </label>
             <label class="field check"><input type="checkbox" name="agree" required />
-              <span>I agree to the <a class="link" href="/legal#terms" target="_blank">Terms</a> and <a class="link" href="/legal#privacy" target="_blank">Privacy Policy</a>.</span>
+              <span>I agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, the <a class="link" href="/legal/content" target="_blank">Content Policy</a> and the <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>, and I’m 18 or older.</span>
             </label>
             {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-theme="auto" data-size="flexible" data-action="signup"></div>}
             <div data-status class="form-status"></div>
@@ -98,6 +130,12 @@ const OPTIONS = [
 </BaseLayout>
 <script>
   import { bindForm, values } from '@/scripts/form';
+  // Early access: a typed code is checked and remembered, then the page reloads on the form.
+  const codeForm = document.querySelector<HTMLFormElement>('[data-code]');
+  if (codeForm) bindForm(codeForm, { url: '/api/access', body: (f) => ({ action: 'check', code: String(new FormData(f).get('code') ?? '').trim().toLowerCase() }), busyLabel: 'Checking…', onSuccess: () => { location.href = '/sign-up?setup=individual'; } });
+  const askForm = document.querySelector<HTMLFormElement>('[data-ask]');
+  if (askForm) bindForm(askForm, { url: '/api/waitlist', body: (f) => ({ ...values(f), source: 'early-access' }), busyLabel: 'Sending…',
+    onSuccess: () => { askForm.innerHTML = '<p class="notice" role="status">You’re on the list. We’ll email your invitation as places open.</p>'; } });
   const form = document.querySelector<HTMLFormElement>('[data-signup]');
   if (form) bindForm(form, {
     url: '/api/auth/register',
@@ -123,10 +161,17 @@ const OPTIONS = [
   .su .app__alt a, .su .check .link { text-decoration: none; }
   .su .app__alt a:hover, .su .check .link:hover, .su .app__alt a:focus-visible, .su .check .link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
   .su .app__alt a:focus-visible, .su .check .link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
-  /* Account step: Recognition look. Thin display type, a blurred wash, hairline fields, a pill action. */
-  .app--center:has([data-signup]) { position: relative; isolation: isolate; overflow: clip; padding-top: clamp(56px, 9vh, 112px); }
-  .app--center:has([data-signup])::before { content: ''; position: absolute; z-index: -1; inset: -10% -10% auto; height: 560px; pointer-events: none;
-    background: radial-gradient(48% 60% at 28% 20%, rgba(154,174,255,.22), transparent 70%), radial-gradient(40% 50% at 72% 10%, rgba(255,196,160,.16), transparent 70%); filter: blur(40px); }
+  /* Account step: hairline fields on the plain page (the colour wash is gone: Opus is black and white). */
+  .app--center:has([data-signup]), .app--center:has(.su__gate) { padding-top: clamp(56px, 9vh, 112px); }
+  .su:has(.su__gate) { max-width: var(--w-form); }
+  .su__gate .su__lead { margin-bottom: 28px; font-size: var(--fs-body, 16px); }
+  .su__ask { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
+  .su__ask summary { cursor: pointer; min-height: var(--h-ctl); display: flex; align-items: center; font-size: var(--fs-ui); color: var(--text-2); list-style: none; }
+  .su__ask summary::-webkit-details-marker { display: none; }
+  .su__ask summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--text-3); }
+  .su__ask[open] summary::after { content: '–'; }
+  .su__ask summary:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-sm); }
+  .su__ask .su__lead { margin: 8px 0 20px; font-size: var(--fs-ui); }
   .su:has([data-signup]) { max-width: 480px; }
   .su:has([data-signup]) .su__title { font-weight: 600; font-size: clamp(2.4rem, 1.8rem + 2.6vw, 3.6rem); letter-spacing: -0.05em; }
   .su:has([data-signup]) .su__lead { font-weight: 400; color: var(--text-3); margin-bottom: 40px; }
@@ -137,7 +182,7 @@ const OPTIONS = [
   [data-signup] .input { background: transparent; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding-left: 0; padding-right: 0; min-height: 48px; font-size: 18px; font-weight: 400; box-shadow: none; }
   [data-signup] .input:focus { background: transparent; border-bottom-color: var(--accent); }
   [data-signup] .field small { font-size: 12.5px; }
-  [data-signup] .check { flex-direction: row; align-items: center; gap: 12px; font-size: 13.5px; }
+  [data-signup] .check { flex-direction: row; align-items: flex-start; gap: 12px; font-size: 13.5px; }
   [data-signup] .check > span { text-transform: none; letter-spacing: 0; font-size: 13.5px; color: var(--text-2); }
   [data-signup] .check input { margin: 0; }
   .su__code .su__lead { margin-bottom: 28px; }
@@ -147,7 +192,6 @@ const OPTIONS = [
   .su__later a { color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
   .su__later a:hover { color: var(--text); }
   .su__one { margin: -6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); text-align: center; }
-  [data-signup] .btn-app--block { min-height: 54px; border-radius: 999px; font-weight: 400; font-size: 16px; }
   .su { max-width: 560px; }
   .app__wrap.su:has(.su__opts) { max-width: 980px; text-align: center; }
   .su__title { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem); line-height: 1.05; letter-spacing: -0.045em; font-weight: 500; text-wrap: balance; }

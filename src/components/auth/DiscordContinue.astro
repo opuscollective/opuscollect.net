@@ -15,7 +15,7 @@ const note = raw ? raw.slice(0, 160) : '';
 {on && (
   <div class:list={['dcc', under && 'dcc--under']}>
     <a class="dcc__btn" href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
-    {terms && <p class="dcc__fine">By continuing you agree to the <a class="link" href="/legal#terms" target="_blank">Terms</a> and <a class="link" href="/legal#privacy" target="_blank">Privacy Policy</a>.</p>}
+    {terms && <p class="dcc__fine">By continuing you agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, <a class="link" href="/legal/content" target="_blank">Content Policy</a> and <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>, and confirm you’re 18 or older.</p>}
     <p class="dcc__or" aria-hidden="true"><span>or</span></p>
   </div>
 )}

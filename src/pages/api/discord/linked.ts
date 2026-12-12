@@ -21,13 +21,13 @@ export const GET: APIRoute = async ({ locals, url, redirect, cookies, request })
     if (url.searchParams.get('error')) return redirect('/sign-in', 303);
     const ctx = ctxFrom(env, cookies, request);
     try {
-      const r = await completeLogin(env, code, state, url.origin, cookies.get('opus_dc')?.value ?? '');
+      const r = await completeLogin(env, code, state, url.origin, cookies.get('opus_dc')?.value ?? '', cookies);
       cookies.delete('opus_dc', { path: '/api/discord' });
       await createSession(env.DB, cookies, r.userId, request.headers.get('user-agent'), ctx.secure);
       // A new account, or one with no profile yet, goes to the one-screen setup; everyone else where they were headed.
       const has = await env.DB.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' LIMIT 1").bind(r.userId).first().catch(() => null);
       return redirect(r.next || (has ? '/world' : '/start'), 303);
-    } catch (e) { return redirect('/sign-in?note=' + say(e, 'Something went wrong. Try again.'), 303); }
+    } catch (e) { return redirect((e instanceof HttpError && e.field === 'invite' ? '/sign-up?note=' : '/sign-in?note=') + say(e, 'Something went wrong. Try again.'), 303); }
   }
 
   const back = (q: string) => redirect('/account/discord?' + q, 303);

@@ -289,6 +289,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
                 {rel?.state === 'connected' && <a class="mp__more-link" href="/network">My Network</a>}
                 <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+                <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
               </div>
             </details>
           )}

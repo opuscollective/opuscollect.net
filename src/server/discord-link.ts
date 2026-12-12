@@ -20,6 +20,9 @@
  * DISCORD_SESSIONS_CATEGORY_ID = the category the channels go under. Until then everything here is off and a
  * remote session keeps the plain invite link.
  */
+import type { AstroCookies } from 'astro';
+import { gate, promoteIfAdmin, spend } from './access';
+import { track } from './track';
 import { inviteUrl, roomName, roomUntil, safeNext } from '@/lib/discord-link';
 import { discordOn } from './discord';
 import { DISCORD_INVITE, OPUS_DISCORD_GUILD_ID } from '@/data/site';
@@ -162,7 +165,7 @@ export async function isLoginState(env: Env, state: string): Promise<boolean> {
  * Taking over an account whose email was never confirmed on Opus drops its password and sessions: whoever typed
  * that email first never proved it was theirs.
  */
-export async function completeLogin(env: Env, code: string, state: string, origin: string, browser: string): Promise<{ userId: string; next: string; created: boolean }> {
+export async function completeLogin(env: Env, code: string, state: string, origin: string, browser: string, cookies?: AstroCookies): Promise<{ userId: string; next: string; created: boolean }> {
   if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
   const key = `discord:lstate:${str(state, 80)}`;
   const held = state ? await env.WAITLIST.get<{ login?: string; next: string }>(key, 'json') : null;
@@ -186,14 +189,20 @@ export async function completeLogin(env: Env, code: string, state: string, origi
         await audit(db, userId, 'account.email_verified', { via: 'discord' });
       }
     } else {
+      // Early access: a new account needs an invitation, by Discord too (the invitation is remembered in a cookie).
+      const invite = cookies ? await gate(env, cookies, email) : null;
       userId = randomId(); created = true;
       // No password: they come back with Discord, an emailed code, or set one with "Forgot password".
       await db.prepare('INSERT INTO users (id, email, password_hash, email_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, email, await hashPassword(randomId(32)), t, t, t).run();
       await audit(db, userId, 'account.created', { via: 'discord' });
+      if (cookies) await spend(env, cookies, userId, invite);
+      await track(env, userId, 'account_created');
+      await track(env, userId, 'email_confirmed');
     }
     await saveLink(env, userId, who);
   }
   await addToServer(env, id, token);
+  await promoteIfAdmin(env, userId);
   await audit(db, userId, 'account.signed_in', { via: 'discord' });
   return { userId, next: held.next, created };
 }

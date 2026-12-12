@@ -4,13 +4,30 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 
 **How this file is organised.** Part 1, **Current standards**, is the authoritative direction: follow it. Part 2, **Decision history**, is how we got here, kept so that rejected layouts and features are not brought back by accident. Where the two differ, Part 1 wins. When Bogo decides something new, update Part 1 and add a dated line to Part 2.
 
-# Part 1 — Current standards (as of 2026-12-09)
+# Part 1 — Current standards (as of 2026-12-12)
 
-## Phase: refinement, not expansion (Bogo 2026-12-08)
-- No new features, nav items, layouts or visual directions. Refine what exists until every section "feels designed by the same team". Premium is consistency, not uniformity: sections keep their own composition and share one visual language.
-- Milestones: 1 shared design system and shell (done, see `docs/refinement-audit.md`), 2 World and Sessions (done), 3 Profiles and Works (done), 4 Network and Messages, 5 auth, onboarding, Studios, Music, Groups, then **Business as its own dedicated milestone** (Bogo 2026-12-09), 6 product-wide consistency, responsive, accessibility, performance, regression.
-- Each milestone reports: found, preserved, changed, why, tested, unresolved, decisions for Bogo. Test dark and light; send one 1440 and one 390 screenshot, light only.
-- Never without Bogo's OK: production deploys, migrations on the preview or production database, paid services, payments, brand or homepage-hero changes, new top-level destinations, a database change made only for a visual improvement.
+## Phase: early access (Bogo 2026-12-12; supersedes "refinement, not expansion")
+- Real creatives start using Opus the week of **2026-12-14 to 20**. Fewer, reliable, connected experiences beat more incomplete ones. The full brief is in the project chat (2026-12-12); its priorities: A launch foundations, B Demos, C Discover, D studios / Business / available for hire, E integration, F early-access preparation.
+- Threads: "Prepare Opus for early access" owns A and F plus onboarding, navigation, notifications, trust and legal, mobile, early-access access and feedback. "Build Demos for unfinished music" owns B. Discover (C) and commercial (D) start after Demos lands.
+- The design standard below is unchanged. Successful screens are refined, not redesigned. Refinement milestones 4 to 6 are folded into this phase where launch-critical.
+- Never without Bogo's OK: production deploys, production migrations, opening public registration, a new paid service, payments or commercial terms, brand or homepage-hero changes, anything that weakens privacy or the security of unreleased music. Ordinary reversible design and engineering calls are ours; say what was chosen.
+- A feature that cannot be made secure or reliable in time stays hidden. Launch state and the checklist: `docs/launch-readiness.md`.
+
+## Information architecture (decided 2026-12-12, reported to Bogo; follow it in every thread)
+Each destination has one job. Nothing gets a top-level place for being planned; it gets one when it works.
+- **Home** (`/account/world`): what needs you and what is yours. Next steps for a new member, then "For you" (the one notification list: requests, invitations, approvals), then the tiles. It is inward. It never lists other people's content, so it cannot repeat Discover.
+- **World** (`/world`): who and what is where. Geographic. People, studios, groups, live pins.
+- **Discover** (`/discover`, not built yet): what is relevant to you regardless of place: Demos seeking contributors, sessions, people, studios, available for hire. Outward and contextual. It takes its rail place only when it has real content; until then nothing links to it.
+- **Demos** (`/demos`, `/demos/new`, `/demos/<id>`): unfinished music. Its own rail item because it is the reason to come back daily. Opens on **your** Demos (private first), with public Demos seeking people as the second tab. Demos never appear under Works; a finished Demo is linked to a Work.
+- **Sessions** (`/world?show=sessions`, `/sessions/<id>`): real-time creation. Unchanged. A session can carry a Demo; requests to join are notifications, never a second inbox.
+- **Messages**: conversations between people only. Activity (requests, invites, approvals, contributions) is a notification on Home, with a button to message the person.
+- **Profile** (`/<handle>`): identity. Works (finished) live here; public Demos may appear as one short "Working on" section below the Collection, never above it. Available for hire, when it returns, is a line and a section on this page, not a second identity.
+- **Works, Network (Connections), Studios, Groups, Events, Cities, Settings** stay as Home tiles and in More. Studios are found in World (and later Discover); studio tools are `/business`.
+- **Desktop rail**: Home, World, Discover (when live), Demos, Sessions, Messages; at the bottom the member's row, Discord, More.
+- **Phone tab bar** (five at most): Home, World, Demos, Sessions, Messages. The member's own page is the round picture in the top bar. When Discover goes live it takes a tab and Messages becomes the inbox icon in the top bar.
+- The Demos rail item and tab are added by the Demos work when `/demos` exists in the chain (`at.demos = under('/demos')` in `AppRail.astro`); no link to a page that is not there.
+- **One notification system**: `notify()` in `src/server/notify.ts` (table `notifications`, migration 0030 removes the fixed list of kinds and adds `data`). Every feature calls it with a kind, the actor, a ref id and a small `data` object (`title`, `href`); `src/lib/notice.ts` holds the wording per kind. Do not build another list, badge or table for a feature's activity. Email for the few that matter goes through the same call (`mail: true`).
+- **Migration numbers**: 0023 is voice rooms (other branch). This thread uses **0030**; Demos uses **0031 to 0039**; later threads start at 0040.
 
 ## Brand and look
 - **Black and white.** Dark is the default and is matte black (`--bg` #0a0a0a, type #f4f4f4); light is pure white. Grays are purely neutral, no warm or cool cast. Colour appears only where it means something: Verified blue, sage for Online / Open now, red for Live, Discord blurple on Discord things, the Home tiles, artwork and photography. No colour wash behind pages (removed from About and Works, Bogo 2026-12-08).
@@ -54,6 +71,16 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), paid hiring (`HIR
 - **Discord-dependent session lifecycle** (start, join, lock, lobby, end, sweep) must be tested on a preview configured with the Discord keys before launch.
 - Keep the navigation hierarchy and the intentional deferrals above.
 - **Business** is its own milestone ("value, value, value"; studios as active participants): Open time, Studio updates, Made here by **mutual confirmation between creative and studio**, Sessions at this studio (respecting session visibility and privacy). No pricing, payments or commercial policy yet. Details and how the credit model leaves room for Made here: `docs/business-opportunities.md`.
+
+## Early access machinery (built 2026-12-12; details in `docs/launch-readiness.md`)
+- **Invitation only**: `EARLY_ACCESS=1` (production config) makes account creation need an invitation (`src/server/access.ts`, table `access_invites`). A link is `/invite/<code>` (remembered in a cookie through sign-up, Discord too); the code box is on `/sign-up`. Admins (`ADMIN_EMAILS`, set in Cloudflare, never in the repo; door `/sign-up?team=1`) make any number at `/account/access`; a published member has 3 single-use ones at `/account/invite` (my number, Bogo to confirm). Group invite links do not bypass it.
+- **Home** shows "For you" (the notification list, `listNotifications`) and "Next" (`src/server/next-steps.ts`: one lead step and two more, ordered by the member's intention). The intention is asked once on `/start` after the page goes live (`src/lib/intent.ts`, KV `intent:<userId>`, private). No tutorials or tooltips.
+- **Reporting**: `ReportDialog.astro` is in `BaseLayout`; any element with `data-report-kind` (profile, work, demo, session, post), `data-report-id`, `data-report-name` opens it. Queue at `/account/moderation` (Keep / Hide). Nothing is removed automatically.
+- **Help and feedback** (`/account/help`, in More) and browser errors land in `member_feedback`, read at `/account/access`.
+- **Numbers**: `track()` / `trackDaily()` in `src/server/track.ts` (table `product_events`: name, member, time; nothing else). `audit()` also records the first-action events. No third-party analytics.
+- **Email for notifications**: only kinds that wait for an answer, at most 6 a day, switch in Settings (KV `mailoff:<userId>`).
+- **Legal**: `/legal/privacy`, `/legal/terms`, `/legal/content` are drafts with a visible draft notice; facts live in `LEGAL` in `src/data/site.ts` (entity, email, state are empty until Bogo gives them; `reviewed: false` until a lawyer has).
+- Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
 
 # Part 2 — Reference and decision history
 

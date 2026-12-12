@@ -8,6 +8,7 @@ import { HAPPENING_ENABLED } from '@/lib/features';
 import { SITE } from '@/data/site';
 import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
+import ReportDialog from '@/components/ui/ReportDialog.astro';
 
 interface Props {
   title?: string;
@@ -83,6 +84,7 @@ const ogImage = new URL(image, SITE.url).href;
     {assistant && <Assistant />}
     {messages && <Messages />}
     {HAPPENING_ENABLED && <HappeningPop />}
+    <ReportDialog />
     <script>
       import { initMotion } from '@/scripts/motion-control';
       import { motion } from '@/lib/motion';
@@ -98,6 +100,11 @@ const ogImage = new URL(image, SITE.url).href;
         if (next !== away) { away = next; document.documentElement.classList.toggle('fl-away', away); }
         lastY = y;
       }, { passive: true });
+      // A script error in a visitor's browser is reported once per page, with the message and the path only (src/server/help.ts).
+      let told = false;
+      const tell = (m: unknown) => { if (told || !m) return; told = true; fetch('/api/help', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: true, message: String(m).slice(0, 300), page: location.pathname }) }).catch(() => {}); };
+      addEventListener('error', (e) => tell(e.message));
+      addEventListener('unhandledrejection', (e) => tell((e.reason as Error)?.message));
       // Any link to /sign-in opens the sign-in popup (emailed code). Invites and modified clicks use the full page.
       if (!document.documentElement.classList.contains('is-signed-in') && location.pathname !== '/sign-in') {
         document.addEventListener('click', (e) => {
