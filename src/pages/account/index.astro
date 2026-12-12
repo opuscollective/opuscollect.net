@@ -16,6 +16,9 @@ const pending = await db
   .prepare("SELECT COUNT(*) AS n FROM connections WHERE addressee_id = ? AND status = 'pending'")
   .bind(user.id).first<{ n: number }>().catch(() => null);
 import { NOTE_MAX } from '@/server/status';
+import { noticeMailOn } from '@/server/notify';
+const mailOn = await noticeMailOn(Astro.locals.runtime.env, user.id).catch(() => true);
+const isAdmin = user.role === 'admin';
 ---
 <BaseLayout title="Your account" noindex>
   <style>
@@ -95,6 +98,21 @@ import { NOTE_MAX } from '@/server/status';
         </div>
 
         <div class="panel">
+          <h2>Email</h2>
+          <p class="dim">Opus emails you only when someone is waiting for your answer: an invitation, a request to join, a booking. Never news or promotions.</p>
+          <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;min-height:44px"><input type="checkbox" data-mail-on checked={mailOn} /> Email me when someone is waiting for my answer</label>
+          <span class="dim" data-mail-msg role="status"></span>
+        </div>
+
+        {isAdmin && (
+          <div class="panel">
+            <h2>Opus team</h2>
+            <p class="dim">Invitations, early-access numbers, member notes and reports.</p>
+            <div class="row" style="margin-top:16px"><a class="btn-app btn-app--ghost" href="/account/access">Early access</a><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation</a></div>
+          </div>
+        )}
+
+        <div class="panel">
           <h2>Appearance</h2>
           <p class="dim">Light, dark, or match your device. Saved on this device.</p>
           <div style="margin-top:16px"><ThemeSwitch variant="segmented" /></div>
@@ -158,6 +176,13 @@ import { NOTE_MAX } from '@/server/status';
       msg.textContent = r?.ok ? 'Saved.' : 'Could not save. Try again.';
     });
   }
+
+  const mo = document.querySelector<HTMLInputElement>('[data-mail-on]'), mm = document.querySelector<HTMLElement>('[data-mail-msg]');
+  mo?.addEventListener('change', async () => {
+    const r = await fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'mail', on: mo.checked }) }).catch(() => null);
+    if (mm) mm.textContent = r?.ok ? 'Saved.' : 'Could not save. Try again.';
+    if (!r?.ok) mo.checked = !mo.checked;
+  });
 
   // Sign out buttons ([data-logout]) are handled by the site header script.
   const resend = document.querySelector<HTMLButtonElement>('[data-resend]');

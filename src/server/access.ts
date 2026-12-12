@@ -1,7 +1,7 @@
 /**
  * Early access (Bogo 2026-12-12: "a controlled group of real creatives", no extra sign-up complexity).
  * While the Worker variable EARLY_ACCESS is "1", an account can only be created with an invitation: a link
- * (`/sign-up?invite=<code>`) made by an admin on /account/access, or by a member from their own few invites.
+ * (`/invite/<code>`) made by an admin on /account/access, or by a member from their own few invites.
  * The invitation is remembered in a cookie so it survives Continue with Discord. Existing members are unaffected.
  * The first admins are the addresses in the Worker variable ADMIN_EMAILS (set in Cloudflare, never in the repo):
  * they can join without an invitation and become admins once their email is confirmed.
@@ -117,7 +117,7 @@ export async function createInvite(env: Env, user: SessionUser, body: { note?: u
     .bind(code, str(body.note, 80), uses, user.id, now(), now() + days * 86_400_000).run();
   await audit(db, user.id, 'invite.created', { code, uses });
   await track(env, user.id, 'invite_made');
-  return { code, path: `/sign-up?invite=${code}` };
+  return { code, path: `/invite/${code}` };
 }
 
 export async function revokeInvite(env: Env, user: SessionUser, raw: unknown) {

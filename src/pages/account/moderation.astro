@@ -5,6 +5,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { isModerator, moderationQueue } from '@/server/chat';
+import { reportQueue } from '@/server/reports';
 import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
@@ -12,13 +13,33 @@ if (!user) return Astro.redirect('/sign-in?next=/account/moderation');
 const db = Astro.locals.runtime.env.DB;
 if (!(await isModerator(db, user.id, user.role))) return Astro.redirect('/account');
 const items = await moderationQueue(db);
+const reports = await reportQueue(db);
 const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 ---
 <BaseLayout title="Moderation" noindex>
   <section class="app">
     <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
       <p class="t-meta app__kicker"><a href="/account">Account</a> / Moderation</p>
-      <h1 class="app__title">Global Chat moderation</h1>
+      <h1 class="app__title">Moderation</h1>
+      <h2 class="mq__h">Reports on people and content</h2>
+      <p class="app__lead">A member reported a person, a studio, a work, a Demo, a session or a post. Hide takes it out of public view; Keep closes the report. Copyright reports need a reply to the person who sent them.</p>
+      <div class="panel" style="margin-top:20px">
+        {reports.length === 0 ? <p class="dim">Nothing waiting.</p> : (
+          <ul class="mq" role="list">{reports.map((r) => (
+            <li class="mq__item" data-report={r.id}>
+              <p class="mq__who"><b>{r.href ? <a href={r.href}>{r.label}</a> : r.label}</b> <span class="dim">{r.kind} · {when(r.at)} · from {r.reporter}</span>
+                <span class="mq__tag">{r.reason}</span>{r.count > 1 && <span class="mq__tag">{r.count} reports</span>}
+              </p>
+              {r.note && <p class="mq__body">{r.note}</p>}
+              <div class="row">
+                <button class="btn-app btn-app--ghost" data-ract="dismiss">Keep</button>
+                <button class="btn-app btn-app--ghost" data-ract="hide">Hide</button>
+              </div>
+            </li>
+          ))}</ul>
+        )}
+      </div>
+      <h2 class="mq__h">Global Chat</h2>
       <p class="app__lead">Messages members reported, messages hidden after three reports, and messages the rules flagged as borderline. Oldest first.</p>
       <div class="panel" style="margin-top:32px">
         {items.length === 0 ? <p class="dim">Nothing waiting. Good.</p> : (
@@ -53,9 +74,17 @@ const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short'
       body: JSON.stringify({ action: b.dataset.act, messageId: Number(li.dataset.id), minutes: Number(b.dataset.min) || undefined }) });
     if (r.ok) li.remove(); else { li.querySelectorAll('button').forEach((x) => (x.disabled = false)); }
   }));
+  document.querySelectorAll<HTMLButtonElement>('[data-ract]').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest<HTMLElement>('[data-report]')!;
+    if (b.dataset.ract === 'hide' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Hide it?'; return; }
+    li.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    const r = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ resolve: li.dataset.report, action: b.dataset.ract }) });
+    if (r.ok) li.remove(); else li.querySelectorAll('button').forEach((x) => (x.disabled = false));
+  }));
 </script>
 
 <style>
+  .mq__h { margin: 40px 0 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
   .mq { list-style: none; margin: 0; padding: 0; }
   .mq__item { padding: 16px 0; border-bottom: 1px solid var(--line-faint); }
   .mq__item:last-child { border-bottom: 0; }

@@ -1,0 +1,61 @@
+---
+/**
+ * One legal document: a readable column, a plain draft notice until counsel has reviewed it, and the three documents
+ * linked from each other. Text lives in the page; facts (entity, contact, state, age) in LEGAL (src/data/site.ts).
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { LEGAL } from '@/data/site';
+import '@/styles/app.css';
+interface Props { title: string; lead: string; current: 'privacy' | 'terms' | 'content' | 'index' }
+const { title, lead, current } = Astro.props;
+const DOCS = [
+  { key: 'privacy', label: 'Privacy Policy', href: '/legal/privacy' },
+  { key: 'terms', label: 'Terms', href: '/legal/terms' },
+  { key: 'content', label: 'Content Policy', href: '/legal/content' },
+];
+---
+<BaseLayout title={title} description={lead} assistant={false} messages={false}>
+  <article class="lg">
+    <nav class="lg__nav" aria-label="Legal documents">
+      {DOCS.map((d) => <a href={d.href} aria-current={d.key === current ? 'page' : undefined}>{d.label}</a>)}
+    </nav>
+    <h1 class="lg__t">{title}</h1>
+    <p class="lg__lead">{lead}</p>
+    <p class="lg__meta">Last updated {LEGAL.updated}</p>
+    {!LEGAL.reviewed && (
+      <p class="lg__draft" role="note"><b>Early-access draft.</b> This describes how Opus works today, in plain language. It is being reviewed by a lawyer and will change before Opus opens to the public. We’ll tell members when it does.</p>
+    )}
+    <div class="lg__body"><slot /></div>
+    <footer class="lg__ft">
+      <p>{LEGAL.entity ? <>Opus is operated by {LEGAL.entity}.</> : <>Opus is operated by Opus Collective. The full legal name of the operator will be added here.</>} {LEGAL.email ? <>Write to <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.</> : <>Until a dedicated address is listed here, reach us on Instagram <a href="https://www.instagram.com/opuscollect_/" rel="noopener">@opuscollect_</a> or, as a member, through <a href="/account/help">Help and feedback</a>.</>}</p>
+      <p>City names and locations: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, CC BY 4.0.</p>
+    </footer>
+  </article>
+</BaseLayout>
+<style is:global>
+  .lg { max-width: var(--w-read); margin: 0 auto; padding: clamp(40px, 8vw, 96px) 20px 80px; }
+  .lg__nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: clamp(28px, 5vw, 48px); font-size: var(--fs-sub); }
+  .lg__nav a { display: inline-flex; align-items: center; min-height: var(--h-ctl); color: var(--text-3); text-decoration: none; border-bottom: 1px solid transparent; }
+  .lg__nav a:hover { color: var(--text); }
+  .lg__nav a[aria-current='page'] { color: var(--text); border-bottom-color: var(--text); }
+  .lg__t { margin: 0; font-size: clamp(2.2rem, 1.6rem + 3vw, 3.4rem); font-weight: var(--fw-title); letter-spacing: -0.04em; line-height: 1.05; }
+  .lg__lead { margin: 16px 0 0; font-size: clamp(1.05rem, 1rem + .4vw, 1.25rem); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
+  .lg__meta { margin: 16px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
+  .lg__draft { margin: 24px 0 0; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-sub); line-height: 1.55; color: var(--text-2); }
+  .lg__draft b { color: var(--text); font-weight: var(--fw-ui); }
+  .lg__body { margin-top: clamp(28px, 5vw, 48px); font-size: var(--fs-body, 16px); line-height: 1.65; color: var(--text-2); }
+  .lg__body h2 { margin: 2.2em 0 .5em; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.25; color: var(--text); }
+  .lg__body h2:first-child { margin-top: 0; }
+  .lg__body p, .lg__body ul { margin: 0 0 1em; }
+  .lg__body ul { padding-left: 1.2em; }
+  .lg__body li { margin-bottom: .4em; }
+  .lg__body b, .lg__body strong { color: var(--text); font-weight: var(--fw-ui); }
+  .lg__body a, .lg__ft a { color: var(--text); text-underline-offset: 3px; }
+  .lg__ft { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); line-height: 1.55; color: var(--text-3); }
+  .lg__ft p { margin: 0 0 8px; }
+  .lg__list { margin: 28px 0 0; padding: 0; list-style: none; }
+  .lg__list a { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line-faint); color: var(--text); text-decoration: none; }
+  .lg__list li:last-child a { border-bottom: 1px solid var(--line-faint); }
+  .lg__list b { display: block; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .lg__list small { display: block; margin-top: 2px; font-size: var(--fs-ui); color: var(--text-2); }
+</style>

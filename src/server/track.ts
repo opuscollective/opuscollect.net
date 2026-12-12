@@ -21,13 +21,13 @@ export async function track(env: Env, userId: string | null, name: EventName) {
   } catch (e) { console.error('track', name, e); }
 }
 
-/** "Do they return?": one row per member per day they open Opus signed in. */
-export async function trackVisit(env: Env, userId: string) {
+/** Things worth knowing once a day per member, not every time: opening Opus ("do they return?"), sending a message. */
+export async function trackDaily(env: Env, userId: string, name: 'came_back' | 'message_sent') {
   try {
     if (!(await hasTable(env.DB, 'product_events'))) return;
     const day = Math.floor(now() / 86_400_000) * 86_400_000;
-    await env.DB.prepare("INSERT INTO product_events (user_id, name, at) SELECT ?1, 'came_back', ?2 WHERE NOT EXISTS (SELECT 1 FROM product_events WHERE user_id = ?1 AND name = 'came_back' AND at >= ?3)").bind(userId, now(), day).run();
-  } catch (e) { console.error('trackVisit', e); }
+    await env.DB.prepare('INSERT INTO product_events (user_id, name, at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM product_events WHERE user_id = ?1 AND name = ?2 AND at >= ?4)').bind(userId, name, now(), day).run();
+  } catch (e) { console.error('trackDaily', e); }
 }
 
 export interface Funnel { name: string; people: number; times: number }

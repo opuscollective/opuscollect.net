@@ -11,6 +11,8 @@ import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import SinceRow from '@/components/profile/SinceRow.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import { myDiscord } from '@/server/discord-link';
+import { INTENTS } from '@/lib/intent';
+import { hasTable } from '@/server/schema';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -21,6 +23,7 @@ const profile = await getMyProfile(db, user.id);
 // Arrived with Discord: their Discord name is offered as the artist name, theirs to change.
 const dcName = profile ? '' : (await myDiscord(Astro.locals.runtime.env, user.id).catch(() => null))?.name ?? '';
 const live = profile?.status === 'published';
+const demosLive = await hasTable(db, 'demos');
 // Confirming your email is the last step before going public: real people only, one account per email.
 const canPublish = user.emailVerified;
 // A saved draft that still needs something other than the email (a photo, say) is finished in the full editor.
@@ -30,6 +33,7 @@ if (profile && !live && stillMissing.length) return Astro.redirect('/account/pro
 const step = live ? 3 : profile ? 2 : 1;
 
 const STEPS = ['You', 'Confirm', 'Live'];
+const intents = INTENTS.filter((i) => !i.needs || demosLive);
 ---
 <BaseLayout title="Set up Opus" noindex assistant={false} messages={false}>
   <section class="app app--center">
@@ -106,9 +110,14 @@ const STEPS = ['You', 'Confirm', 'Live'];
               <a class="btn-app btn-app--ghost" href={`/${profile.handle}`}>View page</a>
             </div>
           </div>
-          <div class="st__next">
-            <a class="btn-app btn-app--block" href="/world">Find people in World</a>
-            <a class="btn-app btn-app--ghost btn-app--block" href="/works/add">Add what you’ve worked on</a>
+          {/* Why they came, in one tap (Bogo 2026-12-12): each answer goes straight to the place that serves it. */}
+          <div class="st__why">
+            <h2 class="st__why-t">What do you want to do first?</h2>
+            <ul class="st__why-l" role="list">
+              {intents.map((i) => (
+                <li><a class="st__why-i" href={i.href} data-intent-pick={i.key}><span><b>{i.label}</b><small>{i.line}</small></span><span aria-hidden="true">→</span></a></li>
+              ))}
+            </ul>
           </div>
           {!user.emailConfirmed && <p class="st__fine"><a class="link" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
         </>
@@ -198,6 +207,10 @@ const STEPS = ['You', 'Confirm', 'Live'];
     pub.disabled = false;
   });
 
+  // The first thing they want to do: saved (it orders Home's next steps), then straight there.
+  document.querySelectorAll<HTMLAnchorElement>('[data-intent-pick]').forEach((el) => el.addEventListener('click', () => {
+    fetch('/api/intent', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: el.dataset.intentPick }) }).catch(() => {});
+  }));
   // "Your page is live": copy and share the public link.
   const live = document.querySelector<HTMLElement>('[data-live]');
   if (live) {
@@ -232,6 +245,16 @@ const STEPS = ['You', 'Confirm', 'Live'];
   .st__why { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-3); }
   .st__fine :global(.link) { color: var(--text); }
   .st__fine { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-3); text-align: center; }
+  .st__why { margin-top: 28px; }
+  .st__why-t { margin: 0 0 8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .st__why-l { margin: 0; padding: 0; list-style: none; }
+  .st__why-i { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 2px; border-top: 1px solid var(--line-faint); color: inherit; text-decoration: none; }
+  .st__why-l li:last-child .st__why-i { border-bottom: 1px solid var(--line-faint); }
+  .st__why-i b { display: block; font-size: var(--fs-body, 16px); font-weight: var(--fw-ui); }
+  .st__why-i small { display: block; margin-top: 2px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); }
+  .st__why-i > span:last-child { color: var(--text-3); transition: transform var(--m-fast, .15s) ease; }
+  .st__why-i:hover > span:last-child { transform: translateX(3px); color: var(--text); }
+  .st__why-i:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-sm); }
   .st__live { padding: clamp(24px, 5vw, 36px); border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .st__live-t { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 2.8rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1.05; }
   .st__live-u { margin: 12px 0 0; font-size: clamp(1rem, .9rem + .6vw, 1.3rem); font-weight: 400; word-break: break-all; }
