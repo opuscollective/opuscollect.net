@@ -73,9 +73,9 @@ import OpusMark from '../ui/OpusMark.astro';
       <a href={ACCOUNT.signIn.href} class="hdr__signin" data-auth-out>{ACCOUNT.signIn.label}</a>
       <a href={ACCOUNT.join.href} class="hdr__join" data-auth-out>{ACCOUNT.join.label}</a>
 
+      {/* Phones: the member's own page is the round picture here (the tab bar holds Home, World, Demos, Sessions, Messages). */}
+      <a class="hdr__ico hdr__mine" href="/me" aria-label="Your profile"><span class="rail__face st-blank" data-rail-face></span></a>
       <div class="hdr__social" data-auth-in hidden>
-        {/* Phones: the member's own page (the tab bar holds Home, World, Demos, Sessions, Messages). */}
-        <a class="hdr__ico hdr__mine" href="/me" aria-label="Your profile"><span class="rail__face st-blank" data-rail-face></span></a>
         <a class="hdr__ico" href="/network?messages=1" data-open-messages="private" aria-label="Messages">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/></svg>
           <b class="hdr__badge" data-hdr-msg hidden></b>
@@ -352,8 +352,9 @@ import OpusMark from '../ui/OpusMark.astro';
   .hdr__more { display: none; }
   .hdr__actions .hdr__social:not([hidden]) { display: flex; flex-direction: row; align-items: center; gap: 2px; }
   .hdr__social[hidden] { display: none; }
-  .hdr__mine { order: 3; }
+  .hdr__mine { display: none; }
   .hdr__mine :global(.rail__face) { width: 28px; height: 28px; }
+  @media (max-width: 960px) { :global(.is-signed-in) .hdr__mine { display: grid; width: 44px; height: 44px; } }
   .hdr__ico { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text-2); transition: background .18s, color .18s; }
   .hdr__ico:hover { background: var(--nav-hover); color: var(--text); }
   .hdr__badge { position: absolute; top: 3px; right: 1px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }

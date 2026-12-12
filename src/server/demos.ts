@@ -240,7 +240,12 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
     .bind(fileId, d.id, user.id, role, kind, line(q.get('label'), L.labelMax), text(q.get('note'), L.noteMax), key, mime, bytes, ms, peaks ? peaks.join(',') : null, role === 'contribution' ? 'new' : '', t).run();
   const drop = async (status: number, msg: string) => { await env.MEDIA.delete(key).catch(() => undefined); await db.prepare('DELETE FROM demo_files WHERE id = ?').bind(fileId).run(); return new HttpError(status, msg); };
   try {
-    const put = await env.MEDIA.put(key, request.body as never, { httpMetadata: { contentType: mime } });
+    // Storage wants a stream of known length. In the Worker the declared length is enforced as the bytes pass through
+    // (more or fewer fails the upload); the local dev server has no such stream, so there the file is read whole.
+    const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
+    const body = Fixed ? request.body!.pipeThrough(new Fixed(bytes)) : await request.arrayBuffer();
+    if (body instanceof ArrayBuffer && body.byteLength > L.fileBytes) throw await drop(413, `That file is too large. Keep each file under ${Math.floor(L.fileBytes / 1048576)} MB.`);
+    const put = await env.MEDIA.put(key, body as never, { httpMetadata: { contentType: mime } });
     if (!put || put.size !== bytes) throw await drop(400, 'The upload was cut off. Please try again.');
     // The first bytes must be the audio the file claims to be: a renamed file of another kind is refused.
     const head = await env.MEDIA.get(key, { range: { offset: 0, length: 16 } });
