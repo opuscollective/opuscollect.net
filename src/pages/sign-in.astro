@@ -1,4 +1,5 @@
 ---
+import { MEMBER_LANDING } from '@/lib/features';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
 import OpusMark from '@/components/ui/OpusMark.astro';
@@ -8,6 +9,8 @@ export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
 const raw = Astro.url.searchParams.get('next') ?? '/account';
 const next = /^\/(?!\/)[\w\-/?=&%.]*$/.test(raw) ? raw : '/account';
+// With nowhere in particular to return to, a member lands where members land (Discover while it is on, else World).
+const landing = Astro.url.searchParams.has('next') ? '' : MEMBER_LANDING;
 // "Sign in to join": the invite token rides along and the Worker adds the membership right after sign-in.
 const tok = Astro.url.searchParams.get('invite') ?? '';
 const inviteClan = /^[\w-]{8,64}$/.test(tok) ? await readInvite(Astro.locals.runtime.env.DB, tok) : null;
@@ -19,7 +22,7 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
     <div class="app__wrap si">
       <a class="si__mark" href="/" aria-label="Opus Collective"><OpusMark size={34} /></a>
       <h1 class="sr-only">Sign in</h1>
-      <div class="sm-inline" data-signin-mount data-next={next} data-invite={invite}></div>
+      <div class="sm-inline" data-signin-mount data-next={next} data-landing={landing} data-invite={invite}></div>
       {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
     </div>
   </section>
@@ -31,7 +34,7 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
   mountSignin(el, {
     next, invite,
     signUpHref: invite ? `/sign-up?invite=${invite}&join=1` : next !== '/account' ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up',
-    onDone: (d) => { location.href = d.joined?.href || (invite ? `/clans/invite/${invite}` : next); },
+    onDone: (d) => { location.href = d.joined?.href || (invite ? `/clans/invite/${invite}` : el.dataset.landing || next); },
   });
 </script>
 

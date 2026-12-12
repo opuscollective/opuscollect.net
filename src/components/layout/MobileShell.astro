@@ -23,7 +23,8 @@ const under = (r: string) => path === r || path.startsWith(r + '/');
 // The pages a tab opens: they carry the menu. Everything deeper carries Back.
 const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/demos': 'Demos', '/network': 'Network', '/discover': 'Discover' };
 const root = ROOTS[path];
-const isHome = path === '/account/world';
+// The wordmark stands in the top bar on the page a member lands on: Discover while it is on, else Home.
+const isHome = path === (DISCOVER_ENABLED ? '/discover' : '/account/world');
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
 const parent = under('/demos') ? '/demos' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
   : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/account/world' : '/world';
@@ -32,6 +33,7 @@ const label = root ?? title ?? 'Opus';
 const here = (href: string) => { const h = href.split('?')[0]!; return h !== '/me' && !href.includes('?') && (path === h || (h !== '/account' && under(h))); };
 
 const ICONS: Record<string, string> = {
+  home: '<path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/>',
   user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.900-3.500 3.600-5.300 7-5.300s6.100 1.800 7 5.300"/>',
   disc: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/>',
   wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
@@ -56,7 +58,7 @@ const ICONS: Record<string, string> = {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
       </a>}
   {isHome
-    ? <a class="mtop__t mtop__brand" href="/account/world" aria-label="Opus Collective, Home"><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
+    ? <a class="mtop__t mtop__brand" href={path} aria-label="Opus Collective"><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
     : <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true">{label}</p>}
   <div class="mtop__r">
     <a class="mtop__b" href="/world?focus=search" aria-label="Search people, studios and cities" data-mtop-search>
@@ -105,7 +107,7 @@ const ICONS: Record<string, string> = {
         );
       })}
       {/* While Sessions has a tab, its invitations and requests are one quiet row here only when something is waiting. */}
-      {!DISCOVER_ENABLED && <ul role="list" class="mdr__wait"><li hidden><a href="/world?show=sessions" data-hdr-ses-link><svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS.wave} /><span>Session invites and requests</span><b class="mtop__n mdr__n" data-hdr-ses hidden></b></a></li></ul>}
+      {<ul role="list" class="mdr__wait"><li hidden><a href="/world?show=sessions" data-hdr-ses-link><svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS.wave} /><span>Session invites and requests</span><b class="mtop__n mdr__n" data-hdr-ses hidden></b></a></li></ul>}
     </nav>
     <div class="mdr__foot">
       <div class="mdr__theme"><ThemeSwitch variant="segmented" /></div>
