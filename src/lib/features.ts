@@ -38,3 +38,10 @@ export const HAPPENING_ENABLED = false;
  * offers to put a post "on my feed": a session's posts stay in the session. The pages and tables are kept.
  */
 export const FEED_ENABLED = false;
+
+/**
+ * Discover (what is relevant to you regardless of place) is NOT BUILT yet, so nothing links to it. The phone tab
+ * bar is ready for it (Bogo 2026-12-12: Home, World, Discover, Demos, Network): when `/discover` works, set this to
+ * true and Discover takes Sessions' tab; Sessions then lives in World and in the phone menu. See MobileShell.astro.
+ */
+export const DISCOVER_ENABLED = false;

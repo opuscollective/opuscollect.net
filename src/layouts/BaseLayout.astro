@@ -3,6 +3,7 @@ import '@/styles/global.css';
 import SiteHeader from '@/components/layout/SiteHeader.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import AppRail from '@/components/layout/AppRail.astro';
+import MobileShell from '@/components/layout/MobileShell.astro';
 import HappeningPop from '@/components/home/HappeningPop.astro';
 import { HAPPENING_ENABLED } from '@/lib/features';
 import { SITE } from '@/data/site';
@@ -33,7 +34,7 @@ const ogImage = new URL(image, SITE.url).href;
 <html lang="en" data-theme="dark" data-theme-pref="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -78,6 +79,7 @@ const ogImage = new URL(image, SITE.url).href;
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <SiteHeader overlay={overlayHeader} />
+    <MobileShell title={title} />
     <AppRail />
     <main id="main"><slot /></main>
     {!hideFooter && <SiteFooter light={lightFooter} />}
