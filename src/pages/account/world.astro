@@ -70,8 +70,10 @@ const ICON: Record<string, string> = {
         )}
       </div>
 
+      {/* The phone top bar's bell lands here. With nothing waiting, one quiet line says so, only when someone came to look. */}
+      {notes.length === 0 && <p class="hm__none" id="for-you"><b>Nothing needs you right now.</b> Requests, invitations and approvals show up here.</p>}
       {notes.length > 0 && (
-        <section class="hm" aria-labelledby="hm-you" data-notes>
+        <section class="hm" id="for-you" aria-labelledby="hm-you" data-notes>
           <h2 class="label hm__h" id="hm-you">For you</h2>
           <ul class="hm__list" role="list">
             {notes.map((x) => (
@@ -164,6 +166,10 @@ const ICON: Record<string, string> = {
 
 <style>
   /* For you and Next: plain rows on hairlines, above the tiles. Nothing is drawn when there is nothing to say. */
+  .hm__none { display: none; margin: 0 0 var(--s-5, 20px); padding: 14px 16px; border: 1px solid var(--line-faint); border-radius: var(--r-card); color: var(--text-2); font-size: 15px; line-height: 1.45; }
+  .hm__none b { display: block; color: var(--text); font-weight: 600; }
+  .hm__none:target { display: block; }
+  #for-you { scroll-margin-top: calc(var(--hdr-h, 56px) + 12px); }
   .hm { margin-top: var(--s-6, 32px); }
   .hm__h { margin: 0 0 10px; }
   .hm__list, .hm__more { margin: 0; padding: 0; list-style: none; }

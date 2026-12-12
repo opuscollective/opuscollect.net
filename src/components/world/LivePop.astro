@@ -176,15 +176,20 @@
         [rows, own] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve([])]);
         loaded = true; draw();
       }
-      function setOn(on: boolean) {
+      // Opening Sessions from World is a step in history, so Back returns to World (not to the page before it).
+      function setOn(on: boolean, record = true) {
         if (on === world!.hasAttribute('data-sessions')) return;
+        if (record && !on && history.state?.ses) { history.back(); return; }
         world!.toggleAttribute('data-sessions', on); panel!.hidden = !on;
         world!.querySelector<HTMLElement>('[data-panel]')?.scrollTo({ top: 0 });
         if (on) void fill();
-        const u = new URL(location.href); on ? u.searchParams.set('show', 'sessions') : u.searchParams.delete('show'); history.replaceState(history.state, '', u);
+        if (!record) return;
+        const u = new URL(location.href); on ? u.searchParams.set('show', 'sessions') : u.searchParams.delete('show');
+        if (on) history.pushState({ ...(history.state ?? {}), ses: 1 }, '', u); else history.replaceState(history.state, '', u);
       }
+      addEventListener('popstate', () => setOn(new URLSearchParams(location.search).get('show') === 'sessions', false));
       window.addEventListener('opus:sessions', (e) => setOn(!!(e as CustomEvent<boolean>).detail));
-      if (new URLSearchParams(location.search).get('show') === 'sessions') setOn(true);
+      if (new URLSearchParams(location.search).get('show') === 'sessions') setOn(true, false);
     }
 
     wrap.querySelectorAll('[data-livex-close]').forEach((b) => b.addEventListener('click', close));

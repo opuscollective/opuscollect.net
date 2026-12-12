@@ -38,3 +38,15 @@ export const HAPPENING_ENABLED = false;
  * offers to put a post "on my feed": a session's posts stay in the session. The pages and tables are kept.
  */
 export const FEED_ENABLED = false;
+
+/**
+ * Discover (`/discover`: what is relevant to you regardless of place) is BUILT and ON (2026-12-12). It is the first
+ * phone tab and where a member lands. Bogo's latest proposal for the phone tabs is Discover, World, Demos, Sessions,
+ * Network, "with Home's role reconsidered": Home (what needs you, what is yours) gives up its tab and is reached from
+ * the bell (its "For you" list), the first row of the drawer, and the "Next for you" line at the top of Discover; on
+ * desktop Home stays on the rail. Awaiting his confirmation. Setting this to false removes every link to Discover,
+ * gives Home its tab back and lands members in World again.
+ */
+export const DISCOVER_ENABLED = true;
+/** Where a signed-in member lands (`/`, after signing in). */
+export const MEMBER_LANDING = DISCOVER_ENABLED ? '/discover' : '/world';
