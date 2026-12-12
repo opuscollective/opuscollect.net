@@ -157,6 +157,34 @@ export const MEMBER_MORE = [
   { label: 'Privacy and terms', href: '/legal' },
 ] as const;
 
+/**
+ * The phone menu (Bogo 2026-12-12): a drawer that slides in from the left of the top bar. It opens on the member's
+ * own identity, then the secondary places in groups. Only what works today is listed; a future product (Marketplace,
+ * Charts, Airplay, Venues) gets a row here, in its group or a new one, on the day it works, and never a tab.
+ * `sessions` rows are drawn only once Sessions has given its tab to Discover (DISCOVER_ENABLED).
+ */
+export const MEMBER_DRAWER: { title: string; links: { label: string; href: string; icon: string; when?: 'discover'; badge?: 'req' | 'ses'; discord?: boolean }[] }[] = [
+  { title: 'Yours', links: [
+    { label: 'Profile', href: '/me', icon: 'user' },
+    { label: 'Works', href: '/works/mine', icon: 'disc' },
+    { label: 'Sessions', href: '/world?show=sessions', icon: 'wave', when: 'discover', badge: 'ses' },
+    { label: 'Groups', href: '/clans/mine', icon: 'group' },
+    { label: 'Events', href: '/events', icon: 'ticket' },
+    { label: 'Cities', href: '/world/cities', icon: 'pin' },
+  ] },
+  { title: 'Studios', links: [
+    { label: 'Studios', href: '/studios', icon: 'studio' },
+    { label: 'Business', href: '/business', icon: 'desk' },
+    { label: 'Bookings', href: '/account/bookings', icon: 'calendar' },
+  ] },
+  { title: 'Account', links: [
+    { label: 'Settings', href: '/account', icon: 'gear' },
+    { label: 'Discord', href: '/account/discord', icon: 'discord', discord: true },
+    { label: 'Invite someone', href: '/account/invite', icon: 'invite' },
+    { label: 'Help and feedback', href: '/account/help', icon: 'help' },
+  ] },
+];
+
 export const ACCOUNT = {
   signIn: { label: 'Sign In', href: '/sign-in' },
   join: { label: 'Join Opus', href: '/sign-up' },

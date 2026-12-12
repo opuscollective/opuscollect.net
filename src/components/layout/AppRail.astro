@@ -10,7 +10,7 @@
  * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
  */
 import OpusMark from '../ui/OpusMark.astro';
-import { HAPPENING_ENABLED } from '@/lib/features';
+import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_MORE } from '@/data/site';
@@ -21,6 +21,8 @@ const at = {
   home: under('/account', '/events', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
   world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   demos: under('/demos'),
+  network: under('/network'),
+  discover: under('/discover'),
   sessions: under('/sessions'),
   events: under('/events'),
   future: under('/future'),
@@ -33,7 +35,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l rail__word wordmark">Opus Collective</span>
   </a>
 
-  <a title="Home" class="rail__i" href="/account/world" aria-current={cur(at.home)}>
+  <a title="Home" class:list={['rail__i', { 'rail__i--deskon': at.network }]} href="/account/world" aria-current={cur(at.home && !at.network)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/></svg><b class="rail__b" data-hdr-home hidden></b></span>
     <span class="rail__l">Home</span>
   </a>
@@ -46,26 +48,33 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
     <span class="rail__l">Happening</span>
   </a>}
+  {/* Discover takes its place, on the rail and as a phone tab, on the day it works (DISCOVER_ENABLED); Sessions then gives up its phone tab. */}
+  {DISCOVER_ENABLED && <a title="Discover" class="rail__i" href="/discover" aria-current={cur(at.discover)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></svg></span>
+    <span class="rail__l">Discover</span>
+  </a>}
   {/* Demos: unfinished music, the reason to come back daily (information architecture 2026-12-12). */}
   {DEMOS_ENABLED && <a title="Demos" class="rail__i" href="/demos" aria-current={cur(at.demos)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
     <span class="rail__l">Demos</span>
   </a>}
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
-  <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
+  <a title="Sessions" class:list={['rail__i', { rail__desk: DISCOVER_ENABLED }]} href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
     <span class="rail__l">Sessions</span>
   </a>
-  <a title="Messages" class="rail__i" href="/network?messages=1" data-open-messages="private">
+  <a title="Messages" class="rail__i rail__desk" href="/network?messages=1" data-open-messages="private">
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
     <span class="rail__l">Messages</span>
   </a>
-  {/* Phones: the member's own page is the round picture in the top bar (SiteHeader), so the tab bar holds five places.
-      With Demos off, the Profile tab stays. */}
-  {!DEMOS_ENABLED && <a title="Your profile" class="rail__i rail__phone" href="/me">
-    <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
-    <span class="rail__l">Profile</span>
-  </a>}
+  {/* Phones (Bogo 2026-12-12): Network is the fifth tab, the member's people (connections, requests, who to meet). Messages is
+      the inbox icon in the phone top bar (MobileShell.astro); on desktop it stays on the rail and Network stays under Home. */}
+  <a title="Network" class="rail__i rail__phone" href="/network" aria-current={cur(at.network)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/></svg></span>
+    <span class="rail__l">Network</span>
+  </a>
+  {/* The member's own page is in the phone menu (the drawer opens on it) (SiteHeader), so the tab bar holds five places.
+      */}
 
   <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
     <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
@@ -143,13 +152,14 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 
 <style is:global>
   :root { --rail-w: 0px; --tabs-h: 0px; }
-  .rail, .railm { display: none; }
+  .rail, .railm, .rail__phone { display: none; }
   /* Members: the floating chips are gone; Messages and Ask Opus are in the rail. */
   .is-signed-in .om-launch, .is-signed-in .oa-launch { display: none !important; }
 
   .rail__i { position: relative; display: flex; align-items: center; color: var(--text-2); text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
     transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
   .rail__i:hover, .rail__i[aria-current], .rail__i[aria-expanded='true'] { color: var(--text); }
+  @media (min-width: 961px) { .rail__i--deskon { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); } .rail__i--deskon .rail__l { font-weight: 600; } }
   .rail__i:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   .rail__ic { position: relative; flex: none; display: grid; place-items: center; }
   .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -216,12 +226,16 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   @media (max-width: 960px) {
     html.is-signed-in { --tabs-h: 58px; }
     .is-signed-in body { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); }
-    .is-signed-in .rail { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
+    .is-signed-in .rail { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
       background: var(--bg); border-top: 1px solid var(--line-faint); }
     .rail__desk { display: none; }
     .rail__face { width: 24px; height: 24px; }
-    .rail__i { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 44px; }
+    .rail__i { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; -webkit-tap-highlight-color: transparent; }
     .rail__l { font-size: 11px; font-weight: 500; line-height: 1; }
+    /* Where you are (Bogo 2026-12-12: clear active states): full-strength ink, a heavier icon and label, and a short line on the bar's top edge. */
+    .rail__i[aria-current]::before { content: ''; position: absolute; top: 0; left: 50%; width: 22px; height: 2px; margin-left: -11px; border-radius: 0 0 2px 2px; background: currentColor; }
+    .rail__i:not([aria-current]) { color: var(--text-2); }
+    .rail__phone { display: flex; }
     html.is-signed-in .hdr .hdr__social[data-auth-in] { display: none !important; }
     /* One bar at the top, one at the bottom: World's own sub-bar repeats the tab bar and the menu, so it is folded away here too. */
     html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
