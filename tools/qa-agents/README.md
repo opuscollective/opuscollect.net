@@ -35,6 +35,10 @@ Add `--dry-run` to see the caps without sending anything. Write the scope like a
 
 Browser agents only accept a local dev server or an Opus preview URL, never `opuscollect.net`, and cannot navigate off that site. Prefer a local copy (the local QA recipe in `CLAUDE.md`: `.dev.vars`, local D1 migrations) so test accounts never land in a shared database. The cloud sessions cannot reach `workers.dev` previews unless Bogo allows that host in the environment's network settings.
 
+## The pilot
+
+`./pilot.sh [http://localhost:4321]` runs the first four checks: a security review of joining and access, an engineering review of Demos, then (given a local site address) a newcomer test and a mobile pass. At most $4.50 by the runs' own caps. If the newcomer needs an invitation code or a confirmation code from the local copy, put it in `PILOT_NEWCOMER_SCOPE`. Afterwards, verify the findings, report them and the cost to Bogo, and leave `pilotActive` on until he says to expand.
+
 ## Spending controls
 
 - Every run has its own dollar cap, a turn cap and an output-token cap per message.
