@@ -1,0 +1,14 @@
+{
+  "name": "opus-qa-agents",
+  "private": true,
+  "type": "module",
+  "description": "Internal development tools only. Never imported by the site, never deployed.",
+  "scripts": {
+    "agent": "node run.ts",
+    "usage": "node run.ts usage",
+    "test": "node --test budget.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.20.0"
+  }
+}

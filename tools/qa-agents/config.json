@@ -1,0 +1,54 @@
+{
+  "keyEnvVar": "OPUS_QA_ANTHROPIC_KEY",
+  "limits": {
+    "pilotActive": true,
+    "pilotCapUsd": 5,
+    "monthlyCapUsd": 60,
+    "note": "pilotActive caps ALL spend ever logged at pilotCapUsd. Only Bogo turns it off. monthlyCapUsd stays well under the $100 of included credits so a miscount can never reach the real limit."
+  },
+  "pricingUsdPerMTok": {
+    "_source": "https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-12)",
+    "claude-sonnet-5-5": { "input": 2, "output": 10, "cacheWrite": 2.5, "cacheRead": 0.1 },
+    "claude-opus-5-5": { "input": 4, "output": 20, "cacheWrite": 5, "cacheRead": 0.2 },
+    "claude-fable-5-2": { "input": 8, "output": 40, "cacheWrite": 10, "cacheRead": 0.2 }
+  },
+  "agents": {
+    "engineering-review": {
+      "about": "Independent review of a feature's code for correctness bugs.",
+      "model": "claude-opus-5-5", "effort": "high", "tools": "repo",
+      "maxTurns": 30, "maxOutputTokens": 8000, "runCapUsd": 1.5
+    },
+    "security-review": {
+      "about": "Authorization, privacy and data-exposure review of server routes.",
+      "model": "claude-opus-5-5", "effort": "high", "tools": "repo",
+      "maxTurns": 30, "maxOutputTokens": 8000, "runCapUsd": 1.5
+    },
+    "regression-check": {
+      "about": "Reads a diff and looks for behaviour it breaks elsewhere; proposes missing tests.",
+      "model": "claude-sonnet-5-5", "effort": "medium", "tools": "repo",
+      "maxTurns": 25, "maxOutputTokens": 6000, "runCapUsd": 0.5
+    },
+    "docs-writer": {
+      "about": "Checks CLAUDE.md and docs/ against the code and drafts corrections.",
+      "model": "claude-sonnet-5-5", "effort": "medium", "tools": "repo",
+      "maxTurns": 20, "maxOutputTokens": 6000, "runCapUsd": 0.4
+    },
+    "newcomer-test": {
+      "about": "Uses the site in a real browser as a first-time visitor with a goal, on a phone screen.",
+      "model": "claude-sonnet-5-5", "effort": "medium", "tools": "browser",
+      "viewport": { "width": 390, "height": 844, "mobile": true },
+      "maxTurns": 40, "maxOutputTokens": 3000, "runCapUsd": 0.75
+    },
+    "mobile-usability": {
+      "about": "Walks given screens at 390 wide looking for layout, tap-target and readability problems.",
+      "model": "claude-sonnet-5-5", "effort": "medium", "tools": "browser",
+      "viewport": { "width": 390, "height": 844, "mobile": true },
+      "maxTurns": 40, "maxOutputTokens": 3000, "runCapUsd": 0.75
+    },
+    "launch-gate": {
+      "about": "One cross-cutting pre-launch read of the riskiest paths. Fable: use sparingly, only before a release.",
+      "model": "claude-fable-5-2", "effort": "high", "tools": "repo",
+      "maxTurns": 30, "maxOutputTokens": 8000, "runCapUsd": 2.0
+    }
+  }
+}
