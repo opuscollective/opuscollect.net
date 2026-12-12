@@ -1,0 +1,143 @@
+/**
+ * Early access (Bogo 2026-12-12: "a controlled group of real creatives", no extra sign-up complexity).
+ * While the Worker variable EARLY_ACCESS is "1", an account can only be created with an invitation: a link
+ * (`/sign-up?invite=<code>`) made by an admin on /account/access, or by a member from their own few invites.
+ * The invitation is remembered in a cookie so it survives Continue with Discord. Existing members are unaffected.
+ * The first admins are the addresses in the Worker variable ADMIN_EMAILS (set in Cloudflare, never in the repo):
+ * they can join without an invitation and become admins once their email is confirmed.
+ */
+import type { AstroCookies } from 'astro';
+import { hasTable } from './schema';
+import type { SessionUser } from './session';
+import { track } from './track';
+import { HttpError, audit, now, str } from './util';
+
+/** Invitations a member can make themselves. 0 turns member invites off (admins are never limited). */
+export const MEMBER_INVITES = 3;
+const COOKIE = 'opus_invite';
+const CODE = /^[a-z0-9]{6,16}$/;
+
+export const earlyAccess = (env: Env) => env.EARLY_ACCESS === '1';
+export const adminEmails = (env: Env) => (env.ADMIN_EMAILS ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+export const isAdminEmail = (env: Env, email: string) => adminEmails(env).includes(email.toLowerCase());
+
+function newCode() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const b = new Uint8Array(8); crypto.getRandomValues(b);
+  return [...b].map((x) => abc[x % abc.length]).join('');
+}
+
+export interface Invite { code: string; note: string; maxUses: number; uses: number; createdAt: number; expiresAt: number | null; revoked: boolean; by: string | null; live: boolean }
+const shape = (r: { code: string; note: string; max_uses: number; uses: number; created_at: number; expires_at: number | null; revoked_at: number | null; by?: string | null }): Invite => ({
+  code: r.code, note: r.note, maxUses: r.max_uses, uses: r.uses, createdAt: r.created_at, expiresAt: r.expires_at, revoked: !!r.revoked_at, by: r.by ?? null,
+  live: !r.revoked_at && r.uses < r.max_uses && (!r.expires_at || r.expires_at > now()),
+});
+
+export async function findInvite(db: D1Database, raw: unknown): Promise<Invite | null> {
+  const code = str(raw, 20).toLowerCase();
+  if (!CODE.test(code) || !(await hasTable(db, 'access_invites'))) return null;
+  const r = await db.prepare('SELECT code, note, max_uses, uses, created_at, expires_at, revoked_at FROM access_invites WHERE code = ?').bind(code).first<Parameters<typeof shape>[0]>();
+  return r ? shape(r) : null;
+}
+
+/** Remembers a good invitation on this device for a week. */
+export function rememberInvite(cookies: AstroCookies, code: string, secure: boolean) {
+  cookies.set(COOKIE, code, { path: '/', httpOnly: true, sameSite: 'lax', secure, maxAge: 7 * 86_400 });
+}
+export const rememberedInvite = (cookies: AstroCookies) => cookies.get(COOKIE)?.value ?? '';
+
+/**
+ * The gate, called before any account is created (email sign-up and Continue with Discord). Returns the code to
+ * spend, or null when no invitation is needed. Throws 403 with a message that is safe to show.
+ */
+export async function gate(env: Env, cookies: AstroCookies, email: string, given?: unknown): Promise<string | null> {
+  if (!earlyAccess(env)) return null;
+  if (isAdminEmail(env, email)) return null;
+  const inv = (await findInvite(env.DB, given)) ?? (await findInvite(env.DB, rememberedInvite(cookies)));
+  if (!inv) throw new HttpError(403, 'Opus is open by invitation right now. Use the link you were sent, or ask for an invitation.', 'invite');
+  if (!inv.live) throw new HttpError(403, 'That invitation has already been used or has ended. Ask the person who sent it for a new one.', 'invite');
+  return inv.code;
+}
+
+/** Spends the invitation for a new account. Counted with a guard so a link can't go past its limit under a race. */
+export async function spend(env: Env, cookies: AstroCookies, userId: string, code: string | null) {
+  if (!code) return;
+  try {
+    const r = await env.DB.prepare('UPDATE access_invites SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND revoked_at IS NULL').bind(code).run();
+    if (r.meta.changes) await env.DB.prepare('INSERT OR IGNORE INTO access_uses (user_id, code, used_at) VALUES (?, ?, ?)').bind(userId, code, now()).run();
+    cookies.delete(COOKIE, { path: '/' });
+  } catch (e) { console.error('invite.spend', e); }
+}
+
+/** An address on the admin list becomes an admin once it is confirmed (so nobody can claim the role with an unconfirmed email). */
+export async function promoteIfAdmin(env: Env, userId: string) {
+  try {
+    const u = await env.DB.prepare('SELECT email, role, email_verified_at FROM users WHERE id = ?').bind(userId).first<{ email: string; role: string; email_verified_at: number | null }>();
+    if (u && u.role !== 'admin' && u.email_verified_at && isAdminEmail(env, u.email)) {
+      await env.DB.prepare("UPDATE users SET role = 'admin', updated_at = ? WHERE id = ?").bind(now(), userId).run();
+      await audit(env.DB, userId, 'account.made_admin');
+    }
+  } catch (e) { console.error('promoteIfAdmin', e); }
+}
+
+export async function myInvites(db: D1Database, userId: string): Promise<Invite[]> {
+  if (!(await hasTable(db, 'access_invites'))) return [];
+  const { results } = await db.prepare('SELECT code, note, max_uses, uses, created_at, expires_at, revoked_at FROM access_invites WHERE created_by = ? ORDER BY created_at DESC LIMIT 200').bind(userId).all<Parameters<typeof shape>[0]>();
+  return results.map(shape);
+}
+
+export async function allInvites(db: D1Database): Promise<Invite[]> {
+  if (!(await hasTable(db, 'access_invites'))) return [];
+  const { results } = await db.prepare(`SELECT i.code, i.note, i.max_uses, i.uses, i.created_at, i.expires_at, i.revoked_at,
+      (SELECT display_name FROM profiles p WHERE p.owner_user_id = i.created_by AND p.kind = 'musician') AS by
+    FROM access_invites i ORDER BY i.created_at DESC LIMIT 300`).all<Parameters<typeof shape>[0]>();
+  return results.map(shape);
+}
+
+/** How many more invitations a member may make. Admins: no limit. Members need a published profile (real people invite real people). */
+export async function invitesLeft(db: D1Database, user: SessionUser): Promise<number> {
+  if (user.role === 'admin') return Infinity;
+  if (!MEMBER_INVITES) return 0;
+  const p = await db.prepare("SELECT 1 AS ok FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first();
+  if (!p) return 0;
+  const made = (await db.prepare('SELECT COALESCE(SUM(max_uses), 0) AS n FROM access_invites WHERE created_by = ? AND revoked_at IS NULL').bind(user.id).first<{ n: number }>())?.n ?? 0;
+  return Math.max(0, MEMBER_INVITES - made);
+}
+
+export async function createInvite(env: Env, user: SessionUser, body: { note?: unknown; uses?: unknown; days?: unknown }) {
+  const db = env.DB;
+  if (!(await hasTable(db, 'access_invites'))) throw new HttpError(503, 'Invitations open here soon.');
+  const admin = user.role === 'admin';
+  const uses = admin ? Math.min(500, Math.max(1, Math.round(Number(body.uses) || 1))) : 1;
+  const left = await invitesLeft(db, user);
+  if (left < uses) throw new HttpError(403, left ? `You have ${left} invitation${left === 1 ? '' : 's'} left.` : 'You have no invitations left right now.');
+  const days = admin ? Math.min(90, Math.max(1, Math.round(Number(body.days) || 14))) : 14;
+  const code = newCode();
+  await db.prepare('INSERT INTO access_invites (code, note, max_uses, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(code, str(body.note, 80), uses, user.id, now(), now() + days * 86_400_000).run();
+  await audit(db, user.id, 'invite.created', { code, uses });
+  await track(env, user.id, 'invite_made');
+  return { code, path: `/sign-up?invite=${code}` };
+}
+
+export async function revokeInvite(env: Env, user: SessionUser, raw: unknown) {
+  const code = str(raw, 20).toLowerCase();
+  const r = await env.DB.prepare(`UPDATE access_invites SET revoked_at = ? WHERE code = ? AND revoked_at IS NULL${user.role === 'admin' ? '' : ' AND created_by = ?'}`)
+    .bind(...(user.role === 'admin' ? [now(), code] : [now(), code, user.id])).run();
+  if (!r.meta.changes) throw new HttpError(404, 'That invitation is not yours to end.');
+  await audit(env.DB, user.id, 'invite.revoked', { code });
+  return { ok: true };
+}
+
+/** The numbers an admin needs: who has joined, who is set up, and what is waiting. Real counts only. */
+export async function accessSummary(db: D1Database) {
+  const n = async (q: string) => (await db.prepare(q).first<{ n: number }>().catch(() => null))?.n ?? 0;
+  return {
+    accounts: await n('SELECT COUNT(*) AS n FROM users'),
+    confirmed: await n('SELECT COUNT(*) AS n FROM users WHERE email_verified_at IS NOT NULL'),
+    published: await n("SELECT COUNT(*) AS n FROM profiles WHERE kind = 'musician' AND status = 'published'"),
+    studios: await n("SELECT COUNT(*) AS n FROM profiles WHERE kind = 'studio' AND status = 'published'"),
+    openReports: await n('SELECT COUNT(*) AS n FROM reports WHERE resolved_at IS NULL'),
+    openFeedback: await n('SELECT COUNT(*) AS n FROM member_feedback WHERE resolved_at IS NULL'),
+  };
+}

@@ -2,6 +2,8 @@
  * Account flows: sign up, sign in, email verification, password reset, password change,
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
+import { gate, promoteIfAdmin, spend } from './access';
+import { track } from './track';
 import type { AstroCookies } from 'astro';
 import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from './password';
 import { limit } from './ratelimit';
@@ -44,7 +46,7 @@ const sixDigits = () => String(crypto.getRandomValues(new Uint32Array(1))[0]! % 
  * Codes live in KV for 10 minutes, hashed, with a try limit; only the newest one works. Outside production with
  * no email provider the code is also returned (devCode) so previews can be tested; production never returns it.
  */
-export async function sendConfirmCode(ctx: Ctx, user: { id: string; email: string }): Promise<{ status: EmailResult; devCode?: string }> {
+export async function sendConfirmCode(ctx: Ctx, user: { id: string; email: string }): Promise<{ status: EmailResult | 'failed'; devCode?: string }> {
   const code = sixDigits();
   await ctx.env.WAITLIST.put(`confirm:${user.id}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
   const status = await sendMail(ctx.env, confirmCodeMail(user.email, code));
@@ -67,10 +69,12 @@ export async function confirmWithCode(ctx: Ctx, user: SessionUser, body: { code?
   await ctx.env.WAITLIST.delete(key);
   await db.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').bind(now(), now(), user.id).run();
   await audit(db, user.id, 'account.email_verified');
+  await promoteIfAdmin(ctx.env, user.id);
+  await track(ctx.env, user.id, 'email_confirmed');
   return { ok: true as const };
 }
 
-export async function register(ctx: Ctx, body: { email?: unknown; password?: unknown; agree?: unknown; turnstile?: unknown }) {
+export async function register(ctx: Ctx, body: { email?: unknown; password?: unknown; agree?: unknown; turnstile?: unknown; access?: unknown }) {
   const db = ctx.env.DB;
   const email = normEmail(body.email);
   const password = typeof body.password === 'string' ? body.password : '';
@@ -83,14 +87,19 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
 
   const existing = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
   if (existing) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
+  // Early access: no account without an invitation (src/server/access.ts). Checked after the email, so an existing member is told to sign in.
+  const invite = await gate(ctx.env, ctx.cookies, email, body.access);
 
   const id = randomId();
   const t = now();
   await db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
     .bind(id, email, await hashPassword(password), t, t).run();
   await audit(db, id, 'account.created');
+  await spend(ctx.env, ctx.cookies, id, invite);
+  await track(ctx.env, id, 'account_created');
   await createSession(db, ctx.cookies, id, ctx.request.headers.get('user-agent'), ctx.secure);
-  const sent = await sendConfirmCode(ctx, { id, email });
+  // The account exists now; a mail provider hiccup must not turn into "something went wrong" followed by "already exists".
+  const sent = await sendConfirmCode(ctx, { id, email }).catch((e) => { console.error('confirm mail', e); return { status: 'failed' as const, devCode: undefined }; });
   return { id, email, email_status: sent.status, devCode: sent.devCode };
 }
 
@@ -157,6 +166,8 @@ export async function verifyEmail(env: Env, token: string) {
   if (!userId) return false;
   await env.DB.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').bind(now(), now(), userId).run();
   await audit(env.DB, userId, 'account.email_verified');
+  await promoteIfAdmin(env, userId);
+  await track(env, userId, 'email_confirmed');
   return true;
 }
 
