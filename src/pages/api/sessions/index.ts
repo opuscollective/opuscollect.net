@@ -1,5 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSession, findStudios } from '@/server/open-sessions';
+import { DEMOS_ENABLED } from '@/lib/demos';
+import { demosReady, linkSession } from '@/server/demos';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
@@ -8,7 +10,11 @@ export const prerender = false;
 export const POST: APIRoute = async ({ locals, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
-    return json(await createSession(locals.runtime.env, locals.user, await readJson(request)));
+    const body = await readJson(request);
+    const made = await createSession(locals.runtime.env, locals.user, body);
+    // A Session opened from a Demo carries it. The tie is checked again on the server and grants no file access.
+    if (DEMOS_ENABLED && body.demoId && (await demosReady(locals.runtime.env.DB))) await linkSession(locals.runtime.env, locals.user, body.demoId, made.id, body.demoRequest).catch(() => undefined);
+    return json(made);
   } catch (e) { return fail(e); }
 };
 

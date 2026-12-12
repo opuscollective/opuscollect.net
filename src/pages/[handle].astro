@@ -33,6 +33,9 @@ import { listHireServices } from '@/server/hire';
 import { HIRE_ENABLED } from '@/lib/features';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
+import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
+import { listPublicDemos } from '@/server/demos';
+import '@/styles/demos.css';
 import '@/styles/app.css';
 import '@/styles/clans.css';
 import '@/styles/music.css';
@@ -84,6 +87,8 @@ const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(
 const sharedNames = shared.mutuals.slice(0, 2).map((x) => x.name.split(' ')[0]!);
 const firstNames = people.faces.slice(0, 2).map((f) => f.name.split(' ')[0]);
 // The member's record: releases they put out, plus releases where they confirmed a credit.
+// Working on: their public Demos, for members only (a visitor sees none). One short section under the main sections.
+const workingOn = DEMOS_ENABLED && viewer ? await listPublicDemos(db, viewer, { ownerId, max: 3 }).catch(() => []) : [];
 const record = await profileReleases(db, ownerId);
 const made = await madeWith(db, record.map((x) => x.id), ownerId);
 // Everyone with a confirmed credit on a work of theirs, once each: who they've actually made work with.
@@ -457,6 +462,19 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </div>
             </section>
           ))}
+          {workingOn.length > 0 && (
+            <section class="op-sec" id="working-on">
+              <div class="op-sec__h"><h2>Working on</h2>{isOwner && <a href="/demos">Manage</a>}</div>
+              <div class="op-sec__b">
+                <ul class="dm-on dm-list" role="list">{workingOn.map((d) => (
+                  <li class="dm-row">
+                    <a class="dm-row__t" href={d.href}><b>{d.title}</b><small>{d.needs.length ? 'Needs ' + d.needs.map(needLabel).join(' · ').toLowerCase() : 'Unfinished'}</small></a>
+                    {d.current && <Fragment set:html={playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' })} />}
+                  </li>
+                ))}</ul>
+              </div>
+            </section>
+          )}
           {stream.length > 0 && (
             <section class="op-sec" id="feed">
               <div class="op-sec__h"><h2>Posts</h2></div>
@@ -773,6 +791,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 </style>
 
 <script>
+  import { initPlayers } from '@/scripts/demo-player';
+  if (document.querySelector('[data-player]')) initPlayers();
   import '@/scripts/feedback-vote.ts';
   import '@/scripts/posts.ts';
   import { bindForm } from '@/scripts/form';

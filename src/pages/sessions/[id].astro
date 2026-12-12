@@ -13,6 +13,7 @@ import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessi
 import { postsReady, sessionPosts } from '@/server/posts';
 import { admitToRoom, linkOn, myDiscord, roomAppLink, roomLock } from '@/server/discord-link';
 import { DISCORD_INVITE } from '@/data/site';
+import { demoOfSession } from '@/server/demos';
 import '@/styles/app.css';
 import '@/styles/feedback.css';
 import '@/styles/sessions.css';
@@ -43,6 +44,7 @@ if (lock?.locked && user && seat.role === 'accepted') await admitToRoom(env, s.i
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
 const posting = await postsReady(db);
+const demo = await demoOfSession(db, s.id, user ?? null).catch(() => null);
 const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
 const canPost = folder.member && s.status !== 'canceled' && !!user?.emailVerified;
 const mins = Math.max(0, Math.round((Date.now() - s.startAt) / 60_000));
@@ -64,6 +66,7 @@ const hostFirst = s.host.name.split(' ')[0];
       {studio ? (
         <a class="os__studio" href={'/studios/' + studio.handle}><span class:list={['os__studio-img', !studio.photo && 'st-blank']} style={studio.photo ? `background-image:url("${studio.photo}")` : undefined} aria-hidden="true"></span><span><b>{studio.name}</b><small>{s.city}</small></span></a>
       ) : !s.remote && <p class="os__where">{[s.studio, s.city].filter(Boolean).join(' · ')}</p>}
+      {demo && <p class="os__need"><span class="label">Working on</span><a class="link" href={demo.href}>{demo.title}</a></p>}
       {s.lookingFor && <p class="os__need"><span class="label">Looking for</span>{s.lookingFor}</p>}
       {s.note && <p class="os__note">{s.note}</p>}
 
