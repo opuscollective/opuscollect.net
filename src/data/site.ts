@@ -165,7 +165,6 @@ export const MEMBER_MORE = [
  */
 export const MEMBER_DRAWER: { title: string; links: { label: string; href: string; icon: string; when?: 'discover'; badge?: 'req' | 'ses'; discord?: boolean }[] }[] = [
   { title: 'Yours', links: [
-    { label: 'Profile', href: '/me', icon: 'user' },
     { label: 'Works', href: '/works/mine', icon: 'disc' },
     { label: 'Sessions', href: '/world?show=sessions', icon: 'wave', when: 'discover', badge: 'ses' },
     { label: 'Groups', href: '/clans/mine', icon: 'group' },
