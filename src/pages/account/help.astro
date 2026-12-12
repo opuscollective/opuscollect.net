@@ -1,0 +1,42 @@
+---
+/** Tell Opus something: a problem, an idea, anything. One box. Read by the people building Opus (admins on /account/access). */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import '@/styles/app.css';
+export const prerender = false;
+if (!Astro.locals.user) return Astro.redirect('/sign-in?next=/account/help');
+const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
+---
+<BaseLayout title="Tell us" noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class="app__wrap" style="margin-inline:auto;max-width:var(--w-read)">
+      <p class="t-meta app__kicker"><a href="/account/world">Home</a> / Tell us</p>
+      <h1 class="app__title">Something broken, missing or confusing?</h1>
+      <p class="app__lead">You’re among the first people on Opus, and what you say shapes it. It goes straight to the people building it.</p>
+      <form class="form" data-help novalidate>
+        <fieldset class="hp__kinds">
+          <legend class="label">What is it?</legend>
+          <label class="chip"><input type="radio" name="kind" value="problem" checked /><span>A problem</span></label>
+          <label class="chip"><input type="radio" name="kind" value="idea" /><span>An idea</span></label>
+          <label class="chip"><input type="radio" name="kind" value="other" /><span>Something else</span></label>
+        </fieldset>
+        <label class="field"><span>Tell us</span>
+          <textarea class="input" name="body" rows="6" maxlength="2000" required placeholder="What were you trying to do, and what happened?"></textarea>
+        </label>
+        <input type="hidden" name="page" value={from} />
+        <div data-status class="form-status"></div>
+        <button class="btn-app" type="submit">Send</button>
+      </form>
+      <p class="hp__fine">To report a person or something they posted, use <b>Report</b> on their page. For copyright, see the <a class="link" href="/legal/content">Content Policy</a>.</p>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { bindForm } from '@/scripts/form';
+  const f = document.querySelector<HTMLFormElement>('[data-help]');
+  if (f) bindForm(f, { url: '/api/help', busyLabel: 'Sending…', onSuccess: () => { f.innerHTML = '<div class="state"><h3>Thank you.</h3><p>We read every one. If it needs an answer, we’ll message you on Opus.</p><a class="btn-app btn-app--ghost" href="/account/world">Back to Home</a></div>'; } });
+</script>
+<style>
+  .hp__kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+  .hp__kinds legend { margin-bottom: 10px; padding: 0; }
+  .hp__fine { margin: 28px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-3); }
+</style>

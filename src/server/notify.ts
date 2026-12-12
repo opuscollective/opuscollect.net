@@ -3,7 +3,7 @@
  * drawn on Home under "For you". Wording per kind: src/lib/notice.ts. Never throws: a notification must not break
  * the action that caused it.
  */
-import { NOTICE_KINDS, noticeText, safeHref, type NoticeData } from '@/lib/notice';
+import { NEEDS_ANSWER, NOTICE_KINDS, noticeText, safeHref, type NoticeData } from '@/lib/notice';
 import { tellRoom } from './chat';
 import { noticeMail, sendMail } from './email';
 import { AUTHOR_COLS, AUTHOR_SQL, author, type AuthorRow } from './messages';
@@ -14,6 +14,11 @@ const OLD_KINDS = new Set(['connection_request', 'connection_accepted']);
 const SITE = 'https://opuscollect.net';
 /** At most this many notification emails to one member in a day; the list on Home always has everything. */
 const MAIL_PER_DAY = 6;
+
+/** A member's switch for notification email (Settings). Sign-in codes and security email are never switched off. */
+const MAIL_OFF = (userId: string) => `mailoff:${userId}`;
+export const noticeMailOn = async (env: Env, userId: string) => !(await env.WAITLIST.get(MAIL_OFF(userId)).catch(() => null));
+export async function setNoticeMail(env: Env, userId: string, on: boolean) { if (on) await env.WAITLIST.delete(MAIL_OFF(userId)); else await env.WAITLIST.put(MAIL_OFF(userId), '1'); }
 
 export interface NotifyOpts { /** Also send an email (only the few that need an answer). */ mail?: boolean; /** The site's own address, for the email's button. */ origin?: string }
 
@@ -44,6 +49,7 @@ async function mailNotice(env: Env, userId: string, kind: string, actorId: strin
   if (!env.EMAIL && !env.RESEND_API_KEY) return;
   const text = noticeText(kind, data, refId);
   if (!text) return;
+  if (await env.WAITLIST.get(MAIL_OFF(userId)).catch(() => null)) return;
   const db = env.DB;
   const day = Math.floor(now() / 86_400_000);
   const key = `mail:n:${userId}`;
@@ -103,4 +109,10 @@ export async function settleNotice(db: D1Database, userId: string, kind: string,
     await db.prepare(`UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE user_id = ? AND kind = ? AND ref_id = ?${actorId ? ' AND actor_id = ?' : ''}`)
       .bind(...(actorId ? [now(), userId, kind, refId, actorId] : [now(), userId, kind, refId])).run();
   } catch (e) { console.error('settleNotice', e); }
+}
+
+/** Home was opened: informational notices are read; requests and invitations stay until they are answered. */
+export async function seenNotifications(db: D1Database, me: string) {
+  const keep = [...NEEDS_ANSWER];
+  await db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind NOT IN (${keep.map(() => '?').join(',')})`).bind(now(), me, ...keep).run();
 }

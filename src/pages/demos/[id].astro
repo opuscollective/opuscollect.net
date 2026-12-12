@@ -336,7 +336,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
 
       <footer class="dmp__foot">
         {collab && <button type="button" data-act={JSON.stringify({ action: 'leave' })} data-confirm="Leave this demo" data-then="/demos">Leave this demo</button>}
-        {!owner && <button type="button" data-report-kind="demo" data-report-id={d.id}>Report</button>}
+        {!owner && <button type="button" class="report-link" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>}
       </footer>
     </article>
   </section>

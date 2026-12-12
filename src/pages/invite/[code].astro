@@ -1,0 +1,54 @@
+---
+/**
+ * An invitation to Opus (early access, src/server/access.ts). The first thing an invited creative sees, usually on a
+ * phone from a text or a DM: who invited them, what Opus is in one line, one button. A good invitation is remembered
+ * on this device, so it still counts if they continue with Discord or come back tomorrow.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { earlyAccess, findInvite, rememberInvite } from '@/server/access';
+import { mediaUrl } from '@/server/profiles';
+import { facePic } from '@/lib/person';
+import OpusMark from '@/components/ui/OpusMark.astro';
+import '@/styles/app.css';
+export const prerender = false;
+const env = Astro.locals.runtime.env;
+if (Astro.locals.user) return Astro.redirect('/world');
+const inv = await findInvite(env.DB, Astro.params.code);
+if (inv?.live) rememberInvite(Astro.cookies, inv.code, Astro.url.protocol === 'https:');
+const by = inv ? await env.DB.prepare(`SELECT p.display_name AS name, p.photo_key AS photo, p.handle FROM access_invites i JOIN profiles p ON p.owner_user_id = i.created_by AND p.kind = 'musician' AND p.status = 'published' WHERE i.code = ?`)
+  .bind(inv.code).first<{ name: string; photo: string | null; handle: string }>().catch(() => null) : null;
+const open = !earlyAccess(env);
+---
+<BaseLayout title="You’re invited" description="Opus is where music gets made together: find people, share unfinished songs, book studios." noindex assistant={false} messages={false} hideFooter>
+  <section class="app app--center iv">
+    <div class="app__wrap iv__wrap">
+      {inv?.live ? (
+        <>
+          {by ? <span class="iv__face"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /></span> : <span class="iv__mark"><OpusMark size={44} /></span>}
+          <p class="label">{by ? `${by.name} invited you` : 'Your invitation'}</p>
+          <h1 class="iv__t">You’re invited to Opus.</h1>
+          <p class="iv__s">Find the people, the sessions and the studios to finish your music. Opus is opening to a small group of creatives first, and you’re one of them.</p>
+          <a class="btn-app btn-app--lg btn-app--block" href="/sign-up?setup=individual">Accept invitation</a>
+          <p class="iv__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+        </>
+      ) : (
+        <>
+          <span class="iv__mark"><OpusMark size={44} /></span>
+          <h1 class="iv__t">{inv ? 'This invitation has been used.' : 'That invitation isn’t valid.'}</h1>
+          <p class="iv__s">{inv ? 'Each invitation works a set number of times. Ask the person who sent it for a new one.' : 'Check the link you were sent. If it was cut short, ask for it again.'}</p>
+          <a class="btn-app btn-app--lg btn-app--block" href="/sign-up">{open ? 'Join Opus' : 'Ask for an invitation'}</a>
+          <p class="iv__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .iv__wrap { max-width: var(--w-form); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .iv__face :global(.person__pic) { --person: 96px; display: block; }
+  .iv__mark { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+  .iv__t { margin: 4px 0 0; font-size: clamp(2rem, 1.4rem + 3vw, 3rem); font-weight: var(--fw-title); letter-spacing: -0.04em; line-height: 1.05; text-wrap: balance; }
+  .iv__s { margin: 0 0 12px; max-width: 40ch; font-size: var(--fs-body, 16px); line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
+  .iv__alt { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .iv__alt a { color: var(--text); }
+</style>

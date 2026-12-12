@@ -1,0 +1,71 @@
+---
+/**
+ * Invite someone to Opus (early access). A published member has a few invitations; each is a link that works once.
+ * Admins make as many as they need on /account/access.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { MEMBER_INVITES, earlyAccess, invitesLeft, myInvites } from '@/server/access';
+import '@/styles/app.css';
+export const prerender = false;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/invite');
+const env = Astro.locals.runtime.env;
+if (user.role === 'admin') return Astro.redirect('/account/access');
+const left = await invitesLeft(env.DB, user);
+const mine = await myInvites(env.DB, user.id);
+const gated = earlyAccess(env);
+const origin = Astro.url.origin;
+---
+<BaseLayout title="Invite someone" noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class="app__wrap" style="margin-inline:auto">
+      <p class="t-meta app__kicker"><a href="/account/world">Home</a> / Invite</p>
+      <h1 class="app__title">Bring someone you’d work with.</h1>
+      {!gated ? (
+        <>
+          <p class="app__lead">Anyone can join Opus right now. Send them your page or the site and they can create an account.</p>
+          <button class="btn-app" type="button" data-share-site data-url={origin}>Share Opus</button>
+        </>
+      ) : (
+        <>
+          <p class="app__lead">Opus is open by invitation for now. You have <b>{left}</b> of {MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.</p>
+          {left > 0 ? <button class="btn-app" type="button" data-make>Make an invitation link</button>
+            : mine.length === 0 ? <p class="notice">Publish your profile to get your invitations.</p> : null}
+          <div data-status class="form-status" role="status"></div>
+          {mine.length > 0 && (
+            <ul class="inv" role="list">
+              {mine.map((i) => (
+                <li class="inv__row">
+                  <span class="inv__link">{origin.replace(/^https?:\/\//, '')}/invite/{i.code}</span>
+                  <span class="inv__state">{i.uses >= i.maxUses ? 'Used' : i.revoked ? 'Ended' : i.live ? 'Waiting' : 'Expired'}</span>
+                  {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Share</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { shareOrCopy } from '@/scripts/share';
+  const status = document.querySelector<HTMLElement>('[data-status]');
+  document.querySelector<HTMLButtonElement>('[data-make]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
+    const r = await fetch('/api/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create' }) });
+    const d = await r.json().catch(() => ({})) as { link?: string; error?: string };
+    if (!r.ok || !d.link) { if (status) status.textContent = d.error ?? 'Couldn’t make one. Try again.'; b.disabled = false; return; }
+    await shareOrCopy(d.link, 'You’re invited to Opus');
+    location.reload();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => { const how = await shareOrCopy(b.dataset.copy!, 'You’re invited to Opus'); if (how === 'copied') { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Share'), 1600); } }));
+  document.querySelector<HTMLButtonElement>('[data-share-site]')?.addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; if ((await shareOrCopy(b.dataset.url!, 'Opus')) === 'copied') b.textContent = 'Link copied'; });
+</script>
+<style>
+  .inv { margin: 28px 0 0; padding: 0; list-style: none; }
+  .inv__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line-faint); }
+  .inv__row:last-child { border-bottom: 1px solid var(--line-faint); }
+  .inv__link { font-size: var(--fs-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inv__state { font-size: var(--fs-meta); color: var(--text-3); }
+</style>

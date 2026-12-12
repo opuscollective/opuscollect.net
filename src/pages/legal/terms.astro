@@ -1,0 +1,40 @@
+---
+import LegalDoc from '@/components/legal/LegalDoc.astro';
+import { LEGAL } from '@/data/site';
+---
+<LegalDoc title="Terms" lead="The agreement between you and Opus. The most important line: your music is yours." current="terms">
+  <h2>1. Who can use Opus</h2>
+  <p>You must be {LEGAL.minAge} or older. One account per person, in your own name or your real professional name. During early access, accounts are by invitation and features may change, break or be removed while we build with you.</p>
+
+  <h2>2. Your account</h2>
+  <p>Keep your password to yourself and your email current. You’re responsible for what happens under your account. Tell us if you think someone else has got in.</p>
+
+  <h2>3. Your music and everything else you add</h2>
+  <p><b>You own it.</b> Opus claims no ownership of your music, recordings, lyrics, artwork, photos, profile or anything else you upload or write (“your content”).</p>
+  <p>To run the service, you give Opus a limited, non-exclusive, royalty-free permission to store your content, make the technical copies and format changes needed to play or display it, and show or deliver it <b>only to the people your settings allow</b>: the public for what you make public, and the specific members you approve for what you keep private or shared. This permission ends when you delete the content or your account, apart from backup copies that expire on their own schedule.</p>
+  <p>Opus will not sell or license your content, will not use your unreleased music for promotion without asking you, and does not use your content to train generative AI models.</p>
+  <p>You promise that you have the rights to what you upload, including any samples, beats, vocals or images in it that came from someone else.</p>
+
+  <h2>4. Unfinished music and collaboration</h2>
+  <p>Private means only you. Shared means you and the members you approve. Public means other members can find and listen to it. Listening, downloading and contributing are separate permissions that you control.</p>
+  <p>Anyone you let listen can record what they hear, and a file someone has downloaded can’t be taken back. Share accordingly.</p>
+  <p><b>Opus does not decide who owns what.</b> Accepting a request, joining a session, sending or receiving a contribution, or listing a credit does not create or transfer ownership, publishing splits, master rights or any payment obligation. Those come only from an agreement between the people involved. Make that agreement before you release anything together.</p>
+
+  <h2>5. Credits and professional claims</h2>
+  <p>Credits on Opus are added by members and are labelled as self-reported unless confirmed by the people involved. List only work you really did. Opus Verified is granted by Opus by hand and can be removed.</p>
+
+  <h2>6. Sessions, studios and other people</h2>
+  <p>Opus introduces people; it isn’t a party to what you agree with them. Sessions may take place on Discord or another service, under that service’s terms. Studio bookings are requests that a studio accepts or declines; Opus doesn’t take payments, and any payment, cancellation or dispute is between you and the studio. Use ordinary care when meeting someone in person.</p>
+
+  <h2>7. What’s not allowed</h2>
+  <p>The <a href="/legal/content">Content Policy</a> is part of these terms. In short: no harassment, no impersonation, no uploading what isn’t yours, no spam, no scraping or automated accounts, and no attempts to get at other people’s private files.</p>
+
+  <h2>8. Removing content and accounts</h2>
+  <p>We may remove content or suspend an account that breaks these terms or puts others at risk, and we’ll tell you why unless the law or safety prevents it. You can stop using Opus and delete your account at any time.</p>
+
+  <h2>9. The service</h2>
+  <p>Opus is provided as it is. We work to keep it available and your files safe, but we can’t promise it will never be interrupted or lose data, especially during early access. Keep your own copies of your music; Opus is not a backup. To the extent the law allows, Opus is not liable for indirect or consequential losses, or for what other members do.</p>
+
+  <h2>10. Changes and law</h2>
+  <p>If these terms change in a way that matters, we’ll tell you before the change applies; continuing to use Opus after that means you accept it. {LEGAL.state ? <>These terms are governed by the laws of the State of {LEGAL.state}, USA.</> : <>The governing law and place for disputes will be stated here once confirmed.</>}</p>
+</LegalDoc>

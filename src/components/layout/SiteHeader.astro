@@ -286,13 +286,16 @@ import OpusMark from '../ui/OpusMark.astro';
       try {
         const r = await fetch('/api/messages/unread', { credentials: 'same-origin' });
         if (!r.ok) return;
-        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null; me?: unknown; discord?: string | null };
+        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null; notifications?: number; inbox?: boolean; me?: unknown; discord?: string | null };
         window.dispatchEvent(new CustomEvent('opus:me', { detail: { me: u.me ?? null, discord: u.discord ?? null } }));
         set('[data-hdr-msg]', (u.dm ?? 0) + (u.group ?? 0));
         set('[data-hdr-req], [data-req-count]', u.requests ?? 0);
         // The rail: session asks sit with their own row in More; More's badge is everything waiting inside it.
         set('[data-hdr-ses]', u.sessions ?? 0);
-        set('[data-hdr-more]', (u.requests ?? 0) + (u.sessions ?? 0));
+        // Home carries the one notification count (what waits for an answer, and what happened). Once notifications hold
+        // session activity too (migration 0030, `inbox`), More no longer repeats it.
+        set('[data-hdr-home]', u.notifications ?? 0);
+        set('[data-hdr-more]', u.inbox ? 0 : (u.requests ?? 0) + (u.sessions ?? 0));
         document.querySelectorAll<HTMLAnchorElement>('[data-hdr-ses-link]').forEach((a) => { a.closest('li')!.hidden = !(u.sessions && u.sessionHref); if (u.sessionHref) a.href = u.sessionHref; });
       } catch { /* offline */ }
     };

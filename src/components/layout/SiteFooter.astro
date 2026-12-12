@@ -22,8 +22,9 @@ const { light = false } = Astro.props as { light?: boolean };
       <span>© {year} {SITE.name} · {SITE.location}</span>
       <ul class="ftr__social" role="list" aria-label="Social">{SOCIALS.map((s) => <li><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}</ul>
       <ul role="list">
-        <li><a href="/legal">Privacy</a></li>
-        <li><a href="/legal">Terms</a></li>
+        <li><a href="/legal/privacy">Privacy</a></li>
+        <li><a href="/legal/terms">Terms</a></li>
+        <li><a href="/legal/content">Content Policy</a></li>
       </ul>
     </div>
   </div>

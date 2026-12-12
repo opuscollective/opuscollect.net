@@ -160,6 +160,7 @@ const hostFirst = s.host.name.split(' ')[0];
           {seat.role === 'accepted' && <button class="btn-app btn-app--ghost" type="button" data-act="leave">Leave session</button>}
         </div>
       )}
+      {user && seat.role !== 'host' && <p style="margin:24px 0 0"><button class="report-link" type="button" data-report-kind="session" data-report-id={s.id} data-report-name="this session">Report this session</button></p>}
     </article>
   </section>
 </BaseLayout>

@@ -15,6 +15,7 @@ import { isBlockedEitherWay } from './connections';
 import { cleanBody } from '@/lib/chat-rules';
 import { mediaUrl } from './profiles';
 import { tellRoom, type ChatAuthor } from './chat';
+import { trackDaily } from './track';
 
 export const DM_MAX = 2000;
 const PAGE = 50;
@@ -132,6 +133,7 @@ export async function sendDm(env: Env, me: string, id: string, raw: unknown, cid
   await db.prepare(`UPDATE conversations SET last_message_at = ?, last_sender_id = ?, last_preview = ?, ${side}_read_at = ? WHERE id = ?`)
     .bind(t, me, body.slice(0, 140), t, id).run();
   await tellRoom(env, '/nudge', { uids: [other, me], event: { kind: 'dm', conversation: id } });
+  await trackDaily(env, me, 'message_sent');
   return { message: { id: ins.id, body, at: t, mine: true } };
 }
 
