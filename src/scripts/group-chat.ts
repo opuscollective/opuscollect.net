@@ -39,6 +39,8 @@ function init(panel: HTMLElement, home: HTMLElement) {
   };
   const post = <T,>(url: string, body: unknown) => api<T>(url, { method: 'POST', body: JSON.stringify(body) });
   const cid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+  /** Loading rows in the shape of what is coming (a picture and a line), never a bare "Loading…". */
+  const skel = (n: number) => { const f = document.createDocumentFragment(); for (let i = 0; i < n; i++) { const r = document.createElement('div'); r.className = 'om-skel'; r.append(document.createElement('i'), document.createElement('i')); f.append(r); } return f; };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const nearBottom = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
   const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; };
@@ -75,7 +77,7 @@ function init(panel: HTMLElement, home: HTMLElement) {
   async function loadHome(o: { quiet?: boolean; auto?: string } = {}) {
     convoEl.hidden = true; home.hidden = false; panel.classList.remove('in-convo');
     if (!signedIn()) { state('Groups are for members', 'Join Opus to chat with your band, crew or collective.', [{ href: '/sign-up', label: 'Join', solid: true }, { href: '/sign-in', label: 'Sign in' }]); return; }
-    if (!o.quiet) home.replaceChildren(el('div', 'om__state', 'Loading…'));
+    if (!o.quiet) home.replaceChildren(skel(4));
     try {
       rooms = (await api<{ rooms: Room[] }>('/api/group-chat')).rooms;
     } catch (e) {
@@ -121,7 +123,7 @@ function init(panel: HTMLElement, home: HTMLElement) {
     home.hidden = true; convoEl.hidden = false; sheet.hidden = true; convoEl.classList.remove('has-sheet');
     panel.classList.toggle('in-convo', !single);
     renderWith(r);
-    list.replaceChildren(el('div', 'om__state', 'Loading…'));
+    list.replaceChildren(skel(5));
     top.hidden = true;
     input.value = getDraft(id); autosize();
     form.hidden = false; note.textContent = '';
@@ -271,7 +273,7 @@ function init(panel: HTMLElement, home: HTMLElement) {
   q('[data-q-share]').addEventListener('click', async () => {
     if (!room) return;
     sheet.hidden = false; convoEl.classList.add('has-sheet');
-    sheetList.replaceChildren(el('p', 'om-share__empty', 'Loading your sessions…'));
+    sheetList.replaceChildren(skel(3));
     try {
       const d = await api<{ sessions: Shareable[] }>(`/api/group-chat/${encodeURIComponent(room.id)}?share=1`);
       if (!d.sessions.length) { sheetList.replaceChildren(el('p', 'om-share__empty', 'Nothing on your Future with a set time yet. Book a session or add an event, and it shows up here to share.')); return; }

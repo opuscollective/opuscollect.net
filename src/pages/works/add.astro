@@ -5,10 +5,8 @@
  * Songs that can't be found are added by hand in My Works.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import SinceRow from '@/components/profile/SinceRow.astro';
 import { CREDIT_ROLES, CREDIT_ROLE_KEYS } from '@/data/music';
 import { getMyProfile } from '@/server/profiles';
-import { getPageConfig } from '@/server/page-config';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -17,7 +15,6 @@ if (!user) return Astro.redirect('/sign-in?next=/works/add');
 const env = Astro.locals.runtime.env;
 const profile = await getMyProfile(env.DB, user.id);
 if (!profile) return Astro.redirect('/start');
-const page = await getPageConfig(env.WAITLIST, profile.id);
 // What they most likely did comes first: the roles that match their Primary Specialty.
 const mine = profile.primarySpecialty;
 const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
@@ -63,10 +60,6 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
         <div class="state__acts"><a class="btn-app" href={`/${profile.handle}#works`}>Done</a></div>
       </section>
 
-      <section class="aw__since aw__sec">
-        <div class="sec-head"><h2>When did you start creating?</h2></div>
-        <SinceRow since={page.since} live />
-      </section>
       <p class="aw__fine"><a class="link" href="/works/mine?add=1">Can’t find it? Add it by hand</a></p>
     </div>
   </section>

@@ -975,6 +975,12 @@ export async function initWorld(root: HTMLElement) {
     const c = (e.target as Element).closest<HTMLElement>('.wt[data-id]');
     if (c) select(c.dataset.id!, 'card');
   });
+  // Warm the profile while the finger is still down (and on a short mouse hover), so the card usually opens complete.
+  const warmFrom = (e: Event) => { const c = (e.target as Element).closest<HTMLElement>('.wt[data-id]'); if (c) warmPreview(c.dataset.id!); };
+  results.addEventListener('pointerdown', warmFrom);
+  track.addEventListener('pointerdown', warmFrom);
+  let hoverWarm = 0;
+  results.addEventListener('pointerover', (e) => { clearTimeout(hoverWarm); if ((e as PointerEvent).pointerType === 'mouse') hoverWarm = window.setTimeout(() => warmFrom(e), 120); });
   results.addEventListener('pointerover', (e) => { const c = (e.target as Element).closest<HTMLElement>('.wt'); map?.setHover(c?.dataset.id ?? null); });
   results.addEventListener('pointerleave', () => map?.setHover(null));
   results.addEventListener('focusin', (e) => { const c = (e.target as Element).closest<HTMLElement>('.wt'); map?.setHover(c?.dataset.id ?? null); });
@@ -1046,39 +1052,77 @@ export async function initWorld(root: HTMLElement) {
     previewId = id;
     placePreview();
     pv.hidden = false;
+    // A feature hint never sits on top of a profile: put away any that is showing (it comes back another time).
+    document.querySelectorAll<HTMLElement>('.hint:not([hidden])').forEach((h) => { h.hidden = true; });
     requestAnimationFrame(() => pv.classList.add('is-open'));
     if (push && !pushed) { history.pushState({ pv: id }, ''); pushed = true; }
     writeUrl();
     const token = ++pvToken;
+    const cached = pvCache.get(id);
+    // A profile seen in the last few minutes opens at once; otherwise the card opens with everything the
+    // result already knows (photo, name, specialty, place) and only the rest drawn as shapes.
+    if (cached && Date.now() - cached.at < PV_TTL) { showPreview(id, cached.data, token, false); return; }
     pvBody.innerHTML = previewSkeleton(l);
     pvBody.scrollTop = 0;
     pvBody.focus({ preventScroll: true });
     try {
-      const r = await fetch(`/api/world/${encodeURIComponent(id)}`);
+      const d = await loadPreview(id);
       if (token !== pvToken) return;
-      if (r.status === 404) { pvBody.innerHTML = previewError('This profile isn’t public anymore.', false); return; }
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = (await r.json()) as { listing: Listing; detail: ProfileDetail };
-      if (token !== pvToken) return;
-      pvBody.innerHTML = previewHtml(d.listing, d.detail);
-      pvListing = d.listing;
-      $('[data-preview-label]').textContent = d.listing.name;
-      // Signed-in visitors see what they share with this member. A separate, private request: the profile itself stays cacheable.
-      const slot = pvBody.querySelector<HTMLElement>('[data-pv-overlap]');
-      if (slot && document.documentElement.classList.contains('is-signed-in')) {
-        fetch(`/api/world/${encodeURIComponent(id)}/overlap`).then((x) => (x.ok ? x.json() : null)).then((o: OverlapView | null) => {
-          if (!o || token !== pvToken) return;
-          // Already connected: the card stops offering Connect; the button says so and opens their profile, where Message lives.
-          const cta = pvBody.querySelector<HTMLAnchorElement>('a.pv__btn:not(.pv__btn--quiet)');
-          if (o.connected && cta && /[?&]connect=1/.test(cta.href)) { cta.textContent = 'Connected'; cta.href = cta.href.replace(/[?&]connect=1/, ''); }
-          const html = overlapHtml(o);
-          if (html) { slot.innerHTML = html; slot.hidden = false; }
-        }).catch(() => {});
-      }
+      if (d === 404) { pvBody.innerHTML = previewError('This profile isn’t public anymore.', false, l); return; }
+      showPreview(id, d, token, true);
     } catch (err) {
       if (token !== pvToken) return;
       console.error('Preview failed', err);
-      pvBody.innerHTML = previewError('We couldn’t load this profile.', true);
+      const slow = (err as Error)?.name === 'AbortError';
+      pvBody.innerHTML = previewError(slow ? 'This is taking too long. Check your connection.' : 'We couldn’t load this profile.', true, l);
+    }
+  }
+  type PvData = { listing: Listing; detail: ProfileDetail };
+  const PV_TTL = 5 * 60_000;
+  const pvCache = new Map<string, { at: number; data: PvData }>();
+  const pvInflight = new Map<string, Promise<PvData | 404>>();
+  /** One request per profile at a time (a press, a hover and an open share it), given up after 12 seconds. */
+  function loadPreview(id: string): Promise<PvData | 404> {
+    const going = pvInflight.get(id);
+    if (going) return going;
+    const ctl = new AbortController();
+    const stop = setTimeout(() => ctl.abort(), 12_000);
+    const p = fetch(`/api/world/${encodeURIComponent(id)}`, { signal: ctl.signal }).then(async (r) => {
+      if (r.status === 404) return 404 as const;
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = (await r.json()) as PvData;
+      pvCache.set(id, { at: Date.now(), data });
+      return data;
+    }).finally(() => { clearTimeout(stop); pvInflight.delete(id); });
+    pvInflight.set(id, p);
+    return p;
+  }
+  /** Start loading a profile the moment a finger or pointer lands on its card, before the tap completes. */
+  function warmPreview(id: string) {
+    const c = pvCache.get(id);
+    if (c && Date.now() - c.at < PV_TTL) return;
+    loadPreview(id).catch(() => {});
+  }
+  function showPreview(id: string, d: PvData, token: number, fade: boolean) {
+    const keep = pvBody.scrollTop;
+    pvBody.innerHTML = previewHtml(d.listing, d.detail);
+    const card = pvBody.firstElementChild as HTMLElement | null;
+    if (fade && card) card.classList.add('pv--in');
+    pvBody.scrollTop = fade ? keep : 0;
+    if (!fade) pvBody.focus({ preventScroll: true });
+    pvListing = d.listing;
+    $('[data-preview-label]').textContent = d.listing.name;
+    // Signed-in visitors see what they share with this member. A separate, private request: the profile itself stays cacheable.
+    const slot = pvBody.querySelector<HTMLElement>('[data-pv-overlap]');
+    if (slot && document.documentElement.classList.contains('is-signed-in')) {
+      fetch(`/api/world/${encodeURIComponent(id)}/overlap`).then((x) => (x.ok ? x.json() : null)).then((o: OverlapView | null) => {
+        if (!o || token !== pvToken) return;
+        // Already connected: the card stops offering Connect; the button says so and opens their profile, where Message lives.
+        const cta = pvBody.querySelector<HTMLAnchorElement>('a.pv__btn:not(.pv__btn--quiet)');
+        if (o.connected && cta && /[?&]connect=1/.test(cta.href)) { cta.textContent = 'Connected'; cta.href = cta.href.replace(/[?&]connect=1/, ''); }
+        const html = overlapHtml(o);
+        if (html) { slot.innerHTML = html; slot.hidden = false; slot.classList.add('is-in'); }
+      }).catch(() => {});
     }
   }
   function closePreview(fromHistory = false) {

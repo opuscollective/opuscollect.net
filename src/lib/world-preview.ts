@@ -120,24 +120,59 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
       ${status}
       ${glance}
     </header>
-    ${l.kind === 'musician' && !d.isSample ? '<div class="pv__overlap" data-pv-overlap hidden></div>' : ''}
     ${actions}
+    ${l.kind === 'musician' && !d.isSample ? '<div class="pv__overlap" data-pv-overlap hidden></div>' : ''}
     ${body}
   </div>
 </article>`;
 }
 
-export const previewSkeleton = (l?: Listing) => `<div class="pv pv--loading" aria-busy="true">
-  <div class="pv__hero"><span class="im im--${l?.kind === 'musician' ? 'portrait' : 'wide'} is-skel"></span></div>
-  <div class="pv__body">${l ? `<header class="pv__head"><div class="pv__title"><h2 id="pv-name">${esc(l.name)}</h2></div><p class="pv__roles"><span class="is-primary">${esc(kindLabel(l))}</span></p></header>` : ''}
-    <span class="pv__skel"></span><span class="pv__skel"></span><span class="pv__skel pv__skel--short"></span>
-  </div>
-</div>`;
+/**
+ * The loading state is the finished card with the parts we don't have yet drawn as their own shapes.
+ * Everything the search result already carries (photo, name, badge, specialty, place) is drawn for real,
+ * with the same classes as previewHtml, so nothing moves or re-aligns when the profile arrives.
+ */
+function knownTop(l: Listing): string {
+  const hero = imageHtml({ src: mainImage(l), seed: l.id, kind: l.kind, ratio: l.kind === 'musician' ? 'portrait' : 'wide', alt: '', eager: true });
+  const washSrc = mainImage(l);
+  const wash = washSrc ? `<div class="pv__wash" aria-hidden="true" style="background-image:url('${esc(washSrc)}')"></div>` : '';
+  return `${wash}<div class="pv__hero">${hero}</div>`;
+}
+function knownHead(l: Listing, loading = true): string {
+  return `<header class="pv__head">
+      <div class="pv__title"><h2 id="pv-name">${esc(l.name)}</h2>${badgeHtml(l)}${l.isSample ? '<span class="wc__sample">Sample</span>' : ''}</div>
+      <p class="pv__roles"><span class="is-primary">${esc(kindLabel(l))}</span></p>
+      <p class="wc__where">${PIN}<span>${esc(placeText(l))}</span></p>
+      ${loading && l.kind === 'musician' ? '<span class="pv__skel pv__skel--line" aria-hidden="true"></span>' : ''}
+    </header>`;
+}
+const bar = (cls = '') => `<span class="pv__skel${cls}"></span>`;
+const skelRows = (n: number) => `<ul class="pv__skrows" aria-hidden="true">${Array.from({ length: n }, () => `<li><span class="pv__skel pv__skel--sq"></span><span>${bar()}${bar(' pv__skel--short')}</span></li>`).join('')}</ul>`;
 
-export const previewError = (msg: string, retry: boolean) => `<div class="pv pv--error" role="alert">
-  <div class="pv__body"><p class="wp__empty-title">${esc(msg)}</p>
-  <div class="wp__empty-actions">${retry ? '<button type="button" class="btn-app btn-app--sm" data-preview-retry>Try again</button>' : ''}<button type="button" class="btn-app btn-app--ghost btn-app--sm" data-preview-close>Back to results</button></div></div>
-</div>`;
+export const previewSkeleton = (l?: Listing) => {
+  const kind = l?.kind ?? 'musician';
+  const top = l ? knownTop(l) : `<div class="pv__hero"><span class="im im--${kind === 'musician' ? 'portrait' : 'wide'} is-skel"></span></div>`;
+  const head = l ? knownHead(l) : `<header class="pv__head" aria-hidden="true">${bar(' pv__skel--name')}${bar(' pv__skel--line')}</header>`;
+  return `<article class="pv pv--${kind} pv--loading" aria-busy="true" aria-labelledby="pv-name">
+  ${top}
+  <div class="pv__body">
+    ${head}
+    <div class="pv__actions pv__skacts" aria-hidden="true"><span class="pv__skel pv__skel--btn"></span><span class="pv__skel pv__skel--btn"></span></div>
+    <section class="pv__sec" aria-hidden="true">${bar(' pv__skel--h')}${skelRows(3)}</section>
+    <p class="sr-only">Loading ${esc(l?.name ?? 'profile')}</p>
+  </div>
+</article>`;
+};
+
+/** A failed or missing profile keeps what we already know on screen, then says what happened and what to do. */
+export const previewError = (msg: string, retry: boolean, l?: Listing) => `<article class="pv pv--${l?.kind ?? 'musician'} pv--error" role="alert">
+  ${l ? knownTop(l) : ''}
+  <div class="pv__body">
+    ${l ? knownHead(l, false) : ''}
+    <div class="pv__fail"><p class="wp__empty-title">${esc(msg)}</p>
+    <div class="wp__empty-actions">${retry ? '<button type="button" class="btn-app btn-app--sm" data-preview-retry>Try again</button>' : ''}<button type="button" class="btn-app btn-app--ghost btn-app--sm" data-preview-close>Back to results</button></div></div>
+  </div>
+</article>`;
 
 /** What the signed-in visitor shares with this member (see /api/world/:id/overlap). Empty string when nothing overlaps. */
 export interface OverlapView { connected?: boolean; mutualCount: number; mutuals: { handle: string; name: string; photo: string | null }[]; works: { id: string; title: string; cover: string | null; year: string }[] }

@@ -1,78 +1,60 @@
 ---
 /**
- * "When did you start creating?": a short row of recent years and one "Earlier" control that opens a year field
- * (Bogo 2026-12-06: ask how long they've made music, shown publicly, without it feeling like a form). The same
- * value is kept: the year, so "N years" stays right. `live` saves on tap; otherwise the page reads the hidden
- * input and saves it with its own form.
+ * "When did you start creating?" (Bogo 2026-12-13: part of a creative's identity, asked in profile setup and kept
+ * in Edit profile, never in Add a work; optional; a real year for everyone, no vague "Earlier").
+ * One year field from 1930 to this year, with the line it will make on the profile ("Creating since 2016") under it.
+ * `live` saves on its own as soon as the year is complete or cleared; otherwise the page's own form reads the
+ * hidden `since` input (empty = not said) and saves it.
  */
-interface Props { since?: number; live?: boolean }
-const { since = 0, live = false } = Astro.props;
+interface Props { since?: number; live?: boolean; id?: string }
+const { since = 0, live = false, id = 'sr-year' } = Astro.props;
 const y = new Date().getUTCFullYear();
-const RECENT = 8;
-const years = Array.from({ length: RECENT }, (_, i) => y - i);
-const earlier = since > 0 && since < y - RECENT + 1;
 ---
-<div class="sr" data-since data-live={live ? '1' : undefined} data-min="1960" data-max={y} data-recent={y - RECENT + 1}>
+<div class="sr" data-since data-live={live ? '1' : undefined} data-min="1930" data-max={y}>
   <input type="hidden" name="since" value={since || ''} />
-  <div class="sr__row" role="radiogroup" aria-label="The year you started creating">
-    {years.map((n) => <button type="button" role="radio" aria-checked={n === since ? 'true' : 'false'} data-y={n}>{n}</button>)}
-    <button type="button" role="radio" aria-checked={earlier ? 'true' : 'false'} data-earlier>Earlier</button>
+  <div class="sr__line">
+    <input class="input sr__year" id={id} data-since-input inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder={String(y - 5)} value={since ? String(since) : ''} autocomplete="off" aria-describedby={id + '-say'} />
+    <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-since-clear hidden={!since}>Clear</button>
   </div>
-  <div class="sr__earlier" data-earlier-box hidden={!earlier}>
-    <label class="sr__lab" for="sr-year">Type the year</label>
-    <input class="input sr__year" id="sr-year" data-earlier-input inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="1998" value={earlier ? String(since) : ''} autocomplete="off" />
-  </div>
-  <small class="sr__say" data-since-say role="status"></small>
+  <small class="sr__say" id={id + '-say'} data-since-say role="status"></small>
 </div>
 
 <script>
   import { creatingSince } from '@/lib/creating';
   document.querySelectorAll<HTMLElement>('[data-since]').forEach((el) => {
     const input = el.querySelector<HTMLInputElement>('input[name="since"]')!;
+    const yr = el.querySelector<HTMLInputElement>('[data-since-input]')!;
     const say = el.querySelector<HTMLElement>('[data-since-say]')!;
-    const box = el.querySelector<HTMLElement>('[data-earlier-box]')!;
-    const yr = el.querySelector<HTMLInputElement>('[data-earlier-input]')!;
-    const earlierBtn = el.querySelector<HTMLElement>('[data-earlier]')!;
-    const min = Number(el.dataset.min), max = Number(el.dataset.max), recent = Number(el.dataset.recent);
-    const mark = (year: number, isEarlier: boolean) => {
-      el.querySelectorAll<HTMLElement>('[data-y]').forEach((x) => x.setAttribute('aria-checked', !isEarlier && Number(x.dataset.y) === year ? 'true' : 'false'));
-      earlierBtn.setAttribute('aria-checked', isEarlier ? 'true' : 'false');
+    const clear = el.querySelector<HTMLButtonElement>('[data-since-clear]')!;
+    const min = Number(el.dataset.min), max = Number(el.dataset.max);
+    let saved = input.value;
+    const show = (n: number) => { say.textContent = n ? 'On your profile: ' + creatingSince(n) : 'Optional. Leave it empty if you’d rather not say.'; };
+    const save = async (n: number) => {
+      input.value = n ? String(n) : '';
+      clear.hidden = !n;
+      show(n);
+      if (!el.dataset.live || input.value === saved) return;
+      const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: n }) }).catch(() => null);
+      if (r?.ok) { saved = input.value; (window as unknown as { opusToast?: (m: string) => void }).opusToast?.('Saved'); }
+      else say.textContent = 'That didn’t save. Check your connection and try again.';
     };
-    const save = async (year: number) => {
-      say.textContent = creatingSince(year);
-      if (!el.dataset.live) return;
-      const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: year }) }).catch(() => null);
-      say.textContent = r?.ok ? creatingSince(year) + ' · on your profile' : 'That didn’t save. Tap it again.';
-    };
-    if (input.value) say.textContent = creatingSince(Number(input.value));
-    el.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      const b = t.closest<HTMLElement>('[data-y]');
-      if (b) { const n = Number(b.dataset.y); mark(n, false); box.hidden = true; input.value = String(n); void save(n); return; }
-      if (t.closest('[data-earlier]')) { box.hidden = false; mark(0, true); yr.focus(); if (yr.value.length === 4) yr.dispatchEvent(new Event('input')); else { input.value = ''; say.textContent = ''; } }
-    });
-    // Typing the year: kept only when it is a real year, and said plainly when it is not.
+    show(Number(input.value) || 0);
     yr.addEventListener('input', () => {
       yr.value = yr.value.replace(/\D/g, '').slice(0, 4);
-      if (yr.value.length < 4) { say.textContent = ''; return; }
+      if (!yr.value) { void save(0); return; }
+      if (yr.value.length < 4) { say.textContent = 'Four digits, like ' + (max - 5) + '.'; return; }
       const n = Number(yr.value);
       if (n < min || n > max) { say.textContent = 'Enter a year from ' + min + ' to ' + max + '.'; input.value = ''; return; }
-      if (n >= recent) { mark(n, false); box.hidden = true; }
-      input.value = String(n); void save(n);
+      void save(n);
     });
+    clear.addEventListener('click', () => { yr.value = ''; void save(0); yr.focus(); });
   });
 </script>
 
 <style>
   .sr { min-width: 0; }
-  .sr__row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .sr__row button { height: var(--h-ctl); padding: 0 16px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--dur, .15s) var(--ease, ease); }
-  .sr__row button:hover { background: var(--fill-2); color: var(--text); }
-  .sr__row button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .sr__row button[aria-checked='true'] { background: var(--text); color: var(--bg); }
-  .sr__earlier { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-  .sr__earlier[hidden] { display: none; }
-  .sr__lab { font-size: var(--fs-sub); color: var(--text-2); }
-  .sr__year { width: 120px; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+  .sr__line { display: flex; align-items: center; gap: 10px; }
+  .sr__year { width: 132px; font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .sr__line [hidden] { display: none; }
   .sr__say { display: block; min-height: 20px; margin-top: 8px; font-size: var(--fs-meta); color: var(--text-3); }
 </style>

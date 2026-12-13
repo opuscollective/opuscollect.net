@@ -45,7 +45,7 @@ function anchorOf(item: GuideItem): HTMLElement | null {
 /** Busy = leave them alone: music, a call, an upload, typing, a dialog, the drawer or Messages open. */
 export function busy(): boolean {
   const d = document;
-  if (d.querySelector('dialog[open], [data-uploading], .is-uploading, .hint:not([hidden])')) return true;
+  if (d.querySelector('dialog[open], [data-uploading], .is-uploading, .hint:not([hidden]), .world__preview.is-open')) return true;
   if (d.documentElement.matches('.om-open, .msh-open, .kb-open, .drawer-open')) return true;
   for (const m of Array.from(d.querySelectorAll('audio, video'))) if (!(m as HTMLMediaElement).paused) return true;
   const a = d.activeElement;

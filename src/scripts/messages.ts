@@ -661,7 +661,7 @@ function init() {
     const f = document.createDocumentFragment();
     const head = el('h3', 'om__section', 'New message');
     const cancel = el('button', 'om__new-msg', 'Cancel'); cancel.type = 'button'; cancel.addEventListener('click', renderPrivateHome); head.append(cancel);
-    f.append(head, el('div', 'om__state', 'Loading…'));
+    f.append(head, skeleton(4));
     p.convos.replaceChildren(f);
     try {
       const d = await api<{ connected: { other: { handle: string | null; name: string; specialty: string | null; photoKey: string | null } }[] }>('/api/connections');

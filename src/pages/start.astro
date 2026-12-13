@@ -76,7 +76,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               <PlaceSelect selected={profile?.placeId ?? null} required />
               <small>Type your city or ZIP code. Only your city is ever shown, never an address.</small>
             </label>
-            <div class="field"><span>When did you start creating?</span>
+            <div class="field"><span>When did you start creating? <span class="dim">(optional)</span></span>
               <SinceRow />
             </div>
             <div data-status class="form-status"></div>

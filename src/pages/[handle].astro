@@ -196,7 +196,7 @@ const leadPicked = !!lead && leadIds.includes(lead.id);
 const todo = !isOwner ? [] : [
   !ownPhoto && { label: 'Portrait', hint: 'A photograph leads your page.', href: '/account/profile', cta: 'Add a photo' },
   !p.bio && { label: 'Bio', hint: 'A few lines on who you are and what you make.', href: '/account/profile', cta: 'Add a bio' },
-  !page.since && { label: 'Creating since', hint: 'The year you started.', href: '/works/add', cta: 'Add the year' },
+  !page.since && { label: 'Creating since', hint: 'The year you started.', href: '/account/profile#pe-about', cta: 'Add the year' },
   works.length + creditRows.length + p.credits.length === 0 && { label: 'Your work', hint: 'Search a song or project, then tap what you did.', href: '/works/add', cta: 'Add a work' },
   !leadPicked && works.length > 1 && { label: 'Lead work', hint: 'Your newest release opens your Collection. Pick another as your Featured work.', href: '/account/page', cta: 'Choose' },
   ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),

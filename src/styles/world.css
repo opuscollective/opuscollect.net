@@ -289,7 +289,7 @@
 .pv__hero::after { content: ''; position: absolute; inset: auto 0 0; height: 45%; background: linear-gradient(to top, var(--c-surface-1), transparent); pointer-events: none; }
 .pv__body { position: relative; padding: 0 18px 20px; }
 .pv__head { position: relative; margin-top: -34px; display: flex; flex-direction: column; gap: 6px; }
-.pv--error .pv__body, .pv--error .pv__head { margin-top: 0; padding-top: 28px; }
+.pv--error .pv__body:first-child { padding-top: 28px; }
 .pv__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pv__title h2 { font-size: 21px; font-weight: 500; letter-spacing: -0.025em; line-height: 1.15; color: var(--c-text); }
 .pv__title .vb { width: 20px; height: 20px; }
@@ -346,9 +346,27 @@
 .pg__nav button:hover { background: var(--surface-raised); }
 .pg__nav button:focus-visible { outline: var(--focus-ring); }
 
-.pv__skel { display: block; height: 14px; margin-top: 14px; border-radius: 4px; background: linear-gradient(90deg, var(--surface-sunken) 0%, var(--surface-hover) 50%, var(--surface-sunken) 100%); background-size: 200% 100%; animation: wc-shimmer 1.4s ease-in-out infinite; }
+.pv__skel { display: block; height: 12px; margin-top: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-sunken) 0%, var(--surface-hover) 50%, var(--surface-sunken) 100%); background-size: 200% 100%; animation: wc-shimmer 1.4s ease-in-out infinite; }
 .pv__skel--short { width: 60%; }
-.pv--loading .pv__head { margin-top: -34px; }
+/* The loading card has the finished card's shapes: a tagline line, two buttons, a section with three work rows. */
+.pv__head .pv__skel--line { width: min(220px, 60%); height: 12px; margin-top: 6px; }
+.pv__skel--name { width: 55%; height: 26px; margin-top: 0; }
+.pv__skacts .pv__skel--btn { flex: 1 1 0; height: var(--h-ctl-sm, 36px); margin: 0; border-radius: var(--r-pill, 999px); }
+@media (max-width: 960px) { .pv__skacts .pv__skel--btn { height: var(--h-ctl, 44px); } }
+.pv__skel--h { width: 64px; height: 10px; margin: 0 0 14px; }
+.pv__skrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.pv__skrows li { display: flex; align-items: center; gap: 12px; }
+.pv__skrows li > span:last-child { flex: 1; min-width: 0; }
+.pv__skrows .pv__skel { margin-top: 0; }
+.pv__skrows .pv__skel + .pv__skel { margin-top: 8px; }
+.pv__skel--sq { flex: none; width: 44px; height: 44px; border-radius: var(--r-xs, 4px); }
+.pv__fail { margin-top: 22px; text-align: center; }
+.pv__fail .wp__empty-actions { justify-content: center; }
+.pv--loading .pv__sec { border-top: 1px solid var(--line-faint); margin-top: 16px; }
+/* When the profile lands, what was already on screen stays still; only what is new fades in. */
+.pv--in .pv__body > :not(.pv__head), .pv--in .pv__head > :not(.pv__title):not(.pv__roles):not(.wc__where) { animation: pv-in 220ms var(--ease, ease) both; }
+@keyframes pv-in { from { opacity: 0; } }
+html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fluid']) .pv--in .pv__head > * { animation: none; }
 
 /* Empty, no-results and error states: short, with something to do next */
 .wp__empty { padding: 28px 22px; display: flex; flex-direction: column; gap: 6px; }
@@ -490,6 +508,15 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   .world__scrim { position: fixed; z-index: 55; }
   .pv__body { padding: 0 18px 40px; }
   .pv__title h2 { font-size: 24px; }
+}
+/* Tablets: the profile is its own sheet, a reading width in the middle with the page still visible at the sides,
+   not a phone layout stretched across 800px. Bigger picture and name for the larger screen. */
+@media (min-width: 700px) and (max-width: 960px) {
+  .world__preview[data-pv='sheet'] { width: min(640px, calc(100% - 64px)); margin-inline: auto; height: calc(100svh - 72px); }
+  .world__preview[data-pv='sheet'] .pv__body { padding: 0 32px 48px; }
+  .pv--musician .pv__hero { padding-top: 48px; }
+  .pv--musician .pv__hero .im { width: 176px; }
+  .world__preview[data-pv='sheet'] .pv__title h2 { font-size: 32px; }
 }
 .wp__results[hidden] { display: none; }
 
@@ -866,6 +893,8 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
 /* Preview: what you share with this member (signed in, real data only). */
 .pv__overlap { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; }
 .pv__overlap[hidden] { display: none; }
+.pv__overlap.is-in { animation: pv-in 220ms var(--ease, ease) both; }
+html:not([data-motion='fluid']) .pv__overlap.is-in { animation: none; }
 .pv__ov { margin: 0; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--text-3); text-wrap: balance; }
 .pv__ov b { font-weight: 500; color: var(--text); }
 .pv__ov i { font-style: normal; color: var(--c-fg-ghost); }
