@@ -37,6 +37,7 @@ import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
 import { listPublicDemos } from '@/server/demos';
 import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityHidden } from '@/server/status';
+import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
 import '@/styles/app.css';
 import '@/styles/clans.css';
@@ -93,7 +94,7 @@ const firstNames = people.faces.slice(0, 2).map((f) => f.name.split(' ')[0]);
 const workingOn = DEMOS_ENABLED && viewer ? await listPublicDemos(db, viewer, { ownerId, max: 3 }).catch(() => []) : [];
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
-const live = viewer && p.status === 'published' && (isOwner || !(await activityHidden(Astro.locals.runtime.env, ownerId).catch(() => true)))
+const live = viewer && p.status === 'published' && (isOwner || (!(await activityHidden(Astro.locals.runtime.env, ownerId).catch(() => true)) && !(await isBlockedEitherWay(db, viewer.id, ownerId).catch(() => true))))
   ? await presenceOf(db, ownerId).catch(() => null) : null;
 const liveSeat = live && viewer && !isOwner ? await viewerSeat(db, live.sessionId, viewer.id).catch(() => null) : 'host';
 const liveAct = !live ? null : liveSeat === 'host' || liveSeat === 'in' ? { label: 'Open session', quiet: false } : liveSeat === 'asked' ? { label: 'Asked to join', quiet: true }
