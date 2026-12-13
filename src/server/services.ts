@@ -23,7 +23,7 @@ import { mediaUrl } from './profiles';
 import { isBlockedEitherWay } from './connections';
 import { notify } from './notify';
 import { demosReady, inviteCollaborator } from './demos';
-import { feeBps, payAdapter, PayError, type PayAdapter } from './pay';
+import { feeBps, feeMinCents, payAdapter, PayError, type PayAdapter } from './pay';
 import type { SessionUser } from './session';
 
 /** The version of the service terms both people accept with a proposal. Draft until a lawyer has read them. */
@@ -435,7 +435,7 @@ export async function actOnProject(env: Env, user: SessionUser, idRaw: unknown, 
     }
     const bps = adapter ? feeBps(env) : 0;
     sets.push('accepted_at = ?', 'terms_version = ?', 'fee_bps = ?', 'fee_cents = ?', 'pay_state = ?', 'pay_provider = ?');
-    vals.push(t, TERMS_VERSION, bps, platformFee(r.price_cents, bps), adapter ? 'unpaid' : 'none', adapter?.name ?? '');
+    vals.push(t, TERMS_VERSION, bps, platformFee(r.price_cents, bps, adapter ? feeMinCents(env) : 0), adapter ? 'unpaid' : 'none', adapter?.name ?? '');
   }
   if (action === 'deliver') { sets.push('delivered_at = ?'); vals.push(t); }
   if (action === 'revise') { if (note.length < 10) throw new HttpError(400, 'Say what should change.', 'note'); sets.push('revisions_used = revisions_used + 1'); }

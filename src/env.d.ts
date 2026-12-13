@@ -49,6 +49,7 @@ interface Env {
   /** The signing secret of the Stripe webhook endpoint (`whsec_...`). Secret. */
   STRIPE_WEBHOOK_SECRET?: string;
   /** Platform fee in basis points (1000 = 10%). A proposal, never shown publicly. */
+  PLATFORM_MIN_FEE_CENTS?: string;
   PLATFORM_FEE_BPS?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;

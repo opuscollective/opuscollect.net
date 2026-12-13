@@ -58,6 +58,12 @@ export function feeBps(env: Env): number {
   return Number.isFinite(n) && n >= 0 && n <= 3000 ? Math.round(n) : 1000;
 }
 
+/** The smallest platform fee on a project, in cents. A proposal like the rate (Bogo 2026-12-13: consider $3). */
+export function feeMinCents(env: Env): number {
+  const n = Number(env.PLATFORM_MIN_FEE_CENTS ?? '300');
+  return Number.isFinite(n) && n >= 0 && n <= 5000 ? Math.round(n) : 300;
+}
+
 /* ------------------------------------------------------------------ mock */
 
 function mockAdapter(): PayAdapter {

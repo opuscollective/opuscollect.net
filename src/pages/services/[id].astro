@@ -41,7 +41,7 @@ const first = s.by.name.split(' ')[0];
           <h2>Ask {first} about this</h2>
           <input type="hidden" name="serviceId" value={s.id} />
           <label class="field"><span>Your project</span><textarea class="textarea" name="brief" maxlength="1500" placeholder="What you’re making, what you need, and when you need it."></textarea></label>
-          <p class="sv-fine">Asking is free and commits you to nothing. {first} replies with a proposal: the exact scope, date and price. The project starts only if you accept it.{!pay.on && ' Opus does not process payment yet, so you two arrange payment yourselves.'}</p>
+          <p class="sv-fine">Asking is free and commits you to nothing. {first} replies with a proposal: the exact scope, date and price. The project starts only if you accept it.{!pay.on && ' Payments through Opus are coming soon. Until then you two arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</p>
           <div data-status class="form-status"></div>
           <button class="btn-app btn-app--lg" type="submit">Send</button>
         </form>

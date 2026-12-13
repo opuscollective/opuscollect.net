@@ -93,7 +93,7 @@ const body = (o: unknown) => JSON.stringify(o);
               <div><dt>Revisions</dt><dd>{revisionsLabel(p.revisions)}</dd></div>
             </dl>
             {p.scope && <p class="sv-text">{p.scope}</p>}
-            <label class="sv-check"><input type="checkbox" data-agree /><span>I agree to the scope, price and dates below, and to the <a class="link" href="/legal/terms" target="_blank" rel="noopener">service terms</a>.{!pay.on && ' Opus does not process payment yet: ' + first + ' and I arrange payment ourselves.'}</span></label>
+            <label class="sv-check"><input type="checkbox" data-agree /><span>I agree to the scope, price and dates below, and to the <a class="link" href="/legal/terms" target="_blank" rel="noopener">service terms</a>.{!pay.on && ' Payments through Opus are coming soon: until then ' + first + ' and I arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</span></label>
           </div>
         )}
         {ok('deliver') && (
@@ -145,7 +145,7 @@ const body = (o: unknown) => JSON.stringify(o);
           </div>
         )}
         {p.payState !== 'none' && p.priceCents != null && role === 'client' && !admin && <p class="sv-fine" style="margin-top:var(--s-4)">You pay {money(p.priceCents, p.currency)}. Opus adds nothing on top.{pay.test && ' This is a test: no real money moves.'}</p>}
-        {p.payState === 'none' && !['inquiry', 'proposed'].includes(p.status) && !closed && <p class="sv-fine" style="margin-top:var(--s-4)">Opus did not process payment for this project. Payment is between the two of you.</p>}
+        {p.payState === 'none' && !['inquiry', 'proposed'].includes(p.status) && !closed && <p class="sv-fine" style="margin-top:var(--s-4)">Opus did not handle payment for this project, so it is not recorded as paid here. Payment is directly between the two of you, and Opus does not protect or guarantee it. Payments through Opus are coming soon.</p>}
       </section>
 
       {!admin && !['inquiry', 'proposed'].includes(p.status) && !closed && (

@@ -3,6 +3,7 @@
  * Services: paid professional work on Opus. Three views on one page: services offered, paid opportunities posted,
  * and the member's own projects. Members only. Order is newest first and is never paid for.
  */
+import { payAdapter } from '@/server/pay';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import { CATEGORIES, MODE_LABEL, budgetLabel, categoryLabel, isCategory, money, priceLabel, turnaroundLabel } from '@/lib/services';
@@ -32,6 +33,7 @@ const waiting = projects.filter(needsMe).length;
 const open = projects.filter((p) => !['completed', 'declined', 'withdrawn', 'cancelled'].includes(p.status));
 const past = projects.filter((p) => !open.includes(p));
 const link = (t: string, c = '') => '/services' + (t === 'services' && !c ? '' : '?' + new URLSearchParams({ ...(t !== 'services' ? { tab: t } : {}), ...(c ? { cat: c } : {}) }).toString());
+const payOn = !!payAdapter(Astro.locals.runtime.env);
 ---
 <BaseLayout title="Services" description="Paid professional work on Opus." noindex>
   <section class="app">
@@ -44,6 +46,7 @@ const link = (t: string, c = '') => '/services' + (t === 'services' && !c ? '' :
         </div>
       </header>
       <p class="sv__lede">Hire a professional, or get hired. Everything here is paid work, agreed in writing before it starts.</p>
+      {!payOn && <p class="sv-fine">Payments through Opus are coming soon. Until then payment is arranged directly between the two people, outside Opus.</p>}
 
       <nav class="sv__tabs" aria-label="Services">
         <a href={link('services')} aria-current={tab === 'services' ? 'page' : undefined}>Professionals</a>

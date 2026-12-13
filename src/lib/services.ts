@@ -31,7 +31,7 @@ export const SERVICE_LIMITS = {
   /** Open opportunities one member can have at a time. */
   openOpportunities: 5,
   /** Smallest and largest price, in cents. The floor exists because card fees swallow tiny amounts (docs/services-and-payments.md). */
-  minCents: 1000, maxCents: 2_000_000,
+  minCents: 3000, maxCents: 2_000_000,
   maxTurnaroundDays: 180, maxRevisions: 10,
   inquiriesPerDay: 10, proposalsPerDay: 15,
   /** Unanswered inquiries one person may have waiting with the same provider. */

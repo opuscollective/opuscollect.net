@@ -113,6 +113,66 @@ Fixed from the newcomer check: every payment line says "Test payment" or "Test p
 
 Left open, for Bogo or other threads: Services has no place in the navigation yet; `/business` still says "Opus takes 20%" on studio bookings, which sits beside a 10% proposal here; the service terms page says nothing about paid work yet; Stripe may let a provider on an Express account pay themselves out from their own dashboard, which would weaken "released on approval" (to check on the first run with test keys); payout retry has no timer (`sweepReleases` is ready for one, a production config change); a connection made by accepting a project stays after a cancel.
 
+## 11. Bogo's decisions, 2026-12-13, and what follows from them
+
+**Decided.** Founding Creatives may list services, receive inquiries and agree projects with **payments off**. Every screen says payments through Opus are coming soon, that payment is arranged directly between the two people outside Opus, and that Opus does not handle, protect or guarantee it. A project is never shown as paid unless a supported payment mechanism verified it (`pay_state` stays `none`). 10% is the **working proposal**, not public pricing; a $3 minimum fee (`PLATFORM_MIN_FEE_CENTS`, default 300) and a **$30 minimum project** (`SERVICE_LIMITS.minCents`) are in the code as proposals. US-only for commercial transactions is to be explored (membership is not restricted). The 20% claim is gone from the Business page and nothing priced replaced it. Everything stays in test mode; no live payments, binding pricing, merge to main or production migration without his approval.
+
+**Done.** Migration 0045 is on the **preview** database only (`opus-db-preview`, id `222a516b…`, applied 2026-12-13 after checking that `wrangler.jsonc` binds previews to it and production to a different database, `opus-db`, id `19bb8afa…`, which was not touched). The preview database still lacks migrations 0030 (notifications for every feature) and 0031 (Demos): until they are applied there, Services works on the preview but its activity raises no notification and files cannot be shared through a Demo. Services has a row in the phone drawer and in More, shown only where the server reports Services on.
+
+### Unit economics with the proposed configuration
+Configuration: destination charges, Opus pays Stripe's fees, 10% from the professional with a $3 minimum, $30 minimum project. Stripe's published US prices: 2.9% + 30¢ a card charge, 0.25% + 25¢ a payout, $2 for each connected account in a month it is paid out.
+
+| Project | Opus fee | Card + payout | Left for Opus | If fully refunded |
+|---|---|---|---|---|
+| $30 | $3.00 | $1.50 | $1.50 | −$1.17 |
+| $50 | $5.00 | $2.13 | $2.87 | −$1.75 |
+| $100 | $10.00 | $3.70 | $6.30 | −$3.20 |
+| $200 | $20.00 | $6.85 | $13.15 | −$6.10 |
+| $500 | $50.00 | $16.30 | $33.70 | −$14.80 |
+
+Other costs on top, per event and not per project:
+- **$2 a month** per professional who is paid out that month. A professional whose only job that month is $30 costs Opus 50¢; break-even is one $45 job or two $30 jobs.
+- **Refunds**: Stripe keeps its processing fee on a refunded charge, so each full refund costs Opus the card fee (last column), and the Opus fee is returned.
+- **Chargebacks**: Stripe charges a dispute fee per chargeback (listed at $15 in the US; confirm the current figure in the dashboard), and the disputed amount is taken from Opus first. One lost $200 chargeback that cannot be recovered from the professional wipes out the margin of about sixteen $200 projects.
+- **International cards and currency conversion** cost more (about 1.5% and 1% extra), which is one reason to start US-only.
+- **Tax forms**: $2.99 per 1099 e-filed with the IRS, $1.49 per state, for professionals over the reporting threshold.
+- Not Stripe: email, Cloudflare (free tier today), and the time a person at Opus spends on reviews.
+
+### Payment configurations Stripe supports, and who carries what
+| | A. Destination charges, Opus pays fees (built) | B. Direct charges, Stripe sets pricing | C. Separate charges and transfers |
+|---|---|---|---|
+| Merchant on the client's statement | Opus | The professional | Opus |
+| Who pays Stripe's fees | Opus (from the 10%) | The professional | Opus |
+| Refunds and chargebacks debit | Opus first, recovered from the professional by reversing the transfer | The professional's balance | Opus |
+| If the professional's balance cannot cover a loss | Opus | Stripe, when Stripe carries negative-balance liability; Opus if Opus chose to carry it | Opus |
+| Per-account, payout and tax-form fees to Opus | Yes | No | Yes |
+| Control over release on approval | Yes (manual payouts) | Weak (the professional controls their own payouts) | Yes, but Opus holds the money |
+| Opus's net on a $100 project at 10% | about $6.30 | about $10 | about $6.30 |
+
+- **A** gives Opus the "pay now, released on approval" promise and the exposure: worst case per project is the full price plus the dispute fee when a professional has been paid out and cannot repay.
+- **B** removes almost all of that exposure and all of Stripe's per-account costs, and Opus keeps the whole fee. It costs the product its hold: Opus cannot stop a professional being paid before the client approves. The professional also sees Stripe's processing fee on top of Opus's 10%.
+- **C** is excluded: it is Opus holding client funds, which Bogo ruled out.
+- A middle path inside **A**: Stripe lets a platform choose that **Stripe, not the platform, is liable for connected accounts' negative balances**, which goes with Stripe-owned pricing and onboarding. Whether that combination is offered together with manual payouts for a new US platform has to be confirmed with Stripe when the test account exists. It is the first question for Stripe.
+- Whichever is chosen, exposure is limited in code by the $2,000 project ceiling, and can be limited further by not paying out until the review period ends and by keeping the first projects of a new professional small.
+
+### Release, review period and silence (proposal, not policy)
+- Delivery starts a **review period** (proposal: 5 days). The client approves, asks for changes within the agreed revisions, or asks Opus to review.
+- Reminders to the client on day 2 and day 4. **Silence for the whole period counts as approval** and the payout is released, so a professional is never left unpaid by an unresponsive client. This needs a timer (not built; a production configuration change).
+- A professional who goes silent after payment: the client can cancel for a full refund after the agreed delivery date plus a grace period (proposal: 7 days).
+- Either person can ask Opus to review at any time once money has moved; money is frozen while a person at Opus reads the record.
+
+### Cancellation and refunds for custom creative work (to decide; nothing here is final)
+Custom work has value before the first formal delivery, so "full refund until delivery" is not automatically fair to the professional, and "no refund once started" is not fair to the client. Circumstances to settle:
+1. Cancelled before the professional has started: full refund.
+2. Cancelled by the client after work has started, before delivery: options are (a) full refund always, (b) a **kill fee** the two agree in the proposal (for example 25%), kept by the professional, (c) the professional proposes a partial amount and the client accepts or it goes to review.
+3. Cancelled by the professional: full refund.
+4. After delivery: no automatic refund; revisions first, then review by Opus, which can complete, refund in full or split.
+5. Who bears Stripe's kept processing fee on a refund (Opus today in configuration A).
+My suggestion to discuss: (b), an optional kill fee written into the proposal the client accepts, because it is agreed in advance and needs no judgment by Opus. It needs partial refunds, which are not built.
+
+### Stripe test credentials, precisely
+Section 6 has the steps. The rules: only keys that begin `sk_test_` and `whsec_`; entered by Bogo himself in Cloudflare, Worker `opuscollect-net`, Settings, Variables and secrets, with **Previews Base** switched on, type **Secret** for both keys and a plain variable `PAY_MODE` = `stripe`; never under Production, never in chat, the repository or a screenshot. The code refuses a live key even if one is entered.
+
 ## Sources
 
 - Stripe, charge types: https://docs.stripe.com/connect/charges

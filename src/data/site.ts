@@ -148,6 +148,7 @@ export const ACCOUNT_MENU = [
 export const MEMBER_MORE = [
   { label: 'Connections', href: '/network', badge: 'req' },
   { label: 'My Cities', href: '/world/cities' },
+  { label: 'Services', href: '/services', services: true },
   { label: 'List your studio', href: '/business' },
   { label: 'Your bookings', href: '/account/bookings' },
   { label: 'Settings', href: '/account' },
@@ -163,12 +164,14 @@ export const MEMBER_MORE = [
  * Charts, Airplay, Venues) gets a row here, in its group or a new one, on the day it works, and never a tab.
  * `sessions` rows are drawn only once Sessions has given its tab to Discover (DISCOVER_ENABLED).
  */
-export const MEMBER_DRAWER: { title: string; links: { label: string; href: string; icon: string; when?: 'discover'; badge?: 'req' | 'ses'; discord?: boolean }[] }[] = [
+export const MEMBER_DRAWER: { title: string; links: { label: string; href: string; icon: string; when?: 'discover'; badge?: 'req' | 'ses'; discord?: boolean; services?: boolean }[] }[] = [
   { title: 'Yours', links: [
     { label: 'Works', href: '/works/mine', icon: 'disc' },
     { label: 'Sessions', href: '/world?show=sessions', icon: 'wave', when: 'discover', badge: 'ses' },
     { label: 'Groups', href: '/clans/mine', icon: 'group' },
     { label: 'Events', href: '/events', icon: 'ticket' },
+    // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).
+    { label: 'Services', href: '/services', icon: 'services', services: true },
     { label: 'Cities', href: '/world/cities', icon: 'pin' },
   ] },
   { title: 'Studios', links: [
