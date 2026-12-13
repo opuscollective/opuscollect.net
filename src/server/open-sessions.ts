@@ -12,6 +12,8 @@
  *   the invited, never listed in Happening.
  * Real rows only. Safe before migrations 0019 and 0021 reach a database (`sessionsReady`, `invitesReady`).
  */
+import { notify, settleNotice } from './notify';
+import { track } from './track';
 import { ensurePlace } from './places';
 import { HttpError, now, randomId, str, audit } from './util';
 import { limit } from './ratelimit';
@@ -145,7 +147,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   if (more) {
     await env.DB.prepare('UPDATE open_sessions SET remote = ?, studio_profile_id = ?, visibility = ? WHERE id = ?').bind(remote ? 1 : 0, picked?.id ?? null, body.visibility === 'invite' ? 'invite' : 'public', id).run();
     const handles = Array.isArray(body.invite) ? [...new Set(body.invite.map((h) => str(h, 60)).filter(Boolean))].slice(0, MAX_INVITES) : [];
-    for (const h of handles) await invite(env.DB, id, user.id, h, t).catch(() => undefined);
+    for (const h of handles) await invite(env, id, user.id, h, t, title).catch(() => undefined);
   }
   if (inDiscord) {
     // If Discord refuses, the session still opens, on the server's ordinary invite.
@@ -159,11 +161,13 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     }
   }
   await audit(env.DB, user.id, 'open_session.create', { id });
+  await track(env, user.id, 'session_started');
   return { id, href: '/sessions/' + id, moved };
 }
 
 /** Invites one member by handle: a published member, not the host, not blocked either way, not already in or asked. */
-async function invite(db: D1Database, sessionId: string, hostId: string, handle: string, t: number) {
+async function invite(env: Env, sessionId: string, hostId: string, handle: string, t: number, title: string) {
+  const db = env.DB;
   const p = await db.prepare(`SELECT p.owner_user_id AS id FROM profiles p WHERE p.handle = ?1 AND p.kind = 'musician' AND p.status = 'published' AND p.owner_user_id != ?2
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id = p.owner_user_id) OR (b.blocker_id = p.owner_user_id AND b.blocked_id = ?2))
       AND NOT EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = ?3 AND j.user_id = p.owner_user_id)`).bind(handle.replace(/^@/, '').toLowerCase(), hostId, sessionId).first<{ id: string }>();
@@ -171,6 +175,7 @@ async function invite(db: D1Database, sessionId: string, hostId: string, handle:
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM open_session_invites WHERE session_id = ?').bind(sessionId).first<{ n: number }>())?.n ?? 0;
   if (n >= MAX_INVITES) throw new HttpError(400, `Up to ${MAX_INVITES} invites at a time.`);
   await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(sessionId, p.id, t).run();
+  await notify(env, p.id, 'session_invite', hostId, sessionId, { title }, { mail: true });
 }
 
 /** Studios to pick from when opening a session: by name, or the ones in the member's own city when nothing is typed. Real published studios only. */
@@ -287,20 +292,24 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   if (action === 'invite') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
     if (!(await invitesReady(db))) throw new HttpError(503, 'Invites open here soon.');
-    await invite(db, s.id, user.id, str(target, 60), t);
+    await invite(env, s.id, user.id, str(target, 60), t, s.title);
     return { ok: true };
   }
   if (action === 'uninvite') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
     await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(s.id, str(target, 60)).run();
+    await settleNotice(db, str(target, 60), 'session_invite', s.id);
     return { ok: true };
   }
   if (action === 'accept-invite' || action === 'decline-invite') {
     const r = await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(s.id, user.id).run();
     if (!r.meta.changes) throw new HttpError(404, 'That invite is gone.');
+    await settleNotice(db, user.id, 'session_invite', s.id);
     if (action === 'accept-invite') {
       if (s.left <= 0) { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw new HttpError(409, 'Every spot is taken.'); }
       await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'accepted', ?, ?) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = excluded.updated_at`).bind(s.id, user.id, t, t).run();
+      await notify(env, s.host.userId, 'session_joined', user.id, s.id, { title: s.title });
+      await track(env, user.id, 'session_joined');
     }
     return { ok: true };
   }
@@ -311,11 +320,13 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     const blocked = await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, s.host.userId).first();
     if (blocked) throw new HttpError(403, 'This session isn’t available.');
     // Asking again after a decline isn't offered; the host has answered.
-    await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'requested', ?, ?) ON CONFLICT (session_id, user_id) DO NOTHING`).bind(s.id, user.id, t, t).run();
+    const asked = await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'requested', ?, ?) ON CONFLICT (session_id, user_id) DO NOTHING`).bind(s.id, user.id, t, t).run();
+    if (asked.meta.changes) { await notify(env, s.host.userId, 'session_request', user.id, s.id, { title: s.title }, { mail: true }); await track(env, user.id, 'session_asked'); }
     return { ok: true };
   }
   if (action === 'leave') {
     await db.prepare('DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status IN (\'requested\', \'accepted\')').bind(s.id, user.id).run();
+    await settleNotice(db, s.host.userId, 'session_request', s.id, user.id);
     return { ok: true };
   }
   if (action === 'accept' || action === 'decline') {
@@ -324,6 +335,9 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (action === 'accept' && s.left <= 0) throw new HttpError(409, 'Every spot is taken.');
     const r = await db.prepare(`UPDATE open_session_joins SET status = ?, updated_at = ? WHERE session_id = ? AND user_id = ? AND status = 'requested'`).bind(action === 'accept' ? 'accepted' : 'declined', t, s.id, who).run();
     if (!r.meta.changes) throw new HttpError(404, 'That request is gone.');
+    await settleNotice(db, user.id, 'session_request', s.id, who);
+    await notify(env, who, action === 'accept' ? 'session_accepted' : 'session_declined', user.id, s.id, { title: s.title }, { mail: action === 'accept' });
+    if (action === 'accept') await track(env, who, 'session_joined');
     return { ok: true };
   }
   throw new HttpError(400, 'Unknown action.');

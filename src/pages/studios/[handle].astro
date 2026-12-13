@@ -73,6 +73,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
           {studio.instagram && <a class="link" href={studio.instagram} rel="noopener nofollow ugc" target="_blank">Instagram</a>}
         </p></section>
       )}
+      {!isOwner && <p><button class="report-link" type="button" data-report-kind="profile" data-report-id={studio.handle} data-report-name={studio.name}>Report this listing</button></p>}
     </div>
 
     <aside class="sp__book" id="book" aria-label="Request a booking">

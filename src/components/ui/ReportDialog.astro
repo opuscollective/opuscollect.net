@@ -1,0 +1,88 @@
+---
+/**
+ * Report something (Bogo 2026-12-12). One dialog for the whole site: any element with
+ * data-report-kind ("profile" | "work" | "demo" | "session" | "post") and data-report-id opens it.
+ * data-report-name is the name shown in the title. Signed-out visitors are sent to sign in first.
+ * Reasons and rules: src/server/reports.ts. A report hides nothing by itself; a person at Opus reads it.
+ */
+import { REPORT_REASONS } from '@/server/reports';
+---
+<dialog class="rpt" data-report-dialog aria-labelledby="rpt-t">
+  <form class="rpt__f" method="dialog" data-report-form novalidate>
+    <h2 class="rpt__t" id="rpt-t">Report <span data-report-what>this</span></h2>
+    <p class="rpt__s">Only Opus sees who reported. Nothing is removed automatically; a person reads every report.</p>
+    <fieldset class="rpt__r">
+      <legend class="label">What’s wrong?</legend>
+      {Object.entries(REPORT_REASONS).map(([k, label]) => <label class="rpt__o"><input type="radio" name="reason" value={k} required /><span>{label}</span></label>)}
+    </fieldset>
+    <label class="field"><span>Anything we should know <small data-report-opt>(optional)</small></span>
+      <textarea class="input" name="note" rows="3" maxlength="1000"></textarea>
+    </label>
+    <p class="rpt__e" data-report-err role="alert" hidden></p>
+    <div class="rpt__a">
+      <button class="btn-app btn-app--ghost" type="button" data-report-cancel>Cancel</button>
+      <button class="btn-app" type="submit">Send report</button>
+    </div>
+  </form>
+  <div class="rpt__done" data-report-done hidden>
+    <h2 class="rpt__t">Report sent.</h2>
+    <p class="rpt__s">Thank you. We’ll look at it. You can also block someone from the ··· on their page, so they can’t reach you.</p>
+    <div class="rpt__a"><button class="btn-app" type="button" data-report-cancel>Done</button></div>
+  </div>
+</dialog>
+<script>
+  const dlg = document.querySelector<HTMLDialogElement>('[data-report-dialog]');
+  if (dlg) {
+    const form = dlg.querySelector<HTMLFormElement>('[data-report-form]')!;
+    const done = dlg.querySelector<HTMLElement>('[data-report-done]')!;
+    const err = dlg.querySelector<HTMLElement>('[data-report-err]')!;
+    const opt = dlg.querySelector<HTMLElement>('[data-report-opt]')!;
+    let target: { kind: string; id: string } | null = null;
+    document.addEventListener('click', (e) => {
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>('[data-report-kind][data-report-id]');
+      if (!el) return;
+      e.preventDefault();
+      if (!document.documentElement.classList.contains('is-signed-in')) { location.href = '/sign-in?next=' + encodeURIComponent(location.pathname); return; }
+      target = { kind: el.dataset.reportKind!, id: el.dataset.reportId! };
+      dlg.querySelector('[data-report-what]')!.textContent = el.dataset.reportName || 'this';
+      form.reset(); form.hidden = false; done.hidden = true; err.hidden = true;
+      el.closest('details')?.removeAttribute('open');
+      dlg.showModal();
+    });
+    // A copyright report has to say what is theirs, so the note stops being optional.
+    form.addEventListener('change', () => { opt.textContent = new FormData(form).get('reason') === 'copyright' ? '(say what is yours and where it appears)' : '(optional)'; });
+    dlg.querySelectorAll('[data-report-cancel]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!target) return;
+      const fd = new FormData(form);
+      if (!fd.get('reason')) { err.textContent = 'Choose what’s wrong.'; err.hidden = false; return; }
+      const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]')!; btn.disabled = true;
+      const r = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...target, reason: fd.get('reason'), note: fd.get('note') }) }).catch(() => null);
+      btn.disabled = false;
+      if (r?.ok) { form.hidden = true; done.hidden = false; return; }
+      const d = r ? await r.json().catch(() => ({})) as { error?: string } : {};
+      err.textContent = d.error ?? 'Couldn’t send. Check your connection and try again.'; err.hidden = false;
+    });
+  }
+</script>
+<style is:global>
+  .rpt { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -30px rgba(0, 0, 0, .6); overflow: auto; }
+  .rpt::backdrop { background: rgba(0, 0, 0, .55); }
+  .rpt__f, .rpt__done { display: flex; flex-direction: column; gap: 16px; padding: clamp(20px, 5vw, 28px); }
+  .rpt__f[hidden], .rpt__done[hidden] { display: none; }
+  .rpt__t { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .rpt__s { margin: -8px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+  .rpt__r { margin: 0; padding: 0; border: 0; }
+  .rpt__r legend { margin-bottom: 4px; padding: 0; }
+  .rpt__o { display: flex; align-items: center; gap: 12px; min-height: var(--h-ctl); border-bottom: 1px solid var(--line-faint); font-size: var(--fs-ui); cursor: pointer; }
+  .rpt__o input { width: 18px; height: 18px; margin: 0; accent-color: var(--text); }
+  .rpt__e { margin: 0; font-size: var(--fs-sub); color: var(--danger, #e5484d); }
+  .rpt__a { display: flex; justify-content: flex-end; gap: 8px; }
+  @media (max-width: 520px) { .rpt__a .btn-app { flex: 1; } }
+  /* The quiet "Report" link under a page's content. */
+  .report-link { display: inline-flex; align-items: center; min-height: var(--h-ctl); padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-sub); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+  .report-link:hover { color: var(--text); }
+  .report-link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-xs); }
+</style>

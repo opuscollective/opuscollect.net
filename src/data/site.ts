@@ -151,6 +151,8 @@ export const MEMBER_MORE = [
   { label: 'List your studio', href: '/business' },
   { label: 'Your bookings', href: '/account/bookings' },
   { label: 'Settings', href: '/account' },
+  { label: 'Invite someone', href: '/account/invite' },
+  { label: 'Help and feedback', href: '/account/help' },
   { label: 'About', href: '/about' },
   { label: 'Privacy and terms', href: '/legal' },
 ] as const;
@@ -183,3 +185,20 @@ export const FOOTER_NAV = [
 
 /** The Opus Discord server's id (Bogo 2026-12-03). Not a secret; the Worker setting DISCORD_VOICE_GUILD_ID wins when it is set. */
 export const OPUS_DISCORD_GUILD_ID = '1338251499595104287';
+
+/**
+ * Legal facts shown on /legal/* (Bogo to supply; blank = the page says it is still to be added). The documents are
+ * DRAFTS for early access and say so on the page until a lawyer has reviewed them: flip `reviewed` only then.
+ */
+export const LEGAL = {
+  /** The legal person or company that operates Opus. */
+  entity: '',
+  /** Where privacy, copyright and legal requests are sent. */
+  email: '',
+  /** The US state whose law governs the terms. */
+  state: '',
+  /** The youngest age allowed. 18 for early access (my working choice, 2026-12-12; Bogo and counsel to confirm). */
+  minAge: 18,
+  updated: 'December 12, 2026',
+  reviewed: false,
+};

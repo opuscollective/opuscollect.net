@@ -1,0 +1,135 @@
+---
+/**
+ * Early access, for Opus admins: who has joined, invitations, what members are actually doing, and what they told us.
+ * Every number is a real count from the database. Events carry no IP, device or page content (src/server/track.ts).
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { accessSummary, allInvites, earlyAccess } from '@/server/access';
+import { openNotes } from '@/server/help';
+import { funnel, returning } from '@/server/track';
+import { hasTable } from '@/server/schema';
+import '@/styles/app.css';
+export const prerender = false;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/access');
+if (user.role !== 'admin') return Astro.redirect('/account');
+const env = Astro.locals.runtime.env, db = env.DB;
+const ready = await hasTable(db, 'access_invites');
+const sum = await accessSummary(db);
+const invites = await allInvites(db);
+const since = Date.now() - 7 * 86_400_000;
+const events = await funnel(db, since);
+const back = await returning(db, since);
+const notes = await openNotes(db);
+const origin = Astro.url.origin;
+const gated = earlyAccess(env);
+const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
+const LABEL: Record<string, string> = {
+  account_created: 'Created an account', email_confirmed: 'Confirmed their email', profile_published: 'Published a profile', work_added: 'Added a work',
+  connection_sent: 'Asked to connect', connection_accepted: 'Accepted a connection', message_sent: 'Sent a message', session_started: 'Started a session',
+  session_asked: 'Asked to join a session', session_joined: 'Got into a session', studio_listed: 'Listed a studio', booking_requested: 'Asked to book a studio',
+  demo_uploaded: 'Uploaded a Demo', demo_published: 'Made a Demo public', demo_request: 'Asked to work on a Demo', demo_contribution: 'Sent a contribution',
+  invite_made: 'Invited someone', report_made: 'Reported something', feedback_sent: 'Told us something', came_back: 'Opened Opus (days counted once each)',
+};
+const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+---
+<BaseLayout title="Early access" noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class="app__wrap app__wrap--wide ea" style="margin-inline:auto">
+      <p class="t-meta app__kicker"><a href="/account">Account</a> / Early access</p>
+      <h1 class="app__title">Early access</h1>
+      {!ready && <p class="notice">The early-access tables aren’t in this database yet (migration 0030). Invitations, reports and these numbers start once it is applied.</p>}
+      <ul class="ea__facts" role="list">
+        <li><b>{gated ? 'Invitation only' : 'Open to anyone'}</b><small>Sign-up</small></li>
+        <li><b>{emailOn ? 'Sending' : 'Not set up'}</b><small>Email</small></li>
+        <li><b>{sum.accounts}</b><small>Accounts</small></li>
+        <li><b>{sum.confirmed}</b><small>Confirmed</small></li>
+        <li><b>{sum.published}</b><small>Live profiles</small></li>
+        <li><b>{sum.studios}</b><small>Studios</small></li>
+      </ul>
+      <p class="ea__links"><a class="link" href="/account/moderation">Moderation queue{sum.openReports ? ` (${sum.openReports} open)` : ''}</a></p>
+
+      <h2 class="ea__h">Invitations</h2>
+      <form class="ea__make" data-make>
+        <label class="field"><span>Who it’s for</span><input class="input" name="note" maxlength="80" placeholder="Atlanta producers, Dec 14" /></label>
+        <label class="field"><span>People</span><input class="input" name="uses" type="number" min="1" max="500" value="1" inputmode="numeric" /></label>
+        <label class="field"><span>Days</span><input class="input" name="days" type="number" min="1" max="90" value="14" inputmode="numeric" /></label>
+        <button class="btn-app" type="submit">Make link</button>
+      </form>
+      <div data-status class="form-status" role="status"></div>
+      {invites.length === 0 ? <p class="dim">No invitations yet. One link can be for one person or for a whole group.</p> : (
+        <ul class="ea__list" role="list">
+          {invites.map((i) => (
+            <li>
+              <span class="ea__main"><b>{i.note || 'Invitation'}</b><small>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}{i.by ? ` · by ${i.by}` : ''}</small></span>
+              <span class="ea__n">{i.uses} of {i.maxUses} joined{i.live ? (i.expiresAt ? ` · until ${day(i.expiresAt)}` : '') : i.revoked ? ' · ended' : i.uses >= i.maxUses ? '' : ' · expired'}</span>
+              <span class="ea__acts">
+                {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
+                {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 class="ea__h">What members did, last 7 days</h2>
+      <p class="dim">People, counted once each. {back} {back === 1 ? 'member' : 'members'} came back on a second day.</p>
+      <ul class="ea__ev" role="list">
+        {events.filter((e) => e.people > 0 || ['account_created', 'profile_published', 'connection_sent', 'session_started'].includes(e.name)).map((e) => <li><span>{LABEL[e.name] ?? e.name}</span><b>{e.people}</b></li>)}
+      </ul>
+
+      <h2 class="ea__h">What members told us</h2>
+      {notes.length === 0 ? <p class="dim">Nothing waiting.</p> : (
+        <ul class="ea__notes" role="list">
+          {notes.map((n) => (
+            <li data-note={n.id}>
+              <p class="ea__meta">{n.kind === 'error' ? 'Error in a member’s browser' : n.kind === 'problem' ? 'Problem' : n.kind === 'idea' ? 'Idea' : 'Note'} · {n.handle ? <a href={`/${n.handle}`}>{n.who}</a> : n.who ?? 'Signed out'} · {day(n.at)}{n.page && ` · ${n.page}`}</p>
+              <p class="ea__body">{n.body}</p>
+              <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-close={n.id}>Done</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { values } from '@/scripts/form';
+  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+  document.querySelector<HTMLFormElement>('[data-make]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await post('/api/access', { action: 'create', ...values(e.currentTarget as HTMLFormElement) });
+    const d = await r.json().catch(() => ({})) as { link?: string; error?: string };
+    if (!r.ok || !d.link) { status.textContent = d.error ?? 'Couldn’t make one.'; return; }
+    try { await navigator.clipboard.writeText(d.link); } catch { /* shown in the list */ }
+    location.reload();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); } catch { window.prompt('Copy this link', b.dataset.copy); } }));
+  document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((b) => b.addEventListener('click', async () => { await post('/api/help', { close: b.dataset.close }); b.closest('li')?.remove(); }));
+</script>
+<style>
+  .ea__facts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 28px 0 0; padding: 0; list-style: none; border-block: 1px solid var(--line-faint); }
+  .ea__facts li { padding: 16px 12px 16px 0; }
+  .ea__facts b { display: block; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .ea__facts small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__links { margin: 14px 0 0; font-size: var(--fs-ui); }
+  .ea__h { margin: 44px 0 12px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .ea__make { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px auto; gap: 12px; align-items: end; }
+  .ea__list, .ea__ev, .ea__notes { margin: 16px 0 0; padding: 0; list-style: none; }
+  .ea__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 60px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
+  .ea__main b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-ui); }
+  .ea__main small, .ea__n { font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }
+  .ea__acts { display: flex; gap: 8px; }
+  .ea__ev li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-ui); }
+  .ea__ev b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
+  .ea__notes li { padding: 14px 0; border-top: 1px solid var(--line-faint); }
+  .ea__meta { margin: 0; font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__body { margin: 6px 0 10px; font-size: var(--fs-ui); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 720px) {
+    .ea__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ea__make { grid-template-columns: 1fr 1fr; } .ea__make .field:first-child, .ea__make .btn-app { grid-column: 1 / -1; }
+    .ea__list li { grid-template-columns: 1fr; gap: 6px; }
+  }
+</style>

@@ -1,0 +1,63 @@
+---
+import LegalDoc from '@/components/legal/LegalDoc.astro';
+import { LEGAL } from '@/data/site';
+---
+<LegalDoc title="Privacy Policy" lead="Opus is a directory of real people and a place to make music together. We collect what that takes, we don’t sell it, and we don’t run ads or third-party trackers." current="privacy">
+  <h2>The short version</h2>
+  <ul>
+    <li>Your profile is public once you publish it. Everything else is private to you and the people you choose.</li>
+    <li>We store your city, never your address or your coordinates.</li>
+    <li>Unfinished music you upload is private unless you make it public, and it stays yours.</li>
+    <li>We don’t sell personal information, show ads, or use advertising or analytics trackers from other companies.</li>
+    <li>You can delete your account, and what you uploaded, in Settings at any time.</li>
+  </ul>
+
+  <h2>What we collect</h2>
+  <p><b>Your account.</b> Your email address and a password, which is stored only as a one-way hash. If you use Continue with Discord, Discord tells us your Discord id, username, picture and the email it has confirmed; we don’t keep your Discord access token.</p>
+  <p><b>Your profile.</b> What you choose to add: name, photo, what you do, your city, a bio, links, genres, the year you started creating, photos, and the works and credits you list.</p>
+  <p><b>What you do on Opus.</b> Connections and requests, messages, sessions you open or join, studio booking requests, groups, events, posts, and files you upload. Uploaded photos are resized and stripped of location data in your browser before they reach us.</p>
+  <p><b>Technical information.</b> Cookies that keep you signed in and remember an invitation; the browser type of a signed-in session; when your session was last active (used for the Online dot, which you can turn off in Settings); your IP address, used briefly to limit abuse such as repeated sign-up attempts and not kept with your profile; and a record of security-relevant actions on your account, such as a password change.</p>
+  <p><b>How Opus is used.</b> For each member we record that certain things happened and when, for example “published a profile” or “asked to join a session”, so we can see whether Opus is working for people. These records contain no message text, no file contents, no IP address and no device information, and they are not shared with anyone. If a page hits an error in your browser, we record the error message and the page address.</p>
+  <p><b>If you ask for an invitation.</b> Your name and email, kept so we can send it.</p>
+
+  <h2>Location</h2>
+  <p>You choose a city for your profile. That city is all we store. If you tap Use My Location in World, your device’s position is used in your browser to find the nearest city; the position itself is not saved. You can show a wider area or hide your location on your profile, and you can turn off “Show me in World”.</p>
+
+  <h2>Who sees what</h2>
+  <ul>
+    <li><b>Public:</b> a published profile, its works, credits and photos; published studio pages; public sessions (title, host, city, and the studio’s name when you chose one); public events and posts; anything you mark public.</li>
+    <li><b>Members only:</b> who you are when you connect, message, ask to join a session or send a booking request, shown to the person you’re contacting.</li>
+    <li><b>Private:</b> your email, direct messages (you and the other person), invite-only sessions, session addresses and call links (the host and accepted people), and private or shared unfinished music (you and the collaborators you approve).</li>
+    <li><b>Opus staff</b> can see reported content and what they need to keep the service safe and working. Access is limited to that purpose.</li>
+  </ul>
+  <p>Someone you allow to listen to or download a file can keep a copy. We can remove their access, but we can’t recall what they already have.</p>
+
+  <h2>Services we rely on</h2>
+  <p>Opus runs on <b>Cloudflare</b> (hosting, database and file storage), which processes data on our behalf. Email is sent through an email delivery provider. Depending on what you use, your browser or our servers also contact:</p>
+  <ul>
+    <li><b>Discord</b>, if you connect it or join a session held in the Opus Discord. Discord’s own terms and privacy policy apply there.</li>
+    <li><b>Apple, Spotify, Deezer and song.link</b>, when you search for a song or paste a link, to find its title and artwork. They receive the search words. In some cases your browser asks Apple directly, so Apple sees the request coming from you.</li>
+    <li><b>OpenFreeMap</b> for map tiles, requested by your browser.</li>
+    <li><b>Cloudflare Turnstile</b> to check that a sign-up isn’t automated, when enabled.</li>
+    <li><b>Kit</b>, for the list of people who asked for an invitation.</li>
+  </ul>
+  <p>We share information when the law requires it, or to protect someone’s safety. We don’t sell personal information.</p>
+
+  <h2>Email</h2>
+  <p>We email you codes and links to confirm your address, sign in or reset your password, and a small number of notices when someone is waiting for your answer (for example an invitation to a session). You can turn those notices off in Settings. We don’t send marketing email to members without asking first.</p>
+
+  <h2>Keeping and deleting</h2>
+  <p>We keep your information while you have an account. Deleting your account in Settings removes your profile, uploads, connections, messages you sent, and sessions you host. Backups and security logs that no longer identify you may persist for a limited time. Things other members created that mention you, such as a credit they typed with your name, stay with them.</p>
+
+  <h2>Your choices and rights</h2>
+  <p>You can edit or delete what you’ve added, unpublish your profile, hide your location, leave World, block members and delete your account. Depending on where you live, you may have rights to access, correct, export or erase your information, or to object to some uses of it; contact us and we’ll act on it. We’ll confirm it’s you first.</p>
+
+  <h2>Age</h2>
+  <p>Opus is for people aged {LEGAL.minAge} and over. We don’t knowingly collect information from anyone younger; if you believe someone under {LEGAL.minAge} has an account, tell us and we’ll remove it.</p>
+
+  <h2>Security</h2>
+  <p>Passwords and session tokens are stored hashed. Files are stored privately and served only through Opus after checking who is asking. No service is perfectly secure; if something goes wrong that affects you, we’ll tell you.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes in a way that matters, we’ll tell members on Opus or by email before it takes effect.</p>
+</LegalDoc>

@@ -6,6 +6,12 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { membershipsOf } from '@/server/clans';
 import { mediaUrl } from '@/server/profiles';
+import { listNotifications } from '@/server/notify';
+import { nextSteps } from '@/server/next-steps';
+import { NEEDS_ANSWER } from '@/lib/notice';
+import { INTENTS } from '@/lib/intent';
+import { facePic } from '@/lib/person';
+import { hasTable } from '@/server/schema';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -22,6 +28,17 @@ const myBookings = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM bookings
 const nowD = new Date();
 const monthName = nowD.toLocaleDateString('en-US', { month: 'long' });
 const state = (s: string) => (s === 'published' ? 'Public' : 'Draft');
+// What needs you: the one notification list (src/server/notify.ts). Unread first; answered or read ones leave after a week.
+const WEEK = 7 * 86_400_000;
+const notes = (await listNotifications(db, user.id, 40).catch(() => []))
+  .filter((x) => x.kind !== 'connection_request' || x.state === 'pending')
+  .filter((x) => x.unread || Date.now() - x.at < WEEK)
+  .sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || Number(b.unread) - Number(a.unread) || b.at - a.at)
+  .slice(0, 12);
+const next = await nextSteps(env, user).catch(() => ({ steps: [], intent: null, city: null }));
+const demosLive = await hasTable(db, 'demos');
+const intents = INTENTS.filter((i) => !i.needs || demosLive);
+const ago = (t: number) => { const m = Math.max(1, Math.round((Date.now() - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
 const ICON: Record<string, string> = {
   works: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   studio: '<path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M10 21v-6h4v6"/>',
@@ -52,6 +69,42 @@ const ICON: Record<string, string> = {
           </>
         )}
       </div>
+
+      {notes.length > 0 && (
+        <section class="hm" aria-labelledby="hm-you" data-notes>
+          <h2 class="label hm__h" id="hm-you">For you</h2>
+          <ul class="hm__list" role="list">
+            {notes.map((x) => (
+              <li class:list={['hm__row', { 'is-new': x.unread }]}>
+                <a class="hm__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
+                <p class="hm__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hm__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>
+                <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {profile && next.steps.length > 0 && (
+        <section class="hm" aria-labelledby="hm-next">
+          <h2 class="label hm__h" id="hm-next">Next</h2>
+          <a class="hm__lead" href={next.steps[0]!.href}>
+            <span><b>{next.steps[0]!.title}</b><small>{next.steps[0]!.line}</small></span>
+            <span class="btn-app" aria-hidden="true">{next.steps[0]!.act}</span>
+          </a>
+          {next.steps.length > 1 && (
+            <ul class="hm__more" role="list">
+              {next.steps.slice(1).map((s) => <li><a href={s.href}><b>{s.title}</b><span aria-hidden="true">→</span></a></li>)}
+            </ul>
+          )}
+          {!next.intent && (
+            <div class="hm__why" data-intent>
+              <p>What brings you to Opus?</p>
+              <div class="hm__chips">{intents.map((i) => <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-intent-pick={i.key}>{i.label}</button>)}</div>
+            </div>
+          )}
+        </section>
+      )}
 
       <div class="mw__grid">
         <a class="mw__tile" href="/events">
@@ -94,7 +147,59 @@ const ICON: Record<string, string> = {
   </section>
 </BaseLayout>
 
+<script>
+  // Opening Home is reading it: everything except what still waits for an answer is marked read after a moment.
+  const list = document.querySelector('[data-notes]');
+  if (list) setTimeout(() => { fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);
+  document.querySelectorAll<HTMLAnchorElement>('[data-note]').forEach((a) => a.addEventListener('click', () => {
+    fetch('/api/notifications', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read', id: a.dataset.note }) }).catch(() => {});
+  }));
+  // Why they came: one tap, saved, and Home's next step follows it.
+  document.querySelectorAll<HTMLButtonElement>('[data-intent-pick]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    await fetch('/api/intent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: b.dataset.intentPick }) }).catch(() => {});
+    location.reload();
+  }));
+</script>
+
 <style>
+  /* For you and Next: plain rows on hairlines, above the tiles. Nothing is drawn when there is nothing to say. */
+  .hm { margin-top: var(--s-6, 32px); }
+  .hm__h { margin: 0 0 10px; }
+  .hm__list, .hm__more { margin: 0; padding: 0; list-style: none; }
+  .hm__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line-faint); }
+  .hm__row:last-child { border-bottom: 1px solid var(--line-faint); }
+  .hm__who { display: block; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; }
+  .hm__who :global(.person__pic) { --person: 40px; }
+  .hm__txt { margin: 0; font-size: var(--fs-ui); line-height: 1.4; color: var(--text-2); }
+  .hm__txt b { font-weight: var(--fw-ui); color: var(--text); }
+  .hm__txt small { margin-left: 8px; font-size: var(--fs-meta); color: var(--text-3); }
+  .hm__note { display: block; color: var(--text-3); font-size: var(--fs-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hm__row.is-new .hm__txt { color: var(--text); }
+  .hm__row.is-new .hm__who { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+  .hm__lead { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: inherit; text-decoration: none; }
+  .hm__lead:hover { background: var(--surface-hover); }
+  .hm__lead:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  .hm__lead b { display: block; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .hm__lead small { display: block; margin-top: 4px; max-width: 52ch; font-size: var(--fs-ui); line-height: 1.45; color: var(--text-2); }
+  .hm__lead .btn-app { flex: none; }
+  .hm__more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin-top: 4px; }
+  .hm__more a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--h-ctl); padding: 8px 2px; border-bottom: 1px solid var(--line-faint); color: var(--text-2); text-decoration: none; font-size: var(--fs-ui); }
+  .hm__more a:hover { color: var(--text); }
+  .hm__more b { font-weight: var(--fw-ui); }
+  .hm__why { margin-top: 18px; }
+  .hm__why p { margin: 0 0 10px; font-size: var(--fs-ui); color: var(--text-2); }
+  .hm__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  @media (max-width: 640px) {
+    .hm__lead { flex-direction: column; align-items: stretch; }
+    .hm__lead .btn-app { width: 100%; }
+    .hm__more { grid-template-columns: 1fr; }
+    .hm__row { grid-template-columns: 40px minmax(0, 1fr); }
+    .hm__row .btn-app { grid-column: 2; justify-self: start; }
+
+  }
+
   .mw { max-width: 1040px; }
   html { scroll-behavior: smooth; }
   .mw__me { display: flex; align-items: center; gap: 16px; margin-top: 32px; padding: 18px 22px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }

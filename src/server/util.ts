@@ -48,7 +48,15 @@ export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ??
 
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 254;
 
+/** Audited actions that are also product events (src/server/track.ts): the name only, no detail. */
+const AS_EVENT: Record<string, string> = {
+  'profile.published': 'profile_published', 'release.created': 'work_added', 'credit.claimed': 'work_added', 'connection.requested': 'connection_sent',
+  'connection.accept': 'connection_accepted', 'studio.created': 'studio_listed', 'booking.requested': 'booking_requested',
+};
 export async function audit(db: D1Database, userId: string | null, action: string, detail?: unknown) {
   await db.prepare('INSERT INTO audit_log (id, user_id, action, detail, created_at) VALUES (?, ?, ?, ?, ?)')
     .bind(randomId(), userId, action, detail == null ? null : JSON.stringify(detail), now()).run();
+  const ev = userId ? AS_EVENT[action] : undefined;
+  // Before migration 0030 the table isn't there: the insert fails quietly and nothing else is affected.
+  if (ev) await db.prepare('INSERT INTO product_events (user_id, name, at) VALUES (?, ?, ?)').bind(userId, ev, now()).run().catch(() => {});
 }

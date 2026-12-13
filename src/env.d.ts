@@ -36,6 +36,10 @@ interface Env {
   DISCORD_SESSIONS_CATEGORY_ID?: string;
   /** The Lobby voice channel people wait in before the bot moves them into a session. */
   DISCORD_LOBBY_CHANNEL_ID?: string;
+  /** "1" = accounts can only be created with an invitation (src/server/access.ts). */
+  EARLY_ACCESS?: string;
+  /** Comma-separated addresses that may join without an invitation and become admins once confirmed. Set in Cloudflare, not in the repo. */
+  ADMIN_EMAILS?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;
   EMAIL_FROM: string;

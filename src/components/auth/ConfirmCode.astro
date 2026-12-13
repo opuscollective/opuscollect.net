@@ -30,6 +30,7 @@ const { next = '' } = Astro.props;
       if (d.next) form.dataset.next = d.next;
       if (d.devCode) say(`Preview only: email isn’t set up here yet. Your code is ${d.devCode}.`);
       else if (d.emailStatus === 'unconfigured') say('Email isn’t sending yet on our side, so no code can arrive right now. You can finish this later.', true);
+      else if (d.emailStatus === 'failed') say('We couldn’t send your code just now. Tap Send again in a moment.', true);
       else if (d.emailStatus) say('Sent. It can take a few seconds to arrive.');
     };
     form.addEventListener('opus:cc', (e) => { sent((e as CustomEvent<Sent>).detail); code.focus(); });

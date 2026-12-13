@@ -134,7 +134,7 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
           <section class="rp__sec"><h2 class="t-meta">Sound</h2><ul class="rp__tags" role="list">{[...r.genres, ...r.moods].map((g) => <li>{g}</li>)}</ul></section>
         )}
         {!r.released && r.releaseDate && <section class="rp__sec"><h2 class="t-meta">Release date</h2><p>{formatDate(r.releaseDate)}</p></section>}
-        <section class="rp__sec"><p class="dim" style="font-size:13px;line-height:1.55">Credits are added by members themselves. Counts are works and people on Opus.</p></section>
+        <section class="rp__sec"><p class="dim" style="font-size:13px;line-height:1.55">Credits are added by members themselves. Counts are works and people on Opus.{!isOwner && <> <button class="report-link" type="button" data-report-kind="work" data-report-id={r.id} data-report-name={r.title}>Report this work</button></>}</p></section>
       </aside>
     </div>
   </article>

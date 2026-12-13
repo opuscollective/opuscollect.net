@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { readSession } from './server/session';
+import { trackDaily } from './server/track';
 
 /**
  * Loads the signed-in member (if any) for server-rendered pages and API routes,
@@ -19,6 +20,16 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     const origin = ctx.request.headers.get('origin');
     if (origin && origin !== ctx.url.origin) {
       return new Response(JSON.stringify({ error: 'Cross-site request blocked.' }), { status: 403, headers: { 'content-type': 'application/json' } });
+    }
+  }
+
+  // "Do they return?" One row per member per day, on a page view only; a cookie keeps it to one database write a day.
+  const user = ctx.locals.user;
+  if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/')) {
+    const day = String(Math.floor(Date.now() / 86_400_000));
+    if (ctx.cookies.get('opus_day')?.value !== day) {
+      ctx.cookies.set('opus_day', day, { path: '/', httpOnly: true, sameSite: 'lax', secure: ctx.url.protocol === 'https:', maxAge: 86_400 });
+      await trackDaily(env, user.id, 'came_back');
     }
   }
 

@@ -7,7 +7,7 @@
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
-import { notify } from './messages';
+import { notify } from './notify';
 import { visibleLabel } from '@/data/places';
 import { SPECIALTIES, type Specialty } from '@/data/specialties';
 

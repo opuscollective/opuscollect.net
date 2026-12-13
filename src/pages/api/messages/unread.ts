@@ -4,6 +4,7 @@ import { groupUnread } from '@/server/group-chat';
 import { myInvites, mySessions } from '@/server/open-sessions';
 import { myDiscord } from '@/server/discord-link';
 import { mediaUrl } from '@/server/profiles';
+import { hasOpenNotifications } from '@/server/schema';
 import { fail, json } from '@/server/util';
 
 export const prerender = false;
@@ -21,7 +22,7 @@ export const GET: APIRoute = async ({ locals }) => {
     const me = await db.prepare("SELECT handle, display_name, photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(locals.user.id).first<{ handle: string; display_name: string; photo_key: string | null }>().catch(() => null);
     const dc = await myDiscord(locals.runtime.env, locals.user.id).catch(() => null);
     return json({ ...(await unreadSummary(db, locals.user.id)), group: await groupUnread(db, locals.user.id),
-      sessions: hosting.reduce((n, s) => n + s.waiting, 0) + invites.length, sessionHref: invites[0]?.href ?? (hosting[0] ? `/sessions/${hosting[0].id}` : null), signedIn: true,
+      sessions: hosting.reduce((n, s) => n + s.waiting, 0) + invites.length, sessionHref: invites[0]?.href ?? (hosting[0] ? `/sessions/${hosting[0].id}` : null), signedIn: true, inbox: await hasOpenNotifications(db),
       me: me ? { name: me.display_name, photo: mediaUrl(me.photo_key) } : null, discord: dc?.name ?? null });
   } catch (e) { return fail(e); }
 };
