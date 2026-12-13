@@ -1256,3 +1256,45 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .world .wt__meta, .world .wt--grid .wt__meta, .world .wg__meta, .world .wg-ev__when, .world .wlive__head a { font-size: 13px; }
 .world .wg__kicker, .world .wt__sample, .world .wg__credit, .world .wg__credit a { font-size: 11px; }
 .world .wg-ev__when { color: var(--text-2); text-transform: none; letter-spacing: 0; }
+
+/* ── Phone World, its own composition (Bogo 2026-12-13: content-first must feel designed, not the desktop with the map hidden).
+   The city is a full-width photograph with the name at page-title size; people come first; a specialty with only one or two
+   people is a short list instead of an empty swipe row; events are one row of cards after the first two shelves. ── */
+@media (max-width: 640px) {
+  .world[data-view='list'] .wct .wg__banner { height: 208px; }
+  .world[data-view='list'] .wct .wg__ov { padding: 0 var(--page-x) 16px; }
+  .world[data-view='list'] .wct .wg__title { font-size: 2rem; font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.05; }
+  .world[data-view='list'] .wct .wg__meta { font-size: 14px; }
+  .world[data-view='list'] .wct .wg__nums { margin-top: 6px; gap: 2px 14px; font-size: 14px; }
+  .world[data-view='list'] .wct .wg__head { padding-bottom: 0; }
+  .world[data-view='list'] .wp__head { padding-top: 14px; }
+
+  .world[data-view='list'] .wg { display: flex; flex-direction: column; }
+  .world[data-view='list'] .wg > * { order: 3; }
+  .world[data-view='list'] .wg > .wg__shelf { order: 0; }
+  .world[data-view='list'] .wg > .wg__events { order: 1; }
+  .world[data-view='list'] .wg > .wg__shelf:not(.wg__events):nth-of-type(n + 4) { order: 2; }
+
+  .world[data-view='list'] .wg__shelf { padding-top: 0; }
+  .world[data-view='list'] .wg__shead { padding-inline: var(--page-x); }
+  .world[data-view='list'] .wg__shead h3 { font-size: 1.375rem; font-weight: var(--fw-title); letter-spacing: -0.025em; }
+  .world[data-view='list'] .wg__row { padding-inline: var(--page-x); scroll-padding-inline: var(--page-x); gap: 12px; }
+  .world[data-view='list'] .wg__row > .wt--person.wt--grid { flex-basis: 38%; }
+
+  /* One or two people: a list, each row the whole width. */
+  .world[data-view='list'] .wg__row:has(> .wt--person):not(:has(> :nth-child(3))) { flex-direction: column; gap: 0; padding-top: 2px; }
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; column-gap: 14px; flex: none; width: 100%; padding: 9px 0; text-align: left; }
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid + .wt--person { border-top: 1px solid var(--line-faint); }
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__media { width: 56px; margin: 0; }
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__body { padding: 0; }
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__name,
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__meta { justify-content: flex-start; }
+  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__where { display: none; }
+
+  /* Events: one swipe row of cards. */
+  .world[data-view='list'] .wg-ev { flex-direction: row; gap: 10px; padding: 10px var(--page-x) 2px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x); scrollbar-width: none; }
+  .world[data-view='list'] .wg-ev::-webkit-scrollbar { display: none; }
+  .world[data-view='list'] .wg-ev__item { flex: none; width: min(74vw, 280px); gap: 4px; padding: 14px 16px; border-radius: var(--r-panel); background: var(--fill); scroll-snap-align: start; }
+  .world[data-view='list'] .wg-ev__item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .world[data-view='list'] .wg-ev__item small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

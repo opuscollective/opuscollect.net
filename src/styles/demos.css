@@ -320,3 +320,8 @@
 .dm-row__t:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
 .dm-row__t small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) { .dm-row { grid-template-columns: 1fr; } .dm-row > .dp { grid-column: 1; } }
+
+/* Desktop: Save stays in view while the details scroll (maturation review, 2026-12-13). */
+@media (min-width: 961px) {
+  .dmn [data-save] { position: sticky; bottom: 20px; z-index: 2; box-shadow: 0 0 0 12px var(--bg), 0 -24px 24px 0 var(--bg); }
+}

@@ -781,9 +781,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   @media (max-width: 600px) {
     .op { padding-top: 16px; padding-bottom: 48px; }
     .op-hd { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-    .op-hd__ph { max-height: 62svh; width: 100%; }
-    .op-hd__ph.is-art { max-height: none; }
-    .op-hd__ph.st-blank { aspect-ratio: 4 / 3; }
+    /* A member's own photograph runs edge to edge and the name stands on it; with no photograph the picture is a small tile
+       and the name leads, so the first work is in the first screen (Bogo 2026-12-13). */
+    .op-hd { gap: 0; }
+    .op-hd__ph { position: relative; width: auto; margin: -16px calc(-1 * var(--gutter)) 0; aspect-ratio: auto; height: min(54svh, 118vw); border-radius: 0; background-position: center 18%; }
+    .op-hd__ph::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 26%, transparent 58%); }
+    .op-hd__ph:not(.is-art):not(.st-blank) + .op-hd__id { position: relative; margin-top: -76px; }
+    .op-hd__ph.is-art, .op-hd__ph.st-blank { width: 96px; height: 96px; margin: 4px 0 18px; aspect-ratio: 1; border-radius: var(--r-md); }
+    .op-hd__ph.is-art::after, .op-hd__ph.st-blank::after { content: none; }
+    .op-hd__ph.st-blank .op-plate__add { display: none; }
     .op-hd__name { font-size: clamp(2.5rem, 12.5vw, 3.4rem); }
     .op-hd__line { gap: 10px; }
     .op-hd__roles { margin-top: 14px; }
@@ -791,8 +797,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .op-hd__where { flex-direction: column; gap: 3px; } .op-hd__where > * + *::before { content: none; }
     .op-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl-lg); padding-inline: 10px; white-space: nowrap; }
     .op-hd__act .mp__more:last-child div { left: auto; right: 0; }
-    .op-col { flex-direction: column; align-items: flex-start; gap: 14px; }
-    .op-col p { gap: 12px 28px; }
+    .op-col { flex-direction: row; align-items: flex-end; gap: 10px 20px; margin-top: 22px; padding: 14px 0; }
+    .op-col p { gap: 10px 24px; }
     .op-sec { padding: 28px 0; }
     .rl-lead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .rl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
