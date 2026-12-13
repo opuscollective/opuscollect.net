@@ -9,6 +9,8 @@ import { GlobalChat } from './server/chat-room';
 import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
 import { sweepRooms } from './server/discord-link';
+import { finish, privateGate } from './server/private-gate';
+import { isRevoked } from './server/revoke';
 
 export { GlobalChat };
 
@@ -18,9 +20,14 @@ export function createExports(manifest: SSRManifest) {
     default: {
       async fetch(request: Request, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
         const url = new URL(request.url);
+        // Private early access: nothing but the entrance, joining and legal pages is served to someone who isn't a
+        // signed-in member, static pages included (src/server/private-gate.ts). Runs before everything else.
+        const shut = await privateGate(request, env);
+        if (shut) return shut;
         if (url.pathname === '/api/chat/socket') return chatSocket(request, env, url);
         if (url.pathname === '/api/parties/socket') return partySocket(request, env, url);
-        return handle(manifest, app, request as never, env as never, ctx as never);
+        const res = await handle(manifest, app, request as never, env as never, ctx as never);
+        return res.status === 101 ? res : finish(request, res as unknown as Response);
       },
       /** The timer (Bogo's OK 2026-12-03): every five minutes, empty and finished session rooms are cleared without anyone looking at Sessions. */
       async scheduled(_event: unknown, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
@@ -38,7 +45,7 @@ async function chatSocket(request: Request, env: Env, url: URL) {
   if (!origin || origin !== url.origin) return new Response('Cross-site request blocked', { status: 403 });
   if (!env.CHAT) return new Response('Chat isn’t available', { status: 503 });
   const uid = await userIdFromRequest(env.DB, request);
-  if (!uid) return new Response('Sign in first', { status: 401 });
+  if (!uid || await isRevoked(env, uid)) return new Response('Sign in first', { status: 401 });
   const id = await chatIdentity(env.DB, uid);
   if (!id) return new Response('Sign in first', { status: 401 });
   const headers = new Headers({ upgrade: 'websocket', 'x-opus-identity': encodeURIComponent(JSON.stringify(id)) });
@@ -52,7 +59,7 @@ async function partySocket(request: Request, env: Env, url: URL) {
   if (!origin || origin !== url.origin) return new Response('Cross-site request blocked', { status: 403 });
   if (!env.CHAT) return new Response('Parties aren’t available', { status: 503 });
   const uid = await userIdFromRequest(env.DB, request);
-  const id = uid ? await chatIdentity(env.DB, uid) : null;
+  const id = uid && !(await isRevoked(env, uid)) ? await chatIdentity(env.DB, uid) : null;
   if (!uid || !id) return new Response('Sign in first', { status: 401 });
   const party = await getParty(env.DB, url.searchParams.get('id') ?? '');
   if (!party || !canView(party, uid)) return new Response('Not found', { status: 404 });

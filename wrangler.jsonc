@@ -6,7 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Private early access (src/server/private-gate.ts): the Worker sees every request before a static file is
+    // served, so prerendered pages (World, About, ...) can't be opened by a visitor. Only the build's own scripts,
+    // styles, fonts and icons skip it (they hold no member data).
+    "run_worker_first": ["/*", "!/_astro/*", "!/fonts/*", "!/icons/*"]
     // No not_found_handling: unmatched paths must reach the Worker (accounts, profiles, API).
     // The Worker serves the 404 page itself.
   },
@@ -27,7 +31,9 @@
   // Opus Discord (`scheduled` in src/worker.ts). Free. Runs on production only; previews have no timer.
   "triggers": { "crons": ["*/5 * * * *"] },
   // EARLY_ACCESS "1": creating an account needs an invitation (src/server/access.ts). ADMIN_EMAILS is set in Cloudflare, never here.
-  "vars": { "SITE_ENV": "production", "SHOW_SAMPLE_DATA": "0", "EARLY_ACCESS": "1", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" },
+  // SERVICES_LIVE "1": Services as listings and inquiries for Founding Creatives (Bogo 2026-12-13). No payment of any
+  // kind runs on production (pay.ts refuses there until LIVE_PAYMENTS_APPROVED); never set PAY_MODE here.
+  "vars": { "SITE_ENV": "production", "SHOW_SAMPLE_DATA": "0", "EARLY_ACCESS": "1", "SERVICES_LIVE": "1", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" },
 
   // PR preview builds use separate, throwaway data so testing never touches real members.
   "previews": {
@@ -37,6 +43,8 @@
     "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "opus-media-preview" }],
     "kv_namespaces": [{ "binding": "WAITLIST", "id": "bda17c52a1b6484ba1f82fd25057247d" }],
     "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "GlobalChat" }] },
-    "vars": { "SITE_ENV": "preview", "SHOW_SAMPLE_DATA": "1", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" }
+    // EARLY_ACCESS "1" on previews too (Bogo 2026-12-13: previews must not let strangers in). Testers join with an
+    // invitation made at /account/access by an ADMIN_EMAILS address (set under Previews Base in Cloudflare).
+    "vars": { "SITE_ENV": "preview", "SHOW_SAMPLE_DATA": "1", "EARLY_ACCESS": "1", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" }
   }
 }

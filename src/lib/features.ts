@@ -61,3 +61,16 @@ export const FEED_ENABLED = false;
 export const DISCOVER_ENABLED = true;
 /** Where a signed-in member lands (`/`, after signing in). */
 export const MEMBER_LANDING = DISCOVER_ENABLED ? '/discover' : '/world';
+
+/**
+ * PRIVATE EARLY ACCESS (Bogo 2026-12-13: "Publicly discoverable. Privately accessible."). The one switch that
+ * decides whether Opus is open to visitors. While it is true:
+ *   - `/` is the private entrance (src/components/entrance/Entrance.astro) and is the page search engines see;
+ *     the full public homepage is kept, untouched, for the official launch.
+ *   - every other page, API and media address needs a signed-in member, enforced in the Worker before anything
+ *     is served, static pages included (src/server/private-gate.ts, rules in src/lib/private-access.ts).
+ *   - visitor navigation shows only the brand, Sign in and the legal pages.
+ * Registration stays invitation-only through EARLY_ACCESS (wrangler.jsonc), which is separate on purpose.
+ * The public launch is this constant set to false and one deploy, with Bogo's written go-ahead; nothing is rebuilt.
+ */
+export const PRIVATE_EARLY_ACCESS = true;

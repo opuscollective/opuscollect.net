@@ -44,6 +44,9 @@ export class PayError extends Error {}
 /** Which adapter this deployment uses, or null when payments are off (the default). */
 export function payAdapter(env: Env): PayAdapter | null {
   const mode = env.PAY_MODE ?? '';
+  // Production takes no payment of any kind, test or live, until Bogo approves integrated payments in writing
+  // (2026-12-13: "Keep integrated payments disabled until approved"). A stray PAY_MODE there changes nothing.
+  if (env.SITE_ENV === 'production' && !LIVE_PAYMENTS_APPROVED) return null;
   if (mode === 'mock') return env.SITE_ENV === 'production' ? null : mockAdapter(env.MOCK_PAY_FAIL ?? '');
   if (mode === 'stripe') {
     const key = env.STRIPE_SECRET_KEY ?? '';

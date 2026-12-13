@@ -8,6 +8,7 @@ import { accessSummary, allInvites, earlyAccess } from '@/server/access';
 import { openNotes } from '@/server/help';
 import { funnel, returning } from '@/server/track';
 import { hasTable } from '@/server/schema';
+import { allMembers } from '@/server/revoke';
 import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
@@ -21,6 +22,7 @@ const since = Date.now() - 7 * 86_400_000;
 const events = await funnel(db, since);
 const back = await returning(db, since);
 const notes = await openNotes(db);
+const members = await allMembers(env);
 const origin = Astro.url.origin;
 const gated = earlyAccess(env);
 const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
@@ -76,6 +78,25 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         </ul>
       )}
 
+
+      <div class="sec-head ea__h"><h2>Members</h2></div>
+      <p class="ea__lead">Ending someone’s access signs them out everywhere at once and keeps them out. Their account and work stay; you can restore them.</p>
+      {members.length === 0 ? <div class="state"><h3>Nobody yet</h3><p>People appear here as they join with an invitation.</p></div> : (
+        <ul class="ea__list" role="list">
+          {members.map((m) => (
+            <li>
+              <span class="ea__main"><b>{m.name ?? m.email}{m.admin ? ' · Admin' : ''}</b><small>{m.handle ? <a href={`/${m.handle}`}>@{m.handle}</a> : 'No profile yet'} · {m.email} · joined {day(m.joined)}{m.confirmed ? '' : ' · not confirmed'}</small></span>
+              <span class="ea__n">{m.revoked ? 'Access ended' : 'Has access'}</span>
+              <span class="ea__acts">
+                {!m.admin && m.id !== user.id && (m.revoked
+                  ? <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-restore={m.id}>Restore</button>
+                  : <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-end={m.id}>End access</button>)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div class="sec-head ea__h"><h2>What members did, last 7 days</h2></div>
       <p class="ea__lead">People, counted once each. {back} {back === 1 ? 'member' : 'members'} came back on a second day.</p>
       <ul class="ea__ev" role="list">
@@ -112,6 +133,20 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   });
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); } catch { window.opusToast?.('Couldn’t copy. Select the link in the list instead.', { error: true }); } }));
   document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-member-end]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End access?'; return; }
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: 'end-member', member: b.dataset.memberEnd });
+    const d = await r.json().catch(() => ({})) as { error?: string };
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.(d.error ?? 'Couldn’t end it.', { error: true }); return; }
+    location.reload();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-member-restore]').forEach((b) => b.addEventListener('click', async () => {
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: 'restore-member', member: b.dataset.memberRestore });
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t restore it.', { error: true }); return; }
+    location.reload();
+  }));
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((b) => b.addEventListener('click', async () => { await post('/api/help', { close: b.dataset.close }); b.closest('li')?.remove(); }));
 </script>
 <style>

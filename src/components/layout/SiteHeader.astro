@@ -22,6 +22,9 @@ const current = (href: string) => (SECTIONS[href] ?? [href]).some((p) => path ==
 // On narrower desktops these move into "More" instead of shrinking the type.
 const OVERFLOW = new Set<string>();
 import OpusMark from '../ui/OpusMark.astro';
+import { PRIVATE_EARLY_ACCESS } from '@/lib/features';
+// Private early access: visitors see the brand and Sign in only; nothing names a product area (features.ts).
+const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
 ---
 <script is:inline>
   // Signed-in hint (not a credential): swap Sign in / Join for the account menu.
@@ -37,7 +40,7 @@ import OpusMark from '../ui/OpusMark.astro';
 
     <nav class="hdr__nav" aria-label="Main">
       <ul role="list" class="hdr__list">
-        {HEADER_NAV().map((item, i) => (
+        {NAV_ITEMS.map((item, i) => (
           <li class:list={['hdr__item', { 'hdr__item--more': OVERFLOW.has(item.label) }]} data-nav-item>
             <a class="hdr__link" href={item.href} aria-current={current(item.href) ? 'page' : undefined}>{item.label}</a>
             <button class="hdr__disc" type="button" aria-expanded="false" aria-controls={`nav-${i}`} data-nav-disc><span class="sr-only">{item.label} menu</span><Icon name="chevron-down" size={12} /></button>
@@ -71,7 +74,7 @@ import OpusMark from '../ui/OpusMark.astro';
     <div class="hdr__actions">
       <ThemeSwitch variant="icon" />
       <a href={ACCOUNT.signIn.href} class="hdr__signin" data-auth-out>{ACCOUNT.signIn.label}</a>
-      <a href={ACCOUNT.join.href} class="hdr__join" data-auth-out>{ACCOUNT.join.label}</a>
+      {!PRIVATE_EARLY_ACCESS && <a href={ACCOUNT.join.href} class="hdr__join" data-auth-out>{ACCOUNT.join.label}</a>}
 
       {/* Phones: the member's own page is the round picture here (the tab bar holds Home, World, Demos, Sessions, Messages). */}
       <a class="hdr__ico hdr__mine" href="/me" aria-label="Your profile"><span class="rail__face st-blank" data-rail-face></span></a>
@@ -109,7 +112,7 @@ import OpusMark from '../ui/OpusMark.astro';
   <div class="mmenu" id="mobile-menu" hidden data-menu>
     <nav class="container" aria-label="Mobile">
       <ul role="list" class="mmenu__list">
-        {HEADER_NAV().map((item, i) => (
+        {NAV_ITEMS.map((item, i) => (
           <li style={`--i:${i}`}>
             <a href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
               <span class="mmenu__name">{item.label}{item.soon && <span class="mmenu__soon">Soon</span>}{item.label === 'Network' && <span class="hdr__count" data-req-count hidden></span>}</span>

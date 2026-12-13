@@ -1,0 +1,8 @@
+# Opus is in private early access: the entrance is public, everything else needs a member and answers
+# "noindex" (X-Robots-Tag). Protection is enforced by the server, not by this file.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /media/
+
+Sitemap: https://opuscollect.net/sitemap.xml

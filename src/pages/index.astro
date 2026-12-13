@@ -1,5 +1,6 @@
 ---
-import { MEMBER_LANDING } from '@/lib/features';
+import { MEMBER_LANDING, PRIVATE_EARLY_ACCESS } from '@/lib/features';
+import Entrance from '@/components/entrance/Entrance.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Hero from '@/components/home/Hero.astro';
 import { SITE } from '@/data/site';
@@ -13,8 +14,12 @@ import { recentMembers } from '@/server/people';
 export const prerender = false;
 if (Astro.locals.user) return Astro.redirect(MEMBER_LANDING);
 
+// Private early access (PRIVATE_EARLY_ACCESS, features.ts): visitors get the entrance. Everything below is the public
+// homepage, kept as it is for the official launch; nothing of it is queried or sent while Opus is private.
+const entrance = PRIVATE_EARLY_ACCESS;
+
 // Who just joined, for the first impression. Real members only; a failure simply leaves the strip out.
-const joined = await recentMembers(Astro.locals.runtime.env).catch(() => []);
+const joined = entrance ? [] : await recentMembers(Astro.locals.runtime.env).catch(() => []);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -26,8 +31,10 @@ const jsonLd = {
   ],
 };
 ---
+{entrance ? <Entrance /> : (
 <BaseLayout overlayHeader lightFooter>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <Hero />
   <NewMembers people={joined} />
 </BaseLayout>
+)}

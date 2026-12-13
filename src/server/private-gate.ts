@@ -1,0 +1,79 @@
+/**
+ * Private early access, enforced in the Worker before Astro or the static files see the request (src/worker.ts).
+ * Static (prerendered) pages never pass through Astro's middleware, so this is the one place every address is
+ * checked: pages, APIs, media, and prerendered pages alike, on every hostname the Worker answers (the real domain,
+ * workers.dev, preview builds). Rules: src/lib/private-access.ts. Switch: PRIVATE_EARLY_ACCESS (features.ts).
+ *
+ * A request passes only with a live session in the database (the cookie alone proves nothing) whose member's
+ * access has not been ended (src/server/revoke.ts). Everyone else gets the same answer whether or not the
+ * address exists, so nothing can be learned by guessing: pages go to sign-in, APIs get 401, media gets 404.
+ */
+import { PRIVATE_EARLY_ACCESS } from '@/lib/features';
+import { classify, indexable, safeNext } from '@/lib/private-access';
+import { COOKIE, HINT } from './session';
+import { isRevoked } from './revoke';
+import { sha256 } from './util';
+
+const NOINDEX = 'noindex, nofollow, noarchive';
+
+function cookieValue(header: string | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(/;\s*/)) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i) === name) return part.slice(i + 1);
+  }
+  return null;
+}
+
+/** The member id behind this request's session cookie, if the session is live and their access stands. */
+export async function memberOf(request: Request, env: Env): Promise<string | null> {
+  const token = cookieValue(request.headers.get('cookie'), COOKIE);
+  if (!token || token.length > 100 || !env.DB) return null;
+  const row = await env.DB.prepare('SELECT user_id, expires_at FROM sessions WHERE id = ?').bind(await sha256(token)).first<{ user_id: string; expires_at: number }>().catch(() => null);
+  if (!row || row.expires_at < Date.now()) return null;
+  if (await isRevoked(env, row.user_id)) return null;
+  return row.user_id;
+}
+
+function denied(kind: 'page' | 'api' | 'media', url: URL): Response {
+  const headers = new Headers({ 'cache-control': 'private, no-store', 'x-robots-tag': NOINDEX, vary: 'cookie' });
+  // A stale "signed in" hint would show member chrome on the open pages; clear it with the denial.
+  headers.append('set-cookie', `${HINT}=; Path=/; Max-Age=0; SameSite=Lax`);
+  if (kind === 'api') {
+    headers.set('content-type', 'application/json');
+    return new Response(JSON.stringify({ error: 'Please sign in first.' }), { status: 401, headers });
+  }
+  if (kind === 'media') return new Response('Not found', { status: 404, headers });
+  const next = safeNext(url.pathname, url.search);
+  headers.set('location', next ? `/sign-in?next=${encodeURIComponent(next)}` : '/sign-in');
+  return new Response(null, { status: 302, headers });
+}
+
+/** Null = let the request through. A Response = the visitor's answer. */
+export async function privateGate(request: Request, env: Env): Promise<Response | null> {
+  if (!PRIVATE_EARLY_ACCESS) return null;
+  const url = new URL(request.url);
+  const kind = classify(url.pathname);
+  if (kind === 'open') return null;
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'x-robots-tag': NOINDEX } });
+  return (await memberOf(request, env)) ? null : denied(kind, url);
+}
+
+/**
+ * Headers every response leaves with: noindex on everything but the entrance on the real domain, and members'
+ * pages never stored by a shared cache.
+ */
+export function finish(request: Request, res: Response): Response {
+  const url = new URL(request.url);
+  const open = indexable(url.host, url.pathname);
+  const kind = classify(url.pathname);
+  const isAsset = /^\/(_astro|fonts|icons|images)\//.test(url.pathname);
+  if (open && !PRIVATE_EARLY_ACCESS) return res;
+  const out = new Response(res.body, res);
+  if (!open && !isAsset) out.headers.set('x-robots-tag', NOINDEX);
+  if (PRIVATE_EARLY_ACCESS && kind !== 'open') {
+    out.headers.set('cache-control', 'private, no-store');
+    out.headers.append('vary', 'cookie');
+  }
+  return out;
+}
