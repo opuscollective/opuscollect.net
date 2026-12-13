@@ -1,0 +1,143 @@
+---
+/**
+ * Demos: unfinished music. Opens on the member's own (private first), with public Demos looking for people as the
+ * second tab. Rows play in place; one audio element for the page, so starting one stops the other.
+ * No likes, play counts or followers anywhere.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
+import { NEEDS, VISIBILITY, ago, needLabel, playerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
+import { demosReady, listMyDemos, listPublicDemos, type DemoCard } from '@/server/demos';
+import '@/styles/app.css';
+import '@/styles/demos.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/demos')}`);
+const db = Astro.locals.runtime.env.DB;
+if (!(await demosReady(db))) return new Response(null, { status: 404 });
+const tab = Astro.url.searchParams.get('tab') === 'open' ? 'open' : 'yours';
+const need = NEEDS.find(([k]) => k === Astro.url.searchParams.get('need'))?.[0] ?? '';
+let failed = false;
+let my: Awaited<ReturnType<typeof listMyDemos>> | null = null;
+let open: DemoCard[] = [];
+try {
+  if (tab === 'yours') my = await listMyDemos(db, user);
+  else open = await listPublicDemos(db, user, { need, notMine: true, max: 40 });
+} catch (e) { console.error('demos', e); failed = true; }
+const needsLine = (n: NeedKey[]) => n.map(needLabel).join(' · ');
+const player = (d: DemoCard) => d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
+const nothing = !!my && !my.mine.length && !my.shared.length && !my.asked.length;
+const asked = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Not this time' } as const;
+---
+<BaseLayout title="Demos" description="Unfinished music on Opus." noindex>
+  <section class="app">
+    <div class="dm">
+      <header class="dm__head">
+        <h1 class="app__title">Demos</h1>
+        <a class="btn-app" href="/demos/new">New demo</a>
+      </header>
+      <nav class="dm__tabs" aria-label="Demos">
+        <a href="/demos" aria-current={tab === 'yours' ? 'page' : undefined}>Yours</a>
+        <a href="/demos?tab=open" aria-current={tab === 'open' ? 'page' : undefined}>Open to collaborate</a>
+      </nav>
+
+      {failed && <div class="state state--error"><h3>Demos couldn’t be loaded just now.</h3><p>Please try again in a moment.</p></div>}
+
+      {tab === 'yours' && my && (nothing ? (
+        <div class="state dm__empty">
+          <h3>Your unfinished music lives here</h3>
+          <p>Half a song, a beat, a voice memo. Add it and it stays private until you decide to share it or ask for a feature, a verse or a mix.</p>
+          <div class="row" style="margin-top:8px"><a class="btn-app" href="/demos/new">Add your first demo</a><a class="btn-app btn-app--ghost" href="/demos?tab=open">Hear what others need</a></div>
+        </div>
+      ) : (
+        <>
+          {my.mine.length > 0 && (
+            <ul class="dm-list" role="list">
+              {my.mine.map((d) => (
+                <li class="dm-row">
+                  <a class="dm-row__t" href={d.href}>
+                    <b>{d.title}</b>
+                    <small>
+                      <span class:list={['dm-vis-tag', `dm-vis-tag--${d.visibility}`]}>{VISIBILITY[d.visibility].label}</span>
+                      {d.finished ? ' · Finished' : d.needs.length ? ` · Needs ${needsLine(d.needs).toLowerCase()}` : ''} · {ago(d.updatedAt)}
+                    </small>
+                  </a>
+                  {d.waiting > 0 && <a class="dm-row__wait" href={d.href + '#waiting'}>{d.waiting} waiting</a>}
+                  <Fragment set:html={player(d)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {my.mine.length === 0 && <p class="dm__quiet">You haven’t added a demo of your own yet. <a class="link" href="/demos/new">Add one</a></p>}
+
+          {my.shared.length > 0 && (
+            <section class="dm__sec">
+              <h2 class="label">Shared with you</h2>
+              <ul class="dm-list" role="list">
+                {my.shared.map((d) => (
+                  <li class="dm-row">
+                    <a class="dm-row__t" href={d.href}><b>{d.title}</b><small>{d.owner.name}{d.needs.length ? ` · Needs ${needsLine(d.needs).toLowerCase()}` : ''} · {ago(d.updatedAt)}</small></a>
+                    <Fragment set:html={player(d)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {my.asked.length > 0 && (
+            <section class="dm__sec">
+              <h2 class="label">You asked</h2>
+              <ul class="dm-list" role="list">
+                {my.asked.map((d) => (
+                  <li class="dm-row">
+                    <a class="dm-row__t" href={d.href}><b>{d.title}</b><small>{d.owner.name} · {d.kind === 'session' ? 'Session' : 'To contribute'} · {asked[d.request]}</small></a>
+                    <Fragment set:html={player(d)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <p class="dm__use">{sizeLabel(my.usage.used)} of {sizeLabel(my.usage.max)} used</p>
+        </>
+      ))}
+
+      {tab === 'open' && !failed && (
+        <>
+          <nav class="dm__needs" aria-label="What they need">
+            <a href="/demos?tab=open" aria-current={!need ? 'true' : undefined}>Everything</a>
+            {NEEDS.map(([k, label]) => <a href={`/demos?tab=open&need=${k}`} aria-current={need === k ? 'true' : undefined}>{label}</a>)}
+          </nav>
+          {open.length === 0 ? (
+            <div class="state dm__empty">
+              <h3>{need ? `Nothing needs ${needLabel(need).toLowerCase()} right now` : 'No public demos yet'}</h3>
+              <p>{need ? 'Try another need, or check back. Demos appear here when their owners make them public.' : 'When someone makes a demo public to find a feature, a verse or a mix, it shows up here. Yours can be the first.'}</p>
+              <div class="row" style="margin-top:8px">{need ? <a class="btn-app btn-app--ghost" href="/demos?tab=open">See everything</a> : <a class="btn-app" href="/demos/new">Add a demo</a>}</div>
+            </div>
+          ) : (
+            <ul class="dm-open" role="list">
+              {open.map((d) => (
+                <li class="dm-card">
+                  <div class="dm-card__top">
+                    <Person name={d.owner.name} href={d.owner.handle ? '/' + d.owner.handle : null} photo={d.owner.photo} size="sm" />
+                    <span class="dm-card__when">{ago(d.updatedAt)}</span>
+                  </div>
+                  <a class="dm-card__t" href={d.href}>{d.title}</a>
+                  {d.needs.length > 0 && <p class="dm-card__need"><span class="label">Needs</span>{needsLine(d.needs)}</p>}
+                  {d.context && <p class="dm-card__ctx">{d.context}</p>}
+                  <Fragment set:html={player(d)} />
+                  <a class="dm-card__go" href={d.href}>Open<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { initPlayers } from '@/scripts/demo-player';
+  initPlayers();
+</script>

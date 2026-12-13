@@ -1,0 +1,147 @@
+---
+/**
+ * New Demo: pick the audio, name it, save. Everything else (what it needs, who can hear it, details) is optional
+ * and can be changed later on the Demo's own page. Private unless the member chooses otherwise.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ACCEPT, DEMO_LIMITS, NEEDS, VISIBILITY, sizeLabel } from '@/lib/demos';
+import { demosReady, usage } from '@/server/demos';
+import '@/styles/app.css';
+import '@/styles/demos.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/demos/new')}`);
+const db = Astro.locals.runtime.env.DB;
+if (!(await demosReady(db))) return new Response(null, { status: 404 });
+const use = await usage(db, user.id);
+const full = use.used >= use.max;
+---
+<BaseLayout title="New demo" description="Add unfinished music to Opus." noindex>
+  <section class="app">
+    <div class="dm dm--form">
+      <a class="dm__back" href="/demos"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Demos</a>
+      <h1 class="app__title">New demo</h1>
+      {!user.emailVerified && <p class="notice notice--warn" style="margin-top:20px"><b>Confirm your email first.</b> Then you can add demos. <a class="link" href="/verify-email">Confirm it</a></p>}
+      {full && <p class="notice notice--warn" style="margin-top:20px"><b>Your demo storage is full.</b> Delete a file you no longer need to make room.</p>}
+
+      <form class="dmn" data-new novalidate>
+        <label class="dmn__drop" data-drop>
+          <input type="file" accept={ACCEPT} data-file class="sr-only" />
+          <span class="dmn__drop-in" data-drop-empty>
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg>
+            <b>Choose audio</b>
+            <small>A bounce, a beat, a voice memo. Up to {Math.floor(DEMO_LIMITS.fileBytes / 1048576)} MB.</small>
+          </span>
+          <span class="dmn__picked" data-drop-picked hidden>
+            <span class="dmn__wave" data-wave aria-hidden="true"></span>
+            <span class="dmn__file"><b data-name></b><small data-meta></small></span>
+            <span class="dmn__change">Change</span>
+          </span>
+        </label>
+        <p class="field__error" data-file-err role="alert" hidden></p>
+
+        <label class="field"><span>Name</span><input class="input" name="title" maxlength={DEMO_LIMITS.titleMax} autocomplete="off" placeholder="Untitled idea" required /></label>
+
+        <fieldset class="field">
+          <legend>What does it need? <small>Optional</small></legend>
+          <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} /><span>{label}</span></label>)}</div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Who can hear it</legend>
+          <div class="dm-vis">
+            {(['private', 'shared', 'public'] as const).map((v) => (
+              <label><input type="radio" name="visibility" value={v} checked={v === 'private'} /><span><b>{VISIBILITY[v].label}</b><small>{VISIBILITY[v].line}</small></span></label>
+            ))}
+          </div>
+        </fieldset>
+
+        <details class="dmn__more">
+          <summary>Add details</summary>
+          <label class="field"><span>About it</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3" placeholder="Where it is, what you hear for it."></textarea></label>
+          <div class="dmn__trio">
+            <label class="field"><span>BPM</span><input class="input" name="bpm" inputmode="numeric" maxlength="3" /></label>
+            <label class="field"><span>Key</span><input class="input" name="musicKey" maxlength="16" placeholder="F minor" /></label>
+            <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" /></label>
+          </div>
+        </details>
+
+        <label class="check"><input type="checkbox" name="rights" required /><span>This is my music, or I have the right to share it here.</span></label>
+
+        <p class="notice notice--error form-status" data-status role="alert"></p>
+        <div class="dmn__bar" data-bar hidden><i data-fill></i></div>
+        <button class="btn-app btn-app--lg btn-app--block" type="submit" data-save disabled={!user.emailVerified || full}>Save demo</button>
+        <p class="dmn__foot">{sizeLabel(use.used)} of {sizeLabel(use.max)} used. You keep every right to your music. People you let listen can record what they hear, so share with people you trust.</p>
+      </form>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { measure, problemWith, sendFile, titleFrom, type Measured } from '@/scripts/demo-upload';
+  import { clock, parsePeaks, sizeLabel, wavePath } from '@/lib/demos';
+
+  const form = document.querySelector<HTMLFormElement>('[data-new]');
+  if (form) {
+    const $ = <T extends HTMLElement>(s: string) => form.querySelector<T>(s)!;
+    const input = $<HTMLInputElement>('[data-file]'), err = $('[data-file-err]'), status = $('[data-status]'), save = $<HTMLButtonElement>('[data-save]');
+    const title = form.elements.namedItem('title') as HTMLInputElement;
+    const locked = save.disabled;
+    let file: File | null = null, measured: Promise<Measured> | null = null, busy = false;
+
+    const pick = (f: File | null) => {
+      err.hidden = true; status.textContent = '';
+      if (!f) return;
+      const p = problemWith(f);
+      if (p) { err.textContent = p; err.hidden = false; return; }
+      file = f;
+      $('[data-drop-empty]').hidden = true; $('[data-drop-picked]').hidden = false;
+      $('[data-name]').textContent = f.name;
+      $('[data-meta]').textContent = sizeLabel(f.size) + ' · reading…';
+      $('[data-wave]').innerHTML = '';
+      if (!title.value.trim()) title.value = titleFrom(f.name);
+      const m = (measured = measure(f));
+      void m.then((r) => {
+        if (measured !== m) return;
+        $('[data-meta]').textContent = sizeLabel(f.size) + (r.ms ? ' · ' + clock(r.ms) : '');
+        const peaks = parsePeaks(r.peaks);
+        if (peaks) $('[data-wave]').innerHTML = `<svg viewBox="0 0 ${peaks.length * 3} 100" preserveAspectRatio="none"><path d="${wavePath(peaks)}"/></svg>`;
+        if (!r.ms) { err.textContent = 'This browser couldn’t read that file. Try an MP3, M4A or WAV.'; err.hidden = false; file = null; }
+      });
+    };
+    input.addEventListener('change', () => pick(input.files?.[0] ?? null));
+    const drop = $('[data-drop]');
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); pick(e.dataTransfer?.files?.[0] ?? null); });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy || locked) return;
+      status.textContent = '';
+      if (!file || !measured) { err.textContent = 'Choose the audio first.'; err.hidden = false; return; }
+      if (!title.value.trim()) { status.textContent = 'Give it a name.'; title.focus(); return; }
+      if (!(form.elements.namedItem('rights') as HTMLInputElement).checked) { status.textContent = 'Confirm that this is yours to share.'; return; }
+      busy = true; save.disabled = true; save.textContent = 'Saving…';
+      const bar = $('[data-bar]'), fill = $('[data-fill]');
+      try {
+        const m = await measured;
+        if (!m.ms) throw new Error('This browser couldn’t read that file. Try an MP3, M4A or WAV.');
+        const fd = new FormData(form);
+        const r = await fetch('/api/demos', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+          title: title.value, needs: fd.getAll('needs'), visibility: fd.get('visibility'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') }) });
+        const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
+        if (!r.ok || !d.id) throw new Error(d.error || 'That didn’t save. Please try again.');
+        bar.hidden = false;
+        save.textContent = 'Uploading…';
+        const up = await sendFile(d.id, file, m, { role: 'version' }, (f) => { fill.style.width = Math.round(f * 100) + '%'; save.textContent = `Uploading ${Math.round(f * 100)}%`; });
+        location.href = up.href || '/demos/' + d.id;
+      } catch (x) {
+        status.textContent = (x as Error).message;
+        bar.hidden = true; fill.style.width = '0';
+        busy = false; save.disabled = false; save.textContent = 'Save demo';
+      }
+    });
+  }
+</script>

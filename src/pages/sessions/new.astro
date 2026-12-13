@@ -19,6 +19,8 @@ import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
 import { DISCORD_INVITE } from '@/data/site';
 import { linkOn, myDiscord, myDiscordFace } from '@/server/discord-link';
 import { studioPick } from '@/server/open-sessions';
+import { DEMOS_ENABLED } from '@/lib/demos';
+import { demosReady, sessionSeed } from '@/server/demos';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -41,6 +43,10 @@ const remote = kind === 'remote';
 // Opened straight from a studio in World (Bogo 2026-12-03): that studio is already the place.
 const preId = Astro.url.searchParams.get('studio');
 const pre = preId && more && kind === 'place' ? await studioPick(db, preId).catch(() => null) : null;
+// Opened from a Demo ("Start a session", or after accepting a Session request): the Session carries the Demo, and the
+// person it is with is already invited. Nothing here grants access to the Demo's files.
+const demoId = Astro.url.searchParams.get('demo');
+const seed = DEMOS_ENABLED && demoId && more && (await demosReady(db)) ? await sessionSeed(db, user, demoId, Astro.url.searchParams.get('request')).catch(() => null) : null;
 const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 ---
 <BaseLayout title="Open a session" noindex>
@@ -66,10 +72,11 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
           </a>
         </div>
       ) : (
-        <form class={'osn__form' + (remote ? ' osn__form--quick' : '')} data-session-form data-kind={kind} data-more={more ? '' : undefined} novalidate>
+        <form class={'osn__form' + (remote ? ' osn__form--quick' : '')} data-session-form data-kind={kind} data-seed={seed ? JSON.stringify(seed) : undefined} data-more={more ? '' : undefined} novalidate>
           <section class="osn__step" data-step="what">
             <h2><i aria-hidden="true"></i>The session</h2>
-            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required autocapitalize="words" placeholder="Name it: Writing Session, R&B" value={remote ? `${profile.displayName}’s Session`.slice(0, 80) : undefined} /></label>
+            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required autocapitalize="words" placeholder="Name it: Writing Session, R&B" value={seed ? `${seed.title} Session`.slice(0, 80) : remote ? `${profile.displayName}’s Session`.slice(0, 80) : undefined} /></label>
+            {seed && <p class="osn__demo"><span class="label">Working on</span><a class="link" href={'/demos/' + seed.id}>{seed.title}</a>{seed.invite && <span class="osn__with">with {seed.invite.name}, invite only</span>}</p>}
             {!remote && <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>}
             {!remote && <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>}
           </section>
@@ -260,6 +267,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
         }));
         tick();
       };
+      tags.addEventListener('opus:draw', draw);
       const pf = finder(pBox, async (q) => {
         if (q.length < 2) return [];
         const d = (await (await fetch('/api/people?q=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { people?: { handle: string; name: string; specialty: string | null; photo: string | null; self: boolean }[] };
@@ -269,6 +277,12 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
           b.addEventListener('click', () => { invited.set(p.handle, p); pf.clear(); draw(); pBox.querySelector<HTMLInputElement>('[data-q]')!.focus(); }); li.append(b); return li; });
       });
     }
+    // Opened from a Demo: the person it is with is already invited, and a Demo that isn't public keeps its Session invite only.
+    type Seed = { id: string; closed: boolean; requestId: string | null; invite: { handle: string; name: string; photo: string | null } | null };
+    let seed: Seed | null = null;
+    try { seed = form.dataset.seed ? (JSON.parse(form.dataset.seed) as Seed) : null; } catch { seed = null; }
+    if (seed?.invite) { invited.set(seed.invite.handle, seed.invite); tags?.dispatchEvent(new Event('opus:draw')); }
+    if (seed && (seed.closed || seed.invite)) { const inv = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (inv) inv.checked = true; }
     tick();
 
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
@@ -278,7 +292,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       if (remote && ownLink() && !val('link')) { err.textContent = 'Paste the link.'; if (moreBox) moreBox.open = true; f('link')?.focus(); return; }
       const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
         where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? (ownLink() ? val('link') : rem?.dataset.discord ?? '') : studio ? '' : val('address'),
-        visibility: radio('visibility') || 'public', invite: [...invited.keys()] };
+        visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '' };
       const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
       if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }
       if (!typed) { body.placeId = ''; body.studio = ''; }
@@ -295,6 +309,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 </script>
 
 <style is:global>
+  .osn__with { color: var(--text-2); }
+  .osn__demo { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; font-size: var(--fs-sm, 14px); }
   .osn__dcon small { display: flex; align-items: center; gap: 6px; }
   .osn__dcon small img { border-radius: 50%; }
   .osn__alts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
