@@ -23,31 +23,63 @@ const mine = profile.primarySpecialty;
 const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
   .map((k) => ({ k, label: CREDIT_ROLES[k].label }));
 ---
-<BaseLayout title="Add your work" noindex assistant={false} messages={false}>
-  <section class="app app--center">
-    <div class="app__wrap aw" data-aw data-me={profile.displayName} data-roles={JSON.stringify(roles)} data-live={profile.status === 'published' ? '1' : ''}>
-      <a class="aw__back" href={`/${profile.handle}`}>‹ {profile.displayName}</a>
-      <h1 class="app__title">What have you worked on?</h1>
+<BaseLayout title="Add a work" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg aw" data-aw data-me={profile.displayName} data-roles={JSON.stringify(roles)} data-live={profile.status === 'published' ? '1' : ''}>
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Add a work</h1>
+          <p class="pg-sub">Search a song or project, then tap what you did on it. It joins your profile straight away.</p>
+        </div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/works/mine">My Works</a></div>
+      </header>
+
       <div class="aw__search">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
         <input class="aw__q" type="search" data-q placeholder="Song or artist name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Song or artist name, or paste a link" autofocus />
       </div>
       <p class="aw__say" data-say role="status"></p>
-      <ul class="aw__list" data-results role="list"></ul>
 
-      <div class="aw__added" data-added hidden>
-        <h2 class="aw__h">On your profile <span data-count></span></h2>
-        <ul class="aw__list" data-added-list role="list"></ul>
-        <a class="btn-app btn-app--block" href={`/${profile.handle}#works`}>Done</a>
+      <div data-stage>
+        <div class="state state--plain aw__idle" data-idle>
+          <p>Works from Spotify and Apple Music come up as you type. A pasted link works too.</p>
+        </div>
+        <ul class="aw__grid" data-results role="list" hidden></ul>
+        <div class="state" data-empty hidden>
+          <h3>Nothing found</h3>
+          <p data-empty-text>Try the artist’s name with the title, or paste a link to the song.</p>
+          <div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/mine?add=1">Add it by hand</a></div>
+        </div>
+        <div class="state state--error" data-failed hidden>
+          <h3>Search isn’t working right now</h3>
+          <p data-failed-text>You can try again in a moment, or add the work by hand: a title, its artwork and your role.</p>
+          <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-retry>Try again</button><a class="btn-app" href="/works/mine?add=1">Add it by hand</a></div>
+        </div>
       </div>
 
-      <div class="aw__since">
-        <h2 class="aw__h">When did you start creating?</h2>
+      <section class="aw__added aw__sec" data-added hidden>
+        <div class="sec-head"><h2>On your profile <small data-count></small></h2></div>
+        <ul class="aw__rows" data-added-list role="list"></ul>
+        <div class="state__acts"><a class="btn-app" href={`/${profile.handle}#works`}>Done</a></div>
+      </section>
+
+      <section class="aw__since aw__sec">
+        <div class="sec-head"><h2>When did you start creating?</h2></div>
         <SinceRow since={page.since} live />
-      </div>
+      </section>
       <p class="aw__fine"><a class="link" href="/works/mine?add=1">Can’t find it? Add it by hand</a></p>
     </div>
   </section>
+
+  <dialog class="sheet" id="aw-role" aria-labelledby="aw-role-t">
+    <div class="sheet__head"><h2 id="aw-role-t">What did you do?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="sheet__body">
+      <div class="aw__pickwork"><span class="aw__pickart" data-pick-art></span><span class="aw__t"><b data-pick-title></b><small data-pick-sub></small></span></div>
+      <div class="aw__roles" data-roles-grid></div>
+      <p class="aw__saymore" data-pick-say role="status"></p>
+    </div>
+    <div class="sheet__foot"><button class="btn-app btn-app--lg" type="button" data-sheet-close>Done</button></div>
+  </dialog>
 </BaseLayout>
 
 <script>
@@ -59,9 +91,17 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     const q = root.querySelector<HTMLInputElement>('[data-q]')!;
     const say = root.querySelector<HTMLElement>('[data-say]')!;
     const list = root.querySelector<HTMLElement>('[data-results]')!;
+    const idle = root.querySelector<HTMLElement>('[data-idle]')!;
+    const emptyBox = root.querySelector<HTMLElement>('[data-empty]')!;
+    const emptyText = root.querySelector<HTMLElement>('[data-empty-text]')!;
+    const failedBox = root.querySelector<HTMLElement>('[data-failed]')!;
+    const failedText = root.querySelector<HTMLElement>('[data-failed-text]')!;
     const added = root.querySelector<HTMLElement>('[data-added]')!;
     const addedList = root.querySelector<HTMLElement>('[data-added-list]')!;
     const count = root.querySelector<HTMLElement>('[data-count]')!;
+    const dlg = document.getElementById('aw-role') as HTMLDialogElement;
+    const grid = dlg.querySelector<HTMLElement>('[data-roles-grid]')!;
+    const pickSay = dlg.querySelector<HTMLElement>('[data-pick-say]')!;
     const roles = JSON.parse(root.dataset.roles!) as { k: string; label: string }[];
     const live = root.dataset.live === '1';
     let found: Found[] = [];
@@ -69,50 +109,58 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     const done = new Map<string, { w: Found; roles: string[] }>();
     const keyOf = (w: Found) => (w.title + '|' + w.artist).toLowerCase();
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
-    const art = (w: Found) => { const s = el('span', 'aw__art'); if (w.artwork) s.style.backgroundImage = `url(${JSON.stringify(w.artwork.replace('600x600', '120x120'))})`; return s; };
+    const artOf = (w: Found, size = '300x300') => (w.artwork ? `url(${JSON.stringify(w.artwork.replace('600x600', size))})` : '');
     const sub = (w: Found) => [w.project ? (w.kind === 'ep' ? 'EP' : 'Album') : '', w.artist, w.releaseDate.slice(0, 4)].filter(Boolean).join(' · ');
+    const toast = (t: string, error = false) => (window as unknown as { opusToast: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
 
-    const row = (w: Found) => {
-      const li = el('li', 'aw__row');
-      const b = el('button', 'aw__song'); b.type = 'button';
-      const t = el('span', 'aw__t'); t.append(el('b', '', w.title), el('small', '', sub(w)));
-      b.append(art(w), t);
-      const pick = el('div', 'aw__pick'); pick.hidden = true;
-      pick.append(el('p', 'aw__ask', 'What did you do on it?'));
-      const chips = el('div', 'aw__chips');
-      const had = done.get(keyOf(w))?.roles ?? [];
-      for (const r of roles) {
-        const c = el('button', 'aw__chip', r.label); c.type = 'button'; c.dataset.role = r.k;
-        if (had.includes(r.label)) { c.setAttribute('aria-pressed', 'true'); c.disabled = true; }
-        c.addEventListener('click', () => add(w, r, c, li));
-        chips.append(c);
-      }
-      pick.append(chips);
-      b.addEventListener('click', () => {
-        const open = pick.hidden;
-        list.querySelectorAll<HTMLElement>('.aw__pick').forEach((p) => (p.hidden = true));
-        list.querySelectorAll('.aw__row.is-open').forEach((r) => r.classList.remove('is-open'));
-        pick.hidden = !open; li.classList.toggle('is-open', open);
-        if (open) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      });
-      li.append(b, pick);
+    // One search state at a time: idle, searching (skeletons), results, nothing found, failed.
+    const view = (v: 'idle' | 'busy' | 'results' | 'empty' | 'failed') => {
+      idle.hidden = v !== 'idle'; list.hidden = v !== 'results' && v !== 'busy'; emptyBox.hidden = v !== 'empty'; failedBox.hidden = v !== 'failed';
+    };
+    const skeletons = () => { list.replaceChildren(...Array.from({ length: 8 }, () => { const li = el('li', 'aw__card'); li.append(el('span', 'aw__cover skel'), el('span', 'skel aw__sk1'), el('span', 'skel aw__sk2')); return li; })); view('busy'); };
+
+    let current: Found | null = null;
+    const drawRoles = () => {
+      const had = done.get(keyOf(current!))?.roles ?? [];
+      grid.replaceChildren(...roles.map((r) => {
+        const b = el('button', 'aw__role', r.label); b.type = 'button';
+        const on = had.includes(r.label);
+        b.setAttribute('aria-pressed', String(on)); b.disabled = on;
+        b.addEventListener('click', () => add(current!, r, b));
+        return b;
+      }));
+    };
+    const openPick = (w: Found) => {
+      current = w; pickSay.textContent = '';
+      (dlg.querySelector('[data-pick-art]') as HTMLElement).style.backgroundImage = artOf(w, '240x240');
+      dlg.querySelector('[data-pick-title]')!.textContent = w.title;
+      dlg.querySelector('[data-pick-sub]')!.textContent = sub(w);
+      drawRoles();
+      dlg.showModal();
+    };
+    const card = (w: Found) => {
+      const li = el('li', 'aw__card');
+      const b = el('button', 'aw__cardbtn'); b.type = 'button';
+      const art = el('span', 'aw__cover'); if (w.artwork) art.style.backgroundImage = artOf(w);
+      if (done.has(keyOf(w))) art.append(el('span', 'aw__check', 'Added'));
+      b.append(art, el('b', 'aw__ctitle', w.title), el('small', 'aw__csub', sub(w)));
+      b.addEventListener('click', () => openPick(w));
+      li.append(b);
       return li;
     };
-
     const drawAdded = () => {
       added.hidden = done.size === 0;
       count.textContent = String(done.size);
       addedList.replaceChildren(...[...done.values()].reverse().map(({ w, roles: rs }) => {
-        const li = el('li', 'aw__row aw__row--done');
+        const li = el('li', 'aw__row');
+        const art = el('span', 'aw__rowart'); if (w.artwork) art.style.backgroundImage = artOf(w, '120x120');
         const t = el('span', 'aw__t'); t.append(el('b', '', w.title), el('small', '', [rs.join(', '), w.artist].filter(Boolean).join(' · ')));
-        const box = el('span', 'aw__song'); box.append(art(w), t, el('i', 'aw__ok', '✓'));
-        li.append(box);
+        li.append(art, t);
         return li;
       }));
     };
-
-    const add = async (w: Found, r: { k: string; label: string }, chip: HTMLButtonElement, li: HTMLElement) => {
-      chip.disabled = true; chip.setAttribute('aria-busy', 'true');
+    const add = async (w: Found, r: { k: string; label: string }, chip: HTMLButtonElement) => {
+      chip.disabled = true; chip.dataset.busy = '';
       try {
         const res = await fetch('/api/works/quick', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ work: w, role: r.k }) });
         const d = (await res.json().catch(() => ({}))) as { error?: string; published?: boolean };
@@ -120,14 +168,14 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
         chip.setAttribute('aria-pressed', 'true');
         const cur = done.get(keyOf(w)) ?? { w, roles: [] };
         cur.roles.push(r.label); done.set(keyOf(w), cur);
-        li.classList.add('is-added');
-        say.textContent = live || d.published ? `${w.title} is on your profile.` : `${w.title} is saved. It shows once your profile is live.`;
-        drawAdded();
-      } catch (e) { chip.disabled = false; say.textContent = (e as Error).message; }
-      chip.removeAttribute('aria-busy');
+        pickSay.textContent = live || d.published ? 'On your profile. Add another role, or tap Done.' : 'Saved. It shows once your profile is live.';
+        toast(live || d.published ? `${w.title} is on your profile` : `${w.title} is saved`);
+        drawAdded(); draw();
+      } catch (e) { chip.disabled = false; pickSay.textContent = (e as Error).message; toast((e as Error).message, true); }
+      delete chip.dataset.busy;
     };
 
-    const draw = () => list.replaceChildren(...found.map(row));
+    const draw = () => { list.replaceChildren(...found.map(card)); view(found.length ? 'results' : 'idle'); };
     // Spotify and Apple are asked together. Once Apple has refused Opus's server, this browser asks Apple itself
     // (and the server only Spotify) for the rest of the visit; Deezer stands in when nothing else answered.
     let direct = false;
@@ -157,7 +205,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       }
       if (!list.length && !via.length) { const z = await server(v, 'deezer').catch(() => null); if (z?.ok) { list = z.d.results ?? []; if (list.length) via = ['deezer']; } }
       const from = via.length ? 'Results from ' + via.map((k) => NAME[k] ?? k).join(' and ') : '';
-      return { list: rankFound(list, v, me).slice(0, 14), note: [from, spNote].filter(Boolean).join(' · ') };
+      return { list: rankFound(list, v, me).slice(0, 18), note: [from, spNote].filter(Boolean).join(' · ') };
     };
     const run = async () => {
       const v = q.value.trim();
@@ -165,6 +213,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       if (v.length < 2) { found = []; draw(); say.textContent = ''; return; }
       const link = /https?:\/\//i.test(v);
       say.textContent = link ? 'Looking up that link…' : 'Searching…';
+      skeletons();
       try {
         let note = '';
         if (link) {
@@ -178,49 +227,64 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
           if (mine !== seq) return;
           found = r.list; note = r.note;
         }
-        say.textContent = found.length ? note : link ? 'That link didn’t come up. Search the song’s name instead.' : ['Nothing found. Try the artist’s name with the title, or paste a link to the song.', note].filter(Boolean).join(' ');
-        draw();
-        if (link && found.length) list.querySelector<HTMLButtonElement>('.aw__song')?.click();
-      } catch (e) { if (mine === seq) { found = []; draw(); say.textContent = (e as Error).message; } }
+        say.textContent = found.length ? note : '';
+        if (found.length) { draw(); if (link) list.querySelector<HTMLButtonElement>('.aw__cardbtn')?.click(); }
+        else { emptyText.textContent = link ? 'That link didn’t come up. Search the song’s name instead, or add it by hand.' : 'Try the artist’s name with the title, or paste a link to the song.'; view('empty'); }
+      } catch (e) {
+        if (mine !== seq) return;
+        found = []; say.textContent = '';
+        failedText.textContent = ((e as Error).message || 'Search is unavailable right now.') + ' You can try again in a moment, or add the work by hand.';
+        view('failed');
+      }
     };
     let timer = 0;
     q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 280); });
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); } });
+    root.querySelector('[data-retry]')?.addEventListener('click', run);
+    dlg.addEventListener('close', () => { if (found.length) draw(); });
   }
 </script>
 
 <style is:global>
-  .aw { max-width: 560px; }
-  .aw__back { display: inline-block; margin-bottom: 18px; font-size: 14px; color: var(--text-3); text-decoration: none; }
-  .aw__back:hover { color: var(--text); }
-  .aw__search { position: sticky; top: calc(var(--hdr-h, 0px) + 8px); z-index: 2; display: flex; align-items: center; gap: 10px; height: 56px; margin-top: 22px; padding: 0 18px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
-  .aw__search:focus-within { box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); }
-  .aw__q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 17px; }
+  .aw__search { position: sticky; top: calc(var(--hdr-h, 0px) + 8px); z-index: 2; display: flex; align-items: center; gap: 12px; height: 64px; max-width: 760px; padding: 0 22px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-3); }
+  .aw__search:focus-within { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
+  .aw__q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 18px; }
   .aw__q::placeholder { color: var(--text-3); }
   .aw__q::-webkit-search-cancel-button { -webkit-appearance: none; }
-  .aw__say { min-height: 20px; margin: 12px 4px 4px; font-size: 14px; color: var(--text-3); }
-  .aw__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-  .aw__row { border-bottom: 1px solid var(--line); }
-  .aw__song { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  span.aw__song { cursor: default; }
-  button.aw__song:hover b { text-decoration: underline; text-underline-offset: 3px; }
-  .aw__art { flex: none; width: 52px; height: 52px; border-radius: 6px; background: var(--surface-sunken) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); }
+  .aw__say { min-height: 20px; margin: 12px 8px 4px; font-size: var(--fs-sub); color: var(--text-3); }
+  .aw__idle { padding: 4px 8px; }
+  .aw__idle p { font-size: var(--fs-body); }
+  .aw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 26px 18px; margin: 18px 0 0; padding: 0; list-style: none; }
+  @media (max-width: 480px) { .aw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } }
+  .aw__card { min-width: 0; }
+  .aw__cardbtn { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .aw__cover { position: relative; display: block; aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-card); background: var(--fill-2) center / cover no-repeat; transition: transform var(--m-card) var(--m-ease); }
+  @media (hover: hover) { .aw__cardbtn:hover .aw__cover { transform: translateY(-3px); } }
+  .aw__cardbtn:focus-visible { outline: none; }
+  .aw__cardbtn:focus-visible .aw__cover { outline: var(--focus-ring); outline-offset: 3px; }
+  .aw__ctitle { font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__csub { font-size: var(--fs-sub); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__check { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-meta); font-weight: var(--fw-title); }
+  .aw__sk1 { height: 16px; width: 70%; margin-top: 2px; } .aw__sk2 { height: 14px; width: 50%; margin-top: 6px; }
+  .aw__sec { margin-top: clamp(36px, 5vw, 56px); }
+  .aw__sec .sec-head h2 small { margin-left: 8px; font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
+  .aw__rows { display: flex; flex-direction: column; margin: 0 0 18px; padding: 0; list-style: none; max-width: 760px; }
+  .aw__row { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+  .aw__row + .aw__row { border-top: 1px solid var(--line-faint); }
+  .aw__rowart { flex: none; width: 56px; height: 56px; border-radius: var(--r-sm); background: var(--fill-2) center / cover no-repeat; }
   .aw__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .aw__t b { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .aw__t small { font-size: 13.500px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .aw__ok { flex: none; font-style: normal; color: var(--c-live, var(--text-2)); }
-  .aw__row.is-added .aw__t b::after { content: ' ✓'; color: var(--c-live, var(--text-2)); }
-  .aw__pick { padding: 2px 4px 16px; }
-  .aw__ask { margin: 0 0 10px; font-size: 14px; color: var(--text-2); }
-  .aw__chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .aw__chip { height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: none; color: var(--text); font: inherit; font-size: 14.500px; cursor: pointer; }
-  .aw__chip:hover { border-color: var(--text-3); }
-  .aw__chip[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); opacity: 1; }
-  .aw__chip[aria-busy='true'] { opacity: .5; }
-  .aw__h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 13px; font-weight: 400; letter-spacing: .18em; text-transform: uppercase; color: var(--text-3); }
-  .aw__h span { letter-spacing: 0; }
-  .aw__added { margin-top: 34px; }
-  .aw__added .btn-app { margin-top: 18px; }
-  .aw__since { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
-  .aw__fine { margin: 26px 0 0; font-size: 13.500px; color: var(--text-3); text-align: center; }
+  .aw__t b { font-size: var(--fs-body); font-weight: var(--fw-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__t small { font-size: var(--fs-sub); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__pickwork { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+  .aw__pickart { flex: none; width: 88px; height: 88px; border-radius: var(--r-md); background: var(--fill-2) center / cover no-repeat; }
+  .aw__pickwork .aw__t b { font-size: var(--fs-sec); white-space: normal; }
+  .aw__roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 641px) { .aw__roles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .aw__role { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 12px; border: 0; border-radius: var(--r-md); background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-ui); text-align: center; line-height: 1.2; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
+  .aw__role:hover:not(:disabled) { background: var(--line); }
+  .aw__role:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .aw__role[aria-pressed='true'] { background: var(--text); color: var(--bg); opacity: 1; }
+  .aw__role[aria-pressed='true']::before { content: '✓'; margin-right: 8px; }
+  .aw__saymore { min-height: 20px; margin: 14px 2px 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .aw__fine { margin: 28px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
 </style>

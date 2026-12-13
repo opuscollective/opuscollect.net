@@ -44,409 +44,502 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
 ---
 <BaseLayout title={d.title} description="A demo on Opus." noindex>
   <section class="app">
-    <article class="dm dm--page" data-demo={d.id}>
+    <article class="pg dm dmp" data-demo={d.id}>
       <a class="dm__back" href={listener ? '/demos?tab=open' : '/demos'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Demos</a>
 
-      {removed && <p class="notice notice--error" style="margin-bottom:20px"><b>This demo was taken down by Opus.</b> Only you can see it. You can delete it below, or write to us if you think this is a mistake.</p>}
+      {removed && <p class="notice notice--error"><b>This demo was taken down by Opus.</b> Only you can see it. You can delete it from Details, or write to us if you think this is a mistake.</p>}
 
-      <p class="dmp__state">
-        {inside && <span class:list={['dm-vis-tag', `dm-vis-tag--${d.visibility}`]}>{VISIBILITY[d.visibility].label}</span>}
-        {work ? <span>Finished</span> : <span>Demo</span>}
-        {cur?.versionNo && versions.length > 1 && <span>Version {cur.versionNo}</span>}
-        <span>Updated {ago(d.updatedAt).toLowerCase()}</span>
-      </p>
-      <h1 class="dmp__title">{d.title}</h1>
-      {!owner && <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} line="Owner" /></div>}
+      <header class="dmp__head">
+        <div class="dmp__id">
+          <p class="dmp__state">
+            {inside && <span class:list={['dmr__vis', `dmr__vis--${d.visibility}`]}>{VISIBILITY[d.visibility].label}</span>}
+            {work ? <span>Finished</span> : <span>Demo</span>}
+            <span>Updated {ago(d.updatedAt).toLowerCase()}</span>
+          </p>
+          <h1 class="pg-title dmp__title">{d.title}</h1>
+          <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} line={owner ? 'You' : 'Owner'} /></div>
+          {d.needs.length > 0 && !work && <p class="dmp__need"><b>Needs</b> {d.needs.map(needLabel).join(', ')}</p>}
+          {d.context && <p class="dmp__ctx">{d.context}</p>}
+          {meta && <p class="dmp__meta">{meta}</p>}
+          {work && <p class="dmp__done"><b>Released as</b> <a class="link" href={work.href}>{work.title}</a></p>}
+        </div>
+        {inside && !removed && (
+          <div class="pg-acts dmp__acts">
+            {owner && <button class="btn-app" type="button" data-up-open="version" data-sheet-open="sheet-up">New version</button>}
+            {collab && a.contribute && <button class="btn-app" type="button" data-up-open="contribution" data-sheet-open="sheet-up">Send a contribution</button>}
+            <a class="btn-app btn-app--ghost" href={`/sessions/new?demo=${d.id}`}>Start a session</a>
+            {owner && <button class="btn-app btn-app--ghost" type="button" data-up-open="file" data-sheet-open="sheet-up">Add a file</button>}
+            {cur?.canDownload && <a class="btn-app btn-app--ghost" href={cur.src + '?download=1'} download>Download</a>}
+            {owner && <button class="btn-app btn-app--ghost" type="button" data-sheet-open="sheet-settings">Details and privacy</button>}
+          </div>
+        )}
+      </header>
 
-      {cur ? <div class="dmp__player"><Fragment set:html={play(cur, d.title, 'lg')} /></div>
-        : <p class="notice" style="margin-top:20px">{owner ? 'This demo has no audio yet. Upload it below.' : 'Nothing to play yet.'}</p>}
-
-      {d.needs.length > 0 && !work && <p class="dmp__need"><span class="label">Needs</span>{d.needs.map(needLabel).join(' · ')}</p>}
-      {d.context && <p class="dmp__ctx">{d.context}</p>}
-      {meta && <p class="dmp__meta">{meta}</p>}
-      {work && <p class="dmp__done"><span class="label">Released as</span><a class="link" href={work.href}>{work.title}</a></p>}
-
-      {/* The one thing this person can do next, decided by who they are. */}
-      {listener && !work && (
-        <div class="dmp__go" data-ask>
-          {reqS?.status === 'accepted' ? (
-            <div class="dmp__told"><p><b>{d.owner.name} said yes to a session.</b> Pick a time that suits you both, or start one now.</p><a class="btn-app btn-app--lg" href={`/sessions/new?demo=${d.id}`}>Start a session</a></div>
-          ) : reqS?.status === 'pending' ? (
-            <div class="dmp__told"><p><b>You asked for a session.</b> {d.owner.name} will answer; you’ll get a notification.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqS.id })}>Withdraw</button></div>
-          ) : null}
-          {reqC?.status === 'pending' && (
-            <div class="dmp__told"><p><b>You asked to contribute.</b> If {d.owner.name} accepts, the files open up to you here.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqC.id })}>Withdraw</button></div>
-          )}
-          {(!reqS || reqS.status === 'declined') && (!reqC || reqC.status === 'declined') && (
-            <>
-              <div class="dmp__pair">
-                <button class="btn-app btn-app--lg" type="button" data-ask-open="session">Request a session</button>
-                <button class="btn-app btn-app--lg btn-app--ghost" type="button" data-ask-open="contribute">Request to contribute</button>
+      <div class="dmp__cols">
+        <div class="dmp__main">
+          {/* The player is the hero. With more than one version, a selector chooses which one the big player shows. */}
+          <section class="dmp__stage o-0" aria-label="Player">
+            {inside && versions.length > 1 && (
+              <div class="dmv" id="versions" role="tablist" aria-label="Versions">
+                {versions.map((v) => (
+                  <button class="dmv__b" type="button" role="tab" data-ver={v.id} aria-selected={(cur ? v.id === cur.id : v.isCurrent) ? 'true' : 'false'}>
+                    <b>Version {v.versionNo}</b>
+                    <small>{v.isCurrent ? 'Current' : when(v.at)}</small>
+                  </button>
+                ))}
               </div>
-              <p class="dmp__hint">A session is the two of you working on it live. Contributing is on your own time: if {d.owner.name.split(' ')[0]} accepts, you get the files, work in your own software and send your part back here.</p>
-            </>
+            )}
+            {inside && versions.length > 0 ? versions.map((v) => (
+              <div class="dmp__ver" id={'f-' + v.id} data-ver-panel={v.id} hidden={cur ? v.id !== cur.id : !v.isCurrent}>
+                <Fragment set:html={play(v, versions.length > 1 ? `version ${v.versionNo}` : d.title, 'lg')} />
+                <div class="dmp__vmeta">
+                  <p>{versions.length > 1 ? <b>Version {v.versionNo}</b> : <b>Audio</b>}{v.isCurrent && versions.length > 1 && <span class="dmf__tag dmf__tag--in">Current</span>}<span>{when(v.at)} · {sizeLabel(v.bytes)}</span></p>
+                  {v.note && <p class="dmp__quote">{v.note}</p>}
+                  <div class="dmf__acts">
+                    {v.canDownload && <a class="btn-app btn-app--sm btn-app--ghost" href={v.src + '?download=1'} download>Download</a>}
+                    {owner && !v.isCurrent && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-file={v.id} data-patch={JSON.stringify({ current: true })} data-done="Made current">Make current</button>}
+                    {owner && <label class="dmf__tog"><input type="checkbox" checked={v.downloadable} data-file={v.id} data-toggle="downloadable" />Collaborators can download</label>}
+                    {owner && !v.isCurrent && <button class="btn-app btn-app--sm btn-app--ghost btn-app--danger dmf__del" type="button" data-file-del={v.id} data-confirm="Delete this version?" data-confirm-text="The file is removed for good. The other versions stay.">Delete</button>}
+                  </div>
+                </div>
+              </div>
+            )) : cur ? (
+              <div class="dmp__ver"><Fragment set:html={play(cur, d.title, 'lg')} />
+                {cur.canDownload && !inside && <div class="dmf__acts"><a class="btn-app btn-app--sm btn-app--ghost" href={cur.src + '?download=1'} download>Download</a></div>}
+              </div>
+            ) : (
+              <div class="state">
+                <span class="state__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
+                <h3>{owner ? 'No audio yet' : 'Nothing to play yet'}</h3>
+                {owner && <p>Upload the first version and the waveform appears here.</p>}
+                {owner && !removed && <div class="state__acts"><button class="btn-app" type="button" data-up-open="version" data-sheet-open="sheet-up">Upload audio</button></div>}
+              </div>
+            )}
+          </section>
+
+          {listener && page.feedbackOpen && (
+            <section class="dmp__sec o-7">
+              <div class="sec-head"><h2>Leave feedback</h2></div>
+              {notes.length > 0 && <ul class="dmp__notes" role="list">{notes.map((n) => <li><p>{n.body}</p><small>You · {ago(n.at)}</small></li>)}</ul>}
+              <form class="dmp__note" data-note><textarea class="textarea" name="body" maxlength={DEMO_LIMITS.noteMax} rows="3" placeholder={`Only ${d.owner.name.split(' ')[0]} and the people working on this see it.`} required></textarea><button class="btn-app" type="submit">Send</button></form>
+            </section>
           )}
-          {(reqS?.status === 'pending' && !reqC) && <button class="dmp__alt" type="button" data-ask-open="contribute">Or request to contribute on your own time</button>}
-          {(reqC?.status === 'pending' && !reqS) && <button class="dmp__alt" type="button" data-ask-open="session">Or request a session</button>}
-          <form class="dmp__ask" data-ask-form hidden>
-            <label class="field"><span data-ask-title>Request a session</span><textarea class="textarea" name="note" maxlength="300" rows="3" placeholder="Say what you hear for it. Optional."></textarea></label>
-            <div class="row"><button class="btn-app" type="submit">Send request</button><button class="btn-app btn-app--ghost" type="button" data-ask-cancel>Cancel</button></div>
-            <p class="dmp__hint">Sending a request doesn’t start anything or open any files. {d.owner.name.split(' ')[0]} sees your profile and decides.</p>
-          </form>
-        </div>
-      )}
 
-      {inside && !removed && (
-        <div class="dmp__tools">
-          {owner && <button class="btn-app" type="button" data-up-open="version">Upload new version</button>}
-          {collab && a.contribute && <button class="btn-app" type="button" data-up-open="contribution">Send a contribution</button>}
-          <a class="btn-app btn-app--ghost" href={`/sessions/new?demo=${d.id}`}>Start a session</a>
-          {owner && <button class="btn-app btn-app--ghost" type="button" data-up-open="file">Add a file</button>}
-          {cur?.canDownload && <a class="btn-app btn-app--ghost" href={cur.src + '?download=1'} download>Download</a>}
-        </div>
-      )}
-
-      {/* One upload panel for a new version, a project file or a contribution. Nothing is ever overwritten. */}
-      {inside && !removed && (
-        <form class="dmp__up" data-up hidden novalidate>
-          <h2 class="dmp__h" data-up-title>Upload new version</h2>
-          <p class="dmp__hint" data-up-hint></p>
-          <input class="input dmp__pick" type="file" accept={ACCEPT} data-up-file aria-label="Audio file" />
-          <label class="field" data-up-kind hidden><span>What is it?</span>
-            <select class="select input" name="kind" data-kinds-file={JSON.stringify(FILE_KINDS)} data-kinds-contribution={JSON.stringify(NEEDS)}></select>
-          </label>
-          <label class="field" data-up-label hidden><span>Name <small>Optional</small></span><input class="input" name="label" maxlength={DEMO_LIMITS.labelMax} placeholder="Verse 2 idea" /></label>
-          <label class="field"><span>Note <small>Optional</small></span><input class="input" name="note" maxlength="300" placeholder="What changed, or what to listen for." /></label>
-          <label class="check"><input type="checkbox" name="rights" /><span>This is mine, or I have the right to share it here.</span></label>
-          <p class="notice notice--error form-status" data-up-status role="alert"></p>
-          <div class="dmn__bar" data-up-bar hidden><i data-up-fill></i></div>
-          <div class="row"><button class="btn-app" type="submit" data-up-go>Upload</button><button class="btn-app btn-app--ghost" type="button" data-up-cancel>Cancel</button></div>
-        </form>
-      )}
-
-      {listener && page.feedbackOpen && (
-        <section class="dmp__sec">
-          <h2 class="dmp__h">Leave feedback</h2>
-          {notes.length > 0 && <ul class="dmp__notes" role="list">{notes.map((n) => <li><p>{n.body}</p><small>You · {ago(n.at)}</small></li>)}</ul>}
-          <form class="dmp__note" data-note><textarea class="textarea" name="body" maxlength={DEMO_LIMITS.noteMax} rows="3" placeholder={`Only ${d.owner.name.split(' ')[0]} and the people working on this see it.`} required></textarea><button class="btn-app" type="submit">Send</button></form>
-        </section>
-      )}
-
-      {(waiting.length > 0 || toStart.length > 0 || fresh.length > 0) && (
-        <section class="dmp__sec dmp__sec--wait" id="waiting">
-          <h2 class="dmp__h">Waiting on you</h2>
-          <ul class="dmp__reqs" role="list">
-            {waiting.map((r) => (
-              <li>
-                <Person name={r.by.name} href={href(r.by)} photo={r.by.photo} line={r.kind === 'session' ? 'Asked for a session' : 'Asked to contribute'} note={ago(r.at)} />
-                {r.note && <p class="dmp__quote">“{r.note}”</p>}
-                <div class="row">
-                  <button class="btn-app btn-app--sm" type="button" data-act={JSON.stringify({ action: 'accept', requestId: r.id })}>Accept</button>
-                  <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'decline', requestId: r.id })}>Decline</button>
-                  {r.by.handle && <a class="btn-app btn-app--sm btn-app--ghost" href={'/' + r.by.handle}>View profile</a>}
-                </div>
-                <small class="dmp__hint">{r.kind === 'session' ? 'Accepting lets you two set up a session. It opens no files.' : 'Accepting lets them hear the project, download the files you allow and send a contribution.'}</small>
-              </li>
-            ))}
-            {toStart.map((r) => (
-              <li>
-                <Person name={r.by.name} href={href(r.by)} photo={r.by.photo} line="You accepted their session request" />
-                <div class="row"><a class="btn-app btn-app--sm" href={`/sessions/new?demo=${d.id}&request=${r.id}`}>Set up the session</a></div>
-              </li>
-            ))}
-            {fresh.map((c) => (
-              <li><Person name={c.by.name} href={href(c.by)} photo={c.by.photo} line={`Sent ${needLabel(c.kind).toLowerCase() || 'a contribution'}`} note={ago(c.at)} /><div class="row"><a class="btn-app btn-app--sm btn-app--ghost" href={'#f-' + c.id}>Listen</a></div></li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {contributions.length > 0 && (
-        <section class="dmp__sec" id="contributions">
-          <h2 class="dmp__h">Contributions</h2>
-          <ul class="dmp__files" role="list">
-            {contributions.map((c) => (
-              <li class="dmf" id={'f-' + c.id}>
-                <div class="dmf__top">
-                  <Person name={c.by.name} href={href(c.by)} photo={c.by.photo} line={[needLabel(c.kind), c.label].filter(Boolean).join(' · ')} note={ago(c.at)} />
-                  {c.review && <span class:list={['dmf__tag', c.review === 'accepted' && 'dmf__tag--in']}>{REVIEW[c.review]}</span>}
-                </div>
-                {c.note && <p class="dmp__quote">“{c.note}”</p>}
-                <Fragment set:html={play(c, `${c.by.name}’s contribution`, 'sm')} />
-                {c.reviewNote && <p class="dmf__ask"><span class="label">{owner ? 'You asked' : 'Asked'}</span>{c.reviewNote}</p>}
-                <div class="dmf__acts">
-                  {c.canDownload && <a href={c.src + '?download=1'} download>Download</a>}
-                  {owner && c.review !== 'accepted' && <button type="button" data-file={c.id} data-patch={JSON.stringify({ review: 'accepted' })}>Mark as in the record</button>}
-                  {owner && c.review === 'accepted' && <button type="button" data-file={c.id} data-patch={JSON.stringify({ review: 'new' })}>Take out of the record</button>}
-                  {owner && c.review !== 'accepted' && <button type="button" data-changes={c.id}>Ask for changes</button>}
-                  {(owner || c.mine) && <button type="button" class="is-danger" data-file-del={c.id}>Delete</button>}
-                </div>
-                {owner && <form class="dmf__changes" data-changes-form={c.id} hidden><input class="input" name="note" maxlength="300" placeholder="What would you change?" required /><button class="btn-app btn-app--sm" type="submit">Send</button></form>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {inside && versions.length > 1 && (
-        <section class="dmp__sec" id="versions">
-          <h2 class="dmp__h">Versions</h2>
-          <ul class="dmp__files" role="list">
-            {versions.map((v) => (
-              <li class="dmf" id={'f-' + v.id}>
-                <div class="dmf__top"><p class="dmf__name"><b>Version {v.versionNo}</b><small>{when(v.at)} · {sizeLabel(v.bytes)}</small></p>{v.isCurrent && <span class="dmf__tag dmf__tag--in">Current</span>}</div>
-                {v.note && <p class="dmp__quote">{v.note}</p>}
-                <Fragment set:html={play(v, `version ${v.versionNo}`, 'sm')} />
-                <div class="dmf__acts">
-                  {v.canDownload && <a href={v.src + '?download=1'} download>Download</a>}
-                  {owner && !v.isCurrent && <button type="button" data-file={v.id} data-patch={JSON.stringify({ current: true })}>Make current</button>}
-                  {owner && <label class="dmf__tog"><input type="checkbox" checked={v.downloadable} data-file={v.id} data-toggle="downloadable" />Collaborators can download</label>}
-                  {owner && !v.isCurrent && <button type="button" class="is-danger" data-file-del={v.id}>Delete</button>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {files.length > 0 && (
-        <section class="dmp__sec" id="files">
-          <h2 class="dmp__h">Files</h2>
-          <ul class="dmp__files" role="list">
-            {files.map((f) => (
-              <li class="dmf" id={'f-' + f.id}>
-                <div class="dmf__top"><p class="dmf__name"><b>{f.label || fileKindLabel(f.kind)}</b><small>{[f.label ? fileKindLabel(f.kind) : '', when(f.at), sizeLabel(f.bytes)].filter(Boolean).join(' · ')}</small></p></div>
-                {f.note && <p class="dmp__quote">{f.note}</p>}
-                <Fragment set:html={play(f, f.label || fileKindLabel(f.kind), 'sm')} />
-                <div class="dmf__acts">
-                  {f.canDownload && <a href={f.src + '?download=1'} download>Download</a>}
-                  {owner && <label class="dmf__tog"><input type="checkbox" checked={f.downloadable} data-file={f.id} data-toggle="downloadable" />Collaborators can download</label>}
-                  {owner && <button type="button" class="is-danger" data-file-del={f.id}>Delete</button>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {inside && (collaborators.length > 0 || owner) && !removed && (
-        <section class="dmp__sec" id="people">
-          <h2 class="dmp__h">People</h2>
-          {collaborators.length > 0 && (
-            <ul class="dmp__people" role="list">
-              {collab && <li><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} line="Owner" /></li>}
-              {collaborators.map((c) => (
-                <li>
-                  <Person name={c.name} href={href(c)} photo={c.photo} line={c.userId === user.id ? 'You' : 'Collaborator'} />
-                  {owner && (
-                    <div class="dmp__perm">
-                      <label class="dmf__tog"><input type="checkbox" checked={c.canDownload} data-collab={c.userId} data-perm="canDownload" />Download</label>
-                      <label class="dmf__tog"><input type="checkbox" checked={c.canContribute} data-collab={c.userId} data-perm="canContribute" />Contribute</label>
-                      <button type="button" class="dmp__x is-danger" data-act={JSON.stringify({ action: 'remove', userId: c.userId })} data-confirm="Remove">Remove</button>
+          {contributions.length > 0 && (
+            <section class="dmp__sec o-2" id="contributions">
+              <div class="sec-head"><h2>Contributions</h2><small>{contributions.length}</small></div>
+              <ul class="dmp__files" role="list">
+                {contributions.map((c) => (
+                  <li class="dmf" id={'f-' + c.id}>
+                    <div class="dmf__top">
+                      <Person name={c.by.name} href={href(c.by)} photo={c.by.photo} line={[needLabel(c.kind), c.label].filter(Boolean).join(' · ')} note={ago(c.at)} />
+                      {c.review && <span class:list={['dmf__tag', c.review === 'accepted' && 'dmf__tag--in']}>{REVIEW[c.review]}</span>}
                     </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    {c.note && <p class="dmp__quote">“{c.note}”</p>}
+                    <Fragment set:html={play(c, `${c.by.name}’s contribution`, 'sm')} />
+                    {c.reviewNote && <p class="dmf__ask"><b>{owner ? 'You asked' : 'Asked'}</b>{c.reviewNote}</p>}
+                    <div class="dmf__acts">
+                      {owner && c.review !== 'accepted' && <button class="btn-app btn-app--sm" type="button" data-file={c.id} data-patch={JSON.stringify({ review: 'accepted' })} data-done="In the record">Mark as in the record</button>}
+                      {owner && c.review !== 'accepted' && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-changes={c.id}>Ask for changes</button>}
+                      {owner && c.review === 'accepted' && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-file={c.id} data-patch={JSON.stringify({ review: 'new' })} data-done="Taken out of the record">Take out of the record</button>}
+                      {c.canDownload && <a class="btn-app btn-app--sm btn-app--ghost" href={c.src + '?download=1'} download>Download</a>}
+                      {(owner || c.mine) && <button class="btn-app btn-app--sm btn-app--ghost btn-app--danger dmf__del" type="button" data-file-del={c.id} data-confirm="Delete this contribution?" data-confirm-text="The file is removed for good.">Delete</button>}
+                    </div>
+                    {owner && <form class="dmf__changes" data-changes-form={c.id} hidden><input class="input" name="note" maxlength="300" placeholder="What would you change?" required /><button class="btn-app" type="submit">Send</button></form>}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-          {owner && (
-            <div class="dmp__invite" data-invite>
-              <label class="field"><span>Add someone you’re connected with</span><input class="input" type="search" data-invite-q placeholder="Search by name" autocomplete="off" /></label>
-              <ul class="dmp__found" data-invite-list role="list" hidden></ul>
-              <p class="field__error" data-invite-err role="alert" hidden></p>
-              <p class="dmp__hint">They can listen to everything here. Downloading and contributing are separate and yours to switch off. {d.visibility === 'private' && 'Adding someone makes this demo Shared.'}</p>
-            </div>
+
+          {files.length > 0 && (
+            <section class="dmp__sec o-3" id="files">
+              <div class="sec-head"><h2>Files</h2><small>{files.length}</small></div>
+              <ul class="dmp__files" role="list">
+                {files.map((f) => (
+                  <li class="dmf" id={'f-' + f.id}>
+                    <div class="dmf__top"><p class="dmf__name"><b>{f.label || fileKindLabel(f.kind)}</b><small>{[f.label ? fileKindLabel(f.kind) : '', when(f.at), sizeLabel(f.bytes)].filter(Boolean).join(' · ')}</small></p></div>
+                    {f.note && <p class="dmp__quote">{f.note}</p>}
+                    <Fragment set:html={play(f, f.label || fileKindLabel(f.kind), 'sm')} />
+                    <div class="dmf__acts">
+                      {f.canDownload && <a class="btn-app btn-app--sm btn-app--ghost" href={f.src + '?download=1'} download>Download</a>}
+                      {owner && <label class="dmf__tog"><input type="checkbox" checked={f.downloadable} data-file={f.id} data-toggle="downloadable" />Collaborators can download</label>}
+                      {owner && <button class="btn-app btn-app--sm btn-app--ghost btn-app--danger dmf__del" type="button" data-file-del={f.id} data-confirm="Delete this file?" data-confirm-text="The file is removed for good.">Delete</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           {owner && paidOn && <p class="dmp__hint">Would you rather pay a professional for part of this? <a class="link" href={'/opportunities/new?demo=' + d.id}>Post a paid opportunity</a>. Paid work is separate: collaborating here never means anyone owes payment.</p>}
-        </section>
-      )}
 
-      {sessions.length > 0 && (
-        <section class="dmp__sec" id="sessions">
-          <h2 class="dmp__h">Sessions</h2>
-          <ul class="dmp__ses" role="list">
-            {sessions.map((s) => <li><a href={s.href}><b>{s.title}</b><small>{sesState[s.state]} · {when(s.when)} · {s.host}</small></a></li>)}
-          </ul>
-        </section>
-      )}
-
-      {inside && !removed && (
-        <section class="dmp__sec" id="notes">
-          <h2 class="dmp__h">Notes</h2>
-          {notes.length > 0 && (
-            <ul class="dmp__notes" role="list">
-              {notes.map((n) => (
-                <li>
-                  <Person name={n.by.name} href={href(n.by)} photo={n.by.photo} size="sm" line={ago(n.at)} />
-                  <p>{n.body}</p>
-                  {(n.mine || owner) && <button type="button" class="dmp__x" data-act={JSON.stringify({ action: 'unnote', noteId: n.id })} data-confirm="Delete">Delete</button>}
-                </li>
-              ))}
-            </ul>
+          {inside && !removed && (
+            <section class="dmp__sec o-7" id="notes">
+              <div class="sec-head"><h2>Notes</h2>{collaborators.length > 0 && <small>Shared with the people working on this</small>}</div>
+              {notes.length > 0 && (
+                <ul class="dmp__notes" role="list">
+                  {notes.map((n) => (
+                    <li>
+                      <Person name={n.by.name} href={href(n.by)} photo={n.by.photo} size="sm" line={ago(n.at)} />
+                      <p>{n.body}</p>
+                      {(n.mine || owner) && <button type="button" class="dmp__x" data-act={JSON.stringify({ action: 'unnote', noteId: n.id })} data-confirm="Delete this note?" data-confirm-text="It disappears for everyone on this demo." data-confirm-yes="Delete note">Delete</button>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form class="dmp__note" data-note><textarea class="textarea" name="body" maxlength={DEMO_LIMITS.noteMax} rows="2" placeholder={collaborators.length ? 'Write to the people working on this.' : 'A note to yourself: what it needs, what to try next.'} required></textarea><button class="btn-app btn-app--ghost" type="submit">Add note</button></form>
+            </section>
           )}
-          <form class="dmp__note" data-note><textarea class="textarea" name="body" maxlength={DEMO_LIMITS.noteMax} rows="2" placeholder={collaborators.length ? 'Write to the people working on this.' : 'A note to yourself: what it needs, what to try next.'} required></textarea><button class="btn-app btn-app--ghost" type="submit">Add note</button></form>
-        </section>
+        </div>
+
+        <aside class="dmp__side" aria-label="People and requests">
+          {/* The one thing a listener can do next, decided by who they are. */}
+          {listener && !work && (
+            <section class="dmp__sec o-1" data-ask>
+              <div class="sec-head"><h2>Work on this</h2></div>
+              <div class="dmp__go">
+                {reqS?.status === 'accepted' ? (
+                  <div class="dmp__told"><p><b>{d.owner.name} said yes to a session.</b> Pick a time that suits you both, or start one now.</p><a class="btn-app" href={`/sessions/new?demo=${d.id}`}>Start a session</a></div>
+                ) : reqS?.status === 'pending' ? (
+                  <div class="dmp__told"><p><b>You asked for a session.</b> {d.owner.name} will answer; you’ll get a notification.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqS.id })} data-done="Request withdrawn">Withdraw</button></div>
+                ) : null}
+                {reqC?.status === 'pending' && (
+                  <div class="dmp__told"><p><b>You asked to contribute.</b> If {d.owner.name} accepts, the files open up to you here.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqC.id })} data-done="Request withdrawn">Withdraw</button></div>
+                )}
+                {(!reqS || reqS.status === 'declined') && (!reqC || reqC.status === 'declined') && (
+                  <>
+                    <button class="btn-app btn-app--lg btn-app--block" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Request a session</button>
+                    <button class="btn-app btn-app--lg btn-app--block btn-app--ghost" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Request to contribute</button>
+                    <p class="dmp__hint">A session is the two of you working on it live. Contributing is on your own time: if {d.owner.name.split(' ')[0]} accepts, you get the files, work in your own software and send your part back here.</p>
+                  </>
+                )}
+                {(reqS?.status === 'pending' && !reqC) && <button class="dmp__alt" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Or request to contribute on your own time</button>}
+                {(reqC?.status === 'pending' && !reqS) && <button class="dmp__alt" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Or request a session</button>}
+              </div>
+            </section>
+          )}
+
+          {(waiting.length > 0 || toStart.length > 0 || fresh.length > 0) && (
+            <section class="dmp__sec dmp__sec--wait o-1" id="waiting">
+              <div class="sec-head"><h2>Waiting on you</h2></div>
+              <ul class="dmp__reqs" role="list">
+                {waiting.map((r) => (
+                  <li>
+                    <Person name={r.by.name} href={href(r.by)} photo={r.by.photo} line={r.kind === 'session' ? 'Asked for a session' : 'Asked to contribute'} note={ago(r.at)} />
+                    {r.note && <p class="dmp__quote">“{r.note}”</p>}
+                    <div class="row">
+                      <button class="btn-app btn-app--sm" type="button" data-act={JSON.stringify({ action: 'accept', requestId: r.id })} data-done="Accepted">Accept</button>
+                      <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'decline', requestId: r.id })} data-done="Declined">Decline</button>
+                      {r.by.handle && <a class="btn-app btn-app--sm btn-app--ghost" href={'/' + r.by.handle}>Profile</a>}
+                    </div>
+                    <small class="dmp__hint">{r.kind === 'session' ? 'Accepting lets you two set up a session. It opens no files.' : 'Accepting lets them hear the project, download the files you allow and send a contribution.'}</small>
+                  </li>
+                ))}
+                {toStart.map((r) => (
+                  <li>
+                    <Person name={r.by.name} href={href(r.by)} photo={r.by.photo} line="You accepted their session request" />
+                    <div class="row"><a class="btn-app btn-app--sm" href={`/sessions/new?demo=${d.id}&request=${r.id}`}>Set up the session</a></div>
+                  </li>
+                ))}
+                {fresh.map((c) => (
+                  <li><Person name={c.by.name} href={href(c.by)} photo={c.by.photo} line={`Sent ${needLabel(c.kind).toLowerCase() || 'a contribution'}`} note={ago(c.at)} /><div class="row"><a class="btn-app btn-app--sm btn-app--ghost" href={'#f-' + c.id}>Listen</a></div></li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {inside && !removed && (
+            <section class="dmp__sec o-6" id="access">
+              <div class="sec-head"><h2>Who can hear it</h2>{owner && <button type="button" data-sheet-open="sheet-settings">Change</button>}</div>
+              {owner ? (
+                <p class="dmp__acc"><b>{VISIBILITY[d.visibility].label}</b><span>{VISIBILITY[d.visibility].line}</span></p>
+              ) : (
+                <p class="dmp__acc"><b>Your access</b><span>You can listen{a.download ? ' and download the files the owner allows' : ''}{a.contribute ? ', and send contributions' : ''}.</span></p>
+              )}
+            </section>
+          )}
+
+          {inside && (collaborators.length > 0 || owner) && !removed && (
+            <section class="dmp__sec o-4" id="people">
+              <div class="sec-head"><h2>People</h2></div>
+              {(collaborators.length > 0 || collab) && (
+                <ul class="dmp__people" role="list">
+                  {collab && <li><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} line="Owner" /></li>}
+                  {collaborators.map((c) => (
+                    <li>
+                      <Person name={c.name} href={href(c)} photo={c.photo} line={c.userId === user.id ? 'You' : 'Collaborator'} />
+                      {owner && (
+                        <div class="dmp__perm">
+                          <label class="dmf__tog"><input type="checkbox" checked={c.canDownload} data-collab={c.userId} data-perm="canDownload" />Download</label>
+                          <label class="dmf__tog"><input type="checkbox" checked={c.canContribute} data-collab={c.userId} data-perm="canContribute" />Contribute</label>
+                          <button type="button" class="dmp__x is-danger" data-act={JSON.stringify({ action: 'remove', userId: c.userId })} data-confirm={'Remove ' + c.name + '?'} data-confirm-text="They lose access to this demo straight away. You can add them again later." data-confirm-yes="Remove">Remove</button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {owner && collaborators.length === 0 && <p class="dmp__hint">Nobody else is on this demo yet.</p>}
+              {owner && (
+                <div class="dmp__invite" data-invite>
+                  <label class="field"><span>Add someone you’re connected with</span><input class="input" type="search" data-invite-q placeholder="Search by name" autocomplete="off" /></label>
+                  <ul class="dmp__found" data-invite-list role="list" hidden></ul>
+                  <p class="field__error" data-invite-err role="alert" hidden></p>
+                  <p class="dmp__hint">They can listen to everything here. Downloading and contributing are separate and yours to switch off. {d.visibility === 'private' && 'Adding someone makes this demo Shared.'}</p>
+                </div>
+              )}
+            </section>
+          )}
+
+          {sessions.length > 0 && (
+            <section class="dmp__sec o-5" id="sessions">
+              <div class="sec-head"><h2>Sessions</h2></div>
+              <ul class="dmp__ses" role="list">
+                {sessions.map((s) => <li><a href={s.href}><b>{s.title}</b><small>{sesState[s.state]} · {when(s.when)} · {s.host}</small></a></li>)}
+              </ul>
+            </section>
+          )}
+
+          <footer class="dmp__foot o-9">
+            {collab && <button type="button" data-act={JSON.stringify({ action: 'leave' })} data-confirm="Leave this demo?" data-confirm-text="You lose access to its files. The owner can add you again." data-confirm-yes="Leave" data-then="/demos">Leave this demo</button>}
+            {!owner && <button type="button" class="report-link" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>}
+            {owner && removed && <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this demo?" data-confirm-text="The demo and every file in it are removed for good." data-confirm-yes="Delete demo">Delete demo</button>}
+          </footer>
+        </aside>
+      </div>
+
+      {/* Sheets: upload, details, request, confirm. One dialog style everywhere (system.css). */}
+      {inside && !removed && (
+        <dialog class="sheet" id="sheet-up" data-sheet-stay>
+          <form class="dmp__sf" data-up novalidate>
+            <div class="sheet__head"><h2 data-up-title>New version</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div class="sheet__body dmp__sb">
+              <p class="dmp__hint" data-up-hint></p>
+              <input class="input dmp__pick" type="file" accept={ACCEPT} data-up-file aria-label="Audio file" />
+              <label class="field" data-up-kind hidden><span>What is it?</span>
+                <select class="select input" name="kind" data-kinds-file={JSON.stringify(FILE_KINDS)} data-kinds-contribution={JSON.stringify(NEEDS)}></select>
+              </label>
+              <label class="field" data-up-label hidden><span>Name <small>Optional</small></span><input class="input" name="label" maxlength={DEMO_LIMITS.labelMax} placeholder="Verse 2 idea" /></label>
+              <label class="field"><span>Note <small>Optional</small></span><input class="input" name="note" maxlength="300" placeholder="What changed, or what to listen for." /></label>
+              <label class="check"><input type="checkbox" name="rights" /><span>This is mine, or I have the right to share it here.</span></label>
+              <p class="notice notice--error form-status" data-up-status role="alert"></p>
+              <div class="dmn__bar" data-up-bar hidden><i data-up-fill></i></div>
+            </div>
+            <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-up-cancel data-sheet-close>Cancel</button><button class="btn-app" type="submit" data-up-go>Upload</button></div>
+          </form>
+        </dialog>
+      )}
+
+      {listener && !work && (
+        <dialog class="sheet" id="sheet-ask">
+          <form class="dmp__sf" data-ask-form>
+            <div class="sheet__head"><h2 data-ask-title>Request a session</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div class="sheet__body dmp__sb">
+              <label class="field"><span>Say what you hear for it <small>Optional</small></span><textarea class="textarea" name="note" maxlength="300" rows="4" placeholder="A verse, a hook, a mix idea."></textarea></label>
+              <p class="dmp__hint">Sending a request doesn’t start anything or open any files. {d.owner.name.split(' ')[0]} sees your profile and decides.</p>
+            </div>
+            <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app" type="submit">Send request</button></div>
+          </form>
+        </dialog>
       )}
 
       {owner && !removed && (
-        <details class="dmp__set" id="settings">
-          <summary>Details and privacy</summary>
-          <form class="form" data-edit>
-            <label class="field"><span>Name</span><input class="input" name="title" maxlength={DEMO_LIMITS.titleMax} value={d.title} required /></label>
-            <fieldset class="field">
-              <legend>Who can hear it</legend>
-              <div class="dm-vis">
-                {(['private', 'shared', 'public'] as const).map((v) => (
-                  <label><input type="radio" name="visibility" value={v} checked={v === d.visibility} /><span><b>{VISIBILITY[v].label}</b><small>{VISIBILITY[v].line}</small></span></label>
-                ))}
+        <dialog class="sheet sheet--wide" id="sheet-settings">
+          <div class="sheet__head"><h2>Details and privacy</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+          <div class="sheet__body dmp__sb" id="settings">
+            <form class="form" id="demo-edit" data-edit>
+              <label class="field"><span>Name</span><input class="input" name="title" maxlength={DEMO_LIMITS.titleMax} value={d.title} required /></label>
+              <fieldset class="field">
+                <legend>Who can hear it</legend>
+                <div class="dm-vis">
+                  {(['private', 'shared', 'public'] as const).map((v) => (
+                    <label><input type="radio" name="visibility" value={v} checked={v === d.visibility} /><span><b>{VISIBILITY[v].label}</b><small>{VISIBILITY[v].line}</small></span></label>
+                  ))}
+                </div>
+                {collaborators.length > 0 && <small>Private closes it to the {collaborators.length === 1 ? 'person' : `${collaborators.length} people`} you added, straight away. They stay on the list for when you share it again.</small>}
+              </fieldset>
+              <fieldset class="field">
+                <legend>What does it need?</legend>
+                <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} checked={d.needs.includes(k)} /><span>{label}</span></label>)}</div>
+              </fieldset>
+              <label class="field"><span>About it</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3">{d.context}</textarea></label>
+              <div class="dmn__trio">
+                <label class="field"><span>BPM</span><input class="input" name="bpm" inputmode="numeric" maxlength="3" value={d.bpm ?? ''} /></label>
+                <label class="field"><span>Key</span><input class="input" name="musicKey" maxlength="16" value={d.musicKey} /></label>
+                <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" value={d.genre} /></label>
               </div>
-              {collaborators.length > 0 && <small>Private closes it to the {collaborators.length === 1 ? 'person' : `${collaborators.length} people`} you added, straight away. They stay on the list for when you share it again.</small>}
-            </fieldset>
-            <fieldset class="field">
-              <legend>What does it need?</legend>
-              <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} checked={d.needs.includes(k)} /><span>{label}</span></label>)}</div>
-            </fieldset>
-            <label class="field"><span>About it</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3">{d.context}</textarea></label>
-            <div class="dmn__trio">
-              <label class="field"><span>BPM</span><input class="input" name="bpm" inputmode="numeric" maxlength="3" value={d.bpm ?? ''} /></label>
-              <label class="field"><span>Key</span><input class="input" name="musicKey" maxlength="16" value={d.musicKey} /></label>
-              <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" value={d.genre} /></label>
-            </div>
-            <p class="notice notice--error form-status" data-edit-status role="alert"></p>
-            <div class="row"><button class="btn-app" type="submit">Save</button></div>
-            <p class="dmp__hint">Anyone you let listen can record what they hear, and a file someone has downloaded can’t be taken back. Removing a person or going Private stops everything from that moment on.</p>
-          </form>
+              <p class="notice notice--error form-status" data-edit-status role="alert"></p>
+              <p class="dmp__hint">Anyone you let listen can record what they hear, and a file someone has downloaded can’t be taken back. Removing a person or going Private stops everything from that moment on.</p>
+            </form>
 
-          <div class="dmp__fin">
-            <h3 class="dmp__h">Finished?</h3>
-            {work ? (
-              <p>Linked to <a class="link" href={work.href}>{work.title}</a>. <button type="button" class="dmp__x" data-act={JSON.stringify({ action: 'work', workId: null })}>Unlink</button></p>
-            ) : myWorks.length ? (
-              <form class="row" data-work><select class="select input" name="workId" aria-label="Your works" required><option value="">Choose the released work</option>{myWorks.map((w) => <option value={w.id}>{w.title}</option>)}</select><button class="btn-app btn-app--ghost" type="submit">Link</button></form>
-            ) : (
-              <p>When it’s released, <a class="link" href="/works/add">add it to your Works</a>, then link it here. The demo and its history stay.</p>
-            )}
-            {inRecord.length > 0 && (
-              <div class="dmp__credit">
+            <div class="dmp__fin">
+              <h3>Finished?</h3>
+              {work ? (
+                <p>Linked to <a class="link" href={work.href}>{work.title}</a>. <button type="button" class="dmp__x" data-act={JSON.stringify({ action: 'work', workId: null })} data-done="Unlinked">Unlink</button></p>
+              ) : myWorks.length ? (
+                <form class="row" data-work><select class="select input" name="workId" aria-label="Your works" required><option value="">Choose the released work</option>{myWorks.map((w) => <option value={w.id}>{w.title}</option>)}</select><button class="btn-app btn-app--ghost" type="submit">Link</button></form>
+              ) : (
+                <p>When it’s released, <a class="link" href="/works/add">add it to your Works</a>, then link it here. The demo and its history stay.</p>
+              )}
+              {inRecord.length > 0 && (
                 <p class="dmp__hint">In the record: {inRecord.map((c) => `${c.by.name} (${needLabel(c.kind).toLowerCase() || 'contribution'})`).join(', ')}. Opus doesn’t add credits, splits or ownership for you. {work ? <>Add each person on <a class="link" href={`/works/${work.id}`}>the work</a>; they confirm their own credit.</> : 'Once it’s linked to a work, add each person there; they confirm their own credit.'}</p>
-              </div>
-            )}
+              )}
+            </div>
+
+            <div class="dmp__danger">
+              <h3>Delete this demo</h3>
+              <p>Removes the demo and every file in it, for you and for everyone you shared it with.</p>
+              <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this demo?" data-confirm-text="The demo and every file in it are removed for good." data-confirm-yes="Delete demo">Delete demo</button>
+            </div>
           </div>
-
-          <div class="dmp__fin"><button class="btn-app btn-app--danger btn-app--ghost" type="button" data-delete data-confirm="Delete this demo and every file in it">Delete demo</button></div>
-        </details>
+          <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Close</button><button class="btn-app" type="submit" form="demo-edit">Save</button></div>
+        </dialog>
       )}
-      {owner && removed && <div class="dmp__fin"><button class="btn-app btn-app--danger btn-app--ghost" type="button" data-delete data-confirm="Delete this demo and every file in it">Delete demo</button></div>}
 
-      <footer class="dmp__foot">
-        {collab && <button type="button" data-act={JSON.stringify({ action: 'leave' })} data-confirm="Leave this demo" data-then="/demos">Leave this demo</button>}
-        {!owner && <button type="button" class="report-link" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>}
-      </footer>
+      <dialog class="sheet" id="sheet-confirm" aria-labelledby="sheet-confirm-t">
+        <div class="sheet__head"><h2 id="sheet-confirm-t" data-c-title>Are you sure?</h2></div>
+        <div class="sheet__body"><p data-c-text></p></div>
+        <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app btn-app--danger" type="button" data-c-go>Delete</button></div>
+      </dialog>
     </article>
   </section>
 </BaseLayout>
 
 <script>
-  import { initPlayers } from '@/scripts/demo-player';
+  import { carryOver, initPlayers } from '@/scripts/demo-player';
   import { measure, problemWith, sendFile } from '@/scripts/demo-upload';
   initPlayers();
+
+  type Toast = (t: string, o?: { error?: boolean }) => void;
+  const toast: Toast = (t, o) => (window as unknown as { opusToast?: Toast }).opusToast?.(t, o);
+  // A result that needs the page to reload is told after the reload.
+  const told = sessionStorage.getItem('opus.demo.toast');
+  if (told) { sessionStorage.removeItem('opus.demo.toast'); toast(told); }
 
   const root = document.querySelector<HTMLElement>('[data-demo]');
   if (root) {
     const id = root.dataset.demo!;
+    const dlg = (sel: string) => root.querySelector<HTMLDialogElement>(sel);
     const api = async (method: string, path: string, body?: unknown) => {
       const r = await fetch('/api/demos/' + id + path, { method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
       const d = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) throw new Error(d.error || 'That didn’t work. Please try again.');
       return d;
     };
-    const flash = (el: HTMLElement, msg: string) => {
-      let p = el.parentElement?.querySelector<HTMLElement>(':scope > .dmp__err');
-      if (!p) { p = document.createElement('p'); p.className = 'dmp__err'; p.setAttribute('role', 'alert'); el.after(p); }
-      p.textContent = msg;
-    };
-    /** A destructive button asks once more in place: the first tap changes its words, the second does it. */
-    const confirmed = (b: HTMLElement) => {
-      const c = b.dataset.confirm;
-      if (!c || b.dataset.armed) return true;
-      b.dataset.armed = '1'; b.dataset.was = b.textContent ?? ''; b.textContent = c + '? Tap again';
-      setTimeout(() => { delete b.dataset.armed; b.textContent = b.dataset.was ?? ''; }, 4000);
-      return false;
-    };
-    const run = async (b: HTMLElement, fn: () => Promise<unknown>, then?: string) => {
-      if (b.hasAttribute('disabled')) return;
-      b.setAttribute('disabled', '');
-      try { await fn(); if (then) location.href = then; else location.reload(); }
-      catch (e) { b.removeAttribute('disabled'); flash(b, (e as Error).message); }
+    const flash = (msg: string) => toast(msg, { error: true });
+
+    /** A destructive button asks in a sheet first. Resolves true only on the confirm button. */
+    const sure = (b: HTMLElement) => new Promise<boolean>((resolve) => {
+      const cs = dlg('#sheet-confirm')!;
+      cs.querySelector('[data-c-title]')!.textContent = b.dataset.confirm || 'Are you sure?';
+      cs.querySelector('[data-c-text]')!.textContent = b.dataset.confirmText || '';
+      const go = cs.querySelector<HTMLButtonElement>('[data-c-go]')!;
+      go.textContent = b.dataset.confirmYes || 'Delete';
+      let done = false;
+      const finish = (v: boolean) => { if (done) return; done = true; go.onclick = null; if (cs.open) cs.close(); resolve(v); };
+      go.onclick = () => finish(true);
+      cs.addEventListener('close', () => finish(false), { once: true });
+      cs.showModal();
+    });
+    const run = async (b: HTMLElement, fn: () => Promise<unknown>, then?: string, done?: string) => {
+      if (b.hasAttribute('data-busy')) return;
+      b.setAttribute('data-busy', ''); b.setAttribute('aria-busy', 'true');
+      try {
+        await fn();
+        if (done) sessionStorage.setItem('opus.demo.toast', done);
+        if (then) location.href = then; else location.reload();
+      } catch (e) { b.removeAttribute('data-busy'); b.removeAttribute('aria-busy'); flash((e as Error).message); }
     };
 
     root.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       const act = t.closest<HTMLElement>('[data-act]');
-      if (act) { if (confirmed(act)) void run(act, () => api('POST', '', JSON.parse(act.dataset.act!)), act.dataset.then); return; }
+      if (act) { void (async () => { if (act.dataset.confirm && !(await sure(act))) return; void run(act, () => api('POST', '', JSON.parse(act.dataset.act!)), act.dataset.then, act.dataset.done); })(); return; }
       const patch = t.closest<HTMLElement>('[data-patch]');
-      if (patch) { void run(patch, () => api('PATCH', '/files/' + patch.dataset.file, JSON.parse(patch.dataset.patch!))); return; }
+      if (patch) { void run(patch, () => api('PATCH', '/files/' + patch.dataset.file, JSON.parse(patch.dataset.patch!)), undefined, patch.dataset.done); return; }
       const del = t.closest<HTMLElement>('[data-file-del]');
-      if (del) { del.dataset.confirm = 'Delete'; if (confirmed(del)) void run(del, () => api('DELETE', '/files/' + del.dataset.fileDel)); return; }
+      if (del) { void (async () => { if (await sure(del)) void run(del, () => api('DELETE', '/files/' + del.dataset.fileDel), undefined, 'Deleted'); })(); return; }
       const ch = t.closest<HTMLElement>('[data-changes]');
       if (ch) { const f = root.querySelector<HTMLFormElement>(`[data-changes-form="${ch.dataset.changes}"]`); if (f) { f.hidden = !f.hidden; f.querySelector('input')?.focus(); } return; }
       const gone = t.closest<HTMLElement>('[data-delete]');
-      if (gone && confirmed(gone)) void run(gone, () => api('DELETE', ''), '/demos');
+      if (gone) void (async () => { if (await sure(gone)) void run(gone, () => api('DELETE', ''), '/demos', 'Demo deleted'); })();
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
-      if (t.dataset.toggle) void api('PATCH', '/files/' + t.dataset.file, { [t.dataset.toggle]: t.checked }).catch((x: Error) => { t.checked = !t.checked; flash(t.closest('label')!, x.message); });
-      else if (t.dataset.perm) void api('POST', '', { action: 'access', userId: t.dataset.collab, [t.dataset.perm]: t.checked }).catch((x: Error) => { t.checked = !t.checked; flash(t.closest('label')!, x.message); });
+      if (t.dataset.toggle) void api('PATCH', '/files/' + t.dataset.file, { [t.dataset.toggle]: t.checked }).then(() => toast('Saved')).catch((x: Error) => { t.checked = !t.checked; flash(x.message); });
+      else if (t.dataset.perm) void api('POST', '', { action: 'access', userId: t.dataset.collab, [t.dataset.perm]: t.checked }).then(() => toast('Saved')).catch((x: Error) => { t.checked = !t.checked; flash(x.message); });
     });
     root.querySelectorAll<HTMLFormElement>('[data-changes-form]').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
-      void run(f.querySelector('button')!, () => api('PATCH', '/files/' + f.dataset.changesForm, { review: 'changes', note: new FormData(f).get('note') }));
+      void run(f.querySelector('button')!, () => api('PATCH', '/files/' + f.dataset.changesForm, { review: 'changes', note: new FormData(f).get('note') }), undefined, 'Changes asked for');
     }));
     root.querySelectorAll<HTMLFormElement>('[data-note]').forEach((f) => f.addEventListener('submit', (e) => {
       e.preventDefault();
-      void run(f.querySelector('button')!, () => api('POST', '', { action: 'note', body: new FormData(f).get('body') }));
+      void run(f.querySelector('button')!, () => api('POST', '', { action: 'note', body: new FormData(f).get('body') }), undefined, 'Note added');
     }));
     root.querySelector<HTMLFormElement>('[data-work]')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const f = e.currentTarget as HTMLFormElement;
-      void run(f.querySelector('button')!, () => api('POST', '', { action: 'work', workId: new FormData(f).get('workId') }));
+      void run(f.querySelector('button')!, () => api('POST', '', { action: 'work', workId: new FormData(f).get('workId') }), undefined, 'Linked to your work');
     });
+
+    // Versions: one selector, one big player. Switching carries the listening position, so two versions can be compared by ear.
+    const tabs = [...root.querySelectorAll<HTMLElement>('[data-ver]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-ver-panel]')];
+    const showVersion = (vid: string, focus = false) => {
+      const prev = panels.find((p) => !p.hidden)?.querySelector<HTMLElement>('[data-player]') ?? null;
+      let next: HTMLElement | null = null;
+      for (const p of panels) { const on = p.dataset.verPanel === vid; p.hidden = !on; if (on) next = p.querySelector<HTMLElement>('[data-player]'); }
+      for (const t of tabs) { const on = t.dataset.ver === vid; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); }
+      carryOver(prev, next);
+    };
+    tabs.forEach((t) => { t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1; });
+    root.querySelector('.dmv')?.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ver]'); if (b) showVersion(b.dataset.ver!); });
+    root.querySelector('.dmv')?.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k !== 'ArrowRight' && k !== 'ArrowLeft') return;
+      e.preventDefault();
+      const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+      const n = tabs[(i + (k === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]!;
+      showVersion(n.dataset.ver!, true);
+    });
+    const hv = /^#f-(.+)$/.exec(location.hash)?.[1];
+    if (hv && panels.some((p) => p.dataset.verPanel === hv)) showVersion(hv);
 
     // Details and privacy.
     const edit = root.querySelector<HTMLFormElement>('[data-edit]');
     edit?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(edit), st = edit.querySelector<HTMLElement>('[data-edit-status]')!;
-      st.textContent = '';
+      const btn = root.querySelector<HTMLElement>('button[form="demo-edit"]');
+      st.textContent = ''; btn?.setAttribute('data-busy', '');
       try {
         await api('PATCH', '', { title: fd.get('title'), visibility: fd.get('visibility'), needs: fd.getAll('needs'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') });
-        location.hash = ''; location.reload();
-      } catch (x) { st.textContent = (x as Error).message; }
+        sessionStorage.setItem('opus.demo.toast', 'Saved'); location.hash = ''; location.reload();
+      } catch (x) { st.textContent = (x as Error).message; btn?.removeAttribute('data-busy'); }
     });
-    if (location.hash === '#settings') root.querySelector<HTMLDetailsElement>('#settings')?.setAttribute('open', '');
+    if (location.hash === '#settings') dlg('#sheet-settings')?.showModal();
 
-    // Request a session / request to contribute: one small form, opened by either button.
+    // Request a session / request to contribute: one small sheet, opened by either button.
     const ask = root.querySelector<HTMLFormElement>('[data-ask-form]');
     let askKind = 'session';
     root.querySelectorAll<HTMLElement>('[data-ask-open]').forEach((b) => b.addEventListener('click', () => {
       if (!ask) return;
       askKind = b.dataset.askOpen!;
       ask.querySelector('[data-ask-title]')!.textContent = askKind === 'session' ? 'Request a session' : 'Request to contribute';
-      ask.hidden = false; ask.querySelector('textarea')?.focus();
     }));
-    ask?.querySelector('[data-ask-cancel]')?.addEventListener('click', () => { ask.hidden = true; });
     ask?.addEventListener('submit', (e) => {
       e.preventDefault();
-      void run(ask.querySelector<HTMLElement>('button[type=submit]')!, () => api('POST', '', { action: 'request', kind: askKind, note: new FormData(ask).get('note') }));
+      void run(ask.querySelector<HTMLElement>('button[type=submit]')!, () => api('POST', '', { action: 'request', kind: askKind, note: new FormData(ask).get('note') }), undefined, 'Request sent');
     });
 
-    // Upload panel.
+    // Upload sheet.
     const up = root.querySelector<HTMLFormElement>('[data-up]');
     if (up) {
       const q = <T extends HTMLElement>(s: string) => up.querySelector<T>(s)!;
       let role: 'version' | 'file' | 'contribution' = 'version', busy = false;
       const WORDS = {
-        version: ['Upload new version', 'The version you have now is kept. The new one becomes the current version.'],
+        version: ['New version', 'The version you have now is kept. The new one becomes the current version.'],
         file: ['Add a file', 'An instrumental, an acapella, a stem, a reference. Collaborators can download it unless you switch that off.'],
         contribution: ['Send a contribution', 'Your part, bounced from your own software. It is added beside the owner’s files; nothing of theirs changes.'],
       } as const;
@@ -456,13 +549,11 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
         const sel = q<HTMLSelectElement>('select[name=kind]');
         q('[data-up-kind]').hidden = role === 'version'; q('[data-up-label]').hidden = role === 'version';
         if (role !== 'version') sel.replaceChildren(...(JSON.parse(role === 'file' ? sel.dataset.kindsFile! : sel.dataset.kindsContribution!) as [string, string][]).map(([v, l]) => new Option(l, v)));
-        up.hidden = false; up.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }));
-      q('[data-up-cancel]').addEventListener('click', () => { if (!busy) up.hidden = true; });
       up.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (busy) return;
-        const st = q('[data-up-status]'), go = q<HTMLButtonElement>('[data-up-go]'), bar = q('[data-up-bar]'), fill = q('[data-up-fill]');
+        const st = q('[data-up-status]'), go = q<HTMLButtonElement>('[data-up-go]'), bar = q('[data-up-bar]'), fill = q('[data-up-fill]'), cancel = q<HTMLButtonElement>('[data-up-cancel]');
         const file = q<HTMLInputElement>('[data-up-file]').files?.[0];
         st.textContent = '';
         if (!file) { st.textContent = 'Choose the audio first.'; return; }
@@ -470,14 +561,15 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
         if (p) { st.textContent = p; return; }
         const fd = new FormData(up);
         if (!fd.get('rights')) { st.textContent = 'Confirm that this is yours to share.'; return; }
-        busy = true; go.disabled = true; go.textContent = 'Reading…';
+        busy = true; go.setAttribute('data-busy', ''); cancel.disabled = true; go.textContent = 'Reading…';
         try {
           const m = await measure(file);
           if (!m.ms) throw new Error('This browser couldn’t read that file. Try an MP3, M4A or WAV.');
           bar.hidden = false;
           const done = await sendFile(id, file, m, { role, kind: String(fd.get('kind') ?? ''), label: String(fd.get('label') ?? ''), note: String(fd.get('note') ?? '') }, (f) => { fill.style.width = Math.round(f * 100) + '%'; go.textContent = `Uploading ${Math.round(f * 100)}%`; });
+          sessionStorage.setItem('opus.demo.toast', role === 'version' ? 'New version added' : role === 'file' ? 'File added' : 'Contribution sent');
           location.hash = role === 'version' ? '' : 'f-' + done.fileId; location.reload();
-        } catch (x) { st.textContent = (x as Error).message; bar.hidden = true; fill.style.width = '0'; busy = false; go.disabled = false; go.textContent = 'Upload'; }
+        } catch (x) { st.textContent = (x as Error).message; bar.hidden = true; fill.style.width = '0'; busy = false; go.removeAttribute('data-busy'); cancel.disabled = false; go.textContent = 'Try again'; }
       });
     }
 
@@ -504,7 +596,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
             tx.append(nm, sm); b.append(pic, tx);
             b.addEventListener('click', async () => {
               b.disabled = true;
-              try { await api('POST', '', { action: 'invite', handle: p.handle }); location.hash = 'people'; location.reload(); }
+              try { await api('POST', '', { action: 'invite', handle: p.handle }); sessionStorage.setItem('opus.demo.toast', p.name + ' added'); location.hash = 'people'; location.reload(); }
               catch (x) { b.disabled = false; err.textContent = (x as Error).message; err.hidden = false; }
             });
             li.append(b); return li;

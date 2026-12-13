@@ -1,4 +1,81 @@
 ---
-import WorldApp from '@/components/world/WorldApp.astro';
+/**
+ * Studios: the rooms on Opus, photo first. Its own page in the app frame (World keeps the map and the search; this
+ * is the shelf of rooms). Real studios with a service, plus labelled samples outside production. Hours decide "Open now".
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { directory } from '@/server/directory';
+import { liveStatus } from '@/server/status';
+import { STUDIO_TYPES } from '@/server/business';
+import type { StudioListing } from '@/types/directory';
+import '@/styles/app.css';
+import '@/styles/business.css';
+export const prerender = false;
+
+const env = Astro.locals.runtime.env;
+const user = Astro.locals.user;
+let studios: StudioListing[] = [];
+let open: Record<string, boolean> = {};
+let failed = false;
+try {
+  const { listings } = await directory(env);
+  studios = listings.filter((l): l is StudioListing => l.kind === 'studio');
+  open = (await liveStatus(env).catch(() => ({ open: {} as Record<string, boolean> }))).open;
+} catch (e) { console.error('studios', e); failed = true; }
+const where = (s: StudioListing) => [s.location.city, s.location.region].filter(Boolean).join(', ');
+const listHref = user ? '/business' : '/sign-up?next=/business';
 ---
-<WorldApp kind="studio" title="Studios" description="Recording studios on Opus. Find a room and request a session." />
+<BaseLayout title="Studios" description="Recording studios on Opus. Find a room and request a session.">
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Studios</h1>
+          <p class="pg-sub">Rooms to record, mix and make music in. Pick one and request a session.</p>
+        </div>
+        <div class="pg-acts">
+          <a class="btn-app btn-app--ghost" href="/world?kind=studio">See on the map</a>
+          <a class="btn-app" href={listHref}>List your studio</a>
+        </div>
+      </header>
+
+      {failed ? (
+        <div class="state">
+          <h3>Studios couldn’t be loaded just now.</h3>
+          <p>Please try again in a moment.</p>
+          <div class="state__acts"><a class="btn-app btn-app--ghost" href="/studios">Try again</a></div>
+        </div>
+      ) : studios.length === 0 ? (
+        <div class="state">
+          <h3>No studios are listed yet</h3>
+          <p>Studios are free to list. Add yours with a photo, a service and your hours, and it shows here and in World.</p>
+          <div class="state__acts"><a class="btn-app" href={listHref}>List your studio</a></div>
+        </div>
+      ) : (
+        <ul class="stu" role="list">
+          {studios.map((s) => {
+            const pic = s.cover ?? s.photo;
+            const isOpen = open[s.id] === true;
+            const Tag = s.href ? 'a' : 'div';
+            return (
+              <li>
+                <Tag class="stu__c" href={s.href}>
+                  <span class="stu__art" style={pic ? `background-image:url(${pic})` : undefined}>
+                    {!pic && <img class="stu__mark" src="/images/oc-logo.png" alt="" width="48" height="48" />}
+                    {isOpen && <span class="stu__open">Open now</span>}
+                    {s.isSample && <span class="stu__sample">Sample</span>}
+                  </span>
+                  <span class="stu__name">{s.name}</span>
+                  <span class="stu__meta">{[STUDIO_TYPES[s.studioType].label, where(s)].filter(Boolean).join(' · ')}</span>
+                  {(s.services.length > 0 || s.priceFrom) && (
+                    <span class="stu__svc">{s.services.slice(0, 2).join(', ')}{s.priceFrom ? `${s.services.length ? ' · ' : ''}from ${s.priceFrom}` : ''}</span>
+                  )}
+                </Tag>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  </section>
+</BaseLayout>

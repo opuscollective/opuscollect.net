@@ -11,7 +11,6 @@ import WorkCard from '@/components/works/WorkCard.astro';
 import { CATALOG } from '@/data/catalog';
 import { RELEASE_KINDS } from '@/data/music';
 import { listPublicWorks, type PublicWork } from '@/server/releases';
-import WorksFloat from '@/components/works/WorksFloat.astro';
 import '@/styles/product.css';
 import '@/styles/works.css';
 export const prerender = false;
@@ -29,63 +28,66 @@ const PLURAL: Record<string, string> = { single: 'Singles', ep: 'EPs', album: 'A
 const filters: [string | null, string][] = [[null, 'All'], ...Object.keys(RELEASE_KINDS).map((k) => [k, PLURAL[k]!] as [string, string])];
 const href = (k: string | null, p = 1) => { const q = new URLSearchParams(); if (k) q.set('type', k); if (p > 1) q.set('page', String(p)); const s = q.toString(); return `/works/explore${s ? `?${s}` : ''}`; };
 const more = page * PER < res.total;
-const addHref = user ? '/works?add=1' : `/sign-in?next=${encodeURIComponent('/works?add=1')}`;
+const addHref = user ? '/works/add' : `/sign-in?next=${encodeURIComponent('/works?add=1')}`;
 ---
 <BaseLayout title="Explore Works" description="Explore works published by Opus members: singles, EPs, albums and mixtapes, with the people who made them.">
-  <ProductNav product="works" current="explore" />
-  <div class="wk">
-    <div class="wk-wrap">
-      <div class="wk-bar">
-        <h1>Explore</h1>
-        <nav class="wk-chips" aria-label="Type">
-          {filters.map(([k, l]) => <a href={href(k)} aria-current={k === kind ? 'page' : undefined}>{l}</a>)}
-        </nav>
-        {!failed && res.total > 0 && <span class="wk-bar__n" aria-live="polite">{res.total} {res.total === 1 ? 'work' : 'works'}</span>}
-      </div>
+  {!user && <ProductNav product="works" current="explore" />}
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Explore</h1>
+          {!failed && res.total > 0 && <p class="wk-sub" aria-live="polite">{res.total} {res.total === 1 ? 'work' : 'works'} from members</p>}
+        </div>
+        <div class="pg-acts">
+          {user && <a class="btn-app btn-app--ghost" href="/works/mine">My Works</a>}
+          <a class="btn-app" href={user ? '/works/add' : addHref}>Add a work</a>
+        </div>
+      </header>
+      <nav class="tabs" aria-label="Type">
+        {filters.map(([k, l]) => <a class="tabs__tab" href={href(k)} aria-current={k === kind ? 'page' : undefined}>{l}</a>)}
+      </nav>
 
-      {failed && <div class="px-state px-state--error"><h3>Works couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><div class="px-ctas"><a class="px-btn px-btn--line px-btn--sm" href={href(kind, page)}>Try again</a></div></div>}
+      {failed && <div class="state state--error"><h3>Works couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href={href(kind, page)}>Try again</a></div></div>}
+
+      {!failed && res.works.length === 0 && kind && (
+        <div class="state"><h3>No {PLURAL[kind]!.toLowerCase()} yet</h3><p>Works appear here as members publish them.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/explore">See everything</a></div></div>
+      )}
 
       {res.works.length > 0 && (
         <>
           <ul class="wk-grid" role="list">{res.works.map((w) => <li><WorkCard href={`/r/${w.id}`} title={w.title} by={w.artist} kind={w.kind} year={w.releaseDate?.slice(0, 4)} coverKey={w.coverKey} /></li>)}</ul>
           {(page > 1 || more) && (
             <nav class="wk-pages" aria-label="Pages">
-              {page > 1 ? <a class="px-btn px-btn--line px-btn--sm" href={href(kind, page - 1)}>Newer</a> : <span></span>}
-              {more && <a class="px-btn px-btn--line px-btn--sm" href={href(kind, page + 1)}>Older</a>}
+              {page > 1 ? <a class="btn-app btn-app--ghost" href={href(kind, page - 1)}>Newer</a> : <span></span>}
+              {more && <a class="btn-app btn-app--ghost" href={href(kind, page + 1)}>Older</a>}
             </nav>
           )}
         </>
       )}
-    </div>
 
-    <section class="wk-show" aria-labelledby="wk-show">
-      <div class="wk-wrap">
-        <div class="wk-show__head">
-          <h2 id="wk-show"><span class="wk-ex">Showcase</span> Opus Collective catalog</h2>
-          <p>{res.works.length ? 'Releases by Collective artists.' : 'Releases by Collective artists. Member works appear here as they’re published.'}</p>
-        </div>
-        {res.works.length ? (
-          <ul class="wk-mosaic wk-mosaic--row" role="list">{CATALOG.slice(0, 6).map((c) => (
-            <li><a href={c.href}><span class="wk-art"><img src={c.cover} alt="" loading="lazy" decoding="async" /></span><span><b>{c.title}</b><small>{c.artist}</small></span></a></li>
-          ))}</ul>
-        ) : (
+      {!kind && (
+        <section class="wk-show" aria-labelledby="wk-show">
+          <div class="sec-head"><h2 id="wk-show"><span class="wk-show__tag">Showcase</span>Opus Collective catalog</h2></div>
+          <p class="wk-help">{res.works.length ? 'Releases by Collective artists.' : 'Releases by Collective artists. Member works appear here as they’re published.'}</p>
           <ul class="wk-mosaic" role="list">
-            {CATALOG.map((c, i) => (
-              <li><a href={c.href}><span class:list={['wk-art', i === 0 && 'wk-shadow']}><img src={c.cover} alt="" loading={i < 5 ? 'eager' : 'lazy'} decoding="async" /></span><span><b>{c.title}</b><small>{c.artist}</small></span></a></li>
+            {(res.works.length ? CATALOG.slice(0, 6) : CATALOG).map((c) => (
+              <li><a href={c.href}><span class="wk-art"><img src={c.cover} alt="" loading="lazy" decoding="async" /></span><b>{c.title}</b><small>{c.artist}</small></a></li>
             ))}
-            <li>
-              <button class="wk-add" type="button" {...(user ? { 'data-add-work': '' } : {})} data-href={user ? undefined : addHref}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                <span>Your work here</span>
-              </button>
-            </li>
+            {!res.works.length && (
+              <li>
+                <button class="wk-add" type="button" {...(user ? { 'data-add-work': '' } : {})} data-href={user ? undefined : addHref}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Your work here</span>
+                </button>
+              </li>
+            )}
           </ul>
-        )}
-      </div>
-    </section>
-  </div>
+        </section>
+      )}
+    </div>
+  </section>
   {user && <AddWork profile={profile ?? null} />}
-  <WorksFloat />
 </BaseLayout>
 
 <script>

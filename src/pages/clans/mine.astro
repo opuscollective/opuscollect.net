@@ -46,7 +46,7 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
                   <span class="cl-aff__ph" style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}></span>
                   <span><b>{m.clan.name}</b><small>{[m.clan.typeLabel, m.roles.join(', '), m.isAdmin && 'Admin'].filter(Boolean).join(' · ')}</small></span>
                 </a>
-                <button type="button" class="link" data-leave style="background:none;border:0;font:inherit;color:var(--text-3);cursor:pointer">Leave group</button>
+                <button type="button" class="cl-leave" data-leave>Leave group</button>
               </div>
             ))}
           </div>
@@ -57,18 +57,31 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
 </BaseLayout>
 
 <script>
+  // A confirmation is a sheet, never a browser dialog.
+  const ask = (text: string, ok: string) => new Promise<boolean>((resolve) => {
+    const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', 'Confirm');
+    d.innerHTML = '<div class="sheet__head"><h2>Are you sure?</h2></div><div class="sheet__body"></div><div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-no>Cancel</button><button type="button" class="btn-app" data-yes></button></div>';
+    d.querySelector('.sheet__body')!.textContent = text; d.querySelector('[data-yes]')!.textContent = ok;
+    let r = false; d.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.closest('[data-yes]')) { r = true; d.close(); } else if (t.closest('[data-no]') || t === d) d.close(); });
+    d.addEventListener('close', () => { d.remove(); resolve(r); }); document.body.append(d); d.showModal();
+  });
   document.querySelectorAll<HTMLButtonElement>('[data-respond]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     const spotId = b.closest<HTMLElement>('[data-invite]')!.dataset.invite;
     const r = await fetch('/api/clans/respond', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ spotId, action: b.dataset.respond }) });
     const d = await r.json().catch(() => ({})) as { href?: string; error?: string };
-    if (!r.ok) { document.querySelector('[data-err]')!.textContent = d.error ?? 'Something went wrong.'; b.disabled = false; return; }
+    if (!r.ok) { (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(d.error ?? 'Something went wrong.', { error: true }); b.disabled = false; return; }
     if (b.dataset.respond === 'accept' && d.href) location.href = d.href; else location.reload();
   }));
   document.querySelectorAll<HTMLButtonElement>('[data-leave]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Leave this group? You’ll come off its member list right away. Your profile and credits stay as they are.')) return;
+    if (!(await ask('Leave this group? You’ll come off its member list right away. Your profile and credits stay as they are.', 'Leave group'))) return;
     b.disabled = true;
     const r = await fetch(`/api/clans/${b.closest<HTMLElement>('[data-membership]')!.dataset.membership}`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ action: 'leave' }) });
     if (r.ok) location.reload(); else { b.disabled = false; document.querySelector('[data-err]')?.replaceChildren('Something went wrong.'); }
   }));
 </script>
+
+<style>
+  .cl-leave { min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: var(--fs-sub); color: var(--text-3); cursor: pointer; }
+  .cl-leave:hover { color: var(--text); }
+</style>

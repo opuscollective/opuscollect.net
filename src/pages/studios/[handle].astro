@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { STUDIO_TYPES, getPublicStudio, listServices } from '@/server/business';
+import { STUDIO_TYPES, getPublicStudio, listServices, getRules, getClosedDays } from '@/server/business';
+import { openAt } from '@/server/status';
 import { listGallery, mediaUrl } from '@/server/profiles';
 import { PLACES, visibleLabel } from '@/data/places';
 import { money } from '@/lib/booking-time';
@@ -16,6 +17,12 @@ if (!studio) return new Response(null, { status: 404, statusText: 'Not found' })
 if (studio.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, studio.id, Astro.request, viewer?.id === studio.ownerUserId);
 const services = await listServices(db, studio.id);
 const gallery = await listGallery(db, studio.id).catch(() => []);
+const rules = await getRules(db, studio.id).catch(() => []);
+const closedDays = await getClosedDays(db, studio.id).catch(() => []);
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const clock = (m: number) => { const h = Math.floor(m / 60) % 24; const mm = m % 60; return (h % 12 || 12) + (mm ? ':' + String(mm).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm'); };
+const hoursRows = [1, 2, 3, 4, 5, 6, 0].map((wd) => ({ day: DAYS[wd]!, spans: rules.filter((r) => r.weekday === wd).map((r) => clock(r.start_min) + ' to ' + clock(r.end_min >= 1440 ? 1440 : r.end_min)) }));
+const isOpen = studio.status === 'published' && rules.length > 0 && openAt(rules, closedDays.map((c) => c.day), studio.timezone, Date.now());
 const fromPrice = services.length ? Math.min(...services.map((x) => x.priceCents)) : null;
 const hue = [...studio.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
 const place = PLACES.find((p) => p.id === studio.placeId);
@@ -28,20 +35,27 @@ const source = Astro.url.searchParams.get('from') === 'world' ? 'directory' : 'l
 const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toLowerCase()}${place ? ` in ${place.name}` : ''}. Request a session on Opus.`;
 ---
 <BaseLayout title={studio.name} description={description} noindex={!live} image={studio.photoKey ? mediaUrl(studio.photoKey) ?? undefined : undefined}>
-  <section class="sh" style={`--h:${hue}`}>
-    <div class="sh__bg" style={studio.coverKey ? `background-image:url(${mediaUrl(studio.coverKey)})` : ''} aria-hidden="true"></div>
-    <div class="sh__in">
-      <p class="sh__kick">{STUDIO_TYPES[studio.studioType].label}{place && <> · {studio.studioType === 'home' ? `${place.name} area` : visibleLabel(studio.placeId, studio.locationVisibility)}</>}</p>
-      <h1>{studio.name}</h1>
-      <ul class="sh__facts" role="list">
-        {BADGE[studio.verification] && <li><span class="pill pill--accepted">{BADGE[studio.verification]}</span></li>}
-        {services.length > 0 && <li><b>{services.length}</b> {services.length === 1 ? 'service' : 'services'}</li>}
-        {fromPrice !== null && <li>From <b>{money(fromPrice, 'USD')}</b></li>}
-      </ul>
-      {canBook && <a class="btn-app sh__cta" href="#book">Request a session</a>}
-      {Astro.locals.user && <a class="btn-app btn-app--ghost sh__cta" href={`/sessions/new?kind=place&studio=${studio.id}`}>Open a session here</a>}
+  <section class="app">
+  <div class="pg sp2">
+    <div class="sp2__hero" style={studio.coverKey || studio.photoKey ? `background-image:url(${mediaUrl(studio.coverKey ?? studio.photoKey)})` : ''}>
+      {!studio.coverKey && !studio.photoKey && <img class="sp2__mark" src="/images/oc-logo.png" alt="" width="64" height="64" />}
     </div>
-  </section>
+    <header class="pg-head sp2__head">
+      <div>
+        <h1 class="pg-title">{studio.name}</h1>
+        <p class="sp2__meta">{STUDIO_TYPES[studio.studioType].label}{place && <> · {studio.studioType === 'home' ? `${place.name} area` : visibleLabel(studio.placeId, studio.locationVisibility)}</>}</p>
+        <ul class="sp2__facts" role="list">
+          {isOpen && <li class="sp2__open">Open now</li>}
+          {BADGE[studio.verification] && <li><span class="pill pill--accepted">{BADGE[studio.verification]}</span></li>}
+          {services.length > 0 && <li>{services.length} {services.length === 1 ? 'service' : 'services'}</li>}
+          {fromPrice !== null && <li>From {money(fromPrice, 'USD')}</li>}
+        </ul>
+      </div>
+      <div class="pg-acts">
+        {canBook && <a class="btn-app btn-app--lg" href="#book">Request a session</a>}
+        {Astro.locals.user && <a class="btn-app btn-app--lg btn-app--ghost" href={`/sessions/new?kind=place&studio=${studio.id}`}>Open a session here</a>}
+      </div>
+    </header>
   <div class="sp">
     <div class="sp__body">
       {!live && <p class="notice notice--warn" style="margin-top:24px">Draft preview. Only you can see this page. <a class="link" href="/business">Publish it</a> to start taking requests.</p>}
@@ -52,6 +66,11 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
         </section>
       )}
       {studio.bio && <section><h2>About</h2><p class="sp__bio">{studio.bio}</p></section>}
+      {rules.length > 0 && (
+        <section><h2>Hours</h2>
+          <dl class="sp__hours">{hoursRows.map((r) => <><dt>{r.day}</dt><dd class:list={{ 'is-off': r.spans.length === 0 }}>{r.spans.length ? r.spans.join(', ') : 'Closed'}</dd></>)}</dl>
+        </section>
+      )}
       {services.length > 0 && (
         <section><h2>Services and prices</h2>
           <ul role="list">{services.map((s) => (
@@ -126,6 +145,8 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
       )}
     </aside>
   </div>
+  </div>
+  </section>
 </BaseLayout>
 
 <script>

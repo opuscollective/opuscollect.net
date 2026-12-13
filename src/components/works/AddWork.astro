@@ -15,19 +15,19 @@ interface Props { profile: { handle: string; status: string } | null }
 const { profile } = Astro.props;
 const today = new Date().toISOString().slice(0, 10);
 ---
-<dialog class="aw" data-aw aria-labelledby="aw-title" data-profile={profile ? profile.status : 'none'} data-handle={profile?.handle ?? ''}>
+<dialog class="sheet sheet--wide aw" data-aw aria-labelledby="aw-title" data-profile={profile ? profile.status : 'none'} data-handle={profile?.handle ?? ''}>
   <div class="aw__panel">
-    <header class="aw__head">
-      <h2 id="aw-title" data-aw-heading>Add Work</h2>
-      <button type="button" class="aw__close" data-aw-close aria-label="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    <header class="sheet__head">
+      <h2 id="aw-title" data-aw-heading>Add a work by hand</h2>
+      <button type="button" class="icon-btn" data-aw-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </header>
 
     {!profile ? (
       <div class="aw__body">
         <p class="aw__note">Your works live on your Opus profile, so set that up first. It takes about a minute, and you’ll come straight back here.</p>
-        <div class="px-ctas" style="margin-top:20px"><a class="px-btn px-btn--go" href="/start">Set up your profile</a></div>
+        <div class="state__acts" style="margin-top:20px"><a class="btn-app" href="/start">Set up your profile</a></div>
       </div>
     ) : (
       <>
@@ -76,8 +76,8 @@ const today = new Date().toISOString().slice(0, 10);
 
           <p class="aw__err" data-aw-error role="alert" hidden></p>
           <div class="aw__actions">
-            <button type="button" class="px-btn px-btn--line" data-aw-close>Cancel</button>
-            <button type="submit" class="px-btn px-btn--go" data-aw-submit>Add Work</button>
+            <button type="button" class="btn-app btn-app--ghost" data-aw-close>Cancel</button>
+            <button type="submit" class="btn-app" data-aw-submit>Add work</button>
           </div>
         </form>
 
@@ -91,12 +91,12 @@ const today = new Date().toISOString().slice(0, 10);
             </div>
           </div>
           <div class="aw__next">
-            <a class="px-btn px-btn--go" data-aw-view href="#">View on your profile</a>
-            <button type="button" class="px-btn px-btn--line" data-aw-share>Share</button>
+            <a class="btn-app" data-aw-view href="#">View on your profile</a>
+            <button type="button" class="btn-app btn-app--ghost" data-aw-share>Share</button>
           </div>
           <a class="aw__nextstep" data-aw-edit href="#"><b>Next: credit the people who made it</b><span>Add tracks and credits. Members you credit confirm it themselves.</span></a>
           <p class="aw__share" data-aw-share-status role="status"></p>
-          <button type="button" class="px-btn px-btn--text aw__again" data-aw-again>Add another work</button>
+          <button type="button" class="btn-app btn-app--ghost aw__again" data-aw-again>Add another work</button>
         </div>
       </>
     )}
@@ -105,7 +105,6 @@ const today = new Date().toISOString().slice(0, 10);
 
 <script>
   import { prepareImage } from '@/scripts/image';
-  import { dur } from '@/lib/motion';
 
   const dlg = document.querySelector<HTMLDialogElement>('[data-aw]');
   if (dlg) init(dlg);
@@ -119,12 +118,10 @@ const today = new Date().toISOString().slice(0, 10);
     const open = (from?: HTMLElement | null) => {
       opener = from ?? null;
       if (!dlg.open) dlg.showModal();
-      requestAnimationFrame(() => dlg.classList.add('is-in'));
       (form && !form.hidden ? form.querySelector<HTMLInputElement>('[name="title"]') : dlg.querySelector<HTMLElement>('a, button'))?.focus();
     };
     const close = () => {
-      dlg.classList.remove('is-in');
-      window.setTimeout(() => { dlg.close(); opener?.focus(); }, dur(200));
+      dlg.close(); opener?.focus();
     };
     document.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-add-work]');
@@ -287,7 +284,7 @@ const today = new Date().toISOString().slice(0, 10);
       let published = false;
       let note = '';
       try {
-        submit.textContent = 'Preparing artwork…';
+        submit.dataset.busy = ''; submit.textContent = 'Preparing artwork…';
         const blob = await prepareImage(picked!, 1600, 'square');
         submit.textContent = 'Adding…';
         const created = await post('/api/releases', { quick: true, ...v });
@@ -305,7 +302,7 @@ const today = new Date().toISOString().slice(0, 10);
         if (ex.field) fieldError(ex.field, ex.message);
         showError(ex.message);
       } finally {
-        submit.disabled = false; submit.textContent = 'Add Work';
+        delete submit.dataset.busy; submit.disabled = false; submit.textContent = 'Add work';
       }
     });
 
@@ -346,7 +343,7 @@ const today = new Date().toISOString().slice(0, 10);
     });
     done.querySelector('[data-aw-again]')!.addEventListener('click', () => {
       form.reset(); setArt(null); artistField.hidden = true; clearErrors(); pickedLinks = {}; results.hidden = true; findNote.textContent = DEFAULT_NOTE;
-      done.hidden = true; form.hidden = false; heading.textContent = 'Add Work';
+      done.hidden = true; form.hidden = false; heading.textContent = 'Add a work by hand';
       form.querySelector<HTMLInputElement>('[name="title"]')!.focus();
     });
     // Closing after adding refreshes the page behind, so the new work is in the list.
@@ -355,73 +352,60 @@ const today = new Date().toISOString().slice(0, 10);
 </script>
 
 <style>
-  .aw__find { display: grid; gap: 8px; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line-faint); }
-  .aw__results { list-style: none; margin: 0; padding: 4px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); max-height: 280px; overflow: auto; }
+  .aw__find { display: grid; gap: 8px; margin-bottom: 6px; }
+  .aw__results { list-style: none; margin: 0; padding: 4px; border-radius: var(--r-md); background: var(--fill); max-height: 280px; overflow: auto; }
   .aw__results[hidden] { display: none; }
   :global(.aw__results button) { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   :global(.aw__results button:hover), :global(.aw__results button:focus-visible) { background: var(--surface-hover); outline: 0; }
   :global(.aw__results img), :global(.aw__nothumb) { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; background: var(--surface-sunken); flex: none; }
   :global(.aw__results span) { display: grid; min-width: 0; }
-  :global(.aw__results b) { font-weight: 400; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :global(.aw__results small) { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .aw { width: min(560px, calc(100vw - 32px)); max-height: calc(100svh - 48px); margin: auto; padding: 0; border: 0; border-radius: 6px; background: var(--surface); color: var(--text);
-    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line-faint); overflow: auto; overscroll-behavior: contain;
-    opacity: 0; transform: translateY(10px) scale(0.985); transition: opacity var(--m-modal) var(--m-ease), transform var(--m-modal) var(--m-spring); }
-  .aw.is-in { opacity: 1; transform: none; }
-  .aw::backdrop { background: rgba(10, 10, 12, 0.42); opacity: 0; transition: opacity var(--m-modal) var(--m-ease); }
-  .aw.is-in::backdrop { opacity: 1; }
-  :global(html:not([data-motion='fluid'])) .aw { transform: none; }
-  .aw__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 12px 24px; background: var(--surface); }
-  .aw__head h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.03em; }
-  .aw__close { display: grid; place-items: center; width: 36px; height: 36px; margin-right: -6px; border: 0; border-radius: 50%; background: none; color: var(--text-2); }
-  .aw__close:hover { background: var(--surface-hover); color: var(--text); }
-  .aw__body { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 24px; }
+  :global(.aw__results b) { font-weight: var(--fw-ui); font-size: var(--fs-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.aw__results small) { font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .aw__panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .aw__body { display: flex; flex-direction: column; gap: 18px; padding: 4px 24px 24px; }
   .aw__body:focus { outline: none; }
   .aw__note { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text-2); }
   .aw__top { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 18px; align-items: start; }
-  .aw__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed var(--line-strong); border-radius: 2px; background: var(--surface-sunken); color: var(--text-3); cursor: pointer; overflow: hidden;
+  .aw__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed var(--line-strong); border-radius: var(--r-card); background: var(--fill); color: var(--text-3); cursor: pointer; overflow: hidden;
     transition: border-color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
   .aw__art:hover, .aw__art.is-drop { border-color: var(--text-2); color: var(--text); }
   .aw__art:focus-within { outline: var(--focus-ring); outline-offset: 2px; }
   .aw__art.has-art { border-style: solid; border-color: transparent; }
   .aw__art.has-error { border-color: var(--danger); color: var(--danger); }
   .aw__art input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .aw__artempty { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; pointer-events: none; }
+  .aw__artempty { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--fs-sub); pointer-events: none; }
   .aw__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .aw__fields { display: flex; flex-direction: column; gap: 14px; }
-  .aw__hint { margin: -6px 0 0; font-size: 12px; color: var(--text-3); }
+  .aw__hint { margin: -6px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
   .aw__seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 3px; border: 0; border-radius: var(--r-pill); background: var(--surface-sunken); }
   .aw__seg label { position: relative; }
   .aw__seg input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .aw__seg span { display: grid; place-items: center; height: 36px; border-radius: var(--r-pill); font-size: 13px; color: var(--text-2); transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease); }
+  .aw__seg span { display: grid; place-items: center; height: 40px; border-radius: var(--r-pill); font-size: var(--fs-sub); color: var(--text-2); transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease); }
   .aw__seg input:checked + span { background: var(--surface-raised); color: var(--text); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
   .aw__seg input:focus-visible + span { outline: var(--focus-ring); outline-offset: 1px; }
-  .aw__more { border-top: 1px solid var(--line-faint); padding-top: 4px; }
+  .aw__more { padding-top: 4px; }
   .aw__more summary { display: flex; align-items: baseline; gap: 10px; min-height: 44px; align-items: center; font-size: 15px; font-weight: 500; cursor: pointer; list-style: none; }
   .aw__more summary::-webkit-details-marker { display: none; }
   .aw__more summary::before { content: '+'; width: 14px; color: var(--text-3); }
   .aw__more[open] summary::before { content: '−'; }
   .aw__morebody { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 4px; }
-  .aw__err { margin: 0; padding: 10px 12px; border-radius: 4px; background: var(--danger-soft, rgba(200, 60, 60, 0.08)); color: var(--danger); font-size: 14px; line-height: 1.45; }
+  .aw__err { margin: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--danger-soft, rgba(200, 60, 60, 0.08)); color: var(--danger); font-size: var(--fs-sub); line-height: 1.45; }
   .aw__actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
   .aw__done { gap: 18px; }
   .aw__result { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
   .aw__resultart { width: 96px; }
   .aw__resulttitle { margin: 2px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.03em; }
-  .aw__resultstate { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+  .aw__resultstate { margin: 6px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
   .aw__next { display: flex; flex-wrap: wrap; gap: 10px; }
-  .aw__nextstep { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 6px; background: var(--surface-sunken); font-size: 14px; color: var(--text-2); transition: background-color var(--m-hover) var(--m-ease); }
+  .aw__nextstep { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: var(--r-md); background: var(--fill); font-size: var(--fs-sub); color: var(--text-2); transition: background-color var(--m-hover) var(--m-ease); }
   .aw__nextstep b { color: var(--text); font-weight: 500; }
   .aw__nextstep:hover { background: var(--surface-hover); }
-  .aw__share { margin: 0; font-size: 13px; color: var(--text-3); word-break: break-all; }
+  .aw__share { margin: 0; font-size: var(--fs-meta); color: var(--text-3); word-break: break-all; }
   .aw__share:empty { display: none; }
   .aw__again { align-self: flex-start; }
   @media (max-width: 560px) {
-    .aw { width: 100vw; max-width: 100vw; max-height: 92svh; margin: auto 0 0; border-radius: 10px 10px 0 0; transform: translateY(24px); }
     .aw__top { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; }
-    .aw__seg span { font-size: 12px; }
     .aw__body { padding: 4px 18px 22px; }
-    .aw__head { padding: 16px 14px 10px 18px; }
-    .aw__actions .px-btn { flex: 1; }
+    .aw__actions .btn-app { flex: 1; }
   }
 </style>
