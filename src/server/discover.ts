@@ -13,8 +13,8 @@
 import { SPECIALTIES } from '@/data/specialties';
 import { needLabel } from '@/lib/demos';
 import {
-  HIDDEN_MAX, LOOKING, NO_PREFS, askDue, isItemKey, parseLooking, parsePrefs, plan, rankDemos, rankOffers, rankPeople, rankSessions, rankStudios, rankWorks, withHidden,
-  type Plan, type Prefs, type Ranked, type Viewer,
+  HIDDEN_MAX, LOOKING, NO_PREFS, PASSES_MAX, askDue, served, isItemKey, parseLooking, parsePrefs, plan, rankDemos, rankOffers, rankPeople, rankSessions, rankStudios, rankWorks, withHidden,
+  type Ask, type Plan, type Prefs, type Ranked, type Viewer,
 } from '@/lib/discover';
 import { listPublicDemos, type DemoCard } from './demos';
 import { publicMusicians, publicStudios } from './directory';
@@ -32,13 +32,14 @@ export async function getPrefs(env: Env, userId: string): Promise<Prefs> {
 const put = (env: Env, userId: string, p: Prefs) => env.WAITLIST.put(KEY(userId), JSON.stringify(p));
 export const deletePrefs = (env: Env, userId: string) => env.WAITLIST.delete(KEY(userId));
 
-/** POST /api/discover. One of: { looking: [...] } answers the question; { hide } / { unhide } an item; { reset: true } shows hidden items again. */
+/** POST /api/discover. One of: { looking: [...] } answers the question; { later: true } is "Not now"; { hide } / { unhide } an item; { reset: true } shows hidden items again. */
 export async function savePrefs(env: Env, user: SessionUser, body: Record<string, unknown>): Promise<Prefs> {
   let p = await getPrefs(env, user.id);
   if ('looking' in body) {
     if (!Array.isArray(body.looking)) throw new HttpError(400, 'Choose what you’re looking for.');
-    p = { ...p, looking: parseLooking(body.looking), askedAt: now() };
-  } else if ('hide' in body || 'unhide' in body) {
+    p = { ...p, looking: parseLooking(body.looking), askedAt: now(), passes: 0 };
+  } else if (body.later === true) p = { ...p, askedAt: now(), passes: Math.min(PASSES_MAX, p.passes + 1) };
+  else if ('hide' in body || 'unhide' in body) {
     const key = body.hide ?? body.unhide;
     if (!isItemKey(key)) throw new HttpError(400, 'That can’t be hidden.');
     p = withHidden(p, key, 'hide' in body);
@@ -63,7 +64,7 @@ export interface DiscoverPage {
   /** The member's own city, for wording. */
   city: string;
   /** Whether the question is due this visit, and which answers can be offered. */
-  ask: boolean;
+  ask: Ask;
   options: { key: string; label: string; on: boolean }[];
   lead: Ranked<DemoItem> | null;
   demos: Ranked<DemoItem>[];
@@ -176,12 +177,13 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
     services: rankedOffers.filter((o) => o.item.kind === 'service').slice(0, MAX.offers),
     opportunities: rankedOffers.filter((o) => o.item.kind === 'opportunity').slice(0, MAX.offers),
   };
-  const ask = askDue(prefs, t);
+  const counts = { live: out.live.length, lead: out.lead ? 1 : 0, people: out.people.length, demos: out.demos.length, upcoming: out.upcoming.length, works: out.works.length, studios: out.studios.length, services: out.services.length, opportunities: out.opportunities.length };
+  const ask = askDue(prefs, t, served(prefs.looking, counts, out.people.map((p) => p.item.specialty)));
   const hasOffers = offerItems.length > 0;
   return {
     prefs, city: viewer.city, ask, draft: me?.status !== 'published',
     options: LOOKING.filter((l) => l.needs !== 'offers' || hasOffers).map((l) => ({ key: l.key, label: l.label, on: prefs.looking.includes(l.key) })),
-    plan: plan({ live: out.live.length, lead: out.lead ? 1 : 0, people: out.people.length, demos: out.demos.length, upcoming: out.upcoming.length, works: out.works.length, studios: out.studios.length, services: out.services.length, opportunities: out.opportunities.length }, prefs.looking, ask),
+    plan: plan(counts, prefs.looking, ask),
     ...out,
   };
 }

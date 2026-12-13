@@ -1,9 +1,10 @@
 /**
  * Paid things in Discover: services someone offers and paid opportunities someone posted.
  *
- * Discover owns the ranking, the "why" line, hiding and the drawing. The Services work owns the data: it adds its
- * loaders to DISCOVER_SOURCES (one import, one entry each; agreed 2026-12-12: `serviceSource` and `opportunitySource`
- * from src/server/services-discover.ts). While this list is empty, or a loader returns nothing, Discover draws nothing
+ * Discover owns the ranking, the "why" line, hiding and the drawing. The Services work owns the data: its file
+ * src/server/services-discover.ts exports `serviceSource` and `opportunitySource` (agreed 2026-12-12). They are picked
+ * up below by themselves as soon as that file is in the same build, whichever work merges first: nobody has to edit
+ * this list. While the file is absent, or a loader returns nothing, Discover draws nothing
  * for them and the "Professional opportunities" interest is not offered. Nothing here may look like payments exist
  * before they do.
  *
@@ -32,4 +33,6 @@ export interface DiscoverOffer {
 }
 export interface DiscoverSource { kind: 'service' | 'opportunity'; list(env: Env, viewer: SessionUser, max: number): Promise<DiscoverOffer[]> }
 
-export const DISCOVER_SOURCES: DiscoverSource[] = [];
+const found = import.meta.glob<Record<string, unknown>>('./services-discover.ts', { eager: true });
+const isSource = (v: unknown): v is DiscoverSource => !!v && typeof v === 'object' && typeof (v as DiscoverSource).list === 'function' && ['service', 'opportunity'].includes((v as DiscoverSource).kind);
+export const DISCOVER_SOURCES: DiscoverSource[] = Object.values(found).flatMap((m) => [m.serviceSource, m.opportunitySource].filter(isSource));

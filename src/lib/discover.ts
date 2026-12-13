@@ -45,8 +45,8 @@ export function parseLooking(v: unknown): string[] {
 }
 
 /** What the member has told Discover. Kept per member, private, in one small record. */
-export interface Prefs { looking: string[]; /** When they last answered the question (0 = never). */ askedAt: number; /** Keys of items they hid, oldest first. */ hidden: string[] }
-export const NO_PREFS: Prefs = { looking: [], askedAt: 0, hidden: [] };
+export interface Prefs { looking: string[]; /** When they last answered the question (0 = never). */ askedAt: number; /** "Not now" in a row since their last answer. */ passes: number; /** Keys of items they hid, oldest first. */ hidden: string[] }
+export const NO_PREFS: Prefs = { looking: [], askedAt: 0, passes: 0, hidden: [] };
 export const HIDDEN_MAX = 400;
 const KEY_RE = /^(demo|person|session|work|studio|service|opportunity):[A-Za-z0-9_-]{1,64}$/;
 export const isItemKey = (k: unknown): k is string => typeof k === 'string' && KEY_RE.test(k);
@@ -54,16 +54,37 @@ export function parsePrefs(raw: unknown): Prefs {
   let o: Record<string, unknown> = {};
   try { o = (typeof raw === 'string' ? JSON.parse(raw) : raw) ?? {}; } catch { /* a damaged record reads as empty */ }
   if (typeof o !== 'object') o = {};
-  return { looking: parseLooking(o.looking), askedAt: Number(o.askedAt) > 0 ? Number(o.askedAt) : 0, hidden: (Array.isArray(o.hidden) ? o.hidden : []).filter(isItemKey).slice(-HIDDEN_MAX) };
+  return { looking: parseLooking(o.looking), askedAt: Number(o.askedAt) > 0 ? Number(o.askedAt) : 0, passes: Math.min(PASSES_MAX, Math.max(0, Math.floor(Number(o.passes)) || 0)), hidden: (Array.isArray(o.hidden) ? o.hidden : []).filter(isItemKey).slice(-HIDDEN_MAX) };
 }
 export const withHidden = (p: Prefs, key: string, on: boolean): Prefs => ({ ...p, hidden: [...p.hidden.filter((k) => k !== key), ...(on ? [key] : [])].slice(-HIDDEN_MAX) });
 
 /**
- * The question comes back now and then, because what someone needs changes: never answered, or answered more than
- * two weeks ago. In between, the feed shows one quiet line saying what it is tuned for, with a way to change it.
+ * When the question is in the feed (Bogo 2026-12-13: two weeks is a minimum cooldown, not a schedule; contextual;
+ * respect dismissals; no unnecessary interruptions). 'first' = never asked, shown early in the page. 'again' = shown
+ * once, quietly, at the foot of the page, and only when there is a reason: they answered and nothing on the page
+ * serves that answer any more, or they said "just exploring" or passed without answering. Never inside the cooldown.
+ * Each "Not now" doubles the wait (2, 4, 8 weeks) and after three in a row it is not asked again. Their answers can
+ * always be changed in Your interests, which never waits.
  */
 export const ASK_AGAIN_MS = 14 * 86_400_000;
-export const askDue = (p: Prefs, t: number) => !p.askedAt || t - p.askedAt > ASK_AGAIN_MS;
+export const PASSES_MAX = 3;
+export type Ask = false | 'first' | 'again';
+export function askDue(p: Prefs, t: number, served: boolean): Ask {
+  if (!p.askedAt) return 'first';
+  if (p.passes >= PASSES_MAX) return false;
+  if (t - p.askedAt <= ASK_AGAIN_MS * 2 ** p.passes) return false;
+  const specific = p.looking.some((k) => k !== 'explore');
+  return specific && served ? false : 'again';
+}
+/** Is anything on the page for what they said they want? `people` = the specialties of the people shown. */
+export function served(looking: string[], counts: Partial<Record<BlockKey, number>>, people: string[]): boolean {
+  return looking.some((k) => {
+    const l = lookingOf(k);
+    if (!l?.block) return false;
+    if (l.specialties) return people.some((s) => l.specialties!.includes(s));
+    return (counts[l.block] ?? 0) + (l.block === 'demos' ? counts.lead ?? 0 : 0) > 0;
+  });
+}
 
 /** What Discover knows about the member it is drawn for. All of it is on their own profile or said to Discover. */
 export interface Viewer {
@@ -219,14 +240,14 @@ export const THIN_UNDER = 6;
  * forward (right after anything live); the question sits after the second block so it is met while scrolling, not
  * as a gate, and leads when there is little or nothing to scroll.
  */
-export function plan(counts: Partial<Record<BlockKey, number>>, looking: string[], ask: boolean): Plan {
+export function plan(counts: Partial<Record<BlockKey, number>>, looking: string[], ask: Ask): Plan {
   const has = BASE.filter((b) => (counts[b] ?? 0) > 0);
   const front = new Set<BlockKey>();
   for (const k of looking) { const b = lookingOf(k)?.block; if (b) { front.add(b); if (b === 'demos') front.add('lead'); } }
   const rank = (b: BlockKey) => (b === 'live' ? 0 : front.has(b) ? 1 : 2);
   const blocks = has.map((b, i) => ({ b, i })).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i).map((x) => x.b);
   const total = has.reduce((n, b) => n + (counts[b] ?? 0), 0);
-  return { blocks, askAfter: ask ? Math.min(2, blocks.length) : -1, thin: total < THIN_UNDER, empty: total === 0 };
+  return { blocks, askAfter: ask === 'first' ? Math.min(2, blocks.length) : ask === 'again' ? blocks.length : -1, thin: total < THIN_UNDER, empty: total === 0 };
 }
 
 /** "A producer and a recording studio", for the line that says what the feed is tuned for. */

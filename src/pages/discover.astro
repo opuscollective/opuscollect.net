@@ -70,7 +70,7 @@ const askAt = d?.plan.askAfter ?? -1;
 
       {d && blocks.map((b, i) => (
         <>
-          {i === askAt && <Ask options={d.options} again={d.prefs.askedAt > 0} where="feed" />}
+          {i === askAt && <Ask options={d.options} again={d.ask === 'again'} where="feed" />}
 
           {b === 'live' && (
             <section class="dv-sec dv-live" aria-labelledby="dv-live">
@@ -246,7 +246,7 @@ const askAt = d?.plan.askAfter ?? -1;
           )}
         </>
       ))}
-      {d && askAt >= blocks.length && <Ask options={d.options} again={d.prefs.askedAt > 0} where="feed" />}
+      {d && askAt >= blocks.length && <Ask options={d.options} again={d.ask === 'again'} where="feed" />}
 
       {/* The end. Discover is finite on purpose: when it is short, it says so and offers real things to do. */}
       {d && (
@@ -314,9 +314,12 @@ const askAt = d?.plan.askAfter ?? -1;
       } catch (e) { if (err) { err.textContent = (e as Error).message; err.hidden = false; } form.removeAttribute('aria-busy'); }
     };
     form.addEventListener('submit', (e) => { e.preventDefault(); void save(picked(), true); });
-    // "Not now" keeps what was already saved and only records that the question was seen, so it rests for two weeks.
-    const initial = picked();
-    form.querySelector('[data-ask-later]')?.addEventListener('click', () => void save(initial, false));
+    // "Not now" keeps what was already saved and records the pass: the wait doubles, and after three it is not asked again.
+    form.querySelector('[data-ask-later]')?.addEventListener('click', async () => {
+      form.setAttribute('aria-busy', 'true');
+      try { await post('/api/discover', { later: true }); } catch { /* it can be asked again another day */ }
+      form.remove();
+    });
   }
 
   // ---- Your interests.

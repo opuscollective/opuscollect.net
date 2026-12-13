@@ -6,7 +6,7 @@ export const prerender = false;
 
 /**
  * POST /api/discover: what the member tells Discover. { looking: [...] } answers "What are you looking for right
- * now?"; { hide: key } / { unhide: key } hides an item or brings it back; { reset: true } shows everything hidden again.
+ * now?"; { later: true } is "Not now"; { hide: key } / { unhide: key } hides an item or brings it back; { reset: true } shows everything hidden again.
  * Private to the member; it only changes the order of their own Discover.
  */
 export const POST: APIRoute = async ({ locals, request }) => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askDue, ASK_AGAIN_MS, isItemKey, lookingLine, parseLooking, parsePrefs, plan, rankDemos, rankOffers, rankPeople, rankSessions, rankStudios, rankWorks, withHidden, HIDDEN_MAX, type Viewer } from '../src/lib/discover.ts';
+import { askDue, served, ASK_AGAIN_MS, isItemKey, lookingLine, parseLooking, parsePrefs, plan, rankDemos, rankOffers, rankPeople, rankSessions, rankStudios, rankWorks, withHidden, HIDDEN_MAX, type Viewer } from '../src/lib/discover.ts';
 
 const me = (o: Partial<Viewer> = {}): Viewer => ({ userId: 'me', specialties: ['producer'], genres: ['R&B'], city: 'Birmingham', connected: new Set(), pending: new Set(), looking: [], ...o });
 const labels = { production: 'Production', vocals: 'Vocals', feedback: 'Feedback', mixing: 'Mixing' };
@@ -17,10 +17,10 @@ test('looking: only known answers, and "Just exploring" stands alone', () => {
 });
 
 test('preferences survive damage, and hidden keys must look like item keys', () => {
-  assert.deepEqual(parsePrefs('not json'), { looking: [], askedAt: 0, hidden: [] });
-  assert.deepEqual(parsePrefs(null), { looking: [], askedAt: 0, hidden: [] });
+  assert.deepEqual(parsePrefs('not json'), { looking: [], askedAt: 0, passes: 0, hidden: [] });
+  assert.deepEqual(parsePrefs(null), { looking: [], askedAt: 0, passes: 0, hidden: [] });
   const p = parsePrefs(JSON.stringify({ looking: ['vocalist'], askedAt: 5, hidden: ['demo:abc', '<script>', 'person:x y', 'work:9'] }));
-  assert.deepEqual(p, { looking: ['vocalist'], askedAt: 5, hidden: ['demo:abc', 'work:9'] });
+  assert.deepEqual(p, { looking: ['vocalist'], askedAt: 5, passes: 0, hidden: ['demo:abc', 'work:9'] });
   assert.equal(isItemKey('service:abc_1-2'), true);
   assert.equal(isItemKey('demo:'), false);
   assert.equal(isItemKey('message:abc'), false);
@@ -36,10 +36,30 @@ test('hiding is undoable, never doubles, and is capped', () => {
   assert.equal(p.hidden.at(-1), 'work:' + (HIDDEN_MAX + 19));
 });
 
-test('the question is asked when never answered, rests two weeks, then returns', () => {
-  assert.equal(askDue({ looking: [], askedAt: 0, hidden: [] }, 1000), true);
-  assert.equal(askDue({ looking: [], askedAt: 1000, hidden: [] }, 1000 + ASK_AGAIN_MS - 1), false);
-  assert.equal(askDue({ looking: ['studio'], askedAt: 1000, hidden: [] }, 1001 + ASK_AGAIN_MS), true);
+test('the question: once at first, never inside the cooldown, back only with a reason, and dismissals count', () => {
+  const base = { looking: [] as string[], askedAt: 0, passes: 0, hidden: [] };
+  assert.equal(askDue(base, 1000, false), 'first');
+  const later = 1001 + ASK_AGAIN_MS;
+  // Answered and the page serves the answer: not asked again, however long it has been.
+  assert.equal(askDue({ ...base, looking: ['studio'], askedAt: 1000 }, later * 50, true), false);
+  // Answered, nothing serves it: back after the cooldown, never before.
+  assert.equal(askDue({ ...base, looking: ['studio'], askedAt: 1000 }, later - 2, false), false);
+  assert.equal(askDue({ ...base, looking: ['studio'], askedAt: 1000 }, later, false), 'again');
+  // Just exploring is not a need being served.
+  assert.equal(askDue({ ...base, looking: ['explore'], askedAt: 1000 }, later, true), 'again');
+  // Each "Not now" doubles the wait; three in a row ends it.
+  assert.equal(askDue({ ...base, askedAt: 1000, passes: 1 }, later, false), false);
+  assert.equal(askDue({ ...base, askedAt: 1000, passes: 1 }, 1001 + 2 * ASK_AGAIN_MS, false), 'again');
+  assert.equal(askDue({ ...base, askedAt: 1000, passes: 3 }, later * 50, false), false);
+});
+
+test('served: is anything on the page for what they asked', () => {
+  assert.equal(served(['studio'], { studios: 2 }, []), true);
+  assert.equal(served(['studio'], { people: 4 }, ['producer']), false);
+  assert.equal(served(['producer'], { people: 4 }, ['vocalist']), false);
+  assert.equal(served(['producer', 'vocalist'], { people: 4 }, ['vocalist']), true);
+  assert.equal(served(['demos'], { lead: 1 }, []), true);
+  assert.equal(served(['explore'], { people: 4, studios: 2 }, ['producer']), false);
 });
 
 test('Demos: one that needs what you do leads, and says so', () => {
@@ -108,7 +128,7 @@ test('Paid things: an opportunity matches what you do, a service matches what yo
 });
 
 test('the page: empty blocks are dropped, live leads, what you are looking for comes forward, the question sits after the second block', () => {
-  const p = plan({ live: 1, lead: 1, people: 4, demos: 3, upcoming: 0, works: 5, studios: 2 }, [], true);
+  const p = plan({ live: 1, lead: 1, people: 4, demos: 3, upcoming: 0, works: 5, studios: 2 }, [], 'first');
   assert.deepEqual(p.blocks, ['live', 'lead', 'people', 'demos', 'works', 'studios']);
   assert.equal(p.askAfter, 2);
   assert.equal(p.thin, false);
@@ -118,8 +138,8 @@ test('the page: empty blocks are dropped, live leads, what you are looking for c
 });
 
 test('a quiet Opus: thin under six real things, empty at none, and the question leads when there is nothing to scroll', () => {
-  const thin = plan({ people: 2, studios: 1 }, [], true);
+  const thin = plan({ people: 2, studios: 1 }, [], 'first');
   assert.deepEqual([thin.thin, thin.empty, thin.askAfter], [true, false, 2]);
-  const none = plan({}, [], true);
+  const none = plan({}, [], 'first');
   assert.deepEqual([none.blocks.length, none.thin, none.empty, none.askAfter], [0, true, true, 0]);
 });
