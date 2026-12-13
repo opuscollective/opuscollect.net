@@ -345,11 +345,11 @@ export async function cleanUpload(request: Request): Promise<{ clean: Uint8Array
 export const GALLERY_MAX = 8;
 /** A person's photo portfolio (studios keep 8). Each photo is shrunk to 2000px in the browser, so 24 is a few megabytes. */
 export const PHOTOS_MAX = 24;
-export interface GalleryImage { id: string; url: string }
+export interface GalleryImage { id: string; url: string; key: string }
 
 export async function listGallery(db: D1Database, profileId: string): Promise<GalleryImage[]> {
   const { results } = await db.prepare('SELECT id, key FROM profile_gallery WHERE profile_id = ? ORDER BY sort, created_at').bind(profileId).all<{ id: string; key: string }>();
-  return results.map((r) => ({ id: r.id, url: mediaUrl(r.key)! }));
+  return results.map((r) => ({ id: r.id, url: mediaUrl(r.key)!, key: r.key }));
 }
 
 /** Adds a photo to a profile's gallery. The caller passes a profile the user owns. */
