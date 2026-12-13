@@ -84,7 +84,9 @@ export async function initWorld(root: HTMLElement) {
   let cityHead: HTMLElement | null = null, cityShut = false;
   function placeCityCard() {
     const onMap = !!cityHead && !!map && !!place && view !== 'list' && !cityShut;
-    const onTop = !!cityHead && !onMap && (view === 'list' || !map);
+    // While the map is still loading in Split the card waits for it rather than sitting at the top of the panel and then
+    // jumping onto the map (one place, once). Only List and a browser without a map keep it in the panel.
+    const onTop = !!cityHead && !onMap && (view === 'list' || mapFailed);
     if (onMap) { if (!cityHead!.closest('.wm-city')) map!.setCityCard(cityHead, place!); } else map?.setCityCard(null);
     if (onTop && cityHead!.parentElement !== cityTop) cityTop.replaceChildren(cityHead!);
     if (!onTop) cityTop.replaceChildren();
@@ -201,9 +203,10 @@ export async function initWorld(root: HTMLElement) {
   const bare = !params.get('city') && !f.text && !params.get('p');
   // Members are never asked: Opus already knows their city (where they say they are now, else home). It is
   // remembered on this device like any answer, so the next visit is instant.
-  if (!from && (entering || bare) && document.cookie.split('; ').includes('opus_in=1')) {
+  const member = document.cookie.split('; ').includes('opus_in=1');
+  if (!from && (entering || bare) && member) {
     try {
-      const ctl = new AbortController(); const stop = setTimeout(() => ctl.abort(), 1500);
+      const ctl = new AbortController(); const stop = setTimeout(() => ctl.abort(), 4000);
       const t = (await (await fetch('/api/travel', { credentials: 'same-origin', signal: ctl.signal })).json()) as { signedIn?: boolean; home?: { name: string | null; lat?: number; lng?: number } | null; away?: { name: string | null; lat?: number; lng?: number } | null };
       clearTimeout(stop);
       const at = t.signedIn ? (t.away?.name ? t.away : t.home) : null;
@@ -212,9 +215,14 @@ export async function initWorld(root: HTMLElement) {
       if (name && (findCity(name) || townByName(name))) { from = { mode: 'city', name }; saveFrom(from); }
     } catch { /* ask, as for a visitor */ }
   }
-  const asking = !from && (entering || plain);
+  // A member is never asked, even when their city could not be read in time: World opens worldwide instead
+  // (Bogo's desktop review 2026-12-13 caught the question appearing for a signed-in member on a slow start).
+  const asking = !from && (entering || plain) && !member;
   // Answered before: go straight there, without asking again.
   if (!asking && from?.mode === 'city' && (entering || bare)) params.set('city', from.name);
+  // A city is coming: while World loads, the panel shows only the loading shapes, not the worldwide count line that the
+  // city's own card replaces a moment later.
+  if (params.get('city')) root.dataset.incity = '';
   if (asking) root.dataset.entry = 'ask';
   else if (handoff) root.dataset.entry = 'arrive';
   else delete root.dataset.entry;
@@ -774,7 +782,7 @@ export async function initWorld(root: HTMLElement) {
   }
   function renderMyCities() {
     const list = myIds.map((id) => AREA_BY_ID.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
-    myEl.hidden = !list.length || !!place;
+    myEl.hidden = !loaded || !list.length || !!place;
     if (myEl.hidden) return;
     myEl.innerHTML = `<span class="wmy__label">My Cities</span>${list.map((p) => `<button type="button" class="wmy__city" data-my="${esc(p.id)}">${esc(p.name)}</button>`).join('')}<a class="wmy__all" href="/world/cities">All</a>`;
   }
@@ -1193,6 +1201,24 @@ export async function initWorld(root: HTMLElement) {
     if (alt != null) from.querySelector('img')?.setAttribute('alt', alt);
     to.replaceWith(from);
   }
+  // Desktop: the card is an overview that fits its height without scrolling inside itself. Measured, not guessed: after
+  // anything changes the card's size or the window's, the least important parts step aside one at a time (pv--fit1..4,
+  // world.css) until it fits. Phones keep everything in the sheet, which scrolls.
+  const desk = matchMedia('(min-width: 961px)');
+  const FIT_STEPS = 4;
+  function fitPreview() {
+    const pv = pvBody.firstElementChild as HTMLElement | null;
+    if (!pv) return;
+    for (let i = 1; i <= FIT_STEPS; i++) pv.classList.remove(`pv--fit${i}`);
+    if (desk.matches && !pv.classList.contains('pv--loading')) {
+      for (let i = 1; i <= FIT_STEPS && pvBody.scrollHeight > pvBody.clientHeight + 1; i++) pv.classList.add(`pv--fit${i}`);
+    }
+  }
+  // Measured in the next frame, never inside the observer's own callback (that would change what it is observing).
+  let fitFrame = 0;
+  const fitSoon = () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitPreview(); }); };
+  const fitWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(fitSoon) : null;
+  fitWatch?.observe(pvBody);
   function showPreview(id: string, d: PvData, token: number, fade: boolean, nowP: Promise<WorldNow | null> | null = null) {
     const keep = pvBody.scrollTop;
     const tpl = document.createElement('template');
@@ -1208,6 +1234,7 @@ export async function initWorld(root: HTMLElement) {
       pvBody.replaceChildren(next);
     } else pvBody.innerHTML = '';
     const card = pvBody.firstElementChild as HTMLElement | null;
+    if (card) { fitWatch?.observe(card); fitPreview(); }
     if (fade && card) card.classList.add('pv--in');
     pvBody.scrollTop = fade ? keep : 0;
     if (!fade) pvBody.focus({ preventScroll: true });
@@ -1629,7 +1656,7 @@ export async function initWorld(root: HTMLElement) {
         // framing the homepage globe stops at, then flies down into the city. Every way in looks the same.
         const qc0 = params.get('city');
         let arrive = false;
-        if (qc0 && !place) {
+        if (qc0 && (!place || norm(place.name) === norm(qc0))) {
           const p = PLACES.find((x) => norm(x.name) === norm(qc0)) ?? townByName(qc0) ?? findCity(qc0);
           if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 2.9 }; arrive = true; params.delete('city'); syncControls(); renderChips(); }
         }
@@ -1717,13 +1744,23 @@ export async function initWorld(root: HTMLElement) {
     }
     loaded = true;
     // A city in the URL works in every view, including List (no map).
+    // The panel takes the city at once in every view, so the first thing drawn is the city itself, not the worldwide
+    // list that the city would replace a moment later when the map arrives (Bogo's desktop review 2026-12-13: the
+    // panel jumped from "People 67" to the city's shelves). Split keeps ?city for the map, which flies in on boot.
     const qc = params.get('city');
-    if (qc && view === 'list') {
+    if (qc && !place) {
       const p = PLACES.find((x) => norm(x.name) === norm(qc)) ?? townByName(qc) ?? findCity(qc);
-      if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }
+      if (p) {
+        place = { name: p.name, lat: p.lat, lng: p.lng };
+        if (view === 'list') { camera = { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }
+      }
     }
     syncControls(); renderChips();
     render();
+    renderMyCities();
+    // Everything that arrives on its own (New in <city>, People to meet, the Live bar, My Cities) waits for this, so
+    // each block appears once, in its final place, instead of above the results and then below the city.
+    root.dataset.loaded = '';
     const p0 = params.get('p');
     if (p0 && byId.has(p0)) { params.delete('p'); select(p0, 'search'); }
   }

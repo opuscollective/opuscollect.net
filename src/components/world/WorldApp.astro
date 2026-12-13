@@ -229,7 +229,14 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). -->
       <section class="wses" data-sessions-panel hidden aria-label="Sessions"></section>
       <div class="wp__results" id="world-results" data-results tabindex="-1">
-        {[0, 1, 2, 3, 4, 5].map(() => <div class="wt wt--grid wt--skeleton" aria-hidden="true"></div>)}
+        {/* Loading is drawn in the shape of what comes first, people (World is people first): the same tile classes as a
+            real person, a circle and two lines, three across, so nothing changes size when they arrive. */}
+        {[0, 1, 2, 3, 4, 5].map(() => (
+          <div class="wt wt--grid wt--person wt--skeleton" aria-hidden="true">
+            <div class="wt__media"><span class="im im--portrait is-skel"></span></div>
+            <div class="wt__body"><span class="pv__skel wt__sk1"></span><span class="pv__skel wt__sk2"></span></div>
+          </div>
+        ))}
       </div>
       <div class="wp__empty" data-empty role="status" hidden>
         <p class="wp__empty-title" data-empty-title></p>

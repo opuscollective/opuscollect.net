@@ -15,7 +15,7 @@ import { facesHtml } from './person';
 import { playerHtml } from './demos';
 import type { WorldNow } from '@/server/world-now';
 
-const section = (title: string, body: string) => (body ? `<section class="pv__sec"><h3>${esc(title)}</h3>${body}</section>` : '');
+const section = (title: string, body: string, deep = false) => (body ? `<section class="pv__sec${deep ? ' pv__sec--deep' : ''}"><h3>${esc(title)}</h3>${body}</section>` : '');
 const chips = (xs: string[]) => (xs.length ? `<ul class="pv__chips">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 const EXT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
 const UP = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Thumbs up"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.300l-1.200 6a2 2 0 0 1-2 1.700H7"/></svg>';
@@ -97,13 +97,15 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
     const live = !d.isSample;
     body = section('Works', leadHtml ? `${leadHtml}${top ? `<ul class="pv__top" role="list">${top}</ul>` : ''}${more}` : rel ? `<ul class="pv__covers" role="list">${rel}</ul>` : '')
       + (live ? '<div class="pv__slot" data-pv-demos hidden></div>' : '')
-      + section('About', bio)
-      + section('Listen', song || featured ? `<ul class="pv__list pv__list--media">${song}${featured}</ul>` : '')
-      + section('Worked with', faces ? `<div class="pv__with">${faces}</div>` : '')
-      + section('Groups', groups ? `<ul class="pv__links">${groups}</ul>` : '')
       + (live ? '<div class="pv__slot" data-pv-svc hidden></div>' : '')
-      + section('Credits', credits ? `<ul class="pv__list">${credits}</ul>` : '')
-      + section('Highlights', d.achievements.length ? `<ul class="pv__bullets">${d.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '');
+      // The deeper sections: in the sheet on phones; on desktop the card is an overview and these wait on the full profile.
+      + section('About', bio, true)
+      + section('Listen', song || featured ? `<ul class="pv__list pv__list--media">${song}${featured}</ul>` : '', true)
+      + section('Worked with', faces ? `<div class="pv__with">${faces}</div>` : '', true)
+      + section('Groups', groups ? `<ul class="pv__links">${groups}</ul>` : '', true)
+      + section('Credits', credits ? `<ul class="pv__list">${credits}</ul>` : '', true)
+      + section('Highlights', d.achievements.length ? `<ul class="pv__bullets">${d.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '', true);
+    if (body.includes('pv__sec--deep') && d.actions.profile.href) body += `<a class="pv__deeplink" href="${esc(d.actions.profile.href)}">More on ${esc(l.name.split(' ')[0] ?? l.name)}’s profile ${EXT}</a>`;
   } else if (l.kind === 'studio') {
     const services = d.services.map((s) => `<li><span><b>${esc(s.name)}</b><small>${esc([s.detail, s.description].filter(Boolean).join(' · '))}</small></span>${s.price ? `<em>${esc(s.price)}</em>` : ''}</li>`).join('');
     body = section('Gallery', galleryHtml(d.gallery, l.id, l.name))
@@ -171,7 +173,7 @@ export const previewSkeleton = (l?: Listing) => {
   <div class="pv__body">
     ${head}
     <div class="pv__actions pv__skacts" aria-hidden="true"><span class="pv__skel pv__skel--btn"></span><span class="pv__skel pv__skel--btn"></span></div>
-    <section class="pv__sec" aria-hidden="true">${bar(' pv__skel--h')}${skelRows(3)}</section>
+    <section class="pv__sec" aria-hidden="true">${bar(' pv__skel--h')}${kind === 'musician' ? `<div class="pv__lead"><span class="pv__skel pv__tplay pv__skel--cover"></span><span class="pv__sklead">${bar(' pv__skel--title')}${bar(' pv__skel--short')}</span></div>${skelRows(2)}` : skelRows(3)}</section>
     <p class="sr-only">Loading ${esc(l?.name ?? 'profile')}</p>
   </div>
 </article>`;

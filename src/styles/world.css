@@ -74,6 +74,12 @@
 .world__panel {
   grid-column: 1; grid-row: 1;
   display: flex; flex-direction: column; min-height: 0; min-width: 0;
+}
+/* Only the results (and the city guide, which takes their place) may shrink to scroll. Every other block keeps its own
+   height: a row with overflow-x (My Cities, the people rows) would otherwise collapse to its padding inside this
+   flex column and its chips would spill over the next block (Bogo's desktop review 2026-12-13). */
+.world__panel > :not(.wp__results, .wg) { flex-shrink: 0; }
+.world__panel {
   background: var(--c-surface-1);
   /* No hard line against the map: the directory's own colour simply meets the map, with a soft shade over its edge. */
   position: relative; z-index: 1; box-shadow: 18px 0 40px -28px var(--shadow-c, rgba(0, 0, 0, 0.35));
@@ -679,7 +685,7 @@ html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fl
 }
 
 /* The question: centered over the globe, dark glass, three answers. */
-.wx { position: fixed; z-index: 30; left: 50%; top: 50%; width: min(440px, calc(100vw - 32px)); padding: 30px 28px 22px;
+.wx { position: fixed; z-index: 30; left: calc(var(--rail-w, 0px) + (100vw - var(--rail-w, 0px)) / 2); top: 50%; width: min(440px, calc(100vw - 32px)); padding: 30px 28px 22px;
   transform: translate(-50%, calc(-50% + 14px)); opacity: 0; text-align: center; color: #f4f2ee;
   background: rgba(14, 14, 17, 0.72); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 22px;
   backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.8);
@@ -734,7 +740,7 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
   .world[data-entry] { background: var(--map-bg); }
   .world[data-entry] .world__panel { border-color: transparent; }
   .world[data-entry][data-view='split']:not(.is-entered) .world__panel { transform: translateX(-24px); }
-  .world[data-view='split'] .wx { left: clamp(24px, 6vw, 160px); width: min(420px, calc(var(--panel-w) - 48px)); transform: translate(0, calc(-50% + 14px)); text-align: left; }
+  .world[data-view='split'] .wx { left: calc(var(--rail-w, 0px) + max(24px, (var(--panel-w) - min(420px, var(--panel-w) - 48px)) / 2)); width: min(420px, calc(var(--panel-w) - 48px)); transform: translate(0, calc(-50% + 14px)); text-align: left; }
   .world[data-view='split'] .wx.is-in { transform: translate(0, -50%); }
   .world[data-view='split'] .wx__opt { justify-content: flex-start; }
 }
@@ -846,7 +852,10 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
    light, large names; small uppercase labels; hairline rows; tiny status pills; a blurred wash lifted from the
    content's own photo. Presentation only: no layout, data or behavior changes.
    ========================================================================== */
-.pv { position: relative; isolation: isolate; }
+/* The colour wash is deliberately wider than the card (its blur needs room); the card clips it sideways so it can
+   never widen the scrolling body. Without this the body could scroll ~130px sideways and cut the card's left edge
+   (Bogo's desktop review 2026-12-13). overflow-x: clip makes no scroll container, so vertical layout is untouched. */
+.pv { position: relative; isolation: isolate; overflow-x: clip; }
 .pv__wash { position: absolute; z-index: -1; inset: -10% -30% auto; height: 62%; background-size: cover; background-position: center; filter: blur(70px) saturate(1.3); opacity: 0.34; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
 :root[data-theme='light'] .pv__wash { opacity: 0.2; }
@@ -1372,3 +1381,52 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .pv__list--svc em { font-style: normal; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
 /* While a profile slides away it no longer takes taps: the next card can be opened at once (rapid repeated use). */
 .world__preview:not(.is-open), .world__scrim:not(.is-on) { pointer-events: none; }
+
+/* ---------- Desktop review fixes (Bogo 2026-12-13, "Symmetry and intentionality") ---------- */
+/* The results skeleton is a person tile: the circle and two centred lines, at a real tile's size. */
+.world .wt--person.wt--skeleton { background: none; }
+.world .wt--person.wt--skeleton::before { content: none; }
+.world .wt--person.wt--skeleton .im { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.world .wt--person.wt--skeleton .wt__body { display: grid; justify-items: center; gap: 8px; }
+.wt__sk1 { width: 62%; height: 14px; margin: 0; }
+.wt__sk2 { width: 44%; height: 11px; margin: 0; }
+@media (max-width: 960px) { .world .wt--person.wt--skeleton .wt__body { justify-items: start; } }
+
+/* On desktop the World profile is an overview that fits without scrolling inside itself: who they are, what they're
+   making now, the actions, the lead work and two more, one Demo, their services. About, Listen, Worked with, Groups,
+   Credits and Highlights live on the full profile, one tap away ("View full profile" and the link at the foot).
+   Phones keep the whole card in the sheet, which scrolls as a sheet should. A window too short for even the overview
+   still scrolls (never clipped). */
+.pv__deeplink { display: none; }
+@media (min-width: 961px) {
+  .world__preview .pv__sec--deep { display: none; }
+  .world__preview .pv__deeplink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 4px;
+    border-top: 1px solid var(--line-faint); color: var(--c-fg-muted); font-size: var(--fs-sub, 14px); font-weight: var(--fw-ui, 500); text-decoration: none; }
+  .world__preview .pv__deeplink:hover { color: var(--text); }
+  .world__preview .pv--musician .pv__hero { padding-top: 20px; }
+  .world__preview .pv--musician .pv__hero .im { width: 112px; }
+  .world__preview .pv__lead .pv__tplay { width: 88px; height: 88px; }
+  .world__preview .pv__lead { margin-bottom: 10px; }
+  .world__preview .pv__demos > li:nth-child(n + 2) { display: none; }
+  .world__preview .pv__sec { padding-top: 12px; }
+}
+/* The card's loading Works matches the finished one: the lead cover at its size, then two rows. */
+.pv__skel--cover { margin: 0; flex: none; border-radius: var(--r-xs, 4px); }
+.pv__sklead { flex: 1; min-width: 0; }
+.pv__skel--title { width: 70%; height: 18px; margin-top: 0; }
+/* The overview gives way to the height it really has (fitPreview in world-page.ts measures it and adds one step at a
+   time), least important first, so it fits a laptop as well as a tall screen: the third work, the second, the
+   other specialties and genres, then the Demo. Past that it scrolls rather than lose identity or the actions. */
+@media (min-width: 961px) {
+  .pv--fit1 .pv__top > li:nth-child(n + 2) { display: none; }
+  .pv--fit2 .pv__top { display: none; }
+  .pv--fit2 .pv__lead { margin-bottom: 0; }
+  .pv--fit3 .pv__head .pv__chips { display: none; }
+  .pv--fit4 .pv__slot[data-pv-demos] { display: none; }
+  /* The open card covers the map's city card; a half-covered card peeking out at its edge reads as a mistake, so it steps
+     away (visibility, since MapLibre writes the marker's opacity inline) and returns when the card closes. */
+  .world:has(.world__preview.is-open[data-pv='panel']) .wm-city { visibility: hidden; }
+}
+/* Loading holds still: until World's list has arrived, only the hello, the search, the tabs and the loading shapes show. */
+.world:not([data-loaded]) :is([data-wh-new], [data-wh-people], [data-mycities], .wlive-bar, [data-parties]) { display: none !important; }
+.world[data-incity]:not([data-loaded]) .wp__bar, .is-signed-in .world:not([data-loaded]) .wp__bar { display: none; }
