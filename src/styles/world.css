@@ -272,7 +272,9 @@
 .world__preview[data-pv='card'] { top: 8px; right: 8px; bottom: 8px; width: min(400px, calc(100% - 420px)); min-width: 340px; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-pop); transform: translateY(8px); }
 .world__preview[data-pv='drawer'] { top: 0; right: 0; bottom: 0; width: min(520px, 100%); border-left: 1px solid var(--c-hairline-strong); box-shadow: -24px 0 60px var(--shadow-c); transform: translateX(40px); }
 .world__preview.is-open[data-pv] { transform: none; }
-.world__scrim { position: absolute; inset: 0; z-index: 5; background: var(--scrim); animation: wfade var(--m-control) var(--ease) both; }
+/* The scrim fades by transition (not a keyframe), so a drag can set its opacity and closing can fade it out. */
+.world__scrim { position: absolute; inset: 0; z-index: 5; background: var(--scrim); opacity: 0; transition: opacity var(--m-modal) var(--ease); }
+.world__scrim.is-on { opacity: 1; }
 .world__scrim[hidden] { display: none; }
 
 .pvw__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; padding: 0 6px; flex-shrink: 0; border-bottom: 1px solid var(--c-hairline); }
@@ -1327,3 +1329,46 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .world[data-view='list'] .wg-ev__item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .world[data-view='list'] .wg-ev__item small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ==========================================================================
+   Motion pass (2026-12-13, thread "Make World profiles living and fluid").
+   The profile sheet and the results sheet move by transform only, on their own compositor layer; nothing that
+   costs a repaint per frame (blur over the map, a big blurred wash) is on screen while they move.
+   ========================================================================== */
+@media (max-width: 960px) {
+  .world__preview[data-pv='sheet'] { will-change: transform; backface-visibility: hidden; touch-action: pan-y; padding-bottom: env(safe-area-inset-bottom); }
+  .world__preview[data-pv='sheet'] .pvw__body { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  /* The photo's blurred wash is a 70px blur over half the card: drawn only once the sheet has arrived, then faded in. */
+  .world__preview[data-pv='sheet'] .pv__wash { transition: opacity var(--m-card) var(--ease); }
+  .world__preview[data-pv='sheet']:not(.is-settled) .pv__wash { opacity: 0; }
+  /* The results sheet over the map: a solid surface instead of a live blur of the WebGL map, which re-blurred every
+     frame of a drag on phones. It moves by its own transform (set in world-page.ts). */
+  .world__panel { will-change: transform; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--c-surface-1); }
+}
+
+/* Living slots (presence, Working on, Services): drawn in place when known, else they open gently once. */
+.pv__slot[hidden] { display: none; }
+.pv__slot.is-growing { overflow: hidden; animation: pv-grow var(--m-card) var(--ease) both; }
+@keyframes pv-grow { from { max-height: 0; opacity: 0; } to { max-height: 420px; opacity: 1; } }
+
+/* Featured work leads at size, with its real artwork. */
+.pv__lead { display: flex; align-items: center; gap: 16px; min-width: 0; margin-bottom: 14px; }
+.pv__lead .pv__tplay { width: 112px; height: 112px; border-radius: var(--r-xs, 4px); }
+.pv__lead .pv__tplay svg { width: 28px; height: 28px; }
+.pv__lead a { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
+.pv__lead b { font-size: 19px; font-weight: var(--fw-title, 600); letter-spacing: -0.02em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pv__lead small { font-size: var(--fs-sub, 14px); color: var(--c-fg-faint); }
+.pv__lead a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.pv__all { display: inline-block; margin-top: 12px; font-size: var(--fs-sub, 14px); color: var(--text-2, inherit); }
+
+/* Working on: public Demos, playable (current version only). */
+.pv__demos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.pv__demos li { display: grid; gap: 8px; min-width: 0; }
+.pv__dt { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none; min-width: 0; }
+.pv__dt b { font-size: var(--fs-body, 16px); font-weight: var(--fw-ui, 500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv__dt small { font-size: var(--fs-meta, 13px); color: var(--c-fg-faint); }
+.pv__dt:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.pv__list--svc a { display: flex; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
+.pv__list--svc em { font-style: normal; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+/* While a profile slides away it no longer takes taps: the next card can be opened at once (rapid repeated use). */
+.world__preview:not(.is-open), .world__scrim:not(.is-on) { pointer-events: none; }

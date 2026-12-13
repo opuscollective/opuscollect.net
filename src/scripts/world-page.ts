@@ -26,7 +26,9 @@ import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } fro
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
 import { countryName } from '@/data/places';
 import './play-preview';
-import { previewHtml, previewSkeleton, previewError, overlapHtml, type OverlapView } from '@/lib/world-preview';
+import { previewHtml, previewSkeleton, previewError, overlapHtml, nowParts, type OverlapView } from '@/lib/world-preview';
+import type { WorldNow } from '@/server/world-now';
+import { initPlayers, pauseAll } from './demo-player';
 import { installImageFallbacks } from '@/lib/media';
 import { CITIES, citySlug, findCity } from '@/data/cities';
 import { PLACES as AREAS, PLACE_BY_ID as AREA_BY_ID, metroId } from '@/data/places';
@@ -1035,46 +1037,124 @@ export async function initWorld(root: HTMLElement) {
   }
   let returnFocus: HTMLElement | null = null;
   let pushed = false;
+  let pvHide = 0;
+  function onPvClosed(e?: Event) {
+    if (e && (e.target !== pv || (e as TransitionEvent).propertyName !== 'transform' && (e as TransitionEvent).propertyName !== 'opacity')) return;
+    pv.removeEventListener('transitionend', onPvClosed);
+    clearTimeout(pvHide);
+    if (!previewId) { pv.hidden = true; pvBody.innerHTML = ''; }
+  }
+  initPlayers();
   const asModal = () => mobile.matches || view === 'list';
   /** Where the preview sits depends on the view; the markup is the same everywhere. */
   function placePreview() {
     pv.dataset.pv = mobile.matches ? 'sheet' : view === 'list' ? 'drawer' : view === 'map' ? 'card' : 'panel';
-    scrim.hidden = !asModal();
+    if (!asModal()) { scrim.hidden = true; scrim.classList.remove('is-on'); } else if (previewId && pv.classList.contains('is-open')) showScrim();
     pv.setAttribute('aria-modal', String(asModal()));
     // In Split view the profile slides out beside the directory: the directory stays usable, so another
     // card swaps the profile, and the map stays in view on the right.
     panel.removeAttribute('inert');
     if (asModal()) { panel.setAttribute('inert', ''); host.setAttribute('inert', ''); } else host.removeAttribute('inert');
   }
+  /**
+   * Opening is one frame of work, then motion only: the content is put in first (the cached profile, or the
+   * finished card drawn from what the result already knows), the closed position is committed with one forced
+   * layout, and only then does the sheet get `is-open`, so the slide always runs from the edge (Safari otherwise
+   * sometimes skips it and the sheet jumps). After that only transform and opacity change until it settles.
+   */
   async function openPreview(id: string, push = true) {
     const l = byId.get(id);
     if (!previewId) returnFocus = (document.activeElement as HTMLElement | null) ?? null;
+    const wasOpen = !!previewId && pv.classList.contains('is-open');
     previewId = id;
     placePreview();
-    pv.hidden = false;
     // A feature hint never sits on top of a profile: put away any that is showing (it comes back another time).
     document.querySelectorAll<HTMLElement>('.hint:not([hidden])').forEach((h) => { h.hidden = true; });
-    requestAnimationFrame(() => pv.classList.add('is-open'));
     if (push && !pushed) { history.pushState({ pv: id }, ''); pushed = true; }
     writeUrl();
     const token = ++pvToken;
+    pauseAll();
+    // The living part (presence, public Demos, services) is asked at the same moment as the profile.
+    const nowP = wantsNow(l) ? loadNow(id) : null;
     const cached = pvCache.get(id);
     // A profile seen in the last few minutes opens at once; otherwise the card opens with everything the
     // result already knows (photo, name, specialty, place) and only the rest drawn as shapes.
-    if (cached && Date.now() - cached.at < PV_TTL) { showPreview(id, cached.data, token, false); return; }
-    pvBody.innerHTML = previewSkeleton(l);
-    pvBody.scrollTop = 0;
+    const fresh = cached && Date.now() - cached.at < PV_TTL;
+    if (fresh) showPreview(id, cached.data, token, false, nowP);
+    else { pvBody.innerHTML = previewSkeleton(l); pvBody.scrollTop = 0; }
+    revealPreview(wasOpen);
     pvBody.focus({ preventScroll: true });
+    if (fresh) return;
     try {
       const d = await loadPreview(id);
       if (token !== pvToken) return;
       if (d === 404) { pvBody.innerHTML = previewError('This profile isn’t public anymore.', false, l); return; }
-      showPreview(id, d, token, true);
+      // Give the living part a moment to land with the profile, so the card is drawn once instead of growing after.
+      if (nowP) await Promise.race([nowP.catch(() => null), new Promise((r) => setTimeout(r, 350))]);
+      if (token !== pvToken) return;
+      showPreview(id, d, token, true, nowP);
     } catch (err) {
       if (token !== pvToken) return;
       console.error('Preview failed', err);
       const slow = (err as Error)?.name === 'AbortError';
       pvBody.innerHTML = previewError(slow ? 'This is taking too long. Check your connection.' : 'We couldn’t load this profile.', true, l);
+    }
+  }
+  /** Show the preview container and slide it in. Re-opening while it is still closing just reverses the motion. */
+  function revealPreview(wasOpen: boolean) {
+    clearTimeout(pvHide);
+    pv.removeEventListener('transitionend', onPvClosed);
+    pv.style.transform = ''; pv.style.transition = '';
+    if (wasOpen) return;
+    const unhidden = pv.hidden;
+    pv.hidden = false;
+    pv.classList.remove('is-settled');
+    // A fresh open starts at the top (a scroll position can't be set while the sheet is display:none).
+    if (unhidden) { pvBody.scrollTop = 0; void pv.offsetHeight; } // and commit the closed position before animating from it
+    pv.classList.add('is-open');
+    showScrim();
+    const settle = () => { if (previewId) pv.classList.add('is-settled'); };
+    if (reduceMotion.matches) settle();
+    else {
+      const onEnd = (e: TransitionEvent) => { if (e.target === pv && e.propertyName === 'transform') { pv.removeEventListener('transitionend', onEnd); settle(); } };
+      pv.addEventListener('transitionend', onEnd);
+      setTimeout(settle, 700); // a transition that never ran (desktop panel without transform) still settles
+    }
+  }
+  function showScrim() {
+    if (!asModal()) return;
+    scrim.style.opacity = '';
+    scrim.hidden = false;
+    void scrim.offsetHeight;
+    scrim.classList.add('is-on');
+  }
+  function hideScrim() {
+    scrim.classList.remove('is-on');
+    scrim.style.opacity = '';
+    if (reduceMotion.matches) { scrim.hidden = true; return; }
+    setTimeout(() => { if (!previewId) scrim.hidden = true; }, 420);
+  }
+  const NOW_TTL = 30_000;
+  const nowCache = new Map<string, { at: number; data: WorldNow }>();
+  const signedIn = () => document.documentElement.classList.contains('is-signed-in');
+  const wantsNow = (l?: Listing) => signedIn() && (!l || (l.kind === 'musician' && !l.isSample));
+  /** Presence, public Demos and services for one member. Kept 30 seconds at most, so activity is never stale. */
+  function loadNow(id: string): Promise<WorldNow | null> {
+    const c = nowCache.get(id);
+    if (c && Date.now() - c.at < NOW_TTL) return Promise.resolve(c.data);
+    return fetch(`/api/world/${encodeURIComponent(id)}/now`, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.ok ? (r.json() as Promise<WorldNow>) : null))
+      .then((d) => { if (d) nowCache.set(id, { at: Date.now(), data: d }); return d; })
+      .catch(() => null);
+  }
+  /** Fill the card's living slots. Drawn in place when known at render time; otherwise they grow in gently. */
+  function fillNow(root: HTMLElement, n: WorldNow, grow: boolean) {
+    const parts = nowParts(n);
+    for (const [sel, html] of [['[data-pv-now]', parts.now], ['[data-pv-demos]', parts.demos], ['[data-pv-svc]', parts.svc]] as const) {
+      const slot = root.querySelector<HTMLElement>(sel);
+      if (!slot || !html) continue;
+      slot.innerHTML = html; slot.hidden = false;
+      if (grow && !reduceMotion.matches) slot.classList.add('is-growing');
     }
   }
   type PvData = { listing: Listing; detail: ProfileDetail };
@@ -1103,9 +1183,30 @@ export async function initWorld(root: HTMLElement) {
     if (c && Date.now() - c.at < PV_TTL) return;
     loadPreview(id).catch(() => {});
   }
-  function showPreview(id: string, d: PvData, token: number, fade: boolean) {
+  /** The same picture, kept: the photo on screen is moved into the new card instead of being decoded again (no flash). */
+  function keepPicture(from: Element | null, to: Element | null) {
+    if (!from || !to) return;
+    const a = from.querySelector('img')?.getAttribute('src') ?? null, b = to.querySelector('img')?.getAttribute('src') ?? null;
+    if (a !== b) return;
+    for (const { name, value } of [...to.attributes]) from.setAttribute(name, value);
+    const alt = to.querySelector('img')?.getAttribute('alt');
+    if (alt != null) from.querySelector('img')?.setAttribute('alt', alt);
+    to.replaceWith(from);
+  }
+  function showPreview(id: string, d: PvData, token: number, fade: boolean, nowP: Promise<WorldNow | null> | null = null) {
     const keep = pvBody.scrollTop;
-    pvBody.innerHTML = previewHtml(d.listing, d.detail);
+    const tpl = document.createElement('template');
+    tpl.innerHTML = previewHtml(d.listing, d.detail);
+    const next = tpl.content.firstElementChild as HTMLElement | null;
+    if (next) {
+      keepPicture(pvBody.querySelector('.pv__hero'), next.querySelector('.pv__hero'));
+      keepPicture(pvBody.querySelector('.pv__wash'), next.querySelector('.pv__wash'));
+      // Known now (cached, or it landed with the profile): drawn before the card is shown, so nothing grows in.
+      const known = nowCache.get(id);
+      if (nowP && known && Date.now() - known.at < NOW_TTL) fillNow(next, known.data, false);
+      else if (nowP) nowP.then((n) => { if (n && token === pvToken && pvBody.contains(next)) fillNow(next, n, true); });
+      pvBody.replaceChildren(next);
+    } else pvBody.innerHTML = '';
     const card = pvBody.firstElementChild as HTMLElement | null;
     if (fade && card) card.classList.add('pv--in');
     pvBody.scrollTop = fade ? keep : 0;
@@ -1129,11 +1230,16 @@ export async function initWorld(root: HTMLElement) {
     if (!previewId) return;
     const id = previewId;
     previewId = null; pvToken++;
-    pv.classList.remove('is-open');
-    scrim.hidden = true;
+    pauseAll();
+    // Close from wherever the sheet is (a drag may have moved it): the transition carries on from that point.
+    pv.style.transition = '';
+    pv.style.transform = '';
+    pv.classList.remove('is-open', 'is-settled');
+    hideScrim();
     panel.removeAttribute('inert'); host.removeAttribute('inert');
-    const done = () => { if (!previewId) { pv.hidden = true; pvBody.innerHTML = ''; } };
-    if (reduceMotion.matches) done(); else setTimeout(done, 260);
+    // Hidden only once the motion has finished (it used to be cut at 260ms, before the 360ms slide ended).
+    if (reduceMotion.matches) onPvClosed();
+    else { pv.addEventListener('transitionend', onPvClosed); clearTimeout(pvHide); pvHide = setTimeout(onPvClosed, 700); }
     if (!fromHistory && pushed) { pushed = false; history.back(); } else pushed = false;
     writeUrl();
     // Back to exactly where you were: same results, same scroll, focus on the card you opened.
@@ -1160,10 +1266,44 @@ export async function initWorld(root: HTMLElement) {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
-  // Swipe the phone sheet down from its top to close it.
-  let pvY = -1;
-  pv.addEventListener('touchstart', (e) => { pvY = pvBody.scrollTop <= 0 ? (e.touches[0]?.clientY ?? -1) : -1; }, { passive: true });
-  pv.addEventListener('touchmove', (e) => { if (pvY >= 0 && mobile.matches && (e.touches[0]?.clientY ?? 0) - pvY > 90) { pvY = -1; closePreview(); } }, { passive: true });
+  // Swipe the phone sheet down to close it. The sheet follows the finger 1:1 (transform only, no layout), the scrim
+  // fades with it, and letting go either closes it (pulled past a quarter, or flicked) or springs it back.
+  // It only takes the gesture while the profile is scrolled to the top (or on the handle bar), so scrolling the
+  // profile never fights the sheet, and the page's own rubber-band is held off while dragging.
+  let sw: { y0: number; y: number; t: number; v: number; h: number; on: boolean; bar: boolean } | null = null;
+  pv.addEventListener('touchstart', (e) => {
+    if (pv.dataset.pv !== 'sheet' || e.touches.length !== 1 || !previewId) { sw = null; return; }
+    const bar = !!(e.target as Element).closest('.pvw__bar');
+    if (!bar && pvBody.scrollTop > 0) { sw = null; return; }
+    const y = e.touches[0]!.clientY;
+    sw = { y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, bar };
+  }, { passive: true });
+  pv.addEventListener('touchmove', (e) => {
+    if (!sw) return;
+    const y = e.touches[0]!.clientY, dy = y - sw.y0;
+    if (!sw.on) {
+      if (dy < -4 && !sw.bar) { sw = null; return; } // scrolling up into the profile: leave it to the scroller
+      if (dy < 8) return;
+      if (!sw.bar && pvBody.scrollTop > 0) { sw = null; return; }
+      sw.on = true; pv.style.transition = 'none'; scrim.style.transition = 'none';
+    }
+    e.preventDefault();
+    const d = Math.max(0, dy);
+    sw.v = (y - sw.y) / Math.max(1, e.timeStamp - sw.t); sw.y = y; sw.t = e.timeStamp;
+    pv.style.transform = `translate3d(0, ${d}px, 0)`;
+    scrim.style.opacity = String(Math.max(0, 1 - d / sw.h));
+  }, { passive: false });
+  const swEnd = () => {
+    if (!sw) return;
+    const g = sw; sw = null;
+    if (!g.on) return;
+    scrim.style.transition = '';
+    const d = Math.max(0, g.y - g.y0);
+    if (d > g.h * 0.25 || g.v > 0.6) closePreview();
+    else { pv.style.transition = ''; pv.style.transform = ''; scrim.style.opacity = ''; }
+  };
+  pv.addEventListener('touchend', swEnd);
+  pv.addEventListener('touchcancel', swEnd);
 
   // ---------- Mobile bottom sheet (Map view): drag between peek, half and full ----------
   const toggle = $<HTMLButtonElement>('[data-sheet-toggle]');
@@ -1181,8 +1321,10 @@ export async function initWorld(root: HTMLElement) {
     root.dataset.sheet = st;
     panel.classList.toggle('is-open', st !== 'peek');
     toggle.setAttribute('aria-expanded', String(st !== 'peek'));
-    if (sheetActive()) panel.style.setProperty('--sheet-y', `${sheetY(st)}px`);
-    else panel.style.removeProperty('--sheet-y');
+    // The position is written as the panel's own transform, not as an inherited custom property: changing a
+    // custom property restyles every card inside the panel on each frame of a drag.
+    if (sheetActive() && !root.classList.contains('is-nomap')) panel.style.transform = `translate3d(0, ${sheetY(st)}px, 0)`;
+    else panel.style.transform = '';
     if (st !== 'full') panel.scrollTop = 0;
   }
   toggle.addEventListener('click', (e) => {
@@ -1190,19 +1332,21 @@ export async function initWorld(root: HTMLElement) {
     setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek');
   });
   // Drag the sheet by its grip, or from anywhere on it while it isn't fully open (like a maps app).
-  let dragStart = -1, dragBase = 0, dragMoved = false, lastY = 0, lastT = 0, vel = 0;
+  let dragStart = -1, dragBase = 0, dragMoved = false, lastY = 0, lastT = 0, vel = 0, dragY = 0, dragMax = 0;
   panel.addEventListener('pointerdown', (e) => {
     if (!sheetActive() || e.button > 0) return;
     if (sheet === 'full' && !toggle.contains(e.target as Node)) return;
-    dragStart = e.clientY; dragBase = sheetY(sheet); dragMoved = false; lastY = e.clientY; lastT = e.timeStamp; vel = 0;
+    dragStart = e.clientY; dragBase = sheetY(sheet); dragY = dragBase; dragMax = panel.offsetHeight - peekPx(); dragMoved = false; lastY = e.clientY; lastT = e.timeStamp; vel = 0;
   });
   window.addEventListener('pointermove', (e) => {
     if (dragStart < 0) return;
     const dy = e.clientY - dragStart;
     if (!dragMoved && Math.abs(dy) < 6) return;
     if (!dragMoved) { dragMoved = true; panel.classList.add('is-dragging'); (document.activeElement as HTMLElement | null)?.blur?.(); }
-    const y = Math.max(0, Math.min(panel.offsetHeight - peekPx(), dragBase + dy));
-    panel.style.setProperty('--sheet-y', `${y}px`);
+    // Heights are read once when the drag starts; every move is a transform write only.
+    const y = Math.max(0, Math.min(dragMax, dragBase + dy));
+    dragY = y;
+    panel.style.transform = `translate3d(0, ${y}px, 0)`;
     vel = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
   });
   const endDrag = () => {
@@ -1210,7 +1354,7 @@ export async function initWorld(root: HTMLElement) {
     dragStart = -1;
     if (!dragMoved) return;
     panel.classList.remove('is-dragging');
-    const y = parseFloat(panel.style.getPropertyValue('--sheet-y')) || 0;
+    const y = dragY;
     const order: Sheet[] = ['full', 'half', 'peek'];
     let next = order.reduce((a, b) => (Math.abs(sheetY(b) - y) < Math.abs(sheetY(a) - y) ? b : a));
     if (Math.abs(vel) > 0.5) { // a flick moves one step in its direction
@@ -1232,7 +1376,21 @@ export async function initWorld(root: HTMLElement) {
   }, { passive: true });
   panel.addEventListener('touchstart', (e) => { touchY = e.touches[0]?.clientY ?? 0; }, { passive: true });
   mobile.addEventListener('change', () => { setView(readPref()[device()] ?? view, false); setSheet(sheet); if (previewId) placePreview(); });
-  addEventListener('resize', () => { if (sheetActive()) setSheet(sheet); });
+  // Mobile Safari fires resize as its toolbars show and hide while scrolling. Re-place the sheet once per frame at
+  // most, only when the panel's height really changed, and never in the middle of a drag.
+  let rzFrame = 0, rzH = 0;
+  addEventListener('resize', () => {
+    if (rzFrame || !sheetActive()) return;
+    rzFrame = requestAnimationFrame(() => {
+      rzFrame = 0;
+      const h = panel.offsetHeight;
+      if (h === rzH || dragStart >= 0) return;
+      rzH = h;
+      const keep = panel.scrollTop;
+      setSheet(sheet);
+      if (sheet === 'full') panel.scrollTop = keep;
+    });
+  });
 
   // ---------- Phones: Map / List pill ----------
   const modeBtn = $<HTMLButtonElement>('[data-mode]');

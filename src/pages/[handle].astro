@@ -35,6 +35,8 @@ import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
 import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
 import { listPublicDemos } from '@/server/demos';
+import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
+import { activityHidden } from '@/server/status';
 import '@/styles/demos.css';
 import '@/styles/app.css';
 import '@/styles/clans.css';
@@ -89,6 +91,13 @@ const firstNames = people.faces.slice(0, 2).map((f) => f.name.split(' ')[0]);
 // The member's record: releases they put out, plus releases where they confirmed a credit.
 // Working on: their public Demos, for members only (a visitor sees none). One short section under the main sections.
 const workingOn = DEMOS_ENABLED && viewer ? await listPublicDemos(db, viewer, { ownerId, max: 3 }).catch(() => []) : [];
+// Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
+// never when they hid their activity in Settings). The one action follows the viewer's seat.
+const live = viewer && p.status === 'published' && (isOwner || !(await activityHidden(Astro.locals.runtime.env, ownerId).catch(() => true)))
+  ? await presenceOf(db, ownerId).catch(() => null) : null;
+const liveSeat = live && viewer && !isOwner ? await viewerSeat(db, live.sessionId, viewer.id).catch(() => null) : 'host';
+const liveAct = !live ? null : liveSeat === 'host' || liveSeat === 'in' ? { label: 'Open session', quiet: false } : liveSeat === 'asked' ? { label: 'Asked to join', quiet: true }
+  : liveSeat === 'invited' ? { label: 'You’re invited', quiet: false } : live.people - 1 >= live.spots ? { label: 'Session is full', quiet: true } : { label: 'Request to join', quiet: false };
 const record = await profileReleases(db, ownerId);
 const made = await madeWith(db, record.map((x) => x.id), ownerId);
 // Everyone with a confirmed credit on a work of theirs, once each: who they've actually made work with.
@@ -243,6 +252,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             <div class="op-hd__links">
               {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={22} /></div>}
               {page.links.map((l) => <a class="op-hd__link" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} <i aria-hidden="true">↗</i></a>)}
+            </div>
+          )}
+          {live && liveAct && (
+            <div class="pvp op-live" role="status">
+              <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>Creating now</p>
+              <a class="pvp__t" href={live.href}>{live.title}</a>
+              <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}</span></div>
+              <a class:list={['btn-app btn-app--sm pvp__go', { 'btn-app--ghost': liveAct.quiet }]} href={live.href}>{liveAct.label}</a>
             </div>
           )}
           <div class="op-hd__act">
@@ -800,6 +817,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .op-ft { flex-direction: column; }
   }
   @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .rl__cover, .clg__row img { transition: none; } }
+  /* Creating now, under the bio and above the actions. */
+  .op-live { max-width: 460px; margin: 18px 0 2px; }
 </style>
 
 <script>

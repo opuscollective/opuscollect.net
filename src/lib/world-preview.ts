@@ -11,6 +11,9 @@ import { imageHtml } from './media';
 import { PIN, badgeHtml, kindLabel, mainImage, placeText, priceHtml, ratingHtml } from './world';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { SOCIALS } from '@/data/socials';
+import { facesHtml } from './person';
+import { playerHtml } from './demos';
+import type { WorldNow } from '@/server/world-now';
 
 const section = (title: string, body: string) => (body ? `<section class="pv__sec"><h3>${esc(title)}</h3>${body}</section>` : '');
 const chips = (xs: string[]) => (xs.length ? `<ul class="pv__chips">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
@@ -76,7 +79,11 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
     // Their other platforms as one row of icons: the deeper look, one tap away (Bogo 2026-12-07).
     const icons = d.links.map((x) => { const s = SOCIALS.find((k) => k.key === x.key) as { icon: string; fill?: string } | undefined; return s ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(x.label)}" title="${esc(x.label)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.icon}"/>${s.fill ? `<path d="${s.fill}" fill="currentColor" stroke="none"/>` : ''}</svg></a>` : ''; }).join('');
     // What they did, first: three works with their role, each with a 30-second listen when Apple has one.
-    const top = (d.top ?? []).map((t, i) => `<li><button type="button" class="pv__tplay" data-play="${esc(t.id)}" aria-label="Play a preview of ${esc(t.title)}"${t.cover ? ` style="background-image:url('${esc(t.cover)}')"` : ` data-blank style="--h:${(i * 47 + 210) % 360}"`}>${PLAY}</button><a href="${esc(t.url)}"><b>${esc(t.title)}</b><small>${esc(t.line)}</small></a></li>`).join('');
+    // Featured work leads at size with its real artwork; the next two follow as rows. Each cover plays Apple's 30-second preview where Apple has one.
+    const playBtn = (t: NonNullable<ProfileDetail['top']>[number], i: number) => `<button type="button" class="pv__tplay" data-play="${esc(t.id)}" aria-label="Play a preview of ${esc(t.title)}"${t.cover ? ` style="background-image:url('${esc(t.cover)}')"` : ` data-blank style="--h:${(i * 47 + 210) % 360}"`}>${PLAY}</button>`;
+    const [lead, ...rest] = d.top ?? [];
+    const leadHtml = lead ? `<div class="pv__lead">${playBtn(lead, 0)}<a href="${esc(lead.url)}"><b>${esc(lead.title)}</b><small>${esc(lead.line)}</small></a></div>` : '';
+    const top = rest.map((t, i) => `<li>${playBtn(t, i + 1)}<a href="${esc(t.url)}"><b>${esc(t.title)}</b><small>${esc(t.line)}</small></a></li>`).join('');
     const more = (d.worksTotal ?? 0) > 3 && d.actions.profile.href ? `<a class="pv__all" href="${esc(d.actions.profile.href)}#works">All ${d.worksTotal} on their profile</a>` : '';
     // At a glance, above the buttons: their own line, then what they do. Below: something to hear, then who they've made work with.
     const proof = [d.years, l.collaborators ? `${l.collaborators} ${l.collaborators === 1 ? 'collaborator' : 'collaborators'}` : '', l.credits ? `${l.credits} ${l.credits === 1 ? 'work' : 'works'}` : ''].filter(Boolean).join(' · ');
@@ -85,11 +92,16 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
     const ww = d.workedWith;
     const faces = ww ? `<span class="pv__ovf">${ww.people.map((x) => `<span title="${esc(x.name)}"${x.photo ? ` style="background-image:url('${esc(x.photo)}')"` : ''}>${x.photo ? '' : esc(x.name.slice(0, 1))}</span>`).join('')}</span><p class="pv__ov">${ww.people.slice(0, 2).map((x) => `<b>${esc(x.name)}</b>`).join(', ')}${ww.n > 2 ? ` and ${ww.n - 2} more` : ''}</p>` : '';
     const groups = (d.groups ?? []).map((g) => `<li><a href="${esc(g.href)}">${esc(g.name)}</a></li>`).join('');
-    body = section('Work', top ? `<ul class="pv__top" role="list">${top}</ul>${more}` : rel ? `<ul class="pv__covers" role="list">${rel}</ul>` : '')
+    // Who they are, what they've made, what they're making now, then the rest. The two "now" slots are filled from
+    // GET /api/world/:id/now for signed-in members (public Demos and services); empty slots draw nothing.
+    const live = !d.isSample;
+    body = section('Works', leadHtml ? `${leadHtml}${top ? `<ul class="pv__top" role="list">${top}</ul>` : ''}${more}` : rel ? `<ul class="pv__covers" role="list">${rel}</ul>` : '')
+      + (live ? '<div class="pv__slot" data-pv-demos hidden></div>' : '')
+      + section('About', bio)
       + section('Listen', song || featured ? `<ul class="pv__list pv__list--media">${song}${featured}</ul>` : '')
       + section('Worked with', faces ? `<div class="pv__with">${faces}</div>` : '')
       + section('Groups', groups ? `<ul class="pv__links">${groups}</ul>` : '')
-      + section('About', bio)
+      + (live ? '<div class="pv__slot" data-pv-svc hidden></div>' : '')
       + section('Credits', credits ? `<ul class="pv__list">${credits}</ul>` : '')
       + section('Highlights', d.achievements.length ? `<ul class="pv__bullets">${d.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '');
   } else if (l.kind === 'studio') {
@@ -120,6 +132,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
       ${status}
       ${glance}
     </header>
+    ${l.kind === 'musician' && !d.isSample ? '<div class="pv__slot pv__slot--now" data-pv-now hidden></div>' : ''}
     ${actions}
     ${l.kind === 'musician' && !d.isSample ? '<div class="pv__overlap" data-pv-overlap hidden></div>' : ''}
     ${body}
@@ -189,4 +202,24 @@ export function overlapHtml(o: OverlapView): string {
   }
   if (o.works.length > 0) parts.push(`Together on ${list(o.works.slice(0, 2).map((w) => w.title), o.works.length, 'more')}`);
   return `${faces || thumbs ? `<span class="pv__ovf">${faces}${thumbs}</span>` : ''}<p class="pv__ov">${parts.join('<i aria-hidden="true"> · </i>')}</p>`;
+}
+
+/**
+ * Opus Presence and the creative's current work, drawn into the card's slots. `presence` is a live public Session
+ * (never a private one); Demos play the current version only, through the same authorised player as the Demo page.
+ */
+export function nowParts(n: WorldNow): { now: string; demos: string; svc: string } {
+  const p = n.presence;
+  const now = p ? `<div class="pvp" role="status">
+  <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>Creating now</p>
+  <a class="pvp__t" href="${esc(p.href)}">${esc(p.title)}</a>
+  <div class="pvp__row">${facesHtml(p.faces, 4)}<span class="pvp__l">${esc(p.line)}</span></div>
+  <a class="btn-app btn-app--sm${p.action.quiet ? ' btn-app--ghost' : ''} pvp__go" href="${esc(p.action.href)}">${esc(p.action.label)}</a>
+</div>` : '';
+  const demos = n.demos.length ? section('Working on', `<ul class="pv__demos" role="list">${n.demos.map((d) => `<li>
+    <a class="pv__dt" href="${esc(d.href)}"><b>${esc(d.title)}</b><small>${esc(d.needs)}</small></a>
+    ${d.current ? playerHtml({ src: d.current.src, title: d.title, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : ''}
+  </li>`).join('')}</ul>`) : '';
+  const svc = n.services.length ? section('Services', `<ul class="pv__list pv__list--svc">${n.services.map((x) => `<li><a href="${esc(x.href)}"><span><b>${esc(x.title)}</b></span><em><span class="paid">Paid</span> ${esc(x.price)}</em></a></li>`).join('')}</ul>`) : '';
+  return { now, demos, svc };
 }

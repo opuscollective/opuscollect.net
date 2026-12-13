@@ -5,26 +5,30 @@
  *   A member can turn it off; then they are never listed, whatever they are doing. Offline shows nothing at all.
  * - Note: an optional short line a member sets ("Looking for R&B vocalists"). It clears itself after a day.
  * - Open now / Closed: a studio's own weekly hours and closed days, in the studio's time zone. No hours set = nothing.
+ * - Creating now (Opus Presence, src/server/presence.ts): the public Session a member is in right now. A member can
+ *   hide it (`quiet`); then no profile, card or count shows what they are doing. Members only (the API drops it for visitors).
  *
  * The opt-out list and the notes live in ONE KV document (`status:v1`), so a directory of any size costs one read and
  * no database change. Writes are rare (a member changing their own status). If this ever sees heavy use, two writes
  * landing together could drop one; that is the moment to move it to a table (ask Bogo first: a migration).
  */
 import { partsIn } from '../lib/booking-time.ts';
+import type { PresenceMark } from './presence.ts';
 
 export const NOTE_MAX = 40;
 const NOTE_TTL = 24 * 60 * 60 * 1000;
 const ONLINE_MS = 5 * 60 * 1000;
 const KEY = 'status:v1';
 
-interface Doc { off: string[]; notes: Record<string, { t: string; at: number }> }
-export interface LiveStatus { online: string[]; notes: Record<string, string>; open: Record<string, boolean> }
+interface Doc { off: string[]; quiet: string[]; notes: Record<string, { t: string; at: number }> }
+export interface LiveStatus { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating: Record<string, PresenceMark> }
 
 async function readDoc(kv: KVNamespace | undefined): Promise<Doc> {
   try {
     const o = JSON.parse((await kv?.get(KEY)) ?? '{}') as Partial<Doc>;
-    return { off: Array.isArray(o.off) ? o.off.filter((x) => typeof x === 'string') : [], notes: o.notes && typeof o.notes === 'object' ? o.notes : {} };
-  } catch { return { off: [], notes: {} }; }
+    const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    return { off: ids(o.off), quiet: ids(o.quiet), notes: o.notes && typeof o.notes === 'object' ? o.notes : {} };
+  } catch { return { off: [], quiet: [], notes: {} }; }
 }
 const fresh = (n: { t: string; at: number } | undefined, t: number) => (n && typeof n.t === 'string' && t - n.at < NOTE_TTL ? n.t : '');
 
@@ -54,27 +58,36 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
       .bind(new Date(t - 86_400_000).toISOString().slice(0, 10), new Date(t + 86_400_000).toISOString().slice(0, 10)).all<{ id: string; day: string }>().catch(() => ({ results: [] })),
   ]);
   const off = new Set(doc.off);
+  const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, new Set(doc.quiet), t)).catch(() => ({}));
   const notes: Record<string, string> = {};
   for (const [id, n] of Object.entries(doc.notes)) { const text = fresh(n, t); if (text) notes[id] = text; }
   const byStudio = new Map<string, { tz: string; rules: { weekday: number; start_min: number; end_min: number }[] }>();
   for (const r of hours.results) (byStudio.get(r.id) ?? byStudio.set(r.id, { tz: r.timezone, rules: [] }).get(r.id)!).rules.push(r);
   const open: Record<string, boolean> = {};
   for (const [id, s] of byStudio) open[id] = openAt(s.rules, closed.results.filter((c) => c.id === id).map((c) => c.day), s.tz, t);
-  const v = { online: on.results.filter((r) => !off.has(r.u)).map((r) => r.id), notes, open };
+  const v = { online: on.results.filter((r) => !off.has(r.u)).map((r) => r.id), notes, open, creating };
   memo = { at: t, v };
   return v;
 }
 
-/** The member's own settings: their note (if still fresh) and whether they show as online. */
+const mine = (doc: Doc, userId: string, profileId: string | null, t: number) =>
+  ({ note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId), showActivity: !doc.quiet.includes(userId) });
+
+/** The member's own settings: their note (if still fresh), whether they show as online, whether their Session activity shows. */
 export async function myStatus(env: Env, userId: string, profileId: string | null, t = Date.now()) {
-  const doc = await readDoc(env.WAITLIST);
-  return { note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId) };
+  return mine(await readDoc(env.WAITLIST), userId, profileId, t);
+}
+
+/** Has this member hidden their activity? (Presence is then never shown to anyone else.) */
+export async function activityHidden(env: Env, userId: string): Promise<boolean> {
+  return (await readDoc(env.WAITLIST)).quiet.includes(userId);
 }
 
 /** Save the member's note and/or their online switch. Old notes are swept out on every save. */
-export async function saveStatus(env: Env, userId: string, profileId: string | null, body: { note?: unknown; showOnline?: unknown }, t = Date.now()) {
+export async function saveStatus(env: Env, userId: string, profileId: string | null, body: { note?: unknown; showOnline?: unknown; showActivity?: unknown }, t = Date.now()) {
   const doc = await readDoc(env.WAITLIST);
   if (typeof body.showOnline === 'boolean') doc.off = body.showOnline ? doc.off.filter((u) => u !== userId) : [...new Set([...doc.off, userId])];
+  if (typeof body.showActivity === 'boolean') doc.quiet = body.showActivity ? doc.quiet.filter((u) => u !== userId) : [...new Set([...doc.quiet, userId])];
   if (typeof body.note === 'string' && profileId) {
     const text = body.note.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
     if (text) doc.notes[profileId] = { t: text, at: t }; else delete doc.notes[profileId];
@@ -82,5 +95,5 @@ export async function saveStatus(env: Env, userId: string, profileId: string | n
   for (const [id, n] of Object.entries(doc.notes)) if (!fresh(n, t)) delete doc.notes[id];
   await env.WAITLIST.put(KEY, JSON.stringify(doc));
   memo = null;
-  return { note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId) };
+  return mine(doc, userId, profileId, t);
 }

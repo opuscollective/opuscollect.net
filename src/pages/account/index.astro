@@ -81,6 +81,8 @@ const isAdmin = user.role === 'admin';
                   <input class="input st__note" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" aria-label="Status note" /></label></li>
                 <li><label class="rowi"><span class="rowi__t"><b>Show when I’m online</b><small>A green dot on your picture while you’re here</small></span>
                   <span class="sw"><input type="checkbox" name="showOnline" /><i aria-hidden="true"></i></span></label></li>
+                <li><label class="rowi"><span class="rowi__t"><b>Show what I’m creating</b><small>“Creating now” and the Session’s name on your profile while you’re in a public Session. Private Sessions never show.</small></span>
+                  <span class="sw"><input type="checkbox" name="showActivity" /><i aria-hidden="true"></i></span></label></li>
               </ul>
               <div class="st__save"><button class="btn-app" type="submit">Save status</button><span class="dim" data-status-msg role="status"></span></div>
             </form>
@@ -170,17 +172,18 @@ const isAdmin = user.role === 'admin';
   // Status: the member's note and their Online switch (src/server/status.ts).
   const st = document.querySelector<HTMLElement>('[data-status]'), sf = document.querySelector<HTMLFormElement>('[data-status-form]');
   if (st && sf) {
-    const note = sf.elements.namedItem('note') as HTMLInputElement, show = sf.elements.namedItem('showOnline') as HTMLInputElement, msg = sf.querySelector<HTMLElement>('[data-status-msg]')!;
-    fetch('/api/status?me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: { me?: { note: string; showOnline: boolean } } | null) => {
+    const note = sf.elements.namedItem('note') as HTMLInputElement, show = sf.elements.namedItem('showOnline') as HTMLInputElement, act = sf.elements.namedItem('showActivity') as HTMLInputElement, msg = sf.querySelector<HTMLElement>('[data-status-msg]')!;
+    fetch('/api/status?me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: { me?: { note: string; showOnline: boolean; showActivity?: boolean } } | null) => {
       if (!d?.me) return;
-      note.value = d.me.note; show.checked = d.me.showOnline; st.hidden = false;
+      note.value = d.me.note; show.checked = d.me.showOnline; act.checked = d.me.showActivity !== false; st.hidden = false;
     }).catch(() => {});
     sf.addEventListener('submit', async (e) => {
       e.preventDefault(); msg.textContent = '';
-      const r = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: note.value, showOnline: show.checked }) }).catch(() => null);
+      const r = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: note.value, showOnline: show.checked, showActivity: act.checked }) }).catch(() => null);
       if (r?.ok) window.opusToast?.('Status saved'); else window.opusToast?.('Could not save. Try again.', { error: true });
     });
     show.addEventListener('change', () => sf.requestSubmit());
+    act.addEventListener('change', () => sf.requestSubmit());
   }
 
   const mo = document.querySelector<HTMLInputElement>('[data-mail-on]');

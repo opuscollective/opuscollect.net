@@ -4,8 +4,10 @@
  * any element with `data-sid="<studio id>"` gets its `[data-hours]` filled. Facts come from GET /api/status
  * (src/server/status.ts), asked again every two minutes while the page is visible, which is also what keeps the
  * signed-in viewer themselves showing as online. Nothing is drawn for offline, no note, or no hours.
+ * Creating now (Opus Presence): a member in a live public Session gets `data-creating` and a red ring on their
+ * circle, named for screen readers and on hover. Members only; the server sends nothing for visitors or hidden members.
  */
-interface Live { online: string[]; notes: Record<string, string>; open: Record<string, boolean> }
+interface Live { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating?: Record<string, { s: string; t: string; n: number; r: 0 | 1 }> }
 let live: Live | null = null, at = 0, started = false;
 const subs = new Set<() => void>();
 
@@ -24,6 +26,14 @@ export function decorate(root: ParentNode = document) {
     let dot = face.querySelector<HTMLElement>(':scope > .st-dot');
     if (on.has(id) && !dot) { dot = document.createElement('i'); dot.className = 'st-dot'; dot.title = 'Online'; face.append(dot); const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = 'Online'; dot.append(sr); }
     else if (!on.has(id)) dot?.remove();
+    const c = live!.creating?.[id];
+    el.toggleAttribute('data-creating', !!c);
+    let ring = face.querySelector<HTMLElement>(':scope > .st-live');
+    if (c) {
+      const label = `Creating now: ${c.t}`;
+      if (!ring) { ring = document.createElement('i'); ring.className = 'st-live'; const sr = document.createElement('span'); sr.className = 'sr-only'; ring.append(sr); face.append(ring); }
+      if (ring.title !== label) { ring.title = label; ring.firstElementChild!.textContent = label; }
+    } else ring?.remove();
     const text = live!.notes[id] ?? '';
     let note = face.querySelector<HTMLElement>(':scope > .st-note');
     if (text) { if (!note) { note = document.createElement('span'); note.className = 'st-note'; face.append(note); } if (note.textContent !== text) note.textContent = text; }

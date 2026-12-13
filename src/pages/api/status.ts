@@ -14,13 +14,15 @@ const mine = async (env: Env, userId: string) => {
 export const GET: APIRoute = async ({ locals, url }) => {
   try {
     const env = locals.runtime.env;
-    const live = await liveStatus(env);
+    const all = await liveStatus(env);
+    // What members are creating is for members: a visitor never sees Session names or who is in them.
+    const live = locals.user ? all : { ...all, creating: {} };
     if (!locals.user || !url.searchParams.has('me')) return json(live);
     return json({ ...live, me: await myStatus(env, locals.user.id, await mine(env, locals.user.id)) });
   } catch (e) { return fail(e); }
 };
 
-/** POST { note?, showOnline? }: the member's own status. */
+/** POST { note?, showOnline?, showActivity? }: the member's own status. */
 export const POST: APIRoute = async ({ locals, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Sign in first.');

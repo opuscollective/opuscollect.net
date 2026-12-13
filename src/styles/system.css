@@ -299,3 +299,18 @@ html[data-motion='fluid'] .announce.is-out { animation: toast-out var(--m-hover)
 [data-guide-dot] { position: relative; }
 [data-guide-dot]::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- Opus Presence (src/server/presence.ts): "Creating now" in a live public Session. World's profile card and the profile page. ---------- */
+/* Opus Presence: a live public Session. Red means Live only. */
+.pvp { display: grid; gap: 6px; margin: 16px 0 4px; padding: 14px 16px 16px; border-radius: var(--r-panel, 16px); background: var(--fill, rgba(128,128,128,.08)); }
+.pvp__k { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-meta, 13px); font-weight: var(--fw-ui, 500); color: var(--now); }
+.pvp__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+html[data-motion='fluid'] .pvp__dot { animation: pvp-pulse 2s ease-out infinite; }
+@keyframes pvp-pulse { 0% { box-shadow: 0 0 0 0 var(--now-soft); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.pvp__t { font-size: 19px; font-weight: var(--fw-title, 600); letter-spacing: -0.02em; line-height: 1.2; color: var(--text); text-decoration: none; }
+.pvp__t:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pvp__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pvp__l { font-size: var(--fs-sub, 14px); color: var(--text-2, var(--c-fg-muted)); }
+.pvp__go { justify-self: start; margin-top: 6px; }
+@media (max-width: 960px) { .pvp__go { min-height: var(--h-ctl, 44px); } }
+
