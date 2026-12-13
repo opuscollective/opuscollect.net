@@ -1,6 +1,35 @@
 # Launch readiness: early access, week of 2026-12-14
 
-Written 2026-12-12 on branch `claude/project-thread-jysov3`. Keep it current: when something here changes state, change the line.
+Written 2026-12-12, blockers updated 2026-12-13, on branch `claude/project-thread-jysov3`. Keep it current: when something here changes state, change the line.
+
+## Current blockers (updated 2026-12-13)
+
+The one short list. Everything else in this document is detail.
+
+| # | Blocks launch | Waiting on | State today |
+|---|---|---|---|
+| 1 | Email cannot be sent (no Resend key), so nobody can confirm, reset a password or sign in by code in production | Bogo: Resend account, DNS, key | Locally tested with on-screen codes only. Never sent a real email. |
+| 2 | Preview database is behind (needs 0010 to 0012, 0014, 0017, 0030, 0031, 0045), so nothing since PR 36 has run on a preview | Bogo approved 0030, 0031 and 0045 for the preview; applying them needs the Cloudflare connection signed in again | Not applied. No preview testing of invitations, notifications, Demos, Discover data or Services. |
+| 3 | Production: empty database, nothing merged, nothing deployed, domain on the old site | Bogo's go-ahead for each step | Not started, by his instruction. |
+| 4 | Legal pages are unreviewed drafts with no company name, contact email or state | Bogo: the three facts; a lawyer | Drafts only. |
+| 5 | Discord sessions never run against real Discord; Spotify / Apple song search and map tiles only ever seen on older previews | Discord and Spotify keys under Previews Base, then a real test | Built, untested on the current code. |
+| 6 | No single branch holds everything: Discover (PR 41) and Services (PR 42) are side by side, QA tools (PR 39) and the maturation work are separate | Engineering: one integration branch before the merge to main | 2026-12-13: merging 41 and 42 locally conflicts only in CLAUDE.md; the combined code builds, 173 tests pass, and sign-up, invitation, confirmation, sign-in, reset and every main page were walked on it locally. Services still has to be added to Discover's sources after the merge. |
+
+State by area, in Bogo's three words:
+
+| Area | Locally tested | Preview-tested | Production-verified |
+|---|---|---|---|
+| Sign-up, invitation, code, sign-in, reset | Yes (combined code, 2026-12-13) | No (needs migration 0030 and a real email) | No |
+| Continue with Discord | Code only | No (needs Discord keys) | No |
+| Onboarding (setup, intention, next steps) | Yes | No | No |
+| Notifications | Yes | No | No |
+| Email delivery | No real send | No | No |
+| Live Sessions on Discord | No (sandbox cannot reach Discord) | No | No |
+| World (lists, cards, quiet cities) | Yes | Older builds only; map tiles never on current code | No |
+| Demos, including private audio rules | Yes (77 checks, Demos thread) | No (needs migration 0031) | No |
+| Works song search and imports | Parsers only | Spotify and Apple search seen by Bogo on 2026-12-07 | No |
+| Discover | Yes (Discover thread) | Page only, no data | No |
+| Services (listings and inquiries, no payments) | Yes (82 checks, Services thread) | No (needs migration 0045) | No |
 
 Words used below, and they are not interchangeable:
 - **Tested on a preview**: run on a Cloudflare preview build with real services.
@@ -68,10 +97,10 @@ Nothing here is done without Bogo's go-ahead.
    - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` (secrets), if Sessions launches
    - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (optional while invitation only)
    - `EARLY_ACCESS` is already "1" in `wrangler.jsonc` for production. Previews are open so testing needs no invitation; set `EARLY_ACCESS=1` under Previews Base to try the invitation flow there.
-3. **Preview database** (`opus-db-preview`): apply what is missing: 0010, 0011, 0012, 0014, 0017, 0030, then the Demos migrations when that work lands. Test there first.
+3. **Preview database** (`opus-db-preview`): apply what is missing: 0010, 0011, 0012, 0014, 0017, 0030, 0031 (Demos; first check no old `demos` tables exist there), 0045 (Services). Test there first.
 4. **Real tests on the preview**: join with a real email and the emailed code; an invitation link on a phone; song search; a Discord session with two people; the street map.
 5. **Merge** the stacked chain into `main` (one pull request from the tip is simplest; the old site's files are replaced).
-6. **Production database** (`opus-db`), in number order: 0001 to 0005, 0007 to 0012, 0014 to 0022, 0030, then Demos. **Never 0013** (paid hiring). 0006 and 0023 are not in this chain.
+6. **Production database** (`opus-db`), in number order: 0001 to 0005, 0007 to 0012, 0014 to 0022, 0030, 0031, 0045. 0013 (old paid hiring) was deleted by the Services work and must not come back; 0006 and 0023 are not in this chain.
 7. **Deploy** the Worker to production. Check the Durable Object and the five-minute timer came up.
 8. **Discord app**: add `https://opuscollect.net/api/discord/linked` and `/api/discord/callback` to its redirects.
 9. **Domain**: point `opuscollect.net` at the Worker (Bogo 2026-12-12: early access happens on opuscollect.net). The old waitlist page goes away; its sign-ups stay in storage.
