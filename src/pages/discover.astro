@@ -101,7 +101,7 @@ const askAt = d?.plan.askAfter ?? -1;
           {b === 'lead' && d.lead && (
             <article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
               <div class="dv-lead__top">
-                <p class="dv-lead__k"><span class="dv-k">Unfinished{d.lead.item.needs.length ? ' · needs' : ''}</span>{needs(d.lead.item)}</p>
+                <p class="dv-lead__k"><span class="dv-k">Unfinished{d.lead.item.needs.length ? ' · needs' : ''}</span>{' '}{needs(d.lead.item)}</p>
                 <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
               </div>
               <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
