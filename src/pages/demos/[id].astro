@@ -10,6 +10,7 @@ import Person from '@/components/ui/Person.astro';
 import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, VISIBILITY, ago, fileKindLabel, needLabel, playerHtml, sizeLabel } from '@/lib/demos';
 import { getDemoPage, type DemoFile } from '@/server/demos';
 import { listMyReleases } from '@/server/releases';
+import { servicesReady } from '@/server/services';
 import '@/styles/app.css';
 import '@/styles/demos.css';
 export const prerender = false;
@@ -20,6 +21,8 @@ if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/demos/' +
 const db = Astro.locals.runtime.env.DB;
 const page = await getDemoPage(db, id, user).catch((e) => { console.error('demo page', e); return null; });
 if (!page) return new Response(null, { status: 404 });
+// Paid help is a separate thing from collaboration: one quiet door for the owner, only when Services is on.
+const paidOn = await servicesReady(Astro.locals.runtime.env);
 const { demo: d, access: a, versions, files, contributions, collaborators, requests, notes, sessions, work } = page;
 const owner = a.role === 'owner', collab = a.role === 'collab', listener = a.role === 'listener', inside = owner || collab;
 const removed = d.status === 'removed';
@@ -168,6 +171,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
               </ul>
             </section>
           )}
+          {owner && paidOn && <p class="dmp__hint">Would you rather pay a professional for part of this? <a class="link" href={'/opportunities/new?demo=' + d.id}>Post a paid opportunity</a>. Paid work is separate: collaborating here never means anyone owes payment.</p>}
 
           {inside && !removed && (
             <section class="dmp__sec o-7" id="notes">

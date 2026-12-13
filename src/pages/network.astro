@@ -1,5 +1,4 @@
 ---
-import { HIRE_ENABLED } from '@/lib/features';
 /**
  * Network. Signed in: My Network, with connections, received requests and sent requests in one place, plus
  * Discover people and Messages. Signed out: what Network is, and the way in. Real relationships only:
@@ -43,7 +42,6 @@ const ago = (t: number) => {
   if (s < 7 * 86400) { const d = Math.round(s / 86400); return `${d} day${d === 1 ? '' : 's'} ago`; }
   return DATE.format(t);
 };
-const workWaiting = HIRE_ENABLED && user ? (await Astro.locals.runtime.env.DB.prepare("SELECT COUNT(*) AS n FROM work_requests WHERE owner_user_id = ? AND status = 'requested'").bind(user.id).first<{ n: number }>().catch(() => null))?.n ?? 0 : 0;
 const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
 const pic = (key: string | null) => facePic(key ? mediaUrl(key) : null);
 const COUNT = { connections: connected.length, received: incoming.length, sent: outgoing.length };
@@ -182,7 +180,6 @@ if (user && data && connected.length === 0) {
 
           <!-- Received requests -->
           <section class="nw__pane" data-pane="received" hidden={tab !== 'received'} aria-label="Received requests">
-            {workWaiting > 0 && <p class="nw__sum"><a class="link" href="/account/hire">{workWaiting} work request{workWaiting === 1 ? '' : 's'} waiting for you</a></p>}
             {incoming.length === 0 ? (
               <div class="state"><h2>No requests waiting</h2><p>When someone asks to connect, it shows here with their introduction.</p></div>
             ) : (

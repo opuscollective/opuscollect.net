@@ -29,8 +29,8 @@ import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
 import { getPageConfig, yearsLine } from '@/server/page-config';
 import { CREATING_LABEL, DISCOVERED_LABEL } from '@/lib/creating';
-import { listHireServices } from '@/server/hire';
-import { HIRE_ENABLED } from '@/lib/features';
+import { listProfileServices, servicesReady } from '@/server/services';
+import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
 import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
@@ -100,7 +100,9 @@ const workedWith = [...withMap.values()].sort((a, b) => b.n - a.n);
 const clans = await membershipsOf(db, ownerId).catch(() => []);
 const invites = isOwner ? await myInvites(db, ownerId).catch(() => []) : [];
 const links = Object.entries(p.links).filter(([, v]) => !!v);
-const hire = HIRE_ENABLED && (p.status === 'published' || isOwner) ? await listHireServices(db, p.id).catch(() => []) : [];
+// Services: paid offers on this profile, for members only. The owner also sees paused ones.
+const offersOn = await servicesReady(Astro.locals.runtime.env);
+const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
 const usd = (c: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(c / 100);
 const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
 // Signatures (the showcase, see src/lib/showcase.ts) lead the page; with none chosen, the latest work leads on its own. Then all work, by year.
@@ -349,41 +351,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
 
-      {viewer && !isOwner && hire.length > 0 && (
-        <dialog class="cdlg" data-work aria-labelledby="wdlg-title">
-          <form class="cdlg__form" data-work-form novalidate>
-            <div class="cdlg__who"><span><b id="wdlg-title">Request to work with {p.displayName}</b><small data-work-service></small></span></div>
-            <input type="hidden" name="handle" value={p.handle} />
-            <input type="hidden" name="serviceId" />
-            <label class="field cdlg__field"><span>About the project *</span><textarea class="textarea" name="project" maxlength="1500" rows="4" placeholder="What are you making? Reference tracks, genre, what you need from them."></textarea></label>
-            <label class="field"><span>Your budget <span class="dim">(optional)</span></span><input class="input" name="budget" maxlength="120" placeholder="e.g. $200" /></label>
-            <label class="field"><span>When <span class="dim">(optional)</span></span><input class="input" name="deadline" maxlength="120" placeholder="e.g. by Dec 15, or this weekend" /></label>
-            <p class="cdlg__fine">{p.displayName} sees this and accepts or declines. If they accept, you’re connected and can message. Nothing is charged on Opus.</p>
-            <div data-status class="form-status"></div>
-            <div class="cdlg__row"><button class="btn-app btn-app--ghost" type="button" data-work-cancel>Cancel</button><button class="btn-app" type="submit">Send request</button></div>
-          </form>
-        </dialog>
-      )}
 
-      {isEmpty && !isOwner && hire.length === 0 && <p class="mp__new">{p.displayName} is new to Opus. Their work will appear here.</p>}
+      {isEmpty && !isOwner && offers.length === 0 && <p class="mp__new">{p.displayName} is new to Opus. Their work will appear here.</p>}
       {isEmpty && isOwner && todo.length === 0 && <p class="mp__new">Your work will appear here as you add it.</p>}
       <div class="op-body">
-          {HIRE_ENABLED && (hire.length > 0 || isOwner) && (
-            <section class="op-sec mp__hire" id="hire">
-              <div class="op-sec__h"><h2>Work with {p.displayName.split(' ')[0]}</h2>{isOwner && <a href="/account/hire">Manage</a>}</div>
-              <div class="op-sec__b">
-              {hire.length > 0 ? (
-                <ul class="mp__svc" role="list">{hire.map((x) => (
-                  <li>
-                    <span><b>{x.name}</b><small>{x.mode === 'remote' ? 'Remote' : 'In person'} · from {usd(x.fromCents)}{x.description && ` · ${x.description}`}</small></span>
-                    {isOwner ? null : viewer ? <button class="btn-app btn-app--ghost" type="button" data-work-open data-sid={x.id} data-sname={x.name}>Request</button> : <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Request</a>}
-                  </li>
-                ))}</ul>
-              ) : <p class="dim">Offer a beat, a mix or a session, remote or in person. <a class="link" href="/account/hire">List a service</a></p>}
-              {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
-              </div>
-            </section>
-          )}
           {order.map((key) => key === 'photos' ? photos.length > 0 && (
             <section class="op-sec" id="photos">
               <div class="op-sec__h"><h2>Photos</h2>{isOwner && <a href="/account/photos">Manage</a>}</div>
@@ -465,6 +436,24 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </div>
             </section>
           ))}
+          {(offers.length > 0 || (isOwner && offersOn)) && (
+            <section class="op-sec" id="services">
+              <div class="op-sec__h"><h2>Services</h2>{isOwner && <a href="/services/mine">Manage</a>}</div>
+              <div class="op-sec__b">
+              {offers.length > 0 ? (
+                <ul class="rows mp__svc" role="list">{offers.map((x) => (
+                  <li>
+                    <a class="mp__svc-a" href={'/services/' + x.id}>
+                      <b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b>
+                      <small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small>
+                    </a>
+                    <span class="mp__svc-p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
+                  </li>
+                ))}</ul>
+              ) : <p class="dim">Offer what you do as a paid service: a mix, a feature, a beat, a shoot. <a class="link" href="/services/new">Add a service</a></p>}
+              </div>
+            </section>
+          )}
           {workingOn.length > 0 && (
             <section class="op-sec" id="working-on">
               <div class="op-sec__h"><h2>Working on</h2>{isOwner && <a href="/demos">Manage</a>}</div>
@@ -742,11 +731,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .op-cities a > i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
   .op-cities a:hover > i { transform: translateX(4px); color: var(--text); }
   .op-cities a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  /* Dormant with paid hiring (HIRE_ENABLED): kept plain so it is ready when payments arrive. */
-  .mp__svc { display: grid; margin: 0; padding: 0; list-style: none; }
-  .mp__svc li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  /* Services: paid offers, one row each. */
+  .mp__svc { margin: 0; padding: 0; list-style: none; }
+  .mp__svc li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 14px 16px; } .mp__svc li + li { box-shadow: inset 0 1px 0 var(--line-faint); }
   .mp__svc small { display: block; margin-top: 3px; font-size: var(--fs-sub); color: var(--text-3); } .mp__svc b { font-weight: var(--fw-ui); }
-  .mp__fine { margin-top: 10px; font-size: var(--fs-sub); }
+  .mp__svc-a { color: inherit; text-decoration: none; min-width: 0; } .mp__svc-a:hover b { text-decoration: underline; } .mp__svc em { font-style: normal; color: var(--text-3); font-weight: 400; }
+  .mp__svc-p { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-weight: var(--fw-ui); }
 
   /* The owner's to-do: closed, last, never in the way. */
   .op-todo { margin-top: clamp(24px, 3vw, 36px); border-radius: var(--r-panel); background: var(--fill); }
@@ -871,17 +861,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
 
   // Request to work: a small dialog that sends project details to the member.
-  const wdlg = document.querySelector<HTMLDialogElement>('[data-work]');
-  const wform = wdlg?.querySelector<HTMLFormElement>('[data-work-form]');
-  document.querySelectorAll<HTMLButtonElement>('[data-work-open]').forEach((b) => b.addEventListener('click', () => {
-    if (!wdlg || !wform) return;
-    (wform.elements.namedItem('serviceId') as HTMLInputElement).value = b.dataset.sid!;
-    const l = wdlg.querySelector<HTMLElement>('[data-work-service]'); if (l) l.textContent = b.dataset.sname ?? '';
-    wdlg.showModal();
-  }));
-  wdlg?.addEventListener('click', (e) => { if (e.target === wdlg) wdlg.close(); });
-  wdlg?.querySelector('[data-work-cancel]')?.addEventListener('click', () => wdlg.close());
-  if (wform) bindForm(wform, { url: '/api/hire/request', busyLabel: 'Sending…', onSuccess: () => { wdlg?.close(); const n = document.createElement('p'); n.className = 'mp__note'; n.textContent = 'Request sent. You’ll see their answer in Requests.'; document.querySelector('.mp__head')?.after(n); } });
 
   // Cancel, accept, decline and remove, right here on the profile.
   const cstatus = document.querySelector<HTMLElement>('[data-conn-status]');

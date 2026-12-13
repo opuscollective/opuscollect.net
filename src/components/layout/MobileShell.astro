@@ -33,6 +33,7 @@ const label = root ?? title ?? 'Opus';
 const here = (href: string) => { const h = href.split('?')[0]!; return h !== '/me' && !href.includes('?') && (path === h || (h !== '/account' && under(h))); };
 
 const ICONS: Record<string, string> = {
+  services: '<rect x="3.500" y="7.500" width="17" height="12" rx="2"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 13h17"/>',
   home: '<path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/>',
   user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.900-3.500 3.600-5.300 7-5.300s6.100 1.800 7 5.300"/>',
   disc: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/>',
@@ -95,7 +96,7 @@ const ICONS: Record<string, string> = {
             <h2 class="label">{g.title}</h2>
             <ul role="list">
               {links.map((l) => (
-                <li><a href={l.href} aria-current={here(l.href) ? 'page' : undefined} data-drawer-dc={l.discord ? '' : undefined}>
+                <li hidden={l.services ? true : undefined} data-svc-row={l.services ? '' : undefined}><a href={l.href} aria-current={here(l.href) ? 'page' : undefined} data-drawer-dc={l.discord ? '' : undefined}>
                   {l.discord ? <i class="dc-mark mdr__ic" aria-hidden="true"></i> : <svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS[l.icon]} />}
                   <span>{l.label}</span>
                   {l.discord && <small data-drawer-dc-l>Connect</small>}
@@ -184,6 +185,10 @@ const ICONS: Record<string, string> = {
     const dc = (name: string | null | undefined) => { const l = panel.querySelector<HTMLElement>('[data-drawer-dc-l]'); if (l) l.textContent = name || 'Connect'; };
     try { const saved = localStorage.getItem('opus.rail.me'); if (saved) dc((JSON.parse(saved) as { discord?: string | null }).discord); } catch { /* private window */ }
     addEventListener('opus:me', (e) => dc((e as CustomEvent<{ discord: string | null }>).detail.discord));
+    // Services shows only where the server says it is on (the tables exist and, on production, it is switched on).
+    const svc = (on: unknown) => document.querySelectorAll<HTMLElement>('[data-svc-row]').forEach((r) => { r.hidden = on !== true; });
+    try { const saved = localStorage.getItem('opus.rail.me'); if (saved) svc((JSON.parse(saved) as { services?: boolean }).services); } catch { /* private window */ }
+    addEventListener('opus:me', (e) => svc((e as CustomEvent<{ services?: boolean }>).detail.services));
   }
 
   // ---- Back: the page the member came from, when there is one inside Opus; else the place this page belongs to.
