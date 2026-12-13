@@ -23,7 +23,7 @@
 import { discordMayCreate } from '@/lib/consent';
 import { DISCORD_CONSENT_MESSAGE, recordConsent } from './consent';
 import type { AstroCookies } from 'astro';
-import { gate, promoteIfAdmin, spend } from './access';
+import { claim, gate, promoteIfAdmin, spend } from './access';
 import { track } from './track';
 import { inviteUrl, roomName, roomUntil, safeNext } from '@/lib/discord-link';
 import { discordOn } from './discord';
@@ -196,6 +196,7 @@ export async function completeLogin(env: Env, code: string, state: string, origi
       if (!discordMayCreate(held)) throw new HttpError(403, DISCORD_CONSENT_MESSAGE, 'consent');
       // Early access: a new account needs an invitation, by Discord too (the invitation is remembered in a cookie).
       const invite = cookies ? await gate(env, cookies, email) : null;
+      await claim(env, invite);
       userId = randomId(); created = true;
       // No password: they come back with Discord, an emailed code, or set one with "Forgot password".
       await db.prepare('INSERT INTO users (id, email, password_hash, email_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, email, await hashPassword(randomId(32)), t, t, t).run();

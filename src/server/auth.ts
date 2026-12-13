@@ -3,7 +3,13 @@
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
 import { recordConsent, requireConsent } from './consent';
-import { gate, promoteIfAdmin, spend } from './access';
+import { claim, gate, promoteIfAdmin, spend } from './access';
+
+/**
+ * Codes on screen instead of by email: only where DEV_CODES=1 (local .dev.vars, or a preview Bogo chooses), never
+ * production. Previews used to show them to anyone, which let a stranger sign in as any preview account.
+ */
+const devCodes = (env: Env) => env.DEV_CODES === '1' && env.SITE_ENV !== 'production';
 import { track } from './track';
 import type { AstroCookies } from 'astro';
 import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from './password';
@@ -51,7 +57,7 @@ export async function sendConfirmCode(ctx: Ctx, user: { id: string; email: strin
   const code = sixDigits();
   await ctx.env.WAITLIST.put(`confirm:${user.id}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
   const status = await sendMail(ctx.env, confirmCodeMail(user.email, code));
-  return { status, ...(status === 'logged' && ctx.env.SITE_ENV !== 'production' ? { devCode: code } : {}) };
+  return { status, ...(status === 'logged' && devCodes(ctx.env) ? { devCode: code } : {}) };
 }
 
 export async function confirmWithCode(ctx: Ctx, user: SessionUser, body: { code?: unknown }) {
@@ -90,6 +96,7 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   if (existing) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
   // Early access: no account without an invitation (src/server/access.ts). Checked after the email, so an existing member is told to sign in.
   const invite = await gate(ctx.env, ctx.cookies, email, body.access);
+  await claim(ctx.env, invite);
 
   const id = randomId();
   const t = now();
@@ -136,7 +143,7 @@ export async function requestLoginCode(ctx: Ctx, body: { email?: unknown }) {
   await ctx.env.WAITLIST.put(`login:${email}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
   const sent = await sendMail(ctx.env, loginCodeMail(user.email, code));
   await audit(db, user.id, 'account.login_code_sent');
-  return { ok: true as const, ...(sent === 'logged' && ctx.env.SITE_ENV !== 'production' ? { devCode: code } : {}) };
+  return { ok: true as const, ...(sent === 'logged' && devCodes(ctx.env) ? { devCode: code } : {}) };
 }
 
 export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: unknown }) {

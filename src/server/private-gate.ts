@@ -29,8 +29,18 @@ function cookieValue(header: string | null, name: string): string | null {
 export async function memberOf(request: Request, env: Env): Promise<string | null> {
   const token = cookieValue(request.headers.get('cookie'), COOKIE);
   if (!token || token.length > 100 || !env.DB) return null;
-  const row = await env.DB.prepare('SELECT user_id, expires_at FROM sessions WHERE id = ?').bind(await sha256(token)).first<{ user_id: string; expires_at: number }>().catch(() => null);
-  if (!row || row.expires_at < Date.now()) return null;
+  const id = await sha256(token);
+  // In: a live session whose account came through an invitation, or whose email is confirmed. An admin address
+  // can make an account without an invitation (access.ts), so until that address is confirmed it opens nothing.
+  type Row = { user_id: string; expires_at: number; ok: number };
+  const row = await env.DB.prepare(`SELECT s.user_id, s.expires_at,
+      (u.email_verified_at IS NOT NULL OR EXISTS (SELECT 1 FROM access_uses a WHERE a.user_id = u.id)) AS ok
+      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`).bind(id).first<Row>()
+    // A database without migration 0030 has no access_uses: then only confirmed accounts are in.
+    .catch(() => env.DB.prepare(`SELECT s.user_id, s.expires_at, (u.email_verified_at IS NOT NULL) AS ok
+      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`).bind(id).first<Row>())
+    .catch(() => null);
+  if (!row || row.expires_at < Date.now() || !row.ok) return null;
   if (await isRevoked(env, row.user_id)) return null;
   return row.user_id;
 }

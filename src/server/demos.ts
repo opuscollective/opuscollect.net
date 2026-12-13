@@ -235,9 +235,12 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
   const peaks = parsePeaks(q.get('peaks'));
   const kinds = role === 'contribution' ? NEEDS.map(([k]) => k as string) : FILE_KINDS.map(([k]) => k as string);
   const kind = role === 'version' ? '' : kinds.includes(q.get('kind') ?? '') ? q.get('kind')! : role === 'file' ? 'other' : 'collab';
-  await db.prepare(`INSERT INTO demo_files (id, demo_id, user_id, role, kind, label, note, r2_key, mime, bytes, duration_ms, peaks, review, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
-    .bind(fileId, d.id, user.id, role, kind, line(q.get('label'), L.labelMax), text(q.get('note'), L.noteMax), key, mime, bytes, ms, peaks ? peaks.join(',') : null, role === 'contribution' ? 'new' : '', t).run();
+  // A version's number is taken in the same statement that adds the row (unfinished uploads included), so two uploads
+  // at once can never both be "v3" (independent review 2026-12-13).
+  await db.prepare(`INSERT INTO demo_files (id, demo_id, user_id, role, kind, label, note, r2_key, mime, bytes, duration_ms, peaks, review, status, created_at, version_no)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?,
+      CASE WHEN ? = 'version' THEN (SELECT COALESCE(MAX(version_no), 0) + 1 FROM demo_files WHERE demo_id = ? AND role = 'version') ELSE NULL END`)
+    .bind(fileId, d.id, user.id, role, kind, line(q.get('label'), L.labelMax), text(q.get('note'), L.noteMax), key, mime, bytes, ms, peaks ? peaks.join(',') : null, role === 'contribution' ? 'new' : '', t, role, d.id).run();
   const drop = async (status: number, msg: string) => { await env.MEDIA.delete(key).catch(() => undefined); await db.prepare('DELETE FROM demo_files WHERE id = ?').bind(fileId).run(); return new HttpError(status, msg); };
   try {
     // Storage wants a stream of known length. In the Worker the declared length is enforced as the bytes pass through
@@ -257,9 +260,9 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
   }
 
   if (role === 'version') {
-    const n = ((await db.prepare("SELECT MAX(version_no) AS n FROM demo_files WHERE demo_id = ? AND role = 'version' AND status = 'active'").bind(d.id).first<{ n: number | null }>())?.n ?? 0) + 1;
+    const n = (await db.prepare('SELECT version_no AS n FROM demo_files WHERE id = ?').bind(fileId).first<{ n: number | null }>())?.n ?? 1;
     await db.batch([
-      db.prepare("UPDATE demo_files SET status = 'active', version_no = ? WHERE id = ?").bind(n, fileId),
+      db.prepare("UPDATE demo_files SET status = 'active' WHERE id = ?").bind(fileId),
       db.prepare("UPDATE demos SET current_file_id = ?, status = CASE WHEN status = 'pending' THEN 'active' ELSE status END, updated_at = ? WHERE id = ?").bind(fileId, t, d.id),
     ]);
     if (n > 1) for (const c of await collaboratorIds(db, d.id)) await tell(env, c, 'demo_version', user.id, d);

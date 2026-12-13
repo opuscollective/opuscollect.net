@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import { classify, indexable, safeNext } from '../src/lib/private-access.ts';
 
 test('the entrance, joining and legal pages are open', () => {
-  for (const p of ['/', '/sign-in', '/sign-up', '/sign-up/', '/forgot-password', '/reset-password', '/verify-email', '/invite/AB12CD34', '/legal', '/legal/privacy', '/legal/terms', '/robots.txt', '/sitemap.xml', '/_astro/x.js', '/images/earth/earth-night-2048.webp', '/images/og/entrance.png', '/calendar/tok.ics'])
+  for (const p of ['/', '/sign-in', '/sign-up', '/sign-up/', '/forgot-password', '/reset-password', '/verify-email', '/invite/AB12CD34', '/legal', '/legal/privacy', '/legal/terms', '/robots.txt', '/sitemap.xml', '/_astro/x.js', '/images/earth/earth-night-2048.webp', '/images/og/entrance.png', '/calendar/abcdefghijklmnopqrstuv.ics'])
     assert.equal(classify(p), 'open', p);
 });
 
 test('every product page needs a member', () => {
-  for (const p of ['/world', '/world/birmingham', '/discover', '/demos', '/demos/abc', '/sessions/1', '/network', '/services', '/services/x', '/studios', '/studios/a', '/business', '/works', '/about', '/charts', '/bogo', '/m/bogo', '/r/1', '/c/x', '/account/access', '/account/world', '/start', '/events', '/projects/1', '/opportunities/1', '/images/bogo-profile.jpg', '/images/releases/a.jpg', '/data/us-zip.txt', '/anything-new'])
+  for (const p of ['/world', '/world/birmingham', '/discover', '/demos', '/demos/abc', '/sessions/1', '/network', '/services', '/services/x', '/studios', '/studios/a', '/business', '/works', '/about', '/charts', '/bogo', '/m/bogo', '/r/1', '/c/x', '/account/access', '/account/world', '/start', '/events', '/projects/1', '/opportunities/1', '/images/bogo-profile.jpg', '/legal/links', '/calendar/links', '/calendar/x.ics', '/images/releases/a.jpg', '/data/us-zip.txt', '/anything-new'])
     assert.equal(classify(p), 'page', p);
 });
 
 test('APIs need a member except signing in', () => {
-  for (const p of ['/api/world', '/api/people', '/api/discover', '/api/demos/1/files/2', '/api/services/list', '/api/waitlist', '/api/waitlist-export', '/api/status', '/api/works/search', '/api/discord/link', '/api/discord/linked'])
+  for (const p of ['/api/world', '/api/people', '/api/discover', '/api/demos/1/files/2', '/api/services/list', '/api/waitlist', '/api/waitlist-export', '/api/status', '/api/works/search', '/api/discord/link', '/api/discord/callback'])
     assert.equal(classify(p), 'api', p);
-  for (const p of ['/api/auth/login', '/api/auth/register', '/api/access', '/api/discord/login', '/api/discord/callback', '/api/pay/webhook', '/api/help'])
+  for (const p of ['/api/auth/login', '/api/auth/register', '/api/access', '/api/discord/login', '/api/discord/linked', '/api/pay/webhook', '/api/help'])
     assert.equal(classify(p), 'open', p);
 });
 

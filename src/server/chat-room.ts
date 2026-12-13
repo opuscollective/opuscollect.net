@@ -14,6 +14,7 @@ import { assessGlobal, cleanBody, cooldownLeft, normalize, BURST_MAX, BURST_WIND
 import { activeRestriction, type ChatIdentity, type ChatMessage } from './chat';
 import type * as CF from '@cloudflare/workers-types';
 import { PartyRoom } from './party-room';
+import { isRevoked } from './revoke';
 
 type WebSocket = CF.WebSocket;
 declare const WebSocketPair: typeof CF.WebSocketPair;
@@ -106,6 +107,8 @@ export class GlobalChat extends DurableObject<Env> {
     try { msg = JSON.parse(raw); } catch { return; }
     const att = ws.deserializeAttachment() as (Attachment & { pid?: string }) | null;
     if (!att) return;
+    // A member whose access an admin ended (src/server/revoke.ts): the open socket closes on their next message.
+    if (await isRevoked(this.env, att.uid)) { try { ws.close(4003, 'Access ended'); } catch { /* already closed */ } return; }
     if (att.pid) return this.party(att.pid)?.webSocketMessage(ws, raw);
     if (msg.t === 'send') {
       const cid = typeof msg.cid === 'string' ? msg.cid.slice(0, 40) : null;

@@ -12,7 +12,9 @@ const key = (userId: string) => `revoked:${userId}`;
 
 export async function isRevoked(env: Env, userId: string): Promise<boolean> {
   if (!env.WAITLIST) return false;
-  return (await env.WAITLIST.get(key(userId)).catch(() => null)) !== null;
+  try { return (await env.WAITLIST.get(key(userId))) !== null; }
+  // A storage error lets the request through rather than locking every member out; it is logged to be seen.
+  catch (e) { console.error('isRevoked: KV read failed', e); return false; }
 }
 
 async function target(env: Env, raw: unknown) {

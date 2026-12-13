@@ -1,5 +1,7 @@
 # Launch readiness: early access, week of 2026-12-14
 
+**2026-12-13: the production release plan, blockers, migrations and rollback are in `docs/production-release.md`. Where the two differ, that file wins.**
+
 Written 2026-12-12, blockers updated 2026-12-13, on branch `claude/project-thread-jysov3`. Keep it current: when something here changes state, change the line.
 
 ## The integrated product (2026-12-13)

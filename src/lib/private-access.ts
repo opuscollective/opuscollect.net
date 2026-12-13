@@ -10,16 +10,19 @@ export const CANONICAL_HOST = 'opuscollect.net';
 export const INDEXABLE = new Set(['/']);
 
 /** Pages a visitor needs to get in, and the legal disclosures. */
-const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest']);
-const OPEN_PREFIXES = ['/invite/', '/legal/', '/calendar/', '/_astro/', '/fonts/', '/icons/', '/images/earth/', '/images/og/', '/.well-known/'];
+const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest']);
+const OPEN_PREFIXES = ['/invite/', '/_astro/', '/fonts/', '/icons/', '/images/earth/', '/images/og/', '/.well-known/'];
+/** A member's private calendar feed: the unguessable token in the address is the credential (src/server/calendar.ts). */
+const CALENDAR_FEED = /^\/calendar\/[\w-]{20,64}\.ics$/;
 const OPEN_FILES = new Set(['/images/oc-logo.png', '/data/countries-110m.json']);
 
 /**
- * APIs a visitor needs: signing up, in and back in, the invitation check, Discord sign-in, the Stripe webhook
+ * APIs a visitor needs: signing up, in and back in, the invitation check, Discord sign-in (login, and `linked`, where
+ * Discord sends them back; it checks its own one-time state), the Stripe webhook
  * (signed by Stripe, payments off), and browser error notes from the open pages. Each still checks its own rules.
  */
 const OPEN_API_PREFIXES = ['/api/auth/'];
-const OPEN_API = new Set(['/api/access', '/api/discord/login', '/api/discord/callback', '/api/pay/webhook', '/api/help']);
+const OPEN_API = new Set(['/api/access', '/api/discord/login', '/api/discord/linked', '/api/pay/webhook', '/api/help']);
 
 export type Gate = 'open' | 'page' | 'api' | 'media';
 
@@ -39,7 +42,7 @@ export function classify(rawPath: string): Gate {
   if (/(^|\/)\.\.?(\/|$)/.test(p)) return p.startsWith('/api/') ? 'api' : 'page';
   if (p.startsWith('/api/')) return OPEN_API.has(p) || OPEN_API_PREFIXES.some((x) => p.startsWith(x)) ? 'open' : 'api';
   if (p.startsWith('/media/')) return 'media';
-  if (OPEN_PAGES.has(p) || OPEN_FILES.has(p) || OPEN_PREFIXES.some((x) => p.startsWith(x))) return 'open';
+  if (OPEN_PAGES.has(p) || OPEN_FILES.has(p) || CALENDAR_FEED.test(p) || OPEN_PREFIXES.some((x) => p.startsWith(x))) return 'open';
   return 'page';
 }
 

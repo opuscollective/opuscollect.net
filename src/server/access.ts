@@ -59,12 +59,21 @@ export async function gate(env: Env, cookies: AstroCookies, email: string, given
   return inv.code;
 }
 
-/** Spends the invitation for a new account. Counted with a guard so a link can't go past its limit under a race. */
+/**
+ * Takes one place on the invitation BEFORE the account is made, with a guard, so a single-use link can't make two
+ * accounts when two sign-ups arrive at once. No place left = no account. Call `spend` after the account exists.
+ */
+export async function claim(env: Env, code: string | null) {
+  if (!code) return;
+  const r = await env.DB.prepare('UPDATE access_invites SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND revoked_at IS NULL').bind(code).run();
+  if (!r.meta.changes) throw new HttpError(403, 'That invitation has already been used or has ended. Ask the person who sent it for a new one.', 'invite');
+}
+
+/** Records which invitation brought the new account in (its place was taken by `claim`). */
 export async function spend(env: Env, cookies: AstroCookies, userId: string, code: string | null) {
   if (!code) return;
   try {
-    const r = await env.DB.prepare('UPDATE access_invites SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND revoked_at IS NULL').bind(code).run();
-    if (r.meta.changes) await env.DB.prepare('INSERT OR IGNORE INTO access_uses (user_id, code, used_at) VALUES (?, ?, ?)').bind(userId, code, now()).run();
+    await env.DB.prepare('INSERT OR IGNORE INTO access_uses (user_id, code, used_at) VALUES (?, ?, ?)').bind(userId, code, now()).run();
     cookies.delete(COOKIE, { path: '/' });
   } catch (e) { console.error('invite.spend', e); }
 }
@@ -100,7 +109,8 @@ export async function invitesLeft(db: D1Database, user: SessionUser): Promise<nu
   if (!MEMBER_INVITES) return 0;
   const p = await db.prepare("SELECT 1 AS ok FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first();
   if (!p) return 0;
-  const made = (await db.prepare('SELECT COALESCE(SUM(max_uses), 0) AS n FROM access_invites WHERE created_by = ? AND revoked_at IS NULL').bind(user.id).first<{ n: number }>())?.n ?? 0;
+  // Ending an invitation gives back only its unused places, so make-use-end can't go past the limit.
+  const made = (await db.prepare('SELECT COALESCE(SUM(CASE WHEN revoked_at IS NULL THEN max_uses ELSE uses END), 0) AS n FROM access_invites WHERE created_by = ?').bind(user.id).first<{ n: number }>())?.n ?? 0;
   return Math.max(0, MEMBER_INVITES - made);
 }
 

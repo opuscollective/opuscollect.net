@@ -38,6 +38,8 @@ interface Env {
   DISCORD_LOBBY_CHANNEL_ID?: string;
   /** "1" = accounts can only be created with an invitation (src/server/access.ts). */
   EARLY_ACCESS?: string;
+  /** "1" shows confirmation and sign-in codes on screen when no email provider is set. Local only; never production. */
+  DEV_CODES?: string;
   /** Comma-separated addresses that may join without an invitation and become admins once confirmed. Set in Cloudflare, not in the repo. */
   ADMIN_EMAILS?: string;
   /** Services on production: "1" only with Bogo's OK (src/server/services.ts). Previews and local work don't need it. */
