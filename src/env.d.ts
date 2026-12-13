@@ -50,6 +50,8 @@ interface Env {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Platform fee in basis points (1000 = 10%). A proposal, never shown publicly. */
   PLATFORM_MIN_FEE_CENTS?: string;
+  /** Local testing only, with PAY_MODE=mock: steps the test payment service should fail ("release", "refund"). */
+  MOCK_PAY_FAIL?: string;
   PLATFORM_FEE_BPS?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;

@@ -44,7 +44,7 @@ export class PayError extends Error {}
 /** Which adapter this deployment uses, or null when payments are off (the default). */
 export function payAdapter(env: Env): PayAdapter | null {
   const mode = env.PAY_MODE ?? '';
-  if (mode === 'mock') return env.SITE_ENV === 'production' ? null : mockAdapter();
+  if (mode === 'mock') return env.SITE_ENV === 'production' ? null : mockAdapter(env.MOCK_PAY_FAIL ?? '');
   if (mode === 'stripe') {
     const key = env.STRIPE_SECRET_KEY ?? '';
     if (key.startsWith('sk_test_') || (LIVE_PAYMENTS_APPROVED && key.startsWith('sk_live_'))) return stripeAdapter(key);
@@ -66,16 +66,18 @@ export function feeMinCents(env: Env): number {
 
 /* ------------------------------------------------------------------ mock */
 
-function mockAdapter(): PayAdapter {
+/** `failing` (MOCK_PAY_FAIL, local testing only) names the steps that should fail: "release", "refund". */
+function mockAdapter(failing = ''): PayAdapter {
+  const fail = (step: string) => { if (failing.split(',').includes(step)) throw new PayError('The test payment service refused the ' + step + '.'); };
   return {
     name: 'mock', test: true,
     createAccount: async (u) => 'mock_acct_' + u.id,
     onboardingUrl: async (_id, origin) => origin + '/services/payouts?mock=done',
     accountReady: async () => ({ ready: true, detail: '' }),
     checkout: async (i) => { const ref = 'mock_cs_' + i.projectId + '_' + Date.now().toString(36); return { ref, url: i.origin + '/projects/' + i.projectId + '?testpay=' + encodeURIComponent(ref) }; },
-    refund: async () => {},
+    refund: async () => { fail('refund'); },
     expire: async () => {},
-    release: async () => {},
+    release: async () => { fail('release'); },
   };
 }
 
