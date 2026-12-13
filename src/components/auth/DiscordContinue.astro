@@ -14,12 +14,33 @@ const note = raw ? raw.slice(0, 160) : '';
 {note && <p class="dcc__note" role="alert">{note}</p>}
 {on && (
   <div class:list={['dcc', under && 'dcc--under']}>
-    <a class="dcc__btn" href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
-    {terms && <p class="dcc__fine">By continuing you agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, <a class="link" href="/legal/content" target="_blank">Content Policy</a> and <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>, and confirm you’re 18 or older.</p>}
+    <a class="dcc__btn" data-dcc-go={terms ? '' : undefined} href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
+    {terms && (
+      <label class="dcc__check"><input type="checkbox" data-dcc-ok />
+        <span>I’m 18 or older and agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, <a class="link" href="/legal/content" target="_blank">Content Policy</a> and <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
+      </label>
+    )}
+    {terms && <p class="dcc__need" data-dcc-need role="alert" hidden>Tick the box first: Opus is for people 18 and older.</p>}
     <p class="dcc__or" aria-hidden="true"><span>or</span></p>
   </div>
 )}
+<script>
+  // Joining with Discord: the server makes no new account unless both confirmations were given here first
+  // (src/server/consent.ts). The tick adds ok=1 to the way out; without it, a new person is sent back to this page.
+  document.querySelectorAll<HTMLAnchorElement>('[data-dcc-go]').forEach((a) => {
+    const box = a.parentElement?.querySelector<HTMLInputElement>('[data-dcc-ok]'), need = a.parentElement?.querySelector<HTMLElement>('[data-dcc-need]');
+    if (!box) return;
+    box.addEventListener('change', () => { if (box.checked && need) need.hidden = true; });
+    a.addEventListener('click', (e) => {
+      if (!box.checked) { e.preventDefault(); if (need) need.hidden = false; box.focus(); return; }
+      const u = new URL(a.href, location.origin); u.searchParams.set('ok', '1'); a.href = u.pathname + u.search;
+    });
+  });
+</script>
 <style>
+  .dcc__check { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; min-height: 44px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); cursor: pointer; }
+  .dcc__check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--text); }
+  .dcc__need { margin: 0; font-size: var(--fs-sub); color: var(--text); }
   .dcc { display: grid; gap: 10px; margin: 28px 0 20px; }
   .dcc--under { margin: 8px 0 0; } .dcc--under .dcc__or { order: -1; margin: 0 0 6px; }
   .dcc__btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: var(--h-ctl-lg); padding: 0 18px; border-radius: var(--r-pill); background: var(--dc); color: #fff; font-size: var(--fs-body); font-weight: var(--fw-ui); text-decoration: none; }

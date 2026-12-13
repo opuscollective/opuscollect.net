@@ -106,7 +106,10 @@ const OPTIONS = [
               <small>At least 10 characters. A short phrase works well.</small>
             </label>
             <label class="check"><input type="checkbox" name="agree" required />
-              <span>I agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, the <a class="link" href="/legal/content" target="_blank">Content Policy</a> and the <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>, and I’m 18 or older.</span>
+              <span>I agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, the <a class="link" href="/legal/content" target="_blank">Content Policy</a> and the <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
+            </label>
+            <label class="check"><input type="checkbox" name="adult" required />
+              <span>I’m 18 or older.</span>
             </label>
             {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-theme="auto" data-size="flexible" data-action="signup"></div>}
             <div data-status class="form-status"></div>

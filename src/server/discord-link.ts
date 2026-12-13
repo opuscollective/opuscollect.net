@@ -20,6 +20,8 @@
  * DISCORD_SESSIONS_CATEGORY_ID = the category the channels go under. Until then everything here is off and a
  * remote session keeps the plain invite link.
  */
+import { discordMayCreate } from '@/lib/consent';
+import { DISCORD_CONSENT_MESSAGE, recordConsent } from './consent';
 import type { AstroCookies } from 'astro';
 import { gate, promoteIfAdmin, spend } from './access';
 import { track } from './track';
@@ -144,11 +146,11 @@ export async function setAuto(env: Env, user: SessionUser, on: boolean) {
  * possible). The same consent screen and the same return address as connecting, plus the member's email.
  * `browser` is a random value also kept in a cookie, so the answer only counts in the browser that asked.
  */
-export async function loginUrl(env: Env, origin: string, next: unknown, browser: string, ip: string): Promise<string> {
+export async function loginUrl(env: Env, origin: string, next: unknown, browser: string, ip: string, consent = false): Promise<string> {
   if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
   await limit(env.DB, `discord-login:ip:${ip}`, 20, 3_600_000);
   const state = randomId(24);
-  await env.WAITLIST.put(`discord:lstate:${state}`, JSON.stringify({ login: browser, next: safeNext(next, '') }), { expirationTtl: 600 });
+  await env.WAITLIST.put(`discord:lstate:${state}`, JSON.stringify({ login: browser, next: safeNext(next, ''), ...(consent ? { ok: true } : {}) }), { expirationTtl: 600 });
   const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID!, scope: 'identify email guilds.join', response_type: 'code', redirect_uri: callback(origin), state });
   return `https://discord.com/oauth2/authorize?${q}`;
 }
@@ -168,7 +170,7 @@ export async function isLoginState(env: Env, state: string): Promise<boolean> {
 export async function completeLogin(env: Env, code: string, state: string, origin: string, browser: string, cookies?: AstroCookies): Promise<{ userId: string; next: string; created: boolean }> {
   if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
   const key = `discord:lstate:${str(state, 80)}`;
-  const held = state ? await env.WAITLIST.get<{ login?: string; next: string }>(key, 'json') : null;
+  const held = state ? await env.WAITLIST.get<{ login?: string; next: string; ok?: boolean }>(key, 'json') : null;
   if (!held?.login || !browser || held.login !== browser) throw new HttpError(400, 'That link expired. Try again.');
   await env.WAITLIST.delete(key);
   const { token, who } = await exchange(env, code, origin);
@@ -189,11 +191,15 @@ export async function completeLogin(env: Env, code: string, state: string, origi
         await audit(db, userId, 'account.email_verified', { via: 'discord' });
       }
     } else {
+      // 18 and older, and the terms: a new account is never made without both, by Discord either (src/server/consent.ts).
+      // Discord does not tell Opus anyone's age, so the yes is the one given on Opus before leaving for Discord.
+      if (!discordMayCreate(held)) throw new HttpError(403, DISCORD_CONSENT_MESSAGE, 'consent');
       // Early access: a new account needs an invitation, by Discord too (the invitation is remembered in a cookie).
       const invite = cookies ? await gate(env, cookies, email) : null;
       userId = randomId(); created = true;
       // No password: they come back with Discord, an emailed code, or set one with "Forgot password".
       await db.prepare('INSERT INTO users (id, email, password_hash, email_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, email, await hashPassword(randomId(32)), t, t, t).run();
+      await recordConsent(env, userId, 'discord');
       await audit(db, userId, 'account.created', { via: 'discord' });
       if (cookies) await spend(env, cookies, userId, invite);
       await track(env, userId, 'account_created');
