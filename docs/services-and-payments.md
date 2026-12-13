@@ -152,8 +152,69 @@ Other costs on top, per event and not per project:
 - **A** gives Opus the "pay now, released on approval" promise and the exposure: worst case per project is the full price plus the dispute fee when a professional has been paid out and cannot repay.
 - **B** removes almost all of that exposure and all of Stripe's per-account costs, and Opus keeps the whole fee. It costs the product its hold: Opus cannot stop a professional being paid before the client approves. The professional also sees Stripe's processing fee on top of Opus's 10%.
 - **C** is excluded: it is Opus holding client funds, which Bogo ruled out.
-- A middle path inside **A**: Stripe lets a platform choose that **Stripe, not the platform, is liable for connected accounts' negative balances**, which goes with Stripe-owned pricing and onboarding. Whether that combination is offered together with manual payouts for a new US platform has to be confirmed with Stripe when the test account exists. It is the first question for Stripe.
+- **Correction (2026-12-13, checked against Stripe's risk page):** there is no middle path inside **A**. Stripe can take responsibility for a connected account's negative balance, but with destination charges a refund or chargeback debits **Opus's** balance, not the professional's, and Stripe says so directly: "If you use indirect charges, assign negative balance responsibility to your platform, not to Stripe." Stripe carrying the loss only means something with direct charges (**B**), and there Stripe also says the platform "can't pause payments or payouts", which is the hold Opus would give up.
 - Whichever is chosen, exposure is limited in code by the $2,000 project ceiling, and can be limited further by not paying out until the review period ends and by keeping the first projects of a new professional small.
+
+### Is it sustainable for small or infrequent professionals? (2026-12-13)
+Prices checked 2026-12-13 on Stripe's Connect pricing page: with "you handle pricing" (configuration A) Opus pays $2 for each account in a month a payout is sent to it and 0.25% + 25¢ a payout; with "Stripe handles pricing" (configuration B) there is no platform fee, no account fee and no payout fee. Cards start at 2.9% + 30¢ either way.
+
+What Opus keeps from one professional in one month, 10% with the $3 minimum:
+
+| That month | A. Destination (built) | B. Direct, same 10% all-in to the professional | B. Direct, 10% plus Stripe's fee on the professional |
+|---|---|---|---|
+| One $30 project | $1.50 − $2.00 = **−$0.50** | $3.00 − $1.17 = **$1.83** | **$3.00** (professional keeps $25.83) |
+| One $50 project | $2.87 − $2.00 = **$0.87** | $5.00 − $1.75 = **$3.25** | **$5.00** (keeps $43.25) |
+| One $100 project | $6.30 − $2.00 = **$4.30** | $10.00 − $3.20 = **$6.80** | **$10.00** (keeps $86.80) |
+| Three $100 projects | $18.90 − $2.00 = **$16.90** | **$20.40** | **$30.00** |
+| One $500 project | $33.70 − $2.00 = **$31.70** | $50.00 − $14.80 = **$35.20** | **$50.00** (keeps $435.20) |
+
+Reading it:
+- **For the professional**, A is simple and fair at any size: they keep 90% (or the price minus $3), nothing else is taken, and a month with no work costs them nothing. That part is sustainable for small and infrequent work.
+- **For Opus**, A loses money on a professional whose whole month is one project under about **$45** (the $2 account fee is larger than the margin), and earns under $1 at $50. Three $30 jobs spread over three months cost Opus $1.50; the same three in one month earn $2.50. The $30 minimum does not fix this; a **$50 minimum** or paying out small balances **once a month** (one $2 fee, one payout fee) does.
+- **B is cheaper for Opus at every size** because Stripe bills the professional directly and charges Opus nothing. Opus can either keep the professional's total at 10% and take what is left after Stripe (second column), or charge 10% on top of Stripe's fee (third column), which costs a professional 13.9% on a $30 job and 13.2% on $100.
+- **Fees are not the main risk in A; losses are.** One lost $200 chargeback that cannot be recovered is about sixteen $200 projects of margin, and a refund costs Opus the card fee every time.
+
+### Destination against direct charges, side by side (2026-12-13)
+| | A. Destination charges (built) | B. Direct charges |
+|---|---|---|
+| Processing cost (2.9% + 30¢) | Opus pays it out of the 10% | The professional pays it, billed by Stripe |
+| Connected-account cost to Opus | $2 a month per account paid out, 0.25% + 25¢ a payout, $2.99 a 1099 | None |
+| Opus keeps of a $100 project | about $6.30, before the $2 | $6.80 to $10, depending on who absorbs Stripe's fee |
+| Payout control | Opus decides when money leaves (manual payouts): "released on approval" works | The professional's own Stripe account pays out on its own schedule; with Stripe carrying losses Opus cannot pause payouts |
+| Refund | Debits Opus; Opus takes it back from the professional's balance; Opus loses the card fee | Debits the professional; Opus returns its fee |
+| Chargeback amount and fee | Debit **Opus's** balance. Opus recovers by reversing the transfer, which only works while the professional still has the money | Debit the **professional's** balance; if it cannot cover, Stripe carries it (when Stripe is responsible for negative balances) |
+| Worst case for Opus per project | The full price plus the dispute fee | Its own fee |
+| Who answers a dispute | Opus | The professional |
+| Name on the client's card statement | Opus | The professional |
+| Stripe's risk monitoring of professionals | Opus's job | Stripe's (Managed Risk) |
+| Fits "pay now, released when you approve" | Yes | No. The honest wording would be "paid directly to the professional; Opus records the agreement and the delivery" |
+
+**Recommendation to decide, not a decision:** A is the better product and B is the safer business. If A: raise the minimum to $50 or batch small payouts monthly, keep the $2,000 ceiling, do not pay out before the review period ends, and build the transfer reversal for chargebacks (below) before anything live. If the hold is not worth carrying the losses at this size, B costs less at every project size and leaves Opus exposed only for its own fee.
+
+### Verification run, 2026-12-13 (local, test services only; nothing touched Stripe)
+Scripts are in `scripts/qa-services/` (`run-verify.sh` builds a fresh local database and runs everything). Four test accounts: a client, two professionals, one member with an unconfirmed email. Payments used the labelled mock service, and messages in Stripe's own format were signed locally with a test secret and sent to the real webhook route.
+
+| Area | Checks | Result |
+|---|---|---|
+| Whole lifecycle: listing, inquiry, proposal, acceptance, payment, delivery, changes, approval, cancel, review, opportunities, privacy | 82 | 82 pass |
+| Payments off (the early-access configuration) | 15 | 15 pass |
+| Payment authorization: signed out, a stranger, an unconfirmed member, the professional, another site, a made-up or borrowed payment reference, admin-only actions | 21 | 21 pass |
+| Simultaneous actions: 8 accepts, 8 payments, 6 deliveries, approve against review, 6 cancels, 6 approvals, cancel against deliver, two proposals accepted at once | 10 | 10 pass: one winner each time, one payment, one refund, one payout |
+| Webhook: unsigned, wrong secret, replayed an hour later, altered after signing, live-mode, wrong amount, unpaid session | 8 | 8 pass: none marks a project paid |
+| Webhook idempotency: one message delivered 6 times at once, again later, and under a new message id | 3 | 3 pass: paid once |
+| Chargeback: freezes the project, blocks delivery, approval, payout and cancel; recorded once; recorded after a payout too | 5 | 5 pass |
+| Refund made at the payment service: partial ignored, full recorded once, never pays out afterwards | 3 | 3 pass |
+| Payout failure: approval stands, project not shown as paid out, goes out once when the service answers again | 3 | 3 pass |
+| Refund failure: the cancel does not go through, nothing marked refunded, repeated attempts stay consistent, completes later | 3 | 3 pass |
+| Services inside Discover: shown to other confirmed members, not to its owner or an unconfirmed member | 4 | 4 pass |
+
+What this does **not** prove, and must be done before live payments:
+1. **Nothing has run against Stripe itself.** The Stripe adapter (checkout, refund with transfer reversal, payout, account onboarding) has only been read, not exercised. It needs Bogo's test keys and a run on the preview with Stripe's test cards, including the cards that simulate a dispute and a failed payout.
+2. **Chargeback recovery is not built.** A chargeback freezes the project and tells the professional, but Opus does not yet reverse the transfer to take the money back from the professional's balance. In configuration A that is how the loss is recovered, so it is required before live (Stripe also offers a ready-made workflow for it).
+3. **A payout is requested before it is recorded.** Two approvals at the same instant are stopped by the database, and a repeated payout request to Stripe is stopped by its idempotency key (`po_<project>`), which the mock cannot prove. Verify on Stripe test mode.
+4. **A wrong-amount or late payment is returned by refunding it**, which only works with Stripe configured; locally the route answers 500 so the message is sent again, and the project stays unpaid.
+5. **No timer** releases a waiting payout or closes a review period; today a waiting payout is retried when the professional opens the project.
+6. These checks were written and run by the same session that wrote the code. The independent pass belongs to the QA agents (PR 39) once their key works.
 
 ### Release, review period and silence (proposal, not policy)
 - Delivery starts a **review period** (proposal: 5 days). The client approves, asks for changes within the agreed revisions, or asks Opus to review.
@@ -183,5 +244,7 @@ Section 6 has the steps. The rules: only keys that begin `sk_test_` and `whsec_`
 - Stripe, manual payouts and the escrow note: https://docs.stripe.com/connect/manual-payouts
 - Stripe, webhooks: https://docs.stripe.com/webhooks
 - Stripe, Connect pricing: https://stripe.com/connect/pricing
+- Stripe, risk and liability with Connect: https://docs.stripe.com/connect/risk-management
+- Stripe, disputes on Connect platforms: https://docs.stripe.com/connect/disputes
 - SoundBetter, payment terms: https://soundbetter.com/faq/20-how-do-the-two-payment-terms-work
 - Fiverr and Upwork fees (third party, a competitor's summary): https://www.jobbers.io/the-freelance-platform-fee-encyclopedia-every-fee-on-every-platform-documented/

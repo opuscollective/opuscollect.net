@@ -146,6 +146,6 @@ r = await ava.sv('test-pay', { id: p4, ref: ref4 }); ok(r.status === 409, 'a pay
 r = await ben.sv('service-state', { id: sid, to: 'paused' }); ok(r.status === 200, 'provider pauses');
 r = await ava.get('/services/' + sid); ok(r.status === 404, 'a paused service is hidden from others');
 r = await ava.sv('inquire', { serviceId: sid, brief: 'Asking about a paused service should fail.' }); ok(r.status === 404, 'cannot ask about a paused service');
-r = await new U('x').req('/api/pay/webhook', { id: 'evt_x', type: 'checkout.session.completed' }); ok(r.status === 404, 'webhook answers 404 when Stripe is not configured');
+r = await new U('x').req('/api/pay/webhook', { id: 'evt_x', type: 'checkout.session.completed' }); ok(r.status === 404 || r.status === 400, 'an unsigned webhook is refused (404 with no signing secret, 400 with one)');
 r = await new U('x').sv('act', { id: pid, action: 'complete' }); ok(r.status === 401, 'signed-out API calls are refused');
 console.log(`\n${pass} passed, ${fail} failed`);
