@@ -244,8 +244,8 @@ const ICON: Record<string, string> = {
     .hm-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }
   @media (max-width: 640px) {
-    .hm__row { grid-template-columns: 48px minmax(0, 1fr); }
-    .hm__row .btn-app { grid-column: 2; justify-self: start; min-height: var(--h-ctl); }
+    .hm__row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; }
+    .hm__row .btn-app { min-height: var(--h-ctl); }
     .hm__lead .btn-app { width: 100%; }
     .hm__chips .btn-app { min-height: var(--h-ctl); }
     .hm-tile { min-height: 176px; padding: 18px; }
