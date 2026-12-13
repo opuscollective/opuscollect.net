@@ -1,7 +1,14 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import ComingSoon from '@/components/layout/ComingSoon.astro';
+import AuthFrame from '@/components/auth/AuthFrame.astro';
 ---
 <BaseLayout title="Not found" noindex>
-  <ComingSoon kicker="404" phase="Not found" title="This page doesn’t exist." body="It may have moved, or it isn’t public yet. Find people and studios in World, or head back home." primary={{ href: '/world', label: 'Explore World' }} />
+  <AuthFrame aside={false}>
+    <h1 class="au__t">This page doesn’t exist.</h1>
+    <p class="au__lead">It may have moved, or it isn’t public yet. Find people and studios in World, or head back home.</p>
+    <div class="au__acts">
+      <a class="btn-app btn-app--lg btn-app--block" href="/world">Explore World</a>
+      <a class="btn-app btn-app--ghost btn-app--lg btn-app--block" href="/">Back home</a>
+    </div>
+  </AuthFrame>
 </BaseLayout>

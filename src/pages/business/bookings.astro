@@ -28,7 +28,7 @@ const SOURCE: Record<string, string> = { directory: 'World', link: 'Booking link
   lead="Accept or decline requests. The customer gets an email either way. Nothing is charged until online payments are switched on.">
   <div class="panel">
     <div class="tabs" role="tablist">
-      {TABS.map((tb, i) => <button role="tab" id={`tab-${tb.key}`} aria-controls={`pane-${tb.key}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={tb.key}>{tb.label} ({groups[tb.key].length})</button>)}
+      {TABS.map((tb, i) => <button class="tabs__tab" role="tab" id={`tab-${tb.key}`} aria-controls={`pane-${tb.key}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={tb.key}>{tb.label}<span class="tabs__n">{groups[tb.key].length}</span></button>)}
     </div>
     {TABS.map((tb, i) => (
       <div role="tabpanel" id={`pane-${tb.key}`} aria-labelledby={`tab-${tb.key}`} hidden={i !== 0}>

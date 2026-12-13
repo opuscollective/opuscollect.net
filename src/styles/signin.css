@@ -1,49 +1,102 @@
-/* Sign-in popup and inline form. Self-contained so it works on every page. */
-.sm { width: min(420px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 22px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-faint), 0 40px 90px -30px rgba(0, 0, 0, 0.6); overflow: visible; }
-.sm::backdrop { background: rgba(10, 10, 12, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+/* The focused-flow frame (AuthFrame.astro): sign-in, sign-up, invitation, reset, verify, 404. */
+.au { min-height: calc(100svh - var(--hdr-h, 52px)); padding: clamp(20px, 5vh, 72px) var(--page-x) 96px; display: grid; align-items: start; }
+.au__grid { width: 100%; max-width: 1120px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
+.au__main { width: 100%; max-width: var(--w-form); margin-inline: auto; min-width: 0; }
+.au__mark { display: inline-grid; place-items: center; margin-bottom: 20px; color: var(--text); }
+.au__side { display: none; }
+@media (min-width: 960px) {
+  .au { align-items: center; padding-top: 32px; }
+  .au__grid { grid-template-columns: minmax(0, var(--w-form)) minmax(0, 1fr); gap: clamp(64px, 9vw, 150px); }
+  .au__main { margin-inline: 0; justify-self: end; }
+  .au__side { display: block; max-width: 460px; padding-block: 8px; }
+  .au__mark { display: none; }
+  .au--solo .au__grid { grid-template-columns: minmax(0, 1fr); }
+  .au--solo .au__main { margin-inline: auto; justify-self: center; }
+  .au--solo .au__mark { display: inline-grid; }
+}
+.au--wide .au__main { max-width: 520px; }
+.au__big { display: block; margin-bottom: 28px; color: var(--text); }
+.au__say { margin: 0; font-size: clamp(2rem, 1.2rem + 2vw, 2.75rem); font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.08; text-wrap: balance; }
+.au__pts { margin: 32px 0 0; padding: 0; list-style: none; display: grid; gap: 18px; }
+.au__pts li { font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.au__pts b { display: block; color: var(--text); font-weight: var(--fw-title); }
+.au__t { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-display); letter-spacing: -0.04em; line-height: 1.05; text-wrap: balance; }
+.au__lead { margin: 12px 0 0; font-size: var(--fs-body); line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
+.au__lead b { color: var(--text); font-weight: var(--fw-ui); word-break: break-all; }
+.au__form { display: flex; flex-direction: column; gap: 16px; margin-top: 28px; }
+.dcc + .au__form { margin-top: 0; }
+.au__alt { margin: 24px 0 0; font-size: var(--fs-sub); color: var(--text-2); text-align: center; }
+.au__alt a, .au__quiet { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.au__alt a:hover, .au__quiet:hover { text-decoration-color: var(--text); }
+.au__alt a:focus-visible, .au__quiet:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
+.au__fine { margin: 0; font-size: var(--fs-meta); line-height: 1.5; color: var(--text-3); text-align: center; }
+.au__acts { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+/* An error or a result in plain words, never a browser bubble. */
+.au__err { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); box-shadow: inset 3px 0 0 var(--danger); font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
+.au__err[hidden], .au__ok[hidden] { display: none; }
+.au__ok { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); box-shadow: inset 3px 0 0 var(--live); font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
+/* Choices (what are you setting up) */
+.au__opts { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.au__opt { position: relative; display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 14px 18px; border-radius: var(--r-lg); background: var(--fill); color: var(--text); text-decoration: none; transition: background var(--dur, .15s) var(--ease, ease); }
+a.au__opt:hover { background: var(--fill-2); }
+a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+.au__ico { flex: none; width: 40px; height: 40px; color: var(--text); }
+.au__ico svg { width: 100%; height: 100%; }
+.au__opt b { display: block; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+.au__opt small { display: block; margin-top: 2px; font-size: var(--fs-sub); color: var(--text-2); }
+.au__go { margin-left: auto; color: var(--text-3); }
+.au__opt.is-soon { background: none; box-shadow: inset 0 0 0 1px var(--line-faint); }
+.au__opt.is-soon .au__ico, .au__opt.is-soon > span:nth-child(2) { opacity: .5; }
+.au__soon { margin-left: auto; font-size: var(--fs-meta); color: var(--text-3); }
+/* Six-digit code: six big cells over one real input (autofill, paste and the keyboard all keep working). */
+.otp { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 2vw, 10px); }
+.otp__c { display: grid; place-items: center; height: clamp(58px, 17vw, 72px); border-radius: var(--r-md); border: 1px solid transparent; background: var(--fill); font-size: clamp(1.75rem, 1.3rem + 2vw, 2.4rem); font-weight: var(--fw-title); font-variant-numeric: tabular-nums; color: var(--text); transition: border-color var(--dur, .15s) var(--ease, ease); }
+.otp.is-focus .otp__c.is-on { border-color: var(--text); }
+.otp.is-bad .otp__c { border-color: var(--danger); }
+.otp input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; font-size: 16px; text-align: center; letter-spacing: 1em; outline: none; cursor: text; }
+.otp input::selection { background: transparent; }
+.otp.is-busy { opacity: .6; }
+.au__link { border: 0; background: none; padding: 10px 6px; min-height: 44px; font: inherit; font-size: var(--fs-sub); color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.au__link:hover { color: var(--text); }
+.au__link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.au__link:disabled { opacity: .55; cursor: default; text-decoration: none; }
+
+/* Sign-in popup (opened from any visitor page) and the inline form on /sign-in. Fields, button and errors match the shared form. */
+.sm { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-faint), 0 40px 90px -30px rgba(0, 0, 0, 0.6); overflow: auto; }
+.sm::backdrop { background: var(--scrim, rgba(10, 10, 10, 0.5)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .sm[open] { animation: sm-in var(--m-modal, 360ms) var(--m-ease, ease) both; }
 .sm[open]::backdrop { animation: sm-fade var(--m-modal, 360ms) ease both; }
 @keyframes sm-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 @keyframes sm-fade { from { opacity: 0; } }
-.sm__x { position: absolute; z-index: 2; top: 12px; right: 14px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); font-size: 24px; line-height: 1; cursor: pointer; }
-.sm__x:hover { background: var(--surface-hover); color: var(--text); }
-.sm [data-mount], .sm-inline { padding: clamp(24px, 4vw, 36px); }
-.sm-inline { max-width: 420px; }
-.sm__step { display: grid; gap: 16px; }
-.sm__step[hidden] { display: none; }
-.sm__title { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; }
-.sm__lead { margin: -6px 0 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
-.sm__field { display: grid; gap: 6px; font-size: 13px; color: var(--text-3); }
-.sm__field input { height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1px var(--line); }
-.sm__field input:focus { outline: var(--focus-ring); outline-offset: 1px; }
-.sm__code { text-align: center; font-size: 26px !important; letter-spacing: 0.4em; font-weight: 400; }
-.sm__btn { height: 46px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: opacity var(--m-hover, 160ms), transform var(--m-hover, 160ms); }
-.sm__btn:hover { opacity: 0.88; } .sm__btn:active { transform: scale(0.99); } .sm__btn:disabled { opacity: 0.5; cursor: wait; }
-.sm__msg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--danger-soft, rgba(163, 54, 43, 0.08)); color: var(--danger, #a3362b); font-size: 13.5px; }
-.sm__dev { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-sunken); color: var(--text-2); font-size: 13px; box-shadow: inset 0 0 0 1px var(--line); }
-.sm__alt { margin: 0; text-align: center; font-size: 13.5px; color: var(--text-3); }
-.sm__alt a, .sm__link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .sm[open], .sm[open]::backdrop { animation: none; } }
+.sm__x { position: absolute; z-index: 2; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); font-size: 26px; line-height: 1; cursor: pointer; }
+.sm__x:hover { background: var(--fill); color: var(--text); }
+.sm__x:focus-visible { outline: var(--focus-ring); }
+.sm [data-mount], .sm-inline { padding: clamp(24px, 5vw, 36px); }
+.sm-inline { padding: 0; }
 .sm *, .sm-inline * { box-sizing: border-box; }
-.sm__step { grid-template-columns: minmax(0, 1fr); }
-.sm__field input { width: 100%; }
-
-/* Recognition look: blurred wash, thin type, underline fields, pill action. */
-.sm { border-radius: 26px; overflow: hidden; }
-.sm [data-mount], .sm-inline { position: relative; isolation: isolate; padding: clamp(28px, 5vw, 44px); }
-.sm [data-mount]::before, .sm-inline::before { content: ''; position: absolute; z-index: -1; inset: -30% -20% auto; height: 260px; pointer-events: none; filter: blur(36px);
-  background: radial-gradient(50% 60% at 25% 30%, rgba(154,174,255,.24), transparent 70%), radial-gradient(40% 50% at 75% 20%, rgba(255,196,160,.16), transparent 70%); }
-.sm__title { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.6rem); letter-spacing: -0.05em; }
-.sm__lead { color: var(--text-3); font-weight: 400; }
-.sm__field { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-.sm__field input { background: transparent; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--line-strong); padding: 0; height: 46px; font-weight: 400; font-size: 18px; }
-.sm__field input:focus { outline: 0; border-bottom-color: var(--accent); }
-.sm__btn { height: 52px; font-weight: 400; font-size: 16px; }
-.sm__code { text-transform: none; }
-
-/* Links underline only on hover or keyboard focus. */
-.sm__alt a, .sm__link { text-decoration: none; }
-.sm__alt a:hover, .sm__link:hover, .sm__alt a:focus-visible, .sm__link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-.sm__alt a:focus-visible, .sm__link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
-.sm-inline .sm__alt a, .sm-inline .sm__link { text-decoration: none; }
-.sm-inline .sm__alt a:hover, .sm-inline .sm__link:hover { text-decoration: underline; }
+.sm__step { display: flex; flex-direction: column; gap: 16px; }
+.sm__step[hidden] { display: none; }
+.sm__title { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-display); letter-spacing: -0.04em; line-height: 1.05; }
+.sm__lead { margin: -4px 0 4px; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.sm__lead b { color: var(--text); font-weight: var(--fw-ui); word-break: break-all; }
+.sm .field, .sm-inline .field { display: flex; flex-direction: column; gap: 8px; }
+.sm .field > span, .sm-inline .field > span { font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); }
+.sm .input, .sm-inline .input { width: 100%; min-height: var(--h-ctl-lg); padding: 0 14px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--fill); color: var(--text); font: inherit; font-size: max(16px, var(--fs-body)); outline: none; transition: border-color var(--dur, .15s) var(--ease, ease), background var(--dur, .15s) var(--ease, ease); }
+.sm .input:hover, .sm-inline .input:hover { background: var(--fill-2); }
+.sm .input:focus, .sm-inline .input:focus { border-color: var(--text); background: var(--fill); }
+.sm .field.has-error .input, .sm-inline .field.has-error .input { border-color: var(--danger); }
+.sm__msg { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); box-shadow: inset 3px 0 0 var(--danger); font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
+.sm__msg[hidden] { display: none; }
+.sm__msg.is-ok { box-shadow: inset 3px 0 0 var(--live); }
+.sm__dev { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); font-size: var(--fs-sub); line-height: 1.45; color: var(--text-2); }
+.sm__alt { margin: 0; text-align: center; font-size: var(--fs-sub); color: var(--text-2); }
+.sm__alt a, .sm__link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; background: none; border: 0; padding: 10px 4px; min-height: 44px; display: inline-flex; align-items: center; font: inherit; cursor: pointer; }
+.sm__alt a:hover, .sm__link:hover { text-decoration-color: var(--text); }
+.sm__alt a:focus-visible, .sm__link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.sm__link:disabled { opacity: .55; cursor: default; text-decoration: none; }
+@media (max-width: 560px) {
+  /* On a phone the popup is a sheet from the bottom, with the keyboard clear of the fields. */
+  .sm { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); }
+  @keyframes sm-in { from { opacity: 0; transform: translateY(40px); } }
+}
+@media (prefers-reduced-motion: reduce) { .sm[open], .sm[open]::backdrop { animation: none; } }

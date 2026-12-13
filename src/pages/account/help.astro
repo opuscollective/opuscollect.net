@@ -8,13 +8,16 @@ const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
 ---
 <BaseLayout title="Tell us" noindex assistant={false} hideFooter>
   <section class="app">
-    <div class="app__wrap" style="margin-inline:auto;max-width:var(--w-read)">
-      <p class="t-meta app__kicker"><a href="/account/world">Home</a> / Tell us</p>
-      <h1 class="app__title">Something broken, missing or confusing?</h1>
-      <p class="app__lead">You’re among the first people on Opus, and what you say shapes it. It goes straight to the people building it.</p>
+    <div class="pg pg--read">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Tell us what’s not right.</h1>
+          <p class="pg-sub">Something broken, missing or confusing? You’re among the first people on Opus, and what you say shapes it. It goes straight to the people building it.</p>
+        </div>
+      </header>
       <form class="form" data-help novalidate>
         <fieldset class="hp__kinds">
-          <legend class="label">What is it?</legend>
+          <legend class="sec-head"><h2>What is it?</h2></legend>
           <label class="chip"><input type="radio" name="kind" value="problem" checked /><span>A problem</span></label>
           <label class="chip"><input type="radio" name="kind" value="idea" /><span>An idea</span></label>
           <label class="chip"><input type="radio" name="kind" value="other" /><span>Something else</span></label>
@@ -24,7 +27,7 @@ const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
         </label>
         <input type="hidden" name="page" value={from} />
         <div data-status class="form-status"></div>
-        <button class="btn-app" type="submit">Send</button>
+        <div><button class="btn-app btn-app--lg" type="submit">Send</button></div>
       </form>
       <p class="hp__fine">To report a person or something they posted, use <b>Report</b> on their page. For copyright, see the <a class="link" href="/legal/content">Content Policy</a>.</p>
     </div>
@@ -32,11 +35,13 @@ const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
 </BaseLayout>
 <script>
   import { bindForm } from '@/scripts/form';
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
   const f = document.querySelector<HTMLFormElement>('[data-help]');
-  if (f) bindForm(f, { url: '/api/help', busyLabel: 'Sending…', onSuccess: () => { f.innerHTML = '<div class="state"><h3>Thank you.</h3><p>We read every one. If it needs an answer, we’ll message you on Opus.</p><a class="btn-app btn-app--ghost" href="/account/world">Back to Home</a></div>'; } });
+  if (f) bindForm(f, { url: '/api/help', busyLabel: 'Sending…', onSuccess: () => { f.innerHTML = '<div class="state"><h2>Thank you.</h2><p>We read every one. If it needs an answer, we’ll message you on Opus.</p><div class="state__acts"><a class="btn-app" href="/account/world">Back to Home</a></div></div>'; window.opusToast?.('Sent. Thank you'); } });
 </script>
 <style>
   .hp__kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
-  .hp__kinds legend { margin-bottom: 10px; padding: 0; }
-  .hp__fine { margin: 28px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-3); }
+  .hp__kinds legend { width: 100%; margin-bottom: 4px; padding: 0; }
+  .hp__kinds .sec-head { margin: 0; }
+  .hp__fine { margin: 32px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-3); }
 </style>

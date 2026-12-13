@@ -38,6 +38,11 @@ const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + 
     )}
   </div>
   <p class="dim" style="margin-top:12px;font-size:13px">Removing a service hides it from your page. Requests already made for it keep their details and price.</p>
+  <dialog class="sheet" id="svc-remove" aria-labelledby="svc-remove-t">
+    <div class="sheet__head"><h2 id="svc-remove-t">Remove this service?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="sheet__body"><p>It leaves your booking page. Requests already made for it keep their details and price.</p></div>
+    <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Keep it</button><button class="btn-app btn-app--danger" type="button" data-confirm-remove>Remove service</button></div>
+  </dialog>
 </BusinessShell>
 
 <script>
@@ -60,10 +65,14 @@ const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + 
     });
     f.querySelector('[data-cancel]')?.addEventListener('click', () => f.classList.remove('is-open'));
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-archive]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Remove this service from your booking page?')) return;
-    const r = await fetch('/api/business/service-archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.archive }) });
+  const dlg = document.getElementById('svc-remove') as HTMLDialogElement;
+  let target = '';
+  document.querySelectorAll<HTMLButtonElement>('[data-archive]').forEach((b) => b.addEventListener('click', () => { target = b.dataset.archive!; dlg.showModal(); }));
+  dlg.querySelector<HTMLButtonElement>('[data-confirm-remove]')!.addEventListener('click', async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    btn.dataset.busy = '';
+    const r = await fetch('/api/business/service-archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: target }) });
     if (r.ok) location.reload();
-    else alert((await r.json().catch(() => ({}))).error ?? 'Couldn’t remove it.');
-  }));
+    else { delete btn.dataset.busy; dlg.close(); (window as any).opusToast((await r.json().catch(() => ({}))).error ?? 'Couldn’t remove it.', { error: true }); }
+  });
 </script>

@@ -20,145 +20,150 @@ import { noticeMailOn } from '@/server/notify';
 const mailOn = await noticeMailOn(Astro.locals.runtime.env, user.id).catch(() => true);
 const isAdmin = user.role === 'admin';
 ---
-<BaseLayout title="Your account" noindex>
-  <style>
-    .acct { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-    .acct .panel { margin: 0 !important; border-radius: 22px; }
-    .acct [data-verify-panel] { grid-column: 1 / -1; }
-    @media (max-width: 760px) { .acct { grid-template-columns: 1fr; } }
-  </style>
+<BaseLayout title="Settings" noindex>
   <section class="app">
-    <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
-      <p class="t-meta app__kicker">Account</p>
-      <h1 class="app__title">Your account</h1>
-      <p class="app__lead">Signed in as <b style="color:var(--text);font-weight:500">{user.email}</b></p>
+    <div class="pg st">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Settings</h1>
+          <p class="pg-sub">Signed in as <b style="color:var(--text);font-weight:var(--fw-ui)">{user.email}</b></p>
+        </div>
+      </header>
 
-      {reset && <p class="notice notice--ok" style="margin-top:24px">Your password was changed. Other devices were signed out.</p>}
+      {reset && <p class="notice notice--ok st__top">Your password was changed. Other devices were signed out.</p>}
 
-      <div class="acct" style="margin-top:32px">
-        {!user.emailConfirmed && (
-          <div class="panel" data-verify-panel>
-            <h2>{EMAIL_CONFIRM_REQUIRED ? 'Confirm your email' : 'Confirm your email to secure your account'}</h2>
-            <p class="dim">{EMAIL_CONFIRM_REQUIRED
-              ? `Press “Send a new code” and type the 6 digits we email to ${user.email}. Confirming puts you in World and lets you connect with members.`
-              : `Confirming ${user.email} proves the account is yours and lets you recover it if you forget your password. You can publish and connect in the meantime.`}</p>
-            <div style="margin-top:16px;max-width:360px"><ConfirmCode /></div>
-          </div>
-        )}
+      <div class="st__cols">
+        <nav class="st__nav" aria-label="Settings sections">
+          <a href="#st-you">You on Opus</a>
+          <a href="#st-presence">Presence</a>
+          <a href="#st-notify">Notifications</a>
+          <a href="#st-look">Appearance</a>
+          <a href="#st-help">Help</a>
+          {isAdmin && <a href="#st-team">Opus team</a>}
+          <a href="#st-account">Account</a>
+        </nav>
 
-        <div class="panel">
-          <h2>Your profile</h2>
-          {profile ? (
-            <>
-              <p class="dim">{profile.display_name} · {profile.status === 'published' ? 'Public in World' : 'Draft, only you can see it'}</p>
-              <div class="row" style="margin-top:16px">
-                <a class="btn-app" href="/account/profile">Edit profile</a>
-                <a class="btn-app btn-app--ghost" href={`/${profile.handle}`}>View profile</a>
-              </div>
-            </>
-          ) : (
-            <>
-              <p class="dim">You haven’t set up your profile yet. It takes about a minute.</p>
-              <div class="row" style="margin-top:16px"><a class="btn-app" href="/start">Set up your profile</a></div>
-            </>
+        <div class="st__main">
+          {!user.emailConfirmed && (
+            <section class="st__sec st__verify" data-verify-panel>
+              <h2>{EMAIL_CONFIRM_REQUIRED ? 'Confirm your email' : 'Confirm your email to secure your account'}</h2>
+              <p>{EMAIL_CONFIRM_REQUIRED
+                ? `Press “Send a new code” and type the 6 digits we email to ${user.email}. Confirming puts you in World and lets you connect with members.`
+                : `Confirming ${user.email} proves the account is yours and lets you recover it if you forget your password. You can publish and connect in the meantime.`}</p>
+              <div class="st__cc"><ConfirmCode /></div>
+            </section>
           )}
-        </div>
 
-        {profile && (
-          <div class="panel">
-            <h2>Works</h2>
-            <p class="dim">Add your releases and credits. They build the résumé on your profile.</p>
-            <div class="row" style="margin-top:16px"><a class="btn-app btn-app--ghost" href="/works/mine">Your works</a></div>
-          </div>
-        )}
+          <section class="st__sec" id="st-you" aria-labelledby="h-you">
+            <h2 id="h-you">You on Opus</h2>
+            <ul class="rows" role="list">
+              {profile ? (
+                <>
+                  <li><a class="rowi" href="/account/profile"><span class="rowi__t"><b>Edit profile</b><small>{profile.display_name} · {profile.status === 'published' ? 'Public in World' : 'Draft, only you can see it'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  <li><a class="rowi" href={`/${profile.handle}`}><span class="rowi__t"><b>View my page</b><small>opuscollect.net/{profile.handle}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  <li><a class="rowi" href="/works/mine"><span class="rowi__t"><b>Works</b><small>Releases and credits that build your résumé</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                </>
+              ) : (
+                <li><a class="rowi" href="/start"><span class="rowi__t"><b>Set up your profile</b><small>You haven’t yet. It takes about a minute.</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              )}
+              <li><a class="rowi" href="/network"><span class="rowi__t"><b>Connections</b><small>{pending?.n ? `${pending.n} request${pending.n === 1 ? '' : 's'} waiting for your reply` : 'Requests, connections and people you’ve blocked'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/bookings"><span class="rowi__t"><b>Your bookings</b><small>Studio sessions you’ve requested</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/business"><span class="rowi__t"><b>Opus Business</b><small>Tools if you run a studio</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/discord"><span class="rowi__t"><b>Discord</b><small>Connect it for remote sessions</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+            </ul>
+          </section>
 
-        <div class="panel">
-          <h2>Connections</h2>
-          <p class="dim">{pending?.n ? `${pending.n} request${pending.n === 1 ? '' : 's'} waiting for your reply.` : 'See requests, accepted connections and anyone you’ve blocked.'}</p>
-          <div class="row" style="margin-top:16px"><a class="btn-app btn-app--ghost" href="/network">Open My Network</a></div>
-        </div>
-
-        <div class="panel">
-          <h2>Bookings and business</h2>
-          <p class="dim">Studio sessions you’ve requested, and Opus Business tools if you run a studio.</p>
-          <div class="row" style="margin-top:16px"><a class="btn-app btn-app--ghost" href="/account/bookings">Your bookings</a><a class="btn-app btn-app--ghost" href="/business">Opus Business</a></div>
-        </div>
-
-        <div class="panel" data-status hidden>
-          <h2>Status</h2>
-          <p class="dim">Shown on your picture across Opus.</p>
-          <form class="form" data-status-form novalidate style="margin-top:16px">
-            <label class="field"><span>Note</span>
-              <input class="input" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" />
-              <small class="dim">Up to {NOTE_MAX} characters. Clears itself after a day.</small>
-            </label>
-            <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px"><input type="checkbox" name="showOnline" /> Show when I’m online</label>
-            <div class="row" style="margin-top:16px"><button class="btn-app" type="submit">Save</button><span class="dim" data-status-msg role="status"></span></div>
-          </form>
-        </div>
-
-        <div class="panel">
-          <h2>Email</h2>
-          <p class="dim">Opus emails you only when someone is waiting for your answer: an invitation, a request to join, a booking. Never news or promotions.</p>
-          <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;min-height:44px"><input type="checkbox" data-mail-on checked={mailOn} /> Email me when someone is waiting for my answer</label>
-          <span class="dim" data-mail-msg role="status"></span>
-        </div>
-
-        {isAdmin && (
-          <div class="panel">
-            <h2>Opus team</h2>
-            <p class="dim">Invitations, early-access numbers, member notes and reports.</p>
-            <div class="row" style="margin-top:16px"><a class="btn-app btn-app--ghost" href="/account/access">Early access</a><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation</a></div>
-          </div>
-        )}
-
-        <div class="panel">
-          <h2>Appearance</h2>
-          <p class="dim">Light, dark, or match your device. Saved on this device.</p>
-          <div style="margin-top:16px"><ThemeSwitch variant="segmented" /></div>
-        </div>
-
-        <div class="panel">
-          <h2>Change password</h2>
-          <form class="form" data-password novalidate style="margin-top:16px">
-            <div class="grid-2">
-              <label class="field"><span>Current password</span><input class="input" name="current" type="password" autocomplete="current-password" required /></label>
-              <label class="field"><span>New password</span><input class="input" name="password" type="password" autocomplete="new-password" required minlength="10" /></label>
-            </div>
-            <div data-status class="form-status"></div>
-            <div><button class="btn-app btn-app--ghost" type="submit">Update password</button></div>
-          </form>
-        </div>
-
-        <div class="panel">
-          <h2>Sign out</h2>
-          <p class="dim">Sign out of Opus on this device.</p>
-          <div class="row" style="margin-top:16px"><button class="btn-app btn-app--ghost" type="button" data-logout>Sign out</button></div>
-        </div>
-
-        <div class="panel">
-          <h2>Delete account</h2>
-          <p class="dim">Permanently deletes your account, profile, photos and connections. This can’t be undone.</p>
-          <details style="margin-top:16px">
-            <summary class="link" style="cursor:pointer;font-size:14px;width:max-content">I want to delete my account</summary>
-            <form class="form" data-delete novalidate style="margin-top:16px">
-              <div class="grid-2">
-                <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required /></label>
-                <label class="field"><span>Type DELETE to confirm</span><input class="input" name="confirm" type="text" autocomplete="off" required /></label>
-              </div>
-              <div data-status class="form-status"></div>
-              <div><button class="btn-app btn-app--danger" type="submit">Delete my account</button></div>
+          <section class="st__sec" id="st-presence" aria-labelledby="h-presence" data-status hidden>
+            <h2 id="h-presence">Presence</h2>
+            <form data-status-form novalidate>
+              <ul class="rows" role="list">
+                <li><label class="rowi st__field"><span class="rowi__t"><b>Status note</b><small>Shown on your picture across Opus. Up to {NOTE_MAX} characters, clears itself after a day.</small></span>
+                  <input class="input st__note" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" aria-label="Status note" /></label></li>
+                <li><label class="rowi"><span class="rowi__t"><b>Show when I’m online</b><small>A green dot on your picture while you’re here</small></span>
+                  <span class="sw"><input type="checkbox" name="showOnline" /><i aria-hidden="true"></i></span></label></li>
+              </ul>
+              <div class="st__save"><button class="btn-app" type="submit">Save status</button><span class="dim" data-status-msg role="status"></span></div>
             </form>
-          </details>
+          </section>
+
+          <section class="st__sec" id="st-notify" aria-labelledby="h-notify">
+            <h2 id="h-notify">Notifications</h2>
+            <ul class="rows" role="list">
+              <li><label class="rowi"><span class="rowi__t"><b>Email me when someone is waiting</b><small>Only for an invitation, a request to join or a booking. Never news or promotions.</small></span>
+                <span class="sw"><input type="checkbox" data-mail-on checked={mailOn} /><i aria-hidden="true"></i></span></label></li>
+            </ul>
+            <span class="dim" data-mail-msg role="status"></span>
+          </section>
+
+          <section class="st__sec" id="st-look" aria-labelledby="h-look">
+            <h2 id="h-look">Appearance</h2>
+            <ul class="rows" role="list">
+              <li class="rowi st__theme"><span class="rowi__t"><b>Theme</b><small>Light, dark, or match your device. Saved on this device.</small></span><ThemeSwitch variant="segmented" /></li>
+            </ul>
+          </section>
+
+          <section class="st__sec" id="st-help" aria-labelledby="h-help">
+            <h2 id="h-help">Help</h2>
+            <ul class="rows" role="list">
+              <li><button class="rowi" type="button" data-tips><span class="rowi__t"><b>Show tips again</b><small>Replay the short hints about what’s new</small></span></button></li>
+              <li><a class="rowi" href="/account/help"><span class="rowi__t"><b>Help and feedback</b><small>Something broken, missing or confusing</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/invite"><span class="rowi__t"><b>Invite someone</b><small>Bring someone you’d work with</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+            </ul>
+          </section>
+
+          {isAdmin && (
+            <section class="st__sec" id="st-team" aria-labelledby="h-team">
+              <h2 id="h-team">Opus team</h2>
+              <ul class="rows" role="list">
+                <li><a class="rowi" href="/account/access"><span class="rowi__t"><b>Early access</b><small>Invitations, numbers and what members told us</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                <li><a class="rowi" href="/account/moderation"><span class="rowi__t"><b>Moderation</b><small>Reports and held messages</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              </ul>
+            </section>
+          )}
+
+          <section class="st__sec st__foot" id="st-account" aria-labelledby="h-account">
+            <h2 id="h-account">Account</h2>
+            <ul class="rows" role="list">
+              <li><button class="rowi" type="button" data-sheet-open="st-pw"><span class="rowi__t"><b>Change password</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+              <li><button class="rowi" type="button" data-logout><span class="rowi__t"><b>Sign out</b><small>Of Opus on this device</small></span></button></li>
+              <li><button class="rowi st__danger" type="button" data-sheet-open="st-del"><span class="rowi__t"><b>Delete account</b><small>Permanently removes your account, profile, photos and connections</small></span></button></li>
+            </ul>
+          </section>
         </div>
       </div>
     </div>
   </section>
+
+  <dialog class="sheet" id="st-pw" aria-labelledby="st-pw-h">
+    <div class="sheet__head"><h2 id="st-pw-h">Change password</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form class="form" data-password novalidate>
+      <div class="sheet__body">
+        <label class="field"><span>Current password</span><input class="input" name="current" type="password" autocomplete="current-password" required /></label>
+        <label class="field" style="margin-top:14px"><span>New password</span><input class="input" name="password" type="password" autocomplete="new-password" required minlength="10" /><small>At least 10 characters.</small></label>
+        <div data-status class="form-status"></div>
+      </div>
+      <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app" type="submit">Update password</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="sheet" id="st-del" aria-labelledby="st-del-h">
+    <div class="sheet__head"><h2 id="st-del-h">Delete your account?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form class="form" data-delete novalidate>
+      <div class="sheet__body">
+        <p>This permanently deletes your account, profile, photos and connections. It can’t be undone.</p>
+        <label class="field" style="margin-top:14px"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required /></label>
+        <label class="field" style="margin-top:14px"><span>Type DELETE to confirm</span><input class="input" name="confirm" type="text" autocomplete="off" required /></label>
+        <div data-status class="form-status"></div>
+      </div>
+      <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Keep my account</button><button class="btn-app btn-app--danger" type="submit">Delete my account</button></div>
+    </form>
+  </dialog>
 </BaseLayout>
 <script>
-  import { bindForm, status } from '@/scripts/form';
+  import { bindForm } from '@/scripts/form';
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; opusGuide?: { reset: () => Promise<void> | void } } }
   const pw = document.querySelector<HTMLFormElement>('[data-password]')!;
-  bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); status(pw, 'Password updated. Other devices were signed out.', 'ok'); } });
+  bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); pw.closest('dialog')?.close(); window.opusToast?.('Password updated. Other devices were signed out'); } });
   const del = document.querySelector<HTMLFormElement>('[data-delete]')!;
   bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { location.href = '/?deleted=1'; } });
 
@@ -173,15 +178,20 @@ const isAdmin = user.role === 'admin';
     sf.addEventListener('submit', async (e) => {
       e.preventDefault(); msg.textContent = '';
       const r = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: note.value, showOnline: show.checked }) }).catch(() => null);
-      msg.textContent = r?.ok ? 'Saved.' : 'Could not save. Try again.';
+      if (r?.ok) window.opusToast?.('Status saved'); else window.opusToast?.('Could not save. Try again.', { error: true });
     });
+    show.addEventListener('change', () => sf.requestSubmit());
   }
 
-  const mo = document.querySelector<HTMLInputElement>('[data-mail-on]'), mm = document.querySelector<HTMLElement>('[data-mail-msg]');
+  const mo = document.querySelector<HTMLInputElement>('[data-mail-on]');
   mo?.addEventListener('change', async () => {
     const r = await fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'mail', on: mo.checked }) }).catch(() => null);
-    if (mm) mm.textContent = r?.ok ? 'Saved.' : 'Could not save. Try again.';
-    if (!r?.ok) mo.checked = !mo.checked;
+    if (r?.ok) window.opusToast?.(mo.checked ? 'Emails on' : 'Emails off'); else { window.opusToast?.('Could not save. Try again.', { error: true }); mo.checked = !mo.checked; }
+  });
+
+  document.querySelector('[data-tips]')?.addEventListener('click', async () => {
+    await window.opusGuide?.reset();
+    window.opusToast?.('Tips will show again');
   });
 
   // Sign out buttons ([data-logout]) are handled by the site header script.
@@ -195,3 +205,43 @@ const isAdmin = user.role === 'admin';
     resend.disabled = false;
   });
 </script>
+
+<style>
+  .st__top { margin-bottom: 24px; }
+  .st__cols { display: grid; grid-template-columns: 200px minmax(0, 640px); gap: clamp(32px, 6vw, 88px); align-items: start; }
+  .st__nav { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 2px; }
+  .st__nav a { display: flex; align-items: center; min-height: var(--h-ctl); padding: 0 14px; border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); font-weight: var(--fw-ui); text-decoration: none; }
+  .st__nav a:hover { background: var(--fill); color: var(--text); }
+  .st__nav a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  .st__main { min-width: 0; display: grid; gap: clamp(32px, 4vw, 44px); }
+  .st__sec { scroll-margin-top: 24px; min-width: 0; }
+  .st__sec[hidden] { display: none; }
+  .st__sec > h2 { margin: 0 0 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+  .st__sec > p { margin: 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.5; }
+  .st__verify { padding: 20px; border-radius: var(--r-panel); background: var(--fill); }
+  .st__verify > h2 { font-size: var(--fs-sec); }
+  .st__cc { margin-top: 16px; max-width: 360px; }
+  .rowi { min-height: 64px; }
+  .st__field { flex-wrap: wrap; cursor: default; }
+  .st__note { flex: 1 1 100%; background: var(--fill-2); }
+  .st__save { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .st__theme { flex-wrap: wrap; cursor: default; }
+  .st__foot .rows { margin-top: 0; }
+  .st__danger .rowi__t b { color: var(--danger); }
+  .rows label.rowi { cursor: pointer; }
+  [data-mail-msg] { display: none; }
+
+  /* Switch: a real checkbox underneath, so keyboard and screen readers work. */
+  .sw { position: relative; flex: none; width: 52px; height: 32px; }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .sw i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--line-strong); transition: background-color var(--m-hover) var(--m-ease); pointer-events: none; }
+  .sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 3px var(--shadow-c); transition: transform var(--m-hover) var(--m-ease); }
+  .sw input:checked + i { background: var(--text); }
+  .sw input:checked + i::after { transform: translateX(20px); }
+  .sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
+
+  @media (max-width: 960px) {
+    .st__cols { grid-template-columns: minmax(0, 1fr); }
+    .st__nav { display: none; }
+  }
+</style>

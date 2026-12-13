@@ -11,6 +11,8 @@ import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import SinceRow from '@/components/profile/SinceRow.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import { myDiscord } from '@/server/discord-link';
+import { facePic } from '@/lib/person';
+import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
 import '@/styles/app.css';
@@ -32,37 +34,44 @@ if (profile && !live && stillMissing.length) return Astro.redirect('/account/pro
 // 1 You (the form) · 2 Confirm (check your email, or one tap to go live once confirmed) · 3 Live
 const step = live ? 3 : profile ? 2 : 1;
 
-const STEPS = ['You', 'Confirm', 'Live'];
+// Only the steps this person will actually take: someone whose email is already confirmed never sees "Confirm".
+const STEPS = canPublish ? ['You', 'Live'] : ['You', 'Confirm', 'Live'];
+const here = canPublish ? (step === 3 ? 2 : 1) : step;
+const FIRST_NAME = (profile?.displayName ?? '').trim();
 const intents = INTENTS.filter((i) => !i.needs || demosLive);
 ---
 <BaseLayout title="Set up Opus" noindex assistant={false} messages={false}>
-  <section class="app app--center">
-    <div class="app__wrap st">
-      <ol class="st__steps" aria-label="Setup steps">
-        {STEPS.map((s, i) => <li class:list={{ 'is-done': i + 1 < step, 'is-now': i + 1 === step }} aria-current={i + 1 === step ? 'step' : undefined}><span>{i + 1}</span>{s}</li>)}
-      </ol>
+  <AuthFrame aside={false} mark={false} wide>
+      {step < 3 && STEPS.length > 1 && (
+        <ol class="st__steps" aria-label="Setup steps">
+          {STEPS.map((s, i) => <li class:list={{ 'is-done': i + 1 < here, 'is-now': i + 1 === here }} aria-current={i + 1 === here ? 'step' : undefined}><span>{i + 1 < here ? '✓' : i + 1}</span>{s}</li>)}
+        </ol>
+      )}
 
       {step === 1 && (
         <>
-          <h1 class="app__title">Who are you on Opus?</h1>
-          <p class="app__lead">{canPublish ? 'A few taps and you’re in World. You can add the rest later.' : 'A few taps, then confirm your email and you’re in World. You can add the rest later.'}</p>
-          <form class="form" data-basics data-has-photo={profile?.photoKey ? '1' : ''} data-can-publish={canPublish ? '1' : ''} novalidate>
+          <h1 class="au__t">Who are you on Opus?</h1>
+          <p class="au__lead">{canPublish ? 'A photo, your name, what you do and where. Then you’re in World. Everything else can wait.' : 'A photo, your name, what you do and where. Then confirm your email and you’re in World.'}</p>
+          <form class="au__form" data-basics data-has-photo={profile?.photoKey ? '1' : ''} data-can-publish={canPublish ? '1' : ''} novalidate>
             <div class="st__photo">
-              <div class="st__face" data-photo-preview style={profile?.photoKey ? `background-image:url(${mediaUrl(profile.photoKey)})` : ''}>
-                {!profile?.photoKey && <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="18" r="8"/><path d="M8 43c0-8.800 7.200-15 16-15s16 6.200 16 15"/></svg>}
-              </div>
+              <label class="st__face" data-photo-preview style={profile?.photoKey ? `background-image:url(${mediaUrl(profile.photoKey)})` : ''} aria-label="Choose a photo">
+                <svg class="st__ph" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="18" r="8"/><path d="M8 43c0-8.800 7.200-15 16-15s16 6.200 16 15"/></svg>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-photo />
+                <span class="st__plus" aria-hidden="true">+</span>
+              </label>
               <div class="st__photo-txt">
-                <label class="btn-app btn-app--ghost st__file"><span data-photo-label>{profile?.photoKey ? 'Change photo' : 'Add your photo'}</span><input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-photo /></label>
-                <small data-photo-status role="status">A clear photo of you. People connect with faces.</small>
+                <b data-photo-label>{profile?.photoKey ? 'Your photo' : 'Add your photo'}</b>
+                <small data-photo-status role="status">A clear picture of you. People connect with faces, and it’s what they see in World.</small>
+                <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-photo-btn>{profile?.photoKey ? 'Change photo' : 'Choose a photo'}</button>
               </div>
             </div>
             <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" maxlength="80" required autocomplete="nickname" value={profile?.displayName ?? dcName} /></label>
-            <label class="field"><span>What do you do?</span>
-              <select class="select" name="primarySpecialty" required>
-                <option value="">Choose your main role</option>
-                {Object.entries(SPECIALTIES).map(([k, s]) => <option value={k} selected={profile?.primarySpecialty === k}>{s.label}</option>)}
-              </select>
-            </label>
+            <fieldset class="field st__roles"><legend>What do you do?</legend>
+              <div class="chips" role="radiogroup" aria-label="Your main role">
+                {Object.entries(SPECIALTIES).map(([k, sp]) => <label class="chip"><input type="radio" name="primarySpecialty" value={k} checked={profile?.primarySpecialty === k} /><span>{sp.label}</span></label>)}
+              </div>
+              <small>Your main role. You can add more later, as work backs them up.</small>
+            </fieldset>
             <label class="field"><span>Where are you based?</span>
               <PlaceSelect selected={profile?.placeId ?? null} required />
               <small>Type your city or ZIP code. Only your city is ever shown, never an address.</small>
@@ -71,43 +80,47 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               <SinceRow />
             </div>
             <div data-status class="form-status"></div>
-            <button class="btn-app btn-app--block" type="submit" data-go>Go live in World</button>
-            <p class="st__fine" data-fine>Your page goes public when you press this. You can unpublish any time.</p>
+            <button class="btn-app btn-app--lg btn-app--block" type="submit" data-go>Go live in World</button>
+            <p class="au__fine" data-fine>Your page goes public when you press this. You can unpublish any time.</p>
           </form>
         </>
       )}
 
       {step === 2 && profile && !canPublish && (
         <div class="st__confirm" data-confirm>
-          <h1 class="app__title">Enter your code.</h1>
-          <p class="app__lead">Your profile is saved. Confirm <b>{user.email}</b> and you can go live in World. Press “Send a new code” and type the 6 digits we email you.</p>
+          <h1 class="au__t">Check your email.</h1>
+          <p class="au__lead">Your profile is saved. Type the six-digit code we sent to <b>{user.email}</b> and you can go live in World. No code? Press “Send a new code”.</p>
           <ConfirmCode next="/start" />
-          <p class="st__fine">Opus is a directory of real people, so every member confirms an email before they appear. <a class="link" href="/account/profile">Keep building my profile</a></p>
+          <p class="au__fine" style="margin-top:20px">Opus is a directory of real people, so every member confirms an email before they appear. <a class="au__quiet" href="/account/profile">Keep building my profile</a></p>
         </div>
       )}
 
       {step === 2 && profile && canPublish && (
         <div class="st__confirm">
-          <h1 class="app__title">Email confirmed.</h1>
-          <p class="app__lead">You’re ready. One tap and <b>{profile.displayName}</b> is live in World.</p>
-          <div class="st__next">
-            <button class="btn-app btn-app--block" type="button" data-publish>Go live in World</button>
-            <a class="btn-app btn-app--ghost btn-app--block" href="/account/profile">Edit my profile first</a>
+          <h1 class="au__t">Ready when you are.</h1>
+          <p class="au__lead">Your email is confirmed. One tap and <b>{profile.displayName}</b> is live in World.</p>
+          <div class="au__acts">
+            <button class="btn-app btn-app--lg btn-app--block" type="button" data-publish>Go live in World</button>
+            <a class="btn-app btn-app--ghost btn-app--lg btn-app--block" href="/account/profile">Edit my profile first</a>
           </div>
-          <p class="st__fine" data-publish-status role="alert"></p>
+          <p class="au__err" data-publish-status role="alert" hidden></p>
         </div>
       )}
 
       {step === 3 && profile && (
         <>
           <div class="st__live" data-live data-url={`https://opuscollect.net/${profile.handle}`}>
-            <h1 class="st__live-t">Your page is live.</h1>
+            <span class="st__pic" aria-hidden="true"><Fragment set:html={facePic(mediaUrl(profile.photoKey), profile.displayName)} /></span>
+            <p class="st__hi">Welcome to Opus, {FIRST_NAME}.</p>
+            <h1 class="au__t st__live-t">Your page is live.</h1>
+            <p class="au__lead st__live-s">You’re in World now, and this is your address. Send it to anyone; they don’t need an account to see it.</p>
             <p class="st__live-u">opuscollect.net/{profile.handle}</p>
-            <p class="st__live-s">You’re in World now. Give this link to anyone; they don’t need an account to see it.</p>
-            <div class="st__live-a">
-              <button type="button" class="btn-app btn-app--ghost" data-copy>Copy link</button>
-              <button type="button" class="btn-app btn-app--ghost" data-share hidden>Share</button>
-              <a class="btn-app btn-app--ghost" href={`/${profile.handle}`}>View page</a>
+            <div class="au__acts st__live-a">
+              <a class="btn-app btn-app--lg btn-app--block" href={`/${profile.handle}`}>View your page</a>
+              <div class="st__live-2">
+                <button type="button" class="btn-app btn-app--ghost" data-copy>Copy link</button>
+                <button type="button" class="btn-app btn-app--ghost" data-share hidden>Share</button>
+              </div>
             </div>
           </div>
           {/* Why they came, in one tap (Bogo 2026-12-12): each answer goes straight to the place that serves it. */}
@@ -119,11 +132,10 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               ))}
             </ul>
           </div>
-          {!user.emailConfirmed && <p class="st__fine"><a class="link" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
+          {!user.emailConfirmed && <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
         </>
       )}
-    </div>
-  </section>
+  </AuthFrame>
 </BaseLayout>
 
 <script>
@@ -145,20 +157,37 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
       fine.textContent = hasPhoto() ? 'Your page goes public when you press this. You can unpublish any time.' : 'Add a photo to go live in World. Without one, this saves as a draft only you can see.';
     };
     label();
-    form.querySelector<HTMLInputElement>('[data-photo]')!.addEventListener('change', async (e) => {
+    const fileIn = form.querySelector<HTMLInputElement>('[data-photo]')!;
+    const face = form.querySelector<HTMLElement>('[data-photo-preview]')!;
+    form.querySelector('[data-photo-btn]')!.addEventListener('click', () => fileIn.click());
+    const setLabels = () => { form.querySelector('[data-photo-label]')!.textContent = 'Your photo'; form.querySelector('[data-photo-btn]')!.textContent = 'Change photo'; };
+    fileIn.addEventListener('change', async (e) => {
       const input = e.target as HTMLInputElement;
       const file = input.files?.[0];
       if (!file) return;
+      // Show it at once, from the chosen file; then swap in the cleaned copy that will actually be uploaded.
+      const quick = URL.createObjectURL(file);
+      face.style.backgroundImage = `url(${quick})`; face.classList.add('has-photo'); photoStatus.textContent = 'Getting it ready…';
       try {
         // Re-encoded in the browser: resized, squared, and stripped of location data before it leaves the device.
         photo = await prepareImage(file, 800, 'square');
-        const el = form.querySelector<HTMLElement>('[data-photo-preview]')!;
-        el.style.backgroundImage = `url(${URL.createObjectURL(photo)})`; el.replaceChildren();
-        form.querySelector('[data-photo-label]')!.textContent = 'Change photo';
-        photoStatus.textContent = 'Looks good.';
-      } catch (err) { photoStatus.textContent = err instanceof Error ? err.message : 'That image could not be read.'; }
+        face.style.backgroundImage = `url(${URL.createObjectURL(photo)})`; URL.revokeObjectURL(quick);
+        setLabels();
+        photoStatus.textContent = 'Looks good. That’s how people will see you.';
+        photoStatus.classList.remove('is-bad');
+      } catch (err) {
+        face.classList.remove('has-photo'); if (form.dataset.hasPhoto !== '1') face.style.backgroundImage = '';
+        photoStatus.textContent = err instanceof Error ? err.message : 'That image could not be read. Try a JPEG or PNG.'; photoStatus.classList.add('is-bad');
+      }
       input.value = ''; label();
     });
+
+    // An error goes away as soon as the person starts putting it right.
+    const clearErr = (e: Event) => {
+      const f = (e.target as HTMLElement).closest?.('.field.has-error');
+      if (f) { f.classList.remove('has-error'); f.querySelector('.field__error')?.remove(); }
+    };
+    ['input', 'change', 'click'].forEach((t) => form.addEventListener(t, clearErr));
 
     const save = async (publish: boolean) => {
       const v = values(form);
@@ -174,6 +203,21 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
       form.querySelectorAll('.field.has-error').forEach((f) => f.classList.remove('has-error'));
       form.querySelectorAll('.field__error').forEach((f) => f.remove());
       status(form, '', 'ok'); form.querySelector<HTMLElement>('[data-status]')!.className = 'form-status';
+      const fail = (name: string, text: string) => {
+        const host = form.querySelector<HTMLElement>(`[name="${name}"]`)?.closest('.field');
+        if (!host) return;
+        host.classList.add('has-error');
+        const p = document.createElement('p'); p.className = 'field__error'; p.setAttribute('role', 'alert'); p.textContent = text;
+        host.append(p);
+        return host;
+      };
+      const v0 = values(form);
+      const bad = [
+        !String(v0.displayName ?? '').trim() && fail('displayName', 'Add the name people will know you by.'),
+        !v0.primarySpecialty && fail('primarySpecialty', 'Choose what you do. Pick the one that fits best.'),
+        !v0.placeId && fail('placeId', 'Choose your city from the list as you type.'),
+      ].filter(Boolean) as HTMLElement[];
+      if (bad.length) { bad[0].querySelector<HTMLElement>('input')?.focus(); bad[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       go.disabled = true; go.textContent = 'Saving…';
       try {
         await save(false);
@@ -203,7 +247,8 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
     pub.disabled = true;
     const r = await fetch('/api/profile', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publishOnly: true }) });
     if (r.ok) { try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.href = '/start'; return; }
-    document.querySelector<HTMLElement>('[data-publish-status]')!.textContent = ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Please try again.';
+    const ps = document.querySelector<HTMLElement>('[data-publish-status]')!;
+    ps.textContent = ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Please try again.'; ps.hidden = false;
     pub.disabled = false;
   });
 
@@ -217,7 +262,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
     const url = live.dataset.url!;
     const copy = live.querySelector<HTMLButtonElement>('[data-copy]')!;
     copy.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch { copy.textContent = 'Press and hold the link to copy'; }
+      try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Link copied'); } catch { copy.textContent = 'Press and hold the link to copy'; }
       setTimeout(() => (copy.textContent = 'Copy link'), 2200);
     });
     const share = live.querySelector<HTMLButtonElement>('[data-share]')!;
@@ -226,39 +271,48 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
 </script>
 
 <style>
-  .st { max-width: 560px; }
-  .st__steps { display: flex; gap: 8px 20px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: 13px; color: var(--text-3); }
-  .st__steps li { display: inline-flex; align-items: center; gap: 8px; }
-  .st__steps span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 11px; }
-  .st__steps .is-now { color: var(--text); }
-  .st__steps .is-now span { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .st__steps .is-done span { background: var(--surface); }
-  :global(.st .app__title) { font-weight: 600; letter-spacing: -0.045em; }
+  .st__steps { display: flex; gap: 8px 22px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: var(--fs-sub); color: var(--text-3); }
+  .st__steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
+  .st__steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: var(--fs-meta); }
+  .st__steps .is-now { color: var(--text); font-weight: var(--fw-ui); }
+  .st__steps .is-now span { background: var(--text); color: var(--bg); }
+  .st__steps .is-done span { background: var(--fill-2); color: var(--text); }
   /* The photo leads: it is the one thing people skip, and the one thing World needs. */
-  .st__photo { display: flex; align-items: center; gap: 18px; }
-  .st__face { flex: none; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
-  .st__photo-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
-  .st__photo-txt small { font-size: 13px; line-height: 1.45; color: var(--text-3); }
-  .st__file { position: relative; overflow: hidden; }
-  .st__file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
-  .st__file:focus-within { outline: var(--focus-ring); outline-offset: 3px; }
-  .st__why { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-3); }
-  .st__fine :global(.link) { color: var(--text); }
-  .st__fine { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-3); text-align: center; }
-  .st__why { margin-top: 28px; }
-  .st__why-t { margin: 0 0 8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
-  .st__why-l { margin: 0; padding: 0; list-style: none; }
-  .st__why-i { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 12px 2px; border-top: 1px solid var(--line-faint); color: inherit; text-decoration: none; }
-  .st__why-l li:last-child .st__why-i { border-bottom: 1px solid var(--line-faint); }
-  .st__why-i b { display: block; font-size: var(--fs-body, 16px); font-weight: var(--fw-ui); }
+  .st__photo { display: flex; align-items: center; gap: 20px; padding: 4px 0 6px; }
+  .st__face { position: relative; flex: none; display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: var(--fill) center / cover no-repeat; color: var(--text-3); cursor: pointer; transition: background-color var(--dur, .15s) var(--ease, ease); }
+  .st__face:hover { background-color: var(--fill-2); }
+  .st__face:focus-within { outline: var(--focus-ring); outline-offset: 3px; }
+  .st__face.has-photo .st__ph, [style*='background-image:url'] .st__ph { display: none; }
+  .st__face input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+  .st__plus { position: absolute; right: 0; bottom: 4px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 22px; line-height: 1; pointer-events: none; }
+  .st__photo-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+  .st__photo-txt b { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+  .st__photo-txt small { font-size: var(--fs-sub); line-height: 1.45; color: var(--text-2); }
+  .st__photo-txt small.is-bad { color: var(--danger); }
+  .st__photo-txt .btn-app { margin-top: 6px; }
+  .st__roles .chips { gap: 8px; }
+  .st__roles .chip span { min-height: var(--h-ctl); }
+  .st__live { text-align: left; }
+  .st__pic { display: block; margin-bottom: 22px; animation: st-pop var(--m-modal, 420ms) var(--m-ease, ease) both; }
+  .st__pic :global(.person__pic) { --person: 112px; display: block; }
+  .st__hi { margin: 0 0 6px; font-size: var(--fs-body); color: var(--text-2); animation: st-rise var(--m-modal, 420ms) var(--m-ease, ease) .08s both; }
+  .st__live-t { animation: st-rise var(--m-modal, 420ms) var(--m-ease, ease) .14s both; }
+  .st__live-u { margin: 18px 0 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--fill); font-size: var(--fs-body); word-break: break-all; }
+  .st__live-a { margin-top: 20px; }
+  .st__live-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .st__live-2 .btn-app { min-height: var(--h-ctl-lg); }
+  @keyframes st-pop { from { opacity: 0; transform: scale(.9); } }
+  @keyframes st-rise { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .st__pic, .st__hi, .st__live-t { animation: none; } }
+  .st__why { margin-top: 40px; }
+  .st__why-t { margin: 0 0 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .st__why-l { margin: 0; padding: 0; list-style: none; border-radius: var(--r-lg); background: var(--fill); overflow: hidden; }
+  .st__why-l li + li .st__why-i { border-top: 1px solid var(--line-faint); }
+  .st__why-i { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 12px 18px; color: inherit; text-decoration: none; transition: background var(--dur, .15s) var(--ease, ease); }
+  .st__why-i:hover { background: var(--fill-2); }
+  .st__why-i b { display: block; font-size: var(--fs-body); font-weight: var(--fw-ui); }
   .st__why-i small { display: block; margin-top: 2px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); }
   .st__why-i > span:last-child { color: var(--text-3); transition: transform var(--m-fast, .15s) ease; }
   .st__why-i:hover > span:last-child { transform: translateX(3px); color: var(--text); }
-  .st__why-i:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-sm); }
-  .st__live { padding: clamp(24px, 5vw, 36px); border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-  .st__live-t { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 2.8rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1.05; }
-  .st__live-u { margin: 12px 0 0; font-size: clamp(1rem, .9rem + .6vw, 1.3rem); font-weight: 400; word-break: break-all; }
-  .st__live-s { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-3); }
-  .st__live-a { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-  .st__next { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+  .st__why-i:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--r-lg); }
 </style>

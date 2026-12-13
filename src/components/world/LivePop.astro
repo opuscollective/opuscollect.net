@@ -151,16 +151,21 @@
         // Yours: an invitation first (one tap to join), then what is running, then what is ahead.
         const rank = (r: HapRow) => (r.role === 'invited' ? 0 : r.live ? 1 : 2);
         const kids = [...group('Yours', [...yours].sort((x, y) => rank(x) - rank(y) || x.at - y.at)), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
+        const startBtn = panel!.querySelector<HTMLElement>('.wses__start'); if (startBtn) startBtn.hidden = !kids.length && loaded;
         if (kids.length) { list.replaceChildren(...kids); return; }
         if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
-        // Nothing on: say so plainly and offer the one thing that changes it. Never a made-up room.
-        const st = el('div', 'state'); st.append(el('h3', '', 'No one is in a session right now.'), el('p', '', 'Start one and it shows here and on the map for everyone on Opus, wherever they are.'));
-        const go = el('a', 'btn-app', 'Start a session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
+        // Nothing on: say what a session is and what happens when you start one. The one button lives here, never a second.
+        const st = el('div', 'state wses__empty');
+        const ic = el('span', 'state__ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3M21 9v6" transform="translate(-1 0)"/></svg>';
+        const steps = el('ol', 'wses__steps'); steps.setAttribute('role', 'list');
+        for (const [h, t] of [['Name it', 'Say what you are making and who you are looking for.'], ['Go live', 'It shows here and on the map, and the call opens in one tap.'], ['Let people in', 'Anyone can ask to join. You choose who comes in.']]) { const li = el('li', ''); li.append(el('b', '', h), el('span', '', t)); steps.append(li); }
+        st.append(ic, el('h3', '', 'Make something with someone, live.'), el('p', '', 'A session is a call you open with other creatives to work on a song, a mix or an idea together. Nothing is live right now, so the first one is yours.'), steps);
+        const go = el('a', 'btn-app btn-app--lg', 'Start a session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
         list.replaceChildren(st);
       };
       const build = () => {
         const top = el('div', 'wses__top');
-        const open = el('a', 'btn-app', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        const open = el('a', 'btn-app wses__start', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
         top.append(el('h2', 'wses__title', 'Sessions'), open);
         const lede = el('p', 'wses__lede', 'Create with people anywhere, right now.');
         // Discord is how a call connects, not what Sessions is: one quiet row, only until the member has connected.

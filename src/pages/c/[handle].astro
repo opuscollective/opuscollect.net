@@ -288,6 +288,14 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
 </BaseLayout>
 
 <script>
+  // A confirmation is a sheet, never a browser dialog.
+  const ask = (text: string, ok: string) => new Promise<boolean>((resolve) => {
+    const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', 'Confirm');
+    d.innerHTML = '<div class="sheet__head"><h2>Are you sure?</h2></div><div class="sheet__body"></div><div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-no>Cancel</button><button type="button" class="btn-app" data-yes></button></div>';
+    d.querySelector('.sheet__body')!.textContent = text; d.querySelector('[data-yes]')!.textContent = ok;
+    let r = false; d.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.closest('[data-yes]')) { r = true; d.close(); } else if (t.closest('[data-no]') || t === d) d.close(); });
+    d.addEventListener('close', () => { d.remove(); resolve(r); }); document.body.append(d); d.showModal();
+  });
   import { bindForm, status, values } from '@/scripts/form';
   import { prepareImage } from '@/scripts/image';
   const root = document.querySelector<HTMLElement>('[data-clan]')!;
@@ -319,13 +327,13 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
       try { await navigator.clipboard.writeText(inviteUrl.value); } catch { inviteUrl.select(); document.execCommand('copy'); }
       copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 2000);
     });
-    root.querySelector('[data-invite-renew]')?.addEventListener('click', () => { if (confirm('Replace the invite link? The current one will stop working.')) load(true); });
+    root.querySelector('[data-invite-renew]')?.addEventListener('click', async () => { if (await ask('Replace the invite link? The current one will stop working.', 'Replace link')) load(true); });
   }
   const adminForm = root.querySelector<HTMLFormElement>('[data-admin-form]');
   if (adminForm) bindForm(adminForm, { url: `/api/clans/${id}`, body: (f) => ({ action: 'admin-add', ...values(f) }), busyLabel: 'Adding…', onSuccess: reload });
   root.querySelectorAll<HTMLElement>('[data-admin]').forEach((li) => li.querySelector('[data-admin-remove]')?.addEventListener('click', async (ev) => {
     const self = (ev.currentTarget as HTMLElement).textContent === 'Step down';
-    if (!confirm(self ? 'Step down as admin? You’ll no longer be able to manage this group.' : 'Remove this admin? They’ll stay on the roster if they’re a member.')) return;
+    if (!(await ask(self ? 'Step down as admin? You’ll no longer be able to manage this group.' : 'Remove this admin? They’ll stay on the roster if they’re a member.', self ? 'Step down' : 'Remove admin'))) return;
     try { await act({ action: 'admin-remove', userId: li.dataset.admin }); if (self) location.href = '/clans/mine'; else reload(); } catch (e) { say((e as Error).message); }
   }));
   const me = root.querySelector<HTMLFormElement>('[data-me-form]');
@@ -338,7 +346,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
     try { await act({ spotId: b.closest<HTMLElement>('[data-invite]')!.dataset.invite, action: b.dataset.respond }, '/api/clans/respond'); reload(); } catch (e) { say((e as Error).message); }
   }));
   root.querySelector('[data-leave]')?.addEventListener('click', async () => {
-    if (!confirm('Leave this group? You’ll come off its member list right away. Your profile and credits stay as they are.')) return;
+    if (!(await ask('Leave this group? You’ll come off its member list right away. Your profile and credits stay as they are.', 'Leave group'))) return;
     try { await act({ action: 'leave' }); reload(); } catch (e) { say((e as Error).message); }
   });
 
@@ -391,7 +399,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
     });
   });
   root.querySelectorAll<HTMLButtonElement>('[data-spot-remove]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Remove this member from the roster? Their own profile and Works are not affected.')) return;
+    if (!(await ask('Remove this member from the roster? Their own profile and Works are not affected.', 'Remove member'))) return;
     try { await act({ action: 'remove-spot', spotId: b.dataset.spotRemove }); reload(); } catch (e) { say((e as Error).message); }
   }));
   root.querySelectorAll<HTMLInputElement>('[data-link-work]').forEach((c) => c.addEventListener('change', async () => {

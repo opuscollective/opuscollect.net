@@ -40,7 +40,6 @@ function init(panel: HTMLElement, home: HTMLElement) {
   const post = <T,>(url: string, body: unknown) => api<T>(url, { method: 'POST', body: JSON.stringify(body) });
   const cid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'O';
   const nearBottom = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
   const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; };
   const isShown = () => !panel.hidden && !q('[data-om-view="group"]').hidden;
@@ -57,12 +56,12 @@ function init(panel: HTMLElement, home: HTMLElement) {
   function avatar(a: Author) {
     const e = a.handle ? el('a', 'om-m__av') : el('span', 'om-m__av');
     if (a.handle) (e as HTMLAnchorElement).href = `/${encodeURIComponent(a.handle)}`;
-    if (a.photo) { const i = el('img'); i.src = a.photo; i.alt = ''; i.loading = 'lazy'; e.append(i); } else e.append(document.createTextNode(initials(a.name)));
+    if (a.photo) { const i = el('img'); i.src = a.photo; i.alt = ''; i.loading = 'lazy'; e.append(i); } else e.classList.add('st-blank');
     return e;
   }
   function roomBadge(r: Room) {
     const e = el('span', 'om-row__av');
-    if (r.photo) e.style.backgroundImage = `url("${r.photo}")`; else e.textContent = initials(r.name);
+    if (r.photo) e.style.backgroundImage = `url("${r.photo}")`; else e.classList.add('st-blank');
     return e;
   }
 
