@@ -23,10 +23,10 @@ const first = o.by.name.split(' ')[0];
 ---
 <BaseLayout title={o.title} noindex>
   <section class="app">
-    <div class="sv sv--page" data-sv-scope>
+    <div class="pg pg--read sv" data-sv-scope>
       <a class="sv__back" href="/services?tab=opportunities"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Paid opportunities</a>
       <p class="sv-top"><span class="paid">Paid</span><span>{categoryLabel(o.category)}</span>{o.status !== 'open' && <span class="sv-state">{o.status === 'filled' ? 'Filled' : 'Closed'}</span>}</p>
-      <h1 class="app__title">{o.title}</h1>
+      <h1 class="pg-title">{o.title}</h1>
       <p class="sv-price">{budgetLabel(o.budgetMin, o.budgetMax, o.currency)}</p>
       <div class="sv-by"><Person name={o.by.name} href={o.by.handle ? '/' + o.by.handle : null} photo={o.by.photo} line={'Posted ' + ago(o.at)} size="lg" /></div>
       <dl class="sv-facts"><div><dt>How</dt><dd>{MODE_LABEL[o.mode]}</dd></div>{o.neededBy && <div><dt>Needed by</dt><dd>{o.neededBy}</dd></div>}</dl>
@@ -34,10 +34,10 @@ const first = o.by.name.split(' ')[0];
 
       {o.mine ? (
         <Fragment>
-          <section class="sv__sec">
+          <section class="pg-sec sv__sec">
             <h2>Proposals <small>{proposals.length}</small></h2>
             {proposals.length > 0 ? (
-              <ul class="sv-rows" role="list">{proposals.map((p) => (
+              <ul class="rows sv-rows" role="list">{proposals.map((p) => (
                 <li><a class="sv-row" href={'/projects/' + p.id}>
                   <span class="sv-row__t"><Person name={p.provider.name} photo={p.provider.photo} size="sm" /></span>
                   <span class="sv-row__s">{[turnaroundLabel(p.turnaroundDays), ago(p.createdAt)].filter(Boolean).join(' · ')}</span>

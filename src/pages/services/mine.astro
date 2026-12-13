@@ -19,20 +19,20 @@ const body = (o: unknown) => JSON.stringify(o);
 ---
 <BaseLayout title="Your services" noindex>
   <section class="app">
-    <div class="sv sv--page" data-sv-scope>
+    <div class="pg pg--read sv" data-sv-scope>
       <a class="sv__back" href="/services"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Services</a>
-      <header class="sv__head">
-        <h1 class="app__title">Your services</h1>
-        {published && services.length < SERVICE_LIMITS.perProfile && <a class="btn-app" href="/services/new">Add a service</a>}
+      <header class="pg-head">
+        <div><h1 class="pg-title">Your services</h1>
+        <p class="pg-sub">What you offer shows on your profile and in Services. Listing is free.</p></div>
+        <div class="pg-acts">{published && services.length < SERVICE_LIMITS.perProfile && <a class="btn-app" href="/services/new">Add a service</a>}</div>
       </header>
-      <p class="sv__lede">What you offer shows on your profile and in Services. Listing is free.</p>
       {!published && <p class="notice notice--warn" style="margin-top:var(--s-5)"><b>Publish your profile first.</b> People hire someone they can see: your work and credits are your proof. <a class="link" href={me ? '/' + me.handle : '/start'}>Go to your profile</a></p>}
       {Astro.url.searchParams.has('saved') && <p class="notice" role="status" style="margin-top:var(--s-4)">Saved. It shows on your profile and in Services.</p>}
       <div data-sv-status class="form-status" style="margin-top:var(--s-4)"></div>
 
-      <section class="sv__sec" style="margin-top:var(--s-5)">
+      <section class="pg-sec sv__sec" style="margin-top:var(--s-5)">
         {services.length > 0 ? (
-          <ul class="sv-rows" role="list">{services.map((s) => (
+          <ul class="rows sv-rows" role="list">{services.map((s) => (
             <li class="sv-row">
               <a class="sv-row__t" href={'/services/' + s.id} style="color:inherit;text-decoration:none">{s.title}</a>
               <span class="sv-row__s">{[categoryLabel(s.category), MODE_LABEL[s.mode], priceLabel(s.priceKind, s.priceCents, s.currency)].join(' · ')}{s.by.kind === 'studio' && ' · on ' + s.by.name}</span>
@@ -52,10 +52,10 @@ const body = (o: unknown) => JSON.stringify(o);
         )}
       </section>
 
-      <section class="sv__sec">
+      <section class="pg-sec sv__sec">
         <h2>Paid opportunities you posted</h2>
         {opps.length > 0 ? (
-          <ul class="sv-rows" role="list">{opps.map((o) => (
+          <ul class="rows sv-rows" role="list">{opps.map((o) => (
             <li><a class="sv-row" href={'/opportunities/' + o.id}>
               <span class="sv-row__t">{o.title}</span>
               <span class="sv-row__s">{categoryLabel(o.category)} · {budgetLabel(o.budgetMin, o.budgetMax, o.currency)}</span>
@@ -65,7 +65,7 @@ const body = (o: unknown) => JSON.stringify(o);
         ) : <p class="sv__quiet">Need something done? <a class="link" href="/opportunities/new">Post a paid opportunity</a> and professionals can send you proposals.</p>}
       </section>
 
-      <section class="sv__sec">
+      <section class="pg-sec sv__sec">
         <h2>Getting paid</h2>
         {pay.on ? (
           <p class="sv__quiet">{pay.ready ? 'Payouts are set up.' : 'Set up payouts so clients can pay you through Opus.'} <a class="link" href="/services/payouts">{pay.ready ? 'View' : 'Set up payouts'}</a></p>

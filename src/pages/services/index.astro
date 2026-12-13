@@ -37,21 +37,21 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
 ---
 <BaseLayout title="Services" description="Paid professional work on Opus." noindex>
   <section class="app">
-    <div class="sv">
-      <header class="sv__head">
-        <h1 class="app__title">Services</h1>
-        <div class="sv__acts">
+    <div class="pg sv">
+      <header class="pg-head">
+        <div><h1 class="pg-title">Services</h1>
+        <p class="pg-sub">Hire a professional, or get hired. Everything here is paid work, agreed in writing before it starts.</p></div>
+        <div class="pg-acts">
           <a class="btn-app btn-app--ghost" href="/opportunities/new">Post a paid opportunity</a>
           <a class="btn-app" href="/services/mine">Offer a service</a>
         </div>
       </header>
-      <p class="sv__lede">Hire a professional, or get hired. Everything here is paid work, agreed in writing before it starts.</p>
-      {!payOn && <p class="sv-fine">Payments through Opus are coming soon. Until then payment is arranged directly between the two people, outside Opus.</p>}
+            {!payOn && <p class="sv-fine sv-fine--gap">Payments through Opus are coming soon. Until then payment is arranged directly between the two people, outside Opus.</p>}
 
-      <nav class="sv__tabs" aria-label="Services">
-        <a href={link('services')} aria-current={tab === 'services' ? 'page' : undefined}>Professionals</a>
-        <a href={link('opportunities')} aria-current={tab === 'opportunities' ? 'page' : undefined}>Paid opportunities</a>
-        <a href={link('projects')} aria-current={tab === 'projects' ? 'page' : undefined}>Your projects{waiting > 0 && <span class="sv-state" data-needs>{waiting}</span>}</a>
+      <nav class="tabs" aria-label="Services">
+        <a class="tabs__tab" href={link('services')} aria-current={tab === 'services' ? 'page' : undefined}>Professionals</a>
+        <a class="tabs__tab" href={link('opportunities')} aria-current={tab === 'opportunities' ? 'page' : undefined}>Paid opportunities</a>
+        <a class="tabs__tab" href={link('projects')} aria-current={tab === 'projects' ? 'page' : undefined}>Your projects{waiting > 0 && <span class="tabs__n">{waiting}</span>}</a>
       </nav>
 
       {tab !== 'projects' && (
@@ -82,7 +82,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
       ))}
 
       {tab === 'opportunities' && (opps.length > 0 ? (
-        <ul class="sv-rows" role="list">{opps.map((o) => (
+        <ul class="rows sv-rows" role="list">{opps.map((o) => (
           <li><a class="sv-row" href={'/opportunities/' + o.id}>
             <span class="sv-row__t">{o.title}</span>
             <span class="sv-row__s">{[o.mine ? 'Yours' : o.by.name, categoryLabel(o.category), MODE_LABEL[o.mode], o.neededBy && 'Needed ' + o.neededBy].filter(Boolean).join(' · ')}</span>
@@ -98,17 +98,17 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
       ))}
 
       {tab === 'projects' && review.length > 0 && (
-        <section class="sv__sec" style="margin:0 0 var(--s-6)">
+        <section class="pg-sec sv__sec" style="margin:0 0 var(--s-6)">
           <h2>Under review <small>Admins only</small></h2>
-          <ul class="sv-rows" role="list">{review.map((d) => <li><a class="sv-row" href={'/projects/' + d.id}><span class="sv-row__t">{d.title}</span><span class="sv-row__s">Waiting since {ago(d.at)}</span><span class="sv-row__r"><span class="sv-state" data-needs>Settle</span></span></a></li>)}</ul>
+          <ul class="rows sv-rows" role="list">{review.map((d) => <li><a class="sv-row" href={'/projects/' + d.id}><span class="sv-row__t">{d.title}</span><span class="sv-row__s">Waiting since {ago(d.at)}</span><span class="sv-row__r"><span class="sv-state" data-needs>Settle</span></span></a></li>)}</ul>
         </section>
       )}
       {tab === 'projects' && (projects.length > 0 ? (
         <Fragment>
           {[['In progress', open], ['Finished', past]].map(([label, list]) => (list as typeof projects).length > 0 && (
-            <section class="sv__sec" style={label === 'In progress' ? 'margin-top:0' : ''}>
+            <section class="pg-sec sv__sec" style={label === 'In progress' ? 'margin-top:0' : ''}>
               <h2>{label as string}</h2>
-              <ul class="sv-rows" role="list">{(list as typeof projects).map((p) => (
+              <ul class="rows sv-rows" role="list">{(list as typeof projects).map((p) => (
                 <li><a class="sv-row" href={'/projects/' + p.id}>
                   <span class="sv-row__t">{p.title}</span>
                   <span class="sv-row__s">{(p.role === 'client' ? 'You hired ' : 'For ') + p.other.name} · {ago(p.updatedAt)}</span>

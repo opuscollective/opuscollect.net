@@ -22,10 +22,10 @@ const first = s.by.name.split(' ')[0];
 ---
 <BaseLayout title={s.title} noindex>
   <section class="app">
-    <div class="sv sv--page" data-sv-scope>
+    <div class="pg pg--read sv" data-sv-scope>
       <a class="sv__back" href="/services"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Services</a>
       <p class="sv-top"><span class="paid">Paid</span><span>{categoryLabel(s.category)}</span>{s.status === 'paused' && <span class="sv-state">Paused</span>}</p>
-      <h1 class="app__title">{s.title}</h1>
+      <h1 class="pg-title">{s.title}</h1>
       <p class="sv-price">{priceLabel(s.priceKind, s.priceCents, s.currency)}</p>
       <div class="sv-by"><Person name={s.by.name} href={s.by.handle ? '/' + s.by.handle : null} photo={s.by.photo} line={s.by.kind === 'studio' ? 'Studio' : 'See their work and credits'} size="lg" /></div>
       <dl class="sv-facts">{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

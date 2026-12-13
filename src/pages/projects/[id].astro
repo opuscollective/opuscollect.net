@@ -55,10 +55,10 @@ const body = (o: unknown) => JSON.stringify(o);
 ---
 <BaseLayout title={p.title} noindex>
   <section class="app">
-    <div class="sv sv--page" data-sv-scope data-project={p.id} data-price={p.priceCents ?? ''} data-seen={p.updatedAt}>
+    <div class="pg pg--read sv" data-sv-scope data-project={p.id} data-price={p.priceCents ?? ''} data-seen={p.updatedAt}>
       <a class="sv__back" href="/services?tab=projects"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Your projects</a>
       <p class="sv-top"><span class="paid">Paid</span><span>Project</span></p>
-      <h1 class="app__title">{p.title}</h1>
+      <h1 class="pg-title">{p.title}</h1>
       <div class="sv-by">
         {admin
           ? <p class="sv-fine">Client: {p.client.name}. Provider: {p.provider.name}.</p>

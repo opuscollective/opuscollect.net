@@ -22,9 +22,9 @@ const dollars = (c: number | null) => (c == null ? '' : String(c / 100));
 ---
 <BaseLayout title={s ? 'Edit service' : 'New service'} noindex>
   <section class="app">
-    <div class="sv sv--form">
+    <div class="pg pg--form sv">
       <a class="sv__back" href="/services/mine"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Your services</a>
-      <h1 class="app__title">{s ? 'Edit service' : 'New service'}</h1>
+      <h1 class="pg-title">{s ? 'Edit service' : 'New service'}</h1>
       <form class="sv-form" data-svc novalidate>
         <input type="hidden" name="id" value={s?.id ?? ''} />
         <label class="field"><span>What you offer</span><input class="input" name="title" maxlength="80" autocomplete="off" placeholder="For example: Mix a song" value={s?.title ?? ''} required /></label>

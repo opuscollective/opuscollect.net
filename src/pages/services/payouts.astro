@@ -15,9 +15,9 @@ if (!pay.on) return Astro.redirect('/services/mine');
 ---
 <BaseLayout title="Payouts" noindex>
   <section class="app">
-    <div class="sv sv--form" data-sv-scope>
+    <div class="pg pg--form sv" data-sv-scope>
       <a class="sv__back" href="/services/mine"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Your services</a>
-      <h1 class="app__title">Payouts</h1>
+      <h1 class="pg-title">Payouts</h1>
       {pay.test && <p class="notice notice--warn" style="margin-top:var(--s-4)"><b>Test mode.</b> No real money moves. Use test details only.</p>}
       <div class="pj-now">
         <p class="pj-now__s"><span class="sv-state" data-needs={pay.ready ? undefined : ''}>{pay.ready ? 'Ready' : pay.account ? 'Not finished' : 'Not set up'}</span></p>
