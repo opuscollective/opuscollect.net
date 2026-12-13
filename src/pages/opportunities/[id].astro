@@ -1,0 +1,81 @@
+---
+/** One paid opportunity. A professional sends a proposal; the owner sees the proposals and opens one to answer it. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
+import { MODE_LABEL, SERVICE_LIMITS, budgetLabel, categoryLabel, money, turnaroundLabel } from '@/lib/services';
+import { getOpportunity, listMyProjects, payoutState, proposalsFor, servicesReady } from '@/server/services';
+import { ago } from '@/lib/demos';
+import '@/styles/app.css';
+import '@/styles/services.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const id = Astro.params.id ?? '';
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/opportunities/' + id));
+const env = Astro.locals.runtime.env;
+if (!(await servicesReady(env))) return new Response(null, { status: 404 });
+const o = await getOpportunity(env, id, user);
+if (!o) return new Response(null, { status: 404 });
+const proposals = o.mine ? await proposalsFor(env, user, o.id) : [];
+const sent = o.mine ? null : (await listMyProjects(env, user)).find((p) => p.opportunityId === o.id && p.role === 'provider' && !['withdrawn', 'declined', 'cancelled'].includes(p.status)) ?? null;
+const pay = await payoutState(env, user);
+const first = o.by.name.split(' ')[0];
+---
+<BaseLayout title={o.title} noindex>
+  <section class="app">
+    <div class="pg pg--read sv" data-sv-scope>
+      <a class="sv__back" href="/services?tab=opportunities"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Paid opportunities</a>
+      <p class="sv-top"><span class="paid">Paid</span><span>{categoryLabel(o.category)}</span>{o.status !== 'open' && <span class="sv-state">{o.status === 'filled' ? 'Filled' : 'Closed'}</span>}</p>
+      <h1 class="pg-title">{o.title}</h1>
+      <p class="sv-price">{budgetLabel(o.budgetMin, o.budgetMax, o.currency)}</p>
+      <div class="sv-by"><Person name={o.by.name} href={o.by.handle ? '/' + o.by.handle : null} photo={o.by.photo} line={'Posted ' + ago(o.at)} size="lg" /></div>
+      <dl class="sv-facts"><div><dt>How</dt><dd>{MODE_LABEL[o.mode]}</dd></div>{o.neededBy && <div><dt>Needed by</dt><dd>{o.neededBy}</dd></div>}</dl>
+      <p class="sv-text">{o.description}</p>
+
+      {o.mine ? (
+        <Fragment>
+          <section class="pg-sec sv__sec">
+            <h2>Proposals <small>{proposals.length}</small></h2>
+            {proposals.length > 0 ? (
+              <ul class="rows sv-rows" role="list">{proposals.map((p) => (
+                <li><a class="sv-row" href={'/projects/' + p.id}>
+                  <span class="sv-row__t"><Person name={p.provider.name} photo={p.provider.photo} size="sm" /></span>
+                  <span class="sv-row__s">{[turnaroundLabel(p.turnaroundDays), ago(p.createdAt)].filter(Boolean).join(' · ')}</span>
+                  <span class="sv-row__r">{p.priceCents != null && <b>{money(p.priceCents, p.currency)}</b>}<span class="sv-state" data-needs={p.status === 'proposed' ? '' : undefined}>{p.status === 'proposed' ? 'New' : p.statusLabel}</span></span>
+                </a></li>
+              ))}</ul>
+            ) : <p class="sv__quiet">None yet. Professionals who do this kind of work see your post in Services.</p>}
+          </section>
+          {o.status === 'open' && <div class="sv-block"><button class="btn-app btn-app--ghost" type="button" data-sv-act="opportunity-state" data-body={JSON.stringify({ id: o.id, to: 'closed' })} data-confirm="Nobody new can send a proposal. Proposals still waiting are declined." data-done="Post closed">Close this post</button><div data-sv-status class="form-status"></div></div>}
+        </Fragment>
+      ) : sent ? (
+        <div class="pj-now"><p class="pj-now__l">You sent a proposal.</p><div class="pj-now__a"><a class="btn-app" href={'/projects/' + sent.id}>Open it</a></div></div>
+      ) : o.status === 'open' && (
+        pay.on && !pay.ready ? (
+          <div class="pj-now"><p class="pj-now__l">Set up payouts to send a proposal.</p><p class="sv-fine" style="margin-top:var(--s-2)">So you can be paid if {first} accepts.</p><div class="pj-now__a"><a class="btn-app" href="/services/payouts">Set up payouts</a></div></div>
+        ) : (
+          <form class="sv-form sv-block" data-propose novalidate>
+            <h2>Send {first} a proposal</h2>
+            <input type="hidden" name="opportunityId" value={o.id} />
+            <label class="field"><span>What you will deliver</span><textarea class="textarea" name="scope" maxlength="1200" placeholder="Exactly what they get from you, and in what form."></textarea></label>
+            <div class="sv-two">
+              <label class="field"><span>Your price, US dollars</span><input class="input" name="price" inputmode="decimal" autocomplete="off" placeholder="200" /><small>From ${SERVICE_LIMITS.minCents / 100}.</small></label>
+              <label class="field"><span>Days to deliver</span><input class="input" name="turnaroundDays" inputmode="numeric" maxlength="3" placeholder="7" /></label>
+            </div>
+            <label class="field"><span>Revisions included</span><input class="input" name="revisions" inputmode="numeric" maxlength="2" value="1" /></label>
+            <p class="sv-fine">{first} sees your proposal with your profile, Works and credits. Nothing starts unless they accept.</p>
+            <div data-status class="form-status"></div>
+            <button class="btn-app btn-app--lg" type="submit">Send proposal</button>
+          </form>
+        )
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { bindForm } from '@/scripts/form';
+  import { bindActions } from '@/scripts/services';
+  const form = document.querySelector<HTMLFormElement>('[data-propose]');
+  if (form) bindForm(form, { url: '/api/services/propose', busyLabel: 'Sending…', onSuccess: (d) => location.assign('/projects/' + String(d.id)) });
+  bindActions();
+</script>

@@ -40,6 +40,19 @@ interface Env {
   EARLY_ACCESS?: string;
   /** Comma-separated addresses that may join without an invitation and become admins once confirmed. Set in Cloudflare, not in the repo. */
   ADMIN_EMAILS?: string;
+  /** Services on production: "1" only with Bogo's OK (src/server/services.ts). Previews and local work don't need it. */
+  SERVICES_LIVE?: string;
+  /** Payments for Services (src/server/pay.ts): unset = off; "mock" = the labelled test page (never production); "stripe" = Stripe test mode. */
+  PAY_MODE?: string;
+  /** Stripe secret key, TEST MODE only (`sk_test_...`); a live key is refused in code. Secret: `wrangler secret put`, never in the repo or chat. */
+  STRIPE_SECRET_KEY?: string;
+  /** The signing secret of the Stripe webhook endpoint (`whsec_...`). Secret. */
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Platform fee in basis points (1000 = 10%). A proposal, never shown publicly. */
+  PLATFORM_MIN_FEE_CENTS?: string;
+  /** Local testing only, with PAY_MODE=mock: steps the test payment service should fail ("release", "refund"). */
+  MOCK_PAY_FAIL?: string;
+  PLATFORM_FEE_BPS?: string;
   SITE_ENV: 'production' | 'preview' | 'development';
   SHOW_SAMPLE_DATA: string;
   EMAIL_FROM: string;

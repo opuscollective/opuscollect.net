@@ -1,3 +1,4 @@
+import { MEMBER_LANDING } from '@/lib/features';
 import type { APIRoute } from 'astro';
 import { loginUrl } from '@/server/discord-link';
 import { safeNext } from '@/lib/discord-link';
@@ -10,7 +11,7 @@ export const prerender = false;
 /** GET ?next=: Continue with Discord. Off to Discord's own screen; it answers at /api/discord/linked. */
 export const GET: APIRoute = async ({ locals, url, redirect, cookies, request }) => {
   const next = safeNext(url.searchParams.get('next'), '');
-  if (locals.user) return redirect(next || '/world', 303);
+  if (locals.user) return redirect(next || MEMBER_LANDING, 303);
   const ctx = ctxFrom(locals.runtime.env, cookies, request);
   try {
     // The answer only counts in the browser that asked: a random value here and in Discord's round trip.
