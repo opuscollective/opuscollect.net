@@ -48,7 +48,7 @@ const askAt = d?.plan.askAfter ?? -1;
           Your interests
         </button>}
       </header>
-      {tuned && <p class="dv__tuned">Showing more for someone looking for <b>{tuned}</b>.</p>}
+      {tuned && <p class="dv__tuned">Tuned for <b>{tuned}</b>.</p>}
 
       {step && (
         <a class="dv-next" href={step.href}>
@@ -62,9 +62,8 @@ const askAt = d?.plan.askAfter ?? -1;
 
       {d && d.plan.empty && (
         <section class="dv-first">
-          <p class="dv-k">Opus is just opening</p>
-          <h2 class="dv-first__t">Nothing public yet. The first things here could be yours.</h2>
-          <p class="dv-first__s">Discover gathers what members share: unfinished music that needs someone, sessions you can join, people worth meeting, finished work and studios. It only ever shows what is real.</p>
+          <h2 class="dv-first__t">Be the beginning.</h2>
+          <p class="dv-first__s">Nothing is public yet. The first song, session or face here can be yours.</p>
         </section>
       )}
 
@@ -172,7 +171,7 @@ const askAt = d?.plan.askAfter ?? -1;
           {b === 'opportunities' && (
             <section class="dv-sec" aria-labelledby="dv-opp">
               <div class="sec-head"><h2 id="dv-opp">Paid opportunities</h2></div>
-              <p class="dv-note">Someone is offering to pay for this work. Collaborating on a Demo or joining a session is never paid unless both people agree to it here.</p>
+              <p class="dv-note">Demos and sessions are never paid unless both people agree here.</p>
               <ul class="dv-ups" role="list">
                 {d.opportunities.map(({ item: o, why }) => (
                   <li class="dv-up dv-up--paid" data-item={o.key}>
@@ -251,14 +250,14 @@ const askAt = d?.plan.askAfter ?? -1;
       {/* The end. Discover is finite on purpose: when it is short, it says so and offers real things to do. */}
       {d && (
         <footer class="dv-end">
-          {d.plan.empty ? <h2 class="dv-end__t">Start something</h2>
-            : d.plan.thin ? <><h2 class="dv-end__t">That’s everything public right now</h2><p class="dv-end__s">Opus is new, so this page is short. It grows with what members share. Add to it:</p></>
-            : <><h2 class="dv-end__t">You’re caught up</h2><p class="dv-end__s">That’s what is relevant to you today. Make something, or come back later.</p></>}
-          <ul class="dv-do" role="list">
-            <li><a href="/demos/new"><b>Put up an unfinished song</b><small>Private until you say otherwise. Say what it needs.</small></a></li>
-            <li><a href="/sessions/new"><b>Start a session</b><small>Open a room and let people ask to join.</small></a></li>
-            <li><a href="/account/invite"><b>Invite someone you make music with</b><small>Opus is invitation only for now.</small></a></li>
-            <li><a href="/world"><b>Look around World</b><small>People and studios, city by city.</small></a></li>
+          {d.plan.empty ? null
+            : d.plan.thin ? <h2 class="dv-end__t">That’s everything for now</h2>
+            : <h2 class="dv-end__t">You’re caught up</h2>}
+          <ul class:list={['dv-do', { 'dv-do--first': d.plan.empty }]} role="list">
+            <li><a href="/demos/new"><span class="dv-do__ic dv-do__ic--wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>Share an unfinished song</b><small>Private until you say.</small></a></li>
+            <li><a href="/sessions/new"><span class="dv-do__ic dv-do__ic--live" aria-hidden="true"><i></i></span><b>Start a session</b><small>Others ask to join.</small></a></li>
+            <li><a href="/account/invite"><span class="dv-do__ic dv-do__ic--faces" aria-hidden="true"><i></i><i></i></span><b>Invite a collaborator</b><small>Opus is invitation only.</small></a></li>
+            <li><a href="/world"><span class="dv-do__ic dv-do__ic--world" aria-hidden="true"></span><b>Explore World</b><small>People and studios, city by city.</small></a></li>
           </ul>
         </footer>
       )}
@@ -272,13 +271,13 @@ const askAt = d?.plan.askAfter ?? -1;
         <Ask options={d.options} where="sheet" />
         <section class="dv-sec2">
           <h3>Why you see what you see</h3>
-          <p>Discover orders things with a few plain rules: what you pick above, your specialty, your city, your genres and who you’re connected to. Every item says its reason in grey. It never uses private or shared Demos, your messages or your files, and it doesn’t track what you tap.</p>
+          <p>What you pick above, your specialty, city, genres and connections set the order; each item says why in grey. Private Demos, messages and files are never used, and taps are not tracked.</p>
         </section>
         <section class="dv-sec2">
           <h3>Hidden</h3>
           {d.prefs.hidden.length > 0
             ? <p data-hidden-line>You’ve hidden {d.prefs.hidden.length} {d.prefs.hidden.length === 1 ? 'thing' : 'things'}. <button class="link dv-linkbtn" type="button" data-hidden-reset>Show them again</button></p>
-            : <p>Nothing hidden. The × on anything in Discover hides it for you alone.</p>}
+            : <p>Nothing hidden. × hides anything, for you only.</p>}
         </section>
       </div>
     </dialog>

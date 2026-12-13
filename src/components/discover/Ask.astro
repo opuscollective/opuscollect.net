@@ -11,7 +11,7 @@ const any = options.some((o) => o.on);
 <form class:list={['dv-ask', 'dv-ask--' + where]} data-ask novalidate>
   {where === 'feed' && again && any && <p class="dv-k dv-ask__k">Still true?</p>}
   <h2 class="dv-ask__q" id={'dv-ask-' + where}>What are you looking for right now?</h2>
-  {where === 'feed' && <p class="dv-ask__s">Tap any that fit. It only changes what you see first, and you can change it whenever you like.</p>}
+  {where === 'feed' && <p class="dv-ask__s">Tap any that fit. It only changes what comes first.</p>}
   <div class="dv-ask__opts" role="group" aria-labelledby={'dv-ask-' + where}>
     {options.map((o) => <button type="button" class="dv-opt" aria-pressed={o.on ? 'true' : 'false'} data-opt={o.key}>{o.label}</button>)}
   </div>
