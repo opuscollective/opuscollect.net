@@ -2,6 +2,16 @@
 
 Written 2026-12-12, blockers updated 2026-12-13, on branch `claude/project-thread-jysov3`. Keep it current: when something here changes state, change the line.
 
+## The integrated product (2026-12-13)
+
+What the first people would get once the branches below are joined: invitation-only joining with email code or Discord and an 18+ confirmation; setup in one screen; **Discover** as the signed-in landing page (finite, curated); World; Demos (private by default); Sessions; Network and Messages; profiles with Works; **Services** as listings and inquiries only (no payments, "integrated payments coming soon", nothing marked paid); studios with request-to-book; Report, Help and feedback; draft legal pages. Phone tabs: Discover, World, Demos, Sessions, Network. Home (`/account/world`) keeps "For you" notifications, next steps and the tiles, reached from the bell and the drawer.
+
+Hidden or off: payments (test mode only, off without keys), Charts, Airplay, Venues, Happening, Opus Score, Future, Feed, native voice.
+
+**Not built: automatic bulk Works import.** A member adds work one search at a time (a song, or a whole album / EP / mixtape as one work) or by pasted link. Nothing pulls an artist's full catalogue in one step, on any branch. If it is wanted for launch it is new work: Spotify's artist-albums listing through the existing app token, a review screen, then one tap per release. Untested from the sandbox either way (Spotify is unreachable here).
+
+**Integration order** (no branch holds everything yet): Services (PR 42) merges Discover (PR 41) and adds its two sources to Discover; the maturation branch merges that; the QA tools (PR 39) and this branch's latest commits merge last. One conflict expected, in CLAUDE.md. A local trial of 41 + 42 built and passed its tests on 2026-12-13; a second local trial with maturation passed 182 tests the same day. Nothing of this is pushed.
+
 ## Current blockers (updated 2026-12-13)
 
 The one short list. Everything else in this document is detail.
@@ -20,6 +30,7 @@ State by area, in Bogo's three words:
 | Area | Locally tested | Preview-tested | Production-verified |
 |---|---|---|---|
 | Sign-up, invitation, code, sign-in, reset | Yes (combined code, 2026-12-13) | No (needs migration 0030 and a real email) | No |
+| 18+ and terms confirmation | Yes, email path: 12 bypass attempts refused, record stored. Discord path: rule unit-tested, not run against Discord | No | No |
 | Continue with Discord | Code only | No (needs Discord keys) | No |
 | Onboarding (setup, intention, next steps) | Yes | No | No |
 | Notifications | Yes | No | No |
@@ -83,7 +94,7 @@ Without 1 to 3 there is no early access at all. 4 can launch as a clearly marked
 - Product events store an event name, a member id and a time. Deleting the account deletes them.
 - The legal drafts promise: members own their music; Opus takes only the permission needed to store and show it; no selling of content; no training AI on it. **These are commitments. Bogo must confirm them** before real members agree to them.
 - A copyright complaint route exists (Report, "Uses my music or images without permission", and the Content Policy). In the US the safe-harbour protection also needs a **designated agent registered with the Copyright Office** (a small fee, done online). Not done. Lawyer question.
-- Minimum age is written as 18. Bogo to confirm.
+- **18 and older** (Bogo 2026-12-13): enforced on the server at both places an account can be made (email sign-up and Continue with Discord). It is the person's own confirmation, a separate tick from the terms; only the literal `true` is accepted; a record is kept (`account_consents`, migration 0030, plus the audit log). Opus does not collect a birth date and Discord does not share one, so this is not age verification. A new person arriving from the sign-in page's Discord button is sent to sign-up to confirm first. Lawyer question: whether self-confirmation is enough for the Services marketplace.
 
 ## 4. Launch checklist (exact order)
 

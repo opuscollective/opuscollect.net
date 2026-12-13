@@ -27,7 +27,7 @@ export const GET: APIRoute = async ({ locals, url, redirect, cookies, request })
       // A new account, or one with no profile yet, goes to the one-screen setup; everyone else where they were headed.
       const has = await env.DB.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' LIMIT 1").bind(r.userId).first().catch(() => null);
       return redirect(r.next || (has ? '/world' : '/start'), 303);
-    } catch (e) { return redirect((e instanceof HttpError && e.field === 'invite' ? '/sign-up?note=' : '/sign-in?note=') + say(e, 'Something went wrong. Try again.'), 303); }
+    } catch (e) { return redirect((e instanceof HttpError && (e.field === 'invite' || e.field === 'consent') ? '/sign-up?note=' : '/sign-in?note=') + say(e, 'Something went wrong. Try again.'), 303); }
   }
 
   const back = (q: string) => redirect('/account/discord?' + q, 303);
