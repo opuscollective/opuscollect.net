@@ -20,7 +20,6 @@
 .sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
 .sv-card { display: flex; flex-direction: column; gap: var(--s-3); height: 100%; padding: var(--s-5); border-radius: var(--r-panel); background: var(--fill); color: inherit; text-decoration: none; transition: background var(--m-fast, 0.2s) ease; }
 .sv-card:hover { background: var(--fill-2); }
-.sv-card__cat { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-meta); color: var(--text-3); }
 .sv-card__t { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
 .sv-card__d { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sv-card__f { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin-top: auto; padding-top: var(--s-2); }
@@ -86,10 +85,21 @@ a.sv-row:hover { background: var(--fill-2); }
   .sv-two { grid-template-columns: 1fr; }
   .sv-row { grid-template-columns: minmax(0, 1fr); }
   .sv-row__r { grid-column: 1; grid-row: auto; flex-direction: row; align-items: center; gap: var(--s-2); }
-  .sv .pg-acts { width: 100%; } .sv .pg-acts .btn-app { flex: 1; }
+  .sv .pg-acts { width: 100%; flex-wrap: nowrap; } .sv .pg-acts .btn-app { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl); padding-inline: var(--s-3); font-size: var(--fs-sub); white-space: nowrap; }
+  .sv-wide { display: none; }
   .pj-now { padding: var(--s-4); }
   .pj-now__a .btn-app { flex: 1 1 100%; }
   .pj-log li { grid-template-columns: 1fr; gap: 0; }
 }
 
-.sv-fine--gap { margin: 0 0 var(--s-4, 16px); }
+/* The service page: what it is on the left, the one action held in view on the right. */
+.sv-cols { display: grid; gap: var(--s-6); }
+.sv-ask { display: grid; gap: var(--s-4); margin: 0; padding: clamp(20px, 2.4vw, 28px); border-radius: var(--r-panel); background: var(--fill); }
+.sv-ask > h2 { font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+.sv-ask .textarea, .sv-ask .input { background: var(--fill-2); border-color: transparent; }
+.sv-ask .textarea { min-height: 140px; }
+@media (min-width: 1000px) {
+  .sv-cols { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: clamp(32px, 5vw, 72px); align-items: start; }
+  .sv-side { position: sticky; top: var(--s-6); }
+}
+.sv-soon { margin-top: var(--s-6); }

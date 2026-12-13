@@ -46,7 +46,7 @@ const first = o.by.name.split(' ')[0];
               ))}</ul>
             ) : <p class="sv__quiet">None yet. Professionals who do this kind of work see your post in Services.</p>}
           </section>
-          {o.status === 'open' && <div class="sv-block"><button class="btn-app btn-app--ghost" type="button" data-sv-act="opportunity-state" data-body={JSON.stringify({ id: o.id, to: 'closed' })} data-confirm="Tap again to close it">Close this post</button><div data-sv-status class="form-status"></div></div>}
+          {o.status === 'open' && <div class="sv-block"><button class="btn-app btn-app--ghost" type="button" data-sv-act="opportunity-state" data-body={JSON.stringify({ id: o.id, to: 'closed' })} data-confirm="Nobody new can send a proposal. Proposals still waiting are declined." data-done="Post closed">Close this post</button><div data-sv-status class="form-status"></div></div>}
         </Fragment>
       ) : sent ? (
         <div class="pj-now"><p class="pj-now__l">You sent a proposal.</p><div class="pj-now__a"><a class="btn-app" href={'/projects/' + sent.id}>Open it</a></div></div>

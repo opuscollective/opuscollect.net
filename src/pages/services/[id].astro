@@ -22,8 +22,10 @@ const first = s.by.name.split(' ')[0];
 ---
 <BaseLayout title={s.title} noindex>
   <section class="app">
-    <div class="pg pg--read sv" data-sv-scope>
+    <div class="pg sv" data-sv-scope>
       <a class="sv__back" href="/services"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Services</a>
+      <div class="sv-cols">
+      <div class="sv-main">
       <p class="sv-top"><span class="paid">Paid</span><span>{categoryLabel(s.category)}</span>{s.status === 'paused' && <span class="sv-state">Paused</span>}</p>
       <h1 class="pg-title">{s.title}</h1>
       <p class="sv-price">{priceLabel(s.priceKind, s.priceCents, s.currency)}</p>
@@ -34,24 +36,28 @@ const first = s.by.name.split(' ')[0];
       {s.example && <div class="sv-block"><h2>Example</h2><a class="sv-ex" href={'/r/' + s.example.id}>{s.example.cover ? <img src={s.example.cover} alt="" loading="lazy" /> : <i></i>}<span>{s.example.title}</span></a></div>}
       {s.terms && <div class="sv-block"><h2>{first}’s terms</h2><p class="sv-text">{s.terms}</p></div>}
 
+      {!mine && <p class="sv-fine" style="margin-top:var(--s-6)"><button class="report-link" type="button" data-report-kind="profile" data-report-id={s.by.handle ?? ''} data-report-name={s.by.name}>Report this service</button></p>}
+      </div>
+      <aside class="sv-side">
       {mine ? (
-        <div class="sv-block"><a class="btn-app btn-app--ghost" href={'/services/new?id=' + s.id}>Edit this service</a></div>
-      ) : s.status === 'active' && (
-        <form class="sv-form sv-block" data-ask novalidate>
+        <div class="sv-ask"><h2>Your service</h2><p class="sv-fine">This is what members see. Requests arrive under Your projects.</p><a class="btn-app btn-app--block" href={'/services/new?id=' + s.id}>Edit this service</a></div>
+      ) : s.status === 'active' ? (
+        <form class="sv-form sv-ask" data-ask novalidate>
           <h2>Ask {first} about this</h2>
           <input type="hidden" name="serviceId" value={s.id} />
           <label class="field"><span>Your project</span><textarea class="textarea" name="brief" maxlength="1500" placeholder="What you’re making, what you need, and when you need it."></textarea></label>
-          <p class="sv-fine">Asking is free and commits you to nothing. {first} replies with a proposal: the exact scope, date and price. The project starts only if you accept it.{!pay.on && ' Payments through Opus are coming soon. Until then you two arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</p>
           <div data-status class="form-status"></div>
-          <button class="btn-app btn-app--lg" type="submit">Send</button>
+          <button class="btn-app btn-app--lg btn-app--block" type="submit">Send</button>
+          <p class="sv-fine">Asking is free and commits you to nothing. {first} replies with a proposal: the exact scope, date and price. The project starts only if you accept it.{!pay.on && ' Payments through Opus are coming soon. Until then you two arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</p>
         </form>
-      )}
-      {!mine && <p class="sv-fine" style="margin-top:var(--s-6)"><button class="report-link" type="button" data-report-kind="profile" data-report-id={s.by.handle ?? ''} data-report-name={s.by.name}>Report this service</button></p>}
+      ) : <div class="sv-ask"><h2>Paused</h2><p class="sv-fine">{first} is not taking requests for this right now.</p></div>}
+      </aside>
+      </div>
     </div>
   </section>
 </BaseLayout>
 <script>
   import { bindForm } from '@/scripts/form';
   const form = document.querySelector<HTMLFormElement>('[data-ask]');
-  if (form) bindForm(form, { url: '/api/services/inquire', busyLabel: 'Sending…', onSuccess: (d) => location.assign('/projects/' + String(d.id)) });
+  if (form) bindForm(form, { url: '/api/services/inquire', busyLabel: 'Sending…', onSuccess: (d) => { try { sessionStorage.setItem('opus.toast', 'Sent'); } catch {} location.assign('/projects/' + String(d.id)); } });
 </script>

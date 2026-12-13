@@ -42,11 +42,10 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         <div><h1 class="pg-title">Services</h1>
         <p class="pg-sub">Hire a professional, or get hired. Everything here is paid work, agreed in writing before it starts.</p></div>
         <div class="pg-acts">
-          <a class="btn-app btn-app--ghost" href="/opportunities/new">Post a paid opportunity</a>
+          <a class="btn-app btn-app--ghost" href="/opportunities/new">Post <span class="sv-wide">a paid </span>opportunity</a>
           <a class="btn-app" href="/services/mine">Offer a service</a>
         </div>
       </header>
-            {!payOn && <p class="sv-fine sv-fine--gap">Payments through Opus are coming soon. Until then payment is arranged directly between the two people, outside Opus.</p>}
 
       <nav class="tabs" aria-label="Services">
         <a class="tabs__tab" href={link('services')} aria-current={tab === 'services' ? 'page' : undefined}>Professionals</a>
@@ -65,11 +64,10 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         <ul class="sv-grid" role="list">{services.map((s) => (
           <li>
             <a class="sv-card" href={'/services/' + s.id}>
-              <span class="sv-card__cat"><span>{categoryLabel(s.category)}</span><span class="paid">Paid</span></span>
-              <Person name={s.by.name} photo={s.by.photo} line={s.by.kind === 'studio' ? 'Studio' : MODE_LABEL[s.mode]} />
               <b class="sv-card__t">{s.title}</b>
+              <Person name={s.by.name} photo={s.by.photo} line={[categoryLabel(s.category), s.by.kind === 'studio' ? 'Studio' : MODE_LABEL[s.mode]].join(' · ')} />
               {s.description && <span class="sv-card__d">{s.description}</span>}
-              <span class="sv-card__f"><span class="sv-card__p">{priceLabel(s.priceKind, s.priceCents, s.currency)}</span><span class="sv-card__m">{turnaroundLabel(s.turnaroundDays)}</span></span>
+              <span class="sv-card__f"><span class="sv-card__p">{priceLabel(s.priceKind, s.priceCents, s.currency)}</span>{turnaroundLabel(s.turnaroundDays) && <span class="sv-card__m">{turnaroundLabel(s.turnaroundDays)}</span>}</span>
             </a>
           </li>
         ))}</ul>
@@ -86,7 +84,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
           <li><a class="sv-row" href={'/opportunities/' + o.id}>
             <span class="sv-row__t">{o.title}</span>
             <span class="sv-row__s">{[o.mine ? 'Yours' : o.by.name, categoryLabel(o.category), MODE_LABEL[o.mode], o.neededBy && 'Needed ' + o.neededBy].filter(Boolean).join(' · ')}</span>
-            <span class="sv-row__r"><b>{budgetLabel(o.budgetMin, o.budgetMax, o.currency)}</b><span class="paid">Paid</span></span>
+            <span class="sv-row__r"><b>{budgetLabel(o.budgetMin, o.budgetMax, o.currency)}</b></span>
           </a></li>
         ))}</ul>
       ) : (
@@ -125,6 +123,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
           <a class="btn-app" href="/services">Find a professional</a>
         </div>
       ))}
+      {!payOn && <p class="notice sv-soon">Payments through Opus are coming soon. Until then payment is arranged directly between the two people, outside Opus.</p>}
     </div>
   </section>
 </BaseLayout>

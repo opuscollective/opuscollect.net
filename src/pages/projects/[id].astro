@@ -112,12 +112,12 @@ const body = (o: unknown) => JSON.stringify(o);
           {ok('accept') && <button class="btn-app btn-app--lg" type="button" data-pj="accept">Accept proposal</button>}
           {role === 'client' && p.status === 'accepted' && !showTestPay && !admin && <button class="btn-app btn-app--lg" type="button" data-sv-act="checkout" data-body={body({ id: p.id })}>Pay {p.priceCents != null && money(p.priceCents, p.currency)}</button>}
           {ok('deliver') && <button class="btn-app btn-app--lg" type="button" data-pj="deliver">Mark as delivered</button>}
-          {ok('complete') && <button class="btn-app btn-app--lg" type="button" data-pj="complete" data-confirm={p.payState === 'paid' ? 'Tap again: approve and release the ' + pm.toLowerCase() : 'Tap again to approve'}>Approve delivery</button>}
+          {ok('complete') && <button class="btn-app btn-app--lg" type="button" data-pj="complete" data-confirm={p.payState === 'paid' ? 'This finishes the project and releases the ' + pm.toLowerCase() + '. It cannot be undone.' : 'This finishes the project. It cannot be undone.'}>Approve delivery</button>}
           {ok('revise') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="revise">Ask for changes ({p.revisions - p.revisionsUsed} left)</button>}
-          {ok('decline') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="decline" data-confirm="Tap again to decline">Decline</button>}
-          {ok('withdraw') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="withdraw" data-confirm="Tap again to withdraw">Withdraw</button>}
-          {admin && <button class="btn-app" type="button" data-pj="resolve_complete" data-confirm="Tap again: complete and pay the provider">Complete it</button>}
-          {admin && <button class="btn-app btn-app--ghost" type="button" data-pj="resolve_cancel" data-confirm="Tap again: cancel and refund the client">Cancel and refund</button>}
+          {ok('decline') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="decline" data-confirm="This closes the project.">Decline</button>}
+          {ok('withdraw') && <button class="btn-app btn-app--ghost btn-app--lg" type="button" data-pj="withdraw" data-confirm="This closes the project. You can ask again later.">Withdraw</button>}
+          {admin && <button class="btn-app" type="button" data-pj="resolve_complete" data-confirm="This completes the project and pays the provider.">Complete it</button>}
+          {admin && <button class="btn-app btn-app--ghost" type="button" data-pj="resolve_cancel" data-confirm="This cancels the project and refunds the client.">Cancel and refund</button>}
         </div>
         {role === 'provider' && p.status === 'completed' && p.payState === 'paid' && <p class="sv-fine" style="margin-top:var(--s-3)">Your payout has not gone out yet (the payment may still be settling). <button class="report-link" type="button" data-sv-act="release" data-body={body({ id: p.id })}>Try again</button></p>}
         {ok('revise') && (
@@ -178,7 +178,7 @@ const body = (o: unknown) => JSON.stringify(o);
         <details class="sv-block">
           <summary class="link">Something wrong?</summary>
           <div class="pj-now__a" style="margin-top:var(--s-3)">
-            {ok('cancel') && <button class="btn-app btn-app--ghost" type="button" data-pj="cancel" data-confirm={p.payState === 'paid' ? 'Tap again: cancel and refund in full' : 'Tap again to cancel'}>Cancel project</button>}
+            {ok('cancel') && <button class="btn-app btn-app--ghost" type="button" data-pj="cancel" data-danger data-confirm={p.payState === 'paid' ? 'This ends the project and refunds the client in full.' : 'This ends the project for both of you.'}>Cancel project</button>}
             {ok('dispute') && <button class="btn-app btn-app--ghost" type="button" data-pj="dispute">Ask Opus to review</button>}
           </div>
           {ok('dispute') && !ok('deliver') && !ok('revise') && <label class="field" style="margin-top:var(--s-3)"><span>What went wrong</span><textarea class="textarea" data-note maxlength="1000"></textarea></label>}
@@ -190,29 +190,29 @@ const body = (o: unknown) => JSON.stringify(o);
 </BaseLayout>
 <script>
   import { bindForm, values } from '@/scripts/form';
-  import { bindActions, svPost } from '@/scripts/services';
+  import { bindActions, sayNext, svConfirm, svPost } from '@/scripts/services';
   const root = document.querySelector<HTMLElement>('[data-project]')!;
   const id = root.dataset.project!;
   const box = root.querySelector<HTMLElement>('[data-sv-status]')!;
   const say = (m: string) => { box.className = 'form-status notice notice--error'; box.setAttribute('role', 'alert'); box.textContent = m; box.scrollIntoView({ block: 'nearest' }); };
   const prop = root.querySelector<HTMLFormElement>('[data-propose]');
-  if (prop) bindForm(prop, { url: '/api/services/act', busyLabel: 'Sending…', body: (f) => ({ ...values(f), id, action: 'propose' }), onSuccess: () => location.reload() });
+  if (prop) bindForm(prop, { url: '/api/services/act', busyLabel: 'Sending…', body: (f) => ({ ...values(f), id, action: 'propose' }), onSuccess: () => { sayNext('Proposal sent'); location.reload(); } });
   const room = root.querySelector<HTMLFormElement>('[data-room]');
-  if (room) bindForm(room, { url: '/api/services/workroom', busyLabel: 'Sharing…', body: (f) => ({ ...values(f), id }), onSuccess: () => location.reload() });
+  if (room) bindForm(room, { url: '/api/services/workroom', busyLabel: 'Sharing…', body: (f) => ({ ...values(f), id }), onSuccess: () => { sayNext('Shared'); location.reload(); } });
+  const DONE: Record<string, string> = { accept: 'Proposal accepted', deliver: 'Marked as delivered', complete: 'Delivery approved', revise: 'Changes requested', decline: 'Declined', withdraw: 'Withdrawn', cancel: 'Project cancelled', dispute: 'Sent to Opus for review', resolve_complete: 'Completed', resolve_cancel: 'Cancelled' };
   root.querySelectorAll<HTMLButtonElement>('[data-pj]').forEach((b) => {
-    const label = b.textContent ?? '';
-    let armed = 0;
+    const label = (b.textContent ?? '').trim();
     b.addEventListener('click', async () => {
       const action = b.dataset.pj!;
       const note = root.querySelector<HTMLTextAreaElement>('[data-note]')?.value.trim() ?? '';
       const agree = root.querySelector<HTMLInputElement>('[data-agree]')?.checked ?? false;
       if (action === 'accept' && !agree) return say('Tick the box to agree first.');
       if ((action === 'revise' && note.length < 10) || (action === 'dispute' && note.length < 20)) { root.querySelector<HTMLTextAreaElement>('[data-note]')?.focus(); return say(action === 'revise' ? 'Say what should change, in the box.' : 'Describe what went wrong, in a sentence or two.'); }
-      if (b.dataset.confirm && Date.now() - armed > 4000) { armed = Date.now(); b.textContent = b.dataset.confirm; setTimeout(() => { if (!b.disabled) b.textContent = label; }, 4000); return; }
-      b.disabled = true; b.textContent = 'Working…';
+      if (b.dataset.confirm && !(await svConfirm(label + '?', b.dataset.confirm, label, b.hasAttribute('data-danger')))) return;
+      b.disabled = true; b.dataset.busy = '';
       const { ok, data } = await svPost('act', { id, action, note, agree, price: Number(root.dataset.price), seen: Number(root.dataset.seen) });
-      if (ok) return location.assign('/projects/' + id);
-      b.disabled = false; b.textContent = label; say(String(data.error ?? 'That didn’t work. Try again.'));
+      if (ok) { sayNext(DONE[action] ?? 'Done'); return location.assign('/projects/' + id); }
+      b.disabled = false; delete b.dataset.busy; say(String(data.error ?? 'That didn’t work. Try again.'));
     });
   });
   bindActions(root);

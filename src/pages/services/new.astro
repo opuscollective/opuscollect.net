@@ -73,7 +73,7 @@ const dollars = (c: number | null) => (c == null ? '' : String(c / 100));
         </details>
         <div data-status class="form-status"></div>
         <div><button class="btn-app btn-app--lg btn-app--block" type="submit">{s ? 'Save' : 'List this service'}</button></div>
-        {s && <button class="btn-app btn-app--ghost btn-app--block" type="button" data-sv-act="service-state" data-body={JSON.stringify({ id: s.id, to: 'removed' })} data-confirm="Tap again to remove it" data-go="/services/mine">Remove this service</button>}
+        {s && <button class="btn-app btn-app--ghost btn-app--block" type="button" data-sv-act="service-state" data-body={JSON.stringify({ id: s.id, to: 'removed' })} data-confirm="It leaves Services and your profile. Projects already started are not affected." data-done="Service removed" data-danger data-go="/services/mine">Remove this service</button>}
       </form>
     </div>
   </section>
