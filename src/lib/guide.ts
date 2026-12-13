@@ -58,7 +58,7 @@ export const GUIDES: GuideItem[] = [
   },
   {
     id: 'world-map', version: 1, kind: 'hint', order: 20, only: 'phone',
-    anchor: '[data-world-map-open]',
+    anchor: ".world[data-view='list'] .world__mode",
     on: ['/world'],
     title: 'The map is one tap away',
     body: 'World opens on people and places. Open the map to travel the globe and see who is live.',

@@ -1250,3 +1250,8 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wg__live:hover { background: rgb(0 0 0 / .7); }
 .wg__live:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .live-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+
+/* Maturation (2026-12-13): nothing in World reads under 13px; only the tiny status tags (Sample, photo credit) stay at 11. */
+.world { --wt-meta: 13px; }
+.world .wt__meta, .world .wt--grid .wt__meta, .world .wg__meta, .world .wg-ev__when, .world .wlive__head a { font-size: 13px; }
+.world .wg__kicker, .world .wt__sample, .world .wg__credit, .world .wg__credit a { font-size: 11px; }

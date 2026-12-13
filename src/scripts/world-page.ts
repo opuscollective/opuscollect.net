@@ -227,7 +227,9 @@ export async function initWorld(root: HTMLElement) {
   const askedView = new URLSearchParams(location.search).get('view');
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
   // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
-  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? readPref()[device()]);
+  // Phones open on the content (people, studios, sessions); the map is one tap away, full screen, and is never the
+  // opening view unless a link asked for it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
+  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? 'list' : readPref()[device()]));
 
   function setView(v: View, save = true) {
     v = fit(v);

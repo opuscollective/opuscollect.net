@@ -210,6 +210,16 @@ a.rowi:hover, button.rowi:hover { background: var(--fill-2); }
 .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn--fill { background: var(--fill-2); }
 
+/* Switch: <label class="sw"><input type="checkbox"><i></i></label>. On is full-strength ink. */
+.sw { position: relative; flex: none; display: inline-block; width: 52px; height: 32px; }
+.sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sw i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--line-strong); transition: background-color var(--m-hover) var(--m-ease); pointer-events: none; }
+.sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 3px var(--shadow-c); transition: transform var(--m-hover) var(--m-ease); }
+.sw input:checked + i { background: var(--text); }
+.sw input:checked + i::after { transform: translateX(20px); }
+.sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
+.sw input:disabled + i { opacity: 0.5; }
+
 /* Paid: the one mark that says money is involved. Plain words on an outline, never a colour, so it reads the same
    beside voluntary collaboration everywhere (profiles, Demos, Sessions, Discover). */
 .paid { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); font-size: var(--fs-meta); font-weight: var(--fw-title); letter-spacing: 0.01em; line-height: 1; white-space: nowrap; }

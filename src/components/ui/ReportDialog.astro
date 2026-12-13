@@ -7,7 +7,7 @@
  */
 import { REPORT_REASONS } from '@/server/reports';
 ---
-<dialog class="rpt" data-report-dialog aria-labelledby="rpt-t">
+<dialog class="rpt sheet" data-report-dialog aria-labelledby="rpt-t">
   <form class="rpt__f" method="dialog" data-report-form novalidate>
     <h2 class="rpt__t" id="rpt-t">Report <span data-report-what>this</span></h2>
     <p class="rpt__s">Only Opus sees who reported. Nothing is removed automatically; a person reads every report.</p>
@@ -68,11 +68,11 @@ import { REPORT_REASONS } from '@/server/reports';
   }
 </script>
 <style is:global>
-  .rpt { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -30px rgba(0, 0, 0, .6); overflow: auto; }
-  .rpt::backdrop { background: rgba(0, 0, 0, .55); }
+  /* The shell (size, corners, scrim, bottom sheet on phones) is the shared .sheet in system.css. */
+  dialog.rpt[open] { overflow-y: auto; }
   .rpt__f, .rpt__done { display: flex; flex-direction: column; gap: 16px; padding: clamp(20px, 5vw, 28px); }
   .rpt__f[hidden], .rpt__done[hidden] { display: none; }
-  .rpt__t { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .rpt__t { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
   .rpt__s { margin: -8px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
   .rpt__r { margin: 0; padding: 0; border: 0; }
   .rpt__r legend { margin-bottom: 4px; padding: 0; }
@@ -80,7 +80,7 @@ import { REPORT_REASONS } from '@/server/reports';
   .rpt__o input { width: 18px; height: 18px; margin: 0; accent-color: var(--text); }
   .rpt__e { margin: 0; font-size: var(--fs-sub); color: var(--danger, #e5484d); }
   .rpt__a { display: flex; justify-content: flex-end; gap: 8px; }
-  @media (max-width: 520px) { .rpt__a .btn-app { flex: 1; } }
+  @media (max-width: 640px) { .rpt__a .btn-app { flex: 1; min-height: var(--h-ctl-lg); } }
   /* The quiet "Report" link under a page's content. */
   .report-link { display: inline-flex; align-items: center; min-height: var(--h-ctl); padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-sub); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
   .report-link:hover { color: var(--text); }
