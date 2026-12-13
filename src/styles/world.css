@@ -1255,3 +1255,4 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .world { --wt-meta: 13px; }
 .world .wt__meta, .world .wt--grid .wt__meta, .world .wg__meta, .world .wg-ev__when, .world .wlive__head a { font-size: 13px; }
 .world .wg__kicker, .world .wt__sample, .world .wg__credit, .world .wg__credit a { font-size: 11px; }
+.world .wg-ev__when { color: var(--text-2); text-transform: none; letter-spacing: 0; }

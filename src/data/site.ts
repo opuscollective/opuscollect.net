@@ -162,12 +162,12 @@ export const MEMBER_MORE = [
  * The phone menu (Bogo 2026-12-12): a drawer that slides in from the left of the top bar. It opens on the member's
  * own identity, then the secondary places in groups. Only what works today is listed; a future product (Marketplace,
  * Charts, Airplay, Venues) gets a row here, in its group or a new one, on the day it works, and never a tab.
- * `sessions` rows are drawn only once Sessions has given its tab to Discover (DISCOVER_ENABLED).
+ * A `when: 'discover'` row is drawn only while Discover is on (DISCOVER_ENABLED): Home, which then has no tab of its own.
  */
 export const MEMBER_DRAWER: { title: string; links: { label: string; href: string; icon: string; when?: 'discover'; badge?: 'req' | 'ses'; discord?: boolean; services?: boolean }[] }[] = [
   { title: 'Yours', links: [
+    { label: 'Home', href: '/account/world', icon: 'home', when: 'discover' },
     { label: 'Works', href: '/works/mine', icon: 'disc' },
-    { label: 'Sessions', href: '/world?show=sessions', icon: 'wave', when: 'discover', badge: 'ses' },
     { label: 'Groups', href: '/clans/mine', icon: 'group' },
     { label: 'Events', href: '/events', icon: 'ticket' },
     // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).
