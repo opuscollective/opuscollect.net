@@ -1,8 +1,19 @@
 /**
- * Feature switches. Hiring through Opus is built but OFF: without payments there is no refund path and too much
- * liability, so Bogo put it on hold (2026-11-23). Turn it on only together with payments and migration 0013.
+ * Feature switches.
+ *
+ * World's "For hire" filter, badge and shelf. Still OFF: they were written for the first hiring build (removed
+ * 2026-12-12, replaced by Services below) and count rows in the studio `services` table. Point them at
+ * `pro_services` before turning this on. Nothing else reads it.
  */
 export const HIRE_ENABLED = false;
+
+/**
+ * Professional Services, paid opportunities and projects (Bogo 2026-12-12; src/lib/services.ts, src/server/services.ts,
+ * migration 0045). With this true they are on for local work and previews; production ALSO needs SERVICES_LIVE=1 in
+ * its configuration, which is set only with Bogo's OK. Payments are a separate switch (PAY_MODE, src/server/pay.ts)
+ * and are off unless configured; no build can take real money (LIVE_PAYMENTS_APPROVED).
+ */
+export const SERVICES_ENABLED = true;
 
 /**
  * Email confirmation is REQUIRED (Bogo, 2026-11-24): Opus is a directory of real people, so nobody is public,
@@ -40,8 +51,13 @@ export const HAPPENING_ENABLED = false;
 export const FEED_ENABLED = false;
 
 /**
- * Discover (what is relevant to you regardless of place) is NOT BUILT yet, so nothing links to it. The phone tab
- * bar is ready for it (Bogo 2026-12-12: Home, World, Discover, Demos, Network): when `/discover` works, set this to
- * true and Discover takes Sessions' tab; Sessions then lives in World and in the phone menu. See MobileShell.astro.
+ * Discover (`/discover`: what is relevant to you regardless of place) is BUILT and ON (2026-12-12). It is the first
+ * phone tab and where a member lands. Bogo's latest proposal for the phone tabs is Discover, World, Demos, Sessions,
+ * Network, "with Home's role reconsidered": Home (what needs you, what is yours) gives up its tab and is reached from
+ * the bell (its "For you" list), the first row of the drawer, and the "Next for you" line at the top of Discover; on
+ * desktop Home stays on the rail. Awaiting his confirmation. Setting this to false removes every link to Discover,
+ * gives Home its tab back and lands members in World again.
  */
-export const DISCOVER_ENABLED = false;
+export const DISCOVER_ENABLED = true;
+/** Where a signed-in member lands (`/`, after signing in). */
+export const MEMBER_LANDING = DISCOVER_ENABLED ? '/discover' : '/world';

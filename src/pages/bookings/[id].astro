@@ -64,9 +64,10 @@ const NEXT: Record<string, string> = {
 </BaseLayout>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   const b = document.querySelector<HTMLButtonElement>('[data-cancel]');
   b?.addEventListener('click', async () => {
-    if (!confirm('Cancel this booking? The studio will be told and the time released.')) return;
+    if (!(await confirmSheet({ title: 'Cancel this booking?', text: 'The studio will be told and the time released.', yes: 'Cancel booking' }))) return;
     b.disabled = true;
     const r = await fetch(`/api/bookings/${b.dataset.cancel}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: 'customer', token: b.dataset.token || undefined }) });
     if (r.ok) location.reload();

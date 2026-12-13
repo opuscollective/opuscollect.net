@@ -2,6 +2,7 @@
  * Account flows: sign up, sign in, email verification, password reset, password change,
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
+import { recordConsent, requireConsent } from './consent';
 import { gate, promoteIfAdmin, spend } from './access';
 import { track } from './track';
 import type { AstroCookies } from 'astro';
@@ -74,14 +75,14 @@ export async function confirmWithCode(ctx: Ctx, user: SessionUser, body: { code?
   return { ok: true as const };
 }
 
-export async function register(ctx: Ctx, body: { email?: unknown; password?: unknown; agree?: unknown; turnstile?: unknown; access?: unknown }) {
+export async function register(ctx: Ctx, body: { email?: unknown; password?: unknown; agree?: unknown; adult?: unknown; turnstile?: unknown; access?: unknown }) {
   const db = ctx.env.DB;
   const email = normEmail(body.email);
   const password = typeof body.password === 'string' ? body.password : '';
   if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address.', 'email');
   const pwErr = passwordProblem(password);
   if (pwErr) throw new HttpError(400, pwErr, 'password');
-  if (body.agree !== true) throw new HttpError(400, 'Please accept the terms and privacy policy to continue.', 'agree');
+  requireConsent(body);
   await limit(db, `register:ip:${ctx.ip}`, 10, 60 * MIN);
   await checkTurnstile(ctx.env, body.turnstile, ctx.ip);
 
@@ -94,6 +95,7 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   const t = now();
   await db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
     .bind(id, email, await hashPassword(password), t, t).run();
+  await recordConsent(ctx.env, id, 'email');
   await audit(db, id, 'account.created');
   await spend(ctx.env, ctx.cookies, id, invite);
   await track(ctx.env, id, 'account_created');
@@ -241,7 +243,7 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   keys.push(...(await demoKeysOf(db, user.id).catch(() => [])));
   for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
   // Private settings kept outside the database: why they came to Opus, and the email switch.
-  await Promise.all([env.WAITLIST.delete('intent:' + user.id), env.WAITLIST.delete('mailoff:' + user.id)]).catch(() => {});
+  await Promise.all([env.WAITLIST.delete('intent:' + user.id), env.WAITLIST.delete('mailoff:' + user.id), env.WAITLIST.delete('discover:' + user.id)]).catch(() => {});
   await db.batch([
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),

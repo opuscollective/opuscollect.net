@@ -1,4 +1,5 @@
 ---
+import { MEMBER_LANDING } from '@/lib/features';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Hero from '@/components/home/Hero.astro';
 import { SITE } from '@/data/site';
@@ -10,7 +11,7 @@ import { recentMembers } from '@/server/people';
  * home for them is the software itself, so this address opens World, which goes to their city and greets them there.
  */
 export const prerender = false;
-if (Astro.locals.user) return Astro.redirect('/world');
+if (Astro.locals.user) return Astro.redirect(MEMBER_LANDING);
 
 // Who just joined, for the first impression. Real members only; a failure simply leaves the strip out.
 const joined = await recentMembers(Astro.locals.runtime.env).catch(() => []);

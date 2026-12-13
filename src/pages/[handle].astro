@@ -29,8 +29,8 @@ import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
 import { getPageConfig, yearsLine } from '@/server/page-config';
 import { CREATING_LABEL, DISCOVERED_LABEL } from '@/lib/creating';
-import { listHireServices } from '@/server/hire';
-import { HIRE_ENABLED } from '@/lib/features';
+import { listProfileServices, servicesReady } from '@/server/services';
+import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
 import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
@@ -100,7 +100,9 @@ const workedWith = [...withMap.values()].sort((a, b) => b.n - a.n);
 const clans = await membershipsOf(db, ownerId).catch(() => []);
 const invites = isOwner ? await myInvites(db, ownerId).catch(() => []) : [];
 const links = Object.entries(p.links).filter(([, v]) => !!v);
-const hire = HIRE_ENABLED && (p.status === 'published' || isOwner) ? await listHireServices(db, p.id).catch(() => []) : [];
+// Services: paid offers on this profile, for members only. The owner also sees paused ones.
+const offersOn = await servicesReady(Astro.locals.runtime.env);
+const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
 const usd = (c: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(c / 100);
 const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
 // Signatures (the showcase, see src/lib/showcase.ts) lead the page; with none chosen, the latest work leads on its own. Then all work, by year.
@@ -210,7 +212,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       <header class="op-hd">
         {hero
           ? <div class:list={['op-hd__ph', { 'is-art': !ownPhoto }]} style={`view-transition-name:pf-${p.handle};background-image:url(${hero})`} role="img" aria-label={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`}></div>
-          : <div class="op-hd__ph st-blank" style={`view-transition-name:pf-${p.handle}`} aria-hidden="true"></div>}
+          : <div class="op-hd__ph op-plate st-blank" style={`view-transition-name:pf-${p.handle}`} role="img" aria-label="No photo yet">
+              {isOwner && <a class="op-plate__add" href="/account/profile">Add a photo</a>}
+            </div>}
         <div class="op-hd__id">
           {founder && <p class="op-hd__over"><FounderMark /></p>}
           <div class="op-hd__line">
@@ -245,7 +249,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           {isOwner ? (
             <>
               <a class="btn-app btn-app--ghost" href="/account/profile">Edit profile</a>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+              <button class="btn-app btn-app--ghost" type="button" data-share data-guide="share-own">Share</button>
               <details class="mp__more">
                 <summary aria-label="More">···</summary>
                 <div>
@@ -315,7 +319,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       </header>
       {/* The colophon: the two dates as a quiet detail, and the page's own address, which copies on a tap. */}
       <div class="op-col">
-        <p>{page.since > 0 && <span>{CREATING_LABEL} {page.since}</span>}{since && <span>{DISCOVERED_LABEL} {since}</span>}</p>
+        <p>{where && <span><small>Based in</small>{where.split(',')[0]}</span>}{page.since > 0 && <span><small>{CREATING_LABEL}</small>{page.since}</span>}{since && <span><small>{DISCOVERED_LABEL}</small>{since}</span>}</p>
         {p.status === 'published' && <button type="button" data-share data-quiet>opuscollect.net/{p.handle}</button>}
       </div>
       {invites.length > 0 && <p class="notice" style="margin-top:20px"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
@@ -347,40 +351,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
 
-      {viewer && !isOwner && hire.length > 0 && (
-        <dialog class="cdlg" data-work aria-labelledby="wdlg-title">
-          <form class="cdlg__form" data-work-form novalidate>
-            <div class="cdlg__who"><span><b id="wdlg-title">Request to work with {p.displayName}</b><small data-work-service></small></span></div>
-            <input type="hidden" name="handle" value={p.handle} />
-            <input type="hidden" name="serviceId" />
-            <label class="field cdlg__field"><span>About the project *</span><textarea class="textarea" name="project" maxlength="1500" rows="4" placeholder="What are you making? Reference tracks, genre, what you need from them."></textarea></label>
-            <label class="field"><span>Your budget <span class="dim">(optional)</span></span><input class="input" name="budget" maxlength="120" placeholder="e.g. $200" /></label>
-            <label class="field"><span>When <span class="dim">(optional)</span></span><input class="input" name="deadline" maxlength="120" placeholder="e.g. by Dec 15, or this weekend" /></label>
-            <p class="cdlg__fine">{p.displayName} sees this and accepts or declines. If they accept, you’re connected and can message. Nothing is charged on Opus.</p>
-            <div data-status class="form-status"></div>
-            <div class="cdlg__row"><button class="btn-app btn-app--ghost" type="button" data-work-cancel>Cancel</button><button class="btn-app" type="submit">Send request</button></div>
-          </form>
-        </dialog>
-      )}
 
-      {isEmpty && !isOwner && hire.length === 0 && <p class="mp__new">{p.displayName} is new to Opus. Their work will appear here.</p>}
+      {isEmpty && !isOwner && offers.length === 0 && <p class="mp__new">{p.displayName} is new to Opus. Their work will appear here.</p>}
+      {isEmpty && isOwner && todo.length === 0 && <p class="mp__new">Your work will appear here as you add it.</p>}
       <div class="op-body">
-          {HIRE_ENABLED && (hire.length > 0 || isOwner) && (
-            <section class="op-sec mp__hire" id="hire">
-              <div class="op-sec__h"><h2>Work with {p.displayName.split(' ')[0]}</h2>{isOwner && <a href="/account/hire">Manage</a>}</div>
-              <div class="op-sec__b">
-              {hire.length > 0 ? (
-                <ul class="mp__svc" role="list">{hire.map((x) => (
-                  <li>
-                    <span><b>{x.name}</b><small>{x.mode === 'remote' ? 'Remote' : 'In person'} · from {usd(x.fromCents)}{x.description && ` · ${x.description}`}</small></span>
-                    {isOwner ? null : viewer ? <button class="btn-app btn-app--ghost" type="button" data-work-open data-sid={x.id} data-sname={x.name}>Request</button> : <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Request</a>}
-                  </li>
-                ))}</ul>
-              ) : <p class="dim">Offer a beat, a mix or a session, remote or in person. <a class="link" href="/account/hire">List a service</a></p>}
-              {hire.length > 0 && !isOwner && <p class="dim mp__fine">“From” prices are a guide. You agree the details and payment directly; Opus doesn’t take payment yet.</p>}
-              </div>
-            </section>
-          )}
           {order.map((key) => key === 'photos' ? photos.length > 0 && (
             <section class="op-sec" id="photos">
               <div class="op-sec__h"><h2>Photos</h2>{isOwner && <a href="/account/photos">Manage</a>}</div>
@@ -462,6 +436,24 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </div>
             </section>
           ))}
+          {(offers.length > 0 || (isOwner && offersOn)) && (
+            <section class="op-sec" id="services">
+              <div class="op-sec__h"><h2>Services</h2>{isOwner && <a href="/services/mine">Manage</a>}</div>
+              <div class="op-sec__b">
+              {offers.length > 0 ? (
+                <ul class="rows mp__svc" role="list">{offers.map((x) => (
+                  <li>
+                    <a class="mp__svc-a" href={'/services/' + x.id}>
+                      <b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b>
+                      <small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small>
+                    </a>
+                    <span class="mp__svc-p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
+                  </li>
+                ))}</ul>
+              ) : <p class="dim">Offer what you do as a paid service: a mix, a feature, a beat, a shoot. <a class="link" href="/services/new">Add a service</a></p>}
+              </div>
+            </section>
+          )}
           {workingOn.length > 0 && (
             <section class="op-sec" id="working-on">
               <div class="op-sec__h"><h2>Working on</h2>{isOwner && <a href="/demos">Manage</a>}</div>
@@ -540,7 +532,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           {/* The owner's own to-do, closed and last: the page above is what everyone else sees. */}
           {isOwner && todo.length > 0 && (
             <details class="op-todo">
-              <summary><span>Finish your profile</span><small>{todo.length} {todo.length === 1 ? 'suggestion' : 'suggestions'} · only you see this</small></summary>
+              <summary><span>Finish your profile</span><small>{todo.length} {todo.length === 1 ? 'suggestion' : 'suggestions'} · only you see this</small><i aria-hidden="true"></i></summary>
               <ul role="list">{todo.map((u) => <li><b>{u.label}</b><span>{u.hint}</span><a href={u.href}>{u.cta}</a></li>)}</ul>
             </details>
           )}
@@ -573,13 +565,18 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp-preview b { color: var(--text); font-weight: var(--fw-ui); }
 
   /* Masthead: the portrait and the identity start on one line; the name leads. */
-  .op-hd { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+  .op-hd { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
+  .op-hd__ph { align-self: start; }
   .op-hd__ph { aspect-ratio: 4 / 5; border-radius: var(--r-xs); background: var(--surface-sunken) center 22% / cover no-repeat; }
   .op-hd__ph.is-art { aspect-ratio: 1; background-position: center; box-shadow: inset 0 0 0 1px var(--line); }
-  .op-hd__ph.st-blank { aspect-ratio: 1; box-shadow: inset 0 0 0 1px var(--line); }
-  .op-hd__ph.st-blank::before { width: 44px; opacity: .5; }
+  /* No photo: a composed plate, still the quiet mark, never a dead grey box. */
+  .op-hd__ph.st-blank { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-panel); background: radial-gradient(120% 90% at 30% 20%, var(--fill-2), var(--fill) 70%); box-shadow: none; overflow: hidden; }
+  .op-hd__ph.st-blank::before { width: 28%; max-width: 84px; opacity: .22; }
+  .op-plate__add { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 16px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; }
+  .op-plate__add:hover { color: var(--text); background: var(--surface-hover); }
   .is-founder .op-hd__ph { box-shadow: 0 0 0 1px color-mix(in oklab, #c99a3c 55%, transparent); }
-  .op-hd__id { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .op-hd__id { min-width: 0; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; }
+  .op-hd__act { margin-top: auto; padding-top: 28px; }
   .op-hd__over { margin: 0 0 14px; }
   .op-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; letter-spacing: .2em; }
   .op-hd__line { display: flex; align-items: flex-end; gap: 14px; max-width: 100%; position: relative; }
@@ -600,7 +597,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp__soc :global(.soc a) { width: 40px; height: 40px; box-shadow: none; color: var(--text); }
   .op-hd__link { font-size: var(--fs-ui); color: var(--text-2); text-decoration: none; } .op-hd__link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
   .op-hd__link i { font-style: normal; color: var(--text-3); }
-  .op-hd__act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 28px; }
+  .op-hd__act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .mp__state { display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
   .mp__state::before { content: ''; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
   /* The "···" menu and the Verified note share the menu surface. */
@@ -609,10 +606,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp__more summary::-webkit-details-marker, .mp__vf summary::-webkit-details-marker { display: none; }
   .mp__more summary:hover { color: var(--text); background: var(--surface-hover); }
   .mp__more summary:focus-visible, .mp__vf summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .mp__more div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .mp__more div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); }
   .mp__more button, .mp__more-link { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; cursor: pointer; }
   .mp__more button { color: var(--danger); } .mp__more button.mp__more-plain { color: var(--text); }
   .mp__more button:hover, .mp__more-link:hover { background: var(--surface-hover); }
+  :global(.mp__sheet) { display: grid; gap: 2px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  :global(.mp__sheet button), :global(.mp__sheet .mp__more-link) { display: block; width: 100%; min-height: var(--h-ctl-lg); padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-body); text-decoration: none; display: flex; align-items: center; }
+  :global(.mp__sheet button[data-block]), :global(.mp__sheet button[data-report-kind]), :global(.mp__sheet button[data-conn-act='remove']) { color: var(--danger); }
+  :global(.mp__sheet button.mp__more-plain) { color: var(--text); }
   .mp__vf { display: grid; flex: none; margin-bottom: .5em; }
   .mp__vf summary { list-style: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
   .mp__vf > div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: min(300px, 78vw); padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
@@ -624,11 +625,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp__shared b { font-weight: var(--fw-ui); color: var(--text); }
   .mp__shared i { font-style: normal; opacity: .6; }
   .mp__note { margin: 16px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
-  .mp__new { margin: 40px 0 0; padding-left: calc(var(--col) + var(--gap)); color: var(--text-2); font-size: var(--fs-body); }
+  .mp__new { margin: 28px 0 0; padding: 18px 20px; border-radius: var(--r-panel); background: var(--fill); color: var(--text-2); font-size: var(--fs-body); }
 
   /* Colophon: the two dates as a quiet detail, and the page's own address. */
-  .op-col { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; margin-top: clamp(28px, 4vw, 44px); padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: var(--fs-label); letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .op-col p { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; }
+  .op-col { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 32px; margin-top: clamp(28px, 4vw, 44px); padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: var(--fs-ui); color: var(--text); font-variant-numeric: tabular-nums; }
+  .op-col p { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; }
+  .op-col p span { display: flex; flex-direction: column; gap: 2px; }
+  .op-col p small { font-size: var(--fs-meta); color: var(--text-3); }
   .op-col button { all: unset; cursor: pointer; text-transform: none; letter-spacing: .02em; font-size: var(--fs-sub); color: var(--text-2); }
   .op-col button:hover { color: var(--text); } .op-col button:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: 2px; }
 
@@ -653,7 +656,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .rl-lead__t h3 { margin: 10px 0 0; font-size: clamp(1.7rem, 1rem + 2.2vw, 2.75rem); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.02; overflow-wrap: anywhere; }
   .rl-lead__t h3 a { color: inherit; text-decoration: none; }
   .rl-lead__by { margin: 10px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
-  .rl-lead__t .rl__k { margin: 0; font-size: var(--fs-label); letter-spacing: .16em; text-transform: uppercase; }
+  .rl-lead__t .rl__k { margin: 0; font-size: var(--fs-meta); color: var(--text-2); }
   .rl-lead__t .rl__about { max-width: 44ch; margin-top: 12px; font-size: var(--fs-ui); -webkit-line-clamp: 5; }
   .rl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 20px; margin: 0; padding: 0; list-style: none; }
   .rl:not(.is-all) li:nth-child(n+7) { display: none; }
@@ -728,21 +731,25 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .op-cities a > i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
   .op-cities a:hover > i { transform: translateX(4px); color: var(--text); }
   .op-cities a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  /* Dormant with paid hiring (HIRE_ENABLED): kept plain so it is ready when payments arrive. */
-  .mp__svc { display: grid; margin: 0; padding: 0; list-style: none; }
-  .mp__svc li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  /* Services: paid offers, one row each. */
+  .mp__svc { margin: 0; padding: 0; list-style: none; }
+  .mp__svc li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 14px 16px; } .mp__svc li + li { box-shadow: inset 0 1px 0 var(--line-faint); }
   .mp__svc small { display: block; margin-top: 3px; font-size: var(--fs-sub); color: var(--text-3); } .mp__svc b { font-weight: var(--fw-ui); }
-  .mp__fine { margin-top: 10px; font-size: var(--fs-sub); }
+  .mp__svc-a { color: inherit; text-decoration: none; min-width: 0; } .mp__svc-a:hover b { text-decoration: underline; } .mp__svc em { font-style: normal; color: var(--text-3); font-weight: 400; }
+  .mp__svc-p { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-weight: var(--fw-ui); }
 
   /* The owner's to-do: closed, last, never in the way. */
-  .op-todo { margin-top: clamp(28px, 4vw, 48px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .op-todo summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 0; cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
-  .op-todo summary::-webkit-details-marker { display: none; } .op-todo summary small { font-size: var(--fs-sub); font-weight: 400; color: var(--text-3); }
-  .op-todo summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .op-todo ul { margin: 0; padding: 0 0 8px; list-style: none; }
-  .op-todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 11px 0; border-top: 1px solid var(--line-faint, var(--line)); font-size: var(--fs-ui); }
+  .op-todo { margin-top: clamp(24px, 3vw, 36px); border-radius: var(--r-panel); background: var(--fill); }
+  .op-todo summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 16px 20px; cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: var(--fw-ui); position: relative; padding-right: 48px; }
+  .op-todo summary small { margin-left: auto; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
+  .op-todo summary i { position: absolute; right: 22px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--m-fast, .2s); }
+  .op-todo[open] summary i { transform: rotate(225deg); margin-top: -2px; }
+  .op-todo summary::-webkit-details-marker { display: none; }
+  .op-todo summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-panel); }
+  .op-todo ul { margin: 0; padding: 0 20px 8px; list-style: none; }
+  .op-todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--line); font-size: var(--fs-ui); }
   .op-todo li b { font-weight: var(--fw-ui); } .op-todo li span { grid-column: 1; font-size: var(--fs-sub); color: var(--text-3); }
-  .op-todo li a { grid-column: 2; grid-row: 1 / span 2; font-size: var(--fs-sub); color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; white-space: nowrap; }
+  .op-todo li a { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); background: var(--fill-2); font-size: var(--fs-sub); color: var(--text); text-decoration: none; white-space: nowrap; }
 
   /* Foot: every profile says where it came from. */
   .op-ft { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-top: clamp(36px, 5vw, 64px); padding-top: 18px; border-top: 1px solid var(--line); }
@@ -759,15 +766,20 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .op-sec__h { position: static; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; }
     .op-sec__h a { margin: 0 0 0 auto; }
     .op-cities { grid-template-columns: minmax(0, 1fr); }
-    .mp__new { padding-left: 0; }
   }
   /* Phones are their own composition: the portrait at full width, then the name; the actions share one row; works go two across. */
   @media (max-width: 600px) {
     .op { padding-top: 16px; padding-bottom: 48px; }
     .op-hd { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-    .op-hd__ph { max-height: 62svh; width: 100%; }
-    .op-hd__ph.is-art { max-height: none; }
-    .op-hd__ph.st-blank { aspect-ratio: 16 / 9; }
+    /* A member's own photograph runs edge to edge and the name stands on it; with no photograph the picture is a small tile
+       and the name leads, so the first work is in the first screen (Bogo 2026-12-13). */
+    .op-hd { gap: 0; }
+    .op-hd__ph { position: relative; width: auto; margin: -16px calc(-1 * var(--gutter)) 0; aspect-ratio: auto; height: min(54svh, 118vw); border-radius: 0; background-position: center 18%; }
+    .op-hd__ph::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 26%, transparent 58%); }
+    .op-hd__ph:not(.is-art):not(.st-blank) + .op-hd__id { position: relative; margin-top: -76px; }
+    .op-hd__ph.is-art, .op-hd__ph.st-blank { width: 96px; height: 96px; margin: 4px 0 18px; aspect-ratio: 1; border-radius: var(--r-md); }
+    .op-hd__ph.is-art::after, .op-hd__ph.st-blank::after { content: none; }
+    .op-hd__ph.st-blank .op-plate__add { display: none; }
     .op-hd__name { font-size: clamp(2.5rem, 12.5vw, 3.4rem); }
     .op-hd__line { gap: 10px; }
     .op-hd__roles { margin-top: 14px; }
@@ -775,8 +787,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .op-hd__where { flex-direction: column; gap: 3px; } .op-hd__where > * + *::before { content: none; }
     .op-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl-lg); padding-inline: 10px; white-space: nowrap; }
     .op-hd__act .mp__more:last-child div { left: auto; right: 0; }
-    .op-col { flex-direction: column; gap: 8px; }
-    .op-col p { gap: 4px 20px; }
+    .op-col { flex-direction: row; align-items: flex-end; gap: 10px 20px; margin-top: 22px; padding: 14px 0; }
+    .op-col p { gap: 10px 24px; }
     .op-sec { padding: 28px 0; }
     .rl-lead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .rl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
@@ -798,12 +810,28 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { bindForm } from '@/scripts/form';
   document.querySelector<HTMLButtonElement>('[data-all-credits]')?.addEventListener('click', (e) => { document.querySelector('[data-credits]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   document.querySelector<HTMLButtonElement>('[data-all-works]')?.addEventListener('click', (e) => { document.querySelector('[data-works]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
-  // Share: the phone's own share sheet, else the address is copied.
+  // Share: the phone's own share sheet, else the address is copied and a toast says so at once.
+  const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
   document.querySelectorAll<HTMLButtonElement>('[data-share]').forEach((b) => b.addEventListener('click', async () => {
     const url = location.origin + location.pathname;
-    try { if (navigator.share && !b.dataset.quiet) { await navigator.share({ title: document.title, url }); return; } } catch { return; }
-    try { await navigator.clipboard.writeText(url); const was = b.textContent; b.textContent = 'Link copied'; setTimeout(() => { b.textContent = was; }, 1600); } catch { /* nothing to copy to */ }
+    try { if (navigator.share && !b.hasAttribute('data-quiet') && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: document.title, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast('Could not copy the link. Copy it from the address bar.', true); }
   }));
+  // The "···" menu: a menu on desktop, a bottom sheet on phones (its items move into the sheet and back).
+  document.querySelectorAll<HTMLDetailsElement>('details.mp__more').forEach((d) => {
+    const menu = d.querySelector<HTMLElement>(':scope > div'); if (!menu) return;
+    d.addEventListener('toggle', () => { if (d.open && !matchMedia('(max-width: 600px)').matches) { const close = (e: Event) => { if (!d.contains(e.target as Node)) { d.open = false; document.removeEventListener('click', close); } }; setTimeout(() => document.addEventListener('click', close), 0); } });
+    d.querySelector('summary')?.addEventListener('click', (e) => {
+      if (!matchMedia('(max-width: 600px)').matches) return;
+      e.preventDefault();
+      const dlg = document.createElement('dialog'); dlg.className = 'sheet'; dlg.setAttribute('aria-label', 'More');
+      dlg.innerHTML = '<div class="sheet__head"><h2>More</h2><button type="button" class="icon-btn" data-sheet-close aria-label="Close">×</button></div><div class="sheet__body mp__sheet"></div>';
+      const body = dlg.querySelector('.sheet__body')!; while (menu.firstChild) body.append(menu.firstChild);
+      document.body.append(dlg); dlg.showModal();
+      dlg.addEventListener('click', (ev) => { const t = ev.target as HTMLElement; if (t === dlg || t.closest('[data-sheet-close]') || t.closest('.mp__sheet a, .mp__sheet button[data-report-kind]')) dlg.close(); });
+      dlg.addEventListener('close', () => { while (body.firstChild) menu.append(body.firstChild); dlg.remove(); });
+    });
+  });
   // Credits by role.
   const flt = document.querySelector<HTMLElement>('[data-role-filter]');
   flt?.addEventListener('click', (e) => {
@@ -835,21 +863,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   dlg?.addEventListener('close', () => open?.focus());
   // Arriving from a World preview's Connect button opens the dialog directly.
   if (new URLSearchParams(location.search).get('connect') === '1' && open) openDlg();
-  if (form) bindForm(form, { url: '/api/connections', busyLabel: 'Sending…', onSuccess: () => { location.href = location.pathname; } });
+  if (form) bindForm(form, { url: '/api/connections', busyLabel: 'Sending…', onSuccess: () => { (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Request sent'); setTimeout(() => { location.href = location.pathname; }, 700); } });
 
 
   // Request to work: a small dialog that sends project details to the member.
-  const wdlg = document.querySelector<HTMLDialogElement>('[data-work]');
-  const wform = wdlg?.querySelector<HTMLFormElement>('[data-work-form]');
-  document.querySelectorAll<HTMLButtonElement>('[data-work-open]').forEach((b) => b.addEventListener('click', () => {
-    if (!wdlg || !wform) return;
-    (wform.elements.namedItem('serviceId') as HTMLInputElement).value = b.dataset.sid!;
-    const l = wdlg.querySelector<HTMLElement>('[data-work-service]'); if (l) l.textContent = b.dataset.sname ?? '';
-    wdlg.showModal();
-  }));
-  wdlg?.addEventListener('click', (e) => { if (e.target === wdlg) wdlg.close(); });
-  wdlg?.querySelector('[data-work-cancel]')?.addEventListener('click', () => wdlg.close());
-  if (wform) bindForm(wform, { url: '/api/hire/request', busyLabel: 'Sending…', onSuccess: () => { wdlg?.close(); const n = document.createElement('p'); n.className = 'mp__note'; n.textContent = 'Request sent. You’ll see their answer in Requests.'; document.querySelector('.mp__head')?.after(n); } });
 
   // Cancel, accept, decline and remove, right here on the profile.
   const cstatus = document.querySelector<HTMLElement>('[data-conn-status]');

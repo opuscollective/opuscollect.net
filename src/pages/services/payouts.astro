@@ -1,0 +1,35 @@
+---
+/** Getting paid: the member's payout account with the payment provider. Only exists while payments are configured. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { payoutState, servicesReady } from '@/server/services';
+import '@/styles/app.css';
+import '@/styles/services.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/services/payouts'));
+const env = Astro.locals.runtime.env;
+if (!(await servicesReady(env))) return new Response(null, { status: 404 });
+const pay = await payoutState(env, user, true);
+if (!pay.on) return Astro.redirect('/services/mine');
+---
+<BaseLayout title="Payouts" noindex>
+  <section class="app">
+    <div class="pg pg--form sv" data-sv-scope>
+      <a class="sv__back" href="/services/mine"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Your services</a>
+      <h1 class="pg-title">Payouts</h1>
+      {pay.test && <p class="notice notice--warn" style="margin-top:var(--s-4)"><b>Test mode.</b> No real money moves. Use test details only.</p>}
+      <div class="pj-now">
+        <p class="pj-now__s"><span class="sv-state" data-needs={pay.ready ? undefined : ''}>{pay.ready ? 'Ready' : pay.account ? 'Not finished' : 'Not set up'}</span></p>
+        <p class="pj-now__l">{pay.ready ? 'You can be paid for projects.' : 'Set up payouts to be paid through Opus.'}</p>
+        {!pay.ready && <p class="sv-fine" style="margin-top:var(--s-2)">{pay.provider === 'stripe' ? 'Stripe, our payment partner, confirms who you are and where to send your money. Opus never sees your bank details.' : 'This build uses a stand-in payment service for testing.'}{pay.detail && ' ' + pay.detail}</p>}
+        {!pay.ready && <div class="pj-now__a"><button class="btn-app" type="button" data-sv-act="payouts">{pay.account ? 'Continue setup' : 'Set up payouts'}</button></div>}
+        <div data-sv-status class="form-status"></div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { bindActions } from '@/scripts/services';
+  bindActions();
+</script>

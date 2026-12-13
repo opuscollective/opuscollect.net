@@ -2,6 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
 import { turnstileOn } from '@/server/turnstile';
+import AuthFrame from '@/components/auth/AuthFrame.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
@@ -36,96 +37,98 @@ const OPTIONS = [
 ];
 ---
 <BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with musicians around the world." noindex assistant={false} messages={false}>
-  <section class="app app--center">
-    <div class="app__wrap su">
+  <AuthFrame>
       {gated && !adminDoor ? (
         <div class="su__gate">
-          <h1 class="su__title">Opus is open by invitation.</h1>
-          <p class="su__lead">We’re starting with a small group of creatives. If someone sent you an invitation, open their link or type the code from it.</p>
-          {note && <p class="notice" role="status">{note}</p>}
-          <form class="form" data-code novalidate>
+          <h1 class="au__t">Opus is open by invitation.</h1>
+          <p class="au__lead">We’re starting with a small group of creatives. If someone sent you an invitation, open their link or type the code from it.</p>
+          {note && <p class="au__err" role="status" style="margin-top:20px">{note}</p>}
+          <form class="au__form" data-code novalidate>
             <label class="field"><span>Invitation code</span>
               <input class="input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16" required />
             </label>
             <div data-status class="form-status"></div>
-            <button class="btn-app btn-app--block" type="submit">Continue</button>
+            <button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button>
           </form>
           <details class="su__ask">
             <summary>I don’t have an invitation</summary>
-            <form class="form" data-ask novalidate>
-              <p class="su__lead">Leave your email and we’ll send you one as places open.</p>
+            <form class="au__form" data-ask novalidate>
+              <p class="au__lead" style="margin:0">Leave your email and we’ll send you one as places open.</p>
               <label class="field"><span>Your name</span><input class="input" name="name" autocomplete="name" maxlength="120" required /></label>
               <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" required /></label>
               <label class="field"><span>What you do <small>(optional)</small></span><input class="input" name="artist_name" maxlength="120" placeholder="Producer in Atlanta" /></label>
               <label class="field check"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation.</span></label>
               <div data-status class="form-status"></div>
-              <button class="btn-app btn-app--ghost btn-app--block" type="submit">Ask for an invitation</button>
+              <button class="btn-app btn-app--ghost btn-app--lg btn-app--block" type="submit">Ask for an invitation</button>
             </form>
           </details>
-          <p class="app__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+          <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
         </div>
       ) : choosing ? (
         <>
-          <h1 class="su__title">What are you setting up on Opus?</h1>
-          <ul class="su__opts" role="list">
+          <h1 class="au__t">What are you setting up on Opus?</h1>
+          <p class="au__lead">Start with you. You can add a group or a studio later from the same account.</p>
+          <ul class="au__opts" role="list">
             {OPTIONS.map((o) => {
               const inner = (
                 <>
-                  <span class="su__ico" aria-hidden="true">
-                    {o.key === 'individual' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="15" r="7.5"/><path d="M9 42c0-8.3 6.7-14 15-14s15 5.7 15 14"/></svg>}
-                    {o.key === 'group' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="16" r="6.5"/><circle cx="32" cy="18" r="5.5"/><path d="M4 41c0-7.5 5.8-12.5 13-12.5S30 33.500 30 41"/><path d="M30.500 29c6.500-.6 13.500 3.500 13.500 11.500"/></svg>}
-                    {o.key === 'label' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 43V9.500L30 5v38"/><path d="M30 18l8 3v22"/><path d="M5 43h38"/><path d="M16 15h8M16 21h8M16 27h8M16 33h8M34 28h0M34 34h0" /></svg>}
+                  <span class="au__ico" aria-hidden="true">
+                    {o.key === 'individual' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="15" r="7.5"/><path d="M9 42c0-8.3 6.7-14 15-14s15 5.7 15 14"/></svg>}
+                    {o.key === 'group' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="16" r="6.5"/><circle cx="32" cy="18" r="5.5"/><path d="M4 41c0-7.5 5.8-12.5 13-12.5S30 33.500 30 41"/><path d="M30.500 29c6.500-.6 13.500 3.500 13.500 11.500"/></svg>}
+                    {o.key === 'label' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 43V9.500L30 5v38"/><path d="M30 18l8 3v22"/><path d="M5 43h38"/><path d="M16 15h8M16 21h8M16 27h8M16 33h8" /></svg>}
                   </span>
-                  <span class="su__txt"><b>{o.title}</b><small>{o.line}</small></span>
-                  {o.soon && <span class="su__soon">Coming soon</span>}
+                  <span><b>{o.title}</b><small>{o.line}</small></span>
+                  {o.soon ? <span class="au__soon">Coming soon</span> : <span class="au__go" aria-hidden="true">→</span>}
                 </>
               );
               return (
                 <li>
-                  {o.soon ? <div class="su__opt is-soon" aria-disabled="true">{inner}</div> : <a class="su__opt" href={o.href}>{inner}</a>}
+                  {o.soon ? <div class="au__opt is-soon" aria-disabled="true">{inner}</div> : <a class="au__opt" href={o.href}>{inner}</a>}
                 </li>
               );
             })}
           </ul>
-          <p class="app__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+          <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
         </>
       ) : (
         <>
           <div data-su-account>
-          <p class="t-meta app__kicker"><a class="link" href={joining ? `/clans/invite/${inviteToken}` : '/sign-up'}>← {joining ? 'Back' : 'Change'}</a></p>
-          <h1 class="su__title">Create your account.</h1>
-          <p class="su__lead">{joining ? `You’ll join ${inviteClan!.name} as soon as your account is ready.` : goal === 'group' ? 'One account, one email. Next, you’ll set up your group.' : 'An email and a password. We’ll email you a code, then it’s your photo, your name, what you do and where.'}</p>
+          <h1 class="au__t">Create your account.</h1>
+          <p class="au__lead">{joining ? `You’ll join ${inviteClan!.name} as soon as your account is ready.` : goal === 'group' ? 'One account, one email. Next, you’ll set up your group.' : 'An email and a password, then a code we send you. After that it’s your photo, your name, what you do and where.'}</p>
 
           {!joining && <DiscordContinue next={after} terms />}
-          <form class="form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
+          <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
             <label class="field"><span>Email</span>
-              <input class="input" name="email" type="email" autocomplete="email" required inputmode="email" />
+              <input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" required inputmode="email" />
             </label>
             <label class="field"><span>Password</span>
               <input class="input" name="password" type="password" autocomplete="new-password" required minlength="10" />
               <small>At least 10 characters. A short phrase works well.</small>
             </label>
-            <label class="field check"><input type="checkbox" name="agree" required />
-              <span>I agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, the <a class="link" href="/legal/content" target="_blank">Content Policy</a> and the <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>, and I’m 18 or older.</span>
+            <label class="check"><input type="checkbox" name="agree" required />
+              <span>I agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, the <a class="link" href="/legal/content" target="_blank">Content Policy</a> and the <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
+            </label>
+            <label class="check"><input type="checkbox" name="adult" required />
+              <span>I’m 18 or older.</span>
             </label>
             {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-theme="auto" data-size="flexible" data-action="signup"></div>}
             <div data-status class="form-status"></div>
-            <button class="btn-app btn-app--block" type="submit">Create account</button>
-            <p class="su__one">One account per person. You can change your artist name any time without making a new one.</p>
+            <button class="btn-app btn-app--lg btn-app--block" type="submit">Create account</button>
+            <p class="au__fine">One account per person. You can change your artist name any time without making a new one.</p>
           </form>
-          <p class="app__alt">Already a member? <a href={signInHref}>Sign in</a></p>
+          <p class="au__alt">Already a member? <a href={signInHref}>Sign in</a></p>
+          <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>
           </div>
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>
-            <h1 class="su__title" tabindex="-1" data-su-code-title>Enter your code.</h1>
-            <p class="su__lead">We sent a 6-digit code to <b data-su-email></b>. It confirms you’re a real person, and it’s the only thing between you and World.</p>
+            <h1 class="au__t" tabindex="-1" data-su-code-title>Check your email.</h1>
+            <p class="au__lead">We sent a six-digit code to <b data-su-email></b>. It confirms you’re a real person, and it’s the only thing between you and World.</p>
             <ConfirmCode />
-            <p class="su__later"><a href={after} data-su-later>I’ll confirm later</a><span>. You can set up your profile, but you won’t appear in World until you do.</span></p>
+            <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href={after} data-su-later>I’ll confirm later</a>. You can set up your profile, but you won’t appear in World until you do.</p>
           </div>
         </>
       )}
-    </div>
-  </section>
+  </AuthFrame>
   {turnstileKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </BaseLayout>
 <script>
@@ -154,66 +157,19 @@ const OPTIONS = [
       box.querySelector<HTMLAnchorElement>('[data-su-later]')!.href = next;
       box.querySelector('[data-cc]')!.dispatchEvent(new CustomEvent('opus:cc', { detail: { emailStatus: d.emailStatus, devCode: d.devCode, next } }));
       scrollTo({ top: 0 });
+      box.querySelector<HTMLElement>('[data-su-code-title]')?.focus({ preventScroll: true });
+      box.querySelector<HTMLInputElement>('.otp input')?.focus();
     },
   });
 </script>
 <style>
-  .su .app__alt a, .su .check .link { text-decoration: none; }
-  .su .app__alt a:hover, .su .check .link:hover, .su .app__alt a:focus-visible, .su .check .link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-  .su .app__alt a:focus-visible, .su .check .link:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
-  /* Account step: hairline fields on the plain page (the colour wash is gone: Opus is black and white). */
-  .app--center:has([data-signup]), .app--center:has(.su__gate) { padding-top: clamp(56px, 9vh, 112px); }
-  .su:has(.su__gate) { max-width: var(--w-form); }
-  .su__gate .su__lead { margin-bottom: 28px; font-size: var(--fs-body, 16px); }
-  .su__ask { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
+  .su__ask { margin-top: 24px; padding-top: 8px; }
   .su__ask summary { cursor: pointer; min-height: var(--h-ctl); display: flex; align-items: center; font-size: var(--fs-ui); color: var(--text-2); list-style: none; }
   .su__ask summary::-webkit-details-marker { display: none; }
   .su__ask summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--text-3); }
   .su__ask[open] summary::after { content: '–'; }
   .su__ask summary:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-sm); }
-  .su__ask .su__lead { margin: 8px 0 20px; font-size: var(--fs-ui); }
-  .su:has([data-signup]) { max-width: 480px; }
-  .su:has([data-signup]) .su__title { font-weight: 600; font-size: clamp(2.4rem, 1.8rem + 2.6vw, 3.6rem); letter-spacing: -0.05em; }
-  .su:has([data-signup]) .su__lead { font-weight: 400; color: var(--text-3); margin-bottom: 40px; }
-  .su:has([data-signup]) .app__kicker { margin-bottom: 28px; }
-  .su:has([data-signup]) .app__kicker a { text-transform: uppercase; letter-spacing: .14em; font-size: 11.5px; color: var(--text-3); text-decoration: none; }
-  [data-signup] { display: flex; flex-direction: column; gap: 22px; }
-  [data-signup] .field > span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-  [data-signup] .input { background: transparent; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding-left: 0; padding-right: 0; min-height: 48px; font-size: 18px; font-weight: 400; box-shadow: none; }
-  [data-signup] .input:focus { background: transparent; border-bottom-color: var(--accent); }
-  [data-signup] .field small { font-size: 12.5px; }
-  [data-signup] .check { flex-direction: row; align-items: flex-start; gap: 12px; font-size: 13.5px; }
-  [data-signup] .check > span { text-transform: none; letter-spacing: 0; font-size: 13.5px; color: var(--text-2); }
-  [data-signup] .check input { margin: 0; }
-  .su__code .su__lead { margin-bottom: 28px; }
-  .su__code .su__lead b { font-weight: 500; color: var(--text); word-break: break-all; }
-  /* Doing it later is possible, and quiet on purpose. */
-  .su__later { margin: 26px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); text-align: center; }
-  .su__later a { color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-  .su__later a:hover { color: var(--text); }
-  .su__one { margin: -6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); text-align: center; }
-  .su { max-width: 560px; }
-  .app__wrap.su:has(.su__opts) { max-width: 980px; text-align: center; }
-  .su__title { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem); line-height: 1.05; letter-spacing: -0.045em; font-weight: 500; text-wrap: balance; }
-  .su__lead { margin: 14px 0 32px; font-size: 17px; line-height: 1.5; color: var(--text-2); }
-  .su__opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 20px); margin: clamp(32px, 5vw, 56px) 0 0; padding: 0; list-style: none; }
-  .su__opt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; height: 100%; min-height: clamp(200px, 22vw, 280px); padding: 32px 20px; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: var(--ds-elev-1, 0 0 0 1px var(--line-faint));
-    transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease), background var(--m-hover) var(--m-ease); }
-  a.su__opt:hover { transform: translateY(-3px); box-shadow: var(--ds-elev-2, 0 18px 40px -20px rgba(0,0,0,.4)); }
-  a.su__opt:active { transform: translateY(-1px); }
-  a.su__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-  .su__ico { display: grid; place-items: center; width: 64px; height: 64px; color: var(--text); transition: transform var(--m-card) var(--m-ease); }
-  .su__ico svg { width: 100%; height: 100%; }
-  a.su__opt:hover .su__ico { transform: scale(1.06); }
-  .su__txt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .su__txt b { font-size: 24px; font-weight: 500; letter-spacing: -0.03em; }
-  .su__txt small { font-size: 14px; line-height: 1.4; color: var(--text-3); }
-  .su__opt.is-soon .su__ico, .su__opt.is-soon .su__txt { opacity: 0.45; }
-  .su__soon { position: absolute; top: 14px; right: 14px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
-  @media (max-width: 720px) {
-    .su__opts { grid-template-columns: 1fr; gap: 10px; }
-    .su__opt { flex-direction: row; justify-content: flex-start; gap: 18px; min-height: 0; height: auto; padding: 18px 20px; text-align: left; }
-    .su__ico { width: 44px; height: 44px; flex: none; }
-    .su__soon { top: 50%; right: 16px; transform: translateY(-50%); }
-  }
+  [data-signup] .check { color: var(--text-2); font-size: var(--fs-sub); }
+  [data-signup] .check input { width: 20px; height: 20px; margin-top: 1px; }
+  [data-signup] .check a { color: var(--text); }
 </style>

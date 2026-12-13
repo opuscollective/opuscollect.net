@@ -76,3 +76,13 @@ CREATE TABLE member_feedback (
   resolved_at  INTEGER
 );
 CREATE INDEX member_feedback_open ON member_feedback(resolved_at, created_at);
+
+-- Age and terms: the member's own confirmation, kept with the account (src/server/consent.ts). A row can only say yes.
+CREATE TABLE IF NOT EXISTS account_consents (
+  user_id        TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  adult          INTEGER NOT NULL CHECK (adult = 1),
+  min_age        INTEGER NOT NULL,
+  terms_version  TEXT NOT NULL,
+  via            TEXT NOT NULL,
+  at             INTEGER NOT NULL
+);

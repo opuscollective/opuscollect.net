@@ -1,0 +1,209 @@
+/**
+ * Feature guidance in the browser: draws the one item `pick` allows (src/lib/guide.ts has the list and the rules),
+ * positions hints against their anchor, and remembers what a member put away (this device at once, their account
+ * through /api/guide, so a dismissal follows them to their other devices).
+ *
+ * Other code may call:
+ *   opusGuide.show(item)            show one now if the pacing rules allow (returns false if not shown)
+ *   opusGuide.show(item, true)      the member asked for it ("What's new"): skip the pacing rules
+ *   opusGuide.dismiss(id, version)  remember it as seen
+ *   opusGuide.isSeen(id, version)
+ *   opusGuide.reset()               forget everything (Settings, "Show tips again")
+ */
+import { GUIDES, SETTLE_MS, cleanSeen, eligible, mayShow, mergeSeen, pick, seen, type GuideContext, type GuideItem, type Seen } from '@/lib/guide';
+
+interface Store { seen: Seen; shown: number[]; first: number; views: Record<string, number> }
+const KEY = 'opus.guide.v1';
+const MAX_VIEWS = 3; // shown this many times without an answer = stop asking
+
+const load = (): Store => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return { seen: cleanSeen(v.seen), shown: Array.isArray(v.shown) ? v.shown.filter((n: unknown) => typeof n === 'number').slice(-10) : [], first: typeof v.first === 'number' ? v.first : Date.now(), views: v.views && typeof v.views === 'object' ? v.views : {} };
+  } catch { return { seen: {}, shown: [], first: Date.now(), views: {} }; }
+};
+let store = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode: this visit only */ } };
+
+const phone = () => matchMedia('(max-width: 960px)').matches;
+const member = () => document.documentElement.classList.contains('is-signed-in');
+
+function visible(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8) return false;
+  if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
+  const cs = getComputedStyle(el);
+  return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
+}
+function anchorOf(item: GuideItem): HTMLElement | null {
+  if (!item.anchor) return null;
+  for (const el of Array.from(document.querySelectorAll(item.anchor))) if (visible(el)) return el;
+  return null;
+}
+
+/** Busy = leave them alone: music, a call, an upload, typing, a dialog, the drawer or Messages open. */
+export function busy(): boolean {
+  const d = document;
+  if (d.querySelector('dialog[open], [data-uploading], .is-uploading, .hint:not([hidden])')) return true;
+  if (d.documentElement.matches('.om-open, .msh-open, .kb-open, .drawer-open')) return true;
+  for (const m of Array.from(d.querySelectorAll('audio, video'))) if (!(m as HTMLMediaElement).paused) return true;
+  const a = d.activeElement;
+  if (a && (a.matches('input, textarea, select') || (a as HTMLElement).isContentEditable)) return true;
+  if (location.pathname.startsWith('/sessions/') && /[?&]call=/.test(location.search)) return true;
+  return d.visibilityState !== 'visible';
+}
+
+const context = (): GuideContext => ({
+  path: location.pathname, phone: phone(), days: Math.floor((Date.now() - store.first) / 86_400_000),
+  seen: store.seen, shown: store.shown, now: Date.now(), busy: busy(), has: (i) => !!anchorOf(i),
+});
+
+let live: HTMLElement | null = null;
+function say(text: string) {
+  if (!live) { live = document.createElement('div'); live.className = 'sr-only'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); document.body.append(live); }
+  live.textContent = ''; setTimeout(() => { if (live) live.textContent = text; }, 60);
+}
+
+function remember(item: Pick<GuideItem, 'id' | 'version'>) {
+  store.seen[item.id] = Math.max(store.seen[item.id] ?? 0, item.version);
+  save();
+  if (member()) fetch('/api/guide', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seen: { [item.id]: item.version } }) }).catch(() => { /* kept on this device; sent again with the next dismissal */ });
+}
+function counted(item: GuideItem) {
+  store.shown = [...store.shown.filter((t) => Date.now() - t < 86_400_000), Date.now()];
+  store.views[item.id] = (store.views[item.id] ?? 0) + 1;
+  if (store.views[item.id] >= MAX_VIEWS) remember(item); else save();
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+let closeCurrent: (() => void) | null = null;
+
+/* ---------- hint ---------- */
+function showHint(item: GuideItem, anchor: HTMLElement) {
+  const h = document.createElement('div');
+  const id = 'guide-' + item.id;
+  h.className = 'hint m-essential'; h.id = id;
+  h.setAttribute('role', 'dialog'); h.setAttribute('aria-labelledby', id + '-t'); h.setAttribute('aria-describedby', id + '-b');
+  h.innerHTML = '<i class="hint__arrow" aria-hidden="true"></i><h3 id="' + id + '-t">' + esc(item.title) + '</h3><p id="' + id + '-b">' + esc(item.body) + '</p>'
+    + '<div class="hint__acts">' + (item.go ? '<button type="button" class="hint__btn hint__btn--quiet" data-guide-x>Not now</button><a class="hint__btn" href="' + esc(item.go.href) + '" data-guide-go>' + esc(item.go.label) + '</a>' : '<button type="button" class="hint__btn" data-guide-x>Got it</button>') + '</div>';
+  document.body.append(h);
+  anchor.setAttribute('aria-details', id);
+  anchor.setAttribute('data-guide-on', '');
+  const arrow = h.querySelector('.hint__arrow') as HTMLElement;
+
+  const place = () => {
+    if (!anchor.isConnected || !visible(anchor)) { h.hidden = true; return; }
+    h.hidden = false;
+    const a = anchor.getBoundingClientRect(), w = h.offsetWidth, ht = h.offsetHeight, gap = 12, pad = 12;
+    // Beside a tall, narrow thing on the left edge (the rail): to its right. Otherwise below, else above.
+    const side = a.left < 40 && a.width < 320 && innerWidth - a.right > w + gap + pad && innerWidth > 960;
+    let x: number, y: number;
+    if (side) {
+      x = a.right + gap; y = Math.min(Math.max(pad, a.top + a.height / 2 - 28), innerHeight - ht - pad);
+      arrow.style.cssText = 'left:-5px;top:' + Math.round(Math.min(Math.max(14, a.top + a.height / 2 - y - 6), ht - 26)) + 'px';
+      h.style.setProperty('--hint-from', '0px');
+    } else {
+      const below = innerHeight - a.bottom > ht + gap + pad || a.top < ht + gap + pad;
+      x = Math.min(Math.max(pad, a.left + a.width / 2 - w / 2), innerWidth - w - pad);
+      y = below ? a.bottom + gap : a.top - ht - gap;
+      const ax = Math.round(Math.min(Math.max(16, a.left + a.width / 2 - x - 6), w - 28));
+      arrow.style.cssText = 'left:' + ax + 'px;' + (below ? 'top:-5px' : 'bottom:-5px');
+      h.style.setProperty('--hint-from', below ? '-6px' : '6px');
+    }
+    h.style.left = Math.round(x) + 'px'; h.style.top = Math.round(y) + 'px';
+  };
+  let raf = 0;
+  const move = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+  place();
+  addEventListener('scroll', move, { passive: true, capture: true });
+  addEventListener('resize', move);
+
+  const close = (keep: boolean) => {
+    removeEventListener('scroll', move, { capture: true } as EventListenerOptions);
+    removeEventListener('resize', move);
+    document.removeEventListener('keydown', key);
+    anchor.removeEventListener('click', used);
+    anchor.removeAttribute('aria-details'); anchor.removeAttribute('data-guide-on');
+    h.remove(); closeCurrent = null;
+    if (keep) remember(item);
+  };
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); anchor.focus?.(); } };
+  const used = () => close(true);
+  h.addEventListener('click', (e) => { const t = e.target as Element; if (t.closest('[data-guide-x]')) close(true); else if (t.closest('[data-guide-go]')) remember(item); });
+  document.addEventListener('keydown', key);
+  anchor.addEventListener('click', used);
+  closeCurrent = () => close(false);
+  say('Tip. ' + item.title + '. ' + item.body);
+}
+
+/* ---------- announcement ---------- */
+function showAnnounce(item: GuideItem): boolean {
+  const slot = (item.anchor && document.querySelector(item.anchor)) || document.querySelector('[data-guide-slot]');
+  const host = slot || document.querySelector('main .pg, main .app__wrap');
+  if (!host) return false;
+  const a = document.createElement('aside');
+  a.className = 'announce'; a.setAttribute('aria-label', 'New on Opus');
+  a.innerHTML = '<span class="announce__new">New</span><div class="announce__t"><h3>' + esc(item.title) + '</h3><p>' + esc(item.body) + '</p>'
+    + (item.go ? '<a class="announce__go" href="' + esc(item.go.href) + '" data-guide-go>' + esc(item.go.label) + '</a>' : '') + '</div>'
+    + '<button type="button" class="announce__x" aria-label="Dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+  if (slot) slot.append(a); else { const head = host.querySelector(':scope > .pg-head, :scope > header'); if (head) head.after(a); else host.prepend(a); }
+  const close = (keep: boolean) => { a.classList.add('is-out'); setTimeout(() => a.remove(), 170); closeCurrent = null; if (keep) remember(item); };
+  a.addEventListener('click', (e) => { const t = e.target as Element; if (t.closest('.announce__x')) close(true); else if (t.closest('[data-guide-go]')) remember(item); });
+  closeCurrent = () => close(false);
+  return true;
+}
+
+/* ---------- introduction ---------- */
+function showIntro(item: GuideItem) {
+  const d = document.createElement('dialog');
+  d.className = 'sheet'; d.setAttribute('aria-labelledby', 'guide-' + item.id + '-t');
+  d.innerHTML = '<div class="sheet__head"><h2 id="guide-' + item.id + '-t">' + esc(item.title) + '</h2></div><div class="sheet__body"><p>' + esc(item.body) + '</p></div>'
+    + '<div class="sheet__foot">' + (item.go ? '<button type="button" class="btn-app btn-app--ghost" data-sheet-close>Not now</button><a class="btn-app" href="' + esc(item.go.href) + '">' + esc(item.go.label) + '</a>' : '<button type="button" class="btn-app" data-sheet-close autofocus>Got it</button>') + '</div>';
+  document.body.append(d);
+  d.addEventListener('close', () => { remember(item); d.remove(); closeCurrent = null; });
+  d.showModal();
+  closeCurrent = () => d.close();
+}
+
+function draw(item: GuideItem): boolean {
+  if (closeCurrent) return false;
+  if (item.kind === 'hint') { const a = anchorOf(item); if (!a) return false; showHint(item, a); }
+  else if (item.kind === 'announce') { if (!showAnnounce(item)) return false; }
+  else showIntro(item);
+  counted(item);
+  return true;
+}
+
+export const guide = {
+  show(item: GuideItem, asked = false): boolean {
+    if (!asked && (seen(store.seen, item) || !mayShow(context()) || !eligible(item, { ...context(), has: (i) => i.kind !== 'hint' || !!anchorOf(i) }))) return false;
+    return draw(item);
+  },
+  dismiss(id: string, version = 1) { remember({ id, version }); },
+  isSeen(id: string, version = 1) { return seen(store.seen, { id, version }); },
+  async reset() { store = { seen: {}, shown: [], first: store.first, views: {} }; save(); try { await fetch('/api/guide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) }); } catch { /* this device is reset */ } },
+  close() { closeCurrent?.(); },
+};
+
+export function initGuide(): void {
+  (window as unknown as { opusGuide: typeof guide }).opusGuide = guide;
+  if (!member()) return;
+  save(); // keeps `first`
+  // Quiet dots: a mark on the anchor, no pop-up.
+  for (const i of GUIDES) if (i.quiet && eligible(i, context())) anchorOf(i)?.setAttribute('data-guide-dot', '');
+  const run = () => { const item = pick(GUIDES, context()); if (item) draw(item); };
+  const start = async () => {
+    // Once a visit, learn what this member already put away on another device.
+    try {
+      if (!sessionStorage.getItem('opus.guide.sync')) {
+        const r = await fetch('/api/guide', { headers: { accept: 'application/json' } });
+        if (r.ok) { store.seen = mergeSeen(store.seen, cleanSeen((await r.json()).seen)); save(); sessionStorage.setItem('opus.guide.sync', '1'); }
+      }
+    } catch { /* offline: this device's memory is used */ }
+    run();
+  };
+  setTimeout(start, SETTLE_MS);
+  // Leaving the page with guidance up puts it away without counting as an answer.
+  addEventListener('pagehide', () => closeCurrent?.());
+}

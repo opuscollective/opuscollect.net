@@ -90,7 +90,11 @@ const ogImage = new URL(image, SITE.url).href;
     <script>
       import { initMotion } from '@/scripts/motion-control';
       import { motion } from '@/lib/motion';
+      import { initUi } from '@/scripts/ui';
+      import { initGuide } from '@/scripts/guide';
       initMotion();
+      initUi();
+      initGuide();
       // Phones: the floating Opus and Messages buttons slip away while reading down the page and return on scroll up,
       // so they never sit on top of content (cards, lineups, forms).
       const phone = matchMedia('(max-width: 720px)');

@@ -11,41 +11,55 @@ const studios = uid ? await listMyStudios(Astro.locals.runtime.env.DB, uid) : []
 const here = Astro.url.pathname.replace(/\/$/, '') || '/business';
 const items = [
   { key: 'overview', label: 'Overview', href: '/business' },
-  { key: 'bookings', label: 'Bookings', href: '/business/bookings', count: pending },
+  { key: 'studio', label: 'Studio', href: '/business/studio' },
   { key: 'services', label: 'Services', href: '/business/services' },
   { key: 'hours', label: 'Hours', href: '/business/hours' },
+  { key: 'bookings', label: 'Bookings', href: '/business/bookings', count: pending },
   { key: 'customers', label: 'Customers', href: '/business/customers' },
-  { key: 'studio', label: 'Studio profile', href: '/business/studio' },
 ];
 ---
 <BaseLayout title={`${title} · Business`} noindex>
   <section class="app">
-    <div class="biz">
-      <nav class="biz__nav" aria-label="Business">
-        <div class="biz__studio"><b>{studio.name}</b><small>{STUDIO_TYPES[studio.studioType].label} · {studio.status === 'published' ? 'Live' : 'Draft'}</small></div>
-        {studios.length > 0 && (
-          <div class="biz__switch">
-            {studios.length > 1 && (
-              <ul role="list" aria-label="Your studios">
-                {studios.map((x) => <li><a href={`/business/switch?id=${x.id}&to=${here}`} aria-current={x.id === studio.id ? 'true' : undefined}>{x.name}</a></li>)}
-              </ul>
-            )}
-            <a class="biz__add" href="/business?new=1">+ Add another studio</a>
-          </div>
-        )}
-        {items.map((i) => (
-          <a href={i.href} aria-current={i.key === section ? 'page' : undefined}>
-            {i.label}{i.count ? <span class="count" aria-label={`${i.count} pending`}>{i.count}</span> : null}
-          </a>
-        ))}
-        {studio.status === 'published' && <a href={`/studios/${studio.handle}`}>Booking page ↗</a>}
-      </nav>
-      <div class="biz__main">
-        <div class="biz__head">
-          <div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>
-          <slot name="actions" />
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">{title}</h1>
+          {lead && <p class="pg-sub">{lead}</p>}
         </div>
-        <slot />
+        <div class="pg-acts"><slot name="actions" /></div>
+      </header>
+      <div class="biz">
+        <aside class="biz__side">
+          <div class="biz__studio"><b>{studio.name}</b><small>{STUDIO_TYPES[studio.studioType].label} · {studio.status === 'published' ? 'Live' : 'Draft'}</small></div>
+          <nav class="biz__nav" aria-label="Business sections">
+            {items.map((i) => (
+              <a href={i.href} aria-current={i.key === section ? 'page' : undefined}>
+                {i.label}{i.count ? <span class="count" aria-label={`${i.count} pending`}>{i.count}</span> : null}
+              </a>
+            ))}
+            {studio.status === 'published' && <a href={`/studios/${studio.handle}`}>Public page ↗</a>}
+          </nav>
+          {studios.length > 0 && (
+            <div class="biz__switch">
+              {studios.length > 1 && (
+                <ul role="list" aria-label="Your studios">
+                  {studios.map((x) => <li><a href={`/business/switch?id=${x.id}&to=${here}`} aria-current={x.id === studio.id ? 'true' : undefined}>{x.name}</a></li>)}
+                </ul>
+              )}
+              <a class="biz__add" href="/business?new=1">+ Add another studio</a>
+            </div>
+          )}
+        </aside>
+        <div class="biz__main">
+          <nav class="tabs biz__tabs" aria-label="Business sections">
+            {items.map((i) => (
+              <a class="tabs__tab" href={i.href} aria-current={i.key === section ? 'page' : undefined}>
+                {i.label}{i.count ? <span class="tabs__n">{i.count}</span> : null}
+              </a>
+            ))}
+          </nav>
+          <slot />
+        </div>
       </div>
     </div>
   </section>

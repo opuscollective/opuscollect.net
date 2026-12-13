@@ -35,10 +35,15 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l rail__word wordmark">Opus Collective</span>
   </a>
 
-  <a title="Home" class:list={['rail__i', { 'rail__i--deskon': at.network }]} href="/account/world" aria-current={cur(at.home && !at.network)}>
+  <a title="Home" class:list={['rail__i', { 'rail__i--deskon': at.network, rail__desk: DISCOVER_ENABLED }]} href="/account/world" aria-current={cur(at.home && !at.network)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/></svg><b class="rail__b" data-hdr-home hidden></b></span>
     <span class="rail__l">Home</span>
   </a>
+  {/* Discover (DISCOVER_ENABLED): on the rail after Home, and the first phone tab, where Home gives up its tab (features.ts). */}
+  {DISCOVER_ENABLED && <a title="Discover" class="rail__i" href="/discover" aria-current={cur(at.discover)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></svg></span>
+    <span class="rail__l">Discover</span>
+  </a>}
   <a title="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
     <span class="rail__l">World</span>
@@ -48,18 +53,13 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
     <span class="rail__l">Happening</span>
   </a>}
-  {/* Discover takes its place, on the rail and as a phone tab, on the day it works (DISCOVER_ENABLED); Sessions then gives up its phone tab. */}
-  {DISCOVER_ENABLED && <a title="Discover" class="rail__i" href="/discover" aria-current={cur(at.discover)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></svg></span>
-    <span class="rail__l">Discover</span>
-  </a>}
   {/* Demos: unfinished music, the reason to come back daily (information architecture 2026-12-12). */}
   {DEMOS_ENABLED && <a title="Demos" class="rail__i" href="/demos" aria-current={cur(at.demos)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
     <span class="rail__l">Demos</span>
   </a>}
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
-  <a title="Sessions" class:list={['rail__i', { rail__desk: DISCOVER_ENABLED }]} href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
+  <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
     <span class="rail__l">Sessions</span>
   </a>
@@ -96,7 +96,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   <ul role="list">
     {MEMBER_MORE.slice(0, 1).map((l) => <li><a href={l.href}>{l.label}<b class="railm__n" data-hdr-req hidden></b></a></li>)}
     <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
-    {MEMBER_MORE.slice(1).map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+    {MEMBER_MORE.slice(1).map((l) => <li hidden={'services' in l ? true : undefined} data-svc-row={'services' in l ? '' : undefined}><a href={l.href}>{l.label}</a></li>)}
     <li><button type="button" data-rail-ask>Ask Opus</button></li>
   </ul>
   <div class="railm__theme"><ThemeSwitch variant="segmented" /></div>
@@ -178,19 +178,19 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .is-signed-in .hdr, .is-signed-in .nav-scrim { display: none !important; }
     .is-signed-in body { padding-left: var(--rail-w); }
     .is-signed-in .rail { display: flex; flex-direction: column; gap: 4px; position: fixed; inset: 0 auto 0 0; z-index: 70; width: var(--rail-w); padding: 18px 12px 14px; overflow: hidden;
-      background: color-mix(in srgb, var(--text) 3.5%, var(--bg)); border-right: 1px solid var(--line-faint); }
+      background: var(--bg); border-right: 1px solid var(--line-faint); }
     html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
     .is-signed-in .pnav[data-product='world'] { display: none; }
     /* Slicker (Bogo 2026-11-29): a quiet tinted column, tighter rows, and the place you are in as a soft filled pill. */
-    .rail__i { width: 100%; height: 40px; border-radius: 10px; white-space: nowrap; }
+    .rail__i { width: 100%; height: 44px; border-radius: 12px; white-space: nowrap; }
     .rail__i:hover { background: var(--nav-hover); }
-    .rail__i[aria-current]:not(.rail__brand) { background: color-mix(in srgb, var(--text) 7%, transparent); }
-    .rail__ic { width: 48px; height: 40px; }
-    .rail__ic svg:not(.opus-mark) { width: 20px; height: 20px; }
+    .rail__i[aria-current]:not(.rail__brand) { background: var(--fill-2); }
+    .rail__ic { width: 48px; height: 44px; }
+    .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; }
     /* Labels: one size, medium weight, so the rail reads as firm as the rest of the type (Bogo 2026-11-29). */
-    .rail__l { display: none; padding-left: 4px; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; }
+    .rail__l { display: none; padding-left: 4px; font-size: var(--fs-ui); font-weight: 500; letter-spacing: -0.01em; }
     .rail__i[aria-current] .rail__l { font-weight: 600; }
-    .rail__brand { margin-bottom: 22px; color: var(--text); }
+    .rail__brand { margin-bottom: 18px; color: var(--text); }
     .rail__brand:hover { background: none; }
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
     .rail__phone { display: none; }
@@ -218,7 +218,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .railm__out { border-top: 1px solid var(--line-faint); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--text-2); }
   }
   @media (min-width: 1280px) {
-    html.is-signed-in { --rail-w: 224px; }
+    html.is-signed-in { --rail-w: 244px; }
     .rail__l { display: inline; }
   }
 

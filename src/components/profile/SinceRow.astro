@@ -1,49 +1,78 @@
 ---
 /**
- * "When did you start creating?": one swipe row of years, one tap (Bogo 2026-12-06: ask how long they've made music,
- * shown publicly, without it feeling like a form). The year is kept, so "N years" stays right. `live` saves on tap;
- * otherwise the page reads the hidden input and saves it with its own form.
+ * "When did you start creating?": a short row of recent years and one "Earlier" control that opens a year field
+ * (Bogo 2026-12-06: ask how long they've made music, shown publicly, without it feeling like a form). The same
+ * value is kept: the year, so "N years" stays right. `live` saves on tap; otherwise the page reads the hidden
+ * input and saves it with its own form.
  */
 interface Props { since?: number; live?: boolean }
 const { since = 0, live = false } = Astro.props;
 const y = new Date().getUTCFullYear();
-const years = Array.from({ length: y - 1959 }, (_, i) => y - i);
+const RECENT = 8;
+const years = Array.from({ length: RECENT }, (_, i) => y - i);
+const earlier = since > 0 && since < y - RECENT + 1;
 ---
-<div class="sr" data-since data-live={live ? '1' : undefined}>
+<div class="sr" data-since data-live={live ? '1' : undefined} data-min="1960" data-max={y} data-recent={y - RECENT + 1}>
   <input type="hidden" name="since" value={since || ''} />
   <div class="sr__row" role="radiogroup" aria-label="The year you started creating">
     {years.map((n) => <button type="button" role="radio" aria-checked={n === since ? 'true' : 'false'} data-y={n}>{n}</button>)}
+    <button type="button" role="radio" aria-checked={earlier ? 'true' : 'false'} data-earlier>Earlier</button>
   </div>
-  <small class="sr__say" data-since-say role="status">{since ? '' : ''}</small>
+  <div class="sr__earlier" data-earlier-box hidden={!earlier}>
+    <label class="sr__lab" for="sr-year">Type the year</label>
+    <input class="input sr__year" id="sr-year" data-earlier-input inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="1998" value={earlier ? String(since) : ''} autocomplete="off" />
+  </div>
+  <small class="sr__say" data-since-say role="status"></small>
 </div>
 
 <script>
   import { creatingSince } from '@/lib/creating';
   document.querySelectorAll<HTMLElement>('[data-since]').forEach((el) => {
-    const input = el.querySelector<HTMLInputElement>('input')!;
+    const input = el.querySelector<HTMLInputElement>('input[name="since"]')!;
     const say = el.querySelector<HTMLElement>('[data-since-say]')!;
-    const line = (y: number) => creatingSince(y);
-    if (input.value) { say.textContent = line(Number(input.value)); el.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-    el.addEventListener('click', async (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-y]');
-      if (!b) return;
-      el.querySelectorAll('[data-y]').forEach((x) => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
-      input.value = b.dataset.y!;
-      say.textContent = line(Number(input.value));
-      if (el.dataset.live) {
-        const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: Number(input.value) }) }).catch(() => null);
-        say.textContent = r?.ok ? line(Number(input.value)) + ' · on your profile' : 'That didn’t save. Tap it again.';
-      }
+    const box = el.querySelector<HTMLElement>('[data-earlier-box]')!;
+    const yr = el.querySelector<HTMLInputElement>('[data-earlier-input]')!;
+    const earlierBtn = el.querySelector<HTMLElement>('[data-earlier]')!;
+    const min = Number(el.dataset.min), max = Number(el.dataset.max), recent = Number(el.dataset.recent);
+    const mark = (year: number, isEarlier: boolean) => {
+      el.querySelectorAll<HTMLElement>('[data-y]').forEach((x) => x.setAttribute('aria-checked', !isEarlier && Number(x.dataset.y) === year ? 'true' : 'false'));
+      earlierBtn.setAttribute('aria-checked', isEarlier ? 'true' : 'false');
+    };
+    const save = async (year: number) => {
+      say.textContent = creatingSince(year);
+      if (!el.dataset.live) return;
+      const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: year }) }).catch(() => null);
+      say.textContent = r?.ok ? creatingSince(year) + ' · on your profile' : 'That didn’t save. Tap it again.';
+    };
+    if (input.value) say.textContent = creatingSince(Number(input.value));
+    el.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const b = t.closest<HTMLElement>('[data-y]');
+      if (b) { const n = Number(b.dataset.y); mark(n, false); box.hidden = true; input.value = String(n); void save(n); return; }
+      if (t.closest('[data-earlier]')) { box.hidden = false; mark(0, true); yr.focus(); if (yr.value.length === 4) yr.dispatchEvent(new Event('input')); else { input.value = ''; say.textContent = ''; } }
+    });
+    // Typing the year: kept only when it is a real year, and said plainly when it is not.
+    yr.addEventListener('input', () => {
+      yr.value = yr.value.replace(/\D/g, '').slice(0, 4);
+      if (yr.value.length < 4) { say.textContent = ''; return; }
+      const n = Number(yr.value);
+      if (n < min || n > max) { say.textContent = 'Enter a year from ' + min + ' to ' + max + '.'; input.value = ''; return; }
+      if (n >= recent) { mark(n, false); box.hidden = true; }
+      input.value = String(n); void save(n);
     });
   });
 </script>
 
 <style>
-  .sr { min-width: 0; contain: inline-size; }
-  .sr__row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
-  .sr__row::-webkit-scrollbar { display: none; }
-  .sr__row button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: none; color: var(--text-2); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; scroll-snap-align: center; }
-  .sr__row button:hover { color: var(--text); border-color: var(--text-3); }
-  .sr__row button[aria-checked='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .sr__say { display: block; min-height: 18px; font-size: 13px; color: var(--text-3); }
+  .sr { min-width: 0; }
+  .sr__row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sr__row button { height: var(--h-ctl); padding: 0 16px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--dur, .15s) var(--ease, ease); }
+  .sr__row button:hover { background: var(--fill-2); color: var(--text); }
+  .sr__row button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .sr__row button[aria-checked='true'] { background: var(--text); color: var(--bg); }
+  .sr__earlier { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .sr__earlier[hidden] { display: none; }
+  .sr__lab { font-size: var(--fs-sub); color: var(--text-2); }
+  .sr__year { width: 120px; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+  .sr__say { display: block; min-height: 20px; margin-top: 8px; font-size: var(--fs-meta); color: var(--text-3); }
 </style>

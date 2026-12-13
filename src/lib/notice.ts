@@ -30,6 +30,19 @@ const KINDS: Record<string, Maker> = {
   demo_review: (d, id) => ({ line: `answered your contribution on ${t(d, 'a Demo')}`, act: 'Open', href: d.href || `/demos/${id}` }),
   demo_version: (d, id) => ({ line: `added a new version of ${t(d, 'a Demo')}`, act: 'Listen', href: d.href || `/demos/${id}` }),
   demo_feedback: (d, id) => ({ line: `left feedback on ${t(d, 'your Demo')}`, act: 'Read', href: d.href || `/demos/${id}` }),
+  // Services and paid projects (sent by src/server/services.ts). Always worded as paid work.
+  service_inquiry: (d, id) => ({ line: `asked about your service ${t(d, '')}`.trim(), act: 'Reply', href: d.href || `/projects/${id}` }),
+  opportunity_proposal: (d, id) => ({ line: `sent a proposal for ${t(d, 'your paid opportunity')}`, act: 'Read', href: d.href || `/projects/${id}` }),
+  service_proposal: (d, id) => ({ line: `sent you a proposal for ${t(d, 'your project')}`, act: 'Read', href: d.href || `/projects/${id}` }),
+  service_accepted: (d, id) => ({ line: `accepted your proposal for ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_declined: (d, id) => ({ line: `declined ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_paid: (d, id) => ({ line: `made the test payment for ${t(d, 'the project')}. You can start`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_delivered: (d, id) => ({ line: `delivered ${t(d, 'your project')}`, act: 'Review', href: d.href || `/projects/${id}` }),
+  service_revision: (d, id) => ({ line: `asked for changes on ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_completed: (d, id) => ({ line: `approved ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_cancelled: (d, id) => ({ line: `cancelled ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_disputed: (d, id) => ({ line: `raised a problem on ${t(d, 'a project')}. Opus will look`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_resolved: (d, id) => ({ line: `reviewed ${t(d, 'your project')} and settled it`, act: 'Open', href: d.href || `/projects/${id}` }),
 };
 
 /** A link a notification may carry: a path on this site only. */
@@ -43,4 +56,4 @@ export function noticeText(kind: string, data: NoticeData, refId: string | null)
 }
 export const NOTICE_KINDS = Object.keys(KINDS);
 /** Kinds that wait for the member's answer; they stay at the top of "For you". */
-export const NEEDS_ANSWER = new Set(['connection_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request']);
+export const NEEDS_ANSWER = new Set(['connection_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);

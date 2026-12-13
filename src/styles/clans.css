@@ -11,7 +11,7 @@
 .cl-w__cover { aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-md); background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--line-faint); }
 .cl-w b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
 .cl-w small { font-size: 13px; color: var(--text-3); }
-.cl-w__rm { background: none; border: 0; padding: 6px 0 0; font: inherit; font-size: 12px; color: var(--text-3); cursor: pointer; }
+.cl-w__rm { background: none; border: 0; padding: 6px 0 0; font: inherit; font-size: 13px; color: var(--text-3); cursor: pointer; }
 
 /* Private setup prompt and manage tools */
 .cl-todo { margin-bottom: 8px; padding: 16px 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
@@ -32,7 +32,7 @@
 .cl-admin { margin-top: clamp(56px, 9vw, 96px); padding-top: 32px; border-top: 1px solid var(--line); }
 .cl-admin .panel + .panel { margin-top: 12px; }
 .cl-step { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 13px; color: var(--text-3); }
-.cl-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; }
+.cl-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; }
 .cl-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; }
 .cl-add .field--wide { grid-column: 1 / -1; }
 .cl-add .row { grid-column: 1 / -1; }
@@ -43,7 +43,7 @@
 .cl-spot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-faint); }
 .cl-spot__who b { display: block; font-size: 15px; font-weight: 500; }
 .cl-spot__who small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); }
-.cl-spot__st { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; margin-top: 6px; border-radius: var(--r-pill); background: var(--nav-hover); font-size: 12px; color: var(--text-2); }
+.cl-spot__st { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; margin-top: 6px; border-radius: var(--r-pill); background: var(--nav-hover); font-size: 13px; color: var(--text-2); }
 .cl-spot__acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .cl-spot__acts button, .cl-spot__acts a { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; }
 .cl-spot__acts button:hover { background: var(--surface-hover); }
@@ -70,7 +70,7 @@
 .clc-type input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
 .clc-steps { display: flex; gap: 18px; margin-top: 20px; font-size: 13px; color: var(--text-3); }
 .clc-steps span { display: inline-flex; align-items: center; gap: 8px; }
-.clc-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 12px; font-weight: 600; color: var(--text-2); }
+.clc-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 13px; font-weight: 600; color: var(--text-2); }
 .clc-steps .is-on { color: var(--text); }
 .clc-steps .is-on b { background: var(--text); color: var(--bg); border-color: var(--text); }
 .clc-photo { display: flex; align-items: center; gap: 14px; }
@@ -126,7 +126,7 @@
 .cl-feat:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .cl-feat__cover { flex-shrink: 0; width: 64px; height: 64px; border-radius: var(--r-sm); background: var(--surface-sunken) center / cover no-repeat; }
 .cl-feat__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.cl-feat__txt small { font-size: 12px; color: var(--text-3); }
+.cl-feat__txt small { font-size: 13px; color: var(--text-3); }
 .cl-feat__txt b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-feat__go { font-size: 14px; font-weight: 500; color: var(--accent); }
 
@@ -139,7 +139,7 @@ a.cl-m:hover .cl-m__ph { opacity: 0.88; }
 a.cl-m:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-md); }
 .cl-m__name { font-size: 17px; font-weight: 500; letter-spacing: -0.015em; }
 .cl-m__roles { font-size: 14px; line-height: 1.4; color: var(--text-2); }
-.cl-m__tag { margin-top: 6px; padding: 0; background: none; border: 0; font: inherit; font-size: 12px; color: var(--text-3); cursor: pointer; }
+.cl-m__tag { margin-top: 6px; padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: var(--text-3); cursor: pointer; }
 button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
 @media (max-width: 520px) { .cl-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; } }
 .cl-admin { max-width: 760px; }
@@ -156,7 +156,7 @@ button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
 .cl__chips a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: 13px; text-decoration: none; }
 .cl__chips a:hover { background: var(--surface-hover); }
 .cl-m__out { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; width: 100%; }
-.cl-m__out small { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.cl-m__out small { font-size: 13px;  color: var(--text-3); }
 .cl-m__out > span { display: flex; gap: 4px; }
 .cl-m__out a { flex: 1; max-width: 56px; aspect-ratio: 1; border-radius: 6px; background: linear-gradient(135deg, hsl(var(--c, 220) 45% 42%), hsl(calc(var(--c, 220) + 50) 50% 22%)) center / cover no-repeat; transition: transform .2s ease; }
 .cl-m__out a:hover { transform: translateY(-2px); }
@@ -164,7 +164,7 @@ button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
 .cl-sample, .cl-invite, .cl-todo { order: -3; }
 
 /* Sessions shared in the group chat: a plain list, members only. */
-.cl__only { margin-left: 8px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
+.cl__only { margin-left: 8px; color: var(--text-3); font-size: 13px; font-weight: 500;  vertical-align: middle; }
 .cl-sess { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-faint); }
 .cl-sess li { border-bottom: 1px solid var(--line-faint); }
 .cl-sess a, .cl-sess div { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 2px; color: var(--text); text-decoration: none; }

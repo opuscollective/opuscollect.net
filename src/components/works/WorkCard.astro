@@ -1,5 +1,5 @@
 ---
-/** One work: artwork, title, who it's by, type and year. Used in Explore, My Works and the Works overview. */
+/** One work: large artwork, a strong title, who it is by, type and year. Used in Explore, My Works and the Works overview. */
 import { RELEASE_KINDS, type ReleaseKind } from '@/data/music';
 import { mediaUrl } from '@/server/profiles';
 
@@ -8,8 +8,8 @@ const { href, title, by, kind, year, coverKey, cover, status, statusTone } = Ast
 const img = cover ?? (coverKey ? mediaUrl(coverKey) : null);
 ---
 <a class="wc" href={href}>
-  <span class="px-art wc__art">
-    {img ? <img src={img} alt="" loading="lazy" decoding="async" /> : <span class="wc__none" aria-hidden="true">{title.slice(0, 1)}</span>}
+  <span class="wc__art">
+    {img ? <img src={img} alt="" loading="lazy" decoding="async" /> : <img class="wc__none" src="/images/oc-logo.png" alt="" width="48" height="48" />}
     {status && <span class:list={['wc__status', statusTone && `wc__status--${statusTone}`]}>{status}</span>}
   </span>
   <span class="wc__title">{title}</span>
@@ -17,16 +17,15 @@ const img = cover ?? (coverKey ? mediaUrl(coverKey) : null);
 </a>
 
 <style>
-  .wc { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text); }
-  .wc__art { margin-bottom: 6px; transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease); }
-  .wc__art img { transition: opacity var(--m-card) var(--m-ease); }
-  @media (hover: hover) { .wc:hover .wc__art { transform: translateY(-3px); box-shadow: 0 16px 30px -20px rgba(0, 0, 0, 0.45); } }
+  .wc { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--text); }
+  .wc__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-card); background: var(--fill-2); overflow: hidden; transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease); }
+  .wc__art img:not(.wc__none) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  @media (hover: hover) { .wc:hover .wc__art { transform: translateY(-3px); box-shadow: 0 16px 30px -20px rgba(0, 0, 0, 0.55); } }
   .wc:focus-visible { outline: none; }
   .wc:focus-visible .wc__art { outline: var(--focus-ring); outline-offset: 3px; }
-  .wc__none { display: grid; place-items: center; width: 100%; height: 100%; font-size: 40px; font-weight: 600; letter-spacing: -0.04em; color: var(--text-3); }
-  .wc__title { font-size: 14px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wc__meta { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wc__status { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: var(--r-pill); background: rgba(13, 13, 15, 0.78); color: #f4f2ee; font-size: 11px; font-weight: 500; }
-  .wc__status--wait { background: #f4f2ee; color: #1a1a1c; }
-  .wc__status--live { background: rgba(0, 113, 227, 0.92); color: #fff; }
+  .wc__none { width: 48px; height: 48px; object-fit: contain; filter: var(--logo-filter); opacity: 0.25; }
+  .wc__title { font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc__meta { font-size: var(--fs-sub); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc__status { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--bg); color: var(--text); font-size: var(--fs-meta); font-weight: var(--fw-title); }
+  .wc__status--wait { background: var(--text); color: var(--bg); }
 </style>
