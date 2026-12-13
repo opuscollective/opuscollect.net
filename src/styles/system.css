@@ -174,7 +174,7 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .sec-head small { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
 
 /* Shelf: one row that runs past the edge and moves with the device's own momentum. Children are the page's cards. */
-.shelf { display: flex; gap: 14px; margin-inline: calc(var(--page-x) * -1); padding: 2px var(--page-x) 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.shelf, ul.shelf, ol.shelf { list-style: none; margin-block: 0; display: flex; gap: 14px; margin-inline: calc(var(--page-x) * -1); padding: 2px var(--page-x) 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .shelf::-webkit-scrollbar { display: none; }
 .shelf > * { flex: none; scroll-snap-align: start; }
 
