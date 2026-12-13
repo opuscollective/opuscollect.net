@@ -11,25 +11,36 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/bookings');
 const rows = await listMyBookings(Astro.locals.runtime.env.DB, user.id);
 ---
-<BaseLayout title="My Sessions" noindex>
+<BaseLayout title="Your bookings" noindex>
   <ProductNav product="studios" current="sessions" />
   <section class="app">
-    <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
-      <p class="t-meta app__kicker"><a class="link" href="/account">Account</a></p>
-      <h1 class="app__title">My Sessions</h1>
-      <p class="app__lead">Studio requests you’ve made while signed in. Requests made as a guest are in your email.</p>
-      <div class="panel" style="margin-top:24px">
-        {rows.length === 0 ? <p class="empty"><b>No bookings yet.</b>Find a studio in <a class="link" href="/studios">World</a>.</p> : (
-          <ul class="blist" role="list">{rows.map((b) => (
-            <li class="bitem">
-              <div><p class="bitem__when"><a class="link" href={`/bookings/${b.id}`}>{b.service_name}</a> · {b.studio_name}</p>
-                <p class="bitem__who">{b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'Remote project'} · {money(b.price_cents, b.currency)}</p>
-                <p class="bitem__meta">{b.ref}</p></div>
-              <div class="bitem__actions"><span class={`pill pill--${b.status}`}>{STATUS_LABEL[b.status]}</span></div>
-            </li>
-          ))}</ul>
-        )}
-      </div>
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Your bookings</h1>
+          <p class="pg-sub">Studio requests you’ve made while signed in. Requests made as a guest are in your email.</p>
+        </div>
+      </header>
+      {rows.length === 0 ? (
+        <div class="state">
+          <h2>No bookings yet</h2>
+          <p>When you ask a studio to book a session, the request and its answer show up here.</p>
+          <div class="state__acts"><a class="btn-app" href="/studios">Find a studio</a></div>
+        </div>
+      ) : (
+        <ul class="rows bk" role="list">{rows.map((b) => (
+          <li><a class="rowi" href={`/bookings/${b.id}`}>
+            <span class="rowi__t"><b>{b.service_name} · {b.studio_name}</b>
+              <small>{b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'Remote project'} · {money(b.price_cents, b.currency)} · {b.ref}</small></span>
+            <span class={`pill pill--${b.status}`}>{STATUS_LABEL[b.status]}</span>
+            <svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a></li>
+        ))}</ul>
+      )}
     </div>
   </section>
 </BaseLayout>
+<style>
+  .bk .rowi { min-height: 72px; }
+  .bk .pill { height: 28px; font-size: var(--fs-meta); }
+</style>

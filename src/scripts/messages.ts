@@ -86,13 +86,12 @@ function init() {
     return e;
   };
   const profileHref = (a: Author) => (a.handle ? `/${encodeURIComponent(a.handle)}` : '');
-  const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'O';
   function avatar(a: Author) {
     const href = profileHref(a);
     const box = href ? el('a', 'om-m__av') : el('span', 'om-m__av');
     if (href) { (box as HTMLAnchorElement).href = href; box.setAttribute('aria-label', a.name); box.tabIndex = -1; }
     if (a.photo) { const img = el('img'); img.src = a.photo; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; box.append(img); }
-    else box.textContent = initials(a.name);
+    else box.classList.add('st-blank'); // the quiet Opus mark, never initials
     return box;
   }
   function nameEl(a: Author, cls = 'om-m__name') {
@@ -618,7 +617,7 @@ function init() {
         const row = el('button', `om-row${r.unread ? ' is-unread' : ''}`);
         row.type = 'button';
         const logo = el('span', 'om-row__av');
-        if (r.photo) logo.style.backgroundImage = `url("${r.photo}")`; else logo.textContent = initials(r.name);
+        if (r.photo) logo.style.backgroundImage = `url("${r.photo}")`; else logo.classList.add('st-blank');
         const main = el('span', 'om-row__main');
         main.append(el('span', 'om-row__name', r.name), el('span', 'om-row__sub', r.preview || `${r.members} member${r.members === 1 ? '' : 's'} · say hello`));
         const side = el('span', 'om-row__side', r.at ? ago(r.at) : '');
@@ -823,7 +822,7 @@ function init() {
       if (convoId === conv) { dMsgs = dMsgs.filter((m) => m !== temp); if (!dMsgs.some((m) => m.id === r.message.id)) dMsgs.push(r.message); renderConvo('bottom'); }
     } catch (er) {
       dMsgs = dMsgs.filter((m) => m !== temp);
-      if (convoId === conv) { renderConvo('bottom'); if (!p.input.value) { p.input.value = body; autosize(p.input); } flash((er as Error).message); }
+      if (convoId === conv) { renderConvo('bottom'); if (!p.input.value) { p.input.value = body; autosize(p.input); } flash((er as Error).message); (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.('Message not sent. ' + (er as Error).message, { error: true }); }
     } finally { pSending = false; p.send.disabled = false; if (!phone.matches) p.input.focus(); }
   });
   async function refreshConvo() {

@@ -40,10 +40,10 @@ const askAt = d?.plan.askAfter ?? -1;
 ---
 <BaseLayout title="Discover" description="What’s happening on Opus." noindex assistant={false} hideFooter>
   <section class="app">
-    <div class="dv" data-discover>
-      <header class="dv__head">
-        <h1 class="app__title">Discover</h1>
-        {d && <button class="btn-app btn-app--ghost btn-app--sm dv__tune" type="button" data-interests-open aria-haspopup="dialog">
+    <div class="pg dv" data-discover>
+      <header class="pg-head">
+        <h1 class="pg-title">Discover</h1>
+        {d && <button class="btn-app btn-app--ghost btn-app--sm dv__tune" type="button" data-sheet-open="dv-interests" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
           Your interests
         </button>}
@@ -52,7 +52,7 @@ const askAt = d?.plan.askAfter ?? -1;
 
       {step && (
         <a class="dv-next" href={step.href}>
-          <span class="label">Next for you</span>
+          <span class="dv-k">Next for you</span>
           <b>{step.title}</b>
           <span class="dv-next__go">{step.act}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
         </a>
@@ -62,7 +62,7 @@ const askAt = d?.plan.askAfter ?? -1;
 
       {d && d.plan.empty && (
         <section class="dv-first">
-          <p class="label">Opus is just opening</p>
+          <p class="dv-k">Opus is just opening</p>
           <h2 class="dv-first__t">Nothing public yet. The first things here could be yours.</h2>
           <p class="dv-first__s">Discover gathers what members share: unfinished music that needs someone, sessions you can join, people worth meeting, finished work and studios. It only ever shows what is real.</p>
         </section>
@@ -74,7 +74,7 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'live' && (
             <section class="dv-sec dv-live" aria-labelledby="dv-live">
-              <h2 class="dv-h" id="dv-live"><i class="dv-dot" aria-hidden="true"></i>Live now</h2>
+              <div class="sec-head"><h2 class="dv-h" id="dv-live"><i class="dv-dot" aria-hidden="true"></i>Live now</h2></div>
               <ul class="dv-rooms" role="list">
                 {d.live.map(({ item: s, why }) => (
                   <li class="dv-room" data-item={s.key}>
@@ -101,7 +101,7 @@ const askAt = d?.plan.askAfter ?? -1;
           {b === 'lead' && d.lead && (
             <article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
               <div class="dv-lead__top">
-                <p class="dv-lead__k"><span class="label">Unfinished{d.lead.item.needs.length ? ' · needs' : ''}</span>{needs(d.lead.item)}</p>
+                <p class="dv-lead__k"><span class="dv-k">Unfinished{d.lead.item.needs.length ? ' · needs' : ''}</span>{needs(d.lead.item)}</p>
                 <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
               </div>
               <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
@@ -117,8 +117,8 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'people' && (
             <section class="dv-sec" aria-labelledby="dv-people">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-people">People to meet</h2><a class="dv-more" href="/world">Everyone in World</a></div>
-              <ul class="dv-shelf dv-people" role="list">
+              <div class="sec-head"><h2 id="dv-people">People to meet</h2><a href="/world">Everyone in World</a></div>
+              <ul class="shelf dv-shelf dv-people" role="list">
                 {d.people.map(({ item: p, why }) => (
                   <li class="dv-pp" data-item={p.key}>
                     <Person name={p.name} href={p.href} photo={p.photo} line={p.specialtyLabel} note={p.city} size="xl" stack />
@@ -133,8 +133,8 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'demos' && (
             <section class="dv-sec" aria-labelledby="dv-demos">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-demos">Unfinished, looking for someone</h2><a class="dv-more" href="/demos?tab=open">All open Demos</a></div>
-              <ul class="dv-shelf dv-demos" role="list">
+              <div class="sec-head"><h2 id="dv-demos">Unfinished, looking for someone</h2><a href="/demos?tab=open">All open Demos</a></div>
+              <ul class="shelf dv-shelf dv-demos" role="list">
                 {d.demos.map(({ item: x, why }) => (
                   <li class="dv-dm" data-item={x.key}>
                     <div class="dv-dm__top">
@@ -142,7 +142,7 @@ const askAt = d?.plan.askAfter ?? -1;
                       <button class="dv-x" type="button" data-hide={x.key} aria-label={'Hide ' + x.card.title} set:html={X} />
                     </div>
                     <a class="dv-dm__t" href={x.card.href}>{x.card.title}</a>
-                    {x.needs.length > 0 && <p class="dv-dm__need"><span class="label">Needs</span>{needs(x)}</p>}
+                    {x.needs.length > 0 && <p class="dv-dm__need"><span class="dv-k">Needs</span>{needs(x)}</p>}
                     <Fragment set:html={player(x, 'sm')} />
                     <small class="dv-why">{why}</small>
                   </li>
@@ -153,7 +153,7 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'upcoming' && (
             <section class="dv-sec" aria-labelledby="dv-up">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-up">Sessions coming up</h2><a class="dv-more" href="/world?show=sessions">All sessions</a></div>
+              <div class="sec-head"><h2 id="dv-up">Sessions coming up</h2><a href="/world?show=sessions">All sessions</a></div>
               <ul class="dv-ups" role="list">
                 {d.upcoming.map(({ item: s, why }) => (
                   <li class="dv-up" data-item={s.key}>
@@ -171,7 +171,7 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'opportunities' && (
             <section class="dv-sec" aria-labelledby="dv-opp">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-opp">Paid opportunities</h2></div>
+              <div class="sec-head"><h2 id="dv-opp">Paid opportunities</h2></div>
               <p class="dv-note">Someone is offering to pay for this work. Collaborating on a Demo or joining a session is never paid unless both people agree to it here.</p>
               <ul class="dv-ups" role="list">
                 {d.opportunities.map(({ item: o, why }) => (
@@ -189,8 +189,8 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'services' && (
             <section class="dv-sec" aria-labelledby="dv-svc">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-svc">Services from members</h2></div>
-              <ul class="dv-shelf dv-svcs" role="list">
+              <div class="sec-head"><h2 id="dv-svc">Services from members</h2></div>
+              <ul class="shelf dv-shelf dv-svcs" role="list">
                 {d.services.map(({ item: o, why }) => (
                   <li class="dv-svc" data-item={o.key}>
                     <div class="dv-dm__top">
@@ -209,8 +209,8 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'works' && (
             <section class="dv-sec" aria-labelledby="dv-works">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-works">Finished and out</h2></div>
-              <ul class="dv-shelf dv-works" role="list">
+              <div class="sec-head"><h2 id="dv-works">Finished and out</h2></div>
+              <ul class="shelf dv-shelf dv-works" role="list">
                 {d.works.map(({ item: w, why }) => (
                   <li class="dv-wk" data-item={w.key}>
                     <a class="dv-wk__a" href={w.href}>
@@ -228,8 +228,8 @@ const askAt = d?.plan.askAfter ?? -1;
 
           {b === 'studios' && (
             <section class="dv-sec" aria-labelledby="dv-st">
-              <div class="dv-hrow"><h2 class="dv-h" id="dv-st">Studios</h2><a class="dv-more" href="/studios">All studios</a></div>
-              <ul class="dv-shelf dv-studios" role="list">
+              <div class="sec-head"><h2 id="dv-st">Studios</h2><a href="/studios">All studios</a></div>
+              <ul class="shelf dv-shelf dv-studios" role="list">
                 {d.studios.map(({ item: s, why }) => (
                   <li class="dv-st" data-item={s.key}>
                     <a class="dv-st__a" href={s.href}>
@@ -266,15 +266,15 @@ const askAt = d?.plan.askAfter ?? -1;
   </section>
 
   {d && (
-    <dialog class="dv-sheet" data-interests aria-labelledby="dv-int-h">
-      <div class="dv-sheet__in">
-        <header class="dv-sheet__head"><h2 id="dv-int-h">Your interests</h2><button class="dv-x" type="button" data-interests-close aria-label="Close" set:html={X} /></header>
+    <dialog class="sheet sheet--wide" id="dv-interests" data-interests aria-labelledby="dv-int-h">
+      <header class="sheet__head"><h2 id="dv-int-h">Your interests</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
+      <div class="sheet__body">
         <Ask options={d.options} where="sheet" />
-        <section class="dv-sheet__sec">
+        <section class="dv-sec2">
           <h3>Why you see what you see</h3>
           <p>Discover orders things with a few plain rules: what you pick above, your specialty, your city, your genres and who you’re connected to. Every item says its reason in grey. It never uses private or shared Demos, your messages or your files, and it doesn’t track what you tap.</p>
         </section>
-        <section class="dv-sheet__sec">
+        <section class="dv-sec2">
           <h3>Hidden</h3>
           {d.prefs.hidden.length > 0
             ? <p data-hidden-line>You’ve hidden {d.prefs.hidden.length} {d.prefs.hidden.length === 1 ? 'thing' : 'things'}. <button class="link dv-linkbtn" type="button" data-hidden-reset>Show them again</button></p>
@@ -324,9 +324,6 @@ const askAt = d?.plan.askAfter ?? -1;
 
   // ---- Your interests.
   const sheet = document.querySelector<HTMLDialogElement>('[data-interests]');
-  document.querySelector('[data-interests-open]')?.addEventListener('click', () => sheet?.showModal());
-  sheet?.querySelector('[data-interests-close]')?.addEventListener('click', () => sheet.close());
-  sheet?.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
   sheet?.querySelector('[data-hidden-reset]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     b.disabled = true;

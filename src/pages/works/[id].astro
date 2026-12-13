@@ -38,9 +38,8 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 ---
 <BaseLayout title={r.title === 'Untitled' ? 'New release' : r.title} noindex assistant={false} messages={false}>
   <section class="app">
-    <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
-      <p class="t-meta app__kicker"><a href="/works">Works</a> / {r.released ? 'Past release' : 'Release builder'}</p>
-      <h1 class="app__title">{r.title === 'Untitled' ? (r.released ? 'Add a past release' : 'New release') : r.title}</h1>
+    <div class="pg pg--read">
+      <h1 class="pg-title" style="margin-bottom:12px">{r.title === 'Untitled' ? (r.released ? 'Add a past release' : 'New release') : r.title}</h1>
       <p class="app__lead">{r.released
         ? 'Add a release that’s already out, credit who worked on it, and publish it to your record.'
         : 'Plan the release, line up the people on it, and publish it when it’s out. Everything stays private until you publish.'}</p>
@@ -188,6 +187,8 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 </BaseLayout>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
+  const toastErr = (t: string) => (window as unknown as { opusToast: (t: string, o?: { error: boolean }) => void }).opusToast(t, { error: true });
   import { status, values } from '@/scripts/form';
   import { prepareImage } from '@/scripts/image';
 
@@ -231,8 +232,8 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
       <button type="button" class="mb-x" data-up aria-label="Move up">↑</button><button type="button" class="mb-x" data-down aria-label="Move down">↓</button>
       <button type="button" class="mb-x" data-x aria-label="Remove track">×</button>`;
     row.querySelector('input')!.value = t.title ?? '';
-    row.querySelector('[data-x]')!.addEventListener('click', () => {
-      if (row.dataset.id && !confirm('Remove this track? Credits on it are removed when you save.')) return;
+    row.querySelector('[data-x]')!.addEventListener('click', async () => {
+      if (row.dataset.id && !(await confirmSheet({ title: 'Remove this track?', text: 'Credits on it are removed when you save.', yes: 'Remove track' }))) return;
       row.remove(); renumber();
     });
     row.querySelector('[data-up]')!.addEventListener('click', () => { row.previousElementSibling?.before(row); renumber(); });
@@ -282,8 +283,8 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     } catch (err) { status(form, (err as Error).message); busy(b, false, label); }
   });
   document.querySelector('[data-delete]')!.addEventListener('click', async () => {
-    if (!confirm('Delete this release for good? Every credit on it goes too.')) return;
-    try { await post('', { action: 'delete' }); location.href = '/works'; } catch (err) { alert((err as Error).message); }
+    if (!(await confirmSheet({ title: 'Delete this release?', text: 'It goes for good, and every credit on it goes too.', yes: 'Delete release' }))) return;
+    try { await post('', { action: 'delete' }); location.href = '/works'; } catch (err) { toastErr((err as Error).message); }
   });
 
   // ----- artwork -----
@@ -310,7 +311,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
   document.querySelectorAll<HTMLButtonElement>('[data-remove-credit]').forEach((b) => b.addEventListener('click', async () => {
     const row = b.closest<HTMLElement>('[data-credit]')!;
     b.disabled = true;
-    try { await post('/credits', { remove: row.dataset.credit }); row.remove(); } catch (e) { b.disabled = false; alert((e as Error).message); }
+    try { await post('/credits', { remove: row.dataset.credit }); row.remove(); } catch (e) { b.disabled = false; toastErr((e as Error).message); }
   }));
 
   const cform = document.querySelector<HTMLFormElement>('[data-credit-form]')!;
@@ -394,7 +395,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     try {
       await post('/credits', { handle: card.dataset.h, role: v.role, trackId: v.trackId, note: v.note });
       b.replaceWith(Object.assign(document.createElement('span'), { className: 'mu-pill mu-pill--pending', textContent: 'Request sent' }));
-    } catch (err) { busy(b, false, 'Try again'); alert((err as Error).message); }
+    } catch (err) { busy(b, false, 'Try again'); toastErr((err as Error).message); }
   });
   if (location.hash === '#credits') document.getElementById('credits')?.scrollIntoView();
 </script>

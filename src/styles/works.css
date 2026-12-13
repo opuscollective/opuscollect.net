@@ -123,57 +123,38 @@
   .wk-rec__note { text-align: left; }
 }
 
-/* ---------- Explore ---------- */
-.wk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding-block: 22px 18px; }
-.wk-bar h1 { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem); font-weight: 600; letter-spacing: -0.035em; }
-.wk-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.wk-chips a { display: inline-flex; align-items: center; height: 30px; padding: 0 13px; border-radius: var(--r-pill); font-size: 13px; color: var(--text-2);
-  transition: background-color var(--m-hover) var(--m-ease), color var(--m-hover) var(--m-ease); }
-.wk-chips a:hover { color: var(--text); background: var(--surface-hover); }
-.wk-chips a[aria-current] { background: var(--text); color: var(--bg); }
-.wk-chips a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wk-bar__n { margin-left: auto; font-size: 13px; color: var(--text-3); }
-.wk-grid { display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); margin: 0; padding: 0; list-style: none; }
-.wk-pages { display: flex; justify-content: space-between; margin-top: 32px; }
-.wk-show { padding-block: clamp(32px, 5vw, 56px) var(--wk-sec); }
-.wk-show__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; margin-bottom: 18px; }
-.wk-show__head h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; letter-spacing: -0.025em; }
-.wk-show__head p { margin: 0; font-size: 14px; color: var(--text-3); }
-.wk-mosaic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.wk-mosaic li:first-child { grid-column: span 2; grid-row: span 2; }
-.wk-mosaic a { display: flex; flex-direction: column; gap: 8px; height: 100%; color: var(--text); }
-.wk-mosaic a > .wk-art { width: 100%; }
-.wk-mosaic li:first-child a > .wk-art { aspect-ratio: auto; flex: 1; min-height: 0; }
-.wk-mosaic .wk-art { transition: transform var(--m-card) var(--m-ease); }
-@media (hover: hover) { .wk-mosaic a:hover .wk-art { transform: translateY(-3px); } }
-.wk-mosaic b { display: block; font-size: 14px; font-weight: 500; }
-.wk-mosaic small { display: block; font-size: 12px; color: var(--text-3); }
-.wk-mosaic a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
-.wk-mosaic--row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.wk-mosaic--row li:first-child { grid-column: auto; grid-row: auto; }
-.wk-mosaic--row li:first-child a > .wk-art { aspect-ratio: 1; flex: none; }
-.wk-add { display: grid; place-items: center; align-content: center; gap: 6px; width: 100%; aspect-ratio: 1; border: 1px dashed var(--line-strong); border-radius: 3px; background: none; color: var(--text-2);
-  font: inherit; font-size: 13px; text-align: center; cursor: pointer; transition: border-color var(--m-hover) var(--m-ease), color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
-.wk-add:hover { border-color: var(--text-2); color: var(--text); background: var(--surface-hover); }
-.wk-add svg { opacity: 0.8; }
-.wk-add:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-@media (max-width: 860px) { .wk-mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wk-mosaic--row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .wk-bar__n { width: 100%; margin: 0; } .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } }
-
-/* ---------- My Works ---------- */
-.wk-mine { padding-bottom: var(--wk-sec); }
-.wk-mine__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-block: 22px 20px; }
-.wk-mine__head h1 { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem); font-weight: 600; letter-spacing: -0.035em; }
-.wk-mine__sub { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
-.wk-mine__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.wk-sec { margin-top: clamp(28px, 4vw, 44px); }
-.wk-sec > .wk-label { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-.wk-sec > .wk-label span { color: var(--text-3); font-weight: 400; }
-.wk-help { margin: -6px 0 14px; font-size: 14px; color: var(--text-2); }
-.wk-hint { margin: 16px 0 0; max-width: 52ch; font-size: 14px; line-height: 1.5; color: var(--text-2); }
-.wk-foot { margin-top: clamp(32px, 4vw, 48px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 14px; color: var(--text-2); }
+/* ---------- My Works and Explore (members): the app frame, works as large artwork ---------- */
+.wk-grid { display: grid; gap: 28px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); margin: 0; padding: 0; list-style: none; }
+@media (max-width: 480px) { .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } }
+.wk-sub { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
+.wk-sec { margin-top: clamp(36px, 5vw, 56px); }
+.wk-sec:first-of-type { margin-top: 0; }
+.wk-sec .sec-head span { margin-left: 8px; font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
+.wk-help { margin: -6px 0 16px; font-size: var(--fs-body); color: var(--text-2); max-width: 56ch; }
+.wk-foot { margin-top: clamp(40px, 5vw, 64px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: var(--fs-sub); color: var(--text-2); }
 .wk-foot p { margin: 0; max-width: 60ch; }
-.wk-sec#requests .mu-req { margin-top: 0; }
+.wk-pages { display: flex; justify-content: space-between; margin-top: 32px; }
+/* Credits waiting: a quiet group, artwork first. */
+.wk-sec#requests .mu-req { margin: 0; padding: 0; list-style: none; border-radius: var(--r-panel); background: var(--fill); overflow: hidden; }
+.wk-sec#requests .mu-req li { gap: 16px; padding: 16px; border-top: 0; }
+.wk-sec#requests .mu-req li + li { border-top: 1px solid var(--line-faint); }
+.wk-sec#requests .mu-req__cover { width: 72px; height: 72px; border: 0; border-radius: var(--r-md); background-color: var(--fill-2); }
+.wk-sec#requests .mu-req__body { font-size: var(--fs-body); gap: 4px; }
+.wk-sec#requests .mu-req__body .dim { font-size: var(--fs-sub); color: var(--text-2); margin: 0; }
+.wk-sec#requests .mu-req__body p { margin: 0; }
+.wk-sec#requests .mu-req__note { font-size: var(--fs-sub); }
+.wk-sec#requests .mu-req .row { margin-top: 10px; display: flex; gap: 8px; }
+/* Explore's showcase of the Collective catalog (labelled). */
+.wk-show { margin-top: clamp(40px, 6vw, 72px); }
+.wk-show__tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; margin-right: 10px; border-radius: 6px; background: var(--fill-2); color: var(--text-2); font-size: var(--fs-meta); font-weight: var(--fw-title); vertical-align: middle; }
+.wk-mosaic { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 24px 20px; margin: 0; padding: 0; list-style: none; }
+.wk-mosaic a { display: flex; flex-direction: column; gap: 3px; color: var(--text); }
+.wk-mosaic .wk-art { margin-bottom: 8px; border-radius: var(--r-card); }
+.wk-mosaic b { font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+.wk-mosaic small { font-size: var(--fs-sub); color: var(--text-2); }
+.wk-add { display: grid; place-items: center; align-content: center; gap: 8px; width: 100%; aspect-ratio: 1; border: 0; border-radius: var(--r-card); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); text-align: center; cursor: pointer; }
+.wk-add:hover { background: var(--fill-2); color: var(--text); }
+.wk-add:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 
 /* Floating Messages and Ask Opus stay out of the artwork on Works pages: they step aside on the stage and while
    scrolling down, on every screen size, and come back as soon as the reader scrolls up. */

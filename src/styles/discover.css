@@ -1,31 +1,29 @@
 /* Discover. Only what is particular to it: type, space, corners, buttons, people, the player and states come from
    tokens.css, system.css, app.css and demos.css. Black and white; the colour is the artwork, the photographs and the
    red of something live. Each kind of content has its own shape on purpose: no single repeated card.
-   When the shared page frame, shelf, section header and sheet land (maturation work: .pg, .shelf, .sec-head, .sheet),
-   .dv, .dv-shelf, .dv-hrow and .dv-sheet are the four things to swap for them. */
+   The page frame (.pg), section headings (.sec-head), swipe rows (.shelf) and the interests sheet (dialog.sheet) are
+   the shared ones from system.css; groups sit on --fill, controls on --fill-2, no hairline boxes, no caps kickers. */
 
-.dv { width: 100%; max-width: var(--w-list); margin: 0 auto; }
-.dv__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
 .dv__tune { gap: var(--s-2); flex: none; }
 .dv__tuned { margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-sub); }
 .dv__tuned b { color: var(--text); font-weight: var(--fw-ui); }
 
 /* The one next step from Home: a line, not a card. */
-.dv-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-height: var(--h-ctl-lg); margin-top: var(--s-5); padding: var(--s-2) var(--s-4); border-radius: var(--r-card); background: var(--surface-sunken); color: inherit; text-decoration: none; }
-.dv-next .label { color: var(--text-3); }
+.dv-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-height: var(--h-ctl-lg); margin-top: var(--s-5); padding: var(--s-2) var(--s-4); border-radius: var(--r-panel); background: var(--fill); color: inherit; text-decoration: none; }
 .dv-next b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-next__go { display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); font-size: var(--fs-sub); white-space: nowrap; }
-.dv-next:hover { background: var(--surface-hover); }
+.dv-next:hover { background: var(--fill-2); }
 .dv-next:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 /* Sections */
+.dv-h { display: flex; align-items: center; gap: var(--s-2); }
+.dv-k { color: var(--text-3); font-size: var(--fs-sub); font-weight: var(--fw-copy); }
+.pg .dv-shelf { list-style: none; margin-block: 0; padding-inline: var(--page-x); }
+.dv-shelf > li { position: relative; min-width: 0; }
+.sheet .dv-sec2 { margin-top: var(--s-5); }
+.sheet .dv-sec2 h3 { margin: 0 0 var(--s-2); font-size: var(--fs-body); font-weight: var(--fw-title); color: var(--text); }
+.sheet .dv-sec2 p { margin: 0; font-size: var(--fs-sub); line-height: 1.55; }
 .dv-sec, .dv-lead, .dv-ask--feed, .dv-first { margin-top: var(--s-7); }
-.dv__head + .dv-sec, .dv__head + .dv-lead, .dv__head + .dv-ask--feed { margin-top: var(--s-6); }
-.dv-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-4); }
-.dv-h { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
-.dv-live > .dv-h { margin-bottom: var(--s-4); }
-.dv-more { flex: none; display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
-.dv-more:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .dv-note { max-width: 64ch; margin: calc(var(--s-2) * -1) 0 var(--s-4); color: var(--text-2); font-size: var(--fs-sub); line-height: 1.5; }
 
 /* The reason an item is here: one grey line on every item. */
@@ -41,10 +39,6 @@
 [data-item].is-hidden { display: flex; align-items: center; justify-content: center; min-height: var(--h-ctl-lg); }
 
 /* One swipe row (every shelf is one row, never a wrapping grid). It runs to the page edge on phones. */
-.dv-shelf { list-style: none; display: flex; gap: var(--s-4); margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter) var(--s-2); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.dv-shelf::-webkit-scrollbar { display: none; }
-.dv-shelf > li { position: relative; flex: none; scroll-snap-align: start; min-width: 0; }
-@media (min-width: 961px) { .dv-shelf { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; scrollbar-width: thin; } }
 
 /* ── Live now: people in a room. Red means live and nothing else. */
 .dv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 4px var(--now-soft); }
@@ -64,10 +58,9 @@
 .dv-room .dv-x { position: relative; z-index: 1; margin: 0 -8px 0 0; }
 
 /* ── The lead: one unfinished song, heard here. The waveform is the picture. */
-.dv-lead { display: flex; flex-direction: column; gap: var(--s-4); padding: clamp(20px, 3.4vw, 40px); border-radius: var(--r-lg); background: var(--surface-sunken); }
+.dv-lead { display: flex; flex-direction: column; gap: var(--s-4); padding: clamp(20px, 3.4vw, 40px); border-radius: var(--r-panel); background: var(--fill); }
 .dv-lead__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .dv-lead__k { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); margin: 0; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
-.dv-lead__k .label { color: var(--text-3); }
 .dv-lead__t { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3rem); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.04; overflow-wrap: anywhere; }
 .dv-lead__t a { color: inherit; text-decoration: none; }
 .dv-lead__t a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-decoration-color: var(--line-strong); }
@@ -82,12 +75,11 @@
 .dv-pp .dv-x { position: absolute; top: -4px; right: -8px; margin: 0; }
 
 /* ── More unfinished music: compact, still playable in place. */
-.dv-dm, .dv-svc { width: min(320px, 82vw); display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--line-faint); border-radius: var(--r-card); }
+.dv-dm, .dv-svc { width: min(320px, 82vw); display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-panel); background: var(--fill); }
 .dv-dm__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .dv-dm__t { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .dv-dm__t:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
 .dv-dm__need { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); margin: 0; font-size: var(--fs-sub); }
-.dv-dm__need .label { color: var(--text-3); }
 .dv-dm .dv-why, .dv-svc .dv-why { margin-top: auto; }
 .dv-svc__l { margin: 0; color: var(--text-2); font-size: var(--fs-sub); line-height: 1.45; }
 .dv-svc__p { margin: 0; font-size: var(--fs-ui); font-weight: var(--fw-title); }
@@ -128,51 +120,42 @@
 .dv-st__ph { display: block; width: 100%; aspect-ratio: 3 / 2; margin-bottom: var(--s-2); border-radius: var(--r-card); background: var(--surface-hover) center / cover no-repeat; }
 
 /* ── The question. Light: a panel in the flow, big friendly answers, never a gate. */
-.dv-ask--feed { padding: clamp(20px, 3.4vw, 36px); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); }
+.dv-ask--feed { padding: clamp(20px, 3.4vw, 36px); border-radius: var(--r-panel); background: var(--fill); }
 .dv-ask[aria-busy='true'] { opacity: 0.6; pointer-events: none; }
-.dv-ask__k { margin: 0 0 var(--s-2); color: var(--text-3); }
-.dv-ask__q { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: -0.03em; line-height: 1.1; }
-.dv-ask--sheet .dv-ask__q { font-size: var(--fs-sec); letter-spacing: -0.02em; }
+.dv-ask__k { margin: 0 0 var(--s-2); }
+.dv-ask__q { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+.dv-ask--sheet .dv-ask__q { font-size: var(--fs-body); letter-spacing: 0; color: var(--text); }
 .dv-ask__s { max-width: 56ch; margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-ui); line-height: 1.5; }
 .dv-ask__opts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
 .dv-ask--sheet .dv-ask__opts { margin-top: var(--s-4); }
-.dv-opt { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--h-ctl-lg); padding: 0 var(--s-5); border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-ui); cursor: pointer; transition: background var(--m-fast, 0.15s), color var(--m-fast, 0.15s), transform var(--m-fast, 0.15s); }
-.dv-opt:hover { background: var(--surface-hover); }
+.dv-opt { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--h-ctl-lg); padding: 0 var(--s-5); border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-ui); cursor: pointer; transition: background var(--m-fast, 0.15s), color var(--m-fast, 0.15s), transform var(--m-fast, 0.15s); }
+.dv-opt:hover { background: var(--line); }
 .dv-opt:active { transform: scale(0.97); }
 .dv-opt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.dv-opt[aria-pressed='true'] { background: var(--text); color: var(--bg); box-shadow: none; }
+.dv-opt[aria-pressed='true'], .dv-opt[aria-pressed='true']:hover { background: var(--text); color: var(--bg); }
 .dv-opt[aria-pressed='true']::before { content: ''; width: 11px; height: 6px; margin-top: -3px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .dv-ask__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-5); }
 .dv-ask__err { margin: 0; color: var(--danger, var(--text)); font-size: var(--fs-sub); }
 
 /* ── A quiet Opus, and the end of the page. */
 .dv-first { padding-bottom: var(--s-2); }
-.dv-first .label { color: var(--text-3); }
 .dv-first__t { max-width: 20ch; margin: var(--s-2) 0 0; font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3rem); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.05; }
 .dv-first__s { max-width: 58ch; margin: var(--s-4) 0 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.55; }
-.dv-end { margin-top: var(--s-8); padding-top: var(--s-6); border-top: 1px solid var(--line-faint); }
+.dv-end { margin-top: var(--s-8); }
 .dv-end__t { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; }
 .dv-end__s { max-width: 58ch; margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-ui); line-height: 1.5; }
 .dv-do { list-style: none; margin: var(--s-5) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
-.dv-do a { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: var(--s-4); border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-faint); color: inherit; text-decoration: none; }
-.dv-do a:hover { background: var(--surface-hover); }
+.dv-do a { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: var(--s-4); border-radius: var(--r-panel); background: var(--fill); color: inherit; text-decoration: none; }
+.dv-do a:hover { background: var(--fill-2); }
 .dv-do a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .dv-do b { font-size: var(--fs-ui); font-weight: var(--fw-ui); }
 .dv-do small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.4; }
 
 /* ── Your interests: centred on desktop, a sheet from the bottom on phones. */
-.dv-sheet { width: min(560px, calc(100vw - 32px)); max-height: min(86vh, 760px); margin: auto; padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: var(--shadow-pop); overflow: auto; }
-.dv-sheet__in { padding: var(--s-5); }
-.dv-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-4); }
-.dv-sheet__head h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; }
-.dv-sheet__head .dv-x { margin: -6px -8px -6px 0; }
-.dv-sheet__sec { margin-top: var(--s-5); padding-top: var(--s-5); border-top: 1px solid var(--line-faint); }
-.dv-sheet__sec h3 { margin: 0 0 var(--s-2); font-size: var(--fs-ui); font-weight: var(--fw-title); }
-.dv-sheet__sec p { margin: 0; color: var(--text-2); font-size: var(--fs-sub); line-height: 1.55; }
 
 @media (max-width: 720px) {
   .dv-next { grid-template-columns: minmax(0, 1fr) auto; }
-  .dv-next .label { grid-column: 1 / -1; }
+  .dv-next .dv-k { grid-column: 1 / -1; }
   .dv-room { align-items: flex-start; }
   .dv-room__a { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--s-3); }
   .dv-room__in { grid-column: 1 / 2; grid-row: 2; grid-column: 1 / -1; justify-content: space-between; }
@@ -187,10 +170,8 @@
   .dv-ask__acts .btn-app { flex: 1; }
   .dv-do { grid-template-columns: 1fr; }
   .dv-lead__foot .btn-app { width: 100%; }
-  .dv-sheet { width: 100vw; max-width: 100vw; max-height: 88vh; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; }
-  .dv-sheet__in { padding-bottom: calc(var(--s-5) + env(safe-area-inset-bottom)); }
 }
 
 /* Phones: every control in Discover is a 44px target, the small buttons included. */
 @media (max-width: 960px) { .dv__tune, .dv-pp .btn-app { min-height: var(--h-ctl); } }
-.dv-room.is-hidden, .dv-lead.is-hidden { padding: var(--s-2); background: none; box-shadow: inset 0 0 0 1px var(--line-faint); }
+.dv-room.is-hidden, .dv-lead.is-hidden { padding: var(--s-2); background: none; box-shadow: none; }

@@ -22,12 +22,12 @@ const STEPS = [['basics', 'Basics'], ['photos', 'Photos'], ['rules', 'Booking ru
 const asked = Astro.url.searchParams.get('step');
 const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
 ---
-<BusinessShell title="Studio profile" section="studio" studio={s} pending={pending}
+<BusinessShell title="Studio" section="studio" studio={s} pending={pending}
   lead={isNew ? 'Studio created. Add a description and a photo, then set up services and hours.' : 'What customers see on your booking page and in World.'}>
   {s.status === 'published' && <button slot="actions" type="button" class="btn-app btn-app--ghost" data-unpublish>Unpublish</button>}
 
   <div class="tabs st-steps" role="tablist" aria-label="Studio profile steps" data-steps data-step={step}>
-    {STEPS.map(([k, label], i) => <button type="button" role="tab" id={`st-tab-${k}`} aria-controls={`st-${k}`} aria-selected={k === step ? 'true' : 'false'} data-step-to={k}>{i + 1}. {label}</button>)}
+    {STEPS.map(([k, label], i) => <button type="button" class="tabs__tab" role="tab" id={`st-tab-${k}`} aria-controls={`st-${k}`} aria-selected={k === step ? 'true' : 'false'} data-step-to={k}>{i + 1}. {label}</button>)}
   </div>
 
   <form class="form" data-studio novalidate data-new={isNew ? '1' : ''}>
@@ -125,13 +125,12 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
 
 <style>
   .st-steps { margin-bottom: 16px; }
-  .st-fold { margin: 4px 0 18px; border: 1px solid var(--c-line); border-radius: var(--r-md); }
+  .st-fold { margin: 4px 0 18px; border-radius: var(--r-md); background: var(--fill-2); }
   .st-fold > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; cursor: pointer; list-style: none; font-size: 14px; color: var(--c-fg-subtle); }
   .st-fold > summary::-webkit-details-marker { display: none; }
   .st-fold > summary b { color: var(--text); font-weight: 500; }
   .st-fold > summary i { font-style: normal; font-size: 13px; color: var(--c-fg-faint); text-decoration: underline; text-underline-offset: 3px; }
-  .st-fold[open] > summary { border-bottom: 1px solid var(--c-line); }
-  .st-fold[open] > summary i { display: none; }
+    .st-fold[open] > summary i { display: none; }
   .st-fold > :not(summary) { margin: 14px; }
   /* Buttons sit on the left so the floating Messages and Ask Opus chips never cover them. */
   .st-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 10px; padding: 14px 0; background: linear-gradient(to top, var(--c-bg) 70%, transparent); }
@@ -139,6 +138,7 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
 </style>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   import { bindForm, values } from '@/scripts/form';
   import { prepareImage } from '@/scripts/image';
   const form = document.querySelector<HTMLFormElement>('[data-studio]')!;
@@ -175,7 +175,7 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
   }
 
   document.querySelector<HTMLButtonElement>('[data-unpublish]')?.addEventListener('click', async () => {
-    if (!confirm('Unpublish your booking page? It disappears from World and the link stops taking requests. Existing bookings are kept.')) return;
+    if (!(await confirmSheet({ title: 'Unpublish your booking page?', text: 'It disappears from World and the link stops taking requests. Existing bookings are kept.', yes: 'Unpublish', danger: false }))) return;
     const r = await fetch('/api/business/publish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: false }) });
     if (r.ok) location.href = '/business';
   });

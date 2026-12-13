@@ -18,30 +18,38 @@ const origin = Astro.url.origin;
 ---
 <BaseLayout title="Invite someone" noindex assistant={false} hideFooter>
   <section class="app">
-    <div class="app__wrap" style="margin-inline:auto">
-      <p class="t-meta app__kicker"><a href="/account/world">Home</a> / Invite</p>
-      <h1 class="app__title">Bring someone you’d work with.</h1>
-      {!gated ? (
+    <div class="pg pg--read">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Bring someone you’d work with.</h1>
+          <p class="pg-sub">{!gated ? 'Anyone can join Opus right now. Send them your page or the site and they can create an account.' : `Opus is open by invitation for now. You have ${left} of ${MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.`}</p>
+        </div>
+        <div class="pg-acts">
+          {!gated ? <button class="btn-app" type="button" data-share-site data-url={origin}>Share Opus</button>
+            : left > 0 ? <button class="btn-app" type="button" data-make>Make an invitation link</button> : null}
+        </div>
+      </header>
+      {gated && (
         <>
-          <p class="app__lead">Anyone can join Opus right now. Send them your page or the site and they can create an account.</p>
-          <button class="btn-app" type="button" data-share-site data-url={origin}>Share Opus</button>
-        </>
-      ) : (
-        <>
-          <p class="app__lead">Opus is open by invitation for now. You have <b>{left}</b> of {MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.</p>
-          {left > 0 ? <button class="btn-app" type="button" data-make>Make an invitation link</button>
-            : mine.length === 0 ? <p class="notice">Publish your profile to get your invitations.</p> : null}
           <div data-status class="form-status" role="status"></div>
-          {mine.length > 0 && (
-            <ul class="inv" role="list">
-              {mine.map((i) => (
-                <li class="inv__row">
-                  <span class="inv__link">{origin.replace(/^https?:\/\//, '')}/invite/{i.code}</span>
-                  <span class="inv__state">{i.uses >= i.maxUses ? 'Used' : i.revoked ? 'Ended' : i.live ? 'Waiting' : 'Expired'}</span>
-                  {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Share</button>}
-                </li>
-              ))}
-            </ul>
+          {mine.length > 0 ? (
+            <section aria-labelledby="inv-h">
+              <div class="sec-head"><h2 id="inv-h">Your invitations</h2></div>
+              <ul class="rows" role="list">
+                {mine.map((i) => (
+                  <li class="rowi inv__row">
+                    <span class="rowi__t"><b>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}</b><small>{i.uses >= i.maxUses ? 'Used' : i.revoked ? 'Ended' : i.live ? 'Waiting for someone to join' : 'Expired'}</small></span>
+                    {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Share</button>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <div class="state">
+              <h2>{left > 0 ? 'No invitations made yet' : 'Your invitations come with your page'}</h2>
+              <p>{left > 0 ? 'Make a link and send it to someone you’d work with. It opens the door for one person.' : 'Publish your profile and you get invitations to share.'}</p>
+              {left <= 0 && <div class="state__acts"><a class="btn-app" href="/account/profile">Finish your page</a></div>}
+            </div>
           )}
         </>
       )}
@@ -50,12 +58,12 @@ const origin = Astro.url.origin;
 </BaseLayout>
 <script>
   import { shareOrCopy } from '@/scripts/share';
-  const status = document.querySelector<HTMLElement>('[data-status]');
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
   document.querySelector<HTMLButtonElement>('[data-make]')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true; b.dataset.busy = '';
     const r = await fetch('/api/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create' }) });
     const d = await r.json().catch(() => ({})) as { link?: string; error?: string };
-    if (!r.ok || !d.link) { if (status) status.textContent = d.error ?? 'Couldn’t make one. Try again.'; b.disabled = false; return; }
+    if (!r.ok || !d.link) { window.opusToast?.(d.error ?? 'Couldn’t make one. Try again.', { error: true }); b.disabled = false; return; }
     await shareOrCopy(d.link, 'You’re invited to Opus');
     location.reload();
   });
@@ -63,9 +71,6 @@ const origin = Astro.url.origin;
   document.querySelector<HTMLButtonElement>('[data-share-site]')?.addEventListener('click', async (e) => { const b = e.currentTarget as HTMLButtonElement; if ((await shareOrCopy(b.dataset.url!, 'Opus')) === 'copied') b.textContent = 'Link copied'; });
 </script>
 <style>
-  .inv { margin: 28px 0 0; padding: 0; list-style: none; }
-  .inv__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line-faint); }
-  .inv__row:last-child { border-bottom: 1px solid var(--line-faint); }
-  .inv__link { font-size: var(--fs-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .inv__state { font-size: var(--fs-meta); color: var(--text-3); }
+  .inv__row { cursor: default; }
+  .inv__row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

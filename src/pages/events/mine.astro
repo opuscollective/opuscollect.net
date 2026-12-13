@@ -5,7 +5,6 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import EventPoster from '@/components/events/EventPoster.astro';
-import ProductNav from '@/components/product/ProductNav.astro';
 import { myEvents, ROLE_LABEL, type MyEvent } from '@/server/events';
 import '@/styles/app.css';
 import '@/styles/events.css';
@@ -23,25 +22,24 @@ const past = all.filter((m) => m.event.startAt < cut).reverse();
 const hosting = upcoming.filter((m) => m.role === 'hosting').length;
 ---
 <BaseLayout title="My Events" description="Your events on Opus." noindex>
-  <ProductNav product="events" current="mine" />
-  <section class="px-sec px-sec--tight">
-    <div class="px-wrap">
-      <div class="px-rowhead">
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
         <div>
-          <h1 class="px-title">My Events</h1>
-          <p class="me-sub">{upcoming.length} coming up{hosting ? ` · hosting ${hosting}` : ''}</p>
+          <h1 class="pg-title">Your events</h1>
+          <p class="pg-sub">{upcoming.length} coming up{hosting ? ` · hosting ${hosting}` : ''}</p>
         </div>
-        <div class="px-ctas"><a class="px-btn px-btn--go" href="/events/new">Create Event</a></div>
-      </div>
-      {failed ? <div class="px-state px-state--error"><h3>Your events couldn’t be loaded just now.</h3><p>Please try again in a moment.</p></div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/events">All events</a><a class="btn-app" href="/events/new">Create event</a></div>
+      </header>
+      {failed ? <div class="state state--error"><h3>Your events couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href="/events/mine">Try again</a></div></div>
       : upcoming.length === 0 ? (
-        <div class="px-state">
+        <div class="state">
           <h3>Nothing coming up</h3>
           <p>Events you create, perform at or save show here. Find one to save, or start your own.</p>
-          <div class="px-ctas"><a class="px-btn px-btn--go px-btn--sm" href="/events/new">Create Event</a><a class="px-btn px-btn--line px-btn--sm" href="/events">Discover events</a></div>
+          <div class="state__acts"><a class="btn-app" href="/events/new">Create an event</a><a class="btn-app btn-app--ghost" href="/events">Find events</a></div>
         </div>
       ) : (
-        <div class="ev-grid">{upcoming.map(({ event: e, role }) => (
+        <div class="ev-grid" style="margin-top:0">{upcoming.map(({ event: e, role }) => (
           <a class="ev-card" href={e.href}>
             <EventPoster image={e.image} startAt={e.startAt} timezone={e.timezone} category={e.categoryLabel} small />
             <span class="ev-card__body"><span class="ev-card__when">{e.when}</span><span class="ev-card__title">{e.title}</span><span class="ev-card__where">{e.venue} · {e.place.split(',')[0]}</span><span class="me-role">{ROLE_LABEL[role]}</span></span>
@@ -49,21 +47,21 @@ const hosting = upcoming.filter((m) => m.role === 'hosting').length;
         ))}</div>
       )}
       {past.length > 0 && (
-        <>
-          <h2 class="px-h3 me-past">Last 30 days</h2>
-          <div class="ev-grid">{past.map(({ event: e, role }) => (
+        <section class="me-past">
+          <div class="sec-head"><h2>Last 30 days</h2></div>
+          <div class="ev-grid" style="margin-top:0">{past.map(({ event: e, role }) => (
             <a class="ev-card me-ended" href={e.href}>
+              <EventPoster image={e.image} startAt={e.startAt} timezone={e.timezone} category={e.categoryLabel} small />
               <span class="ev-card__body"><span class="ev-card__when">{e.when}</span><span class="ev-card__title">{e.title}</span><span class="me-role">{ROLE_LABEL[role]}</span></span>
             </a>
           ))}</div>
-        </>
+        </section>
       )}
     </div>
   </section>
 </BaseLayout>
 <style>
-  .me-sub { margin: 10px 0 0; font-size: 15px; color: var(--text-2); }
-  .me-role { align-self: flex-start; margin-top: 6px; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); font-size: 12px; color: var(--text-2); }
-  .me-past { margin: 48px 0 16px; }
-  .me-ended { opacity: 0.8; }
+  .me-role { align-self: flex-start; margin-top: 8px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--fill-2); font-size: var(--fs-meta); font-weight: var(--fw-title); color: var(--text); }
+  .me-past { margin-top: clamp(36px, 5vw, 56px); }
+  .me-ended { opacity: 0.75; }
 </style>

@@ -167,11 +167,11 @@ export function playerHtml(p: PlayerView): string {
   const svg = (cls: string) => p.peaks
     ? `<svg class="dp__bars ${cls}" viewBox="0 0 ${w} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${wavePath(p.peaks)}"/></svg>`
     : `<span class="dp__line ${cls}" aria-hidden="true"></span>`;
-  return `<div class="dp${p.size ? ` dp--${p.size}` : ''}${p.peaks ? '' : ' dp--flat'}" data-player data-src="${esc(p.src)}" data-title="${esc(p.title)}" data-by="${esc(p.by ?? '')}" data-ms="${p.ms}">
+  return `<div class="dp${p.size ? ` dp--${p.size}` : ''}${p.peaks ? '' : ' dp--flat'}" data-player data-state="idle" data-src="${esc(p.src)}" data-title="${esc(p.title)}" data-by="${esc(p.by ?? '')}" data-ms="${p.ms}">
   <button class="dp__play" type="button" data-play aria-label="Play ${esc(p.label ?? p.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dp__i-play" d="M8 5.500v13l11-6.500z"/><path class="dp__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg><i class="dp__spin" aria-hidden="true"></i></button>
-  <div class="dp__wave" data-seek role="slider" tabindex="0" aria-label="Position in ${esc(p.label ?? p.title)}" aria-valuemin="0" aria-valuemax="${Math.round(p.ms / 1000)}" aria-valuenow="0" aria-valuetext="0:00 of ${clock(p.ms)}">${svg('')}<span class="dp__on" data-on>${svg('dp__bars--on')}</span></div>
-  <span class="dp__time"><b data-cur>0:00</b><span> / ${clock(p.ms)}</span></span>
-  <p class="dp__err" data-err role="alert" hidden></p>
+  <div class="dp__wave" data-seek role="slider" tabindex="0" aria-label="Position in ${esc(p.label ?? p.title)}" aria-valuemin="0" aria-valuemax="${Math.round(p.ms / 1000)}" aria-valuenow="0" aria-valuetext="0:00 of ${clock(p.ms)}">${svg('')}<span class="dp__buf" aria-hidden="true"></span><span class="dp__on" data-on>${svg('dp__bars--on')}</span><span class="dp__head" aria-hidden="true"></span><span class="dp__hover" aria-hidden="true"></span></div>
+  <span class="dp__time"><b data-cur>0:00</b><span data-tot> / ${clock(p.ms)}</span></span>
+  <div class="dp__err" data-err role="alert" hidden><span data-err-t></span><button class="dp__retry" type="button" data-retry>Try again</button></div>
 </div>`;
 }
 

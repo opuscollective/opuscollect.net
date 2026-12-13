@@ -25,7 +25,8 @@ const photos = await listGallery(db, profile.id).catch(() => []);
         <label class="btn-app ph__add"><input type="file" accept="image/*" multiple hidden data-pick />Add photos</label>
         <span class="ph__n" data-n>{photos.length} / {PHOTOS_MAX}</span>
       </div>
-      <p class="ph__say" data-say role="status"></p>
+      <p class="ph__say" data-say role="status" aria-live="polite"></p>
+      <p class="ph__empty" data-empty hidden={photos.length > 0}>No photos yet. Add a few and they appear on your profile as a collage.</p>
       <ul class="ph__grid" role="list" data-grid>{photos.map((x) => (
         <li data-id={x.id}><img src={x.url} alt="" loading="lazy" /><button type="button" data-rm aria-label="Remove photo">×</button></li>
       ))}</ul>
@@ -42,7 +43,9 @@ const photos = await listGallery(db, profile.id).catch(() => []);
     const say = root.querySelector<HTMLElement>('[data-say]')!;
     const n = root.querySelector<HTMLElement>('[data-n]')!;
     const pick = root.querySelector<HTMLInputElement>('[data-pick]')!;
-    const count = () => { n.textContent = `${grid.children.length} / ${max}`; };
+    const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    const count = () => { n.textContent = `${grid.children.length} / ${max}`; empty.hidden = grid.children.length > 0; };
+    const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
     const tile = (id: string, url: string) => {
       const li = document.createElement('li'); li.dataset.id = id;
       const img = document.createElement('img'); img.src = url; img.alt = '';
@@ -51,7 +54,7 @@ const photos = await listGallery(db, profile.id).catch(() => []);
     };
     pick.addEventListener('change', async () => {
       const files = [...(pick.files ?? [])].slice(0, Math.max(0, max - grid.children.length));
-      if (!files.length) { say.textContent = pick.files?.length ? `Your portfolio holds ${max} photos. Remove one first.` : ''; return; }
+      if (!files.length) { if (pick.files?.length) toast(`Your portfolio holds ${max} photos. Remove one first.`, true); return; }
       let done = 0;
       for (const f of files) {
         say.textContent = `Adding ${done + 1} of ${files.length}…`;
@@ -61,9 +64,9 @@ const photos = await listGallery(db, profile.id).catch(() => []);
           const d = (await res.json().catch(() => ({}))) as { photo?: { id: string; url: string }; error?: string };
           if (!res.ok || !d.photo) throw new Error(d.error ?? 'That photo didn’t upload. Try again.');
           grid.append(tile(d.photo.id, d.photo.url)); done++; count();
-        } catch (e) { say.textContent = (e as Error).message; pick.value = ''; return; }
+        } catch (e) { say.textContent = ''; toast((e as Error).message, true); pick.value = ''; return; }
       }
-      say.textContent = done === 1 ? 'Added. It’s on your profile.' : `${done} added. They’re on your profile.`;
+      say.textContent = ''; toast(done === 1 ? 'Photo added to your profile' : `${done} photos added to your profile`);
       pick.value = '';
     });
     grid.addEventListener('click', async (e) => {
@@ -74,22 +77,25 @@ const photos = await listGallery(db, profile.id).catch(() => []);
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Remove?'; window.setTimeout(() => { delete b.dataset.sure; b.textContent = '×'; }, 3000); return; }
       b.disabled = true;
       const res = await fetch('/api/photos?id=' + encodeURIComponent(li.dataset.id!), { method: 'DELETE', credentials: 'same-origin' });
-      if (res.ok) { li.remove(); count(); say.textContent = ''; } else { b.disabled = false; say.textContent = 'That didn’t remove. Try again.'; }
+      if (res.ok) { li.remove(); count(); toast('Photo removed'); } else { b.disabled = false; toast('That didn’t remove. Try again.', true); }
     });
   }
 </script>
 
 <style is:global>
-  .ph { max-width: 720px; }
-  .ph__back { display: inline-block; margin-bottom: 18px; font-size: 14px; color: var(--text-3); text-decoration: none; }
+  .ph { max-width: 1000px; }
+  .ph__back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; font-size: var(--fs-sub); color: var(--text-3); text-decoration: none; }
   .ph__back:hover { color: var(--text); }
   .ph__bar { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
   .ph__add { cursor: pointer; }
-  .ph__n { font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .ph__say { min-height: 20px; margin: 12px 0 8px; font-size: 14px; color: var(--text-3); }
-  .ph__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .ph__grid li { position: relative; aspect-ratio: 1; border-radius: var(--r-card); overflow: hidden; background: var(--surface-sunken); }
+  .ph__n { font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ph__say { min-height: 20px; margin: 12px 0 8px; font-size: var(--fs-sub); color: var(--text-3); }
+  .ph__say:empty { min-height: 8px; margin: 0; }
+  .ph__empty { margin: 8px 0 0; padding: 28px 24px; border-radius: var(--r-panel); background: var(--fill); color: var(--text-2); }
+  .ph__empty[hidden] { display: none; }
+  .ph__grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .ph__grid li { position: relative; aspect-ratio: 1; border-radius: var(--r-md); overflow: hidden; background: var(--fill); }
   .ph__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .ph__grid button { position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; padding: 0 9px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
-  @media (max-width: 600px) { .ph__grid { grid-template-columns: repeat(3, 1fr); } }
+  .ph__grid button { position: absolute; top: 6px; right: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font: inherit; font-size: var(--fs-sub); cursor: pointer; }
+  @media (max-width: 860px) { .ph__grid { grid-template-columns: repeat(3, 1fr); } }
 </style>

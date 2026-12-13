@@ -35,10 +35,10 @@ const STATUS_TEXT = { invited: 'Invitation sent', confirmed: 'Confirmed', declin
 const description = `${e.when} · ${e.venue}${e.place ? `, ${e.place}` : ''}. ${e.description}`.slice(0, 160);
 ---
 <BaseLayout title={e.title} description={description} noindex={e.visibility === 'unlisted' || canceled}>
-  <ProductNav product="events" />
+  {!user && <ProductNav product="events" />}
   <section class="app">
-    <div class:list={['app__wrap app__wrap--wide', { 'ev-canceled': canceled }]} style="margin-inline:auto">
-      <p class="t-meta app__kicker"><a class="link" href="/events">Events</a></p>
+    <div class:list={['pg', { 'ev-canceled': canceled }]}>
+      <p class="ev__back"><a href="/events">‹ Events</a></p>
       {flash && <p class="notice notice--ok" role="status" style="margin-top:16px">{flash}</p>}
       {canceled && <p class="notice notice--error" style="margin-top:16px"><b>This event was canceled</b> by the organizer.</p>}
       {!canceled && e.past && <p class="notice" style="margin-top:16px"><b>This event has ended.</b></p>}
@@ -159,6 +159,7 @@ const description = `${e.when} · ${e.venue}${e.place ? `, ${e.place}` : ''}. ${
 </BaseLayout>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   import { prepareImage } from '@/scripts/image';
   const panel = document.querySelector<HTMLElement>('[data-save-panel]')!;
   const id = panel.dataset.id!;
@@ -191,8 +192,8 @@ const description = `${e.when} · ${e.venue}${e.place ? `, ${e.place}` : ''}. ${
   unsave?.addEventListener('click', run([unsave], async () => { await call(`/api/events/${id}/save`, 'DELETE'); location.reload(); }));
 
   const cancel = panel.querySelector<HTMLButtonElement>('[data-cancel]');
-  cancel?.addEventListener('click', () => {
-    if (!confirm('Cancel this event? Everyone who saved it will see it as canceled. This can’t be undone.')) return;
+  cancel?.addEventListener('click', async () => {
+    if (!(await confirmSheet({ title: 'Cancel this event?', text: 'Everyone who saved it will see it as canceled. This can’t be undone.', yes: 'Cancel event' }))) return;
     run([cancel], async () => { await call(`/api/events/${id}`, 'POST', { action: 'cancel' }); location.reload(); })();
   });
 

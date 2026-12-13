@@ -49,7 +49,7 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
           <p class="bz-label">Studios · Opus Business</p>
           <h1>Your studio. More sessions.</h1>
           <p class="bz-lead">Get discovered by musicians, manage your bookings, and grow your business. Free to list.</p>
-          <p class="bz-fine">No monthly subscription. Booking and scheduling software included. Opus takes 20% only on eligible bookings processed through Opus; bookings made entirely outside Opus carry no Opus commission.</p>
+          <p class="bz-fine">No monthly subscription. Booking and scheduling software included.</p>
           <div class="bz-acts" id="start">
             <a class="bz-go" href="/sign-up?next=/business">Create an account</a>
             <a class="bz-in2" href="/sign-in?next=/business">Sign in</a>
@@ -73,30 +73,31 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
 ) : !studio || adding ? (
   <BaseLayout title={studio ? 'Add another studio' : 'Set up your studio'} noindex>
     <section class="app">
-      <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
-        <!-- Signed-in owners start with the form; the terms sit in one line above it and in full below. -->
-        <h1 class="app__title">{studio ? 'Add another studio' : 'Set up your studio'}</h1>
-        <p class="app__lead">Free to list, no monthly fee. Three quick questions, then photos, services and hours.</p>
-          <form class="form panel" data-new-studio novalidate id="start" style="margin-top:24px">
-            <label class="field"><span>Studio name *</span><input class="input" name="name" maxlength="80" required autocomplete="organization" /></label>
-            <fieldset class="field" style="border:0;padding:0;margin:0">
-              <legend>What kind of studio? *</legend>
-              <div class="bk__svc" style="margin-top:8px">
-                {Object.entries(STUDIO_TYPES).map(([k, v], i) => (
-                  <label><input type="radio" name="studioType" value={k} checked={i === 0} /><span><b>{v.label}</b><small>{v.hint}</small></span><span></span></label>
-                ))}
-              </div>
-            </fieldset>
-            <label class="field"><span>City *</span><PlaceSelect required /><small>This is what the public sees. You can add a private address later; it is never shown.</small></label>
-            {studio && <p class="dim" style="font-size:13px">Each studio has its own page, services, hours and bookings. This one starts with no hours set, so add them before publishing.</p>}
-            <div data-status class="form-status"></div>
-            <div><button class="btn-app" type="submit">Continue</button></div>
-          </form>
-        <div class="panel" style="margin-top:16px">
-          <h2>What it costs</h2>
-          <p class="dim">No monthly subscription. Booking and scheduling tools are included. Opus takes 20% only on eligible bookings processed through Opus; bookings made entirely outside Opus carry no Opus commission. Payments are not switched on yet, so nobody is charged today.</p>
+      <div class="pg pg--form">
+        <header class="pg-head"><div>
+          <h1 class="pg-title">{studio ? 'Add another studio' : 'Set up your studio'}</h1>
+          <p class="pg-sub">Free to list, no monthly fee. Three quick questions, then photos, services and hours.</p>
+        </div></header>
+        <form class="form su" data-new-studio novalidate id="start">
+          <label class="field"><span>Studio name *</span><input class="input" name="name" maxlength="80" required autocomplete="organization" placeholder="Name your customers know" /></label>
+          <fieldset class="field" style="border:0;padding:0;margin:0">
+            <legend>What kind of studio? *</legend>
+            <div class="bk__svc" style="margin-top:8px">
+              {Object.entries(STUDIO_TYPES).map(([k, v], i) => (
+                <label><input type="radio" name="studioType" value={k} checked={i === 0} /><span><b>{v.label}</b><small>{v.hint}</small></span><span></span></label>
+              ))}
+            </div>
+          </fieldset>
+          <label class="field"><span>City *</span><PlaceSelect required /><small>This is what the public sees. You can add a private address later; it is never shown.</small></label>
+          {studio && <p class="dim" style="font-size:var(--fs-sub)">Each studio has its own page, services, hours and bookings. This one starts with no hours set, so add them before publishing.</p>}
+          <div data-status class="form-status"></div>
+          <div><button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button></div>
+        </form>
+        <section class="pg-sec su__fine">
+          <h2 class="sec-head" style="margin:0 0 8px"><span style="font-size:var(--fs-sec);font-weight:var(--fw-title)">What it costs</span></h2>
+          <p class="dim">No monthly subscription. Booking and scheduling tools are included. Payments are not switched on yet, so nobody is charged today.</p>
           <p class="dim" style="margin-top:10px">Studio tools are in early access while we pilot in Birmingham. Bookings are requests you accept or decline. Home studio addresses stay private.</p>
-        </div>
+        </section>
       </div>
     </section>
   </BaseLayout>
