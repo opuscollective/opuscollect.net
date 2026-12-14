@@ -89,7 +89,8 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   const pwErr = passwordProblem(password);
   if (pwErr) throw new HttpError(400, pwErr, 'password');
   requireConsent(body);
-  await limit(db, `register:ip:${ctx.ip}`, 10, 60 * MIN);
+  // 60 an hour per address: a room of invited people on one Wi-Fi must be able to join together (staff demo); an invitation is still required.
+  await limit(db, `register:ip:${ctx.ip}`, 60, 60 * MIN);
   await checkTurnstile(ctx.env, body.turnstile, ctx.ip);
 
   const existing = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
@@ -135,7 +136,7 @@ export async function requestLoginCode(ctx: Ctx, body: { email?: unknown }) {
   const db = ctx.env.DB;
   const email = normEmail(body.email);
   if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address.', 'email');
-  await limit(db, `code:ip:${ctx.ip}`, 12, 15 * MIN);
+  await limit(db, `code:ip:${ctx.ip}`, 60, 15 * MIN);
   await limit(db, `code:email:${email}`, 5, 15 * MIN);
   const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first<{ id: string; email: string }>();
   if (!user) return { ok: true as const };
