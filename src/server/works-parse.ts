@@ -52,6 +52,20 @@ export function parseItunesAlbums(json: unknown): FoundWork[] {
 }
 
 const words = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * A title as the same song is known everywhere: "(feat. …)", "[with …]", "- Remastered 2011", "(Radio Edit)" and the
+ * like set aside, case and accents ignored. Spotify and Apple often spell the same song differently; this is one key.
+ * Versions people treat as different works (Remix, Live, Acoustic, Instrumental, Sped Up) are kept.
+ */
+export function sameTitle(t: string): string {
+  const keep = /remix|live|acoustic|instrumental|sped|slowed|demo|version/i;
+  let x = String(t ?? '');
+  x = x.replace(/\s*[([]\s*(feat\.?|ft\.?|featuring|with)\b[^)\]]*[)\]]/gi, '');
+  x = x.replace(/\s*[([]([^)\]]*)[)\]]/g, (m, inner: string) => (keep.test(inner) ? m : /remaster|radio edit|explicit|clean|single|album version|mono|stereo/i.test(inner) ? '' : m));
+  x = x.replace(/\s+-\s+(.*)$/, (m, tail: string) => (keep.test(tail) ? m : /remaster|radio edit|explicit|clean|single version|album version|mono|stereo|feat|from /i.test(tail) ? '' : m));
+  return words(x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''));
+}
 /**
  * Order suggestions by how much of what was typed they answer: "scenic bogo" puts Scenic by Bogo above a song that
  * only says Scenic. Every typed word found (in the title, artist or project) comes first, the member's own name
@@ -64,7 +78,7 @@ export function rankFound<T extends { title: string; artist: string; album: stri
   const seen = new Map<string, T>();
   const one: T[] = [];
   for (const w of list) {
-    const k = words(w.title) + '|' + words(w.artist) + '|' + (w.project ? 'p' : 's');
+    const k = sameTitle(w.title) + '|' + words(w.artist) + '|' + (w.project ? 'p' : 's');
     const had = seen.get(k) as (T & { links?: Record<string, unknown>; releaseDate?: string; genre?: string }) | undefined;
     const x = w as T & { links?: Record<string, unknown>; releaseDate?: string; genre?: string };
     if (!had) { seen.set(k, w); one.push(w); continue; }

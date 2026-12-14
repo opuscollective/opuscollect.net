@@ -19,6 +19,7 @@ import { cleanUpload, cleanUrl, mediaUrl } from './profiles';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, randomId, str } from './util';
+import { sameTitle } from './works-parse';
 
 const DAY = 86_400_000;
 const parse = <T>(s: string | null | undefined, fallback: T): T => { try { return s ? (JSON.parse(s) as T) : fallback; } catch { return fallback; } };
@@ -224,6 +225,8 @@ export interface CreateReleaseInput {
   past?: unknown; title?: unknown;
   /** Add Work (2026-11-18): the four essentials in one step, plus optional details. */
   quick?: unknown; kind?: unknown; role?: unknown; artist?: unknown; releaseDate?: unknown; description?: unknown;
+  /** Internal: the caller already looked for the same work (quickCredit). */
+  skipSame?: boolean;
   /** Streaming links found by Add Work's song search or pasted link. Validated per platform. */
   links?: unknown;
 }
@@ -235,6 +238,8 @@ export async function createRelease(env: Env, user: SessionUser, body: CreateRel
   const title = str(body.title, 120) || (quick ? '' : 'Untitled');
   if (!title) throw new HttpError(400, 'Give your work a title.', 'title');
   const kind: ReleaseKind = typeof body.kind === 'string' && body.kind in RELEASE_KINDS ? (body.kind as ReleaseKind) : 'single';
+  // Add a work by hand never guesses what the member did: the role is theirs to choose.
+  if (quick && !isCreditRole(body.role)) throw new HttpError(400, 'Choose what you did on it.', 'role');
   const role: CreditRole = isCreditRole(body.role) ? body.role : 'primary-artist';
   const artist = str(body.artist, 80);
   if (quick && role !== 'primary-artist' && artist.length < 2) throw new HttpError(400, 'Add the artist’s name, so the work is credited to them.', 'artist');
@@ -247,6 +252,10 @@ export async function createRelease(env: Env, user: SessionUser, body: CreateRel
   await limit(db, `release-create:${user.id}`, 80, DAY);
   const me = await myMusicianProfile(db, user.id);
   if (!me) throw new HttpError(403, 'Set up your Opus profile first, so your work has a home.');
+  if (quick && !body.skipSame) {
+    const same = await sameWork(db, user.id, title, role === 'primary-artist' ? '' : artist, role, me.display_name);
+    if (same) throw Object.assign(new HttpError(409, `“${same.title}” is already in your Works. Open it to add another role or change its details.`, 'title'), { existing: same.id });
+  }
   const n = await db.prepare('SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ?').bind(user.id).first<{ n: number }>();
   if ((n?.n ?? 0) >= LIMITS.releases) throw new HttpError(400, `You can keep up to ${LIMITS.releases} works.`);
   const id = randomId();
@@ -575,6 +584,26 @@ export interface QuickCreditInput { work?: unknown; role?: unknown }
  * feel like filling one out"). No verification step: the member's own credit is saved as theirs. A song they already
  * added gets the extra role instead of a second copy. Cover art comes from the lookup's own host, stored in R2.
  */
+/**
+ * The member's own copy of a song, if they already have one: the same title once "(feat. …)", "- Remastered" and the
+ * like are set aside, and the same artist. The same song found on Spotify and on Apple, or added twice, is one work.
+ * For the member's own songs (Primary Artist) the artist is the member, whatever name the catalogue spells.
+ */
+async function sameWork(db: D1Database, userId: string, title: string, artist: string, role: CreditRole, myName = '') {
+  const want = sameTitle(title);
+  if (!want) return null;
+  const { results } = await db.prepare(
+    `SELECT r.id, r.title,
+       (SELECT group_concat(lower(c.name), '|') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.user_id IS NULL) AS artists,
+       EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.user_id = ?1) AS mine
+     FROM releases r WHERE r.owner_user_id = ?1 LIMIT 400`).bind(userId).all<{ id: string; title: string; artists: string | null; mine: number }>();
+  const a = artist.trim().toLowerCase();
+  const self = !a || a === myName.trim().toLowerCase();
+  return results.find((r) => sameTitle(r.title) === want && (
+    role === 'primary-artist' || self ? !!r.mine || !r.artists : (r.artists ?? '').split('|').includes(a)
+  )) ?? null;
+}
+
 export async function quickCredit(env: Env, user: SessionUser, body: QuickCreditInput) {
   const db = env.DB;
   const w = (body.work && typeof body.work === 'object' ? body.work : {}) as Record<string, unknown>;
@@ -585,10 +614,7 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
   const me = await myMusicianProfile(db, user.id);
   if (!me) throw new HttpError(403, 'Set up your Opus profile first, so your work has a home.');
   const t = now();
-  const same = await db.prepare(
-    `SELECT r.id FROM releases r WHERE r.owner_user_id = ? AND lower(r.title) = lower(?)
-       AND (? = '' OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND lower(c.name) = lower(?))) LIMIT 1`)
-    .bind(user.id, title, artist, artist).first<{ id: string }>();
+  const same = await sameWork(db, user.id, title, role === 'primary-artist' ? '' : artist, role, me.display_name);
   if (same) {
     const has = await db.prepare('SELECT 1 FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL').bind(same.id, user.id, role).first();
     if (!has) await db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
@@ -596,7 +622,7 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
     return { id: same.id, existing: true, published: true };
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(str(w.releaseDate, 10)) ? str(w.releaseDate, 10) : '';
-  const { id } = await createRelease(env, user, { quick: true, past: !!date, title, kind: w.kind, role, artist: role === 'primary-artist' ? '' : artist || 'Unknown artist', releaseDate: date, links: w.links });
+  const { id } = await createRelease(env, user, { quick: true, skipSame: true, past: !!date, title, kind: w.kind, role, artist: role === 'primary-artist' ? '' : artist || 'Unknown artist', releaseDate: date, links: w.links });
   // The artwork the search showed, kept on Opus so the profile never depends on another site's image.
   try {
     const { fetchArtwork } = await import('./works-lookup');
