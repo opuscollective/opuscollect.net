@@ -124,7 +124,10 @@ const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includ
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const founder = p.distinction === 'founder';
 const look = pageStyle(page.accent, page.backdrop, p.distinction);
-const metros = await connectionMetros(db, ownerId);
+// A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
+// connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
+const signedOut = !me;
+const metros = signedOut ? [] : await connectionMetros(db, ownerId);
 // Travel: home is the profile city. "Now in" and marked cities are the member's own word; connection counts are real.
 const homeMetro = homeMetroOf(p.placeId);
 const showPlace = p.locationVisibility === 'city' || p.locationVisibility === 'metro';
@@ -186,11 +189,11 @@ const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
 // Songs the member posted for feedback lead their Feed (Bogo 2026-11-28: the profile is where songs get heard and talked about).
-const songs = p.status === 'published' || isOwner ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
+const songs = !signedOut && (p.status === 'published' || isOwner) ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
 // Rating needs a confirmed member with a live profile; the server checks again on every tap.
 const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(viewer.id).first().catch(() => null));
 // Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
-const posted: FeedItem[] = p.status === 'published' || isOwner ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
+const posted: FeedItem[] = !signedOut && (p.status === 'published' || isOwner) ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
 const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
 // What the owner could still add, kept in one closed list at the foot of their own view.
 const leadPicked = !!lead && leadIds.includes(lead.id);

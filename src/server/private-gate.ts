@@ -71,15 +71,28 @@ export async function privateGate(request: Request, env: Env): Promise<Response 
   return denied(kind, url);
 }
 
-/** PUBLIC_PROFILE_LINKS: a signed-out GET of a published profile page, or of the pictures it draws. Anything else, or any miss, is denied like today. */
+/**
+ * PUBLIC_PROFILE_LINKS: a signed-out GET of a published profile page, or of the pictures it draws. Anything else, or any
+ * miss, is denied like today. The owner must be in, by the same rule as memberOf (a confirmed email or an invitation
+ * used) and not revoked, so an unpublished, revoked, unconfirmed or unknown handle all get the same sign-in redirect.
+ */
 async function publicProfileOk(request: Request, env: Env, url: URL): Promise<boolean> {
   const want = publicProfileRequest(url.pathname, request.method, PUBLIC_PROFILE_LINKS);
   if (!want || !env.DB) return false;
   try {
-    if (want.kind === 'profile') return !!(await env.DB.prepare("SELECT 1 AS x FROM profiles WHERE handle = ? AND kind = 'musician' AND status = 'published'").bind(want.handle).first());
     // A profile's pictures are found by its id in the key; a release's artwork by the exact key, which is how the page reads it.
-    if (want.table === 'profiles') return !!(await env.DB.prepare("SELECT 1 AS x FROM profiles WHERE id = ? AND kind = 'musician' AND status = 'published'").bind(want.id).first());
-    return !!(await env.DB.prepare("SELECT 1 AS x FROM releases WHERE cover_key = ? AND status = 'published'").bind(want.key).first());
+    const [from, bind] = want.kind === 'profile'
+      ? ["profiles x WHERE x.handle = ? AND x.kind = 'musician' AND x.status = 'published'", want.handle]
+      : want.table === 'profiles'
+        ? ["profiles x WHERE x.id = ? AND x.kind = 'musician' AND x.status = 'published'", want.id]
+        : ["releases x WHERE x.cover_key = ? AND x.status = 'published'", want.key];
+    const sql = (invites: boolean) => `SELECT x.owner_user_id AS owner FROM ${from} AND EXISTS (SELECT 1 FROM users u WHERE u.id = x.owner_user_id
+      AND (u.email_verified_at IS NOT NULL${invites ? ' OR EXISTS (SELECT 1 FROM access_uses a WHERE a.user_id = u.id)' : ''})) LIMIT 1`;
+    // A database without migration 0030 has no access_uses: then only confirmed owners count (as in memberOf).
+    const row = await env.DB.prepare(sql(true)).bind(bind).first<{ owner: string }>()
+      .catch(() => env.DB.prepare(sql(false)).bind(bind).first<{ owner: string }>());
+    if (!row?.owner) return false;
+    return !(await isRevoked(env, row.owner));
   } catch { return false; }
 }
 
