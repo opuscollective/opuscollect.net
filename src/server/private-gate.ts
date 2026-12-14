@@ -8,8 +8,8 @@
  * access has not been ended (src/server/revoke.ts). Everyone else gets the same answer whether or not the
  * address exists, so nothing can be learned by guessing: pages go to sign-in, APIs get 401, media gets 404.
  */
-import { PRIVATE_EARLY_ACCESS } from '@/lib/features';
-import { classify, indexable, safeNext } from '@/lib/private-access';
+import { PRIVATE_EARLY_ACCESS, PUBLIC_PROFILE_LINKS } from '@/lib/features';
+import { classify, indexable, publicProfileRequest, safeNext } from '@/lib/private-access';
 import { COOKIE, HINT } from './session';
 import { isRevoked } from './revoke';
 import { sha256 } from './util';
@@ -66,7 +66,21 @@ export async function privateGate(request: Request, env: Env): Promise<Response 
   const kind = classify(url.pathname);
   if (kind === 'open') return null;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'x-robots-tag': NOINDEX } });
-  return (await memberOf(request, env)) ? null : denied(kind, url);
+  if (await memberOf(request, env)) return null;
+  if (await publicProfileOk(request, env, url)) return null;
+  return denied(kind, url);
+}
+
+/** PUBLIC_PROFILE_LINKS: a signed-out GET of a published profile page, or of the pictures it draws. Anything else, or any miss, is denied like today. */
+async function publicProfileOk(request: Request, env: Env, url: URL): Promise<boolean> {
+  const want = publicProfileRequest(url.pathname, request.method, PUBLIC_PROFILE_LINKS);
+  if (!want || !env.DB) return false;
+  try {
+    if (want.kind === 'profile') return !!(await env.DB.prepare("SELECT 1 AS x FROM profiles WHERE handle = ? AND kind = 'musician' AND status = 'published'").bind(want.handle).first());
+    // A profile's pictures are found by its id in the key; a release's artwork by the exact key, which is how the page reads it.
+    if (want.table === 'profiles') return !!(await env.DB.prepare("SELECT 1 AS x FROM profiles WHERE id = ? AND kind = 'musician' AND status = 'published'").bind(want.id).first());
+    return !!(await env.DB.prepare("SELECT 1 AS x FROM releases WHERE cover_key = ? AND status = 'published'").bind(want.key).first());
+  } catch { return false; }
 }
 
 /**

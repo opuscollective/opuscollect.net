@@ -16,6 +16,7 @@ import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
 import { getPageConfig } from '@/server/page-config';
+import { PROFILE_LINK_NOTE } from '@/lib/link-copy';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -115,7 +116,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
             <span class="st__pic" aria-hidden="true"><Fragment set:html={facePic(mediaUrl(profile.photoKey), profile.displayName)} /></span>
             <p class="st__hi">Welcome to Opus, {FIRST_NAME}.</p>
             <h1 class="au__t st__live-t">Your page is live.</h1>
-            <p class="au__lead st__live-s">You’re in World now, and this is your address. Send it to anyone; they don’t need an account to see it.</p>
+            <p class="au__lead st__live-s">You’re in World now, and this is your address. {PROFILE_LINK_NOTE}</p>
             <p class="st__live-u">opuscollect.net/{profile.handle}</p>
             <div class="au__acts st__live-a">
               <a class="btn-app btn-app--lg btn-app--block" href={`/${profile.handle}`}>View your page</a>
@@ -227,6 +228,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
           const r = await fetch('/api/profile/image?slot=photo', { method: 'POST', headers: { 'content-type': photo.type }, body: photo });
           if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Your details are saved, but the photo didn’t upload. Try it again.');
           form.dataset.hasPhoto = '1'; photo = null;
+          window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: ((await r.json().catch(() => ({}))) as { url?: string }).url ?? undefined } }));
         }
         if (hasPhoto() && canPublish) { await save(true); try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.href = '/start'; }
         else location.href = canPublish ? '/account/profile' : '/start';
@@ -248,7 +250,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
   pub?.addEventListener('click', async () => {
     pub.disabled = true;
     const r = await fetch('/api/profile', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publishOnly: true }) });
-    if (r.ok) { try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.href = '/start'; return; }
+    if (r.ok) { window.dispatchEvent(new Event('opus:me-refresh')); try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.href = '/start'; return; }
     const ps = document.querySelector<HTMLElement>('[data-publish-status]')!;
     ps.textContent = ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Please try again.'; ps.hidden = false;
     pub.disabled = false;

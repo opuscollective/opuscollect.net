@@ -9,6 +9,7 @@ import { viewSeries } from '@/server/views';
 import { listGallery, mediaUrl } from '@/server/profiles';
 import { formatSlot, tzAbbr, money } from '@/lib/booking-time';
 import '@/styles/app.css';
+import { BOOKING_LINK_NOTE } from '@/lib/link-copy';
 import '@/styles/business.css';
 import '@/styles/bizhero.css';
 export const prerender = false;
@@ -162,7 +163,7 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
     {studio.status === 'published' && (
       <div class="panel" style="margin-top:16px">
         <h2>Your booking link</h2>
-        <p class="dim">Share it on Instagram, your website or in messages. Customers can request a session without an account.</p>
+        <p class="dim">Share it on Instagram, your website or in messages. {BOOKING_LINK_NOTE}</p>
         <div class="linkbox"><input class="input" readonly value={pageUrl} aria-label="Booking page link" data-link /><button class="btn-app btn-app--ghost" type="button" data-copy>Copy</button></div>
       </div>
     )}
