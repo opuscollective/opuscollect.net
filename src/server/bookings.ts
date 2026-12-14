@@ -12,6 +12,7 @@
 import { HttpError, isEmail, now, randomId, sha256, str } from './util';
 import { limit } from './ratelimit';
 import { sendMail, noticeMail } from './email';
+import { notify } from './notify';
 import type { SessionUser } from './session';
 import { getPublicStudio, getRules, getClosedDays, listServices, defaultRoom, getStudioById, type Studio, type Service } from './business';
 import { availableSlots, cells, localDay, addDays, formatSlot, tzAbbr, money, SLOT_MS, DAY_MS, isDay } from '@/lib/booking-time';
@@ -157,6 +158,8 @@ export async function requestBooking(env: Env, viewer: SessionUser | null, ip: s
       `${name} asked for ${service.name} (${when}). The time is held for 48 hours or until you reply.${message ? ` Their note: “${message.slice(0, 300)}”` : ''}`,
       'Review the request', `${origin}/business/bookings`)),
   ]);
+  // The studio's owner sees the request under "For you" as well as in email.
+  await notify(env, studio.ownerUserId, 'booking_request', viewer?.id ?? null, id, { title: studio.name, href: '/business/bookings' });
   return { id, ref, manageUrl, status: 'requested' as const, when };
 }
 
@@ -235,6 +238,8 @@ export async function actAsBusiness(env: Env, user: SessionUser, id: string, act
   await transition(db, b, rule.to, 'business', user.id, note);
 
   const studio = await getStudioById(db, b.profile_id);
+  // A customer with an Opus account sees the answer under "For you" too.
+  if (b.user_id && studio) await notify(env, b.user_id, 'booking_answer', user.id, b.id, { title: studio.name, href: `/bookings/${b.id}` });
   const cust = await db.prepare('SELECT email, name FROM customers WHERE id = ?').bind(b.customer_id).first<{ email: string; name: string }>();
   if (cust && studio) {
     const when = b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'your remote project';
