@@ -1465,6 +1465,8 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 
   /* --- The city's photograph: names the place, two facts, one action; people start straight under the search ------- */
   .world[data-view='list'] .wct .wg__banner { height: 148px; }
+  /* The city card's place is held while World loads (the member's own city arrives with the directory), so the search and shelves do not move down when it lands. */
+  .world[data-view='list'][data-home]:not([data-loaded]) .world__panel::before, .world[data-view='list'][data-city]:not([data-loaded]) .world__panel::before { content: ''; display: block; height: 148px; background: var(--fill); }
   .world .wg__kicker, .world .wg__meta, .world .wg__nums .is-zero, .world .wg__nums [data-score-popbox] { display: none; }
   .world[data-view='list'] .wct .wg__nums { margin-top: 4px; }
   .world .wg__follow { min-height: 44px; font-size: var(--fs-meta); }

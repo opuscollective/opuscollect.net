@@ -217,6 +217,8 @@ export async function initWorld(root: HTMLElement) {
     };
     requestAnimationFrame(() => requestAnimationFrame(put));
     setTimeout(put, 450); setTimeout(put, 1200);
+    // New in / People to meet arrive from the network after this runs: each puts its row back once it has drawn it.
+    addEventListener('opus:prow-ready', () => requestAnimationFrame(put));
   }
 
   const KIND_PATH = { '': '/world', musician: '/musicians', studio: '/studios', organization: '/clans' } as const;

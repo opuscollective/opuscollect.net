@@ -66,3 +66,11 @@ test('connecting: a Discord held by another living account is refused, a stale o
   assert.equal(linkTaken('u1', true, 'u1'), false);
   assert.equal(linkTaken(null, false, 'u1'), false);
 });
+
+test('withoutMember removes one account from the voice sweep list and keeps the rest in order', async () => {
+  const { withoutMember } = await import('../src/lib/discord-link.ts');
+  const all: [string, string][] = [['u1', 'd1'], ['u2', 'd2'], ['u3', 'd3']];
+  assert.deepEqual(withoutMember(all, 'u2'), [['u1', 'd1'], ['u3', 'd3']]);
+  assert.deepEqual(withoutMember(all, 'nobody'), all);
+  assert.equal(all.length, 3);
+});

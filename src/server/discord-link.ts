@@ -25,7 +25,7 @@ import { DISCORD_CONSENT_MESSAGE, recordConsent } from './consent';
 import type { AstroCookies } from 'astro';
 import { claim, gate, promoteIfAdmin, spend } from './access';
 import { track } from './track';
-import { confirmedEmail, discordLoginPlan, inviteUrl, linkTaken, roomName, roomUntil, safeNext } from '@/lib/discord-link';
+import { confirmedEmail, discordLoginPlan, inviteUrl, linkTaken, roomName, roomUntil, safeNext, withoutMember } from '@/lib/discord-link';
 import { discordFetch, discordOn } from './discord';
 import { DISCORD_INVITE, OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { HttpError, audit, isEmail, now, randomId, str } from './util';
@@ -109,7 +109,7 @@ async function saveLink(env: Env, userId: string, who: Who) {
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
   await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, userId);
-  const all = (await linked(env)).filter((r) => r[0] !== userId);
+  const all = withoutMember(await linked(env), userId);
   all.push([userId, id]);
   await env.WAITLIST.put(ALL_KEY, JSON.stringify(all));
 }
@@ -229,12 +229,19 @@ export async function completeLogin(env: Env, code: string, state: string, origi
   return { userId, next: held.next, created };
 }
 
+/** An account is being deleted: take them out of the list the voice sweep walks (their other Discord keys are removed by the caller). */
+export async function forgetMember(env: Env, userId: string) {
+  const all = await linked(env);
+  const rest = withoutMember(all, userId);
+  if (rest.length !== all.length) await env.WAITLIST.put(ALL_KEY, JSON.stringify(rest));
+}
+
 /** Forget the member's Discord here. They stay in the server; leaving it is theirs to do in Discord. */
 export async function unlink(env: Env, user: SessionUser) {
   const mine = await myDiscord(env, user.id);
   if (mine) {
     await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`);
-    await env.WAITLIST.put(ALL_KEY, JSON.stringify((await linked(env)).filter((r) => r[0] !== user.id)));
+    await env.WAITLIST.put(ALL_KEY, JSON.stringify(withoutMember(await linked(env), user.id)));
     await audit(env.DB, user.id, 'discord.unlink');
   }
   return { ok: true as const };

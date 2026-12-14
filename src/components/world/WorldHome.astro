@@ -95,6 +95,7 @@ import OpusMark from '../ui/OpusMark.astro';
           return li;
         }));
         nb.hidden = false; decorate(nb); if (!phone) swipeRow(newRow);
+        dispatchEvent(new Event('opus:prow-ready'));
       }
       const box = document.querySelector<HTMLElement>('[data-wh-people]');
       const people = d?.people ?? [];
@@ -108,6 +109,7 @@ import OpusMark from '../ui/OpusMark.astro';
         : personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty, line: p.why && p.why !== p.city ? p.why : p.line || p.city, image: p.photo })));
       decorate(box);
       box.hidden = false; if (!phone) swipeRow(row);
+      dispatchEvent(new Event('opus:prow-ready'));
     });
     watchLive(() => decorate(document.querySelector('[data-world]') ?? document));
     const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;

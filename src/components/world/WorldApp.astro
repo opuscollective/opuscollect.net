@@ -38,6 +38,10 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   <ProductNav product={navProduct} current={navCurrent} noCta={kind !== 'studio'} />
   <div class="world" data-world data-view="split" data-home={!kind && !city ? '' : undefined} data-default-kind={kind || undefined} data-city={city}>
     <h1 class="sr-only">{title}</h1>
+    {/* Phones open on the list, so say so before the first paint: the sheet then never starts as a peek at the bottom and slides up (layout shift). Same rule as `fit` in world-page.ts. */}
+    <script is:inline>
+      if (matchMedia('(max-width: 860px)').matches && !/[?&]view=(map|split)/.test(location.search)) document.currentScript.parentElement.dataset.view = 'list';
+    </script>
 
     <div class="world__map" data-map aria-label="Interactive map of Opus members. Use the list for keyboard navigation." role="region">
       <!-- Entering from the homepage: show the homepage's last frame in the same place until the live map has drawn,

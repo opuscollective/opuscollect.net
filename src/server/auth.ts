@@ -296,6 +296,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   // Private settings kept outside the database: why they came to Opus, the email switch, Discover, availability,
   // guidance seen, the page settings of every profile they own (tagline, links, notes), their Discord link and calendar feed.
   const kv = env.WAITLIST;
+  // The Discord voice sweep walks one list of linked members (`dc:all`): they leave it too.
+  await import('./discord-link').then((m) => m.forgetMember(env, user.id)).catch(() => {});
   const owned = await col('SELECT id AS k FROM profiles WHERE owner_user_id = ?');
   const discord = await kv.get<{ id?: string }>('dc:u:' + user.id, 'json').catch(() => null);
   const calendar = await kv.get('calu:' + user.id).catch(() => null);

@@ -17,6 +17,7 @@ import type { MusicianListing, StudioListing, OrganizationListing, Listing, Stud
 import { money } from '@/lib/booking-time';
 import type { Specialty } from '@/data/specialties';
 import { backedOnly } from '@/lib/specialty-proof';
+import { clanSampleClause, sampleAllowed } from '@/lib/sample-data';
 import { mediaUrl } from './profiles';
 
 /** Place columns every directory query selects. */
@@ -207,13 +208,14 @@ export async function publicStudios(db: D1Database, onlyId?: string, hide?: Set<
 interface ClanRow extends PlaceCols { id: string; handle: string; display_name: string; photo_key: string | null; bio: string; show_on_map: number; group_type: 'band' | 'collective' | 'crew' | 'label'; is_sample: number }
 
 /** Published Clans (bands, collectives, crews, labels) with a city. Shown as organizations, at their city point. */
-export async function publicClans(db: D1Database, onlyId?: string): Promise<OrganizationListing[]> {
+export async function publicClans(db: D1Database, onlyId?: string, showSample = false): Promise<OrganizationListing[]> {
   const { results } = await db.prepare(`
     WITH pub AS (
       SELECT p.id, p.handle, p.display_name, p.photo_key, p.bio, p.show_on_map, p.place_id, p.updated_at, p.location_visibility, d.group_type, d.is_sample
       FROM profiles p JOIN clan_details d ON d.profile_id = p.id
       WHERE p.status = 'published' AND p.kind = 'organization' AND p.place_id IS NOT NULL
         AND EXISTS (SELECT 1 FROM clan_members c WHERE c.clan_id = p.id AND c.status = 'active')
+        ${clanSampleClause(showSample)}
     ),
     counts AS (SELECT place_id, COUNT(*) AS n FROM pub GROUP BY place_id)
     SELECT pub.*, ${PLACE_SELECT}
@@ -251,7 +253,7 @@ export async function withProof(env: Env, people: MusicianListing[]): Promise<Mu
 /** Everything World lists. Pass the viewer so people they blocked, or who blocked them, are left out of lists and counts. */
 export async function directory(env: Env, viewerId?: string | null): Promise<{ listings: Listing[]; includesSample: boolean }> {
   const hide = await hiddenOwners(env, viewerId);
-  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), publicClans(env.DB).catch(() => [])]);
+  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => [])]);
   const real: Listing[] = [...musicians, ...studios, ...clans];
   // Sample listings are only ever added outside production, and each one is labeled "Sample".
   if (env.SHOW_SAMPLE_DATA === '1' && env.SITE_ENV !== 'production') {
