@@ -46,7 +46,7 @@ await S('A7 add a work by hand', async () => {
   await p.setInputFiles('input[type=file]', '/tmp/qa-img/cover-07.jpg'); await p.waitForTimeout(800);
   await p.fill('input[name=title]', 'Night Garden ' + RUN);
   await p.locator('input[name=kind] >> nth=0').check({ force: true }).catch(() => {});
-  await p.selectOption('select[name=role]', { index: 0 });
+  await p.selectOption('select[name=role]', { index: 1 }); // role placeholder is disabled now: a role must be chosen explicitly
   await shot(p, `A-${tag}-07-work-form`);
   await p.click('button:has-text("Add work")'); await p.waitForTimeout(2500);
   const t = await text(p, 1200); expect(t.includes('Night Garden'), 'work listed: ' + t.slice(0, 300));

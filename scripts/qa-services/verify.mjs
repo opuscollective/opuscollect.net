@@ -3,7 +3,7 @@
 import { execSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-const B = 'http://localhost:8787', repo = process.cwd(), SECRET = 'whsec_local_test_only', STATE = '/tmp/qa/verify-state.json';
+const B = 'http://localhost:' + (process.env.PORT || 8787), repo = process.cwd(), SECRET = 'whsec_local_test_only', STATE = '/tmp/qa/verify-state.json';
 const phase = Number(process.argv[2] || 1);
 const q = (s) => JSON.parse(execSync(`npx wrangler d1 execute opus-db --local --json --command ${JSON.stringify(s)}`, { cwd: repo, stdio: ['ignore', 'pipe', 'ignore'] }).toString())[0].results;
 let pass = 0, fail = 0;
@@ -11,7 +11,9 @@ const ok = (c, name, extra = '') => { if (c) { pass++; console.log('  ok  ', nam
 class U {
   constructor(n) { this.n = n; this.cookie = ''; }
   async req(path, body, method = 'POST', origin = B) {
-    const r = await fetch(B + path, { method, redirect: 'manual', headers: { 'content-type': 'application/json', cookie: this.cookie, origin }, body: body ? JSON.stringify(body) : undefined });
+    const go = () => fetch(B + path, { method, redirect: 'manual', headers: { 'content-type': 'application/json', cookie: this.cookie, origin }, body: body ? JSON.stringify(body) : undefined });
+    // The first request of a burst sometimes reuses a keep-alive socket that local workerd already closed ("other side closed"): that request never reached the app, so send it once more.
+    const r = await go().catch((e) => (e?.cause?.code === 'UND_ERR_SOCKET' ? go() : Promise.reject(e)));
     const sc = r.headers.getSetCookie?.() ?? [];
     if (sc.length) this.cookie = [...new Map([...this.cookie.split('; ').filter(Boolean), ...sc.map((c) => c.split(';')[0])].map((c) => [c.split('=')[0], c])).values()].join('; ');
     let data = {}; const txt = await r.text(); try { data = JSON.parse(txt); } catch { data = { html: txt }; }

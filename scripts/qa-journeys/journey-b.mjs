@@ -14,7 +14,9 @@ const seenIn = async (p, url, needle) => { await p.goto(BASE + url); await p.wai
 await SH('B1 host starts remote session with own link', async () => {
   await H.p.goto(BASE + '/sessions/new'); await dismissHints(H.p); await H.p.waitForTimeout(800);
   await H.p.fill('input[name=title]', title);
-  await H.p.click('text=More options'); await H.p.click('[data-own-link]'); await H.p.fill('input[name=link]', LINK);
+  // Discord off: the form asks for "Link to your call" directly (the "Use my own link" toggle only exists when Discord is on).
+  if (await H.p.locator('[data-own-link]').count()) { await H.p.click('text=More options'); await H.p.click('[data-own-link]'); }
+  await H.p.fill('input[name=link]', LINK);
   await shot(H.p, `B-${tag}-01-start-form`);
   await H.p.click('[data-go]'); await H.p.waitForURL(/\/sessions\/(?!new)[\w-]+$/, { timeout: 15000 });
   id = H.p.url().split('/').pop();
@@ -66,7 +68,9 @@ let id2 = '';
 await SH('B11 host makes an invite-only session (invites nobody)', async () => {
   await H.p.goto(BASE + '/sessions/new'); await dismissHints(H.p); await H.p.waitForTimeout(800);
   await H.p.fill('input[name=title]', title + ' private');
-  await H.p.click('text=More options'); await H.p.click('[data-own-link]'); await H.p.fill('input[name=link]', LINK + '-p');
+  if (await H.p.locator('[data-own-link]').count()) { await H.p.click('text=More options'); await H.p.click('[data-own-link]'); }
+  await H.p.fill('input[name=link]', LINK + '-p');
+  await H.p.locator('details:has(summary:has-text("More options"))').evaluate((d) => { d.open = true; }).catch(() => {});
   await H.p.locator('label.chip:has-text("Invite only")').first().click();
   await H.p.click('[data-go]'); await H.p.waitForURL(/\/sessions\/(?!new)[\w-]+$/, { timeout: 15000 }); id2 = H.p.url().split('/').pop();
   await shot(H.p, `B-${tag}-11-private-host`); return '/sessions/' + id2;

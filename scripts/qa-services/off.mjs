@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-const B='http://localhost:8787', repo=process.cwd();
+const B='http://localhost:' + (process.env.PORT || 8787), repo=process.cwd();
 const sql=(q)=>JSON.parse(execSync(`npx wrangler d1 execute opus-db --local --json --command ${JSON.stringify(q)}`,{cwd:repo,stdio:['ignore','pipe','ignore']}).toString())[0].results;
 let pass=0,fail=0; const ok=(c,n,e='')=>{c?pass++:(fail++,console.log('FAIL',n,e));};
 class U{constructor(n){this.n=n;this.cookie='';}

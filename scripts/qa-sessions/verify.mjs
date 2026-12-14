@@ -98,7 +98,9 @@ console.log('\n--- Discord off ---');
   const n = await get(B, '/sessions/new');
   eq('new session page loads', n.s, 200);
   check('new session page is fast without Discord', n.ms < FAST_MS, `${n.ms}ms`);
-  check('new session page offers "Use my own link"', n.t.includes('Use my own link'));
+  // Discord off: the form asks for the host's own link directly ("Use my own link" exists only when Discord is on).
+  check('new session page offers a "Link to your call" field', n.t.includes('Link to your call'));
+  check('new session page has no "Use my own link" toggle without Discord', !n.t.includes('Use my own link'));
   check('new session page does not demand Discord', !n.t.includes('data-needs-link'));
   const a = await get(B, '/account/discord');
   eq('/account/discord loads', a.s, 200);

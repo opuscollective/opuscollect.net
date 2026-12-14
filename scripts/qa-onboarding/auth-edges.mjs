@@ -135,7 +135,7 @@ const person = { email: uniq('half') + '@example.test' };
   await p.click('[data-forgot] button[type=submit]'); await p.waitForTimeout(1000);
   check(/on its way/i.test(await p.locator('[data-forgot]').innerText()), 'forgot says a link is on its way');
   await p.waitForTimeout(800);
-  const log = fs.readFileSync('/tmp/wo-dev.log', 'utf8');
+  const log = fs.readFileSync(process.env.DEVLOG || '/tmp/wo-dev.log', 'utf8') // set DEVLOG to the wrangler dev log of THIS run;
   const tok = [...log.matchAll(/reset-password\?token=([\w-]+)/g)].pop()?.[1];
   check(!!tok, 'reset link found in the dev log');
   if (tok) {

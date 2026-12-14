@@ -12,9 +12,10 @@ const S1 = (n, f) => step(J, `[${tag}] ${n}`, f, M1.p, tag), S2 = (n, f) => step
 const word = 'hello-' + Date.now().toString(36).slice(-4);
 const openMsgs = async (p, who) => {
   await p.goto(BASE + '/' + who.handle); await p.waitForTimeout(1200); await dismissHints(p);
-  await p.locator('button:has-text("Message"), a:has-text("Message")').locator('visible=true').first().click(); await p.waitForTimeout(1500);
+  await p.locator('button:text-is("Message"), a:text-is("Message")').locator('visible=true').first().click(); await p.waitForTimeout(1500);
   // Friction (see report): the profile's Message button opens the inbox, not the conversation; pick the person in the list when no thread is open.
   const ta = p.locator('[data-p-input]').locator('visible=true').first();
+  const direct = (await ta.count()) > 0; console.log('  [C] profile Message opens the conversation directly (QA-06):', direct); if (!direct) await shot(p, `X-${tag}-profile-message-inbox-not-thread`);
   if (!(await ta.count())) {
     const nb = p.locator('[data-p-notes] .om-row', { hasText: who.name.slice(0, 12) }).locator('button:has-text("Message")').locator('visible=true').first();
     if (await nb.count()) await nb.click(); else await p.locator('.om-row__name', { hasText: who.name.slice(0, 12) }).locator('visible=true').first().click();
@@ -98,9 +99,11 @@ await S2('C10 reload: conversation persists, unread cleared', async () => { awai
 await S1('C11 member 1 blocks member 2', async () => {
   await M1.p.goto(BASE + '/' + B.handle); await M1.p.waitForTimeout(1200); await dismissHints(M1.p);
   await M1.p.locator('summary[aria-label^="More"]').locator('visible=true').first().click(); await M1.p.waitForTimeout(400);
-  let confirmText = ''; M1.p.once('dialog', async (d) => { confirmText = d.type() + ': ' + d.message(); await d.accept(); });
-  await M1.p.locator('button:has-text("Block")').locator('visible=true').first().click(); await M1.p.waitForTimeout(800);
-  const conf = M1.p.locator('dialog[open] button:has-text("Block"), button:has-text("Yes, block"), button:has-text("Confirm")'); if (await conf.count()) await conf.first().click();
+  // Block now asks in the in-page sheet (confirmSheet), not a native confirm(): a native dialog here would be a regression.
+  let confirmText = ''; M1.p.once('dialog', async (d) => { confirmText = 'NATIVE ' + d.type() + ': ' + d.message(); await d.accept(); });
+  await M1.p.locator('button[data-block]').locator('visible=true').first().click(); await M1.p.waitForTimeout(800);
+  const conf = M1.p.locator('dialog.sheet[open] [data-yes]'); expect(await conf.count() === 1, 'in-page confirmation sheet shown (native confirm seen: ' + (confirmText || 'no') + ')');
+  confirmText = 'in-page sheet: ' + (await M1.p.locator('dialog.sheet[open] h2').innerText()); await conf.first().click();
   await M1.p.waitForTimeout(1500); await shot(M1.p, `C-${tag}-11-blocked`);
   return 'confirmation used: ' + (confirmText || 'none');
 });

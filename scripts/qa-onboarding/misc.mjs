@@ -10,7 +10,7 @@ const post = async (ctx, path, data) => { const r = await ctx.request.post(BASE 
 const c = await newCtx(b, process.env.PHONE === '1'); await login(c, who.email, who.password); const p = await c.newPage(); watch(p, 'misc');
 await p.goto(BASE + '/account/invite'); await shot(p, 'member-invite');
 const left0 = (await p.locator('main').innerText()).match(/(\d) of 3/)?.[1];
-if (await p.isVisible('[data-make]')) { await p.click('[data-make]'); await p.waitForTimeout(1200); }
+if (await p.isVisible('[data-make]')) { await p.click('[data-make]'); await p.waitForTimeout(1500); /* with no clipboard (headless phone) the product shows its "Copy this link" sheet before reloading: press Done */ if (await p.locator('dialog.sheet[open]').count()) await p.locator('dialog.sheet[open] .sheet__foot button').last().click(); await p.waitForSelector('[data-copy]', { timeout: 10000 }).catch(() => {}); /* the page reloads after the share step; 1.2s was too short */ }
 const t = await p.locator('main').innerText();
 check(/\/invite\//.test(t) || (await p.locator('[data-copy]').count()) > 0, 'member makes an invitation link', 'left before: ' + left0);
 // Future privacy
