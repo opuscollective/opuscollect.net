@@ -39,6 +39,8 @@ const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(
 const thisMonth = data?.bookings.filter((b) => b.created_at >= monthStart.getTime()).length ?? 0;
 const pageUrl = studio ? `${Astro.url.origin}/studios/${studio.handle}` : '';
 const dayTile = (ms: number | null) => (ms ? { m: new Date(ms).toLocaleDateString('en-US', { month: 'short' }), d: new Date(ms).getDate() } : null);
+// One short line per kind at the moment of choice; the privacy line stays where the address is decided.
+const SHORT_HINT: Record<string, string> = { commercial: '', home: 'Your address stays private.', remote: 'Delivered online, no visits.' };
 const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'Remote project');
 ---
 {!user ? (
@@ -76,7 +78,6 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
       <div class="pg pg--form">
         <header class="pg-head"><div>
           <h1 class="pg-title">{studio ? 'Add another studio' : 'Set up your studio'}</h1>
-          <p class="pg-sub">Three quick questions, then photos, services and hours.</p>
         </div></header>
         <form class="form su" data-new-studio novalidate id="start">
           <label class="field"><span>Studio name *</span><input class="input" name="name" maxlength="80" required autocomplete="organization" placeholder="Name your customers know" /></label>
@@ -84,16 +85,14 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
             <legend>What kind of studio? *</legend>
             <div class="bk__svc" style="margin-top:8px">
               {Object.entries(STUDIO_TYPES).map(([k, v], i) => (
-                <label><input type="radio" name="studioType" value={k} checked={i === 0} /><span><b>{v.label}</b><small>{v.hint}</small></span><span></span></label>
+                <label><input type="radio" name="studioType" value={k} checked={i === 0} /><span><b>{v.label}</b>{SHORT_HINT[k] && <small>{SHORT_HINT[k]}</small>}</span><span></span></label>
               ))}
             </div>
           </fieldset>
-          <label class="field"><span>City *</span><PlaceSelect required /><small>This is what the public sees. You can add a private address later; it is never shown.</small></label>
-          {studio && <p class="dim" style="font-size:var(--fs-sub)">Each studio has its own page, services, hours and bookings. This one starts with no hours set, so add them before publishing.</p>}
+          <label class="field"><span>City *</span><PlaceSelect required /><small>Only the city is public.</small></label>
           <div data-status class="form-status"></div>
           <div><button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button></div>
         </form>
-        <p class="dim su__fine">Studio tools are in early access while we pilot in Birmingham. Bookings are requests you accept or decline. Home studio addresses stay private.</p>
       </div>
     </section>
   </BaseLayout>

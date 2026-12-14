@@ -35,7 +35,8 @@ const KINDS: Record<string, Maker> = {
   sreq_proposed: (d, id) => ({ line: `proposed a new time for the ${t(d, 'session')}`, act: 'Answer', href: d.href || '/sessions/requests' }),
   sreq_accepted: (d, id) => ({ line: `confirmed the ${t(d, 'session')}`, act: 'Open', href: d.href || '/sessions/requests' }),
   sreq_declined: (d) => ({ line: `declined the ${t(d, 'session')}`, act: 'Requests', href: d.href || '/sessions/requests' }),
-  sreq_canceled: (d) => ({ line: `canceled the ${t(d, 'session')}`, act: 'Requests', href: d.href || '/sessions/requests' }),
+  // Informational: the session is gone, so there is nothing to open.
+  sreq_canceled: (d) => ({ line: `canceled the ${t(d, 'session')}`, act: '', href: '' }),
   // Services and paid projects (sent by src/server/services.ts). Always worded as paid work.
   service_inquiry: (d, id) => ({ line: `asked about your service ${t(d, '')}`.trim(), act: 'Reply', href: d.href || `/projects/${id}` }),
   opportunity_proposal: (d, id) => ({ line: `sent a proposal for ${t(d, 'your paid opportunity')}`, act: 'Read', href: d.href || `/projects/${id}` }),

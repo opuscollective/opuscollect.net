@@ -166,6 +166,28 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
       fine.textContent = hasPhoto() ? 'Your page goes public when you press this. You can unpublish any time.' : 'Add a photo to go live in World. Without one, this saves as a draft only you can see.';
     };
     label();
+    // What was typed is kept until the profile is saved, so leaving and coming back (a call, a tab, a reload) loses nothing (QA D15).
+    const DRAFT = 'opus.start.draft';
+    const nameIn = form.querySelector<HTMLInputElement>('[name="displayName"]')!;
+    const cityText = form.querySelector<HTMLInputElement>('[data-cf-text]');
+    const cityVal = form.querySelector<HTMLInputElement>('[data-cf-value]');
+    const yearIn = form.querySelector<HTMLInputElement>('[data-since-input]');
+    const readDraft = (): { name?: string; role?: string; city?: string; cityLabel?: string; since?: string } => { try { return JSON.parse(sessionStorage.getItem(DRAFT) || '{}'); } catch { return {}; } };
+    const d0 = readDraft();
+    if (d0.name) nameIn.value = d0.name;
+    if (d0.role) { const r = form.querySelector<HTMLInputElement>(`[name="primarySpecialty"][value="${CSS.escape(d0.role)}"]`); if (r) r.checked = true; }
+    if (d0.city && cityText && cityVal) { cityVal.value = d0.city; cityText.value = d0.cityLabel ?? ''; }
+    if (d0.since && yearIn) { yearIn.value = d0.since; yearIn.dispatchEvent(new Event('input', { bubbles: true })); }
+    let keep = 0;
+    const remember = () => {
+      clearTimeout(keep);
+      keep = window.setTimeout(() => {
+        const v = values(form);
+        const d = { name: String(v.displayName ?? ''), role: String(v.primarySpecialty ?? ''), city: String(v.placeId ?? ''), cityLabel: cityText?.value ?? '', since: yearIn?.value ?? '' };
+        try { if (d.name || d.role || d.city || d.since) sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* private mode */ }
+      }, 150);
+    };
+    ['input', 'change', 'click'].forEach((t) => form.addEventListener(t, remember));
     const fileIn = form.querySelector<HTMLInputElement>('[data-photo]')!;
     const face = form.querySelector<HTMLElement>('[data-photo-preview]')!;
     form.querySelector('[data-photo-btn]')!.addEventListener('click', () => fileIn.click());
@@ -230,6 +252,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
       go.disabled = true; go.textContent = 'Saving…';
       try {
         await save(false);
+        clearTimeout(keep); try { sessionStorage.removeItem(DRAFT); } catch { /* fine */ }
         if (photo) {
           const r = await fetch('/api/profile/image?slot=photo', { method: 'POST', headers: { 'content-type': photo.type }, body: photo });
           if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Your details are saved, but the photo didn’t upload. Try it again.');

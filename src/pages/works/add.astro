@@ -35,13 +35,12 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
 
       <div class="aw__search">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
-        <input class="aw__q" type="search" data-q placeholder="Song, artist or link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Song, artist or link" autofocus />
+        <input class="aw__q" type="search" data-q placeholder="Search a song or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search a song or paste a link" autofocus />
       </div>
       <p class="aw__say" data-say role="status"></p>
 
       <div data-stage>
         <div class="state state--plain aw__idle" data-idle>
-          <p>Search Spotify and Apple Music, or paste a link.</p>
           {linkedArtist && <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-mine>Find my releases</button></div>}
         </div>
         <ul class="aw__grid" data-results role="list" hidden></ul>
@@ -280,6 +279,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
   .aw__q::-webkit-search-cancel-button { -webkit-appearance: none; }
   .aw__say { min-height: 20px; margin: 12px 8px 4px; font-size: var(--fs-sub); color: var(--text-3); }
   .aw__idle { padding: 4px 8px; }
+  .aw__idle:not(:has(*)) { display: none; }
   .aw__idle p { font-size: var(--fs-body); }
   .aw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 26px 18px; margin: 18px 0 0; padding: 0; list-style: none; }
   @media (max-width: 480px) { .aw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } }

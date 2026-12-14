@@ -61,9 +61,14 @@ await S1('C4 member 1 sees the notification on Home (bell/For you)', async () =>
   expect(t.includes(B.name) && /connect/i.test(t), 'connection request in For you: ' + t.slice(150, 600));
 });
 await S1('C5 member 1 accepts', async () => {
-  await M1.p.locator(':is(a,button):has-text("Answer")').locator('visible=true').first().click(); await M1.p.waitForTimeout(1200);
-  await shot(M1.p, `C-${tag}-05a-answer-sheet`);
-  await M1.p.locator('button:has-text("Accept")').locator('visible=true').first().click(); await M1.p.waitForTimeout(2000);
+  // Accept is in place in For you (D16); the older Answer -> sheet path is kept as a fallback.
+  const inPlace = M1.p.locator('button[data-accept-conn]').locator('visible=true');
+  if (await inPlace.count()) { await inPlace.first().click(); await M1.p.waitForTimeout(2000); }
+  else {
+    await M1.p.locator(':is(a,button):has-text("Answer")').locator('visible=true').first().click(); await M1.p.waitForTimeout(1200);
+    await shot(M1.p, `C-${tag}-05a-answer-sheet`);
+    await M1.p.locator('button:has-text("Accept")').locator('visible=true').first().click(); await M1.p.waitForTimeout(2000);
+  }
   await shot(M1.p, `C-${tag}-05-accepted`);
   await M1.p.goto(BASE + '/network'); await M1.p.waitForTimeout(1500);
   expect((await text(M1.p, 3000)).includes(B.name), 'member 2 in My Network after accept');

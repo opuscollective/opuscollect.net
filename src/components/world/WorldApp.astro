@@ -236,6 +236,13 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <div class="wp__results" id="world-results" data-results tabindex="-1">
         {/* Loading is drawn in the shape of what comes first, people (World is people first): the same tile classes as a
             real person, a circle and two lines, three across, so nothing changes size when they arrive. */}
+        {/* Phones: two shelves of round portraits (heading, three circles with a name each), the shape the list opens in (QA D7). */}
+        {[0, 1].map(() => (
+          <div class="wsk" aria-hidden="true">
+            <span class="skel wsk__h"></span>
+            <div class="wsk__row">{[0, 1, 2].map(() => <div class="wsk__p"><span class="skel skel--circle wsk__c"></span><span class="skel skel--line wsk__n"></span></div>)}</div>
+          </div>
+        ))}
         {[0, 1, 2, 3, 4, 5].map(() => (
           <div class="wt wt--grid wt--person wt--skeleton" aria-hidden="true">
             <div class="wt__media"><span class="im im--portrait is-skel"></span></div>
