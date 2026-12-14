@@ -65,7 +65,6 @@ export const NAV: NavItem[] = [
       { label: 'Explore Works', href: '/works/explore' },
       { label: 'My Works', href: '/works/mine' },
       { label: 'Add Work', href: '/works?add=1' },
-      { label: 'Opus Collective catalog', href: '/releases' },
     ] }],
   },
   {

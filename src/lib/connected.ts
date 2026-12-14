@@ -70,7 +70,8 @@ export type Refusal =
   | 'email-exists'  // the email belongs to an Opus account: never merged, they sign in there and connect from Settings
   | 'consent'       // a new account needs the 18+ and terms yes given on Opus first
   | 'no-email'      // a new account needs an email Opus can confirm
-  | 'signed-in';    // a sign-in arrived while someone else is signed in on this browser
+  | 'signed-in'     // a sign-in arrived while someone else is signed in on this browser
+  | 'unconfirmed';  // connecting needs a confirmed email first (else whoever typed someone's email could plant a sign-in)
 
 export function refusal(r: Refusal, name = 'Spotify'): string {
   switch (r) {
@@ -83,6 +84,7 @@ export function refusal(r: Refusal, name = 'Spotify'): string {
     case 'consent': return `To join with ${name}, first confirm you’re 18 or older and accept the terms, then continue with ${name}.`;
     case 'no-email': return 'Enter an email we can send a code to.';
     case 'signed-in': return 'You’re already signed in. Sign out first to use another account.';
+    case 'unconfirmed': return `Confirm your email first, then connect ${name}.`;
   }
 }
 
@@ -100,17 +102,20 @@ export type ReturnPlan =
  * What a return from the platform means, decided from facts the server looked up.
  *  - `mode`: what the person started (sign in / join, or connect while signed in).
  *  - `owner`: the live Opus account this outside account is connected to (liveOwner), or null.
- *  - `me`: the signed-in member, `mine`: the id of this platform's account already on `me`.
+ *  - `me`: the signed-in member, `mine`: the id of this platform's account already on `me`, `meConfirmed`: whether
+ *    `me` has confirmed their email. An unconfirmed account may have been made with someone else's address, so it
+ *    can't take a sign-in that would outlive that person taking the account back.
  *  - `emailAccount`: an Opus account with the email the platform gave, if it gave one. It is NEVER used to sign in or
  *    connect: platforms' emails are unverified (Spotify says so), so a match only stops a new account being made.
  */
-export function returnPlan(f: { mode: 'login' | 'link'; denied: boolean; stateOk: boolean; externalId: string; owner: string | null; me: string | null; mine: string | null; emailAccount: boolean; consent: boolean }): ReturnPlan {
+export function returnPlan(f: { mode: 'login' | 'link'; denied: boolean; stateOk: boolean; externalId: string; owner: string | null; me: string | null; meConfirmed: boolean; mine: string | null; emailAccount: boolean; consent: boolean }): ReturnPlan {
   // A no on the platform's screen is said as such even when the state is gone: nothing happens either way.
   if (f.denied) return { kind: 'refuse', reason: 'denied' };
   if (!f.stateOk) return { kind: 'refuse', reason: 'expired' };
   if (!f.externalId) return { kind: 'refuse', reason: 'failed' };
   if (f.mode === 'link') {
     if (!f.me) return { kind: 'refuse', reason: 'expired' };
+    if (!f.meConfirmed) return { kind: 'refuse', reason: 'unconfirmed' };
     if (f.owner && f.owner !== f.me) return { kind: 'refuse', reason: 'taken' };
     if (f.mine && f.mine !== f.externalId) return { kind: 'refuse', reason: 'has-other' };
     return f.owner === f.me && f.mine === f.externalId ? { kind: 'linked' } : { kind: 'link' };

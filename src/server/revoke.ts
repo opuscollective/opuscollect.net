@@ -2,8 +2,11 @@
  * Ending a member's access (Bogo 2026-12-13: "invite individual Founding Creatives and revoke access when
  * necessary"). An admin ends it at /account/access; every session the member has is deleted at once, and the
  * private gate (private-gate.ts) and the middleware refuse them from then on, even if they sign in again.
- * Restoring lets them sign in again. Their account, profile and work are untouched (hide a profile through
- * moderation if it should also disappear). Kept in KV (`revoked:<userId>`) so it needs no migration.
+ * Restoring lets them sign in again, and nothing else is lost: their account, profile and work are kept, not
+ * deleted. While revoked they are left out of World's lists, map and counts, Discover and Network's suggestions
+ * (directory.ts hiddenOwners, read from these keys), and with PUBLIC_PROFILE_LINKS signed-out visitors don't get their
+ * page (private-gate.ts). A member who follows a direct link still opens their profile page: hide it through moderation
+ * if it should disappear for members too. Kept in KV (`revoked:<userId>`) so it needs no migration.
  */
 import type { SessionUser } from './session';
 import { HttpError, audit } from './util';

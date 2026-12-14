@@ -119,7 +119,12 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
   addEventListener('scroll', move, { passive: true, capture: true });
   addEventListener('resize', move);
 
+  // Every way a hint goes away runs close(), so its Escape, scroll and resize listeners never outlive it: Got it /
+  // Not now, Escape, using the anchor, following its link, guide.close() (another guide, leaving the page) and the
+  // anchor itself leaving the page (a list re-drawn), checked once a second.
+  const watch = setInterval(() => { if (!anchor.isConnected) close(false); }, 1000);
   const close = (keep: boolean) => {
+    clearInterval(watch);
     removeEventListener('scroll', move, { capture: true } as EventListenerOptions);
     removeEventListener('resize', move);
     document.removeEventListener('keydown', key);
@@ -130,7 +135,9 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
   };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); anchor.focus?.(); } };
   const used = () => close(true);
-  h.addEventListener('click', (e) => { const t = e.target as Element; if (t.closest('[data-guide-x]')) close(true); else if (t.closest('[data-guide-go]')) remember(item); });
+  h.addEventListener('click', (e) => { const t = e.target as Element; if (t.closest('[data-guide-x]')) close(true);
+    // After the click, so the link (which must still be in the page to be followed) does its job first.
+    else if (t.closest('[data-guide-go]')) { remember(item); setTimeout(() => close(false), 0); } });
   document.addEventListener('keydown', key);
   anchor.addEventListener('click', used);
   closeCurrent = () => close(false);

@@ -72,6 +72,9 @@ export async function myDiscord(env: Env, userId: string): Promise<MyDiscord | n
 /** Step 1: Discord's own consent screen. Asks for their name and to add them to the Opus server, nothing else. */
 export async function linkUrl(env: Env, user: SessionUser, origin: string, next: unknown): Promise<string> {
   if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  // A Discord connected to an account whose email was never confirmed would still sign in to it after the address's
+  // real owner took the account back with Forgot password: so connecting waits for a confirmed email.
+  if (!user.emailConfirmed) throw new HttpError(403, 'Confirm your email first, then connect Discord.');
   await limit(env.DB, `discord-link:${user.id}`, 10, 3_600_000);
   const state = randomId(24);
   await env.WAITLIST.put(`discord:lstate:${state}`, JSON.stringify({ u: user.id, next: safeNext(next) }), { expirationTtl: 600 });
@@ -129,6 +132,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   const held = state ? await env.WAITLIST.get<{ u?: string; next: string }>(key, 'json') : null;
   if (!held || held.u !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
   await env.WAITLIST.delete(key);
+  if (!user.emailConfirmed) throw new HttpError(403, 'Confirm your email first, then connect Discord.');
   const { token, who } = await exchange(env, code, origin);
   const id = String(who.id);
   const owner = await env.WAITLIST.get(`dc:d:${id}`);

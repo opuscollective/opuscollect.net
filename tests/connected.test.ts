@@ -6,7 +6,7 @@ import {
 } from '../src/lib/connected.ts';
 import { classify } from '../src/lib/private-access.ts';
 
-const base = { mode: 'login' as const, denied: false, stateOk: true, externalId: 'acc1', owner: null, me: null, mine: null, emailAccount: false, consent: true };
+const base = { mode: 'login' as const, denied: false, stateOk: true, externalId: 'acc1', owner: null, me: null, meConfirmed: true, mine: null, emailAccount: false, consent: true };
 
 test('the registry: Spotify, Apple Music and Discord, and only built providers can be drawn', () => {
   assert.deepEqual(PROVIDERS.map((p) => p.id), ['spotify', 'apple-music', 'discord']);
@@ -51,6 +51,15 @@ test('one outside account per Opus account, and the other way round', () => {
   assert.deepEqual(returnPlan({ ...link, owner: 'u1', mine: null }), { kind: 'link' });
 });
 
+test('connecting needs a confirmed email: an account made with someone else’s address can’t plant a sign-in', () => {
+  const link = { ...base, mode: 'link' as const, me: 'u1', meConfirmed: false };
+  assert.deepEqual(returnPlan({ ...link }), { kind: 'refuse', reason: 'unconfirmed' });
+  assert.deepEqual(returnPlan({ ...link, owner: 'u1', mine: 'acc1' }), { kind: 'refuse', reason: 'unconfirmed' });
+  // Signing in is unaffected: a Spotify account is only ever connected to a confirmed account, so it signs in there.
+  assert.deepEqual(returnPlan({ ...base, meConfirmed: false, owner: 'u1' }), { kind: 'signin', userId: 'u1' });
+  assert.match(refusal('unconfirmed'), /Confirm your email first, then connect Spotify/);
+});
+
 test('a leftover link from a deleted account does not block', () => {
   assert.equal(liveOwner('gone', false), null);
   assert.equal(liveOwner('u2', true), 'u2');
@@ -66,7 +75,7 @@ test('denied, revoked and stale returns land with a plain message', () => {
   assert.deepEqual(returnPlan({ ...base, externalId: '' }), { kind: 'refuse', reason: 'failed' });
   assert.deepEqual(returnPlan({ ...base, mode: 'link', me: null }), { kind: 'refuse', reason: 'expired' });
   assert.deepEqual(returnPlan({ ...base, me: 'u1', owner: 'u2' }), { kind: 'refuse', reason: 'signed-in' });
-  for (const r of ['denied', 'expired', 'failed', 'taken', 'has-other', 'email-exists', 'consent', 'no-email', 'signed-in'] as Refusal[]) {
+  for (const r of ['denied', 'expired', 'failed', 'taken', 'has-other', 'email-exists', 'consent', 'no-email', 'signed-in', 'unconfirmed'] as Refusal[]) {
     const m = refusal(r);
     assert.ok(m.length > 10 && m.length < 140 && /[.]$/.test(m), r);
     assert.doesNotMatch(m, /error|exception|undefined|null/i, r);
@@ -166,4 +175,23 @@ test('Find my releases: each release becomes a search result to review, shaped f
   assert.equal(w.kind, 'ep'); assert.equal(w.project, true); assert.equal(w.releaseDate, '2024-03-08'); assert.equal(w.links.spotify, r.url);
   assert.equal(releaseToWork({ ...r, tracks: 1 }, 'Mira').kind, 'single');
   assert.equal(releaseToWork({ ...r, kind: 'album', date: '2021' }, 'Mira').releaseDate, '', 'a year alone is not a release date');
+});
+
+// The join path is server code (KV, D1) that node --test can't import; these read the source to keep the rule in place.
+test('a new Spotify account is held, not connected, until its email is confirmed by code in that session', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f: string) => readFileSync(new URL('../src/server/' + f, import.meta.url), 'utf8');
+  const fn = (s: string, name: string) => s.slice(s.indexOf(`async function ${name}(`), s.indexOf('\n}\n', s.indexOf(`async function ${name}(`)));
+  const join = fn(src('spotify-connect.ts'), 'completeJoin');
+  assert.match(join, /holdLink\(/);
+  assert.doesNotMatch(join, /saveLink\(/, 'completeJoin must not connect Spotify before the email is proven');
+  const auth = src('auth.ts');
+  assert.match(fn(auth, 'confirmWithCode'), /releaseHold\(/);
+  for (const other of ['loginWithCode', 'resetPassword']) {
+    assert.doesNotMatch(fn(auth, other), /releaseHold\(/, other + ' proves the email, not the Spotify');
+    assert.match(fn(auth, other), /dropHold\(/, other);
+  }
+  // Connecting Discord from Settings waits for a confirmed email too.
+  assert.match(fn(src('discord-link.ts'), 'linkUrl'), /emailConfirmed/);
+  assert.match(fn(src('discord-link.ts'), 'completeLink'), /emailConfirmed/);
 });

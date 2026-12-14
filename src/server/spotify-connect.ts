@@ -16,7 +16,7 @@ import type { AstroCookies } from 'astro';
 import { finishPlan, pkceChallenge, pkceVerifier, refusal, returnPlan, safeNext, spotifyWhoIs, type Refusal } from '@/lib/connected';
 import { claim, gate, promoteIfAdmin, spend } from './access';
 import { ctxFrom, sendConfirmCode } from './auth';
-import { readConnections, ownerOf, providerOn, saveLink } from './connected';
+import { holdLink, readConnections, ownerOf, providerOn, saveLink } from './connected';
 import { recordConsent } from './consent';
 import { hashPassword } from './password';
 import { limit } from './ratelimit';
@@ -37,8 +37,9 @@ export interface Pending { id: string; name: string; image: string | null; next:
 export class Refused extends HttpError { constructor(public reason: Refusal) { super(reason === 'taken' || reason === 'email-exists' || reason === 'has-other' ? 409 : 403, refusal(reason)); } }
 
 /** Step 1: Spotify's own screen. `userId` = connecting to a signed-in member; else sign in or join. */
-export async function startUrl(env: Env, origin: string, o: { userId: string | null; browser: string; next: unknown; consent: boolean; ip: string }): Promise<string> {
+export async function startUrl(env: Env, origin: string, o: { userId: string | null; confirmed?: boolean; browser: string; next: unknown; consent: boolean; ip: string }): Promise<string> {
   if (!providerOn(env, 'spotify')) throw new HttpError(503, 'Spotify isn’t set up here.');
+  if (o.userId && !o.confirmed) throw new HttpError(403, refusal('unconfirmed'));
   await limit(env.DB, o.userId ? `ca-spotify:u:${o.userId}` : `ca-spotify:ip:${o.ip}`, 30, 3_600_000);
   const state = randomId(24), v = pkceVerifier();
   const held: Held = { mode: o.userId ? 'link' : 'login', ...(o.userId ? { u: o.userId } : {}), b: o.browser, v, next: safeNext(o.next, ''), ...(o.consent ? { ok: true as const } : {}) };
@@ -54,16 +55,16 @@ export type ReturnResult =
   | { kind: 'refuse'; reason: Refusal; mode: 'login' | 'link' };
 
 /** Step 2: Spotify sent them back. Everything about who they are comes from Spotify's own answer. */
-export async function handleReturn(env: Env, q: { code: string; state: string; error: string; origin: string; browser: string; me: string | null }): Promise<ReturnResult> {
+export async function handleReturn(env: Env, q: { code: string; state: string; error: string; origin: string; browser: string; me: string | null; meConfirmed?: boolean }): Promise<ReturnResult> {
   const key = `ca:v1:st:${str(q.state, 80)}`;
   const held = q.state ? await env.WAITLIST.get<Held>(key, 'json').catch(() => null) : null;
   const mode = held?.mode ?? (q.me ? 'link' : 'login');
   const stateOk = !!held && !!q.browser && held.b === q.browser && (held.mode === 'login' || held.u === q.me);
   if (held) await env.WAITLIST.delete(key);
-  const base = { mode, denied: !!q.error, stateOk, me: q.me, emailAccount: false, consent: held?.ok === true };
+  const base = { mode, denied: !!q.error, stateOk, me: q.me, meConfirmed: q.meConfirmed === true, emailAccount: false, consent: held?.ok === true };
   // Nothing is asked of Spotify after a refusal on its screen or a stale state.
   const early = returnPlan({ ...base, externalId: 'x', owner: null, mine: null });
-  if (early.kind === 'refuse' && (early.reason === 'expired' || early.reason === 'denied')) return { kind: 'refuse', reason: early.reason, mode };
+  if (early.kind === 'refuse' && (early.reason === 'expired' || early.reason === 'denied' || early.reason === 'unconfirmed')) return { kind: 'refuse', reason: early.reason, mode };
   if (!providerOn(env, 'spotify')) return { kind: 'refuse', reason: 'failed', mode };
   const who = await spotifyWhoIs(fetch, { clientId: (env.SPOTIFY_CLIENT_ID ?? '').trim(), code: q.code, verifier: held!.v, redirectUri: returnUrl(q.origin) });
   if (!who) return { kind: 'refuse', reason: 'failed', mode };
@@ -98,7 +99,9 @@ export async function readPending(env: Env, ticket: string): Promise<Pending | n
  * Step 3, new people only: the email Opus will confirm by code. The Spotify account and the email must both be free;
  * an email that already has an account is never joined to this Spotify (they sign in there and connect from Settings).
  * Then the same steps as every sign-up: invitation, 18+ and terms (given before leaving for Spotify), account, consent
- * record, confirmation code. The account has no password: Spotify, an emailed code or Forgot password bring them back.
+ * record, confirmation code. The Spotify account is held, not connected, until that code is confirmed in this session
+ * (a typed email proves nothing). The account has no password: an emailed code or Forgot password bring them back,
+ * and Spotify once it is connected.
  */
 export async function completeJoin(env: Env, cookies: AstroCookies, request: Request, ticket: string, rawEmail: unknown): Promise<{ next: string; devCode?: string }> {
   const ctx = ctxFrom(env, cookies, request);
@@ -120,7 +123,8 @@ export async function completeJoin(env: Env, cookies: AstroCookies, request: Req
   await spend(env, cookies, userId, invite);
   await track(env, userId, 'account_created');
   await env.WAITLIST.delete(`ca:v1:pend:${ticket}`);
-  if (!(await saveLink(env, userId, 'spotify', { id: p.id, name: p.name, at: t, image: p.image }))) console.warn('spotify join: link lost a race');
+  // Held, not connected: the email was only typed. It connects when they confirm the code (connected.ts releaseHold).
+  await holdLink(env, userId, { id: p.id, name: p.name, at: t, image: p.image });
   await createSession(db, cookies, userId, request.headers.get('user-agent'), ctx.secure);
   const sent = await sendConfirmCode(ctx, { id: userId, email }).catch((e) => { console.error('confirm mail', e); return { status: 'failed' as const, devCode: undefined }; });
   return { next: '/start', ...(sent.devCode ? { devCode: sent.devCode } : {}) };

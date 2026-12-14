@@ -11,7 +11,12 @@ test('the list is read case-insensitively with any separator', () => {
 
 test('an address taken off ADMIN_EMAILS stops being an admin', () => {
   assert.equal(roleChange('admin', 'gone@opus.test', true, list), 'member');
-  assert.equal(roleChange('admin', 'boss@opus.test', true, []), 'member');
+});
+
+test('an unset or empty ADMIN_EMAILS changes nobody (no write, no admin locked out)', () => {
+  assert.equal(roleChange('admin', 'boss@opus.test', true, []), null);
+  assert.equal(roleChange('member', 'boss@opus.test', true, parseAdminEmails(undefined)), null);
+  assert.equal(roleChange('admin', 'boss@opus.test', true, parseAdminEmails(' , ')), null);
 });
 
 test('a listed address becomes admin only once confirmed', () => {
