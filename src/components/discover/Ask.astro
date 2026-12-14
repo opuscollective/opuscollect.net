@@ -1,23 +1,19 @@
 ---
 /**
- * "What are you looking for right now?" (Lorenzo's idea, Bogo 2026-12-12): a light question inside Discover, never a
- * required survey. Tap any that apply, or nothing. The same answers are in "Your interests" at the top of the page,
- * where they can be changed at any time. Wired by the script in src/pages/discover.astro.
+ * "What are you looking for right now?" (Lorenzo's idea, Bogo 2026-12-12). Since the 2026-12-14 mobile pass it lives
+ * only in Discover's Your interests sheet, never inside the feed; the first answer comes from the intention asked on
+ * /start (`lookingFromIntent`). Tap any that apply, or nothing. Wired by the script in src/pages/discover.astro.
  */
-interface Props { options: { key: string; label: string; on: boolean }[]; /** They answered before; the question has come back. */ again?: boolean; where: 'feed' | 'sheet' }
-const { options, again = false, where } = Astro.props;
-const any = options.some((o) => o.on);
+interface Props { options: { key: string; label: string; on: boolean }[] }
+const { options } = Astro.props;
 ---
-<form class:list={['dv-ask', 'dv-ask--' + where]} data-ask novalidate>
-  {where === 'feed' && again && any && <p class="dv-k dv-ask__k">Still true?</p>}
-  <h2 class="dv-ask__q" id={'dv-ask-' + where}>What are you looking for right now?</h2>
-  {where === 'feed' && <p class="dv-ask__s">Tap any that fit. It only changes what comes first.</p>}
-  <div class="dv-ask__opts" role="group" aria-labelledby={'dv-ask-' + where}>
+<form class="dv-ask" data-ask novalidate>
+  <h3 class="dv-ask__q" id="dv-ask-q">Looking for</h3>
+  <div class="dv-ask__opts" role="group" aria-labelledby="dv-ask-q">
     {options.map((o) => <button type="button" class="dv-opt" aria-pressed={o.on ? 'true' : 'false'} data-opt={o.key}>{o.label}</button>)}
   </div>
   <div class="dv-ask__acts">
-    <button class="btn-app" type="submit" data-ask-save>{where === 'feed' ? 'Update Discover' : 'Save'}</button>
-    {where === 'feed' && <button class="btn-app btn-app--ghost" type="button" data-ask-later>{again && any ? 'Still the same' : 'Not now'}</button>}
+    <button class="btn-app" type="submit" data-ask-save>Save</button>
     <p class="dv-ask__err" role="alert" data-ask-err hidden></p>
   </div>
 </form>

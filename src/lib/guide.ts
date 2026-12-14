@@ -50,15 +50,8 @@ import { PROFILE_LINK_PUBLIC } from './link-copy.ts';
 
 
 export const GUIDES: GuideItem[] = [
-  {
-    id: 'demos-private', version: 1, kind: 'hint', order: 10,
-    anchor: '.rail__i[href="/demos"]',
-    // Only on the two calm landing pages: anchored to the rail, the popover lies over the page's left edge, so it must never land on a list or a form (QA-11).
-    on: ['/account/world$', '/discover$'],
-    title: 'A place for unfinished music',
-    body: 'Keep a beat, a verse or a voice memo in Demos. It stays private until you choose who hears it.',
-    go: { label: 'Open Demos', href: '/demos' },
-  },
+  // 'demos-private' (a hint about Demos on Home and Discover) was removed in the 2026-12-14 mobile pass: Discover's
+  // "Upload demo" action says what Demos is, and who can hear a Demo is decided (and explained) on the upload page.
   {
     id: 'world-map', version: 1, kind: 'hint', order: 20, only: 'phone',
     anchor: ".world[data-view='list'] .world__mode",

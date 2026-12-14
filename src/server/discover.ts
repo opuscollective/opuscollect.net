@@ -13,10 +13,11 @@
 import { SPECIALTIES } from '@/data/specialties';
 import { needLabel } from '@/lib/demos';
 import {
-  HIDDEN_MAX, LOOKING, NO_PREFS, PASSES_MAX, askDue, served, isItemKey, parseLooking, parsePrefs, plan, rankDemos, rankOffers, rankPeople, rankSessions, rankStudios, rankWorks, withHidden,
+  HIDDEN_MAX, LOOKING, NO_PREFS, PASSES_MAX, askDue, seedFromIntent, served, isItemKey, parseLooking, parsePrefs, plan, rankDemos, rankOffers, rankPeople, rankSessions, rankStudios, rankWorks, withHidden,
   type Ask, type Plan, type Prefs, type Ranked, type Viewer,
 } from '@/lib/discover';
 import { listPublicDemos, type DemoCard } from './demos';
+import { getIntent } from './next-steps';
 import { hiddenOwners, publicMusicians, publicStudios } from './directory';
 import { DISCOVER_SOURCES, type DiscoverOffer } from './discover-sources';
 import { facesFor, listOpenSessions } from './open-sessions';
@@ -32,7 +33,20 @@ export async function getPrefs(env: Env, userId: string): Promise<Prefs> {
 const put = (env: Env, userId: string, p: Prefs) => env.WAITLIST.put(KEY(userId), JSON.stringify(p));
 export const deletePrefs = (env: Env, userId: string) => env.WAITLIST.delete(KEY(userId));
 
-/** POST /api/discover. One of: { looking: [...] } answers the question; { later: true } is "Not now"; { hide } / { unhide } an item; { reset: true } shows hidden items again. */
+/**
+ * The record, seeded once from the intention asked on /start (src/lib/intent.ts), so a member who answered there is
+ * never asked again here. Nothing is written for a member who has not answered /start either.
+ */
+async function prefsFor(env: Env, userId: string, t: number): Promise<Prefs> {
+  const p = await getPrefs(env, userId);
+  if (p.askedAt) return p;
+  const seeded = seedFromIntent(p, (await getIntent(env, userId))?.key, t);
+  if (!seeded) return p;
+  await put(env, userId, seeded).catch(() => {});
+  return seeded;
+}
+
+/** POST /api/discover. One of: { looking: [...] } answers the question; { later: true } is "Not now" (closing Your interests while its dot shows); { hide } / { unhide } an item; { reset: true } shows hidden items again. */
 export async function savePrefs(env: Env, user: SessionUser, body: Record<string, unknown>): Promise<Prefs> {
   let p = await getPrefs(env, user.id);
   if ('looking' in body) {
@@ -63,7 +77,7 @@ export interface DiscoverPage {
   plan: Plan;
   /** The member's own city, for wording. */
   city: string;
-  /** Whether the question is due this visit, and which answers can be offered. */
+  /** Whether Your interests carries a quiet dot this visit (the question itself is never drawn in the feed), and which answers can be offered. */
   ask: Ask;
   options: { key: string; label: string; on: boolean }[];
   lead: Ranked<DemoItem> | null;
@@ -77,6 +91,8 @@ export interface DiscoverPage {
   opportunities: Ranked<OfferItem>[];
   /** True when the member has no published profile yet: people cannot be suggested to someone nobody can see back. */
   draft: boolean;
+  /** The member's own first name and whether they have a profile and a photo, for the greeting and the one empty-state action. */
+  me: { first: string; profile: boolean; photo: boolean };
 }
 
 const safe = async <T,>(what: string, p: Promise<T>, empty: T): Promise<T> => { try { return await p; } catch (e) { console.error('discover ' + what, e); return empty; } };
@@ -87,13 +103,13 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
   // Everyone this member blocked or who blocked them, and members whose access ended: never in any part of Discover.
   const blocked = await safe('hidden', hiddenOwners(env, user.id), new Set<string>());
   const [prefs, me, people, owners, conns, demoCards, sessions, works, studios, offers] = await Promise.all([
-    getPrefs(env, user.id),
-    safe('me', db.prepare(`SELECT p.id, p.status, p.primary_specialty,
+    prefsFor(env, user.id, t),
+    safe('me', db.prepare(`SELECT p.id, p.status, p.primary_specialty, p.display_name, p.photo_key,
         (SELECT group_concat(specialty) FROM profile_specialties s WHERE s.profile_id = p.id AND s.is_primary = 0) AS specialties,
         (SELECT group_concat(genre, '|') FROM profile_genres g WHERE g.profile_id = p.id) AS genres,
         (SELECT COALESCE(m.name, pl.name) FROM places pl LEFT JOIN places m ON m.id = pl.metro_id WHERE pl.id = p.place_id) AS city
       FROM profiles p WHERE p.owner_user_id = ? AND p.kind = 'musician'`).bind(user.id)
-      .first<{ id: string; status: string; primary_specialty: string | null; specialties: string | null; genres: string | null; city: string | null }>(), null),
+      .first<{ id: string; status: string; primary_specialty: string | null; display_name: string | null; photo_key: string | null; specialties: string | null; genres: string | null; city: string | null }>(), null),
     safe('people', publicMusicians(db, undefined, blocked), []),
     safe('owners', db.prepare("SELECT id, handle, owner_user_id, created_at FROM profiles WHERE kind = 'musician' AND status = 'published'").all<{ id: string; handle: string; owner_user_id: string; created_at: number }>().then((r) => r.results), []),
     safe('connections', db.prepare("SELECT requester_id AS a, addressee_id AS b, status FROM connections WHERE status IN ('pending', 'accepted') LIMIT 20000").all<{ a: string; b: string; status: string }>().then((r) => r.results), []),
@@ -183,7 +199,8 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
   return {
     prefs, city: viewer.city, ask, draft: me?.status !== 'published',
     options: LOOKING.filter((l) => l.needs !== 'offers' || hasOffers).map((l) => ({ key: l.key, label: l.label, on: prefs.looking.includes(l.key) })),
-    plan: plan(counts, prefs.looking, ask),
+    plan: plan(counts, prefs.looking),
+    me: { first: (me?.display_name ?? '').trim().split(/\s+/)[0] ?? '', profile: !!me, photo: !!me?.photo_key },
     ...out,
   };
 }

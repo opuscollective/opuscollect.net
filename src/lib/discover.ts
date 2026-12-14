@@ -12,7 +12,8 @@
  *  - nothing is invented. A quiet Opus gets a shorter feed and real things to do, never padding.
  */
 
-/** What a member can say they are looking for (Lorenzo's idea, Bogo 2026-12-12). Asked inside the feed, never required. */
+/** What a member can say they are looking for (Lorenzo's idea, Bogo 2026-12-12). Set in Your interests (and seeded from the
+ * intention asked once on /start, `lookingFromIntent`); never asked inside the feed (Bogo 2026-12-14, mobile pass). */
 export interface Looking {
   key: string;
   /** As the answer to "What are you looking for right now?". */
@@ -59,12 +60,13 @@ export function parsePrefs(raw: unknown): Prefs {
 export const withHidden = (p: Prefs, key: string, on: boolean): Prefs => ({ ...p, hidden: [...p.hidden.filter((k) => k !== key), ...(on ? [key] : [])].slice(-HIDDEN_MAX) });
 
 /**
- * When the question is in the feed (Bogo 2026-12-13: two weeks is a minimum cooldown, not a schedule; contextual;
- * respect dismissals; no unnecessary interruptions). 'first' = never asked, shown early in the page. 'again' = shown
- * once, quietly, at the foot of the page, and only when there is a reason: they answered and nothing on the page
- * serves that answer any more, or they said "just exploring" or passed without answering. Never inside the cooldown.
- * Each "Not now" doubles the wait (2, 4, 8 weeks) and after three in a row it is not asked again. Their answers can
- * always be changed in Your interests, which never waits.
+ * When Discover may nudge the member to revisit their interests (Bogo 2026-12-13: two weeks is a minimum cooldown, not
+ * a schedule; contextual; respect dismissals; no unnecessary interruptions). Since the 2026-12-14 mobile pass the
+ * question is never drawn inside the feed: a due nudge is only a quiet dot on the Your interests button.
+ * 'first' = never answered (and nothing seeded from /start). 'again' = only when there is a reason: they answered and
+ * nothing on the page serves that answer any more, or they said "just exploring" or passed. Never inside the cooldown.
+ * Closing the sheet without saving while the dot shows is a "Not now": each doubles the wait (2, 4, 8 weeks) and after
+ * three in a row it never shows again. The answers can always be changed in Your interests, which never waits.
  */
 export const ASK_AGAIN_MS = 14 * 86_400_000;
 export const PASSES_MAX = 3;
@@ -75,6 +77,17 @@ export function askDue(p: Prefs, t: number, served: boolean): Ask {
   if (t - p.askedAt <= ASK_AGAIN_MS * 2 ** p.passes) return false;
   const specific = p.looking.some((k) => k !== 'explore');
   return specific && served ? false : 'again';
+}
+/**
+ * The intention asked once on /start (src/lib/intent.ts) is the first answer to "what are you looking for", so nobody
+ * is asked twice. Only intentions with a clear match set an answer; the rest count as answered with nothing specific.
+ */
+const FROM_INTENT: Record<string, string[]> = { finish: ['demos'], studio: ['studio'], explore: ['explore'] };
+export const lookingFromIntent = (intent: string) => parseLooking(FROM_INTENT[intent] ?? []);
+/** Seed a never-answered record from the intention; anything already answered is left alone. */
+export function seedFromIntent(p: Prefs, intent: string | null | undefined, t: number): Prefs | null {
+  if (p.askedAt || !intent) return null;
+  return { ...p, looking: lookingFromIntent(intent), askedAt: t, passes: 0 };
 }
 /** Is anything on the page for what they said they want? `people` = the specialties of the people shown. */
 export function served(looking: string[], counts: Partial<Record<BlockKey, number>>, people: string[]): boolean {
@@ -107,6 +120,7 @@ export const GIVES: Record<string, string[]> = {
 };
 export const givesOf = (specialties: string[]) => [...new Set(specialties.flatMap((s) => GIVES[s] ?? []))];
 
+/** `why` is the one true reason, kept short; '' when the only reason would be "it is on Opus" (nothing is drawn then). */
 export interface Ranked<T> { item: T; score: number; why: string }
 const lower = (s: string) => s.trim().toLowerCase();
 const sameCity = (a: string, b: string) => !!a && !!b && lower(a) === lower(b);
@@ -127,11 +141,11 @@ export function rankDemos<T extends DemoFacts>(demos: T[], v: Viewer): Ranked<T>
     const open = d.needs.includes('feedback') || d.needs.includes('collab');
     const score = (match ? 5 : 0) + (wants(v, 'demos') ? 2 : 0) + (known ? 2 : 0) + (near ? 2 : 0) + (genre ? 1 : 0) + (open && !match ? 1 : 0);
     const why = match ? `Needs ${lower(d.needLabels[match] ?? match)}, which you do`
-      : known ? `From ${d.ownerName}, a connection`
-      : near ? `Made in ${d.ownerCity}, your city`
-      : genre ? `${d.genre}, a genre you make`
-      : wants(v, 'demos') ? 'You’re looking for unfinished music'
-      : d.needs.includes('feedback') ? 'Asking for feedback from anyone' : 'New public Demo';
+      : known ? 'Your connection'
+      : near ? 'Your city'
+      : genre ? `${d.genre}, your genre`
+      : wants(v, 'demos') ? 'What you’re looking for'
+      : d.needs.includes('feedback') ? 'Open for feedback' : '';
     return { item: d, score, why };
   }));
 }
@@ -155,9 +169,9 @@ export function rankPeople<T extends PersonFacts>(people: T[], v: Viewer, t: num
     const score = (hit ? 5 : 0) + (near ? 3 : 0) + Math.min(mutual, 3) * 2 + Math.min(shared.length, 2) + (hit || near || mutual || shared.length ? Number(!!v.specialties[0] && p.specialty !== v.specialties[0]) : 0);
     const why = hit ? `You’re looking for ${hit.noun}`
       : mutual ? `${mutual} mutual ${mutual === 1 ? 'connection' : 'connections'}`
-      : near ? `In ${p.city}, your city`
+      : near ? 'Your city'
       : shared.length ? `Also makes ${shared[0]}`
-      : t - p.at < MONTH ? 'New on Opus' : 'One of the first on Opus';
+      : t - p.at < MONTH ? 'New on Opus' : '';
     return { item: p, score, why };
   });
   const ranked = order(rows.filter((r) => r.score > 0));
@@ -181,7 +195,7 @@ export function rankSessions<T extends SessionFacts>(sessions: T[], v: Viewer): 
     const match = !!text && v.specialties.some((sp) => (SOUGHT_WORDS[sp] ?? []).some((w) => text.includes(w)));
     const known = v.connected.has(s.hostId), near = sameCity(s.city, v.city) && !s.remote;
     const score = (match ? 4 : 0) + (known ? 3 : 0) + (near ? 2 : 0) + (s.remote ? 1 : 0);
-    const why = match ? `Looking for ${s.lookingFor.trim()}` : known ? `Hosted by ${s.hostName}, a connection` : near ? `In ${s.city}, your city` : s.remote ? 'Remote, open from anywhere' : s.live ? 'Live right now' : 'Coming up on Opus';
+    const why = match ? `Looking for ${s.lookingFor.trim()}` : known ? 'Your connection hosts' : near ? 'Your city' : s.remote ? 'Open to anyone' : '';
     return { item: s, score, why };
     // Live ones are ordered by relevance; upcoming ones by relevance, then the soonest.
   }).sort((a, b) => b.score - a.score || (a.item.live ? b.item.at - a.item.at : a.item.at - b.item.at) || (a.item.key < b.item.key ? -1 : 1));
@@ -193,7 +207,7 @@ export interface WorkFacts { key: string; at: number; ownerId: string; ownerName
 export function rankWorks<T extends WorkFacts>(works: T[], v: Viewer): Ranked<T>[] {
   return order(works.filter((w) => w.ownerId !== v.userId).map((w) => {
     const known = v.connected.has(w.ownerId);
-    return { item: w, score: known ? 3 : 0, why: known ? `From ${w.ownerName}, a connection` : 'Recently added to Opus' };
+    return { item: w, score: known ? 3 : 0, why: known ? 'Your connection' : '' };
   }));
 }
 export interface StudioFacts { key: string; at: number; city: string }
@@ -201,7 +215,7 @@ export interface StudioFacts { key: string; at: number; city: string }
 export function rankStudios<T extends StudioFacts>(studios: T[], v: Viewer): Ranked<T>[] {
   return order(studios.map((s) => {
     const near = sameCity(s.city, v.city);
-    return { item: s, score: (near ? 5 : 0), why: near ? `In ${s.city}, your city` : wants(v, 'studio') ? 'You’re looking for a studio' : 'A studio on Opus' };
+    return { item: s, score: (near ? 5 : 0), why: near ? 'Your city' : wants(v, 'studio') ? 'What you’re looking for' : '' };
   }));
 }
 export interface OfferFacts { key: string; at: number; kind: 'service' | 'opportunity'; personId: string; personName: string; category?: string; city?: string; remote?: boolean }
@@ -216,7 +230,7 @@ export function rankOffers<T extends OfferFacts>(offers: T[], v: Viewer): Ranked
   return order(offers.filter((o) => o.personId !== v.userId).map((o) => {
     const match = !!o.category && (o.kind === 'opportunity' ? gives.includes(o.category) : soughtNeeds.has(o.category));
     const known = v.connected.has(o.personId), near = !!o.city && sameCity(o.city, v.city);
-    const why = match ? (o.kind === 'opportunity' ? 'Paid work in what you do' : 'Matches what you’re looking for') : known ? `From ${o.personName}, a connection` : near ? `In ${o.city}, your city` : o.kind === 'opportunity' ? 'Paid work on Opus' : 'A service on Opus';
+    const why = match ? (o.kind === 'opportunity' ? 'In what you do' : 'What you’re looking for') : known ? 'Your connection' : near ? 'Your city' : '';
     return { item: o, score: (match ? 5 : 0) + (known ? 2 : 0) + (near ? 2 : 0), why };
   }));
 }
@@ -228,26 +242,23 @@ const BASE: BlockKey[] = ['live', 'lead', 'people', 'demos', 'upcoming', 'opport
 export interface Plan {
   /** Blocks that have something real in them, in the order they are drawn. */
   blocks: BlockKey[];
-  /** After how many blocks the question sits (0 = before everything). -1 = not asked this visit. */
-  askAfter: number;
-  /** Few real things in total: say so plainly and offer real things to do. */
+  /** Few real things in total: the end says so plainly. */
   thin: boolean;
   empty: boolean;
 }
 export const THIN_UNDER = 6;
 /**
  * `counts` = how many real items each block has. Empty blocks are dropped. What the member is looking for comes
- * forward (right after anything live); the question sits after the second block so it is met while scrolling, not
- * as a gate, and leads when there is little or nothing to scroll.
+ * forward (right after anything live). The question is no longer placed in the feed (see `askDue`).
  */
-export function plan(counts: Partial<Record<BlockKey, number>>, looking: string[], ask: Ask): Plan {
+export function plan(counts: Partial<Record<BlockKey, number>>, looking: string[]): Plan {
   const has = BASE.filter((b) => (counts[b] ?? 0) > 0);
   const front = new Set<BlockKey>();
   for (const k of looking) { const b = lookingOf(k)?.block; if (b) { front.add(b); if (b === 'demos') front.add('lead'); } }
   const rank = (b: BlockKey) => (b === 'live' ? 0 : front.has(b) ? 1 : 2);
   const blocks = has.map((b, i) => ({ b, i })).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i).map((x) => x.b);
   const total = has.reduce((n, b) => n + (counts[b] ?? 0), 0);
-  return { blocks, askAfter: ask === 'first' ? Math.min(2, blocks.length) : ask === 'again' ? blocks.length : -1, thin: total < THIN_UNDER, empty: total === 0 };
+  return { blocks, thin: total < THIN_UNDER, empty: total === 0 };
 }
 
 /** "A producer and a recording studio", for the line that says what the feed is tuned for. */
