@@ -506,7 +506,7 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 
   /* Profile preview: a tall bottom sheet over everything */
   .world__preview[data-pv='sheet'] {
-    position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: calc(100svh - 48px);
+    position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: auto; min-height: min(420px, 60svh); max-height: calc(100svh - 48px); /* sized to its content (QA D8) */
     border-radius: 20px 20px 0 0; box-shadow: 0 -16px 48px var(--shadow-c), 0 0 0 1px var(--c-hairline-strong);
     transform: translateY(100%); opacity: 1; transition: transform var(--m-modal) var(--ease-glide);
   }
@@ -520,7 +520,7 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 /* Tablets: the profile is its own sheet, a reading width in the middle with the page still visible at the sides,
    not a phone layout stretched across 800px. Bigger picture and name for the larger screen. */
 @media (min-width: 700px) and (max-width: 960px) {
-  .world__preview[data-pv='sheet'] { width: min(640px, calc(100% - 64px)); margin-inline: auto; height: calc(100svh - 72px); }
+  .world__preview[data-pv='sheet'] { width: min(640px, calc(100% - 64px)); margin-inline: auto; height: auto; max-height: calc(100svh - 72px); }
   .world__preview[data-pv='sheet'] .pv__body { padding: 0 32px 48px; }
   .pv--musician .pv__hero { padding-top: 48px; }
   .pv--musician .pv__hero .im { width: 176px; }

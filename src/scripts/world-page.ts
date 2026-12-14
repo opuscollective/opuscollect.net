@@ -1068,6 +1068,18 @@ export async function initWorld(root: HTMLElement) {
     const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]');
     if (c) select(c.dataset.id!, 'card');
   });
+  // People in "New in <city>" and "People to meet" are links to the profile (so they still work in a new tab), but a plain
+  // tap opens the same card as everywhere else in World, at every width (QA D9: it jumped straight to the profile).
+  root.querySelector<HTMLElement>('.world__panel')?.addEventListener('click', (e) => {
+    const me = e as MouseEvent;
+    if (me.defaultPrevented || me.button !== 0 || me.metaKey || me.ctrlKey || me.shiftKey || me.altKey) return;
+    const t = e.target as Element;
+    const person = t.closest<HTMLElement>('.wh__on [data-pid]');
+    const link = t.closest<HTMLAnchorElement>('a[href]');
+    if (!person || !link || !person.contains(link) || t.closest('button')) return;
+    e.preventDefault();
+    select(person.dataset.pid!, 'card');
+  });
   // Warm the profile while the finger is still down (and on a short mouse hover), so the card usually opens complete.
   const warmFrom = (e: Event) => { const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]'); if (c) warmPreview(c.dataset.id!); };
   results.addEventListener('pointerdown', warmFrom);
