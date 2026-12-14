@@ -361,7 +361,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           ) : (
             <>
               {/* Visitor: Request session (when they publish availability), Message, Connect, More (Bogo 2026-12-14). */}
-              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog" aria-label="Request session">Request<span class="pf-s"> session</span></button>}
+              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog" aria-label="Request session"><span>Request<span class="pf-s"> session</span></span></button>}
               {rel?.state === 'connected' ? (
                 <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-message-handle={p.handle} aria-label="Message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
               ) : rel?.state === 'none' ? (
@@ -370,20 +370,18 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-connect-open aria-haspopup="dialog">Connect</button>
                 </>
               ) : rel?.state === 'sent' ? (
-                <>
-                  <span class="mp__state" data-conn-state="sent">Request sent</span>
-                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
-                </>
+                <button class="btn-app btn-app--ghost pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
               ) : rel?.state === 'received' ? (
                 <>
                   <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+                  {!canRequest && <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>}
                 </>
               ) : null}
               <details class="mp__more">
                 <summary aria-label="More actions">···</summary>
                 <div>
                   <button type="button" class="mp__more-plain" data-share>Share</button>
+                  {rel?.state === 'received' && canRequest && <button type="button" class="mp__more-plain" data-conn-act="decline" data-conn-id={rel.id}>Decline request</button>}
                   {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
                   {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
                   <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
@@ -746,7 +744,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-ico { display: none; }
   .pf-hd__act { grid-area: act; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
   .pf-hd__act > :global(.btn-app) { white-space: nowrap; }
-  .mp__state { display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
+  .mp__state { /* kept for older markup */ display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
   .mp__state::before { content: ''; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
   .pf-note { margin-top: 24px; }
 
@@ -1037,12 +1035,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     /* The Verified note opens across the identity block, never past the screen edge. */
     .pf-hd__id { position: relative; } .mp__vf { position: static; } .mp__vf > div { top: calc(100% + 8px); right: 0; width: auto; z-index: 7; }
     .pf-hd__act { flex-wrap: nowrap; }
-    .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl); padding-inline: 10px; }
+    .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: min-content; min-height: var(--h-ctl); padding-inline: 10px; }
     .pf-hd__act > :global(.btn-app[data-sheet-open='rq-sheet']) { flex: 2 1 0; }
     /* With Request session in the row, Message becomes its icon so Request, Connect and the overflow share one line. */
     .pf-hd__act.has-req .pf-lbl { display: none; }
     .pf-hd__act.has-req .pf-ico { display: block; }
-    @media (max-width: 360px) { .pf-hd__act.has-req .pf-s { display: none; } }
+    @media (max-width: 359px) { .pf-hd__act.has-req .pf-s { display: none; } }
+    .pf-hd__act > :global(.btn-app.pf-req) { flex: 1 1 0; }
+    .pf-hd__act > :global(.btn-app > span) { white-space: nowrap; }
+    .pf-hd__act > .mp__more { flex: 0 0 var(--h-ctl); }
     .pf-hd__act.has-req > :global(.btn-app[aria-label='Message']) { flex: 0 0 var(--h-ctl); padding: 0; }
     /* Editing: Save and Cancel stand on the tab bar, always in reach (the form below has matching bottom room). */
     .pf-hd__act.is-ed { position: fixed; left: 0; right: 0; z-index: 30; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); margin: 0; padding: 10px var(--gutter, 20px); background: var(--bg); border-top: 1px solid var(--line); }
@@ -1231,6 +1232,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     const act = b.dataset.connAct!;
     if (act === 'remove') { (b.closest('dialog') as HTMLDialogElement | null)?.close(); document.querySelector('details.mp__more')?.removeAttribute('open'); }
     if (act === 'remove' && !(await confirmSheet({ title: 'Remove this connection?', text: 'You can connect again later.', yes: 'Remove', no: 'Keep it' }))) return;
+    if (act === 'withdraw' && !(await confirmSheet({ title: 'Cancel your request?', text: 'You can send another later.', yes: 'Cancel request', no: 'Keep it' }))) return;
     b.disabled = true; if (cstatus) cstatus.textContent = '';
     const r = await fetch(`/api/connections/${b.dataset.connId}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
     if (r.ok) { location.href = location.pathname; return; }
