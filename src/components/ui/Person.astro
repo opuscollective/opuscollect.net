@@ -1,7 +1,14 @@
 ---
-/** One person, drawn the Opus way (see src/lib/person.ts). */
-import { personHtml, type PersonOpts, type PersonView } from '@/lib/person';
-interface Props extends PersonView, PersonOpts {}
-const { name, href, photo, line, note, size, stack, className, title } = Astro.props;
+/**
+ * One person, drawn the Opus way (see src/lib/person.ts).
+ * `portrait`: the large discovery circle with the name centred under it (`.ptr`, src/styles/portraits.css), as an
+ * <li> for a `.prow` row or a `.pgrid` grid. `attrs` and `extra` are trusted markup (data attributes, a Connect button).
+ */
+import { personHtml, portraitHtml, type PersonOpts, type PersonView } from '@/lib/person';
+interface Props extends PersonView, PersonOpts { portrait?: boolean; verified?: boolean; sample?: boolean; attrs?: string; extra?: string }
+const { name, href, photo, line, note, size, stack, className, title, portrait, verified, sample, attrs, extra } = Astro.props;
+const html = portrait
+  ? portraitHtml({ name, href, photo, line, note, verified, sample }, { attrs, extra, className })
+  : personHtml({ name, href, photo, line, note }, { size, stack, className, title });
 ---
-<Fragment set:html={personHtml({ name, href, photo, line, note }, { size, stack, className, title })} />
+<Fragment set:html={html} />

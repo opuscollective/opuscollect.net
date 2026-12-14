@@ -22,6 +22,15 @@ import OpusMark from '../ui/OpusMark.astro';
   import { decorate, watchLive } from '@/scripts/live-status';
   import type { PersonCard } from '@/server/people';
   import { welcomeBack } from '@/lib/greeting';
+  import { portraitHtml } from '@/lib/person';
+  import { esc } from '@/lib/html';
+  /** Phones and tablets: people are portraits in one swipe row (src/styles/portraits.css); desktop keeps its circles. */
+  const phone = matchMedia('(max-width: 960px)').matches;
+  function portrait(p: PersonCard, line: string | null) {
+    const t = document.createElement('template');
+    t.innerHTML = portraitHtml({ name: p.name, href: p.href, photo: p.photo, verified: p.verified, line }, { attrs: `data-pid="${esc(p.id)}"` });
+    return t.content.firstElementChild as HTMLElement;
+  }
   /**
    * Wave: one tap welcomes a new member. It is a connection request carrying a fixed line, so it lands in their
    * requests like any other, once per person, under the same daily limit. Nothing is sent without the tap.
@@ -78,12 +87,14 @@ import OpusMark from '../ui/OpusMark.astro';
       if (nb && d?.fresh?.length) {
         document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => nb.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
         if (d.city) nb.querySelector('[data-wh-new-label]')!.textContent = `New in ${d.city}`;
-        nb.querySelector('[data-wh-new-row]')!.replaceChildren(...d.fresh.map((p) => {
-          const li = personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty || '\u00a0', image: p.photo });
+        const newRow = nb.querySelector<HTMLElement>('[data-wh-new-row]')!;
+        if (phone) { newRow.className = 'prow'; newRow.dataset.prow = 'new'; }
+        newRow.replaceChildren(...d.fresh.map((p) => {
+          const li = phone ? portrait(p, p.specialty || null) : personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty || '\u00a0', image: p.photo });
           if (p.wave !== 'connected') li.append(waveButton(p.href.replace(/^\//, ''), p.name, p.wave === 'sent'));
           return li;
         }));
-        nb.hidden = false; decorate(nb); swipeRow(nb.querySelector<HTMLElement>('[data-wh-new-row]')!);
+        nb.hidden = false; decorate(nb); if (!phone) swipeRow(newRow);
       }
       const box = document.querySelector<HTMLElement>('[data-wh-people]');
       const people = d?.people ?? [];
@@ -92,9 +103,11 @@ import OpusMark from '../ui/OpusMark.astro';
       const row = box.querySelector<HTMLElement>('[data-wh-people-row]:not([data-wh-new-row])')!;
       row.dataset.n = String(people.length);
       // Circles, like every person on Opus: name, specialty, then the real reason they are suggested (or their sound).
-      row.replaceChildren(...people.map((p) => personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty, line: p.why && p.why !== p.city ? p.why : p.line || p.city, image: p.photo })));
+      if (phone) { row.className = 'prow'; row.dataset.prow = 'meet'; }
+      row.replaceChildren(...people.map((p) => phone ? portrait(p, p.specialty || null)
+        : personCard({ pid: p.id, href: p.href, name: p.name, sub: p.specialty, line: p.why && p.why !== p.city ? p.why : p.line || p.city, image: p.photo })));
       decorate(box);
-      box.hidden = false; swipeRow(row);
+      box.hidden = false; if (!phone) swipeRow(row);
     });
     watchLive(() => decorate(document.querySelector('[data-world]') ?? document));
     const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;
