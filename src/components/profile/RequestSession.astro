@@ -70,6 +70,7 @@ const bothModes = avail.remote && avail.inPerson;
 
 <style>
   .rq { width: min(560px, 100vw); }
+  @media (max-width: 640px) { .rq .sheet__foot > .btn-app { flex: 1 1 0; min-height: var(--h-ctl); } .rq .sheet__foot > [data-rq-send] { flex-grow: 2; } }
   .rq__who { margin: 0 0 4px; font-size: var(--fs-sub); color: var(--text-3); } .rq__who b { color: var(--text); font-weight: var(--fw-ui); }
   .rq__g { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
   .rq__g legend, .rq__g > span:first-child { padding: 0; margin-bottom: 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); }

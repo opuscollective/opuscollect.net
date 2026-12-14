@@ -38,9 +38,8 @@ const groups = [
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Session requests</h1>
-          <p class="pg-sub">Ask a creative for a session from their profile, and answer the ones sent to you.</p>
         </div>
-        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/availability">Your availability</a></div>
+        {total > 0 && <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/availability">Your availability</a></div>}
       </header>
 
       {!ready ? (
@@ -48,8 +47,7 @@ const groups = [
       ) : total === 0 ? (
         <div class="state">
           <h2>No requests yet</h2>
-          <p>Open a creative’s profile and press Request session. Set your own hours so people can ask you.</p>
-          <div class="state__acts"><a class="btn-app" href="/account/availability">Set your availability</a><a class="btn-app btn-app--ghost" href="/world">Find a creative</a></div>
+          <div class="state__acts"><a class="btn-app" href="/account/availability">Set your availability</a></div>
         </div>
       ) : groups.filter((g) => g.rows.length).map((g) => (
         <section class="sr-sec" aria-labelledby={`sr-${g.key}`}>
