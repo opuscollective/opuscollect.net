@@ -102,7 +102,10 @@ export async function createRequest(env: Env, user: SessionUser, body: Record<st
   await db.prepare(`INSERT INTO session_requests (id, from_user_id, to_user_id, type, mode, start_at, minutes, timezone, place_id, location, details, ref_kind, ref_id, status, proposed_by, expires_at, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`)
     .bind(id, user.id, owner.id, type, mode, start, minutes, a.tz, placeId, location, details, ref.kind, ref.id, user.id, expiryFor(t, start), t, t).run();
-  const about = ref.kind === 'demo' && ref.title ? ` about “${ref.title.slice(0, 60)}”` : '';
+  // The title goes in the notification (and its email) only when the recipient may hear that Demo: their own, a
+  // public one, or one the requester shared with them. A requester's "Only me" Demo stays "a Demo", as in refView.
+  const seen = ref.kind === 'demo' ? await demoForRequest(db, { id: owner.id, emailVerified: true } as SessionUser, ref.id).catch(() => null) : null;
+  const about = seen ? ` about “${seen.title.slice(0, 60)}”` : '';
   await notify(env, owner.id, 'sreq_new', user.id, id, { title: typeLabel(type).toLowerCase() + ' session' + about, href: '/sessions/requests' }, { mail: true });
   await audit(db, user.id, 'session_request.create', { id });
   return { id, status: 'pending' as const, href: '/sessions/requests' };

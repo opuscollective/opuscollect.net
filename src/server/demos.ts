@@ -804,7 +804,8 @@ export async function listMyDemos(db: D1Database, user: SessionUser): Promise<{ 
   ]);
   return {
     mine: mine.results.map((r) => ({ ...card(r, user.id), waiting: r.waiting, files: r.files })),
-    shared: shared.results.map((r) => card(r, user.id)),
+    // demoAccess gives an unconfirmed account nothing, so its Shared list is empty too (no title, artwork or link address).
+    shared: user.emailVerified ? shared.results.map((r) => card(r, user.id)) : [],
     asked: asked.results.map((r) => ({ ...card(r, user.id), request: r.q_status, kind: r.q_kind })),
     usage: use,
   };
