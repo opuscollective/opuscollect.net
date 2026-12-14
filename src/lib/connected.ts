@@ -239,3 +239,38 @@ export function releaseToWork(r: ArtistRelease, artist: string) {
   const kind: 'single' | 'ep' | 'album' = r.kind === 'single' ? (r.tracks >= 4 ? 'ep' : 'single') : 'album';
   return { title: r.title, artist: artist.slice(0, 80), album: kind === 'single' ? '' : r.title, kind, project: kind !== 'single', releaseDate: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '', genre: '', artwork: r.image ?? '', source: 'link' as const, links: { spotify: r.url } };
 }
+
+/* ------------------------------------------------------------------ linked artist on the profile, and disconnecting */
+
+export interface ArtistLine { name: string; href: string; state: 'Self-reported' | 'Confirmed' }
+/**
+ * The one quiet line on a profile for a linked Spotify artist, or null. Null when nothing is linked, and when the member
+ * already lists that same artist page among their social links (never shown twice). It is a link to the listening
+ * platform with the state in words; it is never the Verified badge and never says "owner".
+ */
+export function artistLine(artist: ArtistLink | null | undefined, socialSpotify?: string | null): ArtistLine | null {
+  if (!artist || artist.provider !== 'spotify') return null;
+  const href = spotifyArtistUrl(artist.id);
+  if (!href) return null;
+  if (socialSpotify && spotifyArtistId(socialSpotify.startsWith('http') || socialSpotify.startsWith('spotify:') ? socialSpotify : 'https://' + socialSpotify) === artist.id) return null;
+  return { name: artist.name.trim() || 'Spotify artist', href, state: artist.confirmed === true ? 'Confirmed' : 'Self-reported' };
+}
+
+/** The only way to confirm: an admin, by hand. Returns the next document, never touching anything but `confirmed`. */
+export function withConfirmation(doc: ConnectionsDoc, confirmed: boolean): ConnectionsDoc | null {
+  if (!doc.artist) return null;
+  return { ...doc, artist: { ...doc.artist, confirmed } };
+}
+
+/**
+ * May this connection be removed? Spotify and Discord can each be how someone signs in. If the member has no password of
+ * their own and this is the last sign-in platform they hold, removing it would leave them depending on an emailed code
+ * alone: they set a password first (Settings, "Set a password"). Platforms that cannot sign anyone in never block.
+ */
+export function canDisconnect(f: { provider: ProviderId; hasPassword: boolean; signInLinks: ProviderId[] }): { ok: true } | { ok: false; message: string } {
+  if (!provider(f.provider)?.signIn) return { ok: true };
+  if (f.hasPassword) return { ok: true };
+  const others = f.signInLinks.filter((id) => id !== f.provider);
+  if (others.length) return { ok: true };
+  return { ok: false, message: 'Set a password first, then disconnect. Until then this is how you sign in.' };
+}

@@ -14,10 +14,11 @@
  *
  * No platform token is ever stored or logged. Spotify's is used once, to ask who the person is, and dropped.
  */
-import { emptyDoc, liveOwner, readDoc, type ArtistLink, type ConnectionsDoc, type Link, type ProviderId } from '@/lib/connected';
+import { canDisconnect, emptyDoc, liveOwner, readDoc, withConfirmation, type ArtistLink, type ConnectionsDoc, type Link, type ProviderId } from '@/lib/connected';
 import { linkOn, myDiscord } from './discord-link';
 import { spotifyOn } from './works-lookup';
-import { audit, now } from './util';
+import { HttpError, audit, now } from './util';
+import { hasOwnPassword } from './auth';
 
 const U = (userId: string) => `ca:v1:u:${userId}`;
 const X = (p: ProviderId, ext: string) => `ca:v1:x:${p}:${ext}`;
@@ -149,4 +150,41 @@ export async function arrivedName(env: Env, userId: string): Promise<string> {
   const dc = await myDiscord(env, userId).catch(() => null);
   if (dc?.name) return dc.name;
   return (await readConnections(env, userId).catch(() => emptyDoc())).links.spotify?.name ?? '';
+}
+
+/** Throws (409) when disconnecting would leave the member with no password and no other platform to sign in with. */
+export async function assertCanDisconnect(env: Env, userId: string, p: ProviderId) {
+  const { doc, discord } = await connections(env, userId);
+  const signInLinks: ProviderId[] = [...(doc.links.spotify ? ['spotify' as const] : []), ...(discord ? ['discord' as const] : [])];
+  if (!signInLinks.includes(p)) return;
+  const r = canDisconnect({ provider: p, hasPassword: await hasOwnPassword(env.DB, userId), signInLinks });
+  if (!r.ok) throw new HttpError(409, r.message);
+}
+
+/** Admins only, by hand: mark a member's linked artist Confirmed, or back to Self-reported. Members can never call this. */
+export async function setArtistConfirmed(env: Env, admin: { id: string; role: string }, memberId: unknown, confirmed: boolean) {
+  if (admin.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
+  const id = typeof memberId === 'string' ? memberId.trim().slice(0, 64) : '';
+  if (!id || !(await env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(id).first())) throw new HttpError(404, 'That account isn’t here.');
+  const next = withConfirmation(await readConnections(env, id), confirmed);
+  if (!next) throw new HttpError(404, 'They haven’t linked an artist page.');
+  await writeDoc(env, id, next);
+  await audit(env.DB, admin.id, confirmed ? 'artist.confirmed' : 'artist.unconfirmed', { member: id, artist: next.artist!.id });
+  return { ok: true as const };
+}
+
+/** Every member's linked artist (for the admin list): one KV listing, then only the documents that hold one. */
+export async function linkedArtists(env: Env): Promise<Map<string, ArtistLink>> {
+  const out = new Map<string, ArtistLink>();
+  let cursor: string | undefined;
+  do {
+    const page = await env.WAITLIST.list({ prefix: 'ca:v1:u:', cursor }).catch(() => null);
+    if (!page) break;
+    await Promise.all(page.keys.map(async (k) => {
+      const a = readDoc(await env.WAITLIST.get(k.name, 'json').catch(() => null)).artist;
+      if (a) out.set(k.name.slice('ca:v1:u:'.length), a);
+    }));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out;
 }

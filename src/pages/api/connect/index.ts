@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { provider, spotifyArtistId } from '@/lib/connected';
-import { artistLinkOn, removeLink, setArtist } from '@/server/connected';
+import { artistLinkOn, assertCanDisconnect, removeLink, setArtist } from '@/server/connected';
 import { spotifyArtist } from '@/server/spotify-catalog';
 import { HttpError, fail, json, readJson } from '@/server/util';
 import { limit } from '@/server/ratelimit';
@@ -20,6 +20,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     if (body.action === 'disconnect') {
       const p = provider(body.provider);
       if (!p || p.id === 'discord') throw new HttpError(400, 'Choose an account to disconnect.');
+      await assertCanDisconnect(env, user.id, p.id);
       await removeLink(env, user.id, p.id);
       return json({ ok: true });
     }
