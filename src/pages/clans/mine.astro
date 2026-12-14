@@ -18,12 +18,12 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
         <h1 class="app__title">My groups</h1>
         <a class="btn-app" href="/clans/new">Create a group</a>
       </div>
-      <p class="app__lead">Bands, collectives, crews and labels you’re part of. Being in a group never changes your own profile or work.</p>
+      
 
       {invites.length > 0 && (
         <div class="panel" style="margin-top:28px">
           <h2>Invitations</h2>
-          <p class="dim">Only you can see these.</p>
+          
           <ul class="cl-spots" role="list">
             {invites.map((i) => (
               <li class="cl-spot" data-invite={i.spotId}>
@@ -50,7 +50,7 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
               </div>
             ))}
           </div>
-        ) : <p class="dim">You’re not in a group yet. Start one for your band or crew, or accept an invitation.</p>}
+        ) : <p class="dim">No groups yet.</p>}
       </div>
     </div>
   </section>

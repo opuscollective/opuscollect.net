@@ -44,7 +44,7 @@ const first = o.by.name.split(' ')[0];
                   <span class="sv-row__r">{p.priceCents != null && <b>{money(p.priceCents, p.currency)}</b>}<span class="sv-state" data-needs={p.status === 'proposed' ? '' : undefined}>{p.status === 'proposed' ? 'New' : p.statusLabel}</span></span>
                 </a></li>
               ))}</ul>
-            ) : <p class="sv__quiet">None yet. Professionals who do this kind of work see your post in Services.</p>}
+            ) : <p class="sv__quiet">No proposals yet.</p>}
           </section>
           {o.status === 'open' && <div class="sv-block"><button class="btn-app btn-app--ghost" type="button" data-sv-act="opportunity-state" data-body={JSON.stringify({ id: o.id, to: 'closed' })} data-confirm="Nobody new can send a proposal. Proposals still waiting are declined." data-done="Post closed">Close this post</button><div data-sv-status class="form-status"></div></div>}
         </Fragment>
@@ -52,18 +52,18 @@ const first = o.by.name.split(' ')[0];
         <div class="pj-now"><p class="pj-now__l">You sent a proposal.</p><div class="pj-now__a"><a class="btn-app" href={'/projects/' + sent.id}>Open it</a></div></div>
       ) : o.status === 'open' && (
         pay.on && !pay.ready ? (
-          <div class="pj-now"><p class="pj-now__l">Set up payouts to send a proposal.</p><p class="sv-fine" style="margin-top:var(--s-2)">So you can be paid if {first} accepts.</p><div class="pj-now__a"><a class="btn-app" href="/services/payouts">Set up payouts</a></div></div>
+          <div class="pj-now"><p class="pj-now__l">Set up payouts to send a proposal.</p><div class="pj-now__a"><a class="btn-app" href="/services/payouts">Set up payouts</a></div></div>
         ) : (
           <form class="sv-form sv-block" data-propose novalidate>
-            <h2>Send {first} a proposal</h2>
+            <h2>Propose to {first}</h2>
             <input type="hidden" name="opportunityId" value={o.id} />
             <label class="field"><span>What you will deliver</span><textarea class="textarea" name="scope" maxlength="1200" placeholder="Exactly what they get from you, and in what form."></textarea></label>
             <div class="sv-two">
-              <label class="field"><span>Your price, US dollars</span><input class="input" name="price" inputmode="decimal" autocomplete="off" placeholder="200" /><small>From ${SERVICE_LIMITS.minCents / 100}.</small></label>
+              <label class="field"><span>Your price (USD)</span><input class="input" name="price" inputmode="decimal" autocomplete="off" placeholder="200" /><small>From ${SERVICE_LIMITS.minCents / 100}.</small></label>
               <label class="field"><span>Days to deliver</span><input class="input" name="turnaroundDays" inputmode="numeric" maxlength="3" placeholder="7" /></label>
             </div>
             <label class="field"><span>Revisions included</span><input class="input" name="revisions" inputmode="numeric" maxlength="2" value="1" /></label>
-            <p class="sv-fine">{first} sees your proposal with your profile, Works and credits. Nothing starts unless they accept.</p>
+            
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg" type="submit">Send proposal</button>
           </form>

@@ -11,9 +11,9 @@ const customers = await listCustomers(db, studio.id);
 const date = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: studio.timezone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(t));
 ---
 <BusinessShell title="Customers" section="customers" studio={studio} pending={pending}
-  lead="Everyone who has requested a booking with you. Only you can see this list.">
+  lead="Only you can see this list.">
   <div class="panel">
-    {customers.length === 0 ? <p class="empty"><b>No customers yet.</b>When someone requests a booking, they’re added here, with or without an Opus account.</p> : (
+    {customers.length === 0 ? <p class="empty"><b>No customers yet.</b></p> : (
       <ul class="cu" role="list">{customers.map((c) => (
         <li class="cu__c">
           <span class="cu__av" aria-hidden="true"><img src="/images/oc-logo.png" alt="" width="26" height="17" /></span>

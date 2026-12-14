@@ -16,23 +16,23 @@ const groups = {
   past: all.filter((b) => !(b.status === 'requested' || (b.status === 'accepted' && (b.end_at ?? Infinity) >= t))).reverse(),
 };
 const TABS = [
-  { key: 'requests', label: 'Requests', empty: 'No requests waiting. Unanswered requests lapse after 48 hours, or at the session time if sooner.' },
-  { key: 'upcoming', label: 'Upcoming', empty: 'No accepted sessions coming up.' },
-  { key: 'past', label: 'Past', empty: 'Finished, declined, cancelled and expired bookings show here.' },
+  { key: 'requests', label: 'Requests', empty: 'No requests waiting.' },
+  { key: 'upcoming', label: 'Upcoming', empty: 'No sessions coming up.' },
+  { key: 'past', label: 'Past', empty: 'No past bookings.' },
 ] as const;
 const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'Remote project');
 const tile = (ms: number | null) => (ms ? { m: new Intl.DateTimeFormat('en-US', { timeZone: studio.timezone, month: 'short' }).format(new Date(ms)), d: new Intl.DateTimeFormat('en-US', { timeZone: studio.timezone, day: 'numeric' }).format(new Date(ms)) } : null);
 const SOURCE: Record<string, string> = { directory: 'World', link: 'Booking link', direct: 'Direct' };
 ---
 <BusinessShell title="Bookings" section="bookings" studio={studio} pending={pending}
-  lead="Accept or decline requests. The customer gets an email either way. Nothing is charged until online payments are switched on.">
+  lead="Payments through Opus are coming soon.">
   <div class="panel">
     <div class="tabs" role="tablist">
       {TABS.map((tb, i) => <button class="tabs__tab" role="tab" id={`tab-${tb.key}`} aria-controls={`pane-${tb.key}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={tb.key}>{tb.label}<span class="tabs__n">{groups[tb.key].length}</span></button>)}
     </div>
     {TABS.map((tb, i) => (
       <div role="tabpanel" id={`pane-${tb.key}`} aria-labelledby={`tab-${tb.key}`} hidden={i !== 0}>
-        {groups[tb.key].length === 0 ? <p class="empty"><b>Nothing here.</b>{tb.empty}</p> : (
+        {groups[tb.key].length === 0 ? <p class="empty"><b>{tb.empty}</b></p> : (
           <ul class="blist" role="list">{groups[tb.key].map((b) => (
             <li class="bitem" data-booking={b.id}>
               <span class="bitem__d" aria-hidden="true">{tile(b.start_at) ? <><small>{tile(b.start_at)!.m}</small><b>{tile(b.start_at)!.d}</b></> : <b>↗</b>}</span>

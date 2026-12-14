@@ -99,7 +99,7 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
   </BaseLayout>
 ) : (
   <BusinessShell title="Overview" section="overview" studio={studio} pending={pending.length}
-    lead={studio.status === 'published' ? 'Your booking page is live.' : 'Finish these steps to publish your booking page.'}>
+    lead={studio.status === 'published' ? 'Your booking page is live.' : undefined}>
     {studio.status === 'published' && (
       <a slot="actions" class="btn-app btn-app--ghost" href={`/studios/${studio.handle}`}>View booking page</a>
     )}
@@ -142,30 +142,29 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
         </ul>
         <div class="row" style="margin-top:16px">
           <button class="btn-app" type="button" data-publish="on" disabled={!data.check.ready}>Publish booking page</button>
-          {!data.check.ready && <span class="dim" style="font-size:13px">Available once every step is done.</span>}
         </div>
         <p class="form-status" data-publish-status role="status"></p>
       </div>
     )}
 
-    <dl class="stats">
+    {studio.status === 'published' && (<dl class="stats">
       <div class="stat"><dt>Requests waiting</dt><dd>{pending.length}</dd></div>
       <div class="stat"><dt>Upcoming sessions</dt><dd>{upcoming.length}</dd></div>
       <div class="stat"><dt>Requests this month</dt><dd>{thisMonth}</dd></div>
       <div class="stat"><dt>Customers</dt><dd>{data?.customers ?? 0}</dd></div>
-    </dl>
+    </dl>)}
 
     {studio.status === 'published' && (
       <div class="panel" style="margin-top:16px">
         <h2>Your booking link</h2>
-        <p class="dim">Share it on Instagram, your website or in messages. {BOOKING_LINK_NOTE}</p>
+        <p class="dim">{BOOKING_LINK_NOTE}</p>
         <div class="linkbox"><input class="input" readonly value={pageUrl} aria-label="Booking page link" data-link /><button class="btn-app btn-app--ghost" type="button" data-copy>Copy</button></div>
       </div>
     )}
 
-    <div class="panel" style="margin-top:16px">
-      <div class="row" style="justify-content:space-between"><h2>Requests waiting for you</h2><span style="display:flex;gap:18px"><a class="link" href="/account/bookings" style="font-size:14px">Sessions you booked</a><a class="link" href="/business/bookings" style="font-size:14px">All bookings</a></span></div>
-      {pending.length === 0 ? <p class="empty"><b>No requests right now.</b>New requests appear here and in your email. Unanswered requests lapse after 48 hours.</p> : (
+    {(studio.status === 'published' || pending.length > 0) && (<div class="panel" style="margin-top:16px">
+      <div class="row" style="justify-content:space-between"><h2>Requests</h2><span style="display:flex;gap:18px"><a class="link" href="/account/bookings" style="font-size:14px">Booked by you</a><a class="link" href="/business/bookings" style="font-size:14px">All</a></span></div>
+      {pending.length === 0 ? <p class="dim">No requests right now.</p> : (
         <ul class="blist" role="list">{pending.slice(0, 5).map((b) => (
           <li class="bitem" data-booking={b.id}>
             <div><p class="bitem__when">{b.service_name} · {when(b)}</p><p class="bitem__who">{b.customer_name} · {money(b.price_cents, b.currency)}</p></div>
@@ -174,16 +173,16 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
           </li>
         ))}</ul>
       )}
-    </div>
+    </div>)}
 
-    <div class="panel" style="margin-top:16px">
+    {upcoming.length > 0 && (<div class="panel" style="margin-top:16px">
       <h2>Coming up</h2>
-      {upcoming.length === 0 ? <p class="empty"><b>Nothing scheduled.</b>Accepted sessions show here.</p> : (
+      {(
         <ul class="up" role="list">{upcoming.slice(0, 8).map((b) => { const dt = dayTile(b.start_at); return (
           <li class="up__i"><span class="up__d">{dt ? <><small>{dt.m}</small><b>{dt.d}</b></> : <b>·</b>}</span><div><p class="up__w">{when(b)}</p><p class="up__s">{b.service_name} · {b.customer_name}</p></div><span class="pill pill--accepted">Accepted</span></li>
         ); })}</ul>
       )}
-    </div>
+    </div>)}
   </BusinessShell>
 )}
 

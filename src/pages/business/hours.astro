@@ -24,11 +24,11 @@ const usStudio = !country || country === 'US';
 const several = ctx.studios.length > 1;
 ---
 <BusinessShell title="Hours" section="hours" studio={studio} pending={pending}
-  lead={`${several ? `Hours for ${studio.name}. Each of your studios keeps its own hours. ` : ''}When customers can request sessions, in ${zoneName(studio.timezone)}, taken from your studio’s city.`}>
+  lead={`${zoneName(studio.timezone)}${several ? ` · ${studio.name}` : ''}`}>
   <form class="form hw" data-hours novalidate data-today={today} data-holidays={JSON.stringify(holidays)} data-init={JSON.stringify(ORDER.map((wd) => { const f = rules.find((x) => x.weekday === wd); return { wd, open: !!f, s: f?.start_min ?? 600, e: f ? (f.end_min || 1440) : 1080 }; }))}>
     <div class="panel">
       <div class="hw__head">
-        <div><h2>Weekly hours</h2><p class="dim">Drag on a day to set when you’re open. Drag the ends to adjust.</p></div>
+        <div><h2>Weekly hours</h2></div>
         <div class="hw__presets" role="group" aria-label="Quick set">
           <button type="button" class="chip" data-preset="wk-10-18">Weekdays 10–6</button>
           <button type="button" class="chip" data-preset="wk-12-20">Weekdays 12–8</button>
@@ -37,7 +37,7 @@ const several = ctx.studios.length > 1;
           <button type="button" class="chip chip--quiet" data-preset="clear">Clear</button>
         </div>
       </div>
-      {studio.studioType === 'remote' && <p class="dim">Remote projects don’t book a time slot, so hours only matter if you also offer sessions.</p>}
+      {studio.studioType === 'remote' && <p class="dim">Hours matter only if you offer sessions.</p>}
       <div class="hw__scale" aria-hidden="true"><i></i><div><span style="left:0">12a</span><span style="left:25%">6a</span><span style="left:50%">12p</span><span style="left:75%">6p</span><span style="left:100%">12a</span></div></div>
       <div class="hw__rows">
         {ORDER.map((wd) => (
@@ -55,7 +55,7 @@ const several = ctx.studios.length > 1;
           </div>
         ))}
       </div>
-      <p class="dim hw__fine">Times snap to the half hour. Need a split shift or overnight hours? Reach out and we’ll add it.</p>
+      <p class="dim hw__fine">Times snap to the half hour.</p>
     </div>
 
     <div class="panel" style="margin-top:16px">
@@ -68,10 +68,10 @@ const several = ctx.studios.length > 1;
       ) : (
         <>
           <input type="checkbox" data-holidays-on hidden />
-          <p class="dim">Holidays differ by country, so close yours by tapping the dates below.</p>
+          
         </>
       )}
-      <p class="dim">Need another day off? Tap a date to close it, tap again to open it. No one can request a session on a closed date.</p>
+      <p class="dim">Tap a date to close it, tap again to open it.</p>
       <div class="hc" data-cal>
         <div class="hc__nav"><button type="button" class="chip chip--quiet" data-cal-prev aria-label="Earlier month">‹</button><b data-cal-title></b><button type="button" class="chip chip--quiet" data-cal-next aria-label="Later month">›</button></div>
         <div class="hc__dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>

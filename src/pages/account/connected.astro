@@ -38,7 +38,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Connected accounts</h1>
-          <p class="pg-sub">The music and social accounts that are part of your Opus identity. Opus keeps each account’s name and id, nothing else.</p>
+          <p class="pg-sub">Opus keeps each account’s name and id only.</p>
         </div>
       </header>
 
@@ -50,7 +50,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
           {spotifyRow && (
             <li class="rowi ca__row" data-provider="spotify">
               <span class="ca__ic ca__ic--spotify" aria-hidden="true"><i class="sp-mark"></i></span>
-              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : held ? 'Connects as ' + held.name + ' once you confirm your email' : user.emailConfirmed ? 'Sign in with Spotify' : 'Confirm your email first, then connect Spotify'}</small></span>
+              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : held ? 'Connects as ' + held.name + ' once you confirm your email' : user.emailConfirmed ? 'Sign in with Spotify' : 'Confirm your email first'}</small></span>
               {doc.links.spotify
                 ? <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-ca-off="spotify">Disconnect</button>
                 : user.emailConfirmed && <a class="btn-app btn-app--sm" href="/api/connect/spotify/login?next=/account/connected">Connect</a>}
@@ -92,7 +92,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
               <button class="btn-app" type="submit">Link artist</button>
             </form>
           )}
-          <p class="ca__fine">Linking says an artist page is yours. Spotify doesn’t confirm it and neither does connecting your Spotify account: it shows as self-reported until Opus confirms it by hand, and it never makes you Verified.</p>
+          <p class="ca__fine">Self-reported until Opus confirms it by hand. It never makes you Verified.</p>
         </section>
       )}
     </div>

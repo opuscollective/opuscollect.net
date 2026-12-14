@@ -34,7 +34,7 @@ const ownPassword = await hasOwnPassword(db, user.id);
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Settings</h1>
-          <p class="pg-sub">Signed in as <b style="color:var(--text);font-weight:var(--fw-ui)">{user.email}</b></p>
+          <p class="pg-sub">{user.email}</p>
         </div>
       </header>
 
@@ -54,10 +54,10 @@ const ownPassword = await hasOwnPassword(db, user.id);
         <div class="st__main">
           {!user.emailConfirmed && (
             <section class="st__sec st__verify" data-verify-panel>
-              <h2>{EMAIL_CONFIRM_REQUIRED ? 'Confirm your email' : 'Confirm your email to secure your account'}</h2>
+              <h2>Confirm your email</h2>
               <p>{EMAIL_CONFIRM_REQUIRED
-                ? `Press “Send a new code” and type the 6 digits we email to ${user.email}. Confirming puts you in World and lets you connect with members.`
-                : `Confirming ${user.email} proves the account is yours and lets you recover it if you forget your password. You can publish and connect in the meantime.`}</p>
+                ? `Enter the 6-digit code sent to ${user.email}.`
+                : `Confirm ${user.email} so you can recover your account.`}</p>
               <div class="st__cc"><ConfirmCode /></div>
             </section>
           )}
@@ -67,17 +67,17 @@ const ownPassword = await hasOwnPassword(db, user.id);
             <ul class="rows" role="list">
               {profile ? (
                 <>
-                  <li><a class="rowi" href="/account/profile"><span class="rowi__t"><b>Edit profile</b><small>{profile.display_name} · {profile.status === 'published' ? 'Public in World' : 'Draft, only you can see it'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  <li><a class="rowi" href="/account/profile"><span class="rowi__t"><b>Edit profile</b><small>{profile.status === 'published' ? 'Public in World' : 'Draft, only you can see it'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
                   <li><a class="rowi" href={`/${profile.handle}`}><span class="rowi__t"><b>View my page</b><small>opuscollect.net/{profile.handle}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-                  <li><a class="rowi" href="/works/mine"><span class="rowi__t"><b>Works</b><small>Releases and credits that build your résumé</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  <li><a class="rowi" href="/works/mine"><span class="rowi__t"><b>Works</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
                 </>
               ) : (
                 <li><a class="rowi" href="/start"><span class="rowi__t"><b>Set up your profile</b><small>You haven’t yet. It takes about a minute.</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               )}
-              <li><a class="rowi" href="/network"><span class="rowi__t"><b>Connections</b><small>{pending?.n ? `${pending.n} request${pending.n === 1 ? '' : 's'} waiting for your reply` : 'Requests, connections and people you’ve blocked'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              <li><a class="rowi" href="/account/bookings"><span class="rowi__t"><b>Your bookings</b><small>Studio sessions you’ve requested</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              <li><a class="rowi" href="/business"><span class="rowi__t"><b>Opus Business</b><small>Tools if you run a studio</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              {connectOn && <li><a class="rowi" href="/account/connected"><span class="rowi__t"><b>Connected accounts</b><small>Your music and social accounts</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>}
+              <li><a class="rowi" href="/network"><span class="rowi__t"><b>Connections</b><small>{pending?.n ? `${pending.n} request${pending.n === 1 ? '' : 's'} waiting for your reply` : ''}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/bookings"><span class="rowi__t"><b>Your bookings</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/business"><span class="rowi__t"><b>Opus Business</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              {connectOn && <li><a class="rowi" href="/account/connected"><span class="rowi__t"><b>Connected accounts</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>}
             </ul>
           </section>
 
@@ -85,11 +85,11 @@ const ownPassword = await hasOwnPassword(db, user.id);
             <h2 id="h-presence">Presence</h2>
             <form data-status-form novalidate>
               <ul class="rows" role="list">
-                <li><label class="rowi st__field"><span class="rowi__t"><b>Status note</b><small>Shown on your picture across Opus. Up to {NOTE_MAX} characters, clears itself after a day.</small></span>
+                <li><label class="rowi st__field"><span class="rowi__t"><b>Status note</b><small>Shown on your picture. Clears after a day.</small></span>
                   <input class="input st__note" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" aria-label="Status note" /></label></li>
-                <li><label class="rowi"><span class="rowi__t"><b>Show when I’m online</b><small>A green dot on your picture while you’re here</small></span>
+                <li><label class="rowi"><span class="rowi__t"><b>Show when I’m online</b><small>A green dot on your picture</small></span>
                   <span class="sw"><input type="checkbox" name="showOnline" /><i aria-hidden="true"></i></span></label></li>
-                <li><label class="rowi"><span class="rowi__t"><b>Show what I’m creating</b><small>“Creating now” and the Session’s name on your profile while you’re in a public Session. Private Sessions never show.</small></span>
+                <li><label class="rowi"><span class="rowi__t"><b>Show what I’m creating</b><small>Public Sessions only. Private ones never show.</small></span>
                   <span class="sw"><input type="checkbox" name="showActivity" /><i aria-hidden="true"></i></span></label></li>
               </ul>
               <div class="st__save"><button class="btn-app" type="submit">Save status</button><span class="dim" data-status-msg role="status"></span></div>
@@ -99,7 +99,7 @@ const ownPassword = await hasOwnPassword(db, user.id);
           <section class="st__sec" id="st-notify" aria-labelledby="h-notify">
             <h2 id="h-notify">Notifications</h2>
             <ul class="rows" role="list">
-              <li><label class="rowi"><span class="rowi__t"><b>Email me when someone is waiting</b><small>Only for an invitation, a request to join or a booking. Never news or promotions.</small></span>
+              <li><label class="rowi"><span class="rowi__t"><b>Email me when someone is waiting</b><small>Invitations, requests and bookings only.</small></span>
                 <span class="sw"><input type="checkbox" data-mail-on checked={mailOn} /><i aria-hidden="true"></i></span></label></li>
             </ul>
             <span class="dim" data-mail-msg role="status"></span>
@@ -108,16 +108,16 @@ const ownPassword = await hasOwnPassword(db, user.id);
           <section class="st__sec" id="st-look" aria-labelledby="h-look">
             <h2 id="h-look">Appearance</h2>
             <ul class="rows" role="list">
-              <li class="rowi st__theme"><span class="rowi__t"><b>Theme</b><small>Light, dark, or match your device. Saved on this device.</small></span><ThemeSwitch variant="segmented" /></li>
+              <li class="rowi st__theme"><span class="rowi__t"><b>Theme</b></span><ThemeSwitch variant="segmented" /></li>
             </ul>
           </section>
 
           <section class="st__sec" id="st-help" aria-labelledby="h-help">
             <h2 id="h-help">Help</h2>
             <ul class="rows" role="list">
-              <li><button class="rowi" type="button" data-tips><span class="rowi__t"><b>Show tips again</b><small>Replay the short hints about what’s new</small></span></button></li>
-              <li><a class="rowi" href="/account/help"><span class="rowi__t"><b>Help and feedback</b><small>Something broken, missing or confusing</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              <li><a class="rowi" href="/account/invite"><span class="rowi__t"><b>Invite someone</b><small>Bring someone you’d work with</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><button class="rowi" type="button" data-tips><span class="rowi__t"><b>Show tips again</b></span></button></li>
+              <li><a class="rowi" href="/account/help"><span class="rowi__t"><b>Help and feedback</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/invite"><span class="rowi__t"><b>Invite someone</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
             </ul>
           </section>
 
@@ -125,8 +125,8 @@ const ownPassword = await hasOwnPassword(db, user.id);
             <section class="st__sec" id="st-team" aria-labelledby="h-team">
               <h2 id="h-team">Opus team</h2>
               <ul class="rows" role="list">
-                <li><a class="rowi" href="/account/access"><span class="rowi__t"><b>Early access</b><small>Invitations, numbers and what members told us</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-                <li><a class="rowi" href="/account/moderation"><span class="rowi__t"><b>Moderation</b><small>Reports and held messages</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                <li><a class="rowi" href="/account/access"><span class="rowi__t"><b>Early access</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                <li><a class="rowi" href="/account/moderation"><span class="rowi__t"><b>Moderation</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               </ul>
             </section>
           )}
@@ -136,9 +136,9 @@ const ownPassword = await hasOwnPassword(db, user.id);
             <ul class="rows" role="list">
               {ownPassword
                 ? <li><button class="rowi" type="button" data-sheet-open="st-pw"><span class="rowi__t"><b>Change password</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
-                : <li><button class="rowi" type="button" data-sheet-open="st-setpw"><span class="rowi__t"><b>Set a password</b><small>You joined with Discord or Spotify. You sign in with them or a code sent to your email.</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>}
-              <li><button class="rowi" type="button" data-logout><span class="rowi__t"><b>Sign out</b><small>Of Opus on this device</small></span></button></li>
-              <li><button class="rowi st__danger" type="button" data-sheet-open="st-del"><span class="rowi__t"><b>Delete account</b><small>Permanently removes your account, profile, photos and connections</small></span></button></li>
+                : <li><button class="rowi" type="button" data-sheet-open="st-setpw"><span class="rowi__t"><b>Set a password</b><small>You joined with Discord or Spotify.</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>}
+              <li><button class="rowi" type="button" data-logout><span class="rowi__t"><b>Sign out</b></span></button></li>
+              <li><button class="rowi st__danger" type="button" data-sheet-open="st-del"><span class="rowi__t"><b>Delete account</b></span></button></li>
             </ul>
           </section>
         </div>

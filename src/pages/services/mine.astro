@@ -22,8 +22,7 @@ const body = (o: unknown) => JSON.stringify(o);
     <div class="pg pg--read sv" data-sv-scope>
       <a class="sv__back" href="/services"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Services</a>
       <header class="pg-head">
-        <div><h1 class="pg-title">Your services</h1>
-        <p class="pg-sub">What you offer shows on your profile and in Services. Listing is free.</p></div>
+        <div><h1 class="pg-title">Your services</h1></div>
         <div class="pg-acts">{published && services.length < SERVICE_LIMITS.perProfile && <a class="btn-app" href="/services/new">Add a service</a>}</div>
       </header>
       {!published && <p class="notice notice--warn" style="margin-top:var(--s-5)"><b>Publish your profile first.</b> People hire someone they can see: your work and credits are your proof. <a class="link" href={me ? '/' + me.handle : '/start'}>Go to your profile</a></p>}
@@ -45,16 +44,15 @@ const body = (o: unknown) => JSON.stringify(o);
           ))}</ul>
         ) : published && (
           <div class="state">
-            <h3>Offer your first service</h3>
-            <p>Name it, say what it costs and what the client gets. You can pause it any time.</p>
-            <a class="btn-app" href="/services/new">Add a service</a>
+            <h3>No services yet</h3>
+                        <a class="btn-app" href="/services/new">Add a service</a>
           </div>
         )}
       </section>
 
-      <section class="pg-sec sv__sec">
-        <h2>Paid opportunities you posted</h2>
-        {opps.length > 0 ? (
+      {opps.length > 0 && (<section class="pg-sec sv__sec">
+        <h2>Opportunities you posted</h2>
+        {(
           <ul class="rows sv-rows" role="list">{opps.map((o) => (
             <li><a class="sv-row" href={'/opportunities/' + o.id}>
               <span class="sv-row__t">{o.title}</span>
@@ -62,14 +60,14 @@ const body = (o: unknown) => JSON.stringify(o);
               <span class="sv-row__r"><span class="sv-state" data-needs={o.status === 'open' && (o.proposals ?? 0) > 0 ? '' : undefined}>{o.status === 'open' ? ((o.proposals ?? 0) > 0 ? o.proposals + ' proposal' + (o.proposals === 1 ? '' : 's') : 'Open') : o.status === 'filled' ? 'Filled' : 'Closed'}</span></span>
             </a></li>
           ))}</ul>
-        ) : <p class="sv__quiet">Need something done? <a class="link" href="/opportunities/new">Post a paid opportunity</a> and professionals can send you proposals.</p>}
-      </section>
+        )}
+      </section>)}
 
       <section class="pg-sec sv__sec">
-        <h2>Getting paid</h2>
+        
         {pay.on ? (
           <p class="sv__quiet">{pay.ready ? 'Payouts are set up.' : 'Set up payouts so clients can pay you through Opus.'} <a class="link" href="/services/payouts">{pay.ready ? 'View' : 'Set up payouts'}</a></p>
-        ) : <p class="sv__quiet">Payments through Opus are coming soon. For now you and your client agree the scope in writing here and arrange payment directly, outside Opus. Opus takes nothing, and does not handle, protect or guarantee those payments.</p>}
+        ) : <p class="sv__quiet">Payments through Opus are coming soon. You and your client arrange payment yourselves; Opus does not handle, protect or guarantee it.</p>}
       </section>
     </div>
   </section>

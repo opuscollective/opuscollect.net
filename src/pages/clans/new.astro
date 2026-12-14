@@ -20,12 +20,12 @@ const type = preset && preset in GROUP_TYPES && preset !== 'label' ? preset : 'b
 <BaseLayout title="Create a group" description="A public page for your band, duo or collective." noindex assistant={false} messages={false}>
   <section class="app">
     <div class="app__wrap" style="margin-inline:auto;max-width:560px">
-      <h1 class="cn__title">Set up your group.</h1>
-      <p class="cn__lead">Start with a name. You’ll add the photo, bio and members on the page.</p>
+      <h1 class="cn__title">New group</h1>
+      
       {!user.emailVerified ? (
         <div class="panel" style="margin-top:28px">
           <h2>Confirm your email first</h2>
-          <p class="dim">We ask for a confirmed email before you create a public page. Check your inbox for the link, or resend it from your account.</p>
+          
           <div class="row" style="margin-top:16px"><a class="btn-app" href="/account">Go to your account</a></div>
         </div>
       ) : (
@@ -39,7 +39,7 @@ const type = preset && preset in GROUP_TYPES && preset !== 'label' ? preset : 'b
             </div>
           </fieldset>
           <label class="field"><span>Name</span><input class="input" name="name" maxlength="80" required autocomplete="off" /></label>
-          <label class="field"><span>City <em class="cn__opt">Optional</em></span><PlaceSelect selected={null} /><small>Only the city is shown. It puts your group on World.</small></label>
+          <label class="field"><span>City <em class="cn__opt">Optional</em></span><PlaceSelect selected={null} /><small>Puts your group on World.</small></label>
           <div data-status class="form-status"></div>
           <button class="btn-app btn-app--block" type="submit">Create group</button>
         </form>

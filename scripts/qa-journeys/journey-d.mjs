@@ -63,7 +63,9 @@ const book = async (day, time, msg) => {
   await R.p.goto(BASE + '/studios/' + handle); await R.p.waitForTimeout(1500); await dismissHints(R.p);
   const prefilled = { name: await R.p.inputValue('input[name=name]'), email: await R.p.inputValue('input[name=email]') };
   await R.p.locator('button', { hasText: new RegExp('^' + day) }).first().click(); await R.p.waitForTimeout(600);
-  await R.p.locator('button', { hasText: time }).first().click();
+  // The wanted slot may be inside the studio's notice period depending on when the check runs: take the first open one then.
+  const want = R.p.locator('button', { hasText: time }).first();
+  if (await want.count()) await want.click(); else await R.p.locator('button', { hasText: /^\d{1,2}:\d\d (AM|PM)$/ }).first().click();
   if (!prefilled.name) await R.p.fill('input[name=name]', RQ.name); if (!prefilled.email) await R.p.fill('input[name=email]', `qa-booker-${RUN}@test.local`);
   await R.p.fill('textarea[name=message]', msg);
   await shot(R.p, `D-${tag}-08-booking-form`);

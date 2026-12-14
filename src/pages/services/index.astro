@@ -39,10 +39,9 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
   <section class="app">
     <div class="pg sv">
       <header class="pg-head">
-        <div><h1 class="pg-title">Services</h1>
-        <p class="pg-sub">Hire a professional, or get hired. Everything here is paid work, agreed in writing before it starts.</p></div>
+        <div><h1 class="pg-title">Services</h1></div>
         <div class="pg-acts">
-          <a class="btn-app btn-app--ghost" href="/opportunities/new">Post <span class="sv-wide">a paid </span>opportunity</a>
+          <a class="btn-app btn-app--ghost" href="/opportunities/new">Post <span class="sv-wide">an </span>opportunity</a>
           <a class="btn-app" href="/services/mine">Offer a service</a>
         </div>
       </header>
@@ -74,7 +73,6 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
       ) : (
         <div class="state">
           <h3>{cat ? 'Nobody offers ' + categoryLabel(cat).toLowerCase() + ' yet.' : 'No services yet.'}</h3>
-          <p>Be the first: list what you do and what it costs. It takes a minute.</p>
           <a class="btn-app" href="/services/mine">Offer a service</a>
         </div>
       ))}
@@ -90,8 +88,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
       ) : (
         <div class="state">
           <h3>No paid opportunities{cat ? ' for ' + categoryLabel(cat).toLowerCase() : ''} right now.</h3>
-          <p>Need a mix, a feature, a part played? Say what you need and what you can pay.</p>
-          <a class="btn-app" href="/opportunities/new">Post a paid opportunity</a>
+          <a class="btn-app" href="/opportunities/new">Post an opportunity</a>
         </div>
       ))}
 
@@ -105,7 +102,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         <Fragment>
           {[['In progress', open], ['Finished', past]].map(([label, list]) => (list as typeof projects).length > 0 && (
             <section class="pg-sec sv__sec" style={label === 'In progress' ? 'margin-top:0' : ''}>
-              <h2>{label as string}</h2>
+              {open.length > 0 && past.length > 0 && <h2>{label as string}</h2>}
               <ul class="rows sv-rows" role="list">{(list as typeof projects).map((p) => (
                 <li><a class="sv-row" href={'/projects/' + p.id}>
                   <span class="sv-row__t">{p.title}</span>
@@ -119,11 +116,10 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
       ) : (
         <div class="state">
           <h3>No projects yet.</h3>
-          <p>A project starts when you ask a professional about a service, or answer a paid opportunity.</p>
-          <a class="btn-app" href="/services">Find a professional</a>
+                    <a class="btn-app" href="/services">Find a professional</a>
         </div>
       ))}
-      {!payOn && <p class="notice sv-soon">Payments through Opus are coming soon. Until then payment is arranged directly between the two people, outside Opus.</p>}
+      {!payOn && <p class="notice sv-soon">Payments through Opus are coming soon. You two arrange payment yourselves.</p>}
     </div>
   </section>
 </BaseLayout>

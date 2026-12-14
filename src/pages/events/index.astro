@@ -69,7 +69,7 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
     <div class="pg">
       {user && (
         <header class="pg-head">
-          <div><h1 class="pg-title">Events</h1><p class="pg-sub">Shows, sessions, workshops and listening parties from Opus members.</p></div>
+          <div><h1 class="pg-title">Events</h1></div>
           <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/events/mine">Your events</a><a class="btn-app" href={createHref}>Create event</a></div>
         </header>
       )}
@@ -96,7 +96,7 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
         <section class="ev-block">
           <div class="sec-head"><h2>In your cities <small>{cityList}</small></h2></div>
           {mine.length === 0 ? (
-            <div class="state"><h3>No public events in your cities yet</h3><p>When members create events there, they show here first.</p><div class="state__acts"><a class="btn-app" href={createHref}>Create one</a></div></div>
+            <div class="state"><h3>No public events in your cities yet</h3><div class="state__acts"><a class="btn-app" href={createHref}>Create one</a></div></div>
           ) : (
             <div class="ev-grid">
               {mine.map((e) => (
@@ -122,7 +122,7 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
         ) : rest.length === 0 && events.length === 0 ? (
           <div class="state">
             <h3>No member events yet</h3>
-            <p>Be the first. Create an event and it shows here for everyone.</p>
+            
             <div class="state__acts"><a class="btn-app" href={createHref}>Create an event</a></div>
           </div>
         ) : rest.length === 0 ? (
