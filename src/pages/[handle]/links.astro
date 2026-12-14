@@ -46,7 +46,7 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
     <div class="lk__bd pf-bd" data-backdrop={look.backdrop} aria-hidden="true"></div>
     <div class="lk__col">
       {isOwner && p.status !== 'published' && <p class="lk__draft">Draft preview. Publish your profile to share this link.</p>}
-      <div class="lk__photo" style={photo ? `background-image:url(${photo})` : ''} role="img" aria-label={p.displayName}>{!photo && p.displayName.slice(0, 1).toUpperCase()}</div>
+      <div class:list={['lk__photo', { 'st-blank': !photo }]} style={photo ? `background-image:url(${photo})` : ''} role="img" aria-label={p.displayName}></div>
       <h1>{p.displayName}{p.verification === 'verified' && <VerifiedBadge size={18} />}</h1>
       {(title || founder) && (
         <p class="lk__rank">

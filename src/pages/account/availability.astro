@@ -29,7 +29,7 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Availability</h1>
-          <p class="pg-sub">The times other creatives can ask you for a session. They see free start times only, never your calendar.</p>
+          <p class="pg-sub">Others see free start times only.</p>
         </div>
         <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/sessions/requests">Requests</a></div>
       </header>
@@ -57,8 +57,8 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
                 {SESSION_TYPES.map(([k, l]) => <label class="chip"><input type="checkbox" name="type" value={k} checked={a.types.includes(k)} /><span>{l}</span></label>)}
               </div>
               <div class="rows av__rows">
-                <label class="rowi"><span class="rowi__t"><b>Remote</b><small>Over a call or file exchange.</small></span><span class="sw"><input type="checkbox" name="remote" checked={a.remote} /><i></i></span></label>
-                <label class="rowi"><span class="rowi__t"><b>In person</b><small>Only the city is shown. The address stays between you.</small></span><span class="sw"><input type="checkbox" name="inPerson" checked={a.inPerson} /><i></i></span></label>
+                <label class="rowi"><span class="rowi__t"><b>Remote</b></span><span class="sw"><input type="checkbox" name="remote" checked={a.remote} /><i></i></span></label>
+                <label class="rowi"><span class="rowi__t"><b>In person</b><small>Only the city is shown.</small></span><span class="sw"><input type="checkbox" name="inPerson" checked={a.inPerson} /><i></i></span></label>
               </div>
               <label class="field" data-city hidden><span>City for in-person sessions</span><PlaceSelect name="placeId" selected={a.placeId || null} /></label>
             </section>
@@ -95,7 +95,7 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
               <fieldset class="field" data-when-slots><legend>How far ahead</legend>
                 <div class="chips">{HORIZON_CHOICES.map((d) => <label class="chip"><input type="radio" name="horizon" value={d} checked={a.horizonDays === d} /><span>{horizon(d)}</span></label>)}</div>
               </fieldset>
-              <label class="field"><span>Your time zone</span><input class="input" name="tz" value={a.tz} data-tz autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" /><small data-tz-note>Times are published in this zone and shown to others in theirs.</small></label>
+              <label class="field"><span>Your time zone</span><input class="input" name="tz" value={a.tz} data-tz autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" /><small data-tz-note></small></label>
             </section>
           </div>
 
@@ -194,7 +194,7 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
         (st.weekly[i] as unknown as Record<string, number>)[t.dataset.f!] = mins(t.value);
       } else if (t.matches('[data-tz]')) {
         const ok = isTimeZone(t.value.trim());
-        $('[data-tz-note]').textContent = ok ? 'Times are published in this zone and shown to others in theirs.' : 'That isn’t a time zone we know. Try a name like America/Chicago.';
+        $('[data-tz-note]').textContent = ok ? '' : 'That isn’t a time zone we know. Try a name like America/Chicago.';
       }
       read(); sync(); mark();
     });
@@ -272,7 +272,9 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
   .av .pe-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); }
   .av .pe-dirty { margin-right: auto; font-size: var(--fs-sub); color: var(--text-3); } .pe-dirty.is-dirty { color: var(--text); }
   @media (max-width: 640px) {
-    .av__day { grid-template-columns: 1fr; gap: 8px; }
+    .av__day { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'n add' 'r r'; gap: 4px 8px; }
+    .av__day .av__dayn { grid-area: n; } .av__day .av__ranges { grid-area: r; } .av__day [data-add-range] { grid-area: add; min-height: 44px; }
+    .av__day [data-ranges]:empty { display: none; }
     .av__range .input { width: 0; flex: 1; min-height: 44px; font-size: 16px; }
     .av .pe-actions { margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
     .av .pe-actions .btn-app { min-height: 44px; flex: 1 1 100%; }

@@ -51,22 +51,21 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 <BaseLayout title="Customize your page" noindex assistant={false} messages={false}>
   <section class="app">
     <div class="app__wrap pg" style="margin-inline:auto">
-      <p class="t-meta app__kicker">{clan ? clan.name : 'Your page'}</p>
-      <h1 class="app__title">{clan ? 'Shape the group page.' : 'Make it yours.'}</h1>
-      <p class="dim">Choose what people see first. {clan ? 'Choose what people see first when they step into your group.' : 'These settings shape your profile and your link for Instagram, TikTok and anywhere else.'}</p>
+      {clan && <p class="t-meta app__kicker">{clan.name}</p>}
+      <h1 class="app__title">{clan ? 'Shape the group page.' : 'Customize your page'}</h1>
 
       <form class="pg__form" data-page novalidate>
         <label class="field"><span>Tagline</span><input class="input" name="tagline" maxlength="90" value={page.tagline} placeholder="One line about what you do" /></label>
 
         {!clan && showcase && (
           <fieldset class="pg__sec">
-            <legend>{SHOWCASE.name} <small>Up to six works that lead your page. A line about each says what it is and what it means.</small></legend>
+            <legend>{SHOWCASE.name} <small>Up to six works, each with a line.</small></legend>
             {record.length === 0 && <p class="dim">Add a work first, then choose what leads your page here.</p>}
             <ul class="pg__ess" data-ess role="list">
               {record.map((r) => (
                 <li data-id={r.id}>
                   <label class="pg__ess-t"><input type="checkbox" checked={page.essentials.includes(r.id)} /> <b>{r.title}</b>{'releaseDate' in r && typeof r.releaseDate === 'string' && <small>{r.releaseDate.slice(0, 4)}</small>}</label>
-                  <input class="input" data-note maxlength="220" value={page.notes[r.id] ?? ''} placeholder="What it is, and what it means" />
+                  <input class="input" data-note maxlength="220" value={page.notes[r.id] ?? ''} placeholder="A line about it" />
                 </li>
               ))}
             </ul>
@@ -77,33 +76,33 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
             <option value="">{record.length ? 'My latest (automatic)' : 'Nothing yet. Add a work first'}</option>
             {record.map((r) => <option value={r.id} selected={page.featured === r.id}>{r.title}</option>)}
           </select>
-          {!clan && <small class="dim pg__lock">One work leads your page. {SHOWCASE.name}, a showcase of up to six works with your own line on each, opens with Opus Verified.</small>}
+          
         </label>)}
 
         {!clan && (
           <fieldset class="pg__sec pf" id="look" data-look style={look.css}>
-            <legend>Look <small>Your colour and backdrop style your profile and your link.</small></legend>
+            <legend>Look</legend>
             <p class="pg__lab">Accent</p>
             <div class="pg__sw" role="radiogroup" aria-label="Accent colour">
               {accents.map((a) => (
                 <label title={a.label}><input type="radio" name="accent" value={a.key} checked={look.accent.key === a.key} data-h={a.h} data-s={a.s} /><span style={'--h:' + a.h + ';--s:' + a.s + '%'}></span><em>{a.label}</em></label>
               ))}
             </div>
-            <p class="pg__lab">Backdrop <small>Shown as your banner. A banner photo, if you add one in Edit profile, sits on top.</small></p>
+            <p class="pg__lab">Backdrop</p>
             <div class="pg__bd" role="radiogroup" aria-label="Backdrop">
               {backdrops.map((b) => (
                 <label><input type="radio" name="backdrop" value={b.key} checked={look.backdrop === b.key} /><span class="pf-bd" data-backdrop={b.key}></span><em>{b.label}</em></label>
               ))}
             </div>
-            <label class="field pg__title"><span>Title <small class="dim">Worn under your name. You unlock titles by reaching milestones.</small></span>
+            {titles.length > 0 && <label class="field pg__title"><span>Title</span>
               <select class="input" name="title">
                 <option value="">No title</option>
                 {titles.map((t) => <option value={t.key} selected={(page.title || (distinction === 'founder' ? 'founder' : '')) === t.key}>{t.label} ({t.from})</option>)}
               </select>
-            </label>
+            </label>}
             {earned.length > 0 && (
               <>
-                <p class="pg__lab">Showcase <small>Up to 4 achievements shown first.</small></p>
+                <p class="pg__lab">Showcase <small>Up to 4</small></p>
                 <div class="pg__pins" data-pins>
                   {earned.map((a) => <label><input type="checkbox" value={a.id} checked={page.pins.includes(a.id)} /> {a.name}</label>)}
                 </div>
@@ -114,12 +113,12 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 
         {!clan && (
           <fieldset class="pg__sec" id="cities">
-            <legend>Cities <small>Your home city, where you are now, and the cities you work in or visit.</small></legend>
+            <legend>Cities</legend>
             <p class="pg__home">Home: <b>{homeName ?? 'Not set'}</b> <a class="link" href="/account/profile">Change in Edit profile</a></p>
-            <label class="field"><span>Where you are now <small class="dim">Set this when you travel. Your page says “In … now” until you switch back.</small></span>
+            <label class="field"><span>Where you are now <small class="dim">Your page says “In … now” until you clear it.</small></span>
 <PlaceSelect name="away" selected={page.away || null} placeholder="Type a city or ZIP code. Leave empty when you’re home" />
             </label>
-            <p class="pg__lab">Cities you’ve been <small>Shown on your page as your territory. Connections you make in a city are counted there automatically.</small></p>
+            <p class="pg__lab">Cities you’ve been</p>
             <ul class="pg__cities" data-cities role="list"></ul>
             <div class="pg__cityadd">
               <div data-city-pick><PlaceSelect name="cityAdd" placeholder="Add a city: type its name or a ZIP code" /></div>
@@ -128,11 +127,11 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
         )}
 
         <fieldset class="pg__sec" id="links">
-          <legend>Links <small>{clan ? 'Up to 8 buttons on your page.' : 'Where your work lives, plus up to 8 buttons of your own. They appear on your page and your link.'}</small></legend>
+          <legend>Links</legend>
           {!clan && (
             <div class="so" data-socials>
               <label class="field so__one"><span>Your username</span><input class="input" data-so-name placeholder="yourname" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="60" />
-                <small>Type it once, then tap each place you use it. Opus builds the link. Different name somewhere? Change it in that row.</small></label>
+                <small>Type it once, then tap each place you use it.</small></label>
               <div class="so__chips" role="group" aria-label="Where you are">
                 {SOCIALS.map((x) => <button type="button" class="so__chip" data-so-chip={x.key} aria-pressed={mySocials[x.key] ? 'true' : 'false'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={x.icon} />{'fill' in x ? <path class="f" d={x.fill} /> : null}</svg>{x.label}</button>)}
               </div>
@@ -148,7 +147,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
                     <a class="so__open" data-so-open target="_blank" rel="noopener" hidden>Check</a>
                     <button type="button" class="so__x" data-so-x aria-label={`Remove ${x.label}`}>×</button>
                     {x.key === 'appleMusic' && <ul class="so__found" data-so-found role="list" hidden></ul>}
-                    {x.key === 'spotify' && <small class="so__hint">Spotify has no username address. Open your artist page in Spotify, tap Share, then Copy link.</small>}
+                    {x.key === 'spotify' && <small class="so__hint">In Spotify, open your artist page, tap Share, Copy link.</small>}
                   </li>
                 ))}
               </ul>
@@ -160,7 +159,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
         </fieldset>
 
         <fieldset class="pg__sec">
-          <legend>Sections <small>Show, hide and reorder.</small></legend>
+          <legend>Sections</legend>
           <ul class="pg__order" data-order role="list"></ul>
         </fieldset>
 
@@ -191,11 +190,13 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   @media (max-width: 600px) {
     .pe-actions { margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); gap: 8px; }
     .pe-actions .btn-app { min-height: 44px; flex: 1 1 30%; }
-    .pe-actions [type='submit'] { order: -1; flex-basis: 100%; }
+    .pe-actions [type='submit'] { order: 1; flex: 2 1 40%; }
+    .pe-actions a[href$='/links'] { display: none; }
+    .pg__form { padding-bottom: 8px; }
     .pe-dirty:empty { display: none; } .pe-dirty { flex: 1 1 100%; margin: 0; }
   }
   .pg__ess { display: grid; gap: 10px; margin: 12px 0 0; }
-  .pg__ess li { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+  .pg__ess li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line-faint); }
   .pg__ess-t { display: flex; align-items: baseline; gap: 10px; }
   .pg__ess-t b { font-weight: 500; }
   .pg__ess-t small { color: var(--text-3); }
