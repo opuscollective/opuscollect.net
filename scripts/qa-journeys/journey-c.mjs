@@ -15,6 +15,7 @@ const openMsgs = async (p, who) => {
   await p.locator('button:text-is("Message"), a:text-is("Message")').locator('visible=true').first().click(); await p.waitForTimeout(1500);
   // Friction (see report): the profile's Message button opens the inbox, not the conversation; pick the person in the list when no thread is open.
   const ta = p.locator('[data-p-input]').locator('visible=true').first();
+  const direct = (await ta.count()) > 0; console.log('  [C] profile Message opens the conversation directly (QA-06):', direct); if (!direct) await shot(p, `X-${tag}-profile-message-inbox-not-thread`);
   if (!(await ta.count())) {
     const nb = p.locator('[data-p-notes] .om-row', { hasText: who.name.slice(0, 12) }).locator('button:has-text("Message")').locator('visible=true').first();
     if (await nb.count()) await nb.click(); else await p.locator('.om-row__name', { hasText: who.name.slice(0, 12) }).locator('visible=true').first().click();
