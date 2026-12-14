@@ -6,8 +6,13 @@
  */
 export const parseAdminEmails = (raw: string | undefined) => (raw ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
 
-/** The role this member should have now. `null` = what is stored is right. */
+/**
+ * The role this member should have now. `null` = what is stored is right, or nothing can be said: an empty or missing
+ * ADMIN_EMAILS is read as a configuration slip (a preview without the variable, a mistyped name), never as "nobody is
+ * an admin", so it can't strip the only admin's role from a shared database. Taking someone off a non-empty list works.
+ */
 export function roleChange(stored: string, email: string, confirmed: boolean, admins: string[]): 'admin' | 'member' | null {
+  if (!admins.length) return null;
   const should = confirmed && admins.includes(email.trim().toLowerCase());
   if (stored === 'admin' && !should) return 'member';
   if (stored !== 'admin' && should) return 'admin';
