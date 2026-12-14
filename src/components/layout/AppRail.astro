@@ -14,6 +14,8 @@ import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_MORE } from '@/data/site';
+interface Props { discord?: boolean }
+const { discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
 const at = {
@@ -82,10 +84,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   </a>
   {/* Discord sits under the member's own row, the way Discord users expect (Bogo 2026-12-03): "Connect Discord" until
       it is linked, then their Discord username with a sage dot. */}
-  <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
+  {discord && <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
     <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
     <span class="rail__l" data-rail-dc-l>Connect Discord</span>
-  </a>
+  </a>}
   <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
     <span class="rail__l">More</span>
@@ -147,6 +149,15 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   };
   try { const saved = localStorage.getItem('opus.rail.me'); if (saved && document.cookie.split('; ').indexOf('opus_in=1') > -1) drawMe(JSON.parse(saved) as Me); } catch { /* private window */ }
   window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
+  // Setup or a photo change just finished: the member's own face is drawn now and remembered, not after the next page load.
+  window.addEventListener('opus:me-patch', (e) => {
+    const p = (e as CustomEvent<{ photo?: string | null; name?: string }>).detail ?? {};
+    try {
+      const cur = JSON.parse(localStorage.getItem('opus.rail.me') || '{}') as Partial<Me>;
+      const d: Me = { discord: cur.discord ?? null, me: { name: p.name ?? cur.me?.name ?? '', photo: p.photo !== undefined ? p.photo : cur.me?.photo ?? null } };
+      drawMe(d); localStorage.setItem('opus.rail.me', JSON.stringify(d));
+    } catch { /* private window */ }
+  });
   window.addEventListener('opus:me-redraw', () => { try { const saved = localStorage.getItem('opus.rail.me'); if (saved) drawMe(JSON.parse(saved) as Me); } catch { /* nothing saved */ } });
 </script>
 

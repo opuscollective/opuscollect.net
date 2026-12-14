@@ -25,6 +25,8 @@ const OPEN_FILES = new Set(['/images/oc-logo.png', '/data/countries-110m.json'])
 const OPEN_API_PREFIXES = ['/api/auth/'];
 const OPEN_API = new Set(['/api/access', '/api/discord/login', '/api/discord/linked', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help']);
 
+import { RESERVED, USERNAME_RE } from '../server/usernames.ts';
+
 export type Gate = 'open' | 'page' | 'api' | 'media';
 
 /** Normalise a path the way the router will see it: decoded once, no duplicate or trailing slash. */
@@ -59,4 +61,35 @@ export function safeNext(rawPath: string, search: string): string | null {
   if (p === '/' || !p.startsWith('/') || p.startsWith('//')) return null;
   const s = search.length < 300 ? search : '';
   return p + s;
+}
+
+/** What a signed-out request may reach when PUBLIC_PROFILE_LINKS is on (the flag is a parameter so the rules test in both states). */
+export type PublicProfileRequest = { kind: 'profile'; handle: string } | { kind: 'media'; table: 'profiles' | 'releases'; id: string; key: string };
+
+/**
+ * With `on` false, nothing. With it true: a GET or HEAD of exactly `/<handle>` (a username that could belong to a
+ * member, never a reserved name), or of a profile photo or release artwork under /media. The caller still has to check
+ * that the profile or release is published; every other address stays as classify() says.
+ */
+export function publicProfileRequest(rawPath: string, method: string, on: boolean): PublicProfileRequest | null {
+  if (!on || (method !== 'GET' && method !== 'HEAD')) return null;
+  const p = normalisePath(rawPath);
+  if (p.startsWith('/media/')) {
+    const m = /^\/media\/(p|r)\/([\w-]+)\/(photo|cover|gallery)-[\w-]+\.(jpg|webp)$/.exec(p);
+    if (!m) return null;
+    const key = p.slice('/media/'.length);
+    if (m[1] === 'p') return { kind: 'media', table: 'profiles', id: m[2]!, key };
+    return m[3] === 'cover' ? { kind: 'media', table: 'releases', id: m[2]!, key } : null;
+  }
+  const m = /^\/([^/]+)$/.exec(p);
+  if (!m) return null;
+  const h = m[1]!;
+  if (!USERNAME_RE.test(h) || RESERVED.has(h)) return null;
+  return { kind: 'profile', handle: h };
+}
+
+/** True for a sign-in `next` that is a profile-shaped address (any name that could be a member's: it says nothing about whether one exists). */
+export function isProfileNext(next: string): boolean {
+  const m = /^\/([^/?#]+)(?:[?#].*)?$/.exec(next);
+  return !!m && USERNAME_RE.test(m[1]!) && !RESERVED.has(m[1]!);
 }

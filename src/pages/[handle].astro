@@ -276,7 +276,7 @@ const ld = p.status === 'published' && !asVisitor ? JSON.stringify({
 }).replace(/</g, '\\u003c') : '';
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
-<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
@@ -346,9 +346,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </>
           ) : !viewer ? (
             <>
-              <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Connect</a>
-              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Message</a>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+              {/* A visitor gets one way in; connecting and messaging are for members. */}
+              <a class="btn-app" href="/sign-up">Join Opus</a>
+              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
             </>
           ) : (
             <>
@@ -673,7 +673,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
       <footer class="op-ft">
-        <a href={viewer ? '/world' : '/sign-up'}>Be a part of the collective. <i aria-hidden="true">→</i></a>
+        {!viewer && <a href="/sign-up">Be a part of the collective. <i aria-hidden="true">→</i></a>}
         <small>opuscollect.net</small>
       </footer>
     </div>
@@ -1057,6 +1057,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 </style>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   import { initPlayers } from '@/scripts/demo-player';
   if (document.querySelector('[data-player]')) initPlayers();
   import '@/scripts/feedback-vote.ts';
@@ -1191,7 +1192,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   const cstatus = document.querySelector<HTMLElement>('[data-conn-status]');
   document.querySelectorAll<HTMLButtonElement>('[data-conn-act]').forEach((b) => b.addEventListener('click', async () => {
     const act = b.dataset.connAct!;
-    if (act === 'remove' && !confirm('Remove this connection? You can connect again later.')) return;
+    if (act === 'remove') { (b.closest('dialog') as HTMLDialogElement | null)?.close(); document.querySelector('details.mp__more')?.removeAttribute('open'); }
+    if (act === 'remove' && !(await confirmSheet({ title: 'Remove this connection?', text: 'You can connect again later.', yes: 'Remove', no: 'Keep it' }))) return;
     b.disabled = true; if (cstatus) cstatus.textContent = '';
     const r = await fetch(`/api/connections/${b.dataset.connId}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
     if (r.ok) { location.href = location.pathname; return; }
@@ -1202,7 +1204,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   document.querySelector<HTMLButtonElement>('[data-block]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const on = b.dataset.block === 'on';
-    if (on && !confirm('Block this member? They won’t be able to send you requests, and any connection between you is removed.')) return;
+    (b.closest('dialog') as HTMLDialogElement | null)?.close();
+    document.querySelector('details.mp__more')?.removeAttribute('open');
+    if (on && !(await confirmSheet({ title: 'Block this member?', text: 'They won’t be able to send you requests, and any connection between you is removed.', yes: 'Block', no: 'Cancel' }))) return;
     const handle = location.pathname.split('/').pop();
     const r = await fetch('/api/connections/block', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, on }) });
     if (r.ok) location.reload();

@@ -111,6 +111,11 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
                 <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
               </div>
             </div>
+            : !dcOn
+            /* Discord isn't set up here: the call is the host's own link, asked for plainly. Nothing sends anyone to a Discord address. */
+            ? <div data-where="remote" data-own-only>
+                <label class="field" data-link-field><span>Link to your call</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /><small>Anyone you let in sees this link.</small></label>
+              </div>
             : <div data-where="remote" data-discord={DISCORD_INVITE} data-needs-link={dcOn && !dcMine ? '' : undefined}>
               {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
               {dcOn && !dcMine
@@ -148,8 +153,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
                     <label class="chip"><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label>
                   </div></div>
                   <label class="field osn__spots"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
-                  <button class="osn__alt" type="button" data-own-link>Use my own link instead</button>
-                  <label class="field" data-link-field hidden><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /></label>
+                  {dcOn && <button class="osn__alt" type="button" data-own-link>Use my own link instead</button>}
+                  {dcOn && <label class="field" data-link-field hidden><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /></label>}
                 </div>
               </details>
             : <>
@@ -205,7 +210,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       if (on) f('link')?.focus();
       tick();
     });
-    const ownLink = () => !!linkField && !linkField.hidden;
+    const ownLink = () => !!rem?.hasAttribute('data-own-only') || (!!linkField && !linkField.hidden);
     const startNow = () => remote && radio('start') !== 'later';
     const go = form.querySelector<HTMLButtonElement>('[data-go]')!, later = form.querySelector<HTMLElement>('[data-later]');
 

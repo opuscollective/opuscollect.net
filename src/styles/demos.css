@@ -323,6 +323,7 @@
 
 /* Desktop: Save stays in view while the details scroll (maturation review, 2026-12-13). */
 @media (min-width: 961px) {
+  .dmn .check, .dmn [data-status], .dmn .field { scroll-margin-bottom: 140px; }
   .dmn [data-save] { position: sticky; bottom: 20px; z-index: 2; box-shadow: 0 0 0 12px var(--bg), 0 -24px 24px 0 var(--bg); }
 }
 

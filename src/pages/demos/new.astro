@@ -105,7 +105,12 @@ const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
       $('[data-drop-empty]').hidden = s === 'empty' ? false : true;
       $('[data-drop-picked]').hidden = s === 'empty';
     };
-    const problem = (msg: string) => { $('[data-file-err-t]').textContent = msg; err.hidden = false; };
+    // A failed save brings the first thing to fix into view, clear of the pinned Save bar, with its message beside it.
+    const reveal = (el: HTMLElement, focus = false) => {
+      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (focus) el.focus({ preventScroll: true });
+    };
+    const problem = (msg: string) => { $('[data-file-err-t]').textContent = msg; err.hidden = false; reveal(drop); };
 
     const pick = (f: File | null) => {
       err.hidden = true; status.textContent = '';
@@ -144,8 +149,9 @@ const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
       if (busy || locked) return;
       status.textContent = '';
       if (!file || !measured) { problem('Choose the audio first.'); return; }
-      if (!title.value.trim()) { status.textContent = 'Give it a name.'; title.focus(); return; }
-      if (!(form.elements.namedItem('rights') as HTMLInputElement).checked) { status.textContent = 'Confirm that this is yours to share.'; return; }
+      if (!title.value.trim()) { status.textContent = 'Give it a name.'; reveal(title, true); return; }
+      const rights = form.elements.namedItem('rights') as HTMLInputElement;
+      if (!rights.checked) { status.textContent = 'Confirm that this is yours to share.'; reveal(rights.closest('label') ?? rights, false); rights.focus({ preventScroll: true }); return; }
       busy = true; save.disabled = true; save.dataset.busy = ''; save.textContent = 'Saving…';
       const bar = $('[data-bar]'), fill = $('[data-fill]'), meta = $('[data-meta]');
       try {
