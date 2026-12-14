@@ -91,7 +91,7 @@ await SR('D12 second request, owner declines, requester sees declined', async ()
   await book('Wed', '1:00 PM', 'Second one ' + RUN);
   await O.p.goto(BASE + '/business/bookings'); await O.p.waitForTimeout(1800);
   const bt = O.p.locator('button:has-text("Decline")').locator('visible=true').first(); expect(await bt.count(), 'Decline button'); await bt.click(); await O.p.waitForTimeout(1000);
-  const conf = O.p.locator('dialog[open] button:has-text("Decline"), button:has-text("Confirm")'); if (await conf.count()) await conf.first().click(); await O.p.waitForTimeout(2000); await shot(O.p, `D-${tag}-12-declined`);
+  const conf = O.p.locator('dialog[open] [data-yes], dialog[open] button:has-text("Decline")'); if (await conf.count()) await conf.first().click(); await O.p.waitForTimeout(2000); await shot(O.p, `D-${tag}-12-declined`);
   await R.p.goto(BASE + '/account/bookings'); await R.p.waitForTimeout(1800); await shot(R.p, `D-${tag}-12b-requester-declined`);
   expect(/Declined/i.test(await text(R.p, 3000)), 'declined visible to requester');
 });

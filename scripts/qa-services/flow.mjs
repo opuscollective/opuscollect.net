@@ -1,6 +1,6 @@
 // End-to-end check of Services against the local server. Fixtures are clearly named test members.
 import { execSync } from 'node:child_process';
-const B = 'http://localhost:8787';
+const B = 'http://localhost:' + (process.env.PORT || 8787);
 const repo = process.cwd();
 const sql = (q) => execSync(`npx wrangler d1 execute opus-db --local --json --command ${JSON.stringify(q)}`, { cwd: repo, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
 let pass = 0, fail = 0;
@@ -22,6 +22,8 @@ const mk = async (n, specialty) => {
   const u = new U(n);
   const r = await u.req('/api/auth/register', { email: n + '-test@example.com', password: 'Test-pass-12345!', agree: true, adult: true });
   if (r.status !== 200) { const l = await u.req('/api/auth/login', { email: n + '-test@example.com', password: 'Test-pass-12345!' }); if (l.status !== 200) throw new Error('login ' + n + JSON.stringify(l.data)); }
+  // Private early access: an account with no invitation opens nothing until its email is confirmed, so confirm first (dan stays unconfirmed on purpose).
+  if (!n.startsWith('dan')) { sql(`UPDATE users SET email_verified_at = 1 WHERE email = '${n}-test@example.com'`); await u.req('/api/auth/login', { email: n + '-test@example.com', password: 'Test-pass-12345!' }); }
   await u.req('/api/profile', { displayName: n[0].toUpperCase() + n.slice(1) + ' Test', primarySpecialty: specialty, handle: n + '-test' });
   return u;
 };
@@ -33,7 +35,7 @@ for (const u of [ava, ben, cal]) await u.req('/api/auth/login', { email: u.n + '
 
 // --- listing
 let r = await dan.sv('service', { title: 'Mix a song', category: 'mixing', price: '150', deliverables: 'Stereo mix' });
-ok(r.status === 403, 'unconfirmed member cannot list', JSON.stringify(r));
+ok(r.status === 403 || r.status === 401, 'unconfirmed member cannot list (the private gate answers 401 before the service does)', JSON.stringify(r));
 r = await ben.sv('service', { title: 'Mix a song', category: 'nope', price: '150' }); ok(r.status === 400 && r.data.field === 'category', 'bad category');
 r = await ben.sv('service', { title: 'Mix a song', category: 'mixing', price: '5' }); ok(r.status === 400 && r.data.field === 'price', 'price floor');
 r = await ben.sv('service', { title: 'Mix a song', category: 'mixing', price: '99999999' }); ok(r.status === 400, 'price ceiling');
