@@ -611,7 +611,7 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 .wg__credit { position: absolute; z-index: 1; top: 6px; right: 8px; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.4); color: rgba(255, 255, 255, 0.8); font-size: 10px; line-height: 1.4; opacity: 0; transition: opacity var(--m-control) var(--m-ease); }
 .wg__banner:hover .wg__credit, .wg__banner:focus-within .wg__credit { opacity: 1; }
 .wg__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255, 255, 255, 0.4); }
-.wg__follow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: var(--r-pill);
+.wg__follow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 30px; font-size: 13px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: var(--r-pill);
   background: rgba(16, 16, 18, 0.55); color: #f4f4f4; font-size: 12.5px; font-weight: 500; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   transition: background-color var(--m-hover) var(--m-ease), transform var(--m-control) var(--m-ease); }
 .wg__follow:hover { background: rgba(16, 16, 18, 0.75); }
@@ -925,7 +925,7 @@ html:not([data-motion='fluid']) .pv__overlap.is-in { animation: none; }
 .pv__cn { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pv__cn::before { content: '·'; margin: 0 6px 0 1px; color: var(--c-fg-ghost); }
 /* A city's designation above its name on the guide banner (e.g. Birmingham, "Home of Opus"). */
-.wg__kicker { margin: 0 0 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.9); }
+.wg__kicker { margin: 0 0 4px; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.9); }
 
 /* Live: listening parties in the directory and pinned on their cities. */
 .wlive { display: grid; gap: 3px; padding: 0 12px 10px; }
@@ -1430,3 +1430,9 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 /* Loading holds still: until World's list has arrived, only the hello, the search, the tabs and the loading shapes show. */
 .world:not([data-loaded]) :is([data-wh-new], [data-wh-people], [data-mycities], .wlive-bar, [data-parties]) { display: none !important; }
 .world[data-incity]:not([data-loaded]) .wp__bar, .is-signed-in .world:not([data-loaded]) .wp__bar { display: none; }
+
+/* Phones: 44px targets for the City card and shelf controls. */
+@media (max-width: 430px) {
+  .wg__follow, .wg__all, .wg__everyone, .pc__wave, .wp__where { min-height: 44px; }
+  .wt__hit { min-height: 44px; display: flex; align-items: center; }
+}

@@ -315,3 +315,10 @@ html[data-motion='fluid'] .pvp__dot { animation: pvp-pulse 2s ease-out infinite;
 .pvp__go { justify-self: start; margin-top: 6px; }
 @media (max-width: 960px) { .pvp__go { min-height: var(--h-ctl, 44px); } }
 
+
+/* Phones: every control that is not a button is still a 44px target (links in section heads, person rows, ··· menus). */
+@media (max-width: 430px) {
+  a.person:not(.person--stack) { min-height: var(--h-ctl); }
+  summary.icon-btn, details > summary[aria-label] { min-width: var(--h-ctl); min-height: var(--h-ctl); }
+  .link { display: inline-block; padding-block: 12px; }
+}
