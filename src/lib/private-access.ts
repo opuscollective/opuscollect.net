@@ -10,7 +10,7 @@ export const CANONICAL_HOST = 'opuscollect.net';
 export const INDEXABLE = new Set(['/']);
 
 /** Pages a visitor needs to get in, and the legal disclosures. */
-const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest']);
+const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/sign-up/spotify', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest']);
 const OPEN_PREFIXES = ['/invite/', '/_astro/', '/fonts/', '/icons/', '/images/earth/', '/images/og/', '/.well-known/'];
 /** A member's private calendar feed: the unguessable token in the address is the credential (src/server/calendar.ts). */
 const CALENDAR_FEED = /^\/calendar\/[\w-]{20,64}\.ics$/;
@@ -18,11 +18,12 @@ const OPEN_FILES = new Set(['/images/oc-logo.png', '/data/countries-110m.json'])
 
 /**
  * APIs a visitor needs: signing up, in and back in, the invitation check, Discord sign-in (login, and `linked`, where
- * Discord sends them back; it checks its own one-time state), the Stripe webhook
+ * Discord sends them back; it checks its own one-time state), Continue with Spotify (login, return, and the email
+ * step `finish`, each checking its own one-time state or ticket), the Stripe webhook
  * (signed by Stripe, payments off), and browser error notes from the open pages. Each still checks its own rules.
  */
 const OPEN_API_PREFIXES = ['/api/auth/'];
-const OPEN_API = new Set(['/api/access', '/api/discord/login', '/api/discord/linked', '/api/pay/webhook', '/api/help']);
+const OPEN_API = new Set(['/api/access', '/api/discord/login', '/api/discord/linked', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help']);
 
 export type Gate = 'open' | 'page' | 'api' | 'media';
 

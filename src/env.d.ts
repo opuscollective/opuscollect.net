@@ -29,6 +29,8 @@ interface Env {
   /** Spotify developer app (Bogo 2026-12-07): song search asks Spotify first when both are set. */
   SPOTIFY_CLIENT_ID?: string;
   SPOTIFY_CLIENT_SECRET?: string;
+  /** "1" = Continue with Spotify and connecting Spotify are on (src/server/connected.ts). Set only once `<site>/api/connect/spotify/return` is a Redirect URI in the Spotify app. */
+  SPOTIFY_LOGIN?: string;
   DISCORD_BOT_TOKEN?: string;
   /** The official Opus Discord server's id: its busy voice channels show as live sessions (syncVoice in src/server/discord.ts). Needs the server's Widget switched on. */
   DISCORD_VOICE_GUILD_ID?: string;

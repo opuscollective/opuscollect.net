@@ -10,7 +10,7 @@ import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import SinceRow from '@/components/profile/SinceRow.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
-import { myDiscord } from '@/server/discord-link';
+import { arrivedName } from '@/server/connected';
 import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
@@ -23,8 +23,8 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-up?next=/start');
 const db = Astro.locals.runtime.env.DB;
 const profile = await getMyProfile(db, user.id);
-// Arrived with Discord: their Discord name is offered as the artist name, theirs to change.
-const dcName = profile ? '' : (await myDiscord(Astro.locals.runtime.env, user.id).catch(() => null))?.name ?? '';
+// Arrived with Discord or Spotify: that name is offered as the artist name, theirs to change.
+const dcName = profile ? '' : await arrivedName(Astro.locals.runtime.env, user.id).catch(() => '');
 const live = profile?.status === 'published';
 const demosLive = await hasTable(db, 'demos');
 // Confirming your email is the last step before going public: real people only, one account per email.
