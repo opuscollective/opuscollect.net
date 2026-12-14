@@ -25,6 +25,8 @@ import { adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIn
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
+import { typeLabel } from '@/lib/availability';
+import { sessionRequestsReady } from './session-requests';
 
 export const MAX_SPOTS = 20;
 const MAX_AHEAD_MS = 120 * 86_400_000;
@@ -137,6 +139,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     for (const r of running) {
       await env.DB.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, r.id).run();
       await closeRoom(env, r.id).catch(() => undefined);
+      await settleSession(env, r.id, user.id, t);
     }
   }
   const id = randomId(9);
@@ -274,6 +277,25 @@ export async function seatFor(db: D1Database, s: OpenSession, viewerId: string |
   return { role, address, going: results.filter((r) => r.status === 'accepted').map(person), requests: isHost ? results.filter((r) => r.status === 'requested').map(person) : [], invited: isHost ? asked.map(person) : [] };
 }
 
+/**
+ * A session that was ended or canceled no longer waits on anyone: requests to join and invitations to it leave
+ * "For you". Canceled before it started (`beforeStart`), the confirmed session request it came from is canceled too,
+ * freeing both people's held time.
+ */
+async function settleSession(env: Env, sessionId: string, hostId: string, t: number, beforeStart = false) {
+  const db = env.DB;
+  await db.prepare("UPDATE notifications SET read_at = COALESCE(read_at, ?1) WHERE ref_id = ?2 AND kind IN ('session_request', 'session_invite') AND read_at IS NULL").bind(t, sessionId).run().catch(() => undefined);
+  if (!beforeStart || !(await sessionRequestsReady(db))) return;
+  const req = await db.prepare("SELECT id, from_user_id, to_user_id, type FROM session_requests WHERE session_id = ? AND status = 'accepted'").bind(sessionId).first<{ id: string; from_user_id: string; to_user_id: string; type: string }>().catch(() => null);
+  if (!req) return;
+  await db.batch([
+    db.prepare("UPDATE session_requests SET status = 'canceled', canceled_by = ?1, updated_at = ?2 WHERE id = ?3 AND status = 'accepted'").bind(hostId, t, req.id),
+    db.prepare('DELETE FROM session_holds WHERE request_id = ?').bind(req.id),
+  ]);
+  const other = req.from_user_id === hostId ? req.to_user_id : req.from_user_id;
+  await notify(env, other, 'sreq_canceled', hostId, req.id, { title: typeLabel(req.type).toLowerCase() + ' session', href: '/sessions/requests' });
+}
+
 /** join | leave (the asker), accept | decline (the host, with `userId`), cancel (the host). */
 export async function actOnSession(env: Env, user: SessionUser, id: string, action: unknown, target: unknown) {
   const db = env.DB;
@@ -282,10 +304,20 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   await limit(db, `osession-act:${user.id}`, 60, 10 * 60_000);
   const t = now();
   const isHost = user.id === s.host.userId;
+  // Invite only: someone who is not the host, invited or already in gets the same answer as a session that doesn't exist.
+  if (s.inviteOnly && !isHost) {
+    const known = await db.prepare(`SELECT 1 FROM open_session_joins WHERE session_id = ?1 AND user_id = ?2
+      UNION ALL SELECT 1 FROM open_session_invites WHERE session_id = ?1 AND user_id = ?2 LIMIT 1`).bind(s.id, user.id).first().catch(() => null);
+    if (!known) throw new HttpError(404, 'That session isn’t here.');
+  }
   if (action === 'cancel') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
-    await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
+    // A session that has started is ended (it then reads "ended", like one whose call emptied); one still ahead is canceled.
+    const ahead = s.status === 'open' && s.startAt > t;
+    if (s.status === 'open' && !ahead && !s.past) await db.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, s.id).run();
+    else if (ahead) await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
     await closeRoom(env, s.id).catch(() => undefined);
+    await settleSession(env, s.id, user.id, t, ahead);
     return { ok: true };
   }
   if (s.status !== 'open' || s.past) throw new HttpError(409, 'This session is closed.');
