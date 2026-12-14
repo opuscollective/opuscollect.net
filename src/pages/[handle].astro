@@ -1053,6 +1053,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .op-ft { flex-direction: column; }
   }
   @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i { transition: none !important; } }
+  @media (max-width: 430px) { .pf-bio__more, .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } .pf-bio__more { display: inline-flex; align-items: center; } summary[aria-label^="Opus Verified"] { display: inline-grid; place-items: center; min-width: var(--h-ctl); min-height: var(--h-ctl); margin: -10px; } }
 </style>
 
 <script>
