@@ -54,9 +54,13 @@ const demoFile = q1(`SELECT f.id AS file, f.demo_id AS demo FROM demo_files f LI
 const sess = q1(`SELECT id FROM open_sessions LIMIT 1`) ?? { id: 'none' };
 const studio = q1(`SELECT handle FROM profiles WHERE kind = 'studio' AND status = 'published' LIMIT 1`) ?? { handle: 'none' };
 const service = q1(`SELECT id FROM services LIMIT 1`) ?? null;
+// Without these the "existing answers like missing" checks would compare two missing addresses and pass vacuously.
+const fixtureMissing = Object.entries({ release: release.id, photo: photo.photo_key, demo: demo.id, demoFile: demoFile.file, session: sess.id, studio: studio.handle })
+  .filter(([, v]) => v === 'none' || /\/none\//.test(String(v))).map(([k]) => k);
 const cal = (() => { try { return execFileSync('npx', ['wrangler', 'kv', 'key', 'list', '--binding', 'WAITLIST', '--local', '--prefix', 'cal:'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return '[]'; } })();
 const calToken = (JSON.parse(cal || '[]')[0]?.name ?? '').slice(4);
 
+check(fixtureMissing.length === 0, 'fixtures exist for the existing-vs-missing comparisons', fixtureMissing.join(', '));
 const ids = { unconf: 'qa-acc-unconf', noprof: 'qa-acc-noprof', revoked: 'qa-acc-revoked', live: 'qa-acc-live' };
 function cleanup() {
   sql(`DELETE FROM sessions WHERE user_id IN (${Object.values(ids).map(esc).join(',')});
@@ -270,7 +274,11 @@ for (const who of ['noprof', 'member', 'admin']) {
   const r = await call('unconf', '/sign-in?next=/discover');
   check(r.status === 200 && /data-cc/.test(r.text), 'unconf: /sign-in shows the code box instead of bouncing back', r.status + ' ' + r.loc);
   const s = await call('unconf', '/sign-up');
-  check(!(s.status === 302 && !s.loc.startsWith('/sign-in')), 'unconf: /sign-up does not send them into the app', s.status + ' ' + s.loc);
+  check(s.status === 302 && s.loc === '/sign-in', 'unconf: /sign-up sends them to the code box on /sign-in', s.status + ' ' + s.loc);
+  // (The rail's links are in every page's markup, visitors' too, and shown only with the signed-in hint; the gate refuses them.)
+  check(!/data-signin-mount/.test(r.text) && r.text.includes('qa-acc-unconf@test.local'), 'unconf: the code page is the code box for their own email, not a second sign-in form');
+  const i = await call('unconf', '/invite/qaacc0001');
+  check(i.status === 302 && i.loc === '/sign-in', 'unconf: an invitation link sends them to the code box', i.status + ' ' + i.loc);
 }
 
 // ---------- 4. admin only ----------
@@ -315,6 +323,71 @@ for (const p of ['/account/access', '/account/moderation']) {
   try { sock.terminate(); ws.terminate(); } catch { /* closed */ }
   await call('admin', '/api/access', { method: 'POST', body: { action: 'restore-member', member: ids.live } });
   await call('admin', '/api/access', { method: 'POST', body: { action: 'restore-member', member: ids.revoked } });
+}
+
+// ---------- 6. account creation: consent, invitations, revoked sign-in, the waitlist ----------
+{
+  const REG = 'qa-acc-reg-';
+  const pw = 'qa-access-password-1';
+  const reg = (body) => call('out', '/api/auth/register', { method: 'POST', body: { password: pw, ...body } });
+  const users = (like) => sql(`SELECT id FROM users WHERE email LIKE ${esc(like)}`).length;
+  sql(`DELETE FROM rate_limits WHERE key LIKE 'register:ip:%' OR key LIKE 'waitlist:ip:%' OR key LIKE 'login:%qa-acc-reg-%';
+INSERT INTO access_invites (code, note, max_uses, uses, created_by, created_at, expires_at) VALUES
+ ('qaacc0002', 'qa-access', 1, 0, ${esc(admin.id)}, ${now}, ${now + 86400000}),
+ ('qaacc0003', 'qa-access', 5, 0, ${esc(admin.id)}, 0, 1000),
+ ('qaacc0004', 'qa-access', 3, 0, ${esc(admin.id)}, ${now}, ${now + 86400000});`);
+  // Both yeses, each the boolean true, on the server: a page bug cannot make an account without them.
+  for (const [label, extra] of [['no consent', {}], ['terms only', { agree: true }], ['age only', { adult: true }], ['strings', { agree: 'true', adult: 'true' }], ['numbers', { agree: 1, adult: 1 }]]) {
+    const r = await reg({ email: REG + 'c@test.local', access: 'qaacc0002', ...extra });
+    check(r.status === 400 && /"field":"(agree|adult)"/.test(r.text), 'register refuses without both confirmations: ' + label, r.status + ' ' + r.text.slice(0, 60));
+  }
+  check(users(REG + 'c@%') === 0, 'no account was made by the refused attempts');
+  check(q1(`SELECT uses FROM access_invites WHERE code = 'qaacc0002'`)?.uses === 0, 'refused attempts spent no invitation');
+  const exp = await reg({ email: REG + 'e@test.local', access: 'qaacc0003', agree: true, adult: true });
+  check(exp.status === 403 && users(REG + 'e@%') === 0, 'an expired invitation makes no account', String(exp.status));
+  const none = await reg({ email: REG + 'n@test.local', agree: true, adult: true });
+  check(none.status === 403 && users(REG + 'n@%') === 0, 'no invitation, no account', String(none.status));
+  // Five sign-ups on one single-use invitation at the same moment: exactly one account.
+  const race = await Promise.all([0, 1, 2, 3, 4].map((n) => reg({ email: REG + 'r' + n + '@test.local', access: 'qaacc0002', agree: true, adult: true })));
+  check(race.filter((r) => r.status === 200).length === 1 && users(REG + 'r%') === 1, 'a single-use invitation makes one account under a race', race.map((r) => r.status).join(','));
+  check(q1(`SELECT uses FROM access_invites WHERE code = 'qaacc0002'`)?.uses === 1, 'the single-use invitation is spent exactly once');
+  // The same email three times at once on a three-place invitation: one account, one place spent.
+  const same = await Promise.all([0, 1, 2].map(() => reg({ email: REG + 's@test.local', access: 'qaacc0004', agree: true, adult: true })));
+  check(same.filter((r) => r.status === 200).length === 1 && users(REG + 's@%') === 1, 'one email racing itself makes one account', same.map((r) => r.status).join(','));
+  check(q1(`SELECT uses FROM access_invites WHERE code = 'qaacc0004'`)?.uses === 1, 'the losers of that race gave their places back');
+  // An existing member opening an invitation link: no cookie, nothing spent.
+  const m = await call('member', '/invite/qaacc0004');
+  check(m.status === 302 && !/opus_invite=/.test(m.cookie), 'a member opening an invitation is sent on without the invitation cookie', m.status + ' ' + m.cookie.slice(0, 40));
+  check(q1(`SELECT uses FROM access_invites WHERE code = 'qaacc0004'`)?.uses === 1, 'a member opening an invitation spends nothing');
+  // A revoked member with the right password learns only that access ended, and gets no session.
+  const winner = q1(`SELECT id, email FROM users WHERE email LIKE ${esc(REG + 's@%')}`);
+  if (check(!!winner, 'the raced account exists for the sign-in check')) {
+    await call('admin', '/api/access', { method: 'POST', body: { action: 'end-member', member: winner.id } });
+    const ok = await call('out', '/api/auth/login', { method: 'POST', body: { email: winner.email, password: pw } });
+    check(ok.status === 403 && !/opus_session=[^;]/.test(ok.cookie), 'a revoked member signing in gets 403 and no session', ok.status + ' ' + ok.cookie.slice(0, 30));
+    const bad = await call('out', '/api/auth/login', { method: 'POST', body: { email: winner.email, password: pw + 'x' } });
+    check(bad.status === 401 && !/ended/.test(bad.text), 'a wrong password says nothing about the revocation', String(bad.status));
+    await call('admin', '/api/access', { method: 'POST', body: { action: 'restore-member', member: winner.id } });
+  }
+  // The open waitlist: same answer for a new and a listed address, and a second caller cannot overwrite the first.
+  const kvGet = (k) => { try { return JSON.parse(execFileSync('npx', ['wrangler', 'kv', 'key', 'get', '--binding', 'WAITLIST', '--local', k], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString()); } catch { return null; } };
+  const kvDel = (k) => { try { execFileSync('npx', ['wrangler', 'kv', 'key', 'delete', '--binding', 'WAITLIST', '--local', k], { cwd: ROOT, stdio: 'ignore' }); } catch { /* gone */ } };
+  const wkey = 'signup:qa-acc-wl@test.local';
+  kvDel(wkey);
+  const w1 = await call('out', '/api/waitlist', { method: 'POST', body: { name: 'First Person', email: 'qa-acc-wl@test.local', instagram: 'first', consent: true } });
+  const w2 = await call('out', '/api/waitlist', { method: 'POST', body: { name: 'Someone Else', email: 'QA-ACC-WL@test.local', instagram: 'other', consent: true } });
+  check(w1.status === 200 && w1.text === w2.text && w2.text === '{"ok":true}', 'waitlist answers the same for a new and a listed address', w1.text + ' / ' + w2.text);
+  const rec = kvGet(wkey);
+  check(rec?.name === 'First Person' && rec?.instagram === '@first', 'a second waitlist sign-up cannot overwrite the first', JSON.stringify(rec ?? {}).slice(0, 80));
+  const statuses = [];
+  for (let n = 0; n < 12; n++) statuses.push((await call('out', '/api/waitlist', { method: 'POST', body: { name: 'x', email: `qa-acc-wl${n}@test.local`, consent: true } })).status);
+  check(statuses.includes(429) && statuses.filter((x) => x === 200).length <= 10, 'the waitlist is limited per address', statuses.join(','));
+  kvDel(wkey); for (let n = 0; n < 12; n++) kvDel(`signup:qa-acc-wl${n}@test.local`);
+  kvDel('signup:qa-acc-ask@test.local');
+  // Clean up everything this section made.
+  const made = sql(`SELECT id FROM users WHERE email LIKE ${esc(REG + '%')}`).map((r) => esc(r.id));
+  if (made.length) sql(`DELETE FROM sessions WHERE user_id IN (${made}); DELETE FROM access_uses WHERE user_id IN (${made}); DELETE FROM account_consents WHERE user_id IN (${made}); DELETE FROM audit_log WHERE user_id IN (${made}); DELETE FROM product_events WHERE user_id IN (${made}); DELETE FROM users WHERE id IN (${made});`);
+  sql(`DELETE FROM access_invites WHERE code IN ('qaacc0002', 'qaacc0003', 'qaacc0004'); DELETE FROM rate_limits WHERE key LIKE 'register:ip:%' OR key LIKE 'waitlist:ip:%';`);
 }
 
 cleanup();

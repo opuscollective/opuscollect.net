@@ -45,7 +45,7 @@ async function sendToKit(env, record, interest) {
   }
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.WAITLIST) return json({ error: 'The waitlist isn’t connected yet.' }, 500);
 
   let body;
@@ -78,22 +78,33 @@ export async function onRequestPost({ request, env }) {
   const existing = await env.WAITLIST.get(key, 'json');
   const now = new Date().toISOString();
   const interests = Array.from(new Set([...(existing?.interests || []), interest]));
+  // The endpoint is open to signed-out visitors (the private gate lets it through), so whoever typed an address can't
+  // be trusted to own it: what is already on the list is kept, and a second sign-up only adds where they joined.
   const record = {
-    name: name || existing?.name || '',
+    name: existing?.name || name || '',
     email,
-    role: body.role ? role : existing?.role || role,
-    artist_name: artist_name || existing?.artist_name || '',
-    instagram: instagram || existing?.instagram || '',
-    other_socials: other_socials || existing?.other_socials || '',
+    role: existing?.role || role,
+    artist_name: existing?.artist_name || artist_name || '',
+    instagram: existing?.instagram || instagram || '',
+    other_socials: existing?.other_socials || other_socials || '',
     interests,
     joined: existing?.joined || now,
     updated: now,
+    kit: existing?.kit,
     country: (request.cf || {}).country || '',
   };
   // Backup first, so nobody is lost even if Kit is down.
   await env.WAITLIST.put(key, JSON.stringify(record));
-  record.kit = await sendToKit(env, record, interest);
-  await env.WAITLIST.put(key, JSON.stringify(record));
+  // Kit is asked again only when it has not taken this address and interest yet (no second email to an address
+  // someone else may have typed), and in the background where the Worker allows it, so the answer takes the same
+  // time whether or not the address was already listed.
+  const known = existing?.kit === 'ok' && (existing.interests || []).includes(interest);
+  const toKit = async () => {
+    if (known) return;
+    record.kit = await sendToKit(env, record, interest);
+    await env.WAITLIST.put(key, JSON.stringify(record));
+  };
+  if (waitUntil) waitUntil(toKit().catch(() => {})); else await toKit();
   return json({ ok: true, returning: Boolean(existing) });
 }
 
