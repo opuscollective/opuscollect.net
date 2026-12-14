@@ -20,7 +20,7 @@ export const GET: APIRoute = async ({ locals, url, redirect, cookies, request })
     // The answer only counts in the browser that asked: a random value here and in the stored state.
     const browser = randomId(24);
     cookies.set(BROWSER_COOKIE, browser, { path: '/api/connect', httpOnly: true, sameSite: 'lax', secure: ctx.secure, maxAge: 600 });
-    return redirect(await startUrl(env, url.origin, { userId: me?.id ?? null, browser, next, consent: discordConsentParam(url.searchParams.get('ok')), ip: ctx.ip }), 303);
+    return redirect(await startUrl(env, url.origin, { userId: me?.id ?? null, confirmed: !!me?.emailConfirmed, browser, next, consent: discordConsentParam(url.searchParams.get('ok')), ip: ctx.ip }), 303);
   } catch (e) {
     if (!(e instanceof HttpError)) console.error(e);
     const say = encodeURIComponent(e instanceof HttpError ? e.message : 'Something went wrong. Try again.');

@@ -8,6 +8,8 @@
  *   ca:v1:x:<provider>:<externalId>   = userId (one outside account per Opus account, and the other way round)
  *   ca:v1:st:<state>                  a platform round trip in progress (10 minutes)
  *   ca:v1:pend:<ticket>               a new account waiting for its email step (15 minutes)
+ *   ca:v1:hold:<userId>               a Spotify account a new member joined with, held until they confirm their email
+ *                                     by code in that same signed-in session (7 days); only then is it connected
  * Discord keeps its own older keys (`dc:u:`, `dc:d:`, src/server/discord-link.ts); `connections` reads it beside the rest.
  *
  * No platform token is ever stored or logged. Spotify's is used once, to ask who the person is, and dropped.
@@ -96,6 +98,42 @@ export async function setArtist(env: Env, userId: string, artist: Omit<ArtistLin
   await audit(env.DB, userId, artist ? 'artist.linked' : 'artist.unlinked', artist ? { id: artist.id } : undefined);
 }
 
+const HOLD = (userId: string) => `ca:v1:hold:${userId}`;
+const HOLD_TTL = 7 * 86_400;
+
+/**
+ * Continue with Spotify, new account: the Spotify account is NOT connected when the account is made, because the
+ * email was only typed, not proven. Were it connected at once, someone could join with their own Spotify and another
+ * person's email; when that person later took the account back with Forgot password or an emailed code, the
+ * stranger's Spotify would still sign in to it. So it waits here until the email is confirmed by code.
+ */
+export async function holdLink(env: Env, userId: string, link: Link) {
+  await env.WAITLIST.put(HOLD(userId), JSON.stringify({ id: link.id, name: link.name, at: link.at || now(), image: link.image ?? null } satisfies Link), { expirationTtl: HOLD_TTL });
+}
+/** The held Spotify account, for the member's own pages ("connects once you confirm your email"). */
+export async function heldLink(env: Env, userId: string): Promise<Link | null> {
+  const l = await env.WAITLIST.get<Partial<Link>>(HOLD(userId), 'json').catch(() => null);
+  return l && typeof l.id === 'string' && l.id && typeof l.name === 'string' ? { id: l.id, name: l.name, at: Number(l.at) || 0, image: typeof l.image === 'string' ? l.image : null } : null;
+}
+/**
+ * The member confirmed their email by code in a signed-in session (auth.ts confirmWithCode): the session that made the
+ * account, or one signed in with that account's own credentials, so the same person holds the email and the Spotify.
+ * Connect the held account unless, meanwhile, it was connected to someone else or they connected another one.
+ * Never called by Forgot password or an emailed sign-in code: those prove the email, not the Spotify.
+ */
+export async function releaseHold(env: Env, userId: string): Promise<boolean> {
+  const l = await heldLink(env, userId);
+  if (!l) return false;
+  await env.WAITLIST.delete(HOLD(userId));
+  const owner = await ownerOf(env, 'spotify', l.id);
+  if (owner && owner !== userId) return false;
+  const mine = (await readConnections(env, userId)).links.spotify;
+  if (mine && mine.id !== l.id) return false;
+  return saveLink(env, userId, 'spotify', l);
+}
+/** A held account is dropped whenever the email is proven some other way (it was never shown to be the same person's). */
+export const dropHold = (env: Env, userId: string) => env.WAITLIST.delete(HOLD(userId)).catch(() => undefined);
+
 /** Account deletion (src/server/auth.ts deleteAccount): the document and every uniqueness key that still names them. */
 export async function forgetConnections(env: Env, userId: string) {
   const doc = await readConnections(env, userId).catch(() => emptyDoc());
@@ -103,6 +141,7 @@ export async function forgetConnections(env: Env, userId: string) {
     if ((await env.WAITLIST.get(X(p, l.id)).catch(() => null)) === userId) await env.WAITLIST.delete(X(p, l.id)).catch(() => undefined);
   }
   await env.WAITLIST.delete(U(userId)).catch(() => undefined);
+  await dropHold(env, userId);
 }
 
 /** The name a new member arrived with from a platform, offered on /start (Discord first, then Spotify). */

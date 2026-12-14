@@ -17,7 +17,7 @@ if (!pending) return Astro.redirect('/sign-up?note=' + encodeURIComponent('That 
 <BaseLayout title="Join with Spotify" noindex assistant={false} messages={false}>
   <AuthFrame>
     <h1 class="au__t">Welcome, {pending.name}.</h1>
-    <p class="au__lead">Your Spotify is ready to connect. Add the email for your Opus account and we’ll send you a code to confirm it.</p>
+    <p class="au__lead">Add the email for your Opus account. We’ll send you a code to confirm it, and your Spotify connects once you do.</p>
     <form class="au__form" data-sp-join novalidate>
       <label class="field"><span>Email</span>
         <input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" required inputmode="email" />

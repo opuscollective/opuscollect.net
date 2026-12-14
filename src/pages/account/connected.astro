@@ -8,7 +8,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { PROVIDERS, spotifyArtistUrl } from '@/lib/connected';
-import { artistLinkOn, connections, providerOn } from '@/server/connected';
+import { artistLinkOn, connections, heldLink, providerOn } from '@/server/connected';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -22,6 +22,8 @@ const raw = Astro.url.searchParams.get('note');
 const note = raw ? raw.slice(0, 200) : '';
 const ok = Astro.url.searchParams.get('spotify') === 'connected' ? 'Spotify is connected.' : '';
 const artist = doc.artist ?? null;
+// Joined with Spotify and not yet confirmed their email: it connects when they do (src/server/connected.ts holdLink).
+const held = !doc.links.spotify && !user.emailConfirmed ? await heldLink(env, user.id) : null;
 // A connection with no switch on this build (keys removed) is still shown, so it can always be disconnected.
 const spotifyRow = rows.some((p) => p.id === 'spotify') || !!doc.links.spotify;
 const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
@@ -44,10 +46,10 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
           {spotifyRow && (
             <li class="rowi ca__row" data-provider="spotify">
               <span class="ca__ic ca__ic--spotify" aria-hidden="true"><i class="sp-mark"></i></span>
-              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : 'Sign in with Spotify'}</small></span>
+              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : held ? 'Connects as ' + held.name + ' once you confirm your email' : user.emailConfirmed ? 'Sign in with Spotify' : 'Confirm your email first, then connect Spotify'}</small></span>
               {doc.links.spotify
                 ? <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-ca-off="spotify">Disconnect</button>
-                : <a class="btn-app btn-app--sm" href="/api/connect/spotify/login?next=/account/connected">Connect</a>}
+                : user.emailConfirmed && <a class="btn-app btn-app--sm" href="/api/connect/spotify/login?next=/account/connected">Connect</a>}
             </li>
           )}
           {discordRow && (

@@ -19,7 +19,7 @@ export const GET: APIRoute = async ({ locals, url, redirect, cookies, request })
   cookies.delete(BROWSER_COOKIE, { path: '/api/connect' });
   const note = (path: string, text: string) => redirect(path + (path.includes('?') ? '&' : '?') + 'note=' + encodeURIComponent(text), 303);
   try {
-    const r = await handleReturn(env, { code: url.searchParams.get('code') ?? '', state: url.searchParams.get('state') ?? '', error: url.searchParams.get('error') ?? '', origin: url.origin, browser, me });
+    const r = await handleReturn(env, { code: url.searchParams.get('code') ?? '', state: url.searchParams.get('state') ?? '', error: url.searchParams.get('error') ?? '', origin: url.origin, browser, me, meConfirmed: !!locals.user?.emailConfirmed });
     switch (r.kind) {
       case 'refuse': {
         const where = r.mode === 'link' && me ? '/account/connected' : r.reason === 'consent' ? '/sign-up' : '/sign-in';

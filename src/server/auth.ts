@@ -78,6 +78,9 @@ export async function confirmWithCode(ctx: Ctx, user: SessionUser, body: { code?
   await audit(db, user.id, 'account.email_verified');
   await promoteIfAdmin(ctx.env, user.id);
   await track(ctx.env, user.id, 'email_confirmed');
+  // Joined with Spotify: the code was typed in the session that brought the Spotify, so the same person holds both
+  // and the held Spotify account is connected now (src/server/connected.ts releaseHold).
+  await import('./connected').then((m) => m.releaseHold(ctx.env, user.id)).catch((e) => console.error('spotify hold', e instanceof Error ? e.message : 'error'));
   return { ok: true as const };
 }
 
@@ -156,7 +159,7 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   const bad = () => new HttpError(401, 'That code didn’t work. Check it or ask for a new one.');
   const key = `login:${email}`;
   const rec = code.length === 6 ? await ctx.env.WAITLIST.get<{ h: string; n: number; exp: number }>(key, 'json') : null;
-  const user = rec ? await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>() : null;
+  const user = rec ? await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>() : null;
   if (!rec || !user || rec.n >= CODE_TRIES) throw bad();
   if (rec.h !== (await sha256(`${user.id}:${code}`))) {
     const ttl = Math.max(60, Math.ceil((rec.exp - Date.now()) / 1000));
@@ -166,6 +169,12 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   await ctx.env.WAITLIST.delete(key);
   // Receiving the code proves the address, so mark it verified.
   await db.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').bind(now(), now(), user.id).run();
+  // An account whose email was never confirmed may have been made by someone else with this address: whoever made it
+  // is signed out (as Forgot password does), and a Spotify account held for it is dropped, never connected.
+  if (!user.email_verified_at) {
+    await destroyOtherSessions(db, user.id);
+    await import('./connected').then((m) => m.dropHold(ctx.env, user.id)).catch(() => undefined);
+  }
   await createSession(db, ctx.cookies, user.id, ctx.request.headers.get('user-agent'), ctx.secure);
   await audit(db, user.id, 'account.signed_in_code');
   return { id: user.id };
@@ -214,6 +223,8 @@ export async function resetPassword(ctx: Ctx, body: { token?: unknown; password?
   await db.prepare('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?')
     .bind(await hashPassword(password), now(), now(), userId).run();
   await destroyOtherSessions(db, userId);
+  // Proves the email, not a Spotify account held for it at sign-up: that one is dropped (connected.ts releaseHold).
+  await import('./connected').then((m) => m.dropHold(ctx.env, userId)).catch(() => undefined);
   await createSession(db, ctx.cookies, userId, ctx.request.headers.get('user-agent'), ctx.secure);
   await audit(db, userId, 'account.password_reset');
 }

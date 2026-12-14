@@ -41,7 +41,8 @@ Tokens: Spotify's user token is used once to call Get Current User's Profile and
   - The app's name must not suggest a Spotify product.
   - Commercial use is restricted on non-Business apps.
 - **Persistence, recovery and revocation**:
-  - A Spotify-made account is a normal Opus account with a confirmed email. It can always come back by emailed code or Forgot password. Losing Spotify never locks anyone out.
+  - A Spotify-made account is a normal Opus account. Its Spotify is **held, not connected** (`ca:v1:hold:<userId>`, 7 days) until the email is confirmed by code in the session that joined; only then is it connected (`releaseHold`, called from `confirmWithCode`). Forgot password or an emailed sign-in code prove the email but not the Spotify, so they drop the held account and sign out other sessions of a never-confirmed account. Without this, someone could join with their own Spotify and another person's email and keep a way in after that person recovered the account. Connecting Spotify or Discord from Settings needs a confirmed email for the same reason.
+  - It can always come back by emailed code or Forgot password. Losing Spotify never locks anyone out.
   - Opus holds no Spotify token, so removing Opus's access in Spotify does not break anything stored. The next Continue with Spotify simply asks again.
   - A "no" on Spotify's screen, an expired or replayed link, a different browser, or Spotify being unreachable each lands on sign-in or Settings with one plain sentence. No account is changed.
   - Known limit, the same as Discord: accounts made through Spotify or Discord have no password of their own. Deleting the account asks for a password, so such a member must first set one with Forgot password.
