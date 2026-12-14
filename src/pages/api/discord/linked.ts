@@ -18,8 +18,9 @@ export const GET: APIRoute = async ({ locals, url, redirect, cookies, request })
   const say = (e: unknown, fallback: string) => { if (!(e instanceof HttpError)) console.error(e); return encodeURIComponent(e instanceof HttpError ? e.message : fallback); };
 
   if (!locals.user) {
-    if (!(await isLoginState(env, state).catch(() => false))) return redirect('/sign-in?next=/account/discord', 303);
-    if (url.searchParams.get('error')) return redirect('/sign-in', 303);
+    // Said no on Discord's screen, or came back after the ten minutes the link lasts: say so in plain words.
+    if (url.searchParams.get('error')) return redirect('/sign-in?note=' + encodeURIComponent('Discord sign-in was canceled. Nothing was changed.'), 303);
+    if (!(await isLoginState(env, state).catch(() => false))) return redirect('/sign-in?note=' + encodeURIComponent('That Discord link expired. Try again.'), 303);
     const ctx = ctxFrom(env, cookies, request);
     try {
       const r = await completeLogin(env, code, state, url.origin, cookies.get('opus_dc')?.value ?? '', cookies);
