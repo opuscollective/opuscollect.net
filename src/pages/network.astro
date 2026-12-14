@@ -92,7 +92,7 @@ if (user && data && connected.length === 0) {
               <h1 class="pg-title">Network</h1>
             </div>
             <div class="pg-acts">
-              <a class="btn-app btn-app--ghost" href="/musicians">Find people</a>
+              {!(connected.length === 0 && near.length === 0) && <a class="btn-app btn-app--ghost" href="/musicians">Find people</a>}
               <button class="btn-app nw__msgbtn" type="button" data-open-messages="private">Messages</button>
             </div>
           </header>
