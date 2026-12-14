@@ -62,11 +62,19 @@ const patch = async (c, u, data) => { const r = await c.patch(u, { data }); cons
 const RANGE = { range: 'bytes=0-99' };
 const filePath = (k, q = '') => `/api/demos/${D[k].demo}/files/${D[k].file}${q}`;
 const playable = async (c, k, q = '') => { const r = await c.get(filePath(k, q), { headers: RANGE }); const s = r.status(); if (s === 206 || s === 200) { const b = await r.body(); return { s, bytes: b.length, ct: r.headers()['content-type'] }; } await text(r); return { s, bytes: 0 }; };
-const page = async (c, k, q = '') => (await get(c, `/demos/${D[k].demo}${q}`)).s;
+// A permitted viewer is sent (301) to the Demo's permanent address; follow that one step, same origin only.
+const page = async (c, k, q = '') => {
+  const r = await get(c, `/demos/${D[k].demo}${q}`);
+  if (r.s !== 301) return r.s;
+  const loc = r.h.location || '';
+  if (!loc.startsWith('/') || loc.startsWith('//') || !loc.includes('/demos/')) return 'bad-redirect:' + loc;
+  return (await get(c, loc)).s;
+};
 const isAudio = (p) => (p.s === 206 || p.s === 200) && p.bytes > 0 && /audio/.test(p.ct ?? '');
 const notAudio = (p) => p.bytes === 0 && p.s >= 300;
 const profile = async (c, h = 'bogo-fixture') => (await get(c, '/' + h)).t;
-const leaks = (html, ks) => ks.filter((k) => hasTitle(html, T[k]) || html.includes(D[k].demo) || html.includes(D[k].file));
+const slugRe = (k) => new RegExp('/demos/(?:[a-z0-9-]*-)?' + D[k].demo.slice(0, 8).replace(/[-_]/g, '\\$&') + '["?]');
+const leaks = (html, ks) => ks.filter((k) => hasTitle(html, T[k]) || html.includes(D[k].demo) || html.includes(D[k].file) || slugRe(k).test(html));
 
 console.log('Resetting local fixtures state...');
 resetState();

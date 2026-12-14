@@ -73,7 +73,26 @@ function ensureAudio() {
   return a;
 }
 
+// ---------- provider embeds (off for every provider in this pass; see src/lib/integrations.ts) ----------
+/** The one third-party frame alive on the page, if any. Never more than one: a list never holds several players from outside. */
+let frame: HTMLIFrameElement | null = null;
+function closeFrame() { if (!frame) return; const slot = frame.parentElement; frame.remove(); frame = null; if (slot) slot.hidden = true; }
+/** Pressing play on a link Demo whose provider allows embedding: stop Opus's player, then make the frame (and only then). */
+function openFrame(slot: HTMLElement) {
+  const src = slot.dataset.embed;
+  if (!src || !/^https:\/\//.test(src)) return;
+  audio?.pause();
+  closeFrame();
+  const f = document.createElement('iframe');
+  f.src = src; f.title = (slot.dataset.title || 'Demo') + ' player'; f.loading = 'lazy';
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups');
+  f.setAttribute('allow', 'autoplay; encrypted-media');
+  f.referrerPolicy = 'no-referrer';
+  slot.replaceChildren(f); slot.hidden = false; frame = f;
+}
+
 function start(el: HTMLElement, at?: number) {
+  closeFrame();
   const a = ensureAudio();
   const err = el.querySelector<HTMLElement>('[data-err]');
   if (err) err.hidden = true;
@@ -132,6 +151,8 @@ export function initPlayers() {
   wired = true;
   document.addEventListener('click', (e) => {
     const t = e.target as Element;
+    const ep = t.closest?.('[data-embed-play]');
+    if (ep) { const slot = ep.closest('[data-link-player]')?.querySelector<HTMLElement>('[data-embed]'); if (slot) openFrame(slot); return; }
     const r = t.closest?.('[data-retry]');
     if (r) { const el = r.closest<HTMLElement>('[data-player]'); if (el) retry(el); return; }
     const b = t.closest?.('[data-play]');

@@ -1,0 +1,22 @@
+---
+/**
+ * The permanent address of a Demo: /<handle>/demos/<title words>-<short id> (Bogo 2026-12-14). Only the short id at
+ * the end decides which Demo it is (`resolveSlug`); the handle and the words are ignored, and once the viewer is
+ * allowed in, an old handle or title is sent on (301) to the current address, with a private-link ?k= carried along.
+ * Not found and not allowed are the same 404, and nothing about the Demo is in that answer.
+ */
+import DemoPost from '@/components/demos/DemoPost.astro';
+import { canonicalPath, getDemoPage, resolveSlug } from '@/server/demos';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(Astro.url.pathname + Astro.url.search));
+const db = Astro.locals.runtime.env.DB;
+const k = Astro.url.searchParams.get('k') || undefined;
+const id = await resolveSlug(db, Astro.params.slug ?? '').catch(() => null);
+const page = id ? await getDemoPage(db, id, user, k).catch((e) => { console.error('demo page', e); return null; }) : null;
+if (!id || !page) return new Response(null, { status: 404 });
+const want = (await canonicalPath(db, id, k)) ?? '/demos/' + id + (k ? '?k=' + encodeURIComponent(k) : '');
+if (want.split('?')[0] !== Astro.url.pathname) return new Response(null, { status: 301, headers: { location: want, 'cache-control': 'private, no-store' } });
+---
+<DemoPost page={page} path={want} />

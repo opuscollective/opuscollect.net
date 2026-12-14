@@ -30,7 +30,7 @@ import { listProfileServices, servicesReady } from '@/server/services';
 import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
-import { AUDIENCE, DEMOS_ENABLED, playerHtml } from '@/lib/demos';
+import { AUDIENCE, DEMOS_ENABLED, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { profileDemos } from '@/server/demos';
 import { getAvailability, publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
@@ -481,10 +481,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <div class="ft ft--demo">
                   <div class="ft__t">
                     <small class="ft__k">Demo{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</small>
-                    <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={`/demos/${featDemo.id}`}>{featDemo.title}</a></h3>
+                    <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={featDemo.href}>{featDemo.title}</a></h3>
                     <p class="ft__by">{p.displayName}</p>
                     {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
-                    <Fragment set:html={playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
+                    <Fragment set:html={featDemo.link ? linkPlayerHtml({ url: featDemo.link.url, provider: featDemo.link.provider, name: featDemo.link.name, title: featDemo.title, size: 'lg' }) : playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
                   </div>
                 </div>
               ) : featItem && (
@@ -514,21 +514,21 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <ol class="dtl" role="list">{demos.map((d, i) => (
                 <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id}>
                   <div class="dtl__t">
-                    <a href={`/demos/${d.id}`}><b>{d.title}</b></a>
+                    <a href={d.href}><b>{d.title}</b></a>
                     <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
                     {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
                   </div>
-                  <Fragment set:html={playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
+                  <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
                   <details class="mp__more dtl__more">
                     <summary aria-label={`More for ${d.title}`}>···</summary>
                     <div>
-                      <a class="mp__more-link" href={`/demos/${d.id}`}>Open</a>
+                      <a class="mp__more-link" href={d.href}>Open</a>
                       {isOwner ? (
                         <>
                           <button type="button" class="mp__more-plain" data-demo-feature={d.id}>{featDemo?.id === d.id ? 'Stop featuring' : 'Feature on profile'}</button>
                           {demos.length > 1 && i > 0 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="-1">Move up</button>}
                           {demos.length > 1 && i < demos.length - 1 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="1">Move down</button>}
-                          <a class="mp__more-link" href={`/demos/${d.id}#settings`}>Edit, visibility and audio</a>
+                          <a class="mp__more-link" href={d.href + '#settings'}>Edit, visibility and audio</a>
                         </>
                       ) : (
                         <>

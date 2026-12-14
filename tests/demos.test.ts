@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { audienceOf, canDownloadFile, canSeeFile, demoAccess, parseNeeds, parsePeaks, playerHtml, sniffAudio, type AccessFacts, type FileFacts } from '../src/lib/demos.ts';
+import { demoPath, demoPreviewMeta, demoSlug, shortId, slugCandidates, slugOwns, titleSlug, linkPlayerHtml, artSrc, audienceOf, canDownloadFile, canSeeFile, demoAccess, parseNeeds, parsePeaks, playerHtml, sniffAudio, type AccessFacts, type FileFacts } from '../src/lib/demos.ts';
 
 const base: AccessFacts = { isOwner: false, status: 'active', visibility: 'private', member: true, blocked: false, access: null };
 const file: FileFacts = { role: 'version', isCurrent: true, uploaderIsViewer: false, downloadable: true, review: '', status: 'active' };
@@ -123,4 +123,61 @@ test('audienceOf names what the member sees', () => {
   assert.equal(audienceOf('shared', 'link'), 'link');
   assert.equal(audienceOf('shared', ''), 'people');
   assert.equal(audienceOf('shared', undefined), 'people');
+});
+
+test('the permanent address: words, then the short id', () => {
+  assert.equal(titleSlug('Waiting On You (v2)'), 'waiting-on-you-v2');
+  assert.equal(titleSlug('For A&R'), 'for-a-and-r');
+  assert.equal(titleSlug('Beyoncé'), 'beyonce');
+  assert.equal(titleSlug('!!!'), '');
+  assert.ok(titleSlug('word '.repeat(40)).length <= 60 && !titleSlug('word '.repeat(40)).endsWith('-'));
+  assert.equal(shortId('Ab-_cdEFgh123456'), 'Ab-_cdEF');
+  assert.equal(demoSlug('Late Light', 'Ab-_cdEFgh123456'), 'late-light-Ab-_cdEF');
+  assert.equal(demoSlug('!!!', 'Ab-_cdEFgh123456'), 'Ab-_cdEF');
+  assert.equal(demoPath({ id: 'Ab-_cdEFgh123456', title: 'Late Light', handle: 'bogo' }), '/bogo/demos/late-light-Ab-_cdEF');
+  assert.equal(demoPath({ id: 'Ab-_cdEFgh123456', title: 'Late Light', handle: null }), '/demos/Ab-_cdEFgh123456');
+  assert.equal(demoPath({ id: 'x1', title: 'T', handle: 'b' }, 'tok&en'), '/b/demos/t-x1?k=tok%26en');
+});
+
+test('a slug is read from its end; the words never decide which Demo it is', () => {
+  const id = 'Ab-_cdEFgh123456';
+  const slug = demoSlug('Late Light', id);
+  const c = slugCandidates(slug);
+  assert.equal(c.prefix, 'Ab-_cdEF');
+  assert.ok(slugOwns(slug, id));
+  assert.ok(slugOwns('any-other-words-' + shortId(id), id));
+  assert.ok(slugOwns(shortId(id), id));
+  assert.equal(slugOwns('late-light-Xb-_cdEF', id), false);
+  assert.equal(slugOwns('late-lightAb-_cdEF', id), false);
+  // Short fixture ids are found exactly.
+  assert.ok(slugCandidates('for-a-and-r-qa-d-ar').exact.includes('qa-d-ar'));
+  // Anything outside the id alphabet is nothing.
+  assert.deepEqual(slugCandidates('a/b'), { exact: [], prefix: null });
+  assert.deepEqual(slugCandidates('a%2e'), { exact: [], prefix: null });
+});
+
+test('link previews: never for anything but a live public Demo, and never while the switch is off', () => {
+  const d = { status: 'active', title: 'T', ownerName: 'O', context: '', artwork: null, url: '/o/demos/t-x' };
+  for (const visibility of ['private', 'shared'] as const) {
+    assert.equal(demoPreviewMeta({ ...d, visibility }, true), null, visibility);
+    assert.equal(demoPreviewMeta({ ...d, visibility }), null);
+  }
+  // Connections only, private link and only me are all stored as shared or private.
+  for (const [visibility, a] of [['shared', 'connections'], ['shared', 'link'], ['shared', 'people'], ['private', '']] as const) {
+    assert.notEqual(audienceOf(visibility, a), 'public');
+    assert.equal(demoPreviewMeta({ ...d, visibility }, true), null, a || 'only me');
+  }
+  assert.equal(demoPreviewMeta({ ...d, visibility: 'public' }), null, 'off by default');
+  assert.equal(demoPreviewMeta({ ...d, visibility: 'public', status: 'removed' }, true), null);
+  assert.equal(demoPreviewMeta({ ...d, visibility: 'public' }, true)?.title, 'T · O');
+});
+
+test('a link Demo opens on the provider; no frame unless one is asked for', () => {
+  const h = linkPlayerHtml({ url: 'https://untitled.stream/track/x"y', provider: 'untitled', name: '[untitled]', title: 'T' });
+  assert.match(h, /Listen on \[untitled\]/);
+  assert.match(h, /rel="noopener noreferrer nofollow"/);
+  assert.doesNotMatch(h, /iframe|data-embed/);
+  assert.doesNotMatch(h, /x"y/);
+  assert.equal(artSrc('d1', null), null);
+  assert.equal(artSrc('d1', 'demo/d1/art-abc.jpg', 'k k'), '/api/demos/d1/art?v=art-abc&k=k%20k');
 });
