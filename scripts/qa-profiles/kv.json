@@ -1,0 +1,41 @@
+{
+ "page:qa-p-bogo-fixture": {
+  "tagline": "Producer and artist from Birmingham, Alabama",
+  "since": 2012,
+  "featured": "qa-r-0002",
+  "essentials": [
+   "qa-r-0002",
+   "qa-r-0033",
+   "qa-r-0016"
+  ],
+  "notes": {
+   "qa-r-0002": "The record I have been trying to make for ten years.",
+   "qa-r-0033": "Five songs, one night shift."
+  },
+  "links": [
+   {
+    "label": "Studio bookings",
+    "url": "https://example.com/book"
+   },
+   {
+    "label": "Merch",
+    "url": "https://example.com/merch"
+   }
+  ],
+  "order": [
+   "works",
+   "journey",
+   "credits",
+   "about"
+  ],
+  "hide": []
+ },
+ "page:qa-p-one-test": {
+  "tagline": "One song, so far",
+  "since": 2025
+ },
+ "page:qa-p-disco-test": {
+  "tagline": "Forty releases and counting",
+  "since": 2011
+ }
+}

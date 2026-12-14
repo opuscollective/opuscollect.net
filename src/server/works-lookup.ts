@@ -22,7 +22,7 @@ const clean = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+
 
 export const spotifyOn = (env: Env) => /^[0-9a-f]{32}$/i.test(env.SPOTIFY_CLIENT_ID ?? '') && !!env.SPOTIFY_CLIENT_SECRET;
 /** The app's own token (client credentials: no member signs in to Spotify), kept in KV for just under its hour. */
-async function spotifyToken(env: Env, fresh = false): Promise<{ tok: string; why: string }> {
+export async function spotifyToken(env: Env, fresh = false): Promise<{ tok: string; why: string }> {
   if (!fresh) { const t = await env.WAITLIST.get('sp:tok').catch(() => null); if (t) return { tok: t, why: '' }; }
   const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: 'grant_type=client_credentials', signal: AbortSignal.timeout(7000),
     headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${(env.SPOTIFY_CLIENT_ID ?? '').trim()}:${(env.SPOTIFY_CLIENT_SECRET ?? '').trim()}`) } }).catch(() => null);
