@@ -248,9 +248,33 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   // Their Demos' audio (every file in a Demo they own, and files they sent to other people's Demos) leaves storage with them.
   const { demoKeysOf } = await import('./demos');
   keys.push(...(await demoKeysOf(db, user.id).catch(() => [])));
+  // Post pictures (served under /media while their key is known), event images and listening-party audio and video
+  // (unreleased music) go too. Each table may be missing on an older database, so each read stands alone.
+  const col = async (sql: string) => (await db.prepare(sql).bind(user.id).all<{ k: string | null }>().catch(() => ({ results: [] as { k: string | null }[] }))).results.map((r) => r.k);
+  keys.push(...(await col('SELECT m.key AS k FROM post_media m JOIN posts p ON p.id = m.post_id WHERE p.user_id = ?')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT image_key AS k FROM events WHERE organizer_user_id = ? AND image_key IS NOT NULL')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT t.audio_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT t.visual_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
   for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
-  // Private settings kept outside the database: why they came to Opus, and the email switch.
-  await Promise.all([env.WAITLIST.delete('intent:' + user.id), env.WAITLIST.delete('mailoff:' + user.id), env.WAITLIST.delete('discover:' + user.id), env.WAITLIST.delete('avail:v1:' + user.id)]).catch(() => {});
+  // Private settings kept outside the database: why they came to Opus, the email switch, Discover, availability,
+  // guidance seen, the page settings of every profile they own (tagline, links, notes), their Discord link and calendar feed.
+  const kv = env.WAITLIST;
+  const owned = await col('SELECT id AS k FROM profiles WHERE owner_user_id = ?');
+  const discord = await kv.get<{ id?: string }>('dc:u:' + user.id, 'json').catch(() => null);
+  const calendar = await kv.get('calu:' + user.id).catch(() => null);
+  await Promise.all([
+    ...['intent:', 'mailoff:', 'discover:', 'avail:v1:', 'guide:', 'dc:u:', 'calu:', 'confirm:'].map((p) => kv.delete(p + user.id)),
+    kv.delete('login:' + user.email.toLowerCase()),
+    ...owned.filter((id): id is string => !!id).map((id) => kv.delete('page:' + id)),
+    ...(discord?.id ? [kv.delete('dc:d:' + discord.id)] : []),
+    ...(calendar ? [kv.delete('cal:' + calendar)] : []),
+  ].map((p) => p.catch(() => {})));
+  // Their start year in World's one shared index (page-config.ts, `since:v1`).
+  try {
+    const all = JSON.parse((await kv.get('since:v1')) ?? '{}') as Record<string, unknown>;
+    const mine = owned.filter((id): id is string => !!id && id in all);
+    if (mine.length) { for (const id of mine) delete all[id]; await kv.put('since:v1', JSON.stringify(all)); }
+  } catch { /* the index only feeds a proof line; a profile that no longer exists is never shown */ }
   await db.batch([
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),
