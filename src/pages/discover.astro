@@ -94,7 +94,9 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
               <li class="dv-fy__row">
                 <a class="dv-fy__who" href={x.who.handle ? '/' + x.who.handle : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
                 <p class="dv-fy__txt"><b>{x.who.name}</b> {x.line}<small>{since(x.at)}</small></p>
-                <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !NEEDS_ANSWER.has(x.kind) }} href={x.href} data-note={x.id}>{x.act}</a>
+                {x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
+                  ? <button class="btn-app btn-app--sm" type="button" data-accept-conn={x.connectionId} data-note-row>Accept</button>
+                  : x.act && <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !NEEDS_ANSWER.has(x.kind) }} href={x.href} data-note={x.id}>{x.act}</a>}
               </li>
             ))}
           </ul>
@@ -327,6 +329,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 </BaseLayout>
 
 <script>
+  import "@/scripts/notice-accept";
   import { initPlayers } from '@/scripts/demo-player';
   initPlayers();
 

@@ -64,7 +64,9 @@ const ICON: Record<string, string> = {
                   <li class:list={['hm__row', { 'is-new': x.unread }]}>
                     <a class="hm__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
                     <p class="hm__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hm__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>
-                    <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>
+                    {x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
+                      ? <button class="btn-app btn-app--sm" type="button" data-accept-conn={x.connectionId} data-note-row>Accept</button>
+                      : x.act && <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>}
                   </li>
                 ))}
               </ul>
@@ -139,6 +141,7 @@ const ICON: Record<string, string> = {
 </BaseLayout>
 
 <script>
+  import "@/scripts/notice-accept";
   // Opening Home is reading it: everything except what still waits for an answer is marked read after a moment.
   const list = document.querySelector('[data-notes]');
   if (list) setTimeout(() => { fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);

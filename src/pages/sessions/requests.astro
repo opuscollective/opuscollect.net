@@ -197,6 +197,8 @@ const groups = [
     .sr__date { flex-direction: row; gap: 8px; width: auto; height: 40px; justify-content: flex-start; padding: 0 14px; align-self: start; }
     .sr__date b { font-size: var(--fs-body); }
     .sr__acts .btn-app { min-height: 44px; }
-    .sr__top { align-items: flex-start; }
+    /* The status wraps under the person instead of being cut at the card's edge. */
+    .sr__top { align-items: flex-start; flex-wrap: wrap; row-gap: 4px; }
+    .sr__top > :global(span:first-child) { flex: 1 1 160px; min-width: 0; }
   }
 </style>
