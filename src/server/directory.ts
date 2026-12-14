@@ -10,7 +10,7 @@
  *   a "region" member gets no coordinates and no city; a "hidden" member gets no location at all.
  */
 import { proofLine, sinceIndex } from './page-config';
-import { hasInWorld } from './schema';
+import { hasInWorld, hasTable } from './schema';
 import { HIRE_ENABLED } from '@/lib/features';
 import { MIN_LOCALITY_GROUP } from '@/data/places';
 import type { MusicianListing, StudioListing, OrganizationListing, Listing, StudioType, StudioVerification, GeoPoint, LocationVisibility } from '@/types/directory';
@@ -51,23 +51,63 @@ export function publicPlace(r: PlaceCols, showOnMap: boolean): { location: GeoPo
   };
 }
 
+/**
+ * Who World never shows, whatever their profile says: members whose access an admin ended (KV `revoked:<id>`,
+ * src/server/revoke.ts) and, for a signed-in viewer, everyone they blocked or who blocked them. Owner user ids.
+ * The revoked list is read once per 30 seconds per Worker instance (one KV list, not one read per member).
+ */
+let revokedMemo: { at: number; ids: Promise<Set<string>> } | null = null;
+export function revokedOwners(env: Env): Promise<Set<string>> {
+  if (revokedMemo && Date.now() - revokedMemo.at < 30_000) return revokedMemo.ids;
+  const ids = (async () => {
+    const out = new Set<string>();
+    if (!env.WAITLIST) return out;
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+      const page = await env.WAITLIST.list({ prefix: 'revoked:', cursor });
+      for (const k of page.keys) out.add(k.name.slice('revoked:'.length));
+      if (page.list_complete) break;
+      cursor = page.cursor;
+    }
+    return out;
+  })().catch((e) => { console.error('revokedOwners: KV list failed', e); revokedMemo = null; return new Set<string>(); });
+  revokedMemo = { at: Date.now(), ids };
+  return ids;
+}
+export async function hiddenOwners(env: Env, viewerId?: string | null): Promise<Set<string>> {
+  const [revoked, blocks] = await Promise.all([
+    revokedOwners(env),
+    viewerId ? env.DB.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(viewerId).all<{ a: string; b: string }>().then((r) => r.results).catch(() => []) : [],
+  ]);
+  const out = new Set(revoked);
+  for (const b of blocks) out.add(b.a === viewerId ? b.b : b.a);
+  return out;
+}
+
+/** Only accounts that are in: a confirmed email, or an invitation used (the same rule as the private gate). */
+async function confirmedOwner(db: D1Database, col: string): Promise<string> {
+  const viaInvite = (await hasTable(db, 'access_uses')) ? ` OR EXISTS (SELECT 1 FROM access_uses a WHERE a.user_id = ${col})` : '';
+  return `AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${col} AND (u.email_verified_at IS NOT NULL${viaInvite}))`;
+}
+
 interface Row extends PlaceCols {
-  id: string; handle: string; display_name: string; primary_specialty: Specialty; hire_n: number; verification: string;
+  owner_user_id: string; id: string; handle: string; display_name: string; primary_specialty: Specialty; hire_n: number; verification: string;
   photo_key: string | null; art_key: string | null; credits_n: number; collab_n: number; updated_at: number; show_on_map: number; specialties: string | null; roles_have: string | null; photos_n: number; genres: string | null; achievements: string;
 }
 
 const firstAchievement = (s: string) => { try { const a = JSON.parse(s) as unknown[]; return typeof a[0] === 'string' ? a[0].slice(0, 120) : undefined; } catch { return undefined; } };
 
 /** Published musicians. Pass onlyId to load one (the counts that protect small suburbs still use everyone). */
-export async function publicMusicians(db: D1Database, onlyId?: string): Promise<MusicianListing[]> {
+export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Set<string>): Promise<MusicianListing[]> {
   // Members who turned off "Show me in World" keep their page but are not listed, mapped or counted.
   const listed = (await hasInWorld(db)) ? 'AND in_world = 1' : '';
+  const confirmed = await confirmedOwner(db, 'profiles.owner_user_id');
   const { results } = await db.prepare(`
     WITH pub AS (
-      SELECT * FROM profiles WHERE status = 'published' AND kind = 'musician' AND place_id IS NOT NULL ${listed}
+      SELECT * FROM profiles WHERE status = 'published' AND kind = 'musician' AND place_id IS NOT NULL ${listed} ${confirmed}
     ),
     counts AS (SELECT place_id, COUNT(*) AS n FROM pub WHERE location_visibility = 'city' GROUP BY place_id)
-    SELECT pub.id, pub.handle, pub.display_name, pub.primary_specialty, pub.verification, pub.photo_key, pub.updated_at, pub.show_on_map,
+    SELECT pub.id, pub.owner_user_id, pub.handle, pub.display_name, pub.primary_specialty, pub.verification, pub.photo_key, pub.updated_at, pub.show_on_map,
       pub.location_visibility, pub.achievements,
       (SELECT COUNT(*) FROM services sv WHERE sv.profile_id = pub.id AND sv.active = 1) AS hire_n,
       (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = pub.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL
@@ -88,7 +128,7 @@ export async function publicMusicians(db: D1Database, onlyId?: string): Promise<
     ORDER BY pub.updated_at DESC
     LIMIT 5000`).bind(...(onlyId ? [onlyId] : [])).all<Row>();
 
-  return results.map((r) => {
+  return results.filter((r) => !hide?.has(r.owner_user_id)).map((r) => {
     const pp = publicPlace(r, r.show_on_map !== 0);
     return {
       id: r.id,
@@ -113,18 +153,19 @@ export async function publicMusicians(db: D1Database, onlyId?: string): Promise<
 }
 
 interface StudioRow extends PlaceCols {
-  id: string; handle: string; display_name: string; photo_key: string | null; cover_key: string | null; show_on_map: number; studio_type: StudioType; equipment: string;
+  owner_user_id: string; id: string; handle: string; display_name: string; photo_key: string | null; cover_key: string | null; show_on_map: number; studio_type: StudioType; equipment: string;
   studio_verification: StudioVerification; services: string | null; min_price: number | null; currency: string | null;
 }
 
 /** Published studios with at least one active service. Never selects the private address. */
-export async function publicStudios(db: D1Database, onlyId?: string): Promise<StudioListing[]> {
+export async function publicStudios(db: D1Database, onlyId?: string, hide?: Set<string>): Promise<StudioListing[]> {
+  const confirmed = await confirmedOwner(db, 'p.owner_user_id');
   const { results } = await db.prepare(`
     WITH pub AS (
-      SELECT p.id, p.handle, p.display_name, p.photo_key, p.cover_key, p.show_on_map, p.place_id, p.updated_at, p.location_visibility, d.studio_type, d.equipment, d.studio_verification
+      SELECT p.id, p.owner_user_id, p.handle, p.display_name, p.photo_key, p.cover_key, p.show_on_map, p.place_id, p.updated_at, p.location_visibility, d.studio_type, d.equipment, d.studio_verification
       FROM profiles p JOIN studio_details d ON d.profile_id = p.id
       WHERE p.status = 'published' AND p.kind = 'studio' AND p.place_id IS NOT NULL
-        AND EXISTS (SELECT 1 FROM services s WHERE s.profile_id = p.id AND s.active = 1)
+        AND EXISTS (SELECT 1 FROM services s WHERE s.profile_id = p.id AND s.active = 1) ${confirmed}
     ),
     counts AS (SELECT place_id, COUNT(*) AS n FROM pub WHERE location_visibility = 'city' GROUP BY place_id)
     SELECT pub.*,
@@ -140,7 +181,7 @@ export async function publicStudios(db: D1Database, onlyId?: string): Promise<St
     ORDER BY pub.updated_at DESC
     LIMIT 2000`).bind(...(onlyId ? [onlyId] : [])).all<StudioRow>();
 
-  return results.map((r) => {
+  return results.filter((r) => !hide?.has(r.owner_user_id)).map((r) => {
     let equipment: string[] = [];
     try { equipment = JSON.parse(r.equipment) as string[]; } catch { /* keep empty */ }
     return {
@@ -207,8 +248,10 @@ export async function withProof(env: Env, people: MusicianListing[]): Promise<Mu
   return people;
 }
 
-export async function directory(env: Env): Promise<{ listings: Listing[]; includesSample: boolean }> {
-  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB).then((m) => withProof(env, m)), publicStudios(env.DB), publicClans(env.DB).catch(() => [])]);
+/** Everything World lists. Pass the viewer so people they blocked, or who blocked them, are left out of lists and counts. */
+export async function directory(env: Env, viewerId?: string | null): Promise<{ listings: Listing[]; includesSample: boolean }> {
+  const hide = await hiddenOwners(env, viewerId);
+  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), publicClans(env.DB).catch(() => [])]);
   const real: Listing[] = [...musicians, ...studios, ...clans];
   // Sample listings are only ever added outside production, and each one is labeled "Sample".
   if (env.SHOW_SAMPLE_DATA === '1' && env.SITE_ENV !== 'production') {
