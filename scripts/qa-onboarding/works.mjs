@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { chromium, BASE, OUT, check, shot, watch, failures, newCtx, resetLimits } from './lib.mjs';
 resetLimits();
 const who = JSON.parse(fs.readFileSync(OUT + '/new.json'));
-const ADMIN = process.env.ADMIN || 'admin-qa@example.test';
+import { ADMIN } from './lib.mjs';
 const PW = 'correct horse battery';
 const ART = process.env.ART || '/tmp/qa-img/cover-02.jpg', ART2 = process.env.ART2 || '/tmp/qa-img/cover-03.jpg';
 const PHONE = process.env.PHONE === '1';

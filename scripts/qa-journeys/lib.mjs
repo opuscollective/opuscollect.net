@@ -42,8 +42,7 @@ export async function text(page, n = 700) { return (await page.locator('body').i
 export async function signUpForm(page, email) {
   await page.fill('form[data-signup] input[name=email]', email);
   await page.fill('form[data-signup] input[name=password]', PW);
-  await page.check('form[data-signup] input[name=agree]');
-  await page.check('form[data-signup] input[name=adult]');
+  await page.check('[data-consent]');
   await page.click('form[data-signup] button[type=submit]');
   await page.waitForSelector('[data-cc-msg]:has-text("code is")', { timeout: 15000 });
   const m = (await page.locator('[data-cc-msg]').first().innerText()).match(/code is (\d{6})/);

@@ -8,6 +8,8 @@ import { PROFILE_SIGNIN_LINE } from '@/lib/link-copy';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
+import ConfirmCode from '@/components/auth/ConfirmCode.astro';
+import { passesGate } from '@/server/private-gate';
 import '@/styles/app.css';
 export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
@@ -21,25 +23,42 @@ const inviteClan = /^[\w-]{8,64}$/.test(tok) ? await readInvite(Astro.locals.run
 const invite = inviteClan ? tok : '';
 // Someone who followed a shared profile link while Opus is private. Any profile-shaped address gets this, whether or not a member has it, so it says nothing about who exists.
 const fromProfileLink = PRIVATE_EARLY_ACCESS && !invite && isProfileNext(next);
-if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` : next);
+// Signed in but not yet let in (neither confirmed nor invited): the code box, never a bounce into the app and back.
+const waiting = !!Astro.locals.user && !(await passesGate(Astro.request, Astro.locals.runtime.env));
+if (Astro.locals.user && !waiting) return Astro.redirect(invite ? `/clans/invite/${invite}` : next);
 ---
-<BaseLayout title={fromProfileLink ? 'Private early access' : 'Sign in'} description={fromProfileLink ? `${PROFILE_SIGNIN_LINE} Sign in, or enter with an invitation.` : undefined} noindex assistant={false} messages={false}>
+<BaseLayout title={fromProfileLink ? 'Private early access' : 'Sign in'} description={fromProfileLink ? `${PROFILE_SIGNIN_LINE} Sign in, or enter with an invitation.` : undefined} noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
+    {waiting ? (
+      <>
+        <h1 class="au__t">Confirm your email.</h1>
+        <p class="au__lead">Enter the code from your email, <b>{Astro.locals.user!.email}</b>, or send a new one.</p>
+        <ConfirmCode next={next} />
+        <p class="au__alt"><button type="button" class="au__link" data-signout>Use another account</button></p>
+      </>
+    ) : (<>
     {fromProfileLink && <p class="si__link">{PROFILE_SIGNIN_LINE} Sign in, or <a class="link" href="/sign-up">enter with an invitation</a>.</p>}
     <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite}></div>
     {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
     {!invite && <SpotifyContinue next={next === '/account' ? '' : next} under />}
+    </>)}
   </AuthFrame>
 </BaseLayout>
 <script>
   import { mountSignin } from '@/scripts/signin';
-  const el = document.querySelector<HTMLElement>('[data-signin-mount]')!;
+  document.querySelector('[data-signout]')?.addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+    location.reload();
+  });
+  const el = document.querySelector<HTMLElement>('[data-signin-mount]');
+  if (el) {
   const next = el.dataset.next || '/account', invite = el.dataset.invite || '';
   mountSignin(el, {
     page: true, next, invite,
     signUpHref: invite ? `/sign-up?invite=${invite}&join=1` : next !== '/account' ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up',
     onDone: (d) => { location.href = d.joined?.href || (invite ? `/clans/invite/${invite}` : el.dataset.landing || next); },
   });
+  }
 </script>
 
 <style is:global>

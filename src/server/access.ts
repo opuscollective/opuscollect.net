@@ -66,8 +66,14 @@ export async function gate(env: Env, cookies: AstroCookies, email: string, given
  */
 export async function claim(env: Env, code: string | null) {
   if (!code) return;
-  const r = await env.DB.prepare('UPDATE access_invites SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND revoked_at IS NULL').bind(code).run();
+  const r = await env.DB.prepare('UPDATE access_invites SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)').bind(code, now()).run();
   if (!r.meta.changes) throw new HttpError(403, 'That invitation has already been used or has ended. Ask the person who sent it for a new one.', 'invite');
+}
+
+/** Gives the place back when the account could not be made after all (two sign-ups with one email at once). */
+export async function unclaim(env: Env, code: string | null) {
+  if (!code) return;
+  await env.DB.prepare('UPDATE access_invites SET uses = MAX(0, uses - 1) WHERE code = ?').bind(code).run().catch((e) => console.error('invite.unclaim', e));
 }
 
 /** Records which invitation brought the new account in (its place was taken by `claim`). */
