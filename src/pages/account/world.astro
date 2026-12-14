@@ -200,7 +200,7 @@ const ICON: Record<string, string> = {
   .hm__row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line-faint); }
   .hm__row:first-child { border-top: 0; padding-top: 4px; }
   .hm__who { display: block; width: 48px; height: 48px; border-radius: 50%; }
-  .hm__who :global(.person__pic) { --person: 48px; }
+  .hm__who :global(.person__pic) { --person: 48px; display: block; }
   .hm__txt { margin: 0; font-size: var(--fs-body); line-height: 1.4; color: var(--text-2); }
   .hm__txt b { font-weight: var(--fw-title); color: var(--text); }
   .hm__txt small { margin-left: 8px; font-size: var(--fs-meta); color: var(--text-3); }
