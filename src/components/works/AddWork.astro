@@ -60,7 +60,7 @@ const today = new Date().toISOString().slice(0, 10);
           <p class="aw__hint" id="aw-art-hint">Square artwork you have the rights to use. JPEG, PNG or WebP.</p>
 
           <label class="field" data-f="role"><span>Your role</span>
-            <select class="select" name="role">{CREDIT_ROLE_KEYS.map((k) => <option value={k}>{CREDIT_ROLES[k].label}</option>)}</select>
+            <select class="select" name="role" required><option value="" selected disabled>Choose what you did</option>{CREDIT_ROLE_KEYS.map((k) => <option value={k}>{CREDIT_ROLES[k].label}</option>)}</select>
           </label>
           <label class="field" data-f="artist" data-aw-artist hidden><span>Artist</span><input class="input" name="artist" maxlength="80" autocomplete="off" /><small>Whose work it is. They’re listed by name; you can link their Opus profile from the full editor.</small></label>
 
@@ -136,7 +136,12 @@ const today = new Date().toISOString().slice(0, 10);
     const url = new URL(location.href);
     if (url.searchParams.get('add') === '1') {
       url.searchParams.delete('add');
+      // "Add it by hand" from a search that found nothing carries what was typed, so it isn't typed twice.
+      const typed = (url.searchParams.get('title') ?? '').trim().slice(0, 120);
+      url.searchParams.delete('title');
       history.replaceState(history.state, '', url.pathname + (url.search || '') + url.hash);
+      const t = form?.querySelector<HTMLInputElement>('[name="title"]');
+      if (t && typed && !/^https?:/i.test(typed)) t.value = typed;
       open(null);
     }
     if (!form || !done) return;
@@ -270,7 +275,8 @@ const today = new Date().toISOString().slice(0, 10);
       const problems: [string, string][] = [];
       if (!picked) problems.push(['artwork', 'Add the artwork.']);
       if (!v.title) problems.push(['title', 'Give your work a title.']);
-      if (v.role !== 'primary-artist' && v.artist.length < 2) problems.push(['artist', 'Add the artist’s name.']);
+      if (!v.role) problems.push(['role', 'Choose what you did on it.']);
+      if (v.role && v.role !== 'primary-artist' && v.artist.length < 2) problems.push(['artist', 'Add the artist’s name.']);
       if (v.past && !v.releaseDate) problems.push(['releaseDate', 'Add the date it came out.']);
       if (problems.length) {
         problems.forEach(([n, m]) => fieldError(n, m));

@@ -5,7 +5,7 @@
 import { ensurePlace } from './places';
 import { hasInWorld } from './schema';
 import { SOCIALS, SOCIAL_KEYS, expandHandle, type SocialKey } from '@/data/socials';
-import { RESERVED } from '@/server/usernames';
+import { RESERVED, checkUsername } from '@/server/usernames';
 import { SPECIALTY_KEYS, type Specialty } from '@/data/specialties';
 import { GENRES } from '@/data/genres';
 import { HttpError, audit, now, randomId, str } from './util';
@@ -184,13 +184,21 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   }).filter((p) => p.url);
 
   // Handle: user-chosen or derived from the name; must be unique.
-  let handle = slugify(str(body.handle, 40)) || existing?.handle || slugify(displayName) || 'member';
-  if (handle.length < 3) handle = `${handle}-${randomId(3).toLowerCase()}`;
-  if (RESERVED.has(handle)) throw new HttpError(400, 'That profile address is reserved. Try another.', 'handle');
+  // A derived address (setup has no address field) never fails: a short, reserved or taken one gets a short tail.
+  // Only an address the member typed is refused, next to that field.
+  const typed = slugify(str(body.handle, 40));
+  const tail = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (n) => 'abcdefghijkmnpqrstuvwxyz23456789'[n % 32]).join('');
+  let handle = typed || existing?.handle || slugify(displayName) || 'member';
+  if (typed && typed !== existing?.handle) {
+    // The same rules as the availability check: shape, reserved names, taken, and addresses someone used before.
+    const a = await checkUsername(db, typed, existing?.id ?? null);
+    if (!a.ok) throw new HttpError(a.reason.includes('taken') ? 409 : 400, a.reason, 'handle');
+  }
+  if (!typed && !existing?.handle && (handle.length < 3 || RESERVED.has(handle))) handle = `${handle.slice(0, 24)}-${tail()}`;
   const taken = await db.prepare('SELECT owner_user_id FROM profiles WHERE handle = ?').bind(handle).first<{ owner_user_id: string }>();
   if (taken && taken.owner_user_id !== user.id) {
-    if (str(body.handle, 40)) throw new HttpError(409, 'That profile address is taken. Try another.', 'handle');
-    handle = `${handle}-${randomId(3).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    if (typed) throw new HttpError(409, 'That profile address is taken. Try another.', 'handle');
+    handle = `${handle.slice(0, 24)}-${tail()}`;
   }
 
   // A published profile must stay complete; check before writing anything.

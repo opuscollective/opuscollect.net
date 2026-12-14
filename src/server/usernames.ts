@@ -59,12 +59,9 @@ export async function checkUsername(db: D1Database, raw: string, profileId: stri
   const username = slugify(raw);
   const problem = usernameProblem(username);
   if (problem) return { ok: false, username, reason: problem };
-  const [cur, old] = await db.batch([
-    db.prepare('SELECT id FROM profiles WHERE handle = ?').bind(username),
-    db.prepare('SELECT profile_id FROM profile_handle_history WHERE handle = ?').bind(username),
-  ]);
-  const c = (cur!.results as { id: string }[])[0];
-  const o = (old!.results as { profile_id: string }[])[0];
+  const c = await db.prepare('SELECT id FROM profiles WHERE handle = ?').bind(username).first<{ id: string }>();
+  // Retired usernames: no migration creates profile_handle_history yet, so its absence means "none retired".
+  const o = await db.prepare('SELECT profile_id FROM profile_handle_history WHERE handle = ?').bind(username).first<{ profile_id: string }>().catch(() => null);
   if (c && c.id !== profileId) return { ok: false, username, reason: 'That username is taken. Try another.' };
   if (o && o.profile_id !== profileId) return { ok: false, username, reason: 'That username was used before and isn’t available.' };
   return { ok: true, username };
@@ -73,7 +70,7 @@ export async function checkUsername(db: D1Database, raw: string, profileId: stri
 /** Where an old username points now, if anywhere. */
 export async function resolveRetired(db: D1Database, handle: string) {
   return db.prepare(`SELECT p.handle, p.kind FROM profile_handle_history h JOIN profiles p ON p.id = h.profile_id WHERE h.handle = ?`)
-    .bind(handle).first<{ handle: string; kind: string }>();
+    .bind(handle).first<{ handle: string; kind: string }>().catch(() => null);
 }
 
 /** Public path for a profile. Musicians live at the root; studios keep /studios/<handle>. */

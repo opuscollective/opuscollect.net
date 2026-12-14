@@ -99,3 +99,29 @@ test('typed words and your own name order the results; projects are included', a
   assert.equal(al[0]!.kind, 'album');
   assert.equal(al[0]!.project, true);
 });
+
+import { sameTitle, rankFound } from '../src/server/works-parse.ts';
+
+test('sameTitle: one key for the same song spelled differently by Spotify and Apple', () => {
+  assert.equal(sameTitle('Scenic (feat. Dre Halston)'), sameTitle('Scenic'));
+  assert.equal(sameTitle('Scenic [with Dre]'), 'scenic');
+  assert.equal(sameTitle('Here Comes the Sun - Remastered 2019'), sameTitle('Here Comes the Sun (Remastered)'));
+  assert.equal(sameTitle('Café'), sameTitle('cafe'));
+  assert.equal(sameTitle('Song (Radio Edit)'), 'song');
+});
+
+test('sameTitle keeps versions people treat as different works', () => {
+  assert.notEqual(sameTitle('Scenic (Remix)'), sameTitle('Scenic'));
+  assert.notEqual(sameTitle('Scenic - Live'), sameTitle('Scenic'));
+  assert.notEqual(sameTitle('Scenic (Sped Up)'), sameTitle('Scenic'));
+  assert.equal(sameTitle(''), '');
+});
+
+test('rankFound merges a Spotify and an Apple row that differ only by "(feat. …)"', () => {
+  const r = rankFound([
+    { title: 'Scenic (feat. Dre)', artist: 'Bogo', album: 'Scenic', links: { spotify: 'https://open.spotify.com/track/1' } },
+    { title: 'Scenic', artist: 'Bogo', album: 'Scenic', links: { appleMusic: 'https://music.apple.com/x' }, releaseDate: '2026-10-26' },
+  ], 'scenic');
+  assert.equal(r.length, 1);
+  assert.deepEqual(Object.keys((r[0] as { links: object }).links).sort(), ['appleMusic', 'spotify']);
+});

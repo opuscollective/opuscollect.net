@@ -30,9 +30,11 @@ const choosing = !next && !goal && !joining && !(gated && !adminDoor);
 const env = Astro.locals.runtime.env;
 const turnstileKey = turnstileOn(env) ? env.TURNSTILE_SITE_KEY! : '';
 const signInHref = joining ? `/sign-in?invite=${inviteToken}&join=1` : after && after !== '/start' ? `/sign-in?next=${encodeURIComponent(after)}` : '/sign-in';
+// The team door (?team=1) has to survive the choice, or an admin with no invitation lands back on the invitation gate.
+const door = adminDoor ? '&team=1' : '';
 const OPTIONS = [
-  { key: 'individual', title: 'Individual', line: 'Artists and professionals', href: '/sign-up?setup=individual' },
-  { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' },
+  { key: 'individual', title: 'Individual', line: 'Artists and professionals', href: '/sign-up?setup=individual' + door },
+  { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' + door },
   { key: 'label', title: 'Label', line: 'Labels and organizations', href: '', soon: true },
 ];
 ---
@@ -117,7 +119,7 @@ const OPTIONS = [
             <p class="au__fine">One account per person. You can change your artist name any time without making a new one.</p>
           </form>
           <p class="au__alt">Already a member? <a href={signInHref}>Sign in</a></p>
-          <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>
+          <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : adminDoor ? '/sign-up?team=1' : '/sign-up'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>
           </div>
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>

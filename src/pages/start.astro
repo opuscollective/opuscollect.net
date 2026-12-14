@@ -15,6 +15,7 @@ import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
+import { getPageConfig } from '@/server/page-config';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -28,11 +29,12 @@ const live = profile?.status === 'published';
 const demosLive = await hasTable(db, 'demos');
 // Confirming your email is the last step before going public: real people only, one account per email.
 const canPublish = user.emailVerified;
-// A saved draft that still needs something other than the email (a photo, say) is finished in the full editor.
+// A saved draft that still needs something other than the email (a photo, say) comes back to this same short form,
+// filled in, so someone who stopped halfway resumes where they were instead of in the long editor.
 const stillMissing = profile && !live ? missingForPublish(profile, true) : [];
-if (profile && !live && stillMissing.length) return Astro.redirect('/account/profile');
 // 1 You (the form) · 2 Confirm (check your email, or one tap to go live once confirmed) · 3 Live
-const step = live ? 3 : profile ? 2 : 1;
+const step = live ? 3 : !profile ? 1 : !canPublish ? 2 : stillMissing.length ? 1 : 2;
+const since = profile ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, profile.id).catch(() => null))?.since ?? 0 : 0;
 
 // Only the steps this person will actually take: someone whose email is already confirmed never sees "Confirm".
 const STEPS = canPublish ? ['You', 'Live'] : ['You', 'Confirm', 'Live'];
@@ -77,7 +79,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               <small>Type your city or ZIP code. Only your city is ever shown, never an address.</small>
             </label>
             <div class="field"><span>When did you start creating? <span class="dim">(optional)</span></span>
-              <SinceRow />
+              <SinceRow since={since} />
             </div>
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit" data-go>Go live in World</button>
@@ -301,6 +303,8 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
   .st__live-a { margin-top: 20px; }
   .st__live-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .st__live-2 .btn-app { min-height: var(--h-ctl-lg); }
+  /* No share sheet (most desktops): Copy link takes the whole row instead of half of it. */
+  .st__live-2:has([data-share][hidden]) { grid-template-columns: 1fr; }
   @keyframes st-pop { from { opacity: 0; transform: scale(.9); } }
   @keyframes st-rise { from { opacity: 0; transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { .st__pic, .st__hi, .st__live-t { animation: none; } }
