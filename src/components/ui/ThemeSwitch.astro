@@ -5,8 +5,8 @@
  * The choice is applied by src/scripts/theme.ts and saved in this browser.
  */
 import Icon from './Icon.astro';
-interface Props { variant?: 'icon' | 'segmented' }
-const { variant = 'icon' } = Astro.props;
+interface Props { variant?: 'icon' | 'segmented'; labels?: boolean }
+const { variant = 'icon', labels = false } = Astro.props;
 const OPTIONS = [
   { value: 'system', label: 'System', icon: 'monitor' },
   { value: 'light', label: 'Light', icon: 'sun' },
@@ -47,7 +47,8 @@ const MOTION = [
     </div>
   </div>
 ) : (
-  <div class="theme__stack">
+  <div class:list={['theme__stack', { 'theme__stack--labelled': labels }]}>
+    {labels && <p class="theme__cap" aria-hidden="true">Theme</p>}
     <div class="theme theme--seg" role="radiogroup" aria-label="Theme" data-theme-switch>
       {OPTIONS.map((o) => (
         <button type="button" role="radio" aria-checked="false" data-theme-value={o.value}>
@@ -55,6 +56,7 @@ const MOTION = [
         </button>
       ))}
     </div>
+    {labels && <p class="theme__cap" aria-hidden="true">Motion</p>}
     <div class="theme theme--seg" role="radiogroup" aria-label="Motion" data-motion-switch>
       {MOTION.map((o) => (
         <button type="button" role="radio" aria-checked="false" data-motion-value={o.value} title={o.hint}>
@@ -99,6 +101,9 @@ const MOTION = [
   .theme__menu:not([hidden]) { animation: theme-in var(--m-menu) var(--m-ease) both; }
   @keyframes theme-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
   .theme__stack { display: grid; gap: 8px; justify-items: start; }
+  .theme__cap { margin: 0; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
+  .theme__stack--labelled { gap: 10px; justify-items: stretch; }
+  .theme__stack--labelled .theme__cap:not(:first-child) { margin-top: 10px; }
   .theme__menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font-size: 14px; text-align: left; }
   .theme__menu button { transition: background-color var(--m-hover) var(--m-ease); }
   .theme__menu button:hover { background: var(--surface-hover); }
