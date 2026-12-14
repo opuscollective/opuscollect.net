@@ -1570,3 +1570,15 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .world .wh__on .ptr .pc__wave { margin-top: 8px; }
   .world .ptr.is-active .ptr__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 }
+
+/* Loading on phones is the list's own shape: two shelves of round portraits. Same sizes as a real shelf, so nothing moves when people arrive (QA D7). */
+.wsk { display: none; }
+@media (max-width: 860px) {
+  .world .wp__results > .wt--skeleton { display: none; }
+  .world .wp__results > .wsk { display: block; padding-inline: calc(var(--page-x, 20px) - 6px); pointer-events: none; }
+  .wsk__h { display: block; width: 52%; height: 28px; margin: 28px 0 20px; }
+  .wsk__row { display: flex; gap: 16px; overflow: hidden; }
+  .wsk__p { flex: 0 0 clamp(120px, 37%, 160px); min-width: 0; }
+  .wsk__c { display: block; width: 100%; aspect-ratio: 1; }
+  .wsk__n { display: block; width: 70%; height: 16px; margin: 14px auto 0; }
+}
