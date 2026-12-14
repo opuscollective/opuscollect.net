@@ -25,8 +25,8 @@ import { DISCORD_CONSENT_MESSAGE, recordConsent } from './consent';
 import type { AstroCookies } from 'astro';
 import { claim, gate, promoteIfAdmin, spend } from './access';
 import { track } from './track';
-import { inviteUrl, roomName, roomUntil, safeNext } from '@/lib/discord-link';
-import { discordOn } from './discord';
+import { confirmedEmail, discordLoginPlan, inviteUrl, linkTaken, roomName, roomUntil, safeNext } from '@/lib/discord-link';
+import { discordFetch, discordOn } from './discord';
 import { DISCORD_INVITE, OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { HttpError, audit, isEmail, now, randomId, str } from './util';
 import { hashPassword } from './password';
@@ -53,7 +53,7 @@ export async function myDiscordFace(env: Env, userId: string, mine?: MyDiscord |
   let av = m.avatar;
   if (av === undefined && env.DISCORD_BOT_TOKEN) {
     try {
-      const r = await fetch(`${API}/users/${m.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) });
+      const r = await discordFetch(`${API}/users/${m.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) });
       if (r.ok) { av = ((await r.json()) as { avatar?: string | null }).avatar ?? null; await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ ...m, avatar: av } satisfies MyDiscord)); }
     } catch { /* shown without the picture */ }
   }
@@ -76,21 +76,21 @@ export async function linkUrl(env: Env, user: SessionUser, origin: string, next:
 interface Who { id?: string; username?: string; global_name?: string | null; avatar?: string | null; email?: string | null; verified?: boolean }
 /** Trade Discord's code for who they are. Who they are comes only from Discord's own answer. */
 async function exchange(env: Env, code: string, origin: string): Promise<{ token: string; who: Who }> {
-  const tr = await fetch(`${API}/oauth2/token`, {
+  const tr = await discordFetch(`${API}/oauth2/token`, {
     method: 'POST', signal: AbortSignal.timeout(6000),
     headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`) },
     body: new URLSearchParams({ grant_type: 'authorization_code', code: str(code, 200), redirect_uri: callback(origin) }),
-  });
+  }, true);
   const token = tr.ok ? ((await tr.json()) as { access_token?: string }).access_token : null;
   if (!token) { console.error('discord link token', tr.status); throw new HttpError(400, 'Discord didn’t confirm. Try again.'); }
-  const ur = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
+  const ur = await discordFetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) }, true);
   const who = ur.ok ? ((await ur.json()) as Who) : null;
   if (!who || !SNOWFLAKE.test(String(who.id))) throw new HttpError(400, 'Discord didn’t confirm. Try again.');
   return { token, who };
 }
 /** Into the Opus server. 201 = added, 204 = already there. Anything else: they are connected, and the invite still lets them in. */
 async function addToServer(env: Env, id: string, token: string) {
-  const jr = await fetch(`${API}/guilds/${guildId(env)}/members/${id}`, { method: 'PUT', headers: bot(env), body: JSON.stringify({ access_token: token }), signal: AbortSignal.timeout(6000) }).catch(() => null);
+  const jr = await discordFetch(`${API}/guilds/${guildId(env)}/members/${id}`, { method: 'PUT', headers: bot(env), body: JSON.stringify({ access_token: token }), signal: AbortSignal.timeout(6000) }).catch(() => null);
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
 }
 /** One Discord per Opus account and the other way round, plus the list the voice check walks (`dc:all`). */
@@ -126,7 +126,9 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   const { token, who } = await exchange(env, code, origin);
   const id = String(who.id);
   const owner = await env.WAITLIST.get(`dc:d:${id}`);
-  if (owner && owner !== user.id) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
+  // A link left behind by a deleted account does not hold the Discord hostage.
+  const ownerExists = !!owner && owner !== user.id && !!(await env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(owner).first());
+  if (linkTaken(owner, ownerExists, user.id)) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
   await addToServer(env, id, token);
   await saveLink(env, user.id, who);
   await audit(env.DB, user.id, 'discord.link');
@@ -178,22 +180,25 @@ export async function completeLogin(env: Env, code: string, state: string, origi
   let userId = await env.WAITLIST.get(`dc:d:${id}`), created = false;
   if (userId && !(await db.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first())) userId = null;
   if (!userId) {
-    const email = who.verified === true && typeof who.email === 'string' ? who.email.trim().toLowerCase() : '';
-    if (!isEmail(email)) throw new HttpError(403, 'Your Discord has no confirmed email. Join with your email, then connect Discord.');
-    const row = await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>();
-    if (row) {
-      userId = row.id;
-      const other = await myDiscord(env, userId);
-      if (other && other.id !== id) throw new HttpError(409, 'That email’s Opus account is connected to a different Discord. Sign in with your email.');
-      if (!row.email_verified_at) {
+    const email = confirmedEmail(who);
+    const row = email && isEmail(email) ? await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>() : null;
+    const other = row ? await myDiscord(env, row.id) : null;
+    // 18 and older, and the terms: a new account is never made without both, by Discord either (src/server/consent.ts).
+    // Discord does not tell Opus anyone's age, so the yes is the one given on Opus before leaving for Discord.
+    const plan = discordLoginPlan({ linkedAccount: false, email: email && isEmail(email) ? email : '', account: row ? { verified: !!row.email_verified_at, discordId: other?.id ?? null } : null, discordId: id, consent: discordMayCreate(held) });
+    if (plan.kind === 'refuse') {
+      if (plan.reason === 'no-email') throw new HttpError(403, 'Your Discord has no confirmed email. Join with your email, then connect Discord.');
+      if (plan.reason === 'other-discord') throw new HttpError(409, 'That email’s Opus account is connected to a different Discord. Sign in with your email.');
+      throw new HttpError(403, DISCORD_CONSENT_MESSAGE, 'consent');
+    }
+    if (plan.kind === 'existing') {
+      userId = row!.id;
+      if (plan.takeover) {
         await db.prepare('UPDATE users SET email_verified_at = ?1, password_hash = ?2, updated_at = ?1 WHERE id = ?3').bind(t, await hashPassword(randomId(32)), userId).run();
         await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
         await audit(db, userId, 'account.email_verified', { via: 'discord' });
       }
     } else {
-      // 18 and older, and the terms: a new account is never made without both, by Discord either (src/server/consent.ts).
-      // Discord does not tell Opus anyone's age, so the yes is the one given on Opus before leaving for Discord.
-      if (!discordMayCreate(held)) throw new HttpError(403, DISCORD_CONSENT_MESSAGE, 'consent');
       // Early access: a new account needs an invitation, by Discord too (the invitation is remembered in a cookie).
       const invite = cookies ? await gate(env, cookies, email) : null;
       await claim(env, invite);
@@ -235,11 +240,11 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   try {
     const saved = await env.WAITLIST.get(CAT_KEY);
     if (saved && SNOWFLAKE.test(saved)) return saved;
-    const lr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
+    const lr = await discordFetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
     const all = lr.ok ? ((await lr.json()) as { id?: string; type?: number; name?: string }[]) : [];
     let id = String(all.find((c) => c.type === CATEGORY && (c.name ?? '').trim().toLowerCase() === CAT_NAME.toLowerCase())?.id ?? '');
     if (!SNOWFLAKE.test(id)) {
-      const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: CAT_NAME, type: CATEGORY }) });
+      const cr = await discordFetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: CAT_NAME, type: CATEGORY }) });
       id = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     }
     if (!SNOWFLAKE.test(id)) return null;
@@ -258,7 +263,7 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
   try {
     // Session channels sit together under one "Sessions" category (Bogo 2026-12-03: not loose at the top of the server),
     // capped at the session's size plus the host.
-    const make = (parent: string | null) => fetch(`${API}/guilds/${guildId(env)}/channels`, {
+    const make = (parent: string | null) => discordFetch(`${API}/guilds/${guildId(env)}/channels`, {
       method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(6000),
       body: JSON.stringify({ name: roomName(s.title), type: VOICE, user_limit: Math.min(99, Math.max(2, s.spots + 1)), ...(parent ? { parent_id: parent } : {}) }),
     });
@@ -269,7 +274,7 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
     if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
     const until = roomUntil(s.startAt, s.endAt);
     await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: Math.max(now(), s.startAt) } satisfies Room), { metadata: { channel, until } });
-    const ir = await fetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
+    const ir = await discordFetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
     const url = ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
     if (!url) { console.error('discord invite', ir.status); await closeRoom(env, s.id); return null; }
     return url;
@@ -289,7 +294,7 @@ export async function closeRoom(env: Env, sessionId: string) {
   if (!room) return;
   // A channel Opus did not make stays in the server; only Opus's note of it goes.
   if (room.own === false) { await env.WAITLIST.delete(key); return; }
-  const r = await fetch(`${API}/channels/${room.channel}`, { method: 'DELETE', headers: bot(env), signal: AbortSignal.timeout(6000) }).catch(() => null);
+  const r = await discordFetch(`${API}/channels/${room.channel}`, { method: 'DELETE', headers: bot(env), signal: AbortSignal.timeout(6000) }).catch(() => null);
   // Gone already (404) counts as done; anything else is tried again on the next sweep.
   if (r && (r.ok || r.status === 404)) await env.WAITLIST.delete(key);
 }
@@ -309,7 +314,7 @@ async function roomState(env: Env, sessionId: string, channel: string): Promise<
   for (const uid of [ses.host_user_id, ...results.map((r) => r.user_id)]) {
     const d = await myDiscord(env, uid);
     if (!d) continue;
-    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
     if (!r) return 'unknown';
     if (r.ok) { if (String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') === channel) return 'busy'; continue; }
     // Only Discord's own "this person is not in voice" (code 10065) counts as absent; any other refusal is not an answer.
@@ -366,14 +371,14 @@ async function adoptVoice(env: Env, t: number, taken: string[]) {
   let afk: string | null | undefined;
   const lobby = await lobbyChannel(env);
   for (const [userId, discordId] of batch) {
-    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
     if (!r) return;               // Discord is not answering: try again next pass
     if (r.status === 429) return; // asked too fast: stop for this pass
     if (!r.ok) continue;          // not in voice
     const channel = String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '');
     if (!SNOWFLAKE.test(channel) || rooms.has(channel)) continue;
     if (afk === undefined) {
-      const gr = await fetch(`${API}/guilds/${guildId(env)}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+      const gr = await discordFetch(`${API}/guilds/${guildId(env)}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
       afk = gr?.ok ? ((await gr.json()) as { afk_channel_id?: string | null }).afk_channel_id ?? null : null;
     }
     if (channel === afk) continue;
@@ -398,7 +403,7 @@ export async function adoptRoom(env: Env, s: { id: string; startAt: number; endA
     const until = roomUntil(s.startAt, s.endAt);
     await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: now(), joined: true, own: false } satisfies Room), { metadata: { channel, until } });
     roomsMemo = null;
-    const ir = await fetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
+    const ir = await discordFetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
     return ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
   } catch (e) { console.error('discord adopt room', e); return null; }
 }
@@ -422,7 +427,7 @@ export async function roomChannels(env: Env): Promise<Set<string>> {
  */
 const CONNECT = 1n << 20n;
 const putRoom = (env: Env, sessionId: string, room: Room) => env.WAITLIST.put(`dc:room:${sessionId}`, JSON.stringify(room), { metadata: { channel: room.channel, until: room.until } });
-const allowIn = (env: Env, channel: string, discordId: string) => fetch(`${API}/channels/${channel}/permissions/${discordId}`, {
+const allowIn = (env: Env, channel: string, discordId: string) => discordFetch(`${API}/channels/${channel}/permissions/${discordId}`, {
   method: 'PUT', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ type: 1, allow: String(CONNECT), deny: '0' }),
 }).then((r) => r.ok || r.status === 204).catch(() => false);
 
@@ -442,7 +447,7 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
   await limit(env.DB, `discord-lock:${user.id}`, 30, 3_600_000);
   const guild = guildId(env);
   // Keep whatever the channel already allows or denies everyone; only the Connect bit changes.
-  const cr = await fetch(`${API}/channels/${room.channel}`, { headers: bot(env), signal: AbortSignal.timeout(5000) }).catch(() => null);
+  const cr = await discordFetch(`${API}/channels/${room.channel}`, { headers: bot(env), signal: AbortSignal.timeout(5000) }).catch(() => null);
   if (!cr?.ok) throw new HttpError(502, 'Discord didn’t answer. Try again.');
   const ows = ((await cr.json()) as { permission_overwrites?: { id: string; type: number; allow: string; deny: string }[] }).permission_overwrites ?? [];
   const every = ows.find((o) => o.id === guild);
@@ -459,7 +464,7 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
     if (SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '')) await allowIn(env, room.channel, env.DISCORD_CLIENT_ID!);
     allow &= ~CONNECT; deny |= CONNECT;
   } else deny &= ~CONNECT;
-  const pr = await fetch(`${API}/channels/${room.channel}/permissions/${guild}`, {
+  const pr = await discordFetch(`${API}/channels/${room.channel}/permissions/${guild}`, {
     method: 'PUT', headers: { ...bot(env), 'x-audit-log-reason': on ? 'Opus session locked' : 'Opus session unlocked' }, signal: AbortSignal.timeout(5000),
     body: JSON.stringify({ type: 0, allow: String(allow), deny: String(deny) }),
   }).catch(() => null);
@@ -502,12 +507,15 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
   if (!ses || ses.status !== 'open' || ses.start_at > now()) return null;
   const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 12").bind(sessionId).all<{ user_id: string }>();
   const inCall: string[] = [], names = new Set<string>();
-  for (const uid of [ses.host_user_id, ...results.map((r) => r.user_id)]) {
+  // Asked together, not one after another: a slow Discord costs one timeout, not one per person.
+  await Promise.all([ses.host_user_id, ...results.map((r) => r.user_id)].map(async (uid) => {
     const d = await myDiscord(env, uid);
-    if (!d) continue;
-    const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
-    if (r?.ok && String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') === room.channel) { inCall.push(uid); names.add(d.name.trim().toLowerCase()); }
-  }
+    if (!d) return;
+    const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    const at = r?.ok ? String(((await r.json().catch(() => ({}))) as { channel_id?: string | null }).channel_id ?? '') : '';
+    if (at === room.channel) { inCall.push(uid); names.add(d.name.trim().toLowerCase()); }
+  }));
+  inCall.sort((a, b) => Number(b === ses.host_user_id) - Number(a === ses.host_user_id));
   const members: CallPeople['members'] = [];
   for (const uid of inCall) {
     const p = await env.DB.prepare("SELECT handle, display_name, photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(uid).first<{ handle: string; display_name: string; photo_key: string | null }>();
@@ -515,7 +523,7 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
   }
   let others: string[] = [];
   try {
-    const wr = await fetch(`https://discord.com/api/guilds/${guildId(env)}/widget.json`, { signal: AbortSignal.timeout(4000) });
+    const wr = await discordFetch(`https://discord.com/api/guilds/${guildId(env)}/widget.json`, { signal: AbortSignal.timeout(4000) });
     const w = wr.ok ? ((await wr.json()) as { members?: { username?: string; channel_id?: string | null }[] }) : null;
     const seen = (w?.members ?? []).filter((m) => m && m.channel_id === room.channel).map((m) => String(m.username ?? '').trim().slice(0, 40)).filter(Boolean);
     // The widget also lists the members found above; one of each is left out by name, as far as the names match.
@@ -541,9 +549,9 @@ export async function removeFromCall(env: Env, user: SessionUser, sessionId: str
   if (!room || !d) throw new HttpError(400, 'They aren’t in this call.');
   await limit(env.DB, `discord-kick:${user.id}`, 30, 3_600_000);
   // Only out of THIS session's channel: never someone sitting in another call.
-  const vr = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+  const vr = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
   if (!vr?.ok || String(((await vr.json()) as { channel_id?: string | null }).channel_id ?? '') !== room.channel) throw new HttpError(400, 'They aren’t in this call.');
-  const r = await fetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session host' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ channel_id: null }) }).catch(() => null);
+  const r = await discordFetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session host' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ channel_id: null }) }).catch(() => null);
   if (!r?.ok) { console.error('discord remove', r?.status); throw new HttpError(502, r?.status === 403 ? 'The Opus bot isn’t allowed to move people in Discord.' : 'Discord didn’t answer. Try again.'); }
   callMemo.delete(sessionId);
   await audit(env.DB, user.id, 'open_session.remove_from_call', { id: sessionId });
@@ -569,13 +577,13 @@ export async function lobbyChannel(env: Env, make = false): Promise<string | nul
     const saved = await env.WAITLIST.get(LOBBY_KEY);
     if (saved && SNOWFLAKE.test(saved)) return saved;
     if (!make) return null;
-    const lr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
+    const lr = await discordFetch(`${API}/guilds/${guildId(env)}/channels`, { headers: bot(env), signal: AbortSignal.timeout(6000) });
     if (!lr.ok) return null;
     const all = (await lr.json()) as { id?: string; type?: number; name?: string }[];
     let id = String(all.find((c) => c.type === VOICE && (c.name ?? '').trim().toLowerCase() === LOBBY_NAME.toLowerCase())?.id ?? '');
     if (!SNOWFLAKE.test(id)) {
       const parent = await sessionsCategory(env);
-      const cr = await fetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions lobby' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: LOBBY_NAME, type: VOICE, position: 0, ...(parent ? { parent_id: parent } : {}) }) });
+      const cr = await discordFetch(`${API}/guilds/${guildId(env)}/channels`, { method: 'POST', headers: { ...bot(env), 'x-audit-log-reason': 'Opus sessions lobby' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ name: LOBBY_NAME, type: VOICE, position: 0, ...(parent ? { parent_id: parent } : {}) }) });
       id = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     }
     if (!SNOWFLAKE.test(id)) return null;
@@ -586,7 +594,7 @@ export async function lobbyChannel(env: Env, make = false): Promise<string | nul
 
 /** The voice channel a Discord member is in right now, or null. */
 async function voiceOf(env: Env, discordId: string): Promise<string | null> {
-  const r = await fetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+  const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
   const c = r?.ok ? String(((await r.json()) as { channel_id?: string | null }).channel_id ?? '') : '';
   return SNOWFLAKE.test(c) ? c : null;
 }
@@ -606,7 +614,7 @@ export async function pullIntoRoom(env: Env, sessionId: string, userId: string, 
   if (at === room.channel) return 'in';
   if (lobbyOnly && at !== (await lobbyChannel(env))) return 'no';
   if (room.locked && !room.let?.includes(d.id)) await allowIn(env, room.channel, d.id);
-  const r = await fetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ channel_id: room.channel }) }).catch(() => null);
+  const r = await discordFetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ channel_id: room.channel }) }).catch(() => null);
   if (!r?.ok) { console.error('discord move', r?.status); return 'no'; }
   callMemo.delete(sessionId);
   return 'moved';

@@ -115,4 +115,7 @@ export async function settleNotice(db: D1Database, userId: string, kind: string,
 export async function seenNotifications(db: D1Database, me: string) {
   const keep = [...NEEDS_ANSWER];
   await db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind NOT IN (${keep.map(() => '?').join(',')})`).bind(now(), me, ...keep).run();
+  // A request to join or an invitation to a session that is over (canceled, or past its end, else four hours) waits on nobody.
+  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE user_id = ?2 AND read_at IS NULL AND kind IN ('session_request', 'session_invite')
+      AND ref_id IN (SELECT id FROM open_sessions WHERE status = 'canceled' OR COALESCE(end_at, start_at + 14400000) < ?1)`).bind(now(), me).run().catch(() => undefined);
 }

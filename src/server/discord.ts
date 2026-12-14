@@ -56,11 +56,26 @@ async function serverIcon(env: Env, guild: string): Promise<string | null> {
   if (saved !== null) return saved || null;
   let url: string | null = null;
   try {
-    const r = env.DISCORD_BOT_TOKEN ? await fetch(`${API}/guilds/${guild}`, { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) }) : null;
+    const r = env.DISCORD_BOT_TOKEN ? await discordFetch(`${API}/guilds/${guild}`, { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) }) : null;
     if (r?.ok) url = iconUrl(guild, ((await r.json()) as { icon?: string | null }).icon);
   } catch { /* shown without a picture */ }
   await env.WAITLIST.put(iconKey(guild), url ?? '', { expirationTtl: 86_400 });
   return url;
+}
+
+/**
+ * Every call Opus makes to Discord goes through here. When Discord does not answer at all (a timeout or a network
+ * failure, not an error status), it is skipped for a minute in this Worker, so one unreachable Discord costs a page
+ * at most one timeout instead of one per person, room or server (seen locally: ~70s for a session page). Callers
+ * already treat a throw as "Discord didn't answer". `always` = a member is waiting on this one call (signing in).
+ */
+let discordDownUntil = 0;
+const DOWN_MS = 60_000;
+export function discordDown(t = Date.now()) { return t < discordDownUntil; }
+export async function discordFetch(url: string, init?: RequestInit, always = false): Promise<Response> {
+  if (!always && discordDown()) throw new Error('discord unreachable (skipped)');
+  try { return await fetch(url, init); }
+  catch (e) { discordDownUntil = Date.now() + DOWN_MS; throw e; }
 }
 
 export const discordOn = (env: Env) => !!env.DISCORD_BOT_TOKEN && !!env.DISCORD_CLIENT_SECRET && SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '');
@@ -107,11 +122,11 @@ export async function completeConnect(env: Env, user: SessionUser, code: string,
   if (!owner || owner !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
   await env.WAITLIST.delete(key);
   const me = await publishedMember(env.DB, user.id);
-  const r = await fetch(`${API}/oauth2/token`, {
+  const r = await discordFetch(`${API}/oauth2/token`, {
     method: 'POST', signal: AbortSignal.timeout(6000),
     headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`) },
     body: new URLSearchParams({ grant_type: 'authorization_code', code: str(code, 200), redirect_uri: callback(origin) }),
-  });
+  }, true);
   const guild = r.ok ? ((await r.json()) as { guild?: { id?: string; name?: string; icon?: string | null } }).guild : null;
   if (!guild || !SNOWFLAKE.test(String(guild.id))) { if (!r.ok) console.error('discord token', r.status); throw new HttpError(400, 'Discord didn’t confirm the server. Tap Connect again.'); }
   const id = String(guild.id), name = String(guild.name ?? '').trim().slice(0, 80);
@@ -142,7 +157,7 @@ export async function actOnServer(env: Env, user: SessionUser, guildId: unknown,
       db.prepare('DELETE FROM discord_servers WHERE guild_id = ?').bind(id),
     ]);
     // The bot leaves the server too, so nothing of Opus stays behind. Best effort.
-    if (env.DISCORD_BOT_TOKEN) await fetch(`${API}/users/@me/guilds/${id}`, { method: 'DELETE', headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) }).catch(() => undefined);
+    if (env.DISCORD_BOT_TOKEN) await discordFetch(`${API}/users/@me/guilds/${id}`, { method: 'DELETE', headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) }).catch(() => undefined);
     await audit(db, user.id, 'discord.disconnect', { guild: id });
     return { ok: true };
   }
@@ -162,7 +177,7 @@ export async function actOnServer(env: Env, user: SessionUser, guildId: unknown,
 async function syncServer(env: Env, s: ServerRow, t: number): Promise<boolean> {
   const db = env.DB;
   try {
-    const r = await fetch(`${API}/guilds/${s.guild_id}/scheduled-events?with_user_count=true`, { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) });
+    const r = await discordFetch(`${API}/guilds/${s.guild_id}/scheduled-events?with_user_count=true`, { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(4000) });
     if (!r.ok) {
       // 403 / 404: the bot is no longer in that server. After a few in a row, let it go.
       const gone = (r.status === 403 || r.status === 404) && s.fails + 1 >= MAX_FAILS;
@@ -208,7 +223,7 @@ export async function syncVoice(env: Env, t = now()): Promise<'off' | 'fresh' | 
   try {
     if (await env.WAITLIST.get('live:voice:at')) return 'fresh';
     await env.WAITLIST.put('live:voice:at', String(t), { expirationTtl: 60 });
-    const r = await fetch(`https://discord.com/api/guilds/${guild}/widget.json`, { signal: AbortSignal.timeout(4000) });
+    const r = await discordFetch(`https://discord.com/api/guilds/${guild}/widget.json`, { signal: AbortSignal.timeout(4000) });
     if (!r.ok) { console.error('discord widget', r.status); return 'failed'; }
     const w = (await r.json()) as DiscordWidget;
     // A channel Opus made for one of its own sessions is already listed as that session.
