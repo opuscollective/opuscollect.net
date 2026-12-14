@@ -647,7 +647,6 @@ export async function initWorld(root: HTMLElement) {
   let liveTotal = 0;
   const quietBox = document.createElement('div'); quietBox.hidden = true; results.after(quietBox);
   function quietHtml(name: string, here: number): string {
-    const signedIn = document.documentElement.classList.contains('is-signed-in');
     const at = place;
     const group = (ls: Listing[]) => {
       const m = new Map<string, { name: string; lat: number; lng: number; n: number }>();
@@ -655,17 +654,15 @@ export async function initWorld(root: HTMLElement) {
       return [...m.values()].filter((c) => c.name !== name && at && km(at, c) > 5).sort((a, b) => km(at!, a) - km(at!, b)).slice(0, 3);
     };
     const real = group(ALL.filter((l) => !l.isSample)), cities = real.length ? real : group(ALL), sample = !real.length && cities.length > 0;
-    const row = (attrs: string, title: string, sub: string, lead = '') => `<li><${attrs} class="wq__row">${lead}<span class="wq__t"><b>${esc(title)}</b><small>${esc(sub)}</small></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></${attrs.split(' ')[0]}></li>`;
+    const row = (attrs: string, title: string, sub: string, lead = '') => `<li><${attrs} class="wq__row">${lead}<span class="wq__t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></${attrs.split(' ')[0]}></li>`;
+    // One action (bring someone in), the real sessions that are live, and the nearest places with people. Nothing else.
     const rows = [
-      liveTotal > 0
-        ? row('button type="button" data-quiet="sessions"', `${liveTotal.toLocaleString()} ${liveTotal === 1 ? 'session is' : 'sessions are'} live right now`, 'Remote. Join from anywhere.', '<i class="live-dot" aria-hidden="true"></i>')
-        : row('a href="/sessions/new"', 'Start a session', 'Remote. Members anywhere can ask to join.'),
-      ...cities.map((c, i) => row(`button type="button" data-quiet="city" data-i="${i}"`, c.name, `${c.n} on Opus${sample ? ' (sample)' : ''} · ${Math.round(km(at!, c) * 0.621).toLocaleString()} mi away`)),
-      signedIn ? row('a href="/works/add"', 'Add your work', 'Your profile is how people everywhere find you.') : row('a href="/sign-up"', 'Join Opus', `Be one of the first in ${name}.`),
-      row('button type="button" data-quiet="share"', `Invite someone from ${name}`, 'Send them a link to Opus.'),
-    ];
+      liveTotal > 0 ? row('button type="button" data-quiet="sessions"', `${liveTotal.toLocaleString()} ${liveTotal === 1 ? 'session is' : 'sessions are'} live`, '', '<i class="live-dot" aria-hidden="true"></i>') : '',
+      ...cities.slice(0, 2).map((c, i) => row(`button type="button" data-quiet="city" data-i="${i}"`, c.name, `${c.n} on Opus${sample ? ' (sample)' : ''} · ${Math.round(km(at!, c) * 0.621).toLocaleString()} mi`)),
+      row('button type="button" data-quiet="share"', `Invite someone from ${name}`, ''),
+    ].filter(Boolean);
     quietCities = cities;
-    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3><p>Opus is bigger than one city. From here you can:</p><ul role="list">${rows.join('')}</ul></section>`;
+    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3><ul role="list">${rows.join('')}</ul></section>`;
   }
   let quietCities: { name: string; lat: number; lng: number }[] = [];
   root.addEventListener('click', (e) => {
@@ -674,9 +671,9 @@ export async function initWorld(root: HTMLElement) {
     if (b.dataset.quiet === 'sessions') window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true }));
     else if (b.dataset.quiet === 'city') { const c = quietCities[Number(b.dataset.i)]; if (c) goPlace(c); }
     else if (b.dataset.quiet === 'share') {
-      const url = location.origin + '/', small = b.querySelector('small');
+      const url = location.origin + '/';
       if (navigator.share) void navigator.share({ title: 'Opus Collective', url }).catch(() => undefined);
-      else void navigator.clipboard?.writeText(url).then(() => { if (small) small.textContent = 'Link copied.'; }).catch(() => undefined);
+      else void navigator.clipboard?.writeText(url).then(() => (window as unknown as { opusToast?: (m: string) => void }).opusToast?.('Link copied')).catch(() => undefined);
     }
   });
   window.addEventListener('opus:live-total', (e) => {

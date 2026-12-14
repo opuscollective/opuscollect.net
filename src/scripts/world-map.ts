@@ -295,6 +295,8 @@ export async function mountWorldMap(
     const names = GLOBE_LABELS.map((l) => {
       const el = globeLabelEl(l);
       new maplibregl.Marker({ element: el, opacityWhenCovered: '0' }).setLngLat([l.lng, l.lat]).addTo(map);
+      // A label is drawing, not a control: MapLibre gives every marker role=button and a name, which says otherwise.
+      el.removeAttribute('role'); el.removeAttribute('aria-label'); el.setAttribute('aria-hidden', 'true');
       return { l, inner: el };
     });
     const hit = (a: DOMRect, b: DOMRect, pad: number) => a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
