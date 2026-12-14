@@ -1,0 +1,136 @@
+---
+/**
+ * Connected accounts (Bogo 2026-12-14): one calm list of the outside accounts a member has connected, from the one
+ * registry in src/lib/connected.ts. A platform that isn't set up here is not drawn (no button that can't work);
+ * Discord's row opens its own page, where its session settings live. Then "Linked artist": the Spotify artist page
+ * the member says is theirs, labelled self-reported until Opus confirms it by hand. Never Verified, never ownership.
+ * (`/account/connections` is the old address of Network's people connections, so this page is /account/connected.)
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { PROVIDERS, spotifyArtistUrl } from '@/lib/connected';
+import { artistLinkOn, connections, heldLink, providerOn } from '@/server/connected';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/connected');
+const env = Astro.locals.runtime.env;
+const { doc, discord } = await connections(env, user.id);
+const rows = PROVIDERS.filter((p) => p.built && providerOn(env, p.id));
+const artistOn = artistLinkOn(env);
+const raw = Astro.url.searchParams.get('note');
+const note = raw ? raw.slice(0, 200) : '';
+const ok = Astro.url.searchParams.get('spotify') === 'connected' ? 'Spotify is connected.' : '';
+const artist = doc.artist ?? null;
+// Joined with Spotify and not yet confirmed their email: it connects when they do (src/server/connected.ts holdLink).
+const held = !doc.links.spotify && !user.emailConfirmed ? await heldLink(env, user.id) : null;
+// No password of their own (joined with Discord or Spotify): disconnecting never locks them out, because a code sent
+// to their confirmed email always signs them in; say so beside Disconnect, with the way to set a password.
+import { hasOwnPassword } from '@/server/auth';
+const noPassword = (!!doc.links.spotify || !!discord) && !(await hasOwnPassword(env.DB, user.id));
+// A connection with no switch on this build (keys removed) is still shown, so it can always be disconnected.
+const spotifyRow = rows.some((p) => p.id === 'spotify') || !!doc.links.spotify;
+const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
+---
+<BaseLayout title="Connected accounts" noindex>
+  <section class="app">
+    <div class="pg pg--read ca">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Connected accounts</h1>
+          <p class="pg-sub">The music and social accounts that are part of your Opus identity. Opus keeps each account’s name and id, nothing else.</p>
+        </div>
+      </header>
+
+      {ok && <p class="notice notice--ok ca__note" role="status">{ok}</p>}
+      {note && <p class="notice ca__note" role="alert">{note}</p>}
+
+      {(spotifyRow || discordRow) ? (
+        <ul class="rows" role="list" data-ca-list>
+          {spotifyRow && (
+            <li class="rowi ca__row" data-provider="spotify">
+              <span class="ca__ic ca__ic--spotify" aria-hidden="true"><i class="sp-mark"></i></span>
+              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : held ? 'Connects as ' + held.name + ' once you confirm your email' : user.emailConfirmed ? 'Sign in with Spotify' : 'Confirm your email first, then connect Spotify'}</small></span>
+              {doc.links.spotify
+                ? <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-ca-off="spotify">Disconnect</button>
+                : user.emailConfirmed && <a class="btn-app btn-app--sm" href="/api/connect/spotify/login?next=/account/connected">Connect</a>}
+            </li>
+          )}
+          {discordRow && (
+            <li><a class="rowi ca__row" href="/account/discord">
+              <span class="ca__ic ca__ic--discord" aria-hidden="true"><i class="dc-mark"></i></span>
+              <span class="rowi__t"><b>Discord</b><small>{discord ? 'Connected as ' + discord.name : 'Remote sessions in the Opus Discord'}</small></span>
+              <svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </a></li>
+          )}
+        </ul>
+      ) : (
+        <div class="state state--plain"><p>No accounts can be connected here yet.</p></div>
+      )}
+      {noPassword && <p class="ca__fine">Your account has no password. If you disconnect, sign in with a code sent to {user.email}, or <a href="/account#st-account">set a password</a> in Settings first.</p>}
+
+      {(artistOn || artist) && (
+        <section class="ca__sec" aria-labelledby="ca-artist">
+          <div class="sec-head"><h2 id="ca-artist">Linked artist</h2></div>
+          {artist ? (
+            <ul class="rows" role="list">
+              <li class="rowi ca__row">
+                <span class="ca__face" style={artist.image ? 'background-image:url("' + artist.image + '")' : undefined} aria-hidden="true"></span>
+                <span class="rowi__t"><b>{artist.name || 'Spotify artist'}</b><small>{artist.confirmed ? 'Spotify artist page · Confirmed by Opus' : 'Spotify artist page · Self-reported'}</small></span>
+                <span class="ca__acts">
+                  <a class="btn-app btn-app--ghost btn-app--sm" href={spotifyArtistUrl(artist.id)} target="_blank" rel="noopener">Open Spotify</a>
+                  <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-ca-artist-off>Remove</button>
+                </span>
+              </li>
+            </ul>
+          ) : (
+            <form class="ca__form" data-ca-artist novalidate>
+              <label class="field"><span>Your artist page on Spotify</span>
+                <input class="input" name="link" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://open.spotify.com/artist/…" required />
+              </label>
+              <div data-status class="form-status"></div>
+              <button class="btn-app" type="submit">Link artist</button>
+            </form>
+          )}
+          <p class="ca__fine">Linking says an artist page is yours. Spotify doesn’t confirm it and neither does connecting your Spotify account: it shows as self-reported until Opus confirms it by hand, and it never makes you Verified.</p>
+        </section>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { bindForm } from '@/scripts/form';
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
+  const post = (body: Record<string, unknown>) => fetch('/api/connect', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  document.querySelectorAll<HTMLButtonElement>('[data-ca-off]').forEach((b) => b.addEventListener('click', async () => {
+    b.dataset.busy = ''; b.disabled = true;
+    const r = await post({ action: 'disconnect', provider: b.dataset.caOff }).catch(() => null);
+    if (r?.ok) location.replace('/account/connected');
+    else { delete b.dataset.busy; b.disabled = false; window.opusToast?.('That didn’t work. Try again.', { error: true }); }
+  }));
+  document.querySelector<HTMLButtonElement>('[data-ca-artist-off]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.dataset.busy = ''; b.disabled = true;
+    const r = await post({ action: 'artist', link: '' }).catch(() => null);
+    if (r?.ok) location.replace('/account/connected');
+    else { delete b.dataset.busy; b.disabled = false; window.opusToast?.('That didn’t work. Try again.', { error: true }); }
+  });
+  const f = document.querySelector<HTMLFormElement>('[data-ca-artist]');
+  if (f) bindForm(f, { url: '/api/connect', body: (form) => ({ action: 'artist', link: String(new FormData(form).get('link') ?? '').trim() }), busyLabel: 'Linking…', onSuccess: () => { location.replace('/account/connected'); } });
+</script>
+
+<style>
+  .ca__note { margin: 0 0 24px; }
+  .ca__row { cursor: default; }
+  a.ca__row { cursor: pointer; }
+  .ca__ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; font-size: 22px; }
+  /* Platform colour only on the platform's own mark: Spotify's green on black (its rule), Discord's blurple. */
+  .ca__ic--spotify { background: #000; color: var(--sp); }
+  .ca__ic--discord { background: var(--dc); color: #fff; font-size: 20px; }
+  .ca__face { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--fill-2) center / cover no-repeat; }
+  .ca__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .ca__sec { margin-top: clamp(28px, 4vw, 40px); }
+  .ca__form { display: grid; gap: 12px; justify-items: start; }
+  .ca__form .field { width: 100%; }
+  .ca__fine { margin: 12px 0 0; max-width: 60ch; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+</style>

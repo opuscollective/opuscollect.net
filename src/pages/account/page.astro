@@ -1,0 +1,413 @@
+---
+/** Customize your page: tagline, featured work, link buttons, section order. The same settings drive your profile and your link-in-bio page. */
+import { SOCIALS, handleOf, handleShape } from '@/data/socials';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getMyProfile } from '@/server/profiles';
+import { profileReleases } from '@/server/releases';
+import { getPageConfig, GROUP_SECTIONS, PAGE_SECTIONS } from '@/server/page-config';
+import { clanWorks, getClanByHandle, isClanAdmin } from '@/server/clans';
+import { memberStats } from '@/server/progress';
+import { NO_STATS, achievements, titleOptions } from '@/lib/progress';
+import { SHOWCASE, canShowcase } from '@/lib/showcase';
+import { accentsFor, backdropsFor, pageStyle } from '@/lib/page-style';
+import { homeMetroOf } from '@/server/progress';
+import { PLACES, PLACE_BY_ID } from '@/data/places';
+import PlaceSelect from '@/components/business/PlaceSelect.astro';
+import '@/styles/app.css';
+import '@/styles/profile.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/page');
+const env = Astro.locals.runtime.env;
+const groupHandle = Astro.url.searchParams.get('group');
+const clan = groupHandle ? await getClanByHandle(env.DB, groupHandle) : null;
+if (groupHandle && (!clan || !(await isClanAdmin(env.DB, clan, user.id)))) return Astro.redirect('/clans/mine');
+const p = clan ? { id: clan.id, handle: clan.handle } : await getMyProfile(env.DB, user.id);
+const mySocials: Record<string, string | undefined> = !clan && p && 'links' in p ? (p.links as Record<string, string | undefined>) : {};
+// Each place a member can be, with how its address wraps a username and the username already saved there.
+const soRows = SOCIALS.map((x) => { const shape = handleShape(x.key); const v = mySocials[x.key] ?? ''; return { x, shape, v, h: handleOf(x.key, mySocials[x.key]), shown: shape ? shape.pre.replace('www.', '') : '' }; });
+if (!p) return Astro.redirect('/start');
+const showcase = !clan && canShowcase((p as { verification?: string }).verification);
+const sections = clan ? GROUP_SECTIONS : PAGE_SECTIONS;
+const page = await getPageConfig(env.WAITLIST, p.id, sections);
+const record = clan ? (await clanWorks(env.DB, clan.id)).map((w) => ({ id: w.id, title: w.title })) : await profileReleases(env.DB, user.id);
+const pubUrl = clan ? `/c/${clan.handle}` : `/${p.handle}`;
+const apiUrl = clan ? `/api/page?group=${encodeURIComponent(clan.handle)}` : '/api/page';
+const origin = Astro.url.origin;
+// Look, title and showcase are for member pages. Titles and achievements come only from what the member has earned.
+const me = clan ? null : await getMyProfile(env.DB, user.id);
+const distinction = me?.distinction ?? null;
+const stats = me ? await memberStats(env.DB, user.id, me) : NO_STATS;
+const titles = titleOptions(stats, distinction);
+const earned = achievements(stats).filter((a) => a.earned);
+const look = pageStyle(page.accent, page.backdrop, distinction);
+const accents = accentsFor(distinction);
+const backdrops = backdropsFor(distinction);
+const homeId = me ? homeMetroOf(me.placeId) : null;
+const homeName = homeId ? PLACE_BY_ID.get(homeId)?.name ?? null : null;
+const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
+---
+<BaseLayout title="Customize your page" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="app__wrap pg" style="margin-inline:auto">
+      <p class="t-meta app__kicker">{clan ? clan.name : 'Your page'}</p>
+      <h1 class="app__title">{clan ? 'Shape the group page.' : 'Make it yours.'}</h1>
+      <p class="dim">Choose what people see first. {clan ? 'Choose what people see first when they step into your group.' : 'These settings shape your profile and your link for Instagram, TikTok and anywhere else.'}</p>
+
+      <form class="pg__form" data-page novalidate>
+        <label class="field"><span>Tagline</span><input class="input" name="tagline" maxlength="90" value={page.tagline} placeholder="One line about what you do" /></label>
+
+        {!clan && showcase && (
+          <fieldset class="pg__sec">
+            <legend>{SHOWCASE.name} <small>Up to six works that lead your page. A line about each says what it is and what it means.</small></legend>
+            {record.length === 0 && <p class="dim">Add a work first, then choose what leads your page here.</p>}
+            <ul class="pg__ess" data-ess role="list">
+              {record.map((r) => (
+                <li data-id={r.id}>
+                  <label class="pg__ess-t"><input type="checkbox" checked={page.essentials.includes(r.id)} /> <b>{r.title}</b>{'releaseDate' in r && typeof r.releaseDate === 'string' && <small>{r.releaseDate.slice(0, 4)}</small>}</label>
+                  <input class="input" data-note maxlength="220" value={page.notes[r.id] ?? ''} placeholder="What it is, and what it means" />
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+        {(clan || !showcase) && (<label class="field"><span>Featured work</span>
+          <select class="input" name="featured">
+            <option value="">{record.length ? 'My latest (automatic)' : 'Nothing yet. Add a work first'}</option>
+            {record.map((r) => <option value={r.id} selected={page.featured === r.id}>{r.title}</option>)}
+          </select>
+          {!clan && <small class="dim pg__lock">One work leads your page. {SHOWCASE.name}, a showcase of up to six works with your own line on each, opens with Opus Verified.</small>}
+        </label>)}
+
+        {!clan && (
+          <fieldset class="pg__sec pf" id="look" data-look style={look.css}>
+            <legend>Look <small>Your colour and backdrop style your profile and your link.</small></legend>
+            <p class="pg__lab">Accent</p>
+            <div class="pg__sw" role="radiogroup" aria-label="Accent colour">
+              {accents.map((a) => (
+                <label title={a.label}><input type="radio" name="accent" value={a.key} checked={look.accent.key === a.key} data-h={a.h} data-s={a.s} /><span style={'--h:' + a.h + ';--s:' + a.s + '%'}></span><em>{a.label}</em></label>
+              ))}
+            </div>
+            <p class="pg__lab">Backdrop <small>Shown as your banner. A banner photo, if you add one in Edit profile, sits on top.</small></p>
+            <div class="pg__bd" role="radiogroup" aria-label="Backdrop">
+              {backdrops.map((b) => (
+                <label><input type="radio" name="backdrop" value={b.key} checked={look.backdrop === b.key} /><span class="pf-bd" data-backdrop={b.key}></span><em>{b.label}</em></label>
+              ))}
+            </div>
+            <label class="field pg__title"><span>Title <small class="dim">Worn under your name. You unlock titles by reaching milestones.</small></span>
+              <select class="input" name="title">
+                <option value="">No title</option>
+                {titles.map((t) => <option value={t.key} selected={(page.title || (distinction === 'founder' ? 'founder' : '')) === t.key}>{t.label} ({t.from})</option>)}
+              </select>
+            </label>
+            {earned.length > 0 && (
+              <>
+                <p class="pg__lab">Showcase <small>Up to 4 achievements shown first.</small></p>
+                <div class="pg__pins" data-pins>
+                  {earned.map((a) => <label><input type="checkbox" value={a.id} checked={page.pins.includes(a.id)} /> {a.name}</label>)}
+                </div>
+              </>
+            )}
+          </fieldset>
+        )}
+
+        {!clan && (
+          <fieldset class="pg__sec" id="cities">
+            <legend>Cities <small>Your home city, where you are now, and the cities you work in or visit.</small></legend>
+            <p class="pg__home">Home: <b>{homeName ?? 'Not set'}</b> <a class="link" href="/account/profile">Change in Edit profile</a></p>
+            <label class="field"><span>Where you are now <small class="dim">Set this when you travel. Your page says “In … now” until you switch back.</small></span>
+<PlaceSelect name="away" selected={page.away || null} placeholder="Type a city or ZIP code. Leave empty when you’re home" />
+            </label>
+            <p class="pg__lab">Cities you’ve been <small>Shown on your page as your territory. Connections you make in a city are counted there automatically.</small></p>
+            <ul class="pg__cities" data-cities role="list"></ul>
+            <div class="pg__cityadd">
+              <div data-city-pick><PlaceSelect name="cityAdd" placeholder="Add a city: type its name or a ZIP code" /></div>
+            </div>
+          </fieldset>
+        )}
+
+        <fieldset class="pg__sec" id="links">
+          <legend>Links <small>{clan ? 'Up to 8 buttons on your page.' : 'Where your work lives, plus up to 8 buttons of your own. They appear on your page and your link.'}</small></legend>
+          {!clan && (
+            <div class="so" data-socials>
+              <label class="field so__one"><span>Your username</span><input class="input" data-so-name placeholder="yourname" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="60" />
+                <small>Type it once, then tap each place you use it. Opus builds the link. Different name somewhere? Change it in that row.</small></label>
+              <div class="so__chips" role="group" aria-label="Where you are">
+                {SOCIALS.map((x) => <button type="button" class="so__chip" data-so-chip={x.key} aria-pressed={mySocials[x.key] ? 'true' : 'false'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={x.icon} />{'fill' in x ? <path class="f" d={x.fill} /> : null}</svg>{x.label}</button>)}
+              </div>
+              <ul class="so__rows" role="list">
+                {soRows.map(({ x, shape, h, v, shown }) => (
+                  <li class="so__row" data-so-row={x.key} data-pre={shape?.pre} data-suf={shape?.suf} hidden={!v}>
+                    <label class="so__f">
+                      <span class="sr-only">{x.label} {shape ? 'username' : 'link'}</span>
+                      {shape && <span class="so__pre" data-so-pre aria-hidden="true">{shown}</span>}
+                      <input data-social={x.key} value={h ?? v} placeholder={shape ? 'username' : x.key === 'appleMusic' ? 'Type your artist name' : x.key === 'spotify' ? 'Paste your Spotify artist link' : x.placeholder} autocapitalize="off" autocomplete="off" spellcheck="false" />
+                      {shape?.suf && <span class="so__pre" data-so-pre aria-hidden="true">{shape.suf}</span>}
+                    </label>
+                    <a class="so__open" data-so-open target="_blank" rel="noopener" hidden>Check</a>
+                    <button type="button" class="so__x" data-so-x aria-label={`Remove ${x.label}`}>×</button>
+                    {x.key === 'appleMusic' && <ul class="so__found" data-so-found role="list" hidden></ul>}
+                    {x.key === 'spotify' && <small class="so__hint">Spotify has no username address. Open your artist page in Spotify, tap Share, then Copy link.</small>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!clan && <p class="pg__sub">Your own buttons</p>}
+          <ul class="pg__links" data-links role="list"></ul>
+          <button type="button" class="btn-app btn-app--ghost" data-add-link>Add a link</button>
+        </fieldset>
+
+        <fieldset class="pg__sec">
+          <legend>Sections <small>Show, hide and reorder.</small></legend>
+          <ul class="pg__order" data-order role="list"></ul>
+        </fieldset>
+
+        {!clan && <p class="pg__share">Your link in bio: <b data-copy-url>{origin}/{p.handle}/links</b> <button type="button" class="pg__copy" data-copy>Copy</button></p>}
+        <div class="pe-actions">
+          <div data-status class="form-status" role="status"></div>
+          <span class="pe-dirty" data-dirty role="status" aria-live="polite"></span>
+          <a class="btn-app btn-app--ghost" href={pubUrl}>See the page</a>
+          {!clan && <a class="btn-app btn-app--ghost" href={`/${p.handle}/links`}>See my link</a>}
+          <button class="btn-app" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </section>
+  <script type="application/json" id="page-data" set:html={JSON.stringify({ page, labels: sections, api: apiUrl, cities: page.cities, cityNames: Object.fromEntries(metroList.map((c) => [c.id, c.name])) }).replace(/</g, '\\u003c')}></script>
+</BaseLayout>
+
+<style>
+  .pg { max-width: 760px; }
+  .pg__form { display: flex; flex-direction: column; gap: 20px; margin-top: 28px; }
+  .pg__sec { border: 0; padding: clamp(18px, 3vw, 26px); margin: 0; border-radius: var(--r-panel); background: var(--fill); min-width: 0; }
+  .pg__sec legend { float: left; width: 100%; margin-bottom: 14px; padding: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .pg__sec legend + * { clear: both; }
+  .pg__sec legend small { display: block; margin: 4px 0 0; font-size: var(--fs-sub); font-weight: 400; letter-spacing: 0; color: var(--text-3); }
+  .pg__sec .input, .pg__sec .select, .pg__sec .textarea { background: var(--fill-2); }
+  .pe-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); }
+  .pe-dirty { margin-right: auto; font-size: var(--fs-sub); color: var(--text-3); } .pe-dirty.is-dirty { color: var(--text); }
+  @media (max-width: 600px) {
+    .pe-actions { margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); gap: 8px; }
+    .pe-actions .btn-app { min-height: 44px; flex: 1 1 30%; }
+    .pe-actions [type='submit'] { order: -1; flex-basis: 100%; }
+    .pe-dirty:empty { display: none; } .pe-dirty { flex: 1 1 100%; margin: 0; }
+  }
+  .pg__ess { display: grid; gap: 10px; margin: 12px 0 0; }
+  .pg__ess li { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+  .pg__ess-t { display: flex; align-items: baseline; gap: 10px; }
+  .pg__ess-t b { font-weight: 500; }
+  .pg__ess-t small { color: var(--text-3); }
+  .pg__links, .pg__order { display: grid; gap: 8px; margin-bottom: 12px; }
+  .so { margin-bottom: 18px; }
+  .so__one { max-width: 420px; }
+  .so__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .so__chip { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .so__chip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .so__chip svg .f { fill: currentColor; stroke: none; }
+  .so__chip:hover { color: var(--text); }
+  .so__chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+  .so__chip:focus-visible, .so__x:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .so__rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .so__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+  .so__row[hidden] { display: none; }
+  .so__f { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); }
+  .so__f:focus-within { border-color: var(--text); }
+  .so__pre { flex: none; color: var(--text-3); font-size: 15px; white-space: nowrap; }
+  .so__row.is-link .so__pre { display: none; }
+  .so__f input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
+  .so__open { font-size: 13px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+  .so__x { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font-size: 20px; line-height: 1; cursor: pointer; }
+  .so__x:hover { color: var(--text); background: var(--surface-hover); }
+  .so__hint { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs-meta); }
+  .so__found { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .so__found[hidden] { display: none; }
+  :global(.so__found button) { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  :global(.so__found button small) { color: var(--text-3); }
+  :global(.so__found p) { margin: 0; padding: 4px 2px; color: var(--text-3); font-size: 13px; }
+  #links { scroll-margin-top: 84px; }
+  .pg__sub { margin: 0 0 8px; font-size: 13px; color: var(--text-3); }
+  .pg__order { margin: 0; }
+  :global(.pg__links li) { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; }
+  :global(.pg__order li) { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+  :global(.pg__order label) { flex: 1; display: flex; gap: 10px; align-items: center; }
+  :global(.pg__mini) { border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; padding: 4px 8px; }
+  :global(.pg__mini:hover) { color: var(--text); }
+  .pg__lab { margin: 18px 0 10px; font-size: 14px; font-weight: 500; }
+  .pg__lab:first-of-type { margin-top: 0; }
+  .pg__lab small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-3); }
+  .pg__sw { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+  .pg__sw label { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+  .pg__sw input, .pg__bd input { position: absolute; opacity: 0; pointer-events: none; }
+  .pg__sw span { width: 36px; height: 36px; border-radius: 50%; background: hsl(var(--h) var(--s) 62%); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-strong); }
+  .pg__sw input:checked + span, .pg__bd input:checked + span { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+  .pg__sw input:focus-visible + span, .pg__bd input:focus-visible + span { outline: 2px solid var(--focus, var(--text)); outline-offset: 5px; }
+  .pg__sw em, .pg__bd em { font-style: normal; font-size: var(--fs-meta); color: var(--text-3); }
+  .pg__bd { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px 12px; }
+  .pg__bd label { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+  .pg__bd span { display: block; aspect-ratio: 16 / 7; border-radius: 10px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line); }
+  .pg__title { margin-top: 20px; }
+  .pg__pins { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+  .pg__home { margin: 0 0 16px; font-size: 14px; color: var(--text-2); }
+  .pg__home b { color: var(--text); font-weight: 500; }
+  .pg__cities { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  :global(.pg__cities li) { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; }
+  .pg__cityadd { max-width: 320px; }
+  .pg__row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pg__share { margin: 0; font-size: var(--fs-sub); color: var(--text-3); } .pg__share b { color: var(--text-2); font-weight: var(--fw-ui); word-break: break-all; }
+  .pg__copy { border: 0; background: none; color: var(--text); text-decoration: underline; cursor: pointer; font: inherit; }
+  @media (max-width: 430px) { .so__chip, .so__x, .so__open, .pg__copy, :global(.pg__mini) { min-height: 44px; min-width: 44px; } .so__open, .pg__copy { display: inline-flex; align-items: center; } }
+</style>
+
+<script>
+  const data = JSON.parse(document.getElementById('page-data')!.textContent!) as { api: string; page: { links: { label: string; url: string }[]; order: string[]; hide: string[] }; labels: Record<string, string> };
+  const form = document.querySelector<HTMLFormElement>('[data-page]')!;
+  const links = form.querySelector<HTMLUListElement>('[data-links]')!;
+  const order = form.querySelector<HTMLUListElement>('[data-order]')!;
+  const status = form.querySelector<HTMLElement>('[data-status]')!;
+  const addBtn = form.querySelector<HTMLButtonElement>('[data-add-link]')!;
+
+  // Socials by username: tap a place, the username box fills it in, and the link is built from the service's own address.
+  const soName = form.querySelector<HTMLInputElement>('[data-so-name]');
+  const rowOf = (i: HTMLInputElement) => i.closest<HTMLElement>('[data-so-row]')!;
+  const looksLikeLink = (v: string) => /[/\s]|^https?:|^www\.|\.(com|net|org|tv|me|co|link|fm|io)$/i.test(v);
+  /** What gets saved for a row: the full link for a username, or exactly what was pasted. */
+  function socialValue(i: HTMLInputElement): string {
+    const row = rowOf(i), v = i.value.trim().replace(/^@/, '');
+    if (!v || row.hidden) return '';
+    return row.dataset.pre !== undefined && !looksLikeLink(v) ? `https://${row.dataset.pre}${v}${row.dataset.suf ?? ''}` : i.value.trim();
+  }
+  function paintRow(i: HTMLInputElement) {
+    const row = rowOf(i), v = i.value.trim();
+    row.classList.toggle('is-link', row.dataset.pre !== undefined && looksLikeLink(v.replace(/^@/, '')));
+    const open = row.querySelector<HTMLAnchorElement>('[data-so-open]')!;
+    const url = socialValue(i);
+    open.hidden = !/^https:\/\//.test(url);
+    if (!open.hidden) open.href = url;
+  }
+  form.querySelectorAll<HTMLInputElement>('[data-social]').forEach((i) => {
+    paintRow(i);
+    i.addEventListener('input', () => { delete i.dataset.auto; paintRow(i); });
+  });
+  form.querySelectorAll<HTMLButtonElement>('[data-so-chip]').forEach((chip) => chip.addEventListener('click', () => {
+    const i = form.querySelector<HTMLInputElement>(`[data-social="${chip.dataset.soChip}"]`)!, row = rowOf(i);
+    const on = row.hidden;
+    row.hidden = !on; chip.setAttribute('aria-pressed', String(on));
+    if (!on) { i.value = ''; delete i.dataset.auto; paintRow(i); return; }
+    const name = soName?.value.trim().replace(/^@/, '') ?? '';
+    if (!i.value && name && row.dataset.pre !== undefined) { i.value = name; i.dataset.auto = '1'; }
+    paintRow(i);
+    if (!i.value) i.focus();
+  }));
+  form.querySelectorAll<HTMLButtonElement>('[data-so-x]').forEach((x) => x.addEventListener('click', () => {
+    const row = x.closest<HTMLElement>('[data-so-row]')!;
+    form.querySelector<HTMLButtonElement>(`[data-so-chip="${row.dataset.soRow}"]`)!.click();
+  }));
+  // Rows still showing the name typed above follow it as it changes; a row the member edited keeps its own.
+  soName?.addEventListener('input', () => form.querySelectorAll<HTMLInputElement>('[data-social][data-auto]').forEach((i) => { i.value = soName.value.trim().replace(/^@/, ''); paintRow(i); }));
+  // Apple Music has no username address: find the artist page by name instead.
+  const apple = form.querySelector<HTMLInputElement>('[data-social="appleMusic"]'), found = form.querySelector<HTMLUListElement>('[data-so-found]');
+  if (apple && found) {
+    let t = 0, seq = 0;
+    apple.addEventListener('input', () => {
+      clearTimeout(t);
+      const q = apple.value.trim();
+      if (q.length < 2 || looksLikeLink(q)) { found.hidden = true; return; }
+      t = window.setTimeout(async () => {
+        const mine = ++seq;
+        const r = await fetch(`/api/socials/apple?q=${encodeURIComponent(q)}`).catch(() => null);
+        const d = (r?.ok ? await r.json().catch(() => null) : null) as { results?: { name: string; genre: string; url: string }[] } | null;
+        if (mine !== seq) return;
+        found.replaceChildren();
+        if (!d?.results?.length) { const p = document.createElement('p'); p.textContent = d ? 'No artist by that name on Apple Music. You can paste your link instead.' : 'Search isn’t available right now. Paste your Apple Music link instead.'; found.append(p); }
+        else for (const a of d.results) {
+          const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span'), g = document.createElement('small');
+          b.type = 'button'; n.textContent = a.name; g.textContent = a.genre; b.append(n, g);
+          b.addEventListener('click', () => { apple.value = a.url; found.hidden = true; paintRow(apple); });
+          li.append(b); found.append(li);
+        }
+        found.hidden = false;
+      }, 300);
+    });
+  }
+
+  const addLink = (l = { label: '', url: '' }) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<input class="input" data-l placeholder="Label" maxlength="40" aria-label="Link label"><input class="input" data-u placeholder="https://…" aria-label="Link address"><button type="button" class="pg__mini" aria-label="Remove link">Remove</button>';
+    (li.querySelector('[data-l]') as HTMLInputElement).value = l.label;
+    (li.querySelector('[data-u]') as HTMLInputElement).value = l.url;
+    li.querySelector('button')!.addEventListener('click', () => { li.remove(); addBtn.hidden = false; });
+    links.append(li);
+    addBtn.hidden = links.children.length >= 8;
+  };
+  data.page.links.forEach(addLink);
+  addBtn.addEventListener('click', () => addLink());
+
+  const addSection = (k: string) => {
+    const li = document.createElement('li'); li.dataset.k = k;
+    li.innerHTML = `<label><input type="checkbox" ${data.page.hide.includes(k) ? '' : 'checked'}> ${data.labels[k]}</label><button type="button" class="pg__mini" data-up aria-label="Move up">↑</button><button type="button" class="pg__mini" data-down aria-label="Move down">↓</button>`;
+    li.querySelector('[data-up]')!.addEventListener('click', () => li.previousElementSibling && li.previousElementSibling.before(li));
+    li.querySelector('[data-down]')!.addEventListener('click', () => li.nextElementSibling && li.nextElementSibling.after(li));
+    order.append(li);
+  };
+  data.page.order.forEach(addSection);
+
+  // Look: the previews follow the chosen accent; the showcase holds at most four.
+  const lookBox = form.querySelector<HTMLElement>('[data-look]');
+  form.querySelectorAll<HTMLInputElement>('input[name=accent]').forEach((r) => r.addEventListener('change', () => { lookBox?.style.setProperty('--pf-h', r.dataset.h!); lookBox?.style.setProperty('--pf-s', r.dataset.s + '%'); }));
+  const pins = [...form.querySelectorAll<HTMLInputElement>('[data-pins] input')];
+  const capPins = () => { const n = pins.filter((c) => c.checked).length; pins.forEach((c) => (c.disabled = !c.checked && n >= 4)); };
+  pins.forEach((c) => c.addEventListener('change', capPins)); capPins();
+
+  // Cities: chips for the cities the member marked; the picker adds one.
+  const cityNames = (data as unknown as { cityNames: Record<string, string>; cities: string[] }).cityNames;
+  const cityBox = form.querySelector<HTMLUListElement>('[data-cities]');
+  const cityPick = form.querySelector<HTMLInputElement>('[data-city-pick] [data-cf-value]');
+  const cityText = form.querySelector<HTMLInputElement>('[data-city-pick] [data-cf-text]');
+  const addCity = (id: string) => {
+    if (!cityBox || !cityNames[id] || cityBox.querySelector('[data-id="' + id + '"]') || cityBox.children.length >= 24) return;
+    const li = document.createElement('li'); li.dataset.id = id;
+    li.append(cityNames[id]!);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'pg__mini'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + cityNames[id]);
+    x.addEventListener('click', () => li.remove()); li.append(x); cityBox.append(li);
+  };
+  (data as unknown as { cities: string[] }).cities.forEach(addCity);
+  // Choosing a city from the search adds it as a chip and clears the box for the next one.
+  cityPick?.addEventListener('change', () => {
+    if (!cityPick.value) return;
+    addCity(cityPick.value);
+    if (cityText) { cityText.value = ''; cityText.dispatchEvent(new Event('input')); cityText.blur(); }
+  });
+
+  const ess = [...form.querySelectorAll<HTMLInputElement>('[data-ess] input[type=checkbox]')];
+  const capEss = () => { const n = ess.filter((c) => c.checked).length; ess.forEach((c) => (c.disabled = !c.checked && n >= 6)); };
+  ess.forEach((c) => c.addEventListener('change', capEss)); capEss();
+
+  const dirtyEl = form.querySelector<HTMLElement>('[data-dirty]');
+  const markDirty = () => { if (dirtyEl) { dirtyEl.textContent = 'Unsaved changes'; dirtyEl.classList.add('is-dirty'); } };
+  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy])')) markDirty(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const body = {
+      tagline: fd.get('tagline'), featured: fd.get('featured') || null,
+      away: fd.get('away') ?? '', cities: cityBox ? [...cityBox.children].map((li) => (li as HTMLElement).dataset.id) : [],
+      accent: fd.get('accent') ?? '', backdrop: fd.get('backdrop') ?? '', title: fd.get('title') ?? '', pins: pins.filter((c) => c.checked).map((c) => c.value),
+      essentials: [...form.querySelectorAll<HTMLElement>('[data-ess] li')].filter((li) => (li.querySelector('input[type=checkbox]') as HTMLInputElement).checked).map((li) => li.dataset.id),
+      notes: Object.fromEntries([...form.querySelectorAll<HTMLElement>('[data-ess] li')].map((li) => [li.dataset.id, (li.querySelector('[data-note]') as HTMLInputElement).value]).filter(([, v]) => v)),
+      links: [...links.children].map((li) => ({ label: (li.querySelector('[data-l]') as HTMLInputElement).value, url: (li.querySelector('[data-u]') as HTMLInputElement).value })).filter((l) => l.label || l.url),
+      ...(form.querySelector('[data-socials]') ? { socials: Object.fromEntries([...form.querySelectorAll<HTMLInputElement>('[data-social]')].map((i) => [i.dataset.social, socialValue(i)])) } : {}),
+      order: [...order.children].map((li) => (li as HTMLElement).dataset.k),
+      hide: [...order.children].filter((li) => !(li.querySelector('input') as HTMLInputElement).checked).map((li) => (li as HTMLElement).dataset.k),
+    };
+    status.className = 'form-status'; status.textContent = '';
+    const r = await fetch(data.api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.ok) { (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Saved'); const d = document.querySelector<HTMLElement>('[data-dirty]'); if (d) { d.textContent = ''; d.classList.remove('is-dirty'); } } else { status.className = 'form-status notice notice--error'; status.textContent = (await r.json().catch(() => ({}))).error ?? 'Couldn’t save.'; }
+  });
+  form.querySelector('[data-copy]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    try { await navigator.clipboard.writeText(form.querySelector('[data-copy-url]')!.textContent!); (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Link copied'); } catch { (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.('Could not copy the link', { error: true }); }
+    setTimeout(() => (b.textContent = 'Copy'), 2000);
+  });
+</script>

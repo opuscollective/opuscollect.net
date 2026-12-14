@@ -1,0 +1,22 @@
+---
+/** Who a work was made with: the other members with a confirmed credit on it, by name. Shown only when there is at least one. */
+import { mediaUrl } from '@/server/profiles';
+import { facesHtml } from '@/lib/person';
+import type { MadeWith } from '@/server/releases';
+interface Props { with?: MadeWith; faces?: boolean }
+const { with: w, faces = true } = Astro.props;
+const first = w?.people[0]?.name ?? '';
+const second = w?.people[1]?.name ?? '';
+const say = !w ? '' : w.n === 1 ? `With ${first}` : w.n === 2 && second ? `With ${first} and ${second}` : `With ${first} and ${(w.n - 1).toLocaleString('en-US')} others`;
+---
+{w && w.n > 0 && (
+  <span class="mw" title={w.people.map((x) => x.name).join(', ') + (w.n > w.people.length ? ' and ' + (w.n - w.people.length) + ' more' : '')}>
+    {faces && <Fragment set:html={facesHtml(w.people.map((x) => ({ name: x.name, photo: x.photoKey ? mediaUrl(x.photoKey) : null })))} />}
+    <span>{say}</span>
+  </span>
+)}
+
+<style>
+  .mw { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .mw > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

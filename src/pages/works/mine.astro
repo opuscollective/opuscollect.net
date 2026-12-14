@@ -1,0 +1,131 @@
+---
+/**
+ * My Works: everything a member manages in Works. Credits waiting for them, drafts, works on their profile,
+ * and the way into the full editor for each. Moved from /works on 2026-11-18 (the overview lives there now).
+ * Art direction 2026-11-21: signed-in members land here (the overview redirects), so it is a workspace, not a page of marketing:
+ * a compact header, credits waiting, then the artwork grid with an Add tile that never leaves it looking empty.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import AddWork from '@/components/works/AddWork.astro';
+import WorkCard from '@/components/works/WorkCard.astro';
+import { roleLabel } from '@/data/music';
+import { listMyReleases, myCreditRequests } from '@/server/releases';
+import { mediaUrl } from '@/server/profiles';
+import '@/styles/app.css';
+import '@/styles/music.css';
+import '@/styles/works.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/works/mine')}`);
+const db = Astro.locals.runtime.env.DB;
+const profile = await db.prepare("SELECT handle, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ handle: string; status: string }>();
+let failed = false;
+let releases: Awaited<ReturnType<typeof listMyReleases>> = [];
+let requests: Awaited<ReturnType<typeof myCreditRequests>> = [];
+try { [releases, requests] = await Promise.all([listMyReleases(db, user.id), myCreditRequests(db, user.id)]); }
+catch (e) { console.error('my works', e); failed = true; }
+const building = releases.filter((r) => r.status === 'draft');
+const out = releases.filter((r) => r.status === 'published');
+const none = !failed && releases.length === 0;
+---
+<BaseLayout title="My Works" description="Your works on Opus." noindex>
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">My Works</h1>
+          {releases.length > 0 && <p class="wk-sub">{out.length + ' on your profile'}{building.length > 0 && ' · ' + building.length + (building.length === 1 ? ' draft' : ' drafts')}</p>}
+        </div>
+        <div class="pg-acts">
+          {profile?.status === 'published' && <a class="btn-app btn-app--ghost" href={`/${profile.handle}#works`}>View profile</a>}
+          <a class="btn-app" href="/works/add">Add a work</a>
+        </div>
+      </header>
+
+      {!profile && (
+        <div class="state">
+          <h3>Set up your profile first</h3>
+          <p>Works and credits live on your Opus profile, so start there. It takes about a minute.</p>
+          <div class="state__acts"><a class="btn-app" href="/start">Set up your profile</a></div>
+        </div>
+      )}
+      {profile && profile.status !== 'published' && (
+        <p class="notice" style="margin-bottom:24px"><b>Your profile isn’t published yet.</b> Works stay as drafts until it is. <a class="link" href="/account/profile">Finish your profile</a></p>
+      )}
+      {failed && <div class="state state--error"><h3>Your works couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/mine">Try again</a></div></div>}
+
+      {requests.length > 0 && (
+        <section class="wk-sec" id="requests" aria-labelledby="mw-req">
+          <div class="sec-head"><h2 id="mw-req">Credits waiting for you <span>{requests.length}</span></h2></div>
+          <p class="wk-help">Confirm to add the work to your profile as a confirmed credit. Decline if it isn’t right.</p>
+          <ul class="mu-req" role="list">{requests.map((r) => (
+            <li data-credit={r.id}>
+              <a class="mu-req__cover" href={`/r/${r.releaseId}`} style={r.coverKey ? `background-image:url(${mediaUrl(r.coverKey)})` : ''} aria-label={r.releaseTitle}></a>
+              <div class="mu-req__body">
+                <p><b>{roleLabel(r.role)}</b> on {r.trackTitle ? <>“{r.trackTitle}” from </> : null}<a class="link" href={`/r/${r.releaseId}`}>{r.releaseTitle}</a></p>
+                <p class="dim">From {r.fromHandle ? <a class="link" href={`/${r.fromHandle}`}>{r.from}</a> : r.from}{r.releaseStatus !== 'published' && ' · not released yet'}</p>
+                {r.note && <p class="mu-req__note">“{r.note}”</p>}
+                <div class="row"><button class="btn-app" data-answer="confirm">Confirm</button><button class="btn-app btn-app--ghost" data-answer="decline">Decline</button></div>
+                <p class="mw-err" data-answer-err role="alert"></p>
+              </div>
+            </li>
+          ))}</ul>
+        </section>
+      )}
+
+      {/* Nothing yet: one invitation, one step. */}
+      {profile && none && (
+        <div class="state wk-empty">
+          <span class="state__ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg></span>
+          <h3>Your works start here</h3>
+          <p>Search a song or project and tap what you did on it. It joins your profile straight away: under Collection if it is yours, under Credited on if you worked on someone else’s.</p>
+          <div class="state__acts"><a class="btn-app btn-app--lg" href="/works/add">Add your first work</a><button class="btn-app btn-app--lg btn-app--ghost" type="button" data-add-work>Add it by hand</button></div>
+        </div>
+      )}
+
+      {out.length > 0 && (
+        <section class="wk-sec" aria-labelledby="mw-out">
+          <div class="sec-head"><h2 id="mw-out">On your profile <span>{out.length}</span></h2><button type="button" data-add-work>Add by hand</button></div>
+          <ul class="wk-grid" role="list">{out.map((r) => (
+            <li><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `${r.pending} waiting` : undefined} statusTone="wait" /></li>
+          ))}</ul>
+        </section>
+      )}
+
+      {building.length > 0 && (
+        <section class="wk-sec" aria-labelledby="mw-drafts">
+          <div class="sec-head"><h2 id="mw-drafts">Drafts <span>{building.length}</span></h2></div>
+          <ul class="wk-grid" role="list">{building.map((r) => (
+            <li><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `Draft · ${r.pending} waiting` : 'Draft'} statusTone="draft" /></li>
+          ))}</ul>
+        </section>
+      )}
+
+      {profile && (
+        <div class="wk-foot">
+          <p>Selected work, collaborations and milestones live on your profile, next to your works and confirmed credits.</p>
+          <a class="link" href="/account/profile">Edit your profile</a>
+        </div>
+      )}
+    </div>
+  </section>
+  <AddWork profile={profile ?? null} />
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest<HTMLElement>('[data-credit]')!;
+    const err = li.querySelector<HTMLElement>('[data-answer-err]')!;
+    li.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    err.textContent = '';
+    const r = await fetch(`/api/credits/${li.dataset.credit}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.answer }) });
+    if (r.ok) location.reload();
+    else { li.querySelectorAll('button').forEach((x) => (x.disabled = false)); err.textContent = (await r.json().catch(() => ({}))).error ?? 'Something went wrong.'; }
+  }));
+</script>
+
+<style>
+  .mw-err { margin: 6px 0 0; font-size: var(--fs-meta); color: var(--danger); }
+  .mw-err:empty { display: none; }
+</style>

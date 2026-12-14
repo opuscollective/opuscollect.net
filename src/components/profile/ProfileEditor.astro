@@ -1,0 +1,127 @@
+---
+/**
+ * Editing mode (Bogo 2026-12-14): everything an owner can change about their profile, in one panel on the profile
+ * itself (`/<handle>?edit=1`). The page under it is the page everyone sees; switches preview at once, Save commits
+ * (POST /api/page), Cancel leaves, and leaving with unsaved changes asks first. Deeper editors are one tap away.
+ */
+import type { PageConfig } from '@/server/page-config';
+interface Pick { id: string; title: string; sub: string }
+interface Props { handle: string; page: PageConfig; todo: { label: string; hint: string; href: string; cta: string }[]; reqReady: boolean; releases: Pick[]; credits: Pick[]; demos: Pick[]; sections: string[][] }
+const { handle, page, todo, reqReady, releases, credits, demos, sections } = Astro.props;
+const doors = [
+  { t: 'Identity', s: 'Name, photo, profession, city, bio', href: '/account/profile' },
+  { t: 'Photos', s: 'Add, remove', href: '/account/photos' },
+  { t: 'Releases and credits', s: 'Add or correct your work', href: '/works/mine' },
+  { t: 'Demos', s: 'Upload, replace audio, visibility', href: '/demos' },
+  { t: 'Socials and links', s: 'Where else to find you', href: '/account/page#links' },
+  ...(reqReady ? [{ t: 'Availability', s: 'Hours, session types, who can ask', href: '/account/availability' }] : []),
+];
+---
+<section class="ed" data-ed data-handle={handle} aria-label="Edit profile">
+  <script is:inline type="application/json" data-ed-page set:html={JSON.stringify(page).replace(/</g, '\\u003c')}></script>
+  <div class="ed__cols">
+    <div class="ed__col">
+      <label class="field"><span>Tagline <span class="dim">(one short line under your name)</span></span>
+        <input class="input" type="text" name="tagline" maxlength="90" value={page.tagline} placeholder="still becoming." data-ed-in />
+      </label>
+      <label class="field"><span>Featured</span>
+        <select class="input" name="featured" data-ed-in>
+          <option value="" selected={!page.featured}>Latest release (automatic)</option>
+          {releases.length > 0 && <optgroup label="Releases">{releases.map((x) => <option value={x.id} selected={page.featured === x.id}>{x.title}{x.sub ? ' · ' + x.sub : ''}</option>)}</optgroup>}
+          {demos.length > 0 && <optgroup label="Demos">{demos.map((x) => <option value={'demo:' + x.id} selected={page.featured === 'demo:' + x.id}>{x.title} · {x.sub}</option>)}</optgroup>}
+          {credits.length > 0 && <optgroup label="Contributions">{credits.map((x) => <option value={x.id} selected={page.featured === x.id}>{x.title}{x.sub ? ' · ' + x.sub : ''}</option>)}</optgroup>}
+        </select>
+      </label>
+      <p class="ed__hint">A featured Demo shows only to people who may hear it.</p>
+    </div>
+    <div class="ed__col">
+      <h3 class="ed__h">Sections</h3>
+      <ul class="ed__sw" role="list">{sections.map(([k, label]) => (
+        <li><span>{label}</span><label class="sw"><input type="checkbox" data-ed-sec={k} checked={!page.hide.includes(k!)} aria-label={'Show ' + label} /><i></i></label></li>
+      ))}</ul>
+      <p class="ed__hint">A section with nothing in it is never shown.</p>
+    </div>
+    <div class="ed__col">
+      <h3 class="ed__h">Edit</h3>
+      <ul class="ed__doors" role="list">{doors.map((d) => <li><a href={d.href}><b>{d.t}</b><small>{d.s}</small><i aria-hidden="true">→</i></a></li>)}</ul>
+    </div>
+  </div>
+  {todo.length > 0 && (
+    <div class="ed__todo">
+      <h3 class="ed__h">Suggestions <small>only you see these</small></h3>
+      <ul role="list">{todo.map((u) => <li><span><b>{u.label}</b><small>{u.hint}</small></span><a class="btn-app btn-app--ghost btn-app--sm" href={u.href}>{u.cta}</a></li>)}</ul>
+    </div>
+  )}
+  <p class="form-status" data-ed-status role="alert"></p>
+</section>
+
+<style>
+  .ed { margin-top: clamp(24px, 3vw, 36px); padding: clamp(20px, 2.4vw, 28px); border-radius: var(--r-panel, 16px); background: var(--fill); }
+  .ed__cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px clamp(24px, 3vw, 44px); }
+  .ed__col { min-width: 0; }
+  .ed .field { display: block; margin: 0 0 16px; } .ed .field > span { display: block; margin-bottom: 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+  .ed .input { width: 100%; background: var(--bg); }
+  .ed__h { margin: 0 0 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); } .ed__h small { margin-left: 8px; font-weight: 400; color: var(--text-3); }
+  .ed__hint { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
+  .ed__sw, .ed__doors, .ed__todo ul { margin: 0; padding: 0; list-style: none; }
+  .ed__sw li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: var(--fs-ui); }
+  .ed__sw li + li, .ed__doors li + li, .ed__todo li + li { border-top: 1px solid var(--line-faint); }
+  .ed__doors a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 9px 0; color: inherit; text-decoration: none; }
+  .ed__doors b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .ed__doors small { grid-column: 1; font-size: var(--fs-meta); color: var(--text-3); }
+  .ed__doors i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
+  .ed__doors a:hover i { transform: translateX(3px); color: var(--text); }
+  .ed__todo { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line-faint); }
+  .ed__todo li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; }
+  .ed__todo span { display: grid; min-width: 0; } .ed__todo b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .ed__todo small { font-size: var(--fs-sub); color: var(--text-3); }
+  .ed__todo .btn-app { flex: none; }
+  @media (max-width: 900px) { .ed__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ed__col:first-child { grid-column: 1 / -1; } }
+  @media (max-width: 640px) { .ed__cols { grid-template-columns: minmax(0, 1fr); } .ed { margin-inline: calc(-1 * var(--gutter) + 8px); padding: 20px 16px; } }
+</style>
+
+<script>
+  const ed = document.querySelector<HTMLElement>('[data-ed]');
+  if (ed) {
+    const page = JSON.parse(ed.querySelector('[data-ed-page]')!.textContent || '{}') as Record<string, unknown> & { hide: string[] };
+    const status = ed.querySelector<HTMLElement>('[data-ed-status]')!;
+    const save = document.querySelector<HTMLButtonElement>('[data-ed-save]'), cancel = document.querySelector<HTMLAnchorElement>('[data-ed-cancel]');
+    const state = () => ({
+      tagline: ed.querySelector<HTMLInputElement>('[name=tagline]')!.value.trim(),
+      featured: ed.querySelector<HTMLSelectElement>('[name=featured]')!.value || null,
+      hide: [...new Set([...page.hide.filter((k) => !ed.querySelector('[data-ed-sec="' + k + '"]')), ...[...ed.querySelectorAll<HTMLInputElement>('[data-ed-sec]')].filter((i) => !i.checked).map((i) => i.dataset.edSec!)])],
+    });
+    const first = JSON.stringify(state());
+    let saved = false;
+    const dirty = () => !saved && JSON.stringify(state()) !== first;
+    const mark = () => { if (save) save.textContent = dirty() ? 'Save changes' : 'Save'; status.textContent = ''; if (cancel) cancel.textContent = 'Cancel'; };
+    ed.addEventListener('input', mark);
+    ed.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement;
+      // The switch previews on the page under the panel at once.
+      if (t.dataset.edSec) document.querySelectorAll<HTMLElement>('[data-sec="' + t.dataset.edSec + '"]').forEach((n) => { n.hidden = !t.checked; });
+      if (t.name === 'tagline') { const tag = document.querySelector<HTMLElement>('.pf-hd__tag'); if (tag) tag.textContent = t.value; }
+      mark();
+    });
+    window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+    // Leaving through a link inside the panel with unsaved changes: the first press asks, the second goes.
+    let armed: HTMLElement | null = null;
+    document.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+      if (!a || !dirty() || a.target === '_blank') return;
+      if (armed === a) { saved = true; return; }
+      e.preventDefault(); armed = a;
+      if (a === cancel) a.textContent = 'Discard changes?';
+      else status.textContent = 'You have unsaved changes. Save first, or press again to leave without saving.';
+    }, true);
+    save?.addEventListener('click', async () => {
+      if (!dirty()) { location.href = '/' + ed.dataset.handle; return; }
+      save.dataset.busy = ''; save.disabled = true;
+      try {
+        const r = await fetch('/api/page', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...page, ...state() }) });
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        if (!r.ok) { status.textContent = j.error || 'Couldn’t save. Try again.'; return; }
+        saved = true; location.href = '/' + ed.dataset.handle;
+      } catch { status.textContent = 'Couldn’t save. Check your connection and try again.'; }
+      finally { delete save.dataset.busy; save.disabled = false; }
+    });
+  }
+</script>

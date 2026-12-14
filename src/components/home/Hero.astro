@@ -1,79 +1,387 @@
 ---
-import Button from '../ui/Button.astro';
+import { CITIES, citySlug } from '@/data/cities';
 import { SITE } from '@/data/site';
----
-<section class="hero" aria-labelledby="hero-title">
-  <div class="hero__media" aria-hidden="true">
-    <img src="/images/scenic-room.jpg" alt="" width="1600" height="2400" fetchpriority="high" decoding="async" />
-  </div>
-  <div class="hero__shade" aria-hidden="true"></div>
 
-  <div class="container hero__inner">
-    <p class="hero__eyebrow t-meta hero-in" style="--i:0">
-      <span>Opus Collective</span><span class="hero__rule" aria-hidden="true"></span><span>{SITE.motto}</span>
-    </p>
+// Fallback links when WebGL is unavailable. Plain city names only; live counts come from /api/world.
+const topCities = CITIES.slice(0, 8);
+---
+<section class="hero tone-dark" aria-labelledby="hero-title" data-hero>
+  <div class="hero__globe" data-hero-globe>
+    <div class="hero__loading" data-globe-loading aria-hidden="true"><span></span></div>
+  </div>
+  <div class="hero__veil" aria-hidden="true"></div>
+  <!-- Explore World: shown while the camera turns to the visitor's area; World shows the same line in the same place. -->
+  <p class="opus-prep" data-hero-prep role="status" hidden>Preparing your world</p>
+
+  <div class="hero__stage" data-hero-stage>
+    <!-- The product, presented: name, promise, supporting line, actions. The Earth below is its demonstration. -->
+    <!-- Signed-in members are greeted by time of day, or welcomed to the city they're in (filled below; empty for visitors). -->
+    <p class="hero__greet" data-hero-greet hidden><a href="/world"><b data-greet-line></b> <span data-greet-sub></span></a></p>
     <h1 id="hero-title" class="hero__title">
-      <span class="hero__line"><span class="hero-in" style="--i:1">The future</span></span>
-      <span class="hero__line"><span class="hero-in" style="--i:2">of music is</span></span>
-      <span class="hero__line"><span class="hero-in" style="--i:3"><em>independent.</em></span></span>
+      <span class="hero__line"><span class="hero-in" style="--i:1">{SITE.heroProduct}</span></span>
     </h1>
-    <div class="hero__foot">
-      <p class="hero__lead hero-in" style="--i:4">
-        Discover the artists, producers, engineers, and visionaries shaping what’s next.
-      </p>
-      <div class="hero__ctas hero-in" style="--i:5">
-        <Button href="/directory" size="lg" arrow="right">Explore the Directory</Button>
-        <Button href="/join.html" variant="secondary" size="lg">Join Opus</Button>
-      </div>
+    <p class="hero__say hero-in" style="--i:3">{SITE.heroHeadline}</p>
+    <!-- Who it's for, in plain words: a cold visitor should know this is for music people before they scroll. -->
+    <p class="hero__for hero-in" style="--i:4">{SITE.heroFor}</p>
+
+    <div class="hero__ctas hero-in" style="--i:5">
+      <a class="hero__go hero__join" href="/sign-up?next=/start" data-hero-mark>Join Opus</a>
+      <a class="hero__mark" href="/world" data-hero-open>Explore World</a>
+      <!-- Studio owners get their own way in, here on the page (not only in the footer). -->
+      <p class="hero__studios">{SITE.heroStudios.lead} <a href={SITE.heroStudios.href}>{SITE.heroStudios.action}<span aria-hidden="true"> →</span></a></p>
     </div>
+
+    <!-- Accessible fallback, shown when WebGL is not available -->
+    <nav class="hero__fallback" data-globe-fallback hidden aria-label="Browse by city">
+      <ul role="list">{topCities.map((c) => <li><a href={`/world/${citySlug(c.name)}`}>{c.name}</a></li>)}</ul>
+    </nav>
   </div>
 </section>
+
+<script>
+  import { findCity, citySlug } from '@/data/cities';
+  import { motion } from '@/lib/motion';
+  import { readFrom } from '@/scripts/world-entry';
+  import type { Handoff, LiveChip } from '@/scripts/hero-globe';
+  import { HOME_LIVE_MIN } from '@/lib/party';
+  type CityPoint = { city: string; country: string; lat: number; lng: number; count: number };
+
+  /*
+   * The homepage is the entrance; World is the product. Explore World runs one continuous move:
+   *   1. Enter: the words fade away and the globe stays.
+   *   2. Approach: the camera moves in toward the Earth (a real camera move in the same 3D scene).
+   *   3. Discover: World opens with its map at exactly the view the camera stopped at, and the browser
+   *      crossfades the two pages with the header held still. World then asks where you're connecting from.
+   * Location is never asked for here.
+   */
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+
+  // A personal hello for signed-in members: the member's saved home or current city, and their own clock.
+  if (document.cookie.split('; ').includes('opus_in=1')) {
+    import('@/lib/greeting').then(async ({ greeting, dayOfYear }) => {
+      const t = await fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null;
+      if (!t?.signedIn) return;
+      const now = new Date();
+      const g = greeting({ name: t.name, hour: now.getHours(), day: dayOfYear(now), home: t.home?.name, away: t.away?.name });
+      const el = hero.querySelector<HTMLElement>('[data-hero-greet]')!;
+      el.querySelector('[data-greet-line]')!.textContent = g.line;
+      el.querySelector('[data-greet-sub]')!.textContent = g.sub;
+      el.hidden = false;
+      window.dispatchEvent(new Event('resize')); // the Earth sits under the words; let it re-place
+    });
+  }
+
+  /*
+   * Desktop and tablets (Bogo, 2026-11-14): the words sit above the Earth, whose crown starts just below
+   * the actions at its usual size. Phones keep the words over the Earth (CSS only, no placement).
+   * The globe box keeps its usual proportions (so the sphere is drawn exactly as before); only its
+   * vertical position follows the words, which wrap differently by width.
+   */
+  const globeBox = hero.querySelector<HTMLElement>('[data-hero-globe]')!;
+  function placeEarth() {
+    if (hero.classList.contains('is-diving')) return;
+    if (innerWidth <= 760) { globeBox.style.top = ''; globeBox.style.bottom = ''; return; }
+    const H = hero.clientHeight;
+    const h = H * 1.6;
+    const r = Math.min(h * 0.371, hero.clientWidth * 0.47);
+    const stage = hero.querySelector<HTMLElement>('[data-hero-stage]')!;
+    const ctas = hero.querySelector<HTMLElement>('.hero__ctas')!;
+    const crown = stage.offsetTop + ctas.offsetTop + ctas.offsetHeight + 18;
+    const top = crown - (h / 2 - r);
+    globeBox.style.top = `${Math.round(top)}px`;
+    globeBox.style.bottom = `${Math.round(H - top - h)}px`;
+  }
+  placeEarth();
+  addEventListener('resize', placeEarth);
+  document.fonts?.ready.then(placeEarth);
+  const host = hero.querySelector<HTMLElement>('[data-hero-globe]')!;
+  const reduce = motion() !== 'fluid';
+  let api: { dive: (lat?: number, lng?: number, close?: boolean) => void; approach: (to?: { lat: number; lng: number }) => Promise<Handoff>; rise: () => void } | null = null;
+
+  const hasWebGL = () => {
+    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+  };
+  const fail = () => {
+    host.querySelector('[data-globe-loading]')?.remove();
+    const fb = hero.querySelector<HTMLElement>('[data-globe-fallback]');
+    if (fb) fb.hidden = false;
+  };
+
+  // Real member counts by city (aggregated to the metro, never exact locations).
+  const summary: Promise<CityPoint[]> = fetch('/api/world?summary=1')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((d: { cities: CityPoint[]; includesSample?: boolean }) => { sample = !!d.includesSample; return d.cities; })
+    .catch((err) => { console.error('Could not load member counts', err); return []; });
+  let sample = false;
+  // Listening parties that are live right now and big enough for the homepage (HOME_LIVE_MIN people in the room).
+  const liveNow: Promise<LiveChip[]> = fetch('/api/parties')
+    .then((r) => (r.ok ? r.json() : { parties: [] }))
+    .then((d: { parties: { href: string; title: string; city: string | null; lat: number | null; lng: number | null; live: boolean; listening?: number }[] }) => d.parties
+      .filter((p) => p.live && p.lat != null && p.lng != null && (p.listening ?? 0) >= HOME_LIVE_MIN)
+      .map((p) => ({ href: p.href, title: p.title, city: p.city, lat: p.lat!, lng: p.lng!, listening: p.listening! })))
+    .catch(() => []);
+
+  async function boot() {
+    if (!hasWebGL()) return fail();
+    const points = await summary;
+    try {
+      const { mountHeroGlobe } = await import('@/scripts/hero-globe');
+      api = await mountHeroGlobe(host, points, {
+        live: await liveNow, sample,
+        onSelect: (p) => { const c = findCity(p.city); go(c?.lat ?? p.lat, c?.lng ?? p.lng, c ? `/world/${citySlug(c.name)}${qs()}` : `/world${qs()}`); },
+      });
+      host.classList.add('is-ready');
+      host.querySelector('[data-globe-loading]')?.remove();
+    } catch (err) {
+      console.error('Globe failed to load', err);
+      fail();
+    }
+  }
+  const idle = (window as any).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
+  idle(boot);
+
+  // Phones open World's full-screen map; wider screens open it with the directory beside it.
+  const qs = () => (matchMedia('(max-width: 760px)').matches ? '?view=map' : '');
+
+  let leaving = false;
+  function start(): boolean {
+    if (leaving) return false;
+    leaving = true;
+    if (scrollY > 0) scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    hero.classList.add('is-diving', 'is-leaving');
+    return true;
+  }
+  /** A city on the globe: close in on it, then open World there (it already knows where you are going). */
+  function go(lat: number, lng: number, href: string) {
+    if (!api) { location.href = href; return; }
+    if (!start()) return;
+    api.dive(lat, lng, true);
+    setTimeout(() => { location.href = href; }, reduce ? 0 : 1500);
+  }
+  /**
+   * Where Explore World should take this visitor: the city they chose before on this device. Otherwise World
+   * asks where they're connecting from (their location, a city or a ZIP code). Nothing is guessed.
+   */
+  function destination(): { name: string; lat: number; lng: number } | null {
+    const saved = readFrom();
+    if (saved?.mode !== 'city') return null;
+    const c = findCity(saved.name);
+    return c ? { name: c.name, lat: c.lat, lng: c.lng } : null;
+  }
+  const prep = hero.querySelector<HTMLElement>('[data-hero-prep]')!;
+  /**
+   * Explore World: the words lift away and the Earth comes closer (turning to the visitor's saved city, if any,
+   * with "Preparing your world"). World opens at that exact view, asks where they're connecting from if it
+   * doesn't know, and zooms down into their city.
+   */
+  async function enter() {
+    const href = '/world?view=split&enter=1';
+    if (!api) { location.href = href; return; }
+    if (!start()) return;
+    hero.classList.add('is-entering');
+    const to = destination();
+    if (to) {
+      prep.hidden = false;
+      setTimeout(() => prep.classList.add('is-in'), reduce ? 0 : 900);
+    }
+    const handoff = await api.approach(to ?? undefined);
+    const { image, ...camera } = handoff;
+    try {
+      sessionStorage.setItem('opus.enter', JSON.stringify(camera));
+      if (image) sessionStorage.setItem('opus.enter.img', image);
+    } catch { /* World opens at its usual view */ }
+    location.href = href;
+  }
+
+  hero.querySelector<HTMLAnchorElement>('[data-hero-open]')?.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    enter();
+  });
+  // Join: guests sign up (and are then guided to set up a profile at /start). Members get the
+  // next step for their own profile instead, from the same profile API the account pages use.
+  const mark = hero.querySelector<HTMLAnchorElement>('[data-hero-mark]');
+  if (mark && document.cookie.split('; ').includes('opus_in=1')) {
+    const set = (label: string, href: string) => { mark.textContent = label; mark.href = href; mark.dataset.ready = ''; };
+    fetch('/api/profile', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d: { profile: unknown; missing: string[] | null }) => {
+        if (!d.profile) set('Complete Profile', '/start');
+        else if (d.missing?.length) set('Complete Profile', '/account/profile');
+        else set('My Profile', '/account/profile');
+      })
+      // Signed-out session (expired cookie): keep the guest button.
+      .catch(() => { mark.dataset.ready = ''; });
+  }
+
+  // Coming back with the back button restores this page from cache: undo the dive.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted || !leaving) return;
+    leaving = false;
+    hero.classList.remove('is-diving', 'is-leaving', 'is-entering');
+    prep.classList.remove('is-in'); prep.hidden = true;
+    api?.rise();
+  });
+</script>
 
 <style>
   .hero {
     position: relative; isolation: isolate; overflow: hidden;
-    min-height: 100svh; display: flex; align-items: flex-end;
-    padding-top: 120px; padding-bottom: clamp(48px, 7vw, 96px);
+    /* Centered: the words on top, the Earth rising behind and below them. */
+    min-height: max(100svh, 680px); display: flex; flex-direction: column; align-items: center;
+    padding: clamp(120px, 21vh, 220px) 24px 64px; background: var(--bg);
   }
-  .hero__media { position: absolute; inset: 0; z-index: -2; }
-  .hero__media img {
-    width: 100%; height: 100%; object-fit: cover; object-position: 30% 40%;
-    filter: grayscale(1) contrast(1.1) brightness(0.62);
-    transform: scale(1.06); animation: hero-settle 2.4s var(--ease) forwards;
+  /* Desktop: the hero is a framed, softly rounded panel inside the page. */
+  @media (min-width: 1000px) {
+    /* The frame stays open at the bottom: the product grid below continues the same dark canvas and closes it. */
+    .hero { min-height: max(calc(100svh - 12px), 680px); margin: 0; }
+    /* A little more than one screen, so the Earth sits larger and fuller under the words. */
+    .hero { min-height: max(calc(106svh - 12px), 720px); }
   }
-  .hero__shade {
-    position: absolute; inset: 0; z-index: -1;
-    background:
-      linear-gradient(180deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.1) 30%, rgba(0,0,0,.35) 60%, #000 100%),
-      linear-gradient(90deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 60%);
+  /* Tablets and up (Bogo, 2026-11-14): name, promise, line and actions as one group at the top, the Earth
+     rising directly beneath them. Same Earth at the same size (radius 0.371 x a box 1.6x the hero's height);
+     the script only sets its height so the crown meets the actions (see placeEarth). */
+  @media (min-width: 761px) {
+    .hero { justify-content: flex-start; padding-top: clamp(92px, 11vh, 140px); }
+    .hero .hero__globe { top: 27%; bottom: -87%; --globe-r: 0.371; }
+    .hero .hero__promise { white-space: nowrap; }
+    .hero .hero__value { white-space: nowrap; }
+    .hero__title { font-size: clamp(2.8rem, 6.2vw, 6rem); line-height: 1.02; font-weight: 300; letter-spacing: -0.045em; max-width: 12em; }
+    .hero__veil { background: radial-gradient(40% 26% at 50% 26%, color-mix(in srgb, var(--bg) 55%, transparent) 0%, transparent 100%),
+      linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 5%, color-mix(in srgb, var(--bg) 35%, transparent) 13%, transparent 24%); }
   }
-  .hero__inner { display: flex; flex-direction: column; gap: clamp(24px, 3vw, 40px); }
-  .hero__eyebrow { display: flex; align-items: center; gap: 16px; color: var(--c-fg-muted); flex-wrap: wrap; }
-  .hero__rule { width: 48px; height: 1px; background: rgba(255,255,255,.4); }
-  .hero__title {
-    font-size: clamp(2.6rem, 0.6rem + 8.4vw, 9.5rem); line-height: 0.92; letter-spacing: -0.06em;
-    font-weight: 500; text-transform: uppercase; max-width: 14ch;
-  }
-  .hero__title em { font-style: normal; color: transparent; -webkit-text-stroke: 1.5px var(--c-white); }
-  @supports not (-webkit-text-stroke: 1px white) { .hero__title em { color: var(--c-fg-faint); } }
-  .hero__line { display: block; overflow: hidden; padding-bottom: 0.04em; }
-  .hero__line > span { display: inline-block; }
-  .hero__foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px 48px; padding-top: clamp(8px, 1.5vw, 20px); border-top: 1px solid rgba(255,255,255,.16); padding-top: 28px; }
-  .hero__lead { max-width: 440px; font-size: var(--t-lead); line-height: 1.5; color: #d9d5da; }
-  .hero__ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+  /* Faint stars behind the Earth. Three tiled layers at different sizes so no pattern shows. */
+  .hero::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0.9;
+    /* Thin out toward the bottom so the starfield never stops at a line. */
+    -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+    background-image:
+      radial-gradient(1px 1px at 23px 41px, rgba(255,255,255,.8) 50%, transparent 51%),
+      radial-gradient(1px 1px at 157px 97px, rgba(255,255,255,.55) 50%, transparent 51%),
+      radial-gradient(1.4px 1.4px at 91px 173px, rgba(220,232,255,.9) 50%, transparent 51%),
+      radial-gradient(1px 1px at 211px 13px, rgba(255,255,255,.45) 50%, transparent 51%),
+      radial-gradient(1px 1px at 67px 229px, rgba(255,255,255,.6) 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 301px 151px, rgba(255,255,255,.7) 50%, transparent 51%);
+    background-size: 140px 160px, 230px 190px, 310px 270px, 170px 210px, 260px 150px, 420px 370px; }
+  /* The Earth sits centred, lower than the words and cropped by the bottom edge, so it rises behind them. */
+  .hero__globe { position: absolute; top: 24%; bottom: -36%; left: 0; right: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--ease); }
+  /* Only inside World can you turn and zoom the globe; on the homepage it just spins. */
+  .hero__globe :global(canvas) { outline: none; }
+  .hero__globe.is-ready, .hero__globe:has([data-globe-loading]) { opacity: 1; }
+  .hero__loading { position: absolute; inset: 0; display: grid; place-items: center; }
+  .hero__loading span { width: min(88vh, 92%); aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { border-color: var(--line-strong); } }
+  /* A soft pool of shadow behind the words keeps them crisp over the Earth; the bottom fades into the page. */
+  .hero__veil { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 1s var(--ease);
+    background: radial-gradient(44% 30% at 50% 36%, color-mix(in srgb, var(--bg) 78%, transparent) 0%, color-mix(in srgb, var(--bg) 42%, transparent) 58%, transparent 100%),
+      /* The Earth dissolves into the page: a long, eased fade (not a band), fully dark only at the very edge. */
+      linear-gradient(0deg, var(--bg) 0%, var(--bg) 3%, color-mix(in srgb, var(--bg) 86%, transparent) 10%, color-mix(in srgb, var(--bg) 62%, transparent) 19%,
+        color-mix(in srgb, var(--bg) 34%, transparent) 29%, color-mix(in srgb, var(--bg) 12%, transparent) 38%, transparent 46%); }
 
-  /* Entrance */
-  .js .hero-in { opacity: 0; transform: translateY(0.5em); animation: hero-in 1.1s var(--ease) forwards; animation-delay: calc(var(--i) * 90ms + 150ms); }
+  .hero__stage { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 28px; pointer-events: none;
+    transition: transform 0.9s cubic-bezier(.5, 0, .2, 1), opacity 0.7s var(--ease), filter 0.9s var(--ease); }
+  .hero__stage > * { pointer-events: auto; }
+  /* The product name leads; the promise follows close beneath; the line and actions after a breath. */
+  .hero__stage { gap: 0; }
+  /* The one line under the product name. Direct: name, line, two actions, then the Earth does the rest. */
+  .hero__say { margin: clamp(8px, 1vw, 14px) 0 0; max-width: 26em; font-size: clamp(1.15rem, 0.9rem + 1.1vw, 1.9rem); font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; color: rgba(244, 242, 238, 0.88); text-wrap: balance; }
+  .hero__for { margin: clamp(10px, 1vw, 14px) 0 0; max-width: 30em; font-size: clamp(1rem, 0.92rem + 0.35vw, 1.2rem); line-height: 1.4; letter-spacing: -0.01em; color: rgba(244, 242, 238, 0.72); text-wrap: balance; }
+  .hero__studios { flex-basis: 100%; margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; color: rgba(244, 242, 238, 0.7); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
+  .hero__studios a { color: #f4f2ee; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(244, 242, 238, 0.4); text-underline-offset: 4px; padding: 10px 2px; }
+  .hero__studios a:hover { text-decoration-color: #f4f2ee; }
+  .hero__studios a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+  .hero__title { margin: 0; font-size: clamp(4rem, 8.4vw, 9.5rem); line-height: 0.9; letter-spacing: -0.06em; font-weight: 600; color: #f4f2ee; }
+  .hero__promise { margin: clamp(10px, 1.2vw, 18px) 0 0; font-size: clamp(1.7rem, 3.1vw, 3.4rem); line-height: 1.08; letter-spacing: -0.035em; font-weight: 500; color: #f4f2ee; }
+  .hero__value { margin: clamp(12px, 1.2vw, 18px) 0 0; font-size: clamp(1.14rem, 0.96rem + 0.48vw, 1.55rem); line-height: 1.35; letter-spacing: -0.018em; color: rgba(244, 242, 238, 0.82); }
+  .hero__line { display: block; overflow: hidden; padding: 0.04em 0.06em 0.06em; }
+  .hero__line > span { display: inline-block; }
+
+  /* Two actions: Join Opus leads as a warm off-white pill, Explore World follows as a thin glass outline. Both on-palette. */
+  .hero__ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: clamp(24px, 2.8vh, 32px); }
+  .hero__go, .hero__mark { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; min-width: 148px; padding: 0 26px; border-radius: var(--r-pill);
+    font-size: 16px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; border: 1px solid transparent;
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .hero__go { background: #f4f2ee; color: #111; }
+  .hero__go:hover { background: #fff; }
+  .hero__mark, .hero__go { transition-duration: 0.2s; }
+  .hero__go:active { background: #e6e3dd; }
+  .hero__mark { border-color: rgba(244, 242, 238, 0.5); color: #f4f2ee; background: rgba(12, 13, 16, 0.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .hero__mark:hover { background: rgba(244, 242, 238, 0.12); border-color: rgba(244, 242, 238, 0.8); }
+  .hero__go:focus-visible, .hero__mark:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  /* Members: keep the button's place but don't flash the guest label before their own appears. */
+  :global(.is-signed-in) .hero__join:not([data-ready]) { color: transparent; }
+
+  .hero__fallback ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; }
+  .hero__fallback a { display: inline-flex; padding: 8px 12px; border: 1px solid var(--c-ink-600); border-radius: var(--r-pill); font-size: 14px; }
+
+  /* Diving: the words move toward the viewer and dissolve while the camera closes in on the globe. */
+  /* Enter: the words lift away gently and the globe stays. */
+  .hero.is-diving .hero__stage { transform: translateY(-14px); opacity: 0; pointer-events: none; transition: transform 0.7s var(--ease), opacity 0.55s var(--ease); }
+  .hero.is-diving .hero__stage > * { pointer-events: none; }
+  .hero.is-diving .hero__veil { opacity: 0; }
+  /* Leaving for World, the Earth lifts out of the hero into a full-screen layer (see hero-globe.ts), so the
+     hero's edges never cut it. The hero rises above the page below it, still under the header. */
+  .hero.is-diving { z-index: 40; }
+  .hero__globe.is-full { position: fixed; inset: 0 !important; background-color: var(--bg); }
+
+  .hero__globe { background-color: transparent; transition: opacity 1.4s var(--ease), transform 1.2s var(--ease), background-color 0.6s var(--ease); }
+
+
+  .js .hero-in { opacity: 0; transform: translateY(0.5em); animation: hero-in 1.1s var(--ease) forwards; animation-delay: calc(var(--i) * 80ms + 120ms); }
   .js .hero__line .hero-in { transform: translateY(105%); }
   @keyframes hero-in { to { opacity: 1; transform: none; } }
-  @keyframes hero-settle { to { transform: scale(1); } }
 
-  @media (max-width: 640px) {
-    .hero { min-height: 92svh; }
-    .hero__media img { object-position: 22% 40%; }
-    .hero__ctas { width: 100%; }
-    .hero__ctas :global(.btn) { flex: 1 1 100%; }
-    .hero__title em { -webkit-text-stroke-width: 1px; }
-    .hero__eyebrow > span:not(:last-child) { display: none; }
+  /* Map-from-space labels on the globe. */
+  :global(.gl-label) { transform: translate(-50%, -50%); }
+  /* You are here, the Opus way: the OC mark in a dark glass chip, with icy sound waves rippling out. */
+  :global(.gl-label--me) { position: relative; width: 34px; height: 34px; }
+  :global(.gl-label--me span) { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(12, 13, 16, 0.82); border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
+  :global(.gl-label--me img) { width: 18px; height: auto; }
+  :global(.gl-label--me b) { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(169, 199, 236, 0.9);
+    animation: me-wave 2.4s cubic-bezier(.2, .6, .3, 1) infinite; }
+  :global(.gl-label--me b:nth-child(2)) { animation-delay: .8s; }
+  :global(.gl-label--me b:nth-child(3)) { animation-delay: 1.6s; }
+  @keyframes me-wave { from { transform: scale(1); opacity: .9; } to { transform: scale(2.8); opacity: 0; } }
+  /* The names are part of the Earth: they show with it, and step back only while the page is arriving. */
+  .hero.is-entering :global(.gl-label--land), .hero.is-entering :global(.gl-label--sea), .hero.is-entering :global(.gl-label--city) { opacity: 0 !important; }
+  :global(.gl-tip) { padding: 8px 10px; background: var(--glass); border: 1px solid var(--line-strong); border-radius: 6px; font: 13px var(--font-sans); color: var(--text); display: flex; flex-direction: column; gap: 2px; }
+  :global(.gl-tip span) { color: var(--text-3); font-size: 12px; }
+
+  /* Phones: the same composition, tighter. The Earth fills the lower half, behind and beneath the words. */
+  @media (max-width: 760px) {
+    .hero { min-height: max(calc(100svh - 48px), 620px); padding: 108px 20px calc(32px + env(safe-area-inset-bottom)); }
+    .hero__globe { top: 35%; bottom: -33%; left: -18%; right: -18%; }
+    .hero__title { font-size: clamp(3.6rem, 19vw, 5.2rem); }
+    .hero__promise { margin-top: 4px; font-size: clamp(1.55rem, 7.4vw, 2.1rem); }
+    .hero__value { font-size: 1.1rem; max-width: 21em; }
+    .hero__ctas { gap: 10px; margin-top: 24px; }
+    .hero__go, .hero__mark { min-height: 48px; min-width: 0; padding: 0 22px; font-size: 15px; }
+    .hero__veil { background: radial-gradient(80% 30% at 50% 26%, color-mix(in srgb, var(--bg) 65%, transparent) 0%, transparent 100%), linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 8%, color-mix(in srgb, var(--bg) 30%, transparent) 18%, transparent 30%); }
   }
+
+  /* Launch layout (brief, 2026-11-21): copy on the left, the globe on the right, on wide screens. Narrower screens
+     keep the stacked composition above, with the same words. */
+  .hero__greet { margin: 0 0 16px; font-size: clamp(14px, 0.8rem + 0.3vw, 17px); line-height: 1.4; }
+  .hero__greet a { color: rgba(244, 242, 238, 0.72); text-decoration: none; }
+  .hero__greet b { font-weight: 500; color: #f4f2ee; }
+  .hero__greet a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .hero__eyebrow { margin: 0 0 18px; font-size: 14px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(244, 242, 238, 0.7); }
+  .hero__title { text-wrap: balance; }
+  @media (max-width: 999px) {
+    .hero__title { font-size: clamp(2.7rem, 9.2vw, 5.2rem); line-height: 0.98; max-width: 11em; }
+    .hero .hero__value { white-space: normal; max-width: 26em; }
+    .hero__ctas { margin-top: 24px; }
+  }
+  @media (max-width: 760px) {
+    .hero__title { font-size: clamp(2.5rem, 12.4vw, 3.6rem); font-weight: 300; letter-spacing: -0.04em; }
+    .hero__eyebrow { margin-bottom: 10px; font-size: 13px; }
+    .hero__value { font-size: 1.05rem; }
+  }
+  /* Desktop: the same centered composition, larger. The Earth rises from the bottom like a horizon. */
+  @media (min-width: 1000px) {
+    .hero .hero__title { font-size: clamp(3.2rem, 5.4vw, 6.2rem); line-height: 1.02; letter-spacing: -0.045em; font-weight: 300; max-width: 12em; }
+    .hero__ctas { margin-top: 36px; }
+  }
+  :global(html:not([data-motion='fluid'])) .hero__stage { transition: none; }
 </style>
+

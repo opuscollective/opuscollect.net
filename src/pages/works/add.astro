@@ -1,0 +1,318 @@
+---
+/**
+ * Add what you worked on (Bogo 2026-12-06: "a résumé, but it shouldn't feel like filling one out"). One search box over
+ * the song catalogue (or a pasted link), tap the song, tap what you did: it is on the profile. No form, no verification.
+ * Songs that can't be found are added by hand in My Works.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { CREDIT_ROLES, CREDIT_ROLE_KEYS } from '@/data/music';
+import { getMyProfile } from '@/server/profiles';
+import { artistLinkOn, readConnections } from '@/server/connected';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/works/add');
+const env = Astro.locals.runtime.env;
+const profile = await getMyProfile(env.DB, user.id);
+if (!profile) return Astro.redirect('/start');
+// What they most likely did comes first: the roles that match their Primary Specialty.
+// A linked Spotify artist page (Connected accounts) offers its releases to review and add, one tap each.
+const linkedArtist = artistLinkOn(env) ? (await readConnections(env, user.id).catch(() => null))?.artist ?? null : null;
+const mine = profile.primarySpecialty;
+const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
+  .map((k) => ({ k, label: CREDIT_ROLES[k].label }));
+---
+<BaseLayout title="Add a work" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg aw" data-aw data-me={profile.displayName} data-roles={JSON.stringify(roles)} data-live={profile.status === 'published' ? '1' : ''}>
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Add a work</h1>
+          <p class="pg-sub">Search a song or project, then tap what you did on it. It joins your profile straight away.</p>
+        </div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/works/mine">My Works</a></div>
+      </header>
+
+      <div class="aw__search">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
+        <input class="aw__q" type="search" data-q placeholder="Song or artist name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Song or artist name, or paste a link" autofocus />
+      </div>
+      <p class="aw__say" data-say role="status"></p>
+
+      <div data-stage>
+        <div class="state state--plain aw__idle" data-idle>
+          <p>Works from Spotify and Apple Music come up as you type. A pasted link works too.</p>
+          {linkedArtist && <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-mine>Find my releases</button></div>}
+        </div>
+        <ul class="aw__grid" data-results role="list" hidden></ul>
+        <div class="state" data-empty hidden>
+          <h3>Nothing found</h3>
+          <p data-empty-text>Try the artist’s name with the title, or paste a link to the song.</p>
+          <div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/mine?add=1">Add it by hand</a></div>
+        </div>
+        <div class="state state--error" data-failed hidden>
+          <h3>Search isn’t working right now</h3>
+          <p data-failed-text>You can try again in a moment, or add the work by hand: a title, its artwork and your role.</p>
+          <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-retry>Try again</button><a class="btn-app" href="/works/mine?add=1">Add it by hand</a></div>
+        </div>
+      </div>
+
+      <section class="aw__added aw__sec" data-added hidden>
+        <div class="sec-head"><h2>On your profile <small data-count></small></h2></div>
+        <ul class="aw__rows" data-added-list role="list"></ul>
+        <div class="state__acts"><a class="btn-app" href={`/${profile.handle}#works`}>Done</a></div>
+      </section>
+
+      <p class="aw__fine"><a class="link" href="/works/mine?add=1">Can’t find it? Add it by hand</a></p>
+    </div>
+  </section>
+
+  <dialog class="sheet" id="aw-role" aria-labelledby="aw-role-t">
+    <div class="sheet__head"><h2 id="aw-role-t">What did you do?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="sheet__body">
+      <div class="aw__pickwork"><span class="aw__pickart" data-pick-art></span><span class="aw__t"><b data-pick-title></b><small data-pick-sub></small></span></div>
+      <div class="aw__roles" data-roles-grid></div>
+      <p class="aw__saymore" data-pick-say role="status"></p>
+    </div>
+    <div class="sheet__foot"><button class="btn-app btn-app--lg" type="button" data-sheet-close>Done</button></div>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import { appleJson, appleSongSearch } from '@/lib/apple-direct';
+  import { parseItunes, parseItunesAlbums, rankFound } from '@/server/works-parse';
+  interface Found { project?: boolean; title: string; artist: string; album: string; kind: string; releaseDate: string; artwork: string; links: Record<string, string | undefined> }
+  const root = document.querySelector<HTMLElement>('[data-aw]');
+  if (root) {
+    const q = root.querySelector<HTMLInputElement>('[data-q]')!;
+    const say = root.querySelector<HTMLElement>('[data-say]')!;
+    const list = root.querySelector<HTMLElement>('[data-results]')!;
+    const idle = root.querySelector<HTMLElement>('[data-idle]')!;
+    const emptyBox = root.querySelector<HTMLElement>('[data-empty]')!;
+    const emptyText = root.querySelector<HTMLElement>('[data-empty-text]')!;
+    const failedBox = root.querySelector<HTMLElement>('[data-failed]')!;
+    const failedText = root.querySelector<HTMLElement>('[data-failed-text]')!;
+    const added = root.querySelector<HTMLElement>('[data-added]')!;
+    const addedList = root.querySelector<HTMLElement>('[data-added-list]')!;
+    const count = root.querySelector<HTMLElement>('[data-count]')!;
+    const dlg = document.getElementById('aw-role') as HTMLDialogElement;
+    const grid = dlg.querySelector<HTMLElement>('[data-roles-grid]')!;
+    const pickSay = dlg.querySelector<HTMLElement>('[data-pick-say]')!;
+    const roles = JSON.parse(root.dataset.roles!) as { k: string; label: string }[];
+    const live = root.dataset.live === '1';
+    let found: Found[] = [];
+    let seq = 0;
+    const done = new Map<string, { w: Found; roles: string[] }>();
+    const keyOf = (w: Found) => (w.title + '|' + w.artist).toLowerCase();
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const artOf = (w: Found, size = '300x300') => (w.artwork ? `url(${JSON.stringify(w.artwork.replace('600x600', size))})` : '');
+    const sub = (w: Found) => [w.project ? (w.kind === 'ep' ? 'EP' : 'Album') : '', w.artist, w.releaseDate.slice(0, 4)].filter(Boolean).join(' · ');
+    const toast = (t: string, error = false) => (window as unknown as { opusToast: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
+
+    // One search state at a time: idle, searching (skeletons), results, nothing found, failed.
+    const view = (v: 'idle' | 'busy' | 'results' | 'empty' | 'failed') => {
+      idle.hidden = v !== 'idle'; list.hidden = v !== 'results' && v !== 'busy'; emptyBox.hidden = v !== 'empty'; failedBox.hidden = v !== 'failed';
+    };
+    const skeletons = () => { list.replaceChildren(...Array.from({ length: 8 }, () => { const li = el('li', 'aw__card'); li.append(el('span', 'aw__cover skel'), el('span', 'skel aw__sk1'), el('span', 'skel aw__sk2')); return li; })); view('busy'); };
+
+    let current: Found | null = null;
+    const drawRoles = () => {
+      const had = done.get(keyOf(current!))?.roles ?? [];
+      grid.replaceChildren(...roles.map((r) => {
+        const b = el('button', 'aw__role', r.label); b.type = 'button';
+        const on = had.includes(r.label);
+        b.setAttribute('aria-pressed', String(on)); b.disabled = on;
+        b.addEventListener('click', () => add(current!, r, b));
+        return b;
+      }));
+    };
+    const openPick = (w: Found) => {
+      current = w; pickSay.textContent = '';
+      (dlg.querySelector('[data-pick-art]') as HTMLElement).style.backgroundImage = artOf(w, '240x240');
+      dlg.querySelector('[data-pick-title]')!.textContent = w.title;
+      dlg.querySelector('[data-pick-sub]')!.textContent = sub(w);
+      drawRoles();
+      dlg.showModal();
+    };
+    const card = (w: Found) => {
+      const li = el('li', 'aw__card');
+      const b = el('button', 'aw__cardbtn'); b.type = 'button';
+      const art = el('span', 'aw__cover'); if (w.artwork) art.style.backgroundImage = artOf(w);
+      if (done.has(keyOf(w))) art.append(el('span', 'aw__check', 'Added'));
+      b.append(art, el('b', 'aw__ctitle', w.title), el('small', 'aw__csub', sub(w)));
+      b.addEventListener('click', () => openPick(w));
+      li.append(b);
+      return li;
+    };
+    const drawAdded = () => {
+      added.hidden = done.size === 0;
+      count.textContent = String(done.size);
+      addedList.replaceChildren(...[...done.values()].reverse().map(({ w, roles: rs }) => {
+        const li = el('li', 'aw__row');
+        const art = el('span', 'aw__rowart'); if (w.artwork) art.style.backgroundImage = artOf(w, '120x120');
+        const t = el('span', 'aw__t'); t.append(el('b', '', w.title), el('small', '', [rs.join(', '), w.artist].filter(Boolean).join(' · ')));
+        li.append(art, t);
+        return li;
+      }));
+    };
+    const add = async (w: Found, r: { k: string; label: string }, chip: HTMLButtonElement) => {
+      chip.disabled = true; chip.dataset.busy = '';
+      try {
+        const res = await fetch('/api/works/quick', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ work: w, role: r.k }) });
+        const d = (await res.json().catch(() => ({}))) as { error?: string; published?: boolean };
+        if (!res.ok) throw new Error(d.error ?? 'That didn’t save. Try again.');
+        chip.setAttribute('aria-pressed', 'true');
+        const cur = done.get(keyOf(w)) ?? { w, roles: [] };
+        cur.roles.push(r.label); done.set(keyOf(w), cur);
+        pickSay.textContent = live || d.published ? 'On your profile. Add another role, or tap Done.' : 'Saved. It shows once your profile is live.';
+        toast(live || d.published ? `${w.title} is on your profile` : `${w.title} is saved`);
+        drawAdded(); draw();
+      } catch (e) { chip.disabled = false; pickSay.textContent = (e as Error).message; toast((e as Error).message, true); }
+      delete chip.dataset.busy;
+    };
+
+    const draw = () => { list.replaceChildren(...found.map(card)); view(found.length ? 'results' : 'idle'); };
+    // Spotify and Apple are asked together. Once Apple has refused Opus's server, this browser asks Apple itself
+    // (and the server only Spotify) for the rest of the visit; Deezer stands in when nothing else answered.
+    let direct = false;
+    const me = root.dataset.me ?? '';
+    const NAME: Record<string, string> = { spotify: 'Spotify', apple: 'Apple Music', deezer: 'Deezer' };
+    type Ans = { results?: Found[]; error?: string; via?: string[]; apple?: boolean; spotifyNote?: string };
+    const server = async (v: string, src = '') => {
+      const res = await fetch('/api/works/search?q=' + encodeURIComponent(v) + (src ? '&src=' + src : ''), { credentials: 'same-origin' });
+      return { ok: res.ok, status: res.status, d: (await res.json().catch(() => ({}))) as Ans };
+    };
+    const appleDirect = async (v: string): Promise<Found[] | null> => {
+      const [songs, albums] = await Promise.all([appleJson(appleSongSearch(v)), appleJson(appleSongSearch(v, 6, 'album'))]);
+      return songs ? ([...parseItunesAlbums(albums), ...parseItunes(songs)] as Found[]) : null;
+    };
+    const songs = async (v: string): Promise<{ list: Found[]; note: string }> => {
+      let list: Found[] = []; let via: string[] = []; let spNote = '';
+      // Whether any catalogue answered at all (even with nothing): "Nothing found" is only true when one did.
+      let answered = false;
+      if (!direct) {
+        const a = await server(v).catch(() => null);
+        if (a?.ok) { list = a.d.results ?? []; via = a.d.via ?? []; spNote = a.d.spotifyNote ?? ''; answered = via.length > 0; }
+        else if (a && a.status !== 502 && a.status < 500) throw new Error(a.d.error ?? 'Search is unavailable right now.');
+        if (!a?.ok || a.d.apple === false) direct = true;
+        if (direct) { const ap = await appleDirect(v); if (ap) answered = true; if (ap?.length) { list = [...list, ...ap]; via.push('apple'); } }
+      } else {
+        const [a, ap] = await Promise.all([server(v, 'spotify').catch(() => null), appleDirect(v)]);
+        if (a?.ok) { list = a.d.results ?? []; via = a.d.via ?? []; spNote = a.d.spotifyNote ?? ''; answered = via.length > 0; }
+        if (ap) answered = true;
+        if (ap?.length) { list = [...list, ...ap]; via.push('apple'); }
+      }
+      if (!list.length && !via.length) { const z = await server(v, 'deezer').catch(() => null); if (z?.ok) { answered = true; list = z.d.results ?? []; if (list.length) via = ['deezer']; } }
+      if (!answered) throw new Error('Spotify and Apple Music can’t be reached right now.');
+      const from = via.length ? 'Results from ' + via.map((k) => NAME[k] ?? k).join(' and ') : '';
+      return { list: rankFound(list, v, me).slice(0, 18), note: [from, spNote].filter(Boolean).join(' · ') };
+    };
+    const run = async () => {
+      const v = q.value.trim();
+      const mine = ++seq;
+      if (v.length < 2) { found = []; draw(); say.textContent = ''; return; }
+      const link = /https?:\/\//i.test(v);
+      say.textContent = link ? 'Looking up that link…' : 'Searching…';
+      skeletons();
+      // A slow catalogue never leaves the page hanging without a way forward.
+      const slow = window.setTimeout(() => { if (mine === seq) say.textContent = 'Still looking. The music catalogues are slow to answer; you can add it by hand below instead.'; }, 4000);
+      try {
+        let note = '';
+        if (link) {
+          const res = await fetch('/api/works/link?url=' + encodeURIComponent(v), { credentials: 'same-origin' });
+          const d = (await res.json().catch(() => ({}))) as { result?: Found | null; error?: string };
+          if (mine !== seq) return;
+          if (!res.ok) throw new Error(d.error ?? 'Search is unavailable right now.');
+          found = d.result ? [d.result] : [];
+        } else {
+          const r = await songs(v);
+          if (mine !== seq) return;
+          found = r.list; note = r.note;
+        }
+        say.textContent = found.length ? note : '';
+        if (found.length) { draw(); if (link) list.querySelector<HTMLButtonElement>('.aw__cardbtn')?.click(); }
+        else { emptyText.textContent = link ? 'That link didn’t come up. Search the song’s name instead, or add it by hand.' : 'Try the artist’s name with the title, or paste a link to the song.'; view('empty'); }
+      } catch (e) {
+        if (mine !== seq) return;
+        found = []; say.textContent = '';
+        failedText.textContent = ((e as Error).message || 'Search is unavailable right now.') + ' Try again in a moment, or add the work by hand: a title, its artwork and your role.';
+        view('failed');
+      } finally { clearTimeout(slow); }
+    };
+    // "Add it by hand" takes what was typed with it, so the title isn't typed twice.
+    const byHand = () => { const v = q.value.trim(); root.querySelectorAll<HTMLAnchorElement>('a[href^="/works/mine?add=1"]').forEach((a) => { a.href = '/works/mine?add=1' + (v && !/^https?:/i.test(v) ? '&title=' + encodeURIComponent(v.slice(0, 120)) : ''); }); };
+    q.addEventListener('input', byHand);
+    let timer = 0;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 280); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); } });
+    // Find my releases: the linked artist page's albums and singles, as a list to review. Each is added only by a tap.
+    let last: 'search' | 'mine' = 'search';
+    const findMine = async () => {
+      last = 'mine'; const mine = ++seq;
+      say.textContent = 'Asking Spotify…'; skeletons();
+      try {
+        const res = await fetch('/api/connect/releases', { credentials: 'same-origin' });
+        const d = (await res.json().catch(() => ({}))) as { releases?: Found[]; artist?: string; error?: string };
+        if (mine !== seq) return;
+        if (!res.ok) throw new Error(d.error || 'Spotify didn’t answer.');
+        found = d.releases ?? [];
+        if (found.length) { draw(); say.textContent = 'From ' + (d.artist || 'your artist page') + ' on Spotify. Tap one, then what you did.'; }
+        else { say.textContent = ''; emptyText.textContent = 'Spotify lists no albums or singles on your linked artist page. Search for a song instead.'; view('empty'); }
+      } catch (e) {
+        if (mine !== seq) return;
+        found = []; say.textContent = '';
+        failedText.textContent = ((e as Error).message || 'Spotify didn’t answer.') + ' Try again in a moment, or search for a song instead.';
+        view('failed');
+      }
+    };
+    root.querySelector('[data-mine]')?.addEventListener('click', findMine);
+    q.addEventListener('input', () => { last = 'search'; });
+    root.querySelector('[data-retry]')?.addEventListener('click', () => (last === 'mine' ? findMine() : run()));
+    dlg.addEventListener('close', () => { if (found.length) draw(); });
+  }
+</script>
+
+<style is:global>
+  .aw__search { position: sticky; top: calc(var(--hdr-h, 0px) + 8px); z-index: 2; display: flex; align-items: center; gap: 12px; height: 64px; max-width: 760px; padding: 0 22px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-3); }
+  .aw__search:focus-within { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
+  .aw__q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 18px; }
+  .aw__q::placeholder { color: var(--text-3); }
+  .aw__q::-webkit-search-cancel-button { -webkit-appearance: none; }
+  .aw__say { min-height: 20px; margin: 12px 8px 4px; font-size: var(--fs-sub); color: var(--text-3); }
+  .aw__idle { padding: 4px 8px; }
+  .aw__idle p { font-size: var(--fs-body); }
+  .aw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 26px 18px; margin: 18px 0 0; padding: 0; list-style: none; }
+  @media (max-width: 480px) { .aw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } }
+  .aw__card { min-width: 0; }
+  .aw__cardbtn { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .aw__cover { position: relative; display: block; aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-card); background: var(--fill-2) center / cover no-repeat; transition: transform var(--m-card) var(--m-ease); }
+  @media (hover: hover) { .aw__cardbtn:hover .aw__cover { transform: translateY(-3px); } }
+  .aw__cardbtn:focus-visible { outline: none; }
+  .aw__cardbtn:focus-visible .aw__cover { outline: var(--focus-ring); outline-offset: 3px; }
+  .aw__ctitle { font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__csub { font-size: var(--fs-sub); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__check { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-meta); font-weight: var(--fw-title); }
+  .aw__sk1 { height: 16px; width: 70%; margin-top: 2px; } .aw__sk2 { height: 14px; width: 50%; margin-top: 6px; }
+  .aw__sec { margin-top: clamp(36px, 5vw, 56px); }
+  .aw__sec .sec-head h2 small { margin-left: 8px; font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
+  .aw__rows { display: flex; flex-direction: column; margin: 0 0 18px; padding: 0; list-style: none; max-width: 760px; }
+  .aw__row { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+  .aw__row + .aw__row { border-top: 1px solid var(--line-faint); }
+  .aw__rowart { flex: none; width: 56px; height: 56px; border-radius: var(--r-sm); background: var(--fill-2) center / cover no-repeat; }
+  .aw__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .aw__t b { font-size: var(--fs-body); font-weight: var(--fw-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__t small { font-size: var(--fs-sub); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aw__pickwork { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+  .aw__pickart { flex: none; width: 88px; height: 88px; border-radius: var(--r-md); background: var(--fill-2) center / cover no-repeat; }
+  .aw__pickwork .aw__t b { font-size: var(--fs-sec); white-space: normal; }
+  .aw__roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 641px) { .aw__roles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .aw__role { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 12px; border: 0; border-radius: var(--r-md); background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-ui); text-align: center; line-height: 1.2; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
+  .aw__role:hover:not(:disabled) { background: var(--line); }
+  .aw__role:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .aw__role[aria-pressed='true'] { background: var(--text); color: var(--bg); opacity: 1; }
+  .aw__role[aria-pressed='true']::before { content: '✓'; margin-right: 8px; }
+  .aw__saymore { min-height: 20px; margin: 14px 2px 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .aw__fine { margin: 28px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+</style>

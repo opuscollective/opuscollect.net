@@ -1,0 +1,71 @@
+---
+/** Post a paid opportunity: what you need and what you can pay. Optionally for one of your Demos. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { CATEGORIES, SERVICE_LIMITS, isCategory } from '@/lib/services';
+import { servicesReady } from '@/server/services';
+import { demosReady } from '@/server/demos';
+import { getMyProfile } from '@/server/profiles';
+import '@/styles/app.css';
+import '@/styles/services.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/opportunities/new'));
+const env = Astro.locals.runtime.env;
+if (!(await servicesReady(env))) return new Response(null, { status: 404 });
+const me = await getMyProfile(env.DB, user.id);
+if (!me || me.status !== 'published' || !user.emailVerified) return Astro.redirect('/services/mine');
+const demos = (await demosReady(env.DB)) ? (await env.DB.prepare("SELECT id, title FROM demos WHERE owner_user_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 40").bind(user.id).all<{ id: string; title: string }>()).results : [];
+const demoPick = Astro.url.searchParams.get('demo') ?? '';
+const catPick = Astro.url.searchParams.get('cat');
+const cat = isCategory(catPick) ? catPick : '';
+---
+<BaseLayout title="Post a paid opportunity" noindex>
+  <section class="app">
+    <div class="pg pg--form sv">
+      <a class="sv__back" href="/services?tab=opportunities"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Paid opportunities</a>
+      <p class="sv-top"><span class="paid">Paid</span></p>
+      <h1 class="pg-title">What do you need?</h1>
+      <p class="pg-sub sv__lede">This is for work you will pay for. To find collaborators without payment, open a Demo to collaboration instead.</p>
+      <form class="sv-form" data-opp novalidate>
+        <label class="field"><span>In one line</span><input class="input" name="title" maxlength="90" autocomplete="off" placeholder="For example: Mixing engineer for a 4-song EP" required /></label>
+        <fieldset class="field">
+          <legend>Kind of work</legend>
+          <div class="chips">{CATEGORIES.map(([k, label]) => <label class="chip"><input type="radio" name="category" value={k} checked={cat === k} /><span>{label}</span></label>)}</div>
+        </fieldset>
+        <label class="field"><span>The work</span><textarea class="textarea" name="description" maxlength="1200" placeholder="What it is, what you have so far, what you want back."></textarea></label>
+        <fieldset class="field">
+          <legend>Budget in US dollars <small>Optional. Leave empty to let professionals quote.</small></legend>
+          <div class="sv-two">
+            <label class="field"><span>From</span><input class="input" name="budgetMin" inputmode="decimal" autocomplete="off" /></label>
+            <label class="field"><span>Up to</span><input class="input" name="budgetMax" inputmode="decimal" autocomplete="off" /></label>
+          </div>
+          <small>Projects start at ${SERVICE_LIMITS.minCents / 100}.</small>
+        </fieldset>
+        <fieldset class="field">
+          <legend>How</legend>
+          <div class="sv-seg">
+            <label><input type="radio" name="mode" value="remote" checked /><span>Remote</span></label>
+            <label><input type="radio" name="mode" value="in_person" /><span>In person</span></label>
+            <label><input type="radio" name="mode" value="both" /><span>Either</span></label>
+          </div>
+        </fieldset>
+        <label class="field"><span>Needed by <small>Optional</small></span><input class="input" name="neededBy" maxlength="80" autocomplete="off" placeholder="For example: end of January" /></label>
+        {demos.length > 0 && (
+          <label class="field"><span>For one of your Demos <small>Optional</small></span>
+            <select class="input select" name="demoId"><option value="">None</option>{demos.map((d) => <option value={d.id} selected={d.id === demoPick}>{d.title}</option>)}</select>
+            <small>Naming a Demo shares nothing. You choose who hears it after you accept a proposal.</small>
+          </label>
+        )}
+        <div data-status class="form-status"></div>
+        <button class="btn-app btn-app--lg btn-app--block" type="submit">Post</button>
+        <p class="sv-fine">Members of Opus can see this and send you proposals. You are not committed to anything until you accept one.</p>
+      </form>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { bindForm } from '@/scripts/form';
+  const form = document.querySelector<HTMLFormElement>('[data-opp]')!;
+  bindForm(form, { url: '/api/services/opportunity', busyLabel: 'Posting…', onSuccess: (d) => location.assign('/opportunities/' + String(d.id)) });
+</script>

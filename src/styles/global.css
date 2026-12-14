@@ -1,4 +1,10 @@
 @import './tokens.css';
+@import './system.css';
+/* The wordmark's face (Bogo 2026-11-29): Space Grotesk, OFL, self-hosted (public/fonts). Used only for "OPUS COLLECTIVE". */
+@font-face { font-family: 'Space Grotesk'; font-weight: 500; font-style: normal; font-display: swap; src: url('/fonts/space-grotesk-500.woff2') format('woff2'); }
+.wordmark { font-family: 'Space Grotesk', var(--font-sans); font-weight: 500; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+/* The hidden attribute always wins over component display rules. */
+[hidden] { display: none !important; }
 
 /* ---------- Reset ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -16,6 +22,11 @@ body {
   overflow-x: clip;
 }
 img, svg, video { display: block; max-width: 100%; }
+.logo { filter: var(--logo-filter); }
+/* A section forced dark (the globe hero) re-reads its text colour from its own tokens. */
+.tone-dark { color: var(--text); }
+.link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.link:hover { text-decoration-color: var(--accent); }
 h1, h2, h3, h4, p, figure, blockquote, ul, ol { margin: 0; }
 ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
 h1, h2, h3, h4 { font-weight: 500; text-wrap: balance; }
@@ -25,8 +36,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 ::selection { background: var(--c-white); color: var(--c-black); }
 
-:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 4px; border-radius: 2px; }
-.on-paper :focus-visible { --c-focus: var(--c-paper-ink); }
+:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 2px; }
+.on-paper :focus-visible { --focus: var(--c-paper-ink); }
 
 .skip-link {
   position: absolute; left: var(--s-4); top: -100px; z-index: 100;
@@ -55,23 +66,166 @@ button { cursor: pointer; }
 .t-h3 { font-size: var(--t-h3); line-height: var(--lh-snug); letter-spacing: -0.025em; font-weight: 500; }
 .t-lead { font-size: var(--t-lead); line-height: 1.55; color: var(--c-fg-subtle); }
 .on-paper .t-lead, .section--paper .t-lead { color: var(--c-paper-muted); }
-.t-meta {
-  font-family: var(--font-mono); font-size: var(--t-meta); font-weight: 500;
-  letter-spacing: var(--tr-meta); text-transform: uppercase;
-}
+/* .t-meta is the shared caps label (system.css): sans, never mono. */
 .dim { color: var(--c-fg-faint); }
-.section--paper .dim { color: #7d776f; }
+.section--paper .dim { color: var(--c-paper-faint); }
 
-/* ---------- Reveal on scroll (enhancement only) ---------- */
-.js [data-reveal] {
-  opacity: 0; transform: translateY(24px);
-  transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease);
-  transition-delay: var(--d, 0s);
-}
-.js [data-reveal].is-in { opacity: 1; transform: none; }
+/* ---------- Reveal on scroll: retired ----------
+   Motion system (2026-11-15): large sections no longer animate just because they scroll into view. The attribute
+   stays in markup (and the script still marks it .is-in), but it changes nothing. */
+.js [data-reveal] { transform: none; }
 
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .js [data-reveal] { opacity: 1; transform: none; }
+/* ---------- Moving between pages ----------
+   Browsers with cross-document view transitions crossfade one page into the next, quickly, while the header and
+   the Opus launcher stay put. The new page is never held back for the animation. Others simply navigate. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-out var(--m-page-out) var(--m-ease-in) both; }
+::view-transition-new(root) { animation: vt-in var(--m-page) var(--m-ease) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(4px); } }
+/* A person's photo grows from the World preview into their profile as one element (names are pf-<handle>). */
+::view-transition-group(*) { animation-duration: var(--m-page); animation-timing-function: var(--m-ease); }
+.hdr { view-transition-name: site-header; }
+/* The header doesn't fade or ghost between pages: it simply stays. */
+::view-transition-group(site-header) { animation: none; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+.oa-launch { view-transition-name: opus-launch; }
+
+/* Without view transitions, app pages fade in once (no stagger, no slide), so arriving never flashes. */
+@supports not (view-transition-name: none) {
+  .js main > .app .app__wrap { animation: page-in var(--m-page) var(--m-ease) both; }
+  @keyframes page-in { from { opacity: 0; } }
 }
+
+/* ---------- Motion modes (see src/lib/motion.ts) ----------
+   Reduced: no page transition, no smooth scrolling; tokens already halve durations.
+   Off: nonessential animation and transition end instantly. Loading indicators marked .m-essential keep going. */
+html[data-motion='reduced'] { scroll-behavior: auto; }
+html[data-motion='off'] { scroll-behavior: auto !important; }
+html[data-motion='off'] :not(.m-essential), html[data-motion='off'] :not(.m-essential)::before, html[data-motion='off'] :not(.m-essential)::after {
+  animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; transition-delay: 0s !important;
+}
+html:not([data-motion='fluid'])::view-transition-old(root), html:not([data-motion='fluid'])::view-transition-new(root) { animation: none; }
+html:not([data-motion='fluid'])::view-transition-group(*) { animation-duration: 0s; }
+
+/* Explore World: "Preparing your world", shown on the homepage as the Earth turns to the visitor's area and kept in
+   the same place on World until the zoom into their city begins. One quiet glass pill, no glow. */
+.opus-prep {
+  position: fixed; left: 50%; bottom: calc(clamp(56px, 16vh, 150px) + env(safe-area-inset-bottom)); z-index: 60;
+  margin: 0; padding: 11px 20px; transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+  border-radius: 999px; background: rgba(12, 13, 16, 0.58); border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  color: #f4f4f4; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap;
+  transition: opacity 0.6s cubic-bezier(.2, .7, .2, 1), transform 0.6s cubic-bezier(.2, .7, .2, 1);
+}
+.opus-prep.is-in { opacity: 1; transform: translate(-50%, 0); }
+.opus-prep.is-out { opacity: 0; transform: translate(-50%, -4px); transition-duration: 0.45s; }
+html:not([data-motion='fluid']) .opus-prep, html:not([data-motion='fluid']) .opus-prep.is-out { transition: none; }
+
+/* Phones: floating launchers step aside while scrolling down (see BaseLayout). */
+@media (max-width: 720px) {
+  .fl-away .oa-launch, .fl-away .om-launch { opacity: 0; pointer-events: none; transform: translateY(10px); }
+}
+
+/* The homepage invites with its own actions: no floating Ask Opus or Messages for visitors who aren't signed in. */
+html:not(.is-signed-in) body:has([data-hero]) .oa-launch, html:not(.is-signed-in) body:has([data-hero]) .om-launch { display: none; }
+
+/* Names on the Earth, the same on the homepage globe and the World globe (src/data/globe-labels.ts). */
+.gl-label { pointer-events: none; white-space: nowrap; text-align: center; transition: opacity .4s var(--ease, ease);
+  font-family: var(--font-sans); text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.6); }
+.gl-label--land { font-size: 11px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: rgba(255,255,255,.92); }
+.gl-label--sea { max-width: 7em; white-space: normal; font-size: 11px; font-style: italic; font-weight: 500; letter-spacing: .06em; line-height: 1.15; color: rgba(150,200,240,.85); }
+/* The element is centred on the place; the shift puts the dot there and the name to its right. */
+.gl-label--city { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; color: #fff; translate: calc(50% - 3px) 0; }
+.gl-label--city i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
+@media (max-width: 760px) { .gl-label--land, .gl-label--sea { font-size: 9.5px; } .gl-label--city { font-size: 10px; } }
+/* World: once the street map takes over (around zoom 3.5), its own place names do the job. */
+.labels-off .gl-label, .gl-label.is-far, .gl-label.is-crowded { opacity: 0 !important; }
+.maplibregl-marker.gl-label { z-index: 0; }
+
+/* Activity on the homepage Earth: dark glass chips for the busiest cities and for live listening parties. */
+.gl-chip { display: inline-flex; flex-direction: column-reverse; align-items: center; gap: 5px; translate: 0 calc(-50% + 4px); color: #f4f4f4; text-decoration: none; font-family: var(--font-sans); transition: opacity .4s var(--ease, ease); cursor: pointer; }
+.gl-chip i { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .2); }
+.gl-chip span { display: flex; flex-direction: column; padding: 6px 11px 7px; border-radius: 11px; background: rgba(17, 17, 19, .72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 0 0 1px rgba(244, 244, 244, .14), 0 12px 28px -14px rgba(0, 0, 0, .8); font-size: 12.5px; font-weight: 500; line-height: 1.25; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.gl-chip small { font-size: 11px; font-weight: 400; color: rgba(244, 244, 244, .68); }
+.gl-chip em { font-style: normal; letter-spacing: .05em; text-transform: uppercase; font-size: 9.5px; }
+.gl-chip b { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #ff8a80; }
+.gl-chip { z-index: 2; }
+.gl-chip--live { z-index: 3; }
+.gl-chip.is-cut { opacity: 0 !important; pointer-events: none !important; }
+.gl-chip--live i { background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out infinite; }
+.gl-chip:hover span, .gl-chip:focus-visible span { background: rgba(17, 17, 19, .9); box-shadow: 0 0 0 1px rgba(244, 244, 244, .32), 0 12px 28px -14px rgba(0, 0, 0, .8); }
+.gl-chip:focus-visible { outline: none; }
+@keyframes wparty { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 79, .55); } 100% { box-shadow: 0 0 0 16px rgba(255, 90, 79, 0); } }
+@media (max-width: 760px) { .gl-chip span { font-size: 11.5px; padding: 5px 9px 6px; } .gl-chip small { font-size: 10px; } }
+
+/* ---------- Live status and people as circles (Bogo 2026-11-29) ----------
+   Shape says what a thing is: a person is a circle with the name under it; studios, venues, events and sessions
+   stay rectangular cards. `.st-dot` (Online), `.st-note` (the member's short note) and `.st-hours` (a studio's
+   Open now / Closed) are drawn by src/scripts/live-status.ts from real facts only; absent when there is nothing true
+   to say. Sage (--c-live) is the availability colour, so it carries Online and Open now and nothing else. */
+[data-face] { position: relative; }
+.st-dot { position: absolute; right: 8%; bottom: 8%; z-index: 3; width: 13px; height: 13px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2.5px var(--c-bg); }
+/* Creating now (Opus Presence): a red ring around the circle while the member is in a live public Session. Red = Live only. */
+.st-live { position: absolute; inset: -3px; z-index: 2; border-radius: 50%; box-shadow: 0 0 0 2px var(--now); pointer-events: none; }
+/* The note sits over the top of the picture like a thought: two short lines at most. */
+.st-note { position: absolute; left: 50%; top: -12px; z-index: 3; transform: translateX(-50%); width: max-content; max-width: 128%; padding: 5px 10px 6px; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 18px -10px rgb(0 0 0 / 0.35);
+  font-size: 11.5px; font-weight: 450; line-height: 1.25; letter-spacing: 0; text-align: center; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; pointer-events: none; }
+.st-hours { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; color: var(--c-fg-faint, var(--text-3)); }
+.st-hours::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
+.st-hours.is-open { color: var(--c-live); }
+.st-hours.is-open::before { opacity: 1; }
+.st-hours[hidden] { display: none; }
+/* No photo and no release yet: the quiet mark on a soft wash. Never an empty face. */
+.st-blank.st-blank { display: grid; place-items: center; background: linear-gradient(160deg, var(--surface-sunken), var(--surface-hover)); box-shadow: inset 0 0 0 1px var(--line-faint); color: var(--text); }
+.st-blank::before { content: ''; width: 30%; max-width: 40px; aspect-ratio: 34 / 22; border-radius: 4px; background: linear-gradient(90deg, currentColor 0 30%, transparent 30% 40%, currentColor 40% 70%, transparent 70% 80%, currentColor 80%); opacity: .3; }
+
+/* The person card outside World's grid: People to meet, Happening's "Joined", shelves. */
+.pc { min-width: 0; list-style: none; }
+.pc a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 14px; color: inherit; text-decoration: none; text-align: center; }
+.pc__face { width: min(100%, 132px); aspect-ratio: 1; margin-bottom: 8px; }
+.pc__img { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; transition: transform var(--m-card, .2s) var(--ease, ease); }
+.pc a:hover .pc__img { transform: scale(1.03); }
+.pc b { max-width: 100%; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc small { max-width: 100%; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: 10px; }
+
+/* Wave: the one-tap welcome under a new member's circle. Quiet pill; "Waved" once sent. */
+.pc__wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; margin: -6px auto 12px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
+  background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background-color var(--m-hover, .15s) var(--ease, ease); }
+.pc__wave:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--surface-hover)); }
+.pc__wave:disabled { background: none; color: var(--text-3); cursor: default; }
+.pc__wave:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.wh__note { margin: 0 12px 6px; font-size: 12px; color: var(--text-3); text-align: center; }
+
+/* More air around people (Bogo 2026-11-29: more spacious reads simpler): smaller circles, wider gaps. */
+.pc a { gap: 3px; padding: 14px 8px 16px; }
+.pc__face { width: min(74%, 116px); margin-bottom: 12px; }
+/* The smaller circle keeps the same bubble width: the bubble may run a little past the picture, never past its column. */
+.pc .st-note { max-width: 150%; }
+@media (max-width: 600px) { .pc .st-note { max-width: 138%; padding: 4px 7px 5px; font-size: 10.5px; -webkit-line-clamp: 3; } }
+
+/* Discord on Opus (Bogo 2026-12-02: "we need visuals"). One mark, drawn here, and Discord's own blurple, used only on
+   things that run on Discord: the pill on a session card, the voice count, the picture when a session has none, and the
+   connect page. Everything else stays on Opus's tokens. */
+:root { --dc: #5865f2; --dc-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5.2 6.6C7.3 5.5 9.6 5 12 5s4.7.5 6.8 1.600c1.700 3.100 2.500 6.400 2.200 9.800-1.700 1.300-3.500 2.200-5.300 2.600l-1-1.900c-1.800.4-3.600.4-5.400 0l-1 1.900c-1.800-.4-3.600-1.300-5.300-2.600-.3-3.400.5-6.700 2.200-9.800zM9.100 14.600a1.700 1.900 0 1 0 0-3.800 1.700 1.900 0 0 0 0 3.800zm5.800 0a1.700 1.900 0 1 0 0-3.800 1.700 1.900 0 0 0 0 3.800z'/%3E%3C/svg%3E"); }
+.dc-mark, .hapc__dc i { display: inline-block; flex: none; width: 1.15em; height: 1.15em; background: currentColor; -webkit-mask: var(--dc-mark) center / contain no-repeat; mask: var(--dc-mark) center / contain no-repeat; }
+.hapc__pill.hapc__dc { display: inline-flex; align-items: center; gap: 5px; background: var(--dc); color: #fff; }
+/* Spotify: its green only on its own mark and its Continue button (like Discord blurple). */
+:root { --sp: #1ed760; --sp-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='m'%3E%3Crect width='24' height='24' fill='white'/%3E%3Cg fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath stroke-width='1.9' d='M6.3 9.2c3.700-1.100 8.200-.8 11.500 1.100'/%3E%3Cpath stroke-width='1.6' d='M7 12.4c3-.8 6.600-.5 9.300 1'/%3E%3Cpath stroke-width='1.3' d='M7.700 15.400c2.400-.6 5-.3 7.100.8'/%3E%3C/g%3E%3C/mask%3E%3Ccircle cx='12' cy='12' r='11' fill='black' mask='url(%23m)'/%3E%3C/svg%3E"); }
+.sp-mark { display: inline-block; flex: none; width: 1.15em; height: 1.15em; background: currentColor; -webkit-mask: var(--sp-mark) center / contain no-repeat; mask: var(--sp-mark) center / contain no-repeat; }
+@media (max-width: 700px) { .hapc__dc span { display: none; } }
+.hapc__voice { display: inline-flex; align-items: center; gap: 5px; }
+.hapc__voice i { width: 11px; height: 11px; background: currentColor; -webkit-mask: var(--vc-mark) center / contain no-repeat; mask: var(--vc-mark) center / contain no-repeat;
+  --vc-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9.500v5h4l5 4.500V5L7 9.500H3zm12.500-1.800v8.600a5 5 0 0 0 0-8.600zm0-4.200v2.100a9 9 0 0 1 0 12.800v2.100a11 11 0 0 0 0-17z'/%3E%3C/svg%3E"); }
+/* No cover art: Discord's colour and mark, not a blank. */
+.hapc.is-discord .hapc__media.is-blank { background-image: radial-gradient(120% 100% at var(--hx, 20%) 0%, color-mix(in srgb, var(--dc) 55%, transparent), transparent 72%), linear-gradient(160deg, color-mix(in srgb, var(--dc) 30%, var(--surface-hover)), var(--surface-hover)); color: var(--dc); }
+.hapc.is-discord .hapc__media.is-blank::before { width: 54px; height: 54px; border-radius: 0; background: currentColor; opacity: .9; -webkit-mask: var(--dc-mark) center / contain no-repeat; mask: var(--dc-mark) center / contain no-repeat; }
+
+
+/* A member is in an app, not on a website (Bogo 2026-12-03: "lose that bottom footer", "feel native"): no site footer
+   once signed in. About and the legal pages are in the side bar's More. */
+html.is-signed-in .ftr { display: none; }

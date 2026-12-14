@@ -1,0 +1,46 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductNav from '@/components/product/ProductNav.astro';
+import { listMyBookings, STATUS_LABEL } from '@/server/bookings';
+import { formatSlot, tzAbbr, money } from '@/lib/booking-time';
+import '@/styles/app.css';
+import '@/styles/business.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/bookings');
+const rows = await listMyBookings(Astro.locals.runtime.env.DB, user.id);
+---
+<BaseLayout title="Your bookings" noindex>
+  {!user && <ProductNav product="studios" current="sessions" />}
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Your bookings</h1>
+          <p class="pg-sub">Studio requests you’ve made while signed in. Requests made as a guest are in your email.</p>
+        </div>
+      </header>
+      {rows.length === 0 ? (
+        <div class="state">
+          <h2>No bookings yet</h2>
+          <p>When you ask a studio to book a session, the request and its answer show up here.</p>
+          <div class="state__acts"><a class="btn-app" href="/studios">Find a studio</a></div>
+        </div>
+      ) : (
+        <ul class="rows bk" role="list">{rows.map((b) => (
+          <li><a class="rowi" href={`/bookings/${b.id}`}>
+            <span class="rowi__t"><b>{b.service_name} · {b.studio_name}</b>
+              <small>{b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'Remote project'} · {money(b.price_cents, b.currency)} · {b.ref}</small></span>
+            <span class={`pill pill--${b.status}`}>{STATUS_LABEL[b.status]}</span>
+            <svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a></li>
+        ))}</ul>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .bk .rowi { min-height: 72px; }
+  .bk .pill { height: 28px; font-size: var(--fs-meta); }
+</style>

@@ -1,0 +1,87 @@
+---
+/** My groups: invitations waiting for an answer (private to this member) and the groups they're in. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { membershipsOf, myInvites } from '@/server/clans';
+import '@/styles/app.css';
+import '@/styles/clans.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/clans/mine');
+const db = Astro.locals.runtime.env.DB;
+const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf(db, user.id, false)]);
+---
+<BaseLayout title="My Groups" description="Your bands, collectives, crews and labels on Opus." noindex>
+  <section class="app">
+    <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
+      <div class="row" style="justify-content:space-between">
+        <h1 class="app__title">My groups</h1>
+        <a class="btn-app" href="/clans/new">Create a group</a>
+      </div>
+      <p class="app__lead">Bands, collectives, crews and labels you’re part of. Being in a group never changes your own profile or work.</p>
+
+      {invites.length > 0 && (
+        <div class="panel" style="margin-top:28px">
+          <h2>Invitations</h2>
+          <p class="dim">Only you can see these.</p>
+          <ul class="cl-spots" role="list">
+            {invites.map((i) => (
+              <li class="cl-spot" data-invite={i.spotId}>
+                <div class="cl-spot__who"><b><a class="link" href={i.clan.href}>{i.clan.name}</a></b><small>{[i.clan.typeLabel, i.roles.join(', '), i.invitedBy && `from ${i.invitedBy}`].filter(Boolean).join(' · ')}</small></div>
+                <div class="cl-spot__acts"><button type="button" data-respond="accept">Accept</button><button type="button" data-respond="decline">Decline</button></div>
+              </li>
+            ))}
+          </ul>
+          <p class="dim mu-err" data-err role="alert"></p>
+        </div>
+      )}
+
+      <div class="panel" style="margin-top:16px">
+        <h2>Your groups</h2>
+        {mine.length ? (
+          <div class="cl-aff" style="margin-top:12px">
+            {mine.map((m) => (
+              <div class="cl-aff__row" data-membership={m.clan.id}>
+                <a href={m.clan.href}>
+                  <span class="cl-aff__ph" style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}>{!m.clan.photo && <img src="/images/oc-logo.png" alt="" width="22" height="14" />}</span>
+                  <span><b>{m.clan.name}</b><small>{[m.clan.typeLabel, m.roles.join(', '), m.isAdmin && 'Admin'].filter(Boolean).join(' · ')}</small></span>
+                </a>
+                <button type="button" class="cl-leave" data-leave>Leave group</button>
+              </div>
+            ))}
+          </div>
+        ) : <p class="dim">You’re not in a group yet. Start one for your band or crew, or accept an invitation.</p>}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  // A confirmation is a sheet, never a browser dialog.
+  const ask = (text: string, ok: string) => new Promise<boolean>((resolve) => {
+    const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', 'Confirm');
+    d.innerHTML = '<div class="sheet__head"><h2>Are you sure?</h2></div><div class="sheet__body"></div><div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-no>Cancel</button><button type="button" class="btn-app" data-yes></button></div>';
+    d.querySelector('.sheet__body')!.textContent = text; d.querySelector('[data-yes]')!.textContent = ok;
+    let r = false; d.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.closest('[data-yes]')) { r = true; d.close(); } else if (t.closest('[data-no]') || t === d) d.close(); });
+    d.addEventListener('close', () => { d.remove(); resolve(r); }); document.body.append(d); d.showModal();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-respond]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    const spotId = b.closest<HTMLElement>('[data-invite]')!.dataset.invite;
+    const r = await fetch('/api/clans/respond', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ spotId, action: b.dataset.respond }) });
+    const d = await r.json().catch(() => ({})) as { href?: string; error?: string };
+    if (!r.ok) { (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(d.error ?? 'Something went wrong.', { error: true }); b.disabled = false; return; }
+    if (b.dataset.respond === 'accept' && d.href) location.href = d.href; else location.reload();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-leave]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await ask('Leave this group? You’ll come off its member list right away. Your profile and credits stay as they are.', 'Leave group'))) return;
+    b.disabled = true;
+    const r = await fetch(`/api/clans/${b.closest<HTMLElement>('[data-membership]')!.dataset.membership}`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ action: 'leave' }) });
+    if (r.ok) location.reload(); else { b.disabled = false; document.querySelector('[data-err]')?.replaceChildren('Something went wrong.'); }
+  }));
+</script>
+
+<style>
+  .cl-leave { min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: var(--fs-sub); color: var(--text-3); cursor: pointer; }
+  .cl-leave:hover { color: var(--text); }
+</style>

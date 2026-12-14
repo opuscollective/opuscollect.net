@@ -1,0 +1,6 @@
+---
+// Old profile links (/m/<username>) keep working: they go to opuscollect.net/<username>.
+export const prerender = false;
+const h = encodeURIComponent(Astro.params.handle ?? '');
+return Astro.redirect(`/${h}${Astro.url.search}`, 301);
+---

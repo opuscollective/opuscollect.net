@@ -1,0 +1,60 @@
+import { defineMiddleware } from 'astro:middleware';
+import { readSession } from './server/session';
+import { trackDaily } from './server/track';
+import { isRevoked } from './server/revoke';
+import { parseAdminEmails, roleChange } from './lib/admin-role';
+
+/**
+ * Loads the signed-in member (if any) for server-rendered pages and API routes,
+ * and adds security headers to every dynamic response.
+ */
+export const onRequest = defineMiddleware(async (ctx, next) => {
+  ctx.locals.user = null;
+  if (ctx.isPrerendered) return next();
+
+  const env = ctx.locals.runtime?.env;
+  if (env?.DB) {
+    try { ctx.locals.user = await readSession(env.DB, ctx.cookies); } catch (e) { console.error('session', e); }
+    // A member whose access an admin ended (src/server/revoke.ts) is a visitor everywhere, on every route.
+    if (ctx.locals.user && await isRevoked(env, ctx.locals.user.id)) {
+      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(ctx.locals.user.id).run().catch(() => {});
+      ctx.cookies.delete('opus_session', { path: '/' });
+      ctx.cookies.delete('opus_in', { path: '/' });
+      ctx.locals.user = null;
+    }
+    // ADMIN_EMAILS is the one list of admins, checked on every request: an address taken off it stops being an admin
+    // here and in the database (chat moderation and moderator emails read the column), and a listed, confirmed one becomes one.
+    const u = ctx.locals.user;
+    const change = u ? roleChange(u.role, u.email, u.emailConfirmed, parseAdminEmails(env.ADMIN_EMAILS)) : null;
+    if (u && change) {
+      u.role = change;
+      await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(change, u.id).run().catch((e) => console.error('role sync', e));
+    }
+  }
+
+  // State-changing API calls must come from our own pages (defence in depth alongside SameSite cookies).
+  if (ctx.url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method)) {
+    const origin = ctx.request.headers.get('origin');
+    if (origin && origin !== ctx.url.origin) {
+      return new Response(JSON.stringify({ error: 'Cross-site request blocked.' }), { status: 403, headers: { 'content-type': 'application/json' } });
+    }
+  }
+
+  // "Do they return?" One row per member per day, on a page view only; a cookie keeps it to one database write a day.
+  const user = ctx.locals.user;
+  if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/')) {
+    const day = String(Math.floor(Date.now() / 86_400_000));
+    if (ctx.cookies.get('opus_day')?.value !== day) {
+      ctx.cookies.set('opus_day', day, { path: '/', httpOnly: true, sameSite: 'lax', secure: ctx.url.protocol === 'https:', maxAge: 86_400 });
+      await trackDaily(env, user.id, 'came_back');
+    }
+  }
+
+  const res = await next();
+  res.headers.set('x-content-type-options', 'nosniff');
+  if (!res.headers.has('referrer-policy')) res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+  res.headers.set('x-frame-options', 'DENY');
+  res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
+  if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');
+  return res;
+});

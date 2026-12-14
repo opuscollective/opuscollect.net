@@ -1,0 +1,90 @@
+---
+/** Add or edit a service. Four things are needed (name, kind, price, what the client gets); the rest is optional. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { CATEGORIES, SERVICE_LIMITS } from '@/lib/services';
+import { myOfferProfiles, myServices, servicesReady } from '@/server/services';
+import '@/styles/app.css';
+import '@/styles/services.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/services/new'));
+const env = Astro.locals.runtime.env;
+if (!(await servicesReady(env))) return new Response(null, { status: 404 });
+const id = Astro.url.searchParams.get('id') ?? '';
+const mine = await myServices(env, user);
+const s = id ? mine.find((x) => x.id === id) : null;
+if (id && !s) return Astro.redirect('/services/mine');
+const profiles = (await myOfferProfiles(env.DB, user.id)).filter((p) => p.status === 'published');
+if (!profiles.some((p) => p.kind === 'musician') || !user.emailVerified) return Astro.redirect('/services/mine');
+const works = (await env.DB.prepare("SELECT id, title FROM releases WHERE owner_user_id = ? AND status = 'published' ORDER BY published_at DESC LIMIT 40").bind(user.id).all<{ id: string; title: string }>().catch(() => ({ results: [] }))).results;
+const dollars = (c: number | null) => (c == null ? '' : String(c / 100));
+---
+<BaseLayout title={s ? 'Edit service' : 'New service'} noindex>
+  <section class="app">
+    <div class="pg pg--form sv">
+      <a class="sv__back" href="/services/mine"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Your services</a>
+      <h1 class="pg-title">{s ? 'Edit service' : 'New service'}</h1>
+      <form class="sv-form" data-svc novalidate>
+        <input type="hidden" name="id" value={s?.id ?? ''} />
+        <label class="field"><span>What you offer</span><input class="input" name="title" maxlength="80" autocomplete="off" placeholder="For example: Mix a song" value={s?.title ?? ''} required /></label>
+        <fieldset class="field">
+          <legend>Kind of work</legend>
+          <div class="chips">{CATEGORIES.map(([k, label]) => <label class="chip"><input type="radio" name="category" value={k} checked={s?.category === k} /><span>{label}</span></label>)}</div>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Price</legend>
+          <div class="sv-seg">
+            <label><input type="radio" name="priceKind" value="from" checked={!s || s.priceKind === 'from'} /><span>Starting at</span></label>
+            <label><input type="radio" name="priceKind" value="fixed" checked={s?.priceKind === 'fixed'} /><span>Fixed</span></label>
+            <label><input type="radio" name="priceKind" value="quote" checked={s?.priceKind === 'quote'} /><span>Quote only</span></label>
+          </div>
+        </fieldset>
+        <label class="field" data-price><span>Amount in US dollars</span><input class="input" name="price" inputmode="decimal" autocomplete="off" value={dollars(s?.priceCents ?? null)} /><small>From ${SERVICE_LIMITS.minCents / 100}. You confirm the final price in each proposal.</small></label>
+        <label class="field"><span>What the client gets</span><textarea class="textarea" name="deliverables" maxlength="300" placeholder="Stereo mix as WAV and MP3, plus an instrumental.">{s?.deliverables ?? ''}</textarea></label>
+        <fieldset class="field">
+          <legend>How you work</legend>
+          <div class="sv-seg">
+            <label><input type="radio" name="mode" value="remote" checked={!s || s.mode === 'remote'} /><span>Remote</span></label>
+            <label><input type="radio" name="mode" value="in_person" checked={s?.mode === 'in_person'} /><span>In person</span></label>
+            <label><input type="radio" name="mode" value="both" checked={s?.mode === 'both'} /><span>Either</span></label>
+          </div>
+        </fieldset>
+        <details class="sv-more" open={!!(s && (s.description || s.turnaroundDays || s.exampleWorkId || s.terms))}>
+          <summary class="link">More details (optional)</summary>
+          <div class="sv-form">
+            <label class="field"><span>About this service</span><textarea class="textarea" name="description" maxlength="600" placeholder="How you work, what you need from the client.">{s?.description ?? ''}</textarea></label>
+            <div class="sv-two">
+              <label class="field"><span>Turnaround, in days</span><input class="input" name="turnaroundDays" inputmode="numeric" maxlength="3" value={s?.turnaroundDays ?? ''} /></label>
+              <label class="field"><span>Revisions included</span><input class="input" name="revisions" inputmode="numeric" maxlength="2" value={s?.revisions ?? 1} /></label>
+            </div>
+            {works.length > 0 && (
+              <label class="field"><span>Example from your Works</span>
+                <select class="input select" name="exampleWorkId"><option value="">None</option>{works.map((w) => <option value={w.id} selected={s?.exampleWorkId === w.id}>{w.title}</option>)}</select>
+              </label>
+            )}
+            {!s && profiles.length > 1 && (
+              <label class="field"><span>Offer it as</span>
+                <select class="input select" name="profileId">{profiles.map((p) => <option value={p.id}>{p.name}{p.kind === 'studio' ? ' (studio)' : ''}</option>)}</select>
+              </label>
+            )}
+            <label class="field"><span>Your terms</span><textarea class="textarea" name="terms" maxlength="400" placeholder="Anything a client should know before asking.">{s?.terms ?? ''}</textarea></label>
+          </div>
+        </details>
+        <div data-status class="form-status"></div>
+        <div><button class="btn-app btn-app--lg btn-app--block" type="submit">{s ? 'Save' : 'List this service'}</button></div>
+        {s && <button class="btn-app btn-app--ghost btn-app--block" type="button" data-sv-act="service-state" data-body={JSON.stringify({ id: s.id, to: 'removed' })} data-confirm="It leaves Services and your profile. Projects already started are not affected." data-done="Service removed" data-danger data-go="/services/mine">Remove this service</button>}
+      </form>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { bindForm } from '@/scripts/form';
+  import { bindActions } from '@/scripts/services';
+  const form = document.querySelector<HTMLFormElement>('[data-svc]')!;
+  const price = form.querySelector<HTMLElement>('[data-price]')!;
+  const sync = () => { price.hidden = (form.elements.namedItem('priceKind') as RadioNodeList).value === 'quote'; };
+  form.addEventListener('change', sync); sync();
+  bindForm(form, { url: '/api/services/service', busyLabel: 'Saving…', onSuccess: () => location.assign('/services/mine?saved=1') });
+  bindActions();
+</script>

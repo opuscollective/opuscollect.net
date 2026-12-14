@@ -1,0 +1,211 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BusinessShell from '@/components/business/BusinessShell.astro';
+import PlaceSelect from '@/components/business/PlaceSelect.astro';
+import { STUDIO_COOKIE, STUDIO_TYPES, getMyStudio, studioChecklist } from '@/server/business';
+import { listBusinessBookings, listCustomers } from '@/server/bookings';
+import ViewsChart from '@/components/business/ViewsChart.astro';
+import { viewSeries } from '@/server/views';
+import { listGallery, mediaUrl } from '@/server/profiles';
+import { formatSlot, tzAbbr, money } from '@/lib/booking-time';
+import '@/styles/app.css';
+import { BOOKING_LINK_NOTE } from '@/lib/link-copy';
+import '@/styles/business.css';
+import '@/styles/bizhero.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const db = Astro.locals.runtime.env.DB;
+const adding = Astro.url.searchParams.get('new') === '1';
+const studio = user ? await getMyStudio(db, user.id, Astro.cookies.get(STUDIO_COOKIE)?.value) : null;
+let data: null | {
+  check: Awaited<ReturnType<typeof studioChecklist>>; bookings: Awaited<ReturnType<typeof listBusinessBookings>>; customers: number;
+} = null;
+if (user && studio) {
+  const [check, bookings, customers] = await Promise.all([studioChecklist(db, studio, user.emailVerified), listBusinessBookings(db, studio.id), listCustomers(db, studio.id)]);
+  data = { check, bookings, customers: customers.length };
+}
+const env = Astro.locals.runtime.env;
+const [pageViews, profileViews, gallery] = user && studio ? await Promise.all([
+  viewSeries(env, studio.id),
+  db.prepare("SELECT id FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ id: string }>().then((r) => (r ? viewSeries(env, r.id) : null)).catch(() => null),
+  listGallery(db, studio.id).catch(() => []),
+]) : [null, null, []];
+const delta = pageViews && pageViews.lastWeek > 0 ? Math.round(((pageViews.thisWeek - pageViews.lastWeek) / pageViews.lastWeek) * 100) : null;
+const t = Date.now();
+const pending = data?.bookings.filter((b) => b.status === 'requested') ?? [];
+const upcoming = data?.bookings.filter((b) => b.status === 'accepted' && (b.start_at ?? Infinity) >= t) ?? [];
+const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+const thisMonth = data?.bookings.filter((b) => b.created_at >= monthStart.getTime()).length ?? 0;
+const pageUrl = studio ? `${Astro.url.origin}/studios/${studio.handle}` : '';
+const dayTile = (ms: number | null) => (ms ? { m: new Date(ms).toLocaleDateString('en-US', { month: 'short' }), d: new Date(ms).getDate() } : null);
+const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ? `${formatSlot(b.start_at, b.timezone)} ${tzAbbr(b.start_at, b.timezone)}` : 'Remote project');
+---
+{!user ? (
+  <BaseLayout title="Opus Business" description="Booking pages, requests and client management for recording studios, on Opus.">
+    <section class="bz-hero">
+      <div class="bz-wash" aria-hidden="true"><img src="/images/studio-control-room-1400.jpg" alt="" decoding="async" /></div>
+      <div class="bz-in">
+        <div class="bz-copy">
+          <p class="bz-label">Studios · Opus Business</p>
+          <h1>Your studio. More sessions.</h1>
+          <p class="bz-lead">Get discovered by musicians, manage your bookings, and grow your business. Free to list.</p>
+                    <div class="bz-acts" id="start">
+            <a class="bz-go" href="/sign-up?next=/business">Create an account</a>
+            <a class="bz-in2" href="/sign-in?next=/business">Sign in</a>
+          </div>
+        </div>
+        <ul class="bz-roll" role="list" aria-label="What Opus Business includes">
+          <li><b>Studio listing</b><small>Appears in World, where artists search by city</small><span class="bz-pill bz-pill--live">Available</span></li>
+          <li><b>Availability</b><small>Services, prices and weekly hours</small><span class="bz-pill bz-pill--live">Available</span></li>
+          <li><b>Booking requests</b><small>Accept or decline, from one page you can share</small><span class="bz-pill bz-pill--live">Available</span></li>
+          <li><b>Session management</b><small>Customers and upcoming sessions</small><span class="bz-pill bz-pill--live">Available</span></li>
+          <li><b>Payments and earnings</b><small>Not switched on yet. Nobody is charged today</small><span class="bz-pill">Upcoming</span></li>
+        </ul>
+      </div>
+    </section>
+    <section class="app" style="min-height:0;padding-bottom:clamp(72px,9vw,128px)">
+      <div class="app__wrap app__wrap--wide" style="margin-inline:auto">
+        <p class="notice">Studio tools are in early access while we pilot in Birmingham. Bookings are requests you accept or decline. Home studio addresses stay private.</p>
+      </div>
+    </section>
+  </BaseLayout>
+) : !studio || adding ? (
+  <BaseLayout title={studio ? 'Add another studio' : 'Set up your studio'} noindex>
+    <section class="app">
+      <div class="pg pg--form">
+        <header class="pg-head"><div>
+          <h1 class="pg-title">{studio ? 'Add another studio' : 'Set up your studio'}</h1>
+          <p class="pg-sub">Three quick questions, then photos, services and hours.</p>
+        </div></header>
+        <form class="form su" data-new-studio novalidate id="start">
+          <label class="field"><span>Studio name *</span><input class="input" name="name" maxlength="80" required autocomplete="organization" placeholder="Name your customers know" /></label>
+          <fieldset class="field" style="border:0;padding:0;margin:0">
+            <legend>What kind of studio? *</legend>
+            <div class="bk__svc" style="margin-top:8px">
+              {Object.entries(STUDIO_TYPES).map(([k, v], i) => (
+                <label><input type="radio" name="studioType" value={k} checked={i === 0} /><span><b>{v.label}</b><small>{v.hint}</small></span><span></span></label>
+              ))}
+            </div>
+          </fieldset>
+          <label class="field"><span>City *</span><PlaceSelect required /><small>This is what the public sees. You can add a private address later; it is never shown.</small></label>
+          {studio && <p class="dim" style="font-size:var(--fs-sub)">Each studio has its own page, services, hours and bookings. This one starts with no hours set, so add them before publishing.</p>}
+          <div data-status class="form-status"></div>
+          <div><button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button></div>
+        </form>
+        <p class="dim su__fine">Studio tools are in early access while we pilot in Birmingham. Bookings are requests you accept or decline. Home studio addresses stay private.</p>
+      </div>
+    </section>
+  </BaseLayout>
+) : (
+  <BusinessShell title="Overview" section="overview" studio={studio} pending={pending.length}
+    lead={studio.status === 'published' ? 'Your booking page is live.' : 'Finish these steps to publish your booking page.'}>
+    {studio.status === 'published' && (
+      <a slot="actions" class="btn-app btn-app--ghost" href={`/studios/${studio.handle}`}>View booking page</a>
+    )}
+
+    <div class="dz">
+      <div class="dz__hero" style={studio.photoKey || studio.coverKey ? `background-image:url(${mediaUrl(studio.coverKey ?? studio.photoKey)})` : ''}>
+        <div class="dz__heroin">
+          <span class="dz__tag">{studio.status === 'published' ? 'Live on Opus' : 'Draft'}</span>
+          <b>{studio.name}</b>
+        </div>
+        {!studio.photoKey && !studio.coverKey && <a class="dz__add" href="/business/studio">Add a photo of your studio</a>}
+      </div>
+      {gallery.length > 0 && (
+        <ul class="dz__strip" role="list">{gallery.slice(0, 6).map((g) => <li style={`background-image:url(${g.url})`}></li>)}<li class="dz__more"><a href="/business/studio">Manage photos</a></li></ul>
+      )}
+    </div>
+
+    {studio.status === 'published' && pageViews && (
+      <div class="vp">
+        <div class="vp__main">
+          <p class="vp__k">Studio page views · last 30 days</p>
+          <p class="vp__n">{pageViews.total.toLocaleString('en-US')}
+            {delta !== null && <span class:list={['vp__d', { 'is-down': delta < 0 }]}>{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)}% vs last week</span>}
+            {delta === null && pageViews.thisWeek > 0 && <span class="vp__d">{pageViews.thisWeek} this week</span>}
+          </p>
+          <ViewsChart series={pageViews} label="Studio page views" tall />
+        </div>
+        <div class="vp__side">
+          <div><p class="vp__k">Your Opus profile</p><p class="vp__n vp__n--s">{(profileViews?.total ?? 0).toLocaleString('en-US')}</p>{profileViews && <ViewsChart series={profileViews} label="Profile views" />}</div>
+          <p class="vp__fine">Real visits from other people. Your own views aren’t counted.</p>
+        </div>
+      </div>
+    )}
+
+    {studio.status !== 'published' && data && (
+      <div class="panel" style="margin-bottom:16px">
+        <h2>Get ready to publish</h2>
+        <ul class="steps" role="list">
+          {data.check.steps.map((s) => <li><a href={s.href} class:list={{ 'is-done': s.done }}><i aria-hidden="true">{s.done ? '✓' : ''}</i><span>{s.label}<span class="sr-only">{s.done ? ' (done)' : ' (to do)'}</span></span></a></li>)}
+        </ul>
+        <div class="row" style="margin-top:16px">
+          <button class="btn-app" type="button" data-publish="on" disabled={!data.check.ready}>Publish booking page</button>
+          {!data.check.ready && <span class="dim" style="font-size:13px">Available once every step is done.</span>}
+        </div>
+        <p class="form-status" data-publish-status role="status"></p>
+      </div>
+    )}
+
+    <dl class="stats">
+      <div class="stat"><dt>Requests waiting</dt><dd>{pending.length}</dd></div>
+      <div class="stat"><dt>Upcoming sessions</dt><dd>{upcoming.length}</dd></div>
+      <div class="stat"><dt>Requests this month</dt><dd>{thisMonth}</dd></div>
+      <div class="stat"><dt>Customers</dt><dd>{data?.customers ?? 0}</dd></div>
+    </dl>
+
+    {studio.status === 'published' && (
+      <div class="panel" style="margin-top:16px">
+        <h2>Your booking link</h2>
+        <p class="dim">Share it on Instagram, your website or in messages. {BOOKING_LINK_NOTE}</p>
+        <div class="linkbox"><input class="input" readonly value={pageUrl} aria-label="Booking page link" data-link /><button class="btn-app btn-app--ghost" type="button" data-copy>Copy</button></div>
+      </div>
+    )}
+
+    <div class="panel" style="margin-top:16px">
+      <div class="row" style="justify-content:space-between"><h2>Requests waiting for you</h2><span style="display:flex;gap:18px"><a class="link" href="/account/bookings" style="font-size:14px">Sessions you booked</a><a class="link" href="/business/bookings" style="font-size:14px">All bookings</a></span></div>
+      {pending.length === 0 ? <p class="empty"><b>No requests right now.</b>New requests appear here and in your email. Unanswered requests lapse after 48 hours.</p> : (
+        <ul class="blist" role="list">{pending.slice(0, 5).map((b) => (
+          <li class="bitem" data-booking={b.id}>
+            <div><p class="bitem__when">{b.service_name} · {when(b)}</p><p class="bitem__who">{b.customer_name} · {money(b.price_cents, b.currency)}</p></div>
+            <div class="bitem__actions"><button class="btn-app" data-act="accept">Accept</button><button class="btn-app btn-app--ghost" data-act="decline">Decline</button></div>
+            {b.customer_message && <p class="bitem__msg">{b.customer_message}</p>}
+          </li>
+        ))}</ul>
+      )}
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Coming up</h2>
+      {upcoming.length === 0 ? <p class="empty"><b>Nothing scheduled.</b>Accepted sessions show here.</p> : (
+        <ul class="up" role="list">{upcoming.slice(0, 8).map((b) => { const dt = dayTile(b.start_at); return (
+          <li class="up__i"><span class="up__d">{dt ? <><small>{dt.m}</small><b>{dt.d}</b></> : <b>·</b>}</span><div><p class="up__w">{when(b)}</p><p class="up__s">{b.service_name} · {b.customer_name}</p></div><span class="pill pill--accepted">Accepted</span></li>
+        ); })}</ul>
+      )}
+    </div>
+  </BusinessShell>
+)}
+
+<script>
+  import { bindForm, values } from '@/scripts/form';
+  const f = document.querySelector<HTMLFormElement>('[data-new-studio]');
+  if (f) bindForm(f, { url: '/api/business/studio', body: (form) => ({ ...values(form), newStudio: true }), busyLabel: 'Creating…', onSuccess: () => { location.href = '/business/studio?new=1'; } });
+
+  document.querySelector<HTMLButtonElement>('[data-copy]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    const input = document.querySelector<HTMLInputElement>('[data-link]')!;
+    try { await navigator.clipboard.writeText(input.value); b.textContent = 'Copied'; } catch { input.select(); b.textContent = 'Press ⌘C'; }
+    setTimeout(() => (b.textContent = 'Copy'), 2000);
+  });
+
+  document.querySelector<HTMLButtonElement>('[data-publish]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
+    const r = await fetch('/api/business/publish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: true }) });
+    if (r.ok) location.reload();
+    else { b.disabled = false; const s = document.querySelector<HTMLElement>('[data-publish-status]')!; s.className = 'form-status notice notice--error'; s.textContent = (await r.json().catch(() => ({}))).error ?? 'Couldn’t publish.'; }
+  });
+
+  import { bindBookingActions } from '@/scripts/booking-actions';
+  bindBookingActions();
+</script>

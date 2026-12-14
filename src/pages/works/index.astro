@@ -1,0 +1,93 @@
+---
+/**
+ * Works overview (art direction 2026-11-21). For visitors: one composed stage (an example Opus record from the Opus
+ * Collective catalog), then the three experiences: portfolio, recognition, record. Signed-in members never see this
+ * page: they land on My Works (the ?add=1 sign-in return is carried over). Example UI is labelled; no member data is invented.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductNav from '@/components/product/ProductNav.astro';
+import WorksProfile from '@/components/works/WorksProfile.astro';
+import { CATALOG } from '@/data/catalog';
+import '@/styles/product.css';
+import '@/styles/works.css';
+export const prerender = false;
+
+if (Astro.locals.user) return Astro.redirect(`/works/mine${Astro.url.searchParams.get('add') === '1' ? '?add=1' : ''}`);
+
+const addHref = `/sign-in?next=${encodeURIComponent('/works?add=1')}`;
+const [scenic, amazing, lucia] = [CATALOG[0]!, CATALOG[1]!, CATALOG[2]!];
+// Example credits only: they show how a credit looks next to its project. No real person is credited by this list.
+const rel = (c: (typeof CATALOG)[number], kind: string, date: string) => ({ title: c.title, cover: c.cover, kind, date });
+const credits = [
+  { role: 'Primary Artist', who: 'A member', rel: rel(scenic, 'Mixtape', 'Oct 26, 2026'), tag: '', status: 'Self-reported', note: 'You added this yourself. It appears on your profile as self-reported until others confirm it.' },
+  { role: 'Producer', who: 'A producer on Opus', rel: rel(amazing, 'Single', 'Oct 16, 2026'), tag: ' px-tag--confirmed', status: 'Confirmed', note: 'The producer confirmed this credit, so it now counts on their profile.' },
+  { role: 'Songwriter', who: 'A songwriter on Opus', rel: rel(lucia, 'Release', 'Example date'), tag: ' px-tag--confirmed', status: 'Confirmed', note: 'The writer confirmed this credit, so it now counts on their profile.' },
+  { role: 'Mixing Engineer', who: 'An engineer on Opus', rel: rel(scenic, 'Mixtape', 'Oct 26, 2026'), tag: ' px-tag--pending', status: 'Awaiting confirmation', note: 'Invited. It counts only after the engineer confirms it.' },
+  { role: 'Artwork & Design', who: 'A designer, not on Opus yet', rel: rel(amazing, 'Single', 'Oct 16, 2026'), tag: '', status: 'Not on Opus', note: 'Credited by name. They can claim it by joining Opus.' },
+];
+---
+<BaseLayout assistant={false} messages={false} title="Works" description="Works on Opus. Start your résumé: your past work, your present and your future, in one record on your Opus profile.">
+  <ProductNav product="works" current="overview" noCta />
+  <div class="wk">
+    <!-- Stage: one Opus Profile preview that Works feeds -->
+    <section class="wk-stage" data-wk-stage aria-labelledby="wk-h1">
+      <div class="wk-wrap wk-stage__in">
+        <div class="wk-stage__copy">
+          <p class="wk-label">Works</p>
+          <h1 id="wk-h1">Your work speaks for itself.</h1>
+          <p class="lead">Every release. Every credit. One professional identity.</p>
+          <div class="wk-stage__ctas">
+            <a class="px-btn px-btn--go" href={addHref}>Add Work</a>
+            <a class="px-btn px-btn--text" href="/works/explore">Explore Works</a>
+          </div>
+        </div>
+        <WorksProfile />
+      </div>
+    </section>
+
+    <!-- 2. Recognition for every contribution -->
+    <section class="wk-rec2" aria-labelledby="wk-rec2">
+      <div class="wk-wrap wk-rec2__in">
+        <div class="wk-rec2__head">
+          <p class="wk-label">01</p>
+          <h2 class="wk-h2" id="wk-rec2">Recognition for every contribution.</h2>
+          <p class="wk-p">Credit the producer, the writers, the engineers and the designer. Members you credit confirm it themselves, and only then does it count on their profile.</p>
+        </div>
+        <div>
+          <ul class="wk-roll" role="list" aria-label="Example credits">
+            {credits.map((c) => (
+              <li>
+                <details class="wk-cr" name="credit">
+                  <summary>
+                    <span class="wk-cr__art wk-shadow"><img src={c.rel.cover} alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
+                    <span class="wk-cr__t"><b>{c.role}</b><small>{c.rel.title} · {c.who}</small></span>
+                    <span class={`px-tag${c.tag}`}>{c.status}</span>
+                  </summary>
+                  <div class="wk-cr__more">
+                    <p><b>{c.rel.title}</b> · {c.rel.kind} · {c.rel.date}</p>
+                    <p>{c.note}</p>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+          <p class="wk-roll__legend"><span class="wk-ex">Example</span> Illustrative credits with artwork from the Opus Collective catalog. Credits are never counted until the person credited confirms.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Close -->
+    <section class="wk-line" aria-labelledby="wk-end">
+      <div class="wk-wrap">
+        <div class="wk-close">
+          <div>
+            <h2 class="wk-h2" id="wk-end">Start your résumé.</h2>
+            <p class="wk-p">Your past work. Your present. Your future.</p>
+          </div>
+          <div class="wk-stage__ctas"><a class="px-btn px-btn--go" href={addHref}>Add Work</a><a class="px-btn px-btn--text" href="/works/explore">Explore Works</a></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  
+</BaseLayout>

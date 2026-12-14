@@ -1,0 +1,182 @@
+---
+/**
+ * Request a session (Bogo 2026-12-14): one sheet on a creative's profile. What it offers comes from their published
+ * availability only (`publicAvailability`); the server checks every choice again (src/server/session-requests.ts).
+ * No payment, deposit or fee anywhere in it.
+ */
+import type { PublicAvailability } from '@/server/availability';
+import { typeLabel } from '@/lib/availability';
+interface Props { handle: string; name: string; avail: PublicAvailability; refs: { v: string; label: string }[] }
+const { handle, name, avail, refs } = Astro.props;
+const first = name.split(' ')[0];
+const dur = (m: number) => (m < 60 ? m + ' min' : m % 60 ? (m / 60).toFixed(1) + ' hr' : m / 60 + (m === 60 ? ' hr' : ' hrs'));
+const bothModes = avail.remote && avail.inPerson;
+---
+<dialog class="sheet rq" id="rq-sheet" aria-labelledby="rq-h" data-rq data-handle={handle} data-mode={avail.mode} data-tz={avail.tz}>
+  <header class="sheet__head"><h2 id="rq-h">Request a session</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></header>
+  <form class="sheet__body rq__f" data-rq-form novalidate>
+    <p class="rq__who">With <b>{name}</b> · {avail.statusLabel}</p>
+
+    <fieldset class="rq__g">
+      <legend>Session</legend>
+      <div class="rq__chips">{avail.types.map((t, i) => <label class="chip"><input type="radio" name="type" value={t} checked={i === 0} /><span>{typeLabel(t)}</span></label>)}</div>
+    </fieldset>
+
+    {bothModes ? (
+      <fieldset class="rq__g">
+        <legend>Where</legend>
+        <div class="rq__chips">
+          <label class="chip"><input type="radio" name="mode" value="remote" checked /><span>Remote</span></label>
+          <label class="chip"><input type="radio" name="mode" value="in_person" /><span>In person</span></label>
+        </div>
+      </fieldset>
+    ) : <input type="hidden" name="mode" value={avail.inPerson ? 'in_person' : 'remote'} />}
+
+    <fieldset class="rq__g">
+      <legend>Length</legend>
+      <div class="rq__chips">{avail.durations.map((m, i) => <label class="chip"><input type="radio" name="minutes" value={m} checked={i === 0} /><span>{dur(m)}</span></label>)}</div>
+    </fieldset>
+
+    {avail.mode === 'slots' ? (
+      <fieldset class="rq__g">
+        <legend>When <small data-rq-zone></small></legend>
+        <div class="rq__days" data-rq-days role="listbox" aria-label="Day"></div>
+        <div class="rq__times" data-rq-times role="listbox" aria-label="Start time"></div>
+        <p class="rq__none" data-rq-none hidden>No open times for that length in the next two weeks. Try a shorter session, or message {first}.</p>
+      </fieldset>
+    ) : (
+      <fieldset class="rq__g">
+        <legend>When <small>your time</small></legend>
+        <div class="rq__when">
+          <label class="field"><span>Day</span><input class="input" type="date" name="day" required /></label>
+          <label class="field"><span>Start</span><input class="input" type="time" name="time" step="900" required /></label>
+        </div>
+        <p class="rq__hint">{first} takes sessions by inquiry: suggest a time and they can accept or propose another.</p>
+      </fieldset>
+    )}
+
+    <label class="field rq__g" data-rq-loc hidden={!avail.inPerson || bothModes}><span>Location <span class="dim">(optional, only {first} sees it)</span></span><input class="input" type="text" name="location" maxlength="200" placeholder="A studio, or a part of town" /></label>
+    <label class="field rq__g"><span>Project details <span class="dim">(only {first} sees them)</span></span><textarea class="textarea" name="details" rows="3" maxlength="1000" placeholder="What you want to make together"></textarea></label>
+    {refs.length > 0 && (
+      <label class="field rq__g"><span>About <span class="dim">(optional)</span></span>
+        <select class="input" name="ref"><option value="">Nothing specific</option>{refs.map((r) => <option value={r.v}>{r.label}</option>)}</select>
+      </label>
+    )}
+    <p class="rq__fine">Nothing is booked until {first} accepts. No payment is taken through Opus.</p>
+    <p class="form-status" data-rq-status role="alert"></p>
+  </form>
+  <footer class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Not now</button><button class="btn-app" type="button" data-rq-send>Send request</button></footer>
+</dialog>
+
+<style>
+  .rq { width: min(560px, 100vw); }
+  .rq__who { margin: 0 0 4px; font-size: var(--fs-sub); color: var(--text-3); } .rq__who b { color: var(--text); font-weight: var(--fw-ui); }
+  .rq__g { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
+  .rq__g legend, .rq__g > span:first-child { padding: 0; margin-bottom: 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); }
+  .rq__g legend small { margin-left: 6px; font-weight: 400; color: var(--text-3); }
+  .rq__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rq__days { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-inline: -4px; padding-inline: 4px; }
+  .rq__days::-webkit-scrollbar { display: none; }
+  .rq__days :global(button) { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 56px; min-height: 60px; padding: 8px 10px; border: 0; border-radius: var(--r-md); background: var(--fill); color: var(--text-2); font: inherit; cursor: pointer; }
+  .rq__days :global(button small) { font-size: var(--fs-meta); color: var(--text-3); }
+  .rq__days :global(button b) { font-size: var(--fs-body); font-weight: var(--fw-title); color: var(--text); font-variant-numeric: tabular-nums; }
+  .rq__days :global(button[aria-selected='true']) { background: var(--text); }
+  .rq__days :global(button[aria-selected='true'] b), .rq__days :global(button[aria-selected='true'] small) { color: var(--bg); }
+  .rq__times { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; max-height: 196px; overflow-y: auto; }
+  .rq__times :global(button) { min-height: var(--h-ctl); border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text); font: inherit; font-size: var(--fs-sub); font-variant-numeric: tabular-nums; cursor: pointer; }
+  .rq__times :global(button:hover) { background: var(--fill-2); }
+  .rq__times :global(button[aria-selected='true']) { background: var(--text); color: var(--bg); }
+  .rq__days :global(button:focus-visible), .rq__times :global(button:focus-visible) { outline: var(--focus-ring); outline-offset: 2px; }
+  .rq__times :global(.skel) { height: var(--h-ctl); border-radius: var(--r-pill); }
+  .rq__when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rq__none, .rq__hint, .rq__fine { margin: 12px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .rq__fine { margin-top: 20px; }
+  .rq .field { display: block; } .rq .field > span { display: block; }
+</style>
+
+<script>
+  const dlg = document.querySelector<HTMLDialogElement>('[data-rq]');
+  if (dlg) {
+    const form = dlg.querySelector<HTMLFormElement>('[data-rq-form]')!;
+    const handle = dlg.dataset.handle!, slotsMode = dlg.dataset.mode === 'slots';
+    const days = dlg.querySelector<HTMLElement>('[data-rq-days]'), times = dlg.querySelector<HTMLElement>('[data-rq-times]');
+    const none = dlg.querySelector<HTMLElement>('[data-rq-none]'), status = dlg.querySelector<HTMLElement>('[data-rq-status]')!;
+    const send = dlg.querySelector<HTMLButtonElement>('[data-rq-send]')!, zone = dlg.querySelector<HTMLElement>('[data-rq-zone]');
+    const loc = dlg.querySelector<HTMLElement>('[data-rq-loc]');
+    // Times are shown in the visitor's own zone; the server works in UTC.
+    const myTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const fDay = new Intl.DateTimeFormat('en-US', { weekday: 'short' }), fNum = new Intl.DateTimeFormat('en-US', { day: 'numeric' }), fMon = new Intl.DateTimeFormat('en-US', { month: 'short' });
+    const fTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+    const key = (ts: number) => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+    let byDay = new Map<string, number[]>(), day = '', start = 0, loaded = 0, seq = 0;
+    if (zone) zone.textContent = 'your time' + (myTz ? ' · ' + myTz.split('/').pop()!.replace(/_/g, ' ') : '');
+    const val = (n: string) => (new FormData(form).get(n) as string | null) ?? '';
+
+    const drawTimes = () => {
+      if (!times) return;
+      times.replaceChildren(...(byDay.get(day) ?? []).map((ts) => {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.ts = String(ts);
+        b.setAttribute('aria-selected', String(ts === start)); b.textContent = fTime.format(ts); return b;
+      }));
+    };
+    const drawDays = () => {
+      if (!days) return;
+      days.replaceChildren(...[...byDay.keys()].map((k) => {
+        const ts = byDay.get(k)![0]!, b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.day = k;
+        b.setAttribute('aria-selected', String(k === day));
+        b.innerHTML = '<small>' + fDay.format(ts) + '</small><b>' + fNum.format(ts) + '</b><small>' + fMon.format(ts) + '</small>'; return b;
+      }));
+    };
+    async function load() {
+      if (!slotsMode || !days || !times) return;
+      const mine = ++seq, minutes = val('minutes');
+      times.innerHTML = '<i class="skel"></i><i class="skel"></i><i class="skel"></i>'; none!.hidden = true;
+      try {
+        const r = await fetch('/api/availability/' + encodeURIComponent(handle) + '?minutes=' + minutes + '&days=21', { headers: { accept: 'application/json' } });
+        const j = (await r.json()) as { available?: boolean; availability?: { slots?: { starts: number[] }[] } };
+        if (mine !== seq) return;
+        byDay = new Map();
+        // Regrouped by the visitor's own calendar day, since that is how they read it.
+        for (const s of j.availability?.slots ?? []) for (const ts of s.starts) { const k = key(ts); (byDay.get(k) ?? byDay.set(k, []).get(k)!).push(ts); }
+        if (!byDay.has(day)) { day = [...byDay.keys()][0] ?? ''; }
+        if (!(byDay.get(day) ?? []).includes(start)) start = 0;
+        loaded = Date.now(); drawDays(); drawTimes(); none!.hidden = byDay.size > 0;
+      } catch { if (mine === seq) { times.replaceChildren(); status.textContent = 'Couldn’t load open times. Check your connection and try again.'; } }
+    }
+    days?.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-day]'); if (!b) return; day = b.dataset.day!; start = 0; drawDays(); drawTimes(); });
+    times?.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ts]'); if (!b) return; start = Number(b.dataset.ts); drawTimes(); status.textContent = ''; });
+    form.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.name === 'minutes') void load();
+      if (t.name === 'mode' && loc) loc.hidden = t.value !== 'in_person';
+    });
+    // Opening (from any button; a Demo's "Request a session on this" preselects it) loads fresh times.
+    document.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sheet-open="rq-sheet"]'); if (!b) return;
+      const ref = b.dataset.rqRef, sel = form.querySelector<HTMLSelectElement>('[name=ref]');
+      if (sel && ref) sel.value = ref;
+      status.textContent = '';
+      if (Date.now() - loaded > 60_000) void load();
+    });
+    send.addEventListener('click', async () => {
+      status.textContent = '';
+      let at = start;
+      if (!slotsMode) { const d = val('day'), tm = val('time'); at = d && tm ? new Date(d + 'T' + tm).getTime() : 0; }
+      if (!at || Number.isNaN(at)) { status.textContent = slotsMode ? 'Pick a day and a start time.' : 'Choose a day and a start time.'; return; }
+      const ref = val('ref').split(':');
+      send.dataset.busy = ''; send.disabled = true;
+      try {
+        const r = await fetch('/api/session-requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+          to: handle, type: val('type'), mode: val('mode'), start: at, minutes: Number(val('minutes')), location: val('location'), details: val('details'),
+          ...(ref.length === 2 ? { refKind: ref[0], refId: ref[1] } : {}) }) });
+        const j = (await r.json().catch(() => ({}))) as { error?: string; href?: string };
+        if (!r.ok) { status.textContent = j.error || 'That didn’t go through. Try again.'; if (r.status === 409) void load(); return; }
+        dlg.close();
+        (window as unknown as { opusToast?: (m: string) => void }).opusToast?.('Request sent');
+        form.reset(); start = 0; loaded = 0;
+        document.querySelectorAll<HTMLElement>('[data-rq-sent]').forEach((n) => { n.hidden = false; });
+      } catch { status.textContent = 'Couldn’t send. Check your connection and try again.'; }
+      finally { delete send.dataset.busy; send.disabled = false; }
+    });
+  }
+</script>

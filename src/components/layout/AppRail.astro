@@ -1,0 +1,262 @@
+---
+/**
+ * The member's navigation (Bogo 2026-11-29): one slim rail of icons on the left that shows its labels
+ * beside them on wide screens (icons alone on narrower ones; it never slides over the page, Bogo found that messy), in place of the top bar, the floating Messages and Ask Opus chips and the profile's side bar.
+ * Phones: the same destinations as a tab bar along the bottom.
+ * Trimmed (Bogo 2026-12-03): Home, World (Happening under it), Sessions, Messages; at the bottom the member, Discord, More.
+ * Events, Future and Settings are inside Home; Open a session is in Sessions.
+ * Home (Bogo 2026-12-03: "Home then World") is the member's own hub, `/account/world`, first on the bar. Signing in still lands in World.
+ * Signed-out visitors never see it (the marketing header stays); it shows on `html.is-signed-in`.
+ * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
+ */
+import OpusMark from '../ui/OpusMark.astro';
+import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
+import { DEMOS_ENABLED } from '@/lib/demos';
+import ThemeSwitch from '../ui/ThemeSwitch.astro';
+import { MEMBER_MORE } from '@/data/site';
+interface Props { discord?: boolean }
+const { discord = false } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
+const at = {
+  // Home holds everything that is the member's own: its tiles lead to these places, so Home stays lit there.
+  home: under('/account', '/events', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
+  world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
+  demos: under('/demos'),
+  network: under('/network'),
+  discover: under('/discover'),
+  sessions: under('/sessions'),
+  events: under('/events'),
+  future: under('/future'),
+};
+const cur = (on: boolean) => (on ? 'page' : undefined);
+---
+<nav class="rail" aria-label="Opus" data-rail>
+  <a class="rail__i rail__brand rail__desk" href="/" aria-label="Opus Collective home">
+    <span class="rail__ic"><OpusMark size={26} /></span>
+    <span class="rail__l rail__word wordmark">Opus Collective</span>
+  </a>
+
+  <a title="Home" class:list={['rail__i', { 'rail__i--deskon': at.network, rail__desk: DISCOVER_ENABLED }]} href="/account/world" aria-current={cur(at.home && !at.network)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/></svg><b class="rail__b" data-hdr-home hidden></b></span>
+    <span class="rail__l">Home</span>
+  </a>
+  {/* Discover (DISCOVER_ENABLED): on the rail after Home, and the first phone tab, where Home gives up its tab (features.ts). */}
+  {DISCOVER_ENABLED && <a title="Discover" class="rail__i" href="/discover" aria-current={cur(at.discover)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></svg></span>
+    <span class="rail__l">Discover</span>
+  </a>}
+  <a title="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
+    <span class="rail__l">World</span>
+  </a>
+  {/* Happening sits under World (Bogo 2026-12-03: reachable from the side bar, "like a subsection under World"); it opens the pop-up. */}
+  {HAPPENING_ENABLED && <a title="Happening" class="rail__i rail__desk rail__sub" href="/world/happening" data-open-happening>
+    <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
+    <span class="rail__l">Happening</span>
+  </a>}
+  {/* Demos: unfinished music, the reason to come back daily (information architecture 2026-12-12). */}
+  {DEMOS_ENABLED && <a title="Demos" class="rail__i" href="/demos" aria-current={cur(at.demos)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
+    <span class="rail__l">Demos</span>
+  </a>}
+  {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
+  <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
+    <span class="rail__l">Sessions</span>
+  </a>
+  <a title="Messages" class="rail__i rail__desk" href="/network?messages=1" data-open-messages="private">
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
+    <span class="rail__l">Messages</span>
+  </a>
+  {/* Phones (Bogo 2026-12-12): Network is the fifth tab, the member's people (connections, requests, who to meet). Messages is
+      the inbox icon in the phone top bar (MobileShell.astro); on desktop it stays on the rail and Network stays under Home. */}
+  <a title="Network" class="rail__i rail__phone" href="/network" aria-current={cur(at.network)}>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/></svg></span>
+    <span class="rail__l">Network</span>
+  </a>
+  {/* The member's own page is in the phone menu (the drawer opens on it) (SiteHeader), so the tab bar holds five places.
+      */}
+
+  <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
+    <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
+    <span class="rail__l" data-rail-name>Profile</span>
+  </a>
+  {/* Discord sits under the member's own row, the way Discord users expect (Bogo 2026-12-03): "Connect Discord" until
+      it is linked, then their Discord username with a sage dot. */}
+  {discord && <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
+    <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
+    <span class="rail__l" data-rail-dc-l>Connect Discord</span>
+  </a>}
+  <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
+    <span class="rail__l">More</span>
+  </button>
+</nav>
+
+<div class="railm" id="rail-menu" data-rail-menu hidden>
+  <ul role="list">
+    {MEMBER_MORE.slice(0, 1).map((l) => <li><a href={l.href}>{l.label}<b class="railm__n" data-hdr-req hidden></b></a></li>)}
+    <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
+    {MEMBER_MORE.slice(1).map((l) => <li hidden={'services' in l ? true : undefined} data-svc-row={'services' in l ? '' : undefined}><a href={l.href}>{l.label}</a></li>)}
+    <li><button type="button" data-rail-ask>Ask Opus</button></li>
+  </ul>
+  <div class="railm__theme"><ThemeSwitch variant="segmented" /></div>
+  <button type="button" class="railm__out" data-logout>Sign out</button>
+</div>
+
+<script>
+  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const more = document.querySelector<HTMLButtonElement>('[data-rail-more]');
+  const menu = document.querySelector<HTMLElement>('[data-rail-menu]');
+  if (rail && more && menu) {
+    const set = (on: boolean) => { menu.hidden = !on; more.setAttribute('aria-expanded', String(on)); rail.classList.toggle('is-menu', on); };
+    more.addEventListener('click', (e) => { e.stopPropagation(); set(menu.hidden); });
+    document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) set(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { set(false); more.focus(); } });
+    // Ask Opus lives here now; the floating chip is gone for members.
+    const ask = menu.querySelector<HTMLButtonElement>('[data-rail-ask]')!;
+    const guide = document.querySelector<HTMLButtonElement>('[data-oa-launch]');
+    if (!guide) ask.closest('li')!.hidden = true;
+    ask.addEventListener('click', () => { set(false); guide?.click(); });
+    // Sessions is its own part of World (Bogo 2026-12-03): the left panel becomes Sessions, the map stays.
+    // Already in World, it switches without leaving the page; World switches back.
+    const ses = rail.querySelector<HTMLElement>('[data-rail-sessions]');
+    const worldLink = rail.querySelector<HTMLElement>('a[href="/world"]');
+    const worldEl = document.querySelector<HTMLElement>('[data-world]');
+    if (worldEl?.querySelector('[data-sessions-panel]')) {
+      const mark = () => {
+        const on = worldEl.hasAttribute('data-sessions');
+        on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
+        on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
+      };
+      const go = (on: boolean) => (e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
+      ses?.addEventListener('click', go(true));
+      worldLink?.addEventListener('click', (e) => { if (worldEl.hasAttribute('data-sessions')) go(false)(e); });
+      new MutationObserver(mark).observe(worldEl, { attributes: true, attributeFilter: ['data-sessions'] }); mark();
+    }
+  }
+  // Who is signed in, and whether their Discord is connected: from the header's own count request, remembered
+  // on this device so the next page draws it at once.
+  type Me = { me: { name: string; photo: string | null } | null; discord: string | null };
+  const drawMe = (d: Me) => {
+    document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
+    document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
+    const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
+    if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord || 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
+    // Any other "Connect Discord" on the page (World's Sessions) follows the same fact.
+    document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
+  };
+  try { const saved = localStorage.getItem('opus.rail.me'); if (saved && document.cookie.split('; ').indexOf('opus_in=1') > -1) drawMe(JSON.parse(saved) as Me); } catch { /* private window */ }
+  window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
+  // Setup or a photo change just finished: the member's own face is drawn now and remembered, not after the next page load.
+  window.addEventListener('opus:me-patch', (e) => {
+    const p = (e as CustomEvent<{ photo?: string | null; name?: string }>).detail ?? {};
+    try {
+      const cur = JSON.parse(localStorage.getItem('opus.rail.me') || '{}') as Partial<Me>;
+      const d: Me = { discord: cur.discord ?? null, me: { name: p.name ?? cur.me?.name ?? '', photo: p.photo !== undefined ? p.photo : cur.me?.photo ?? null } };
+      drawMe(d); localStorage.setItem('opus.rail.me', JSON.stringify(d));
+    } catch { /* private window */ }
+  });
+  window.addEventListener('opus:me-redraw', () => { try { const saved = localStorage.getItem('opus.rail.me'); if (saved) drawMe(JSON.parse(saved) as Me); } catch { /* nothing saved */ } });
+</script>
+
+<style is:global>
+  :root { --rail-w: 0px; --tabs-h: 0px; }
+  .rail, .railm, .rail__phone { display: none; }
+  /* Members: the floating chips are gone; Messages and Ask Opus are in the rail. */
+  .is-signed-in .om-launch, .is-signed-in .oa-launch { display: none !important; }
+
+  .rail__i { position: relative; display: flex; align-items: center; color: var(--text-2); text-decoration: none; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
+    transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
+  .rail__i:hover, .rail__i[aria-current], .rail__i[aria-expanded='true'] { color: var(--text); }
+  @media (min-width: 961px) { .rail__i--deskon { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); } .rail__i--deskon .rail__l { font-weight: 600; } }
+  .rail__i:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  .rail__ic { position: relative; flex: none; display: grid; place-items: center; }
+  .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rail__i[aria-current] .rail__ic svg:not(.opus-mark) { stroke-width: 2.1; }
+  /* With labels showing, a count sits at the end of its row, where the eye lands (like an unread count in a list). */
+  @media (min-width: 1280px) { .rail__i .rail__b { position: absolute; top: 50%; right: calc(48px - var(--rail-w) + 36px); transform: translateY(-50%); box-shadow: none; } }
+  .rail__face { display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; }
+  .rail__b, .railm__n { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .rail__b { position: absolute; top: -7px; right: -9px; box-shadow: 0 0 0 2px var(--bg); }
+  .rail__b[hidden], .railm__n[hidden] { display: none; }
+
+  /* Desktop: icons on the left edge. Wide screens show the labels too, and the page sits beside them: nothing ever
+     slides over the page. World's own top bar is folded away (its links are World's tabs, the greeting and More). */
+  @media (min-width: 961px) {
+    html.is-signed-in { --rail-w: 72px; --hdr-h: 0px; }
+    .is-signed-in .hdr, .is-signed-in .nav-scrim { display: none !important; }
+    .is-signed-in body { padding-left: var(--rail-w); }
+    .is-signed-in .rail { display: flex; flex-direction: column; gap: 4px; position: fixed; inset: 0 auto 0 0; z-index: 70; width: var(--rail-w); padding: 18px 12px 14px; overflow: hidden;
+      background: var(--bg); border-right: 1px solid var(--line-faint); }
+    html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
+    .is-signed-in .pnav[data-product='world'] { display: none; }
+    /* Slicker (Bogo 2026-11-29): a quiet tinted column, tighter rows, and the place you are in as a soft filled pill. */
+    .rail__i { width: 100%; height: 44px; border-radius: 12px; white-space: nowrap; }
+    .rail__i:hover { background: var(--nav-hover); }
+    .rail__i[aria-current]:not(.rail__brand) { background: var(--fill-2); }
+    .rail__ic { width: 48px; height: 44px; }
+    .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; }
+    /* Labels: one size, medium weight, so the rail reads as firm as the rest of the type (Bogo 2026-11-29). */
+    .rail__l { display: none; padding-left: 4px; font-size: var(--fs-ui); font-weight: 500; letter-spacing: -0.01em; }
+    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .rail__brand { margin-bottom: 18px; color: var(--text); }
+    .rail__brand:hover { background: none; }
+    .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
+    .rail__phone { display: none; }
+    .rail__me { margin-top: auto; }
+    .rail__me .rail__l { overflow: hidden; text-overflow: ellipsis; }
+    /* Open a session is the one action on the bar: a quiet outlined pill. */
+    .rail__act { margin-top: 14px; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .rail__sub { height: 34px; }
+    .rail__sub .rail__l { font-size: 13.5px; font-weight: 400; }
+    .rail__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
+    .rail__dc .rail__l { overflow: hidden; text-overflow: ellipsis; }
+    .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
+    .rail__dc[data-on] .rail__ic::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 2.5%, var(--bg)); }
+
+    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+    .railm ul { margin: 0; padding: 0; }
+    .railm a, .railm li > button, .railm__out { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+    .railm a:hover, .railm li > button:hover, .railm__out:hover { background: var(--surface-hover); }
+    .railm__theme { padding: 8px 6px; margin-top: 4px; border-top: 1px solid var(--line-faint); }
+    /* The theme and motion switches fit the menu: equal segments, never past its edge. */
+    .railm__theme .theme__stack { display: grid; gap: 6px; }
+    .railm__theme .theme--seg { display: flex; width: 100%; min-width: 0; }
+    .railm__theme .theme--seg button { flex: 1 1 0; min-width: 0; padding-inline: 4px; gap: 4px; font-size: 12px; justify-content: center; white-space: nowrap; }
+    .railm__theme .theme--seg svg { flex: none; }
+    .railm__out { border-top: 1px solid var(--line-faint); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--text-2); }
+  }
+  @media (min-width: 1280px) {
+    html.is-signed-in { --rail-w: 244px; }
+    .rail__l { display: inline; }
+  }
+
+  /* Phones and tablets: a tab bar along the bottom. The top bar keeps the name and the menu. */
+  @media (max-width: 960px) {
+    html.is-signed-in { --tabs-h: 58px; }
+    .is-signed-in body { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); }
+    .is-signed-in .rail { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
+      background: var(--bg); border-top: 1px solid var(--line-faint); }
+    .rail__desk { display: none; }
+    .rail__face { width: 24px; height: 24px; }
+    .rail__i { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; -webkit-tap-highlight-color: transparent; }
+    .rail__l { font-size: 11px; font-weight: 500; line-height: 1; }
+    /* Where you are (Bogo 2026-12-12: clear active states): full-strength ink, a heavier icon and label, and a short line on the bar's top edge. */
+    .rail__i[aria-current]::before { content: ''; position: absolute; top: 0; left: 50%; width: 22px; height: 2px; margin-left: -11px; border-radius: 0 0 2px 2px; background: currentColor; }
+    .rail__i:not([aria-current]) { color: var(--text-2); }
+    .rail__phone { display: flex; }
+    html.is-signed-in .hdr .hdr__social[data-auth-in] { display: none !important; }
+    /* One bar at the top, one at the bottom: World's own sub-bar repeats the tab bar and the menu, so it is folded away here too. */
+    html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
+    .is-signed-in .pnav[data-product='world'] { display: none; }
+    .is-signed-in .rail { -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); background: color-mix(in srgb, var(--bg) 94%, transparent); }
+    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .om-open .rail { display: none; }
+    /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
+    .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }
+    .is-signed-in .world[data-view='list'] .world__mode, .is-signed-in .world__panel[data-sheet='full'] ~ .world__mode { bottom: calc(22px + var(--tabs-h) + env(safe-area-inset-bottom)); }
+    .is-signed-in .wx { bottom: calc(10px + var(--tabs-h) + env(safe-area-inset-bottom)); }
+  }
+</style>

@@ -1,0 +1,6 @@
+---
+/** Connections moved into Network (My Network). Old links keep working. */
+export const prerender = false;
+const t = Astro.url.searchParams.get('tab');
+return Astro.redirect(t ? `/network?tab=${encodeURIComponent(t)}` : '/network', 301);
+---

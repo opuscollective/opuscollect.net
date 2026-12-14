@@ -1,0 +1,204 @@
+---
+/**
+ * Session requests (Bogo 2026-12-14): what is waiting for you, what you are waiting on, what is confirmed, and what
+ * is over. Pending requests are quiet outlines marked Requested; confirmed sessions lead with a solid date block and
+ * open the invite-only Session. Messages for conversation, notify() for activity. No payments.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { personHtml } from '@/lib/person';
+import { esc } from '@/lib/html';
+import { getAvailability } from '@/server/availability';
+import { listRequests, sessionRequestsReady, type RequestItem } from '@/server/session-requests';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/sessions/requests');
+const env = Astro.locals.runtime.env;
+const ready = await sessionRequestsReady(env.DB);
+const mine = await getAvailability(env, user.id);
+const tz = mine.status === 'off' && !mine.weekly.length ? null : mine.tz;
+const data = ready ? await listRequests(env.DB, user.id, tz) : { incoming: [], outgoing: [], confirmed: [], closed: [] };
+const total = data.incoming.length + data.outgoing.length + data.confirmed.length + data.closed.length;
+const money = (m: number) => (m < 60 ? m + ' min' : m % 60 ? (m / 60).toFixed(1) + ' h' : m / 60 + ' h');
+const dayParts = (r: RequestItem) => {
+  const d = new Date(r.startAt);
+  return { mon: new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: r.tz }).format(d), day: new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: r.tz }).format(d) };
+};
+const groups = [
+  { key: 'incoming', title: 'Waiting for you', rows: data.incoming },
+  { key: 'outgoing', title: 'Waiting for them', rows: data.outgoing },
+  { key: 'confirmed', title: 'Confirmed', rows: data.confirmed },
+  { key: 'closed', title: 'Earlier', rows: data.closed },
+];
+---
+<BaseLayout title="Session requests" noindex>
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Session requests</h1>
+          <p class="pg-sub">Ask a creative for a session from their profile, and answer the ones sent to you.</p>
+        </div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/availability">Your availability</a></div>
+      </header>
+
+      {!ready ? (
+        <div class="state"><h2>Not open yet</h2><p>Session requests are being switched on. Check back soon.</p></div>
+      ) : total === 0 ? (
+        <div class="state">
+          <h2>No requests yet</h2>
+          <p>Open a creative’s profile and press Request session. Set your own hours so people can ask you.</p>
+          <div class="state__acts"><a class="btn-app" href="/account/availability">Set your availability</a><a class="btn-app btn-app--ghost" href="/world">Find a creative</a></div>
+        </div>
+      ) : groups.filter((g) => g.rows.length).map((g) => (
+        <section class="sr-sec" aria-labelledby={`sr-${g.key}`}>
+          <h2 class="sec-head" id={`sr-${g.key}`}>{g.title}<span class="sr-n">{g.rows.length}</span></h2>
+          <ul class="sr-list" role="list">{g.rows.map((r) => {
+            const st = g.key;
+            const p = dayParts(r);
+            return (
+              <li class={`sr sr--${st}`} data-req={r.id} data-handle={r.other.handle} data-minutes={r.minutes} data-dir={r.direction} data-start={r.startAt}>
+                <div class="sr__date" aria-hidden="true"><b>{p.day}</b><span>{p.mon}</span></div>
+                <div class="sr__main">
+                  <div class="sr__top">
+                    <span set:html={personHtml({ name: r.other.name, href: r.other.handle ? '/' + r.other.handle : null, photo: r.other.photo, line: `${r.typeLabel} · ${r.mode === 'remote' ? 'Remote' : 'In person'}` }, { size: 'md' })}></span>
+                    <span class={`sr__status sr__status--${r.status}`}>{r.statusLabel}</span>
+                  </div>
+                  <p class="sr__when"><b>{r.when}</b> {r.zone} · {money(r.minutes)}</p>
+                  {r.location && <p class="sr__meta">{r.mode === 'remote' ? 'Link or note' : 'Where'}: {r.location}</p>}
+                  {r.details && <p class="sr__details">{r.details}</p>}
+                  {r.ref && <p class="sr__meta">About {r.ref.kind === 'demo' ? 'a Demo' : 'a work'}{r.ref.title ? ': ' : ''}{r.ref.title && (r.ref.href ? <a href={r.ref.href}>{r.ref.title}</a> : r.ref.title)}</p>}
+                  {r.note && <p class="sr__meta">“{r.note}”</p>}
+                  <div class="sr__acts">
+                    {r.actions.includes('accept') && <button class="btn-app btn-app--sm" type="button" data-act="accept">Accept</button>}
+                    {r.actions.includes('propose') && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="propose">Propose another time</button>}
+                    {r.actions.includes('decline') && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="decline">Decline</button>}
+                    {r.sessionId && r.status === 'accepted' && <a class="btn-app btn-app--sm" href={`/sessions/${r.sessionId}`}>Open session</a>}
+                    {r.other.handle && st !== 'closed' && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-message-handle={r.other.handle}>Message</button>}
+                    {r.actions.includes('cancel') && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act="cancel" data-confirm={r.status === 'accepted' ? 'Cancel session' : r.proposedByMe ? 'Withdraw' : 'Cancel'}>{r.status === 'accepted' ? 'Cancel session' : r.proposedByMe ? 'Withdraw' : 'Cancel'}</button>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}</ul>
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <button type="button" data-sheet-open="sr-propose" id="sr-open" hidden aria-hidden="true" tabindex="-1"></button>
+  <dialog class="sheet" id="sr-propose" aria-labelledby="sr-prop-h">
+    <header class="sheet__head"><h2 id="sr-prop-h">Propose another time</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close">×</button></header>
+    <div class="sheet__body">
+      <div class="sr-slots" data-slots hidden></div>
+      <label class="field" data-custom><span>Date and time <small data-tzline></small></span><input class="input" type="datetime-local" step="900" data-when /></label>
+      <label class="field"><span>A short note <small>Optional</small></span><input class="input" maxlength="200" data-note /></label>
+      <p class="sr__meta" data-msg role="status" aria-live="polite"></p>
+    </div>
+    <footer class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Not now</button><button class="btn-app" type="button" data-send>Send new time</button></footer>
+  </dialog>
+</BaseLayout>
+
+<script>
+  declare global { interface Window { opusToast?: (m: string, o?: { error?: boolean }) => void } }
+  const post = async (id: string, body: Record<string, unknown>) => {
+    const r = await fetch('/api/session-requests/' + id, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+    return j;
+  };
+  const dlg = document.getElementById('sr-propose') as HTMLDialogElement | null;
+  let target: HTMLElement | null = null, pickedStart = 0;
+  const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const msg = (t: string) => { const m = dlg?.querySelector('[data-msg]'); if (m) m.textContent = t; };
+
+  async function openPropose(li: HTMLElement) {
+    target = li; pickedStart = 0; msg('');
+    const slots = dlg!.querySelector<HTMLElement>('[data-slots]')!, custom = dlg!.querySelector<HTMLElement>('[data-custom]')!;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    dlg!.querySelector('[data-tzline]')!.textContent = 'in your time zone (' + zone + ')';
+    dlg!.querySelector<HTMLInputElement>('[data-when]')!.value = ''; dlg!.querySelector<HTMLInputElement>('[data-note]')!.value = '';
+    slots.hidden = true; custom.hidden = false; slots.innerHTML = '';
+    // The person asking may only pick from the other person's published times.
+    if (li.dataset.dir === 'outgoing' && li.dataset.handle) {
+      const r = await fetch(`/api/availability/${li.dataset.handle}?minutes=${li.dataset.minutes}&days=21`).then((x) => x.json()).catch(() => null);
+      const a = r?.availability;
+      if (a?.mode === 'slots') {
+        custom.hidden = true; slots.hidden = false;
+        slots.innerHTML = a.slots.length ? a.slots.flatMap((d: { starts: number[] }) => d.starts).slice(0, 60).map((s: number) => `<button type="button" class="chip-btn" data-s="${s}">${fmt.format(new Date(s))}</button>`).join('') : '<p class="sr__meta">They have no free times in the next three weeks. Send a message instead.</p>';
+      }
+    }
+    document.getElementById('sr-open')?.click();
+  }
+  dlg?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-s]');
+    if (!b) return;
+    pickedStart = Number(b.dataset.s);
+    dlg.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('is-on', x === b));
+  });
+  dlg?.querySelector('[data-send]')?.addEventListener('click', async (e) => {
+    if (!target) return;
+    const btn = e.currentTarget as HTMLButtonElement;
+    const custom = dlg.querySelector<HTMLElement>('[data-custom]')!.hidden === false;
+    const start = custom ? new Date(dlg.querySelector<HTMLInputElement>('[data-when]')!.value).getTime() : pickedStart;
+    if (!start || Number.isNaN(start)) { msg(custom ? 'Choose a date and time.' : 'Pick one of the times.'); return; }
+    btn.dataset.busy = ''; btn.disabled = true;
+    try { await post(target.dataset.req!, { action: 'propose', start, note: dlg.querySelector<HTMLInputElement>('[data-note]')!.value }); window.opusToast?.('New time sent'); location.reload(); }
+    catch (err) { msg((err as Error).message); }
+    finally { delete btn.dataset.busy; btn.disabled = false; }
+  });
+
+  const armed = new WeakMap<HTMLElement, number>();
+  document.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
+    const li = b?.closest<HTMLElement>('[data-req]');
+    if (!b || !li) return;
+    const act = b.dataset.act!;
+    if (act === 'propose') { void openPropose(li); return; }
+    if (act === 'cancel' && !armed.has(b)) {
+      // Two taps: the first asks, the second does it.
+      const was = b.textContent!; b.textContent = 'Tap again to confirm';
+      armed.set(b, window.setTimeout(() => { b.textContent = was; armed.delete(b); }, 4000));
+      return;
+    }
+    b.dataset.busy = ''; b.disabled = true;
+    try { await post(li.dataset.req!, { action: act }); window.opusToast?.(act === 'accept' ? 'Confirmed' : act === 'decline' ? 'Declined' : 'Canceled'); location.reload(); }
+    catch (err) { window.opusToast?.((err as Error).message, { error: true }); delete b.dataset.busy; b.disabled = false; }
+  });
+</script>
+
+<style is:global>
+  .sr-sec { margin-top: 36px; }
+  .sr-sec:first-of-type { margin-top: 28px; }
+  .sr-n { margin-left: 8px; color: var(--text-3); font-weight: var(--fw-ui); }
+  .sr-list { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+  .sr { display: grid; grid-template-columns: 64px 1fr; gap: 16px; padding: 16px; border-radius: var(--r-panel); background: var(--fill); }
+  .sr--outgoing, .sr--incoming { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+  .sr--incoming { box-shadow: inset 0 0 0 1px var(--text-3); }
+  .sr--closed { background: none; opacity: 0.7; }
+  .sr__date { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: var(--r-card); background: var(--fill-2); color: var(--text); line-height: 1.1; }
+  .sr--confirmed .sr__date { background: var(--text); color: var(--bg); }
+  .sr__date b { font-size: 24px; font-weight: var(--fw-display); }
+  .sr__date span { font-size: var(--fs-meta); text-transform: uppercase; }
+  .sr__main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .sr__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sr__status { flex: none; font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-2); }
+  .sr--confirmed .sr__status { color: var(--text); }
+  .sr__when, .sr__meta, .sr__details { margin: 0; font-size: var(--fs-sub); color: var(--text-2); overflow-wrap: anywhere; }
+  .sr__when b { color: var(--text); font-weight: var(--fw-title); }
+  .sr__details { color: var(--text); white-space: pre-wrap; }
+  .sr__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .sr-slots { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); cursor: pointer; }
+  .chip-btn:hover { background: var(--fill-2); color: var(--text); }
+  .chip-btn.is-on { background: var(--text); color: var(--bg); }
+  .sheet .field { margin-top: 12px; }
+  @media (max-width: 640px) {
+    .sr { grid-template-columns: 1fr; }
+    .sr__date { flex-direction: row; gap: 8px; width: auto; height: 40px; justify-content: flex-start; padding: 0 14px; align-self: start; }
+    .sr__date b { font-size: var(--fs-body); }
+    .sr__acts .btn-app { min-height: 44px; }
+    .sr__top { align-items: flex-start; }
+  }
+</style>

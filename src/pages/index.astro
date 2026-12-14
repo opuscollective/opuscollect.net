@@ -1,14 +1,25 @@
 ---
+import { MEMBER_LANDING, PRIVATE_EARLY_ACCESS } from '@/lib/features';
+import Entrance from '@/components/entrance/Entrance.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Hero from '@/components/home/Hero.astro';
-import DirectorySearch from '@/components/home/DirectorySearch.astro';
-import FeaturedMusicians from '@/components/home/FeaturedMusicians.astro';
-import DiscoverNetwork from '@/components/home/DiscoverNetwork.astro';
-import VerifiedIntro from '@/components/home/VerifiedIntro.astro';
-import TrustedServices from '@/components/home/TrustedServices.astro';
-import EventsPreview from '@/components/home/EventsPreview.astro';
-import JoinCTA from '@/components/home/JoinCTA.astro';
 import { SITE } from '@/data/site';
+import NewMembers from '@/components/home/NewMembers.astro';
+import { recentMembers } from '@/server/people';
+
+/**
+ * Visitors get the introduction. A signed-in member doesn't need Opus introduced again (Bogo 2026-11-29):
+ * home for them is the software itself, so this address opens World, which goes to their city and greets them there.
+ */
+export const prerender = false;
+if (Astro.locals.user) return Astro.redirect(MEMBER_LANDING);
+
+// Private early access (PRIVATE_EARLY_ACCESS, features.ts): visitors get the entrance. Everything below is the public
+// homepage, kept as it is for the official launch; nothing of it is queried or sent while Opus is private.
+const entrance = PRIVATE_EARLY_ACCESS;
+
+// Who just joined, for the first impression. Real members only; a failure simply leaves the strip out.
+const joined = entrance ? [] : await recentMembers(Astro.locals.runtime.env).catch(() => []);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -16,18 +27,14 @@ const jsonLd = {
     { '@type': 'Organization', name: SITE.name, url: SITE.url, logo: `${SITE.url}/images/oc-logo.png`, slogan: SITE.motto,
       sameAs: ['https://www.instagram.com/opuscollect_/', 'https://www.youtube.com/@TheOpusCollective', 'https://www.tiktok.com/@opuscollective', 'https://soundcloud.com/opuscollective'] },
     { '@type': 'WebSite', name: SITE.name, url: SITE.url,
-      potentialAction: { '@type': 'SearchAction', target: `${SITE.url}/directory?q={search_term_string}`, 'query-input': 'required name=search_term_string' } },
+      potentialAction: { '@type': 'SearchAction', target: `${SITE.url}/world?q={search_term_string}`, 'query-input': 'required name=search_term_string' } },
   ],
 };
 ---
-<BaseLayout overlayHeader>
+{entrance ? <Entrance /> : (
+<BaseLayout overlayHeader lightFooter>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <Hero />
-  <DirectorySearch />
-  <FeaturedMusicians />
-  <DiscoverNetwork />
-  <VerifiedIntro />
-  <TrustedServices />
-  <EventsPreview />
-  <JoinCTA />
+  <NewMembers people={joined} />
 </BaseLayout>
+)}

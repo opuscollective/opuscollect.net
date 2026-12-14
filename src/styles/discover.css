@@ -1,0 +1,192 @@
+/* Discover. Only what is particular to it: type, space, corners, buttons, people, the player and states come from
+   tokens.css, system.css, app.css and demos.css. Black and white; the colour is the artwork, the photographs and the
+   red of something live. Each kind of content has its own shape on purpose: no single repeated card.
+   The page frame (.pg), section headings (.sec-head), swipe rows (.shelf) and the interests sheet (dialog.sheet) are
+   the shared ones from system.css; groups sit on --fill, controls on --fill-2, no hairline boxes, no caps kickers. */
+
+.dv__tune { gap: var(--s-2); flex: none; }
+.dv__tuned { margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-sub); }
+.dv__tuned b { color: var(--text); font-weight: var(--fw-ui); }
+
+/* The one next step from Home: a line, not a card. */
+.dv-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-height: var(--h-ctl-lg); margin-top: var(--s-5); padding: var(--s-2) var(--s-4); border-radius: var(--r-panel); background: var(--fill); color: inherit; text-decoration: none; }
+.dv-next b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-next__go { display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); font-size: var(--fs-sub); white-space: nowrap; }
+.dv-next:hover { background: var(--fill-2); }
+.dv-next:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+/* Sections */
+.dv-h { display: flex; align-items: center; gap: var(--s-2); }
+.dv-k { color: var(--text-3); font-size: var(--fs-sub); font-weight: var(--fw-copy); }
+.dv-shelf { list-style: none; margin-block: 0; }
+/* The row bleeds to the window edge but its first item starts on the page edge, like every other block. */
+.dv .dv-shelf { padding-inline: var(--page-x); }
+.dv-shelf > li { position: relative; min-width: 0; }
+.sheet .dv-sec2 { margin-top: var(--s-5); }
+.sheet .dv-sec2 h3 { margin: 0 0 var(--s-2); font-size: var(--fs-body); font-weight: var(--fw-title); color: var(--text); }
+.sheet .dv-sec2 p { margin: 0; font-size: var(--fs-sub); line-height: 1.55; }
+.dv-sec, .dv-lead, .dv-ask--feed, .dv-first { margin-top: var(--s-7); }
+.dv-note { max-width: 64ch; margin: calc(var(--s-2) * -1) 0 var(--s-4); color: var(--text-2); font-size: var(--fs-sub); line-height: 1.5; }
+
+/* The reason an item is here: one grey line on every item. */
+.dv-why { display: block; color: var(--text-3); font-size: var(--fs-meta); line-height: 1.35; }
+
+/* Hide: a 44px target with a small glyph. */
+.dv-x { flex: none; display: grid; place-items: center; width: var(--h-ctl); height: var(--h-ctl); margin: -10px -12px -10px 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
+.dv-x:hover { color: var(--text); background: var(--surface-hover); }
+.dv-x:focus-visible { outline: var(--focus-ring); outline-offset: -4px; }
+.dv-x[disabled] { opacity: 0.4; }
+.dv-gone { margin: 0; color: var(--text-3); font-size: var(--fs-sub); }
+.dv-linkbtn { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; min-height: var(--h-ctl-sm); }
+[data-item].is-hidden { display: flex; align-items: center; justify-content: center; min-height: var(--h-ctl-lg); }
+
+/* One swipe row (every shelf is one row, never a wrapping grid). It runs to the page edge on phones. */
+
+/* ── Live now: people in a room. Red means live and nothing else. */
+.dv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 4px var(--now-soft); }
+.dv-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.dv-room { position: relative; display: flex; align-items: center; gap: var(--s-2); padding: var(--s-4); border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--now-soft); }
+.dv-room__a { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-4); color: inherit; text-decoration: none; }
+.dv-room__a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.dv-room__a:focus-visible { outline: none; }
+.dv-room__a:focus-visible::after { outline: var(--focus-ring); outline-offset: 2px; }
+.dv-room__host .person__pic { --person: 56px; display: block; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+.dv-room__b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dv-room__b b { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.dv-room__b small { color: var(--text-2); font-size: var(--fs-sub); }
+.dv-room__b small.dv-why { color: var(--text-3); font-size: var(--fs-meta); }
+.dv-room__in { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--fs-sub); white-space: nowrap; }
+.dv-room__go { display: inline-flex; align-items: center; height: var(--h-ctl-sm); padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+.dv-room .dv-x { position: relative; z-index: 1; margin: 0 -8px 0 0; }
+
+/* ── The lead: one unfinished song, heard here. The waveform is the picture. */
+.dv-lead { display: flex; flex-direction: column; gap: var(--s-4); padding: clamp(20px, 3.4vw, 40px); border-radius: var(--r-panel); background: var(--fill); }
+.dv-lead__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.dv-lead__k { display: block; margin: 0; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
+.dv-lead__t { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3rem); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.04; overflow-wrap: anywhere; }
+.dv-lead__t a { color: inherit; text-decoration: none; }
+.dv-lead__t a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-decoration-color: var(--line-strong); }
+.dv-lead__ctx { max-width: 60ch; margin: 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dv-lead__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
+
+/* ── People: circles, the name under. */
+.dv-pp { width: 148px; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); text-align: center; padding-top: 2px; }
+.dv-pp .person { width: 100%; }
+.dv-pp .person--stack.person--xl { --person: 112px; }
+.dv-pp .dv-why { min-height: 2.7em; }
+.dv-pp .dv-x { position: absolute; top: -4px; right: -8px; margin: 0; }
+
+/* ── More unfinished music: compact, still playable in place. */
+.dv-dm, .dv-svc { width: min(320px, 82vw); display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-panel); background: var(--fill); }
+.dv-dm__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.dv-dm__t { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.dv-dm__t:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+.dv-dm__need { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); margin: 0; font-size: var(--fs-sub); }
+.dv-dm .dv-why, .dv-svc .dv-why { margin-top: auto; }
+.dv-svc__l { margin: 0; color: var(--text-2); font-size: var(--fs-sub); line-height: 1.45; }
+.dv-svc__p { margin: 0; font-size: var(--fs-ui); font-weight: var(--fw-title); }
+
+/* ── Coming up and paid opportunities: quiet lines with the time (or the price) first. */
+.dv-ups { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-faint); }
+.dv-up { position: relative; display: flex; align-items: center; gap: var(--s-2); border-bottom: 1px solid var(--line-faint); }
+.dv-up__a { flex: 1; min-width: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); padding: var(--s-4) 0; color: inherit; text-decoration: none; }
+.dv-up__a:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.dv-up__a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--r-sm); }
+.dv-up__when { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-sub); }
+.dv-up__when b { font-weight: var(--fw-ui); }
+.dv-up__when small { color: var(--text-2); font-size: var(--fs-sub); }
+.dv-up__b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dv-up__b b { font-size: var(--fs-body); font-weight: var(--fw-ui); overflow-wrap: anywhere; }
+.dv-up__b small { color: var(--text-2); font-size: var(--fs-sub); }
+.dv-up__b small.dv-why { color: var(--text-3); font-size: var(--fs-meta); }
+.dv-up__in { color: var(--text-2); font-size: var(--fs-sub); white-space: nowrap; }
+.dv-up__price { font-size: var(--fs-ui); font-weight: var(--fw-title); }
+.dv-up .dv-x { margin: 0 -8px 0 0; }
+
+/* ── Finished work: the cover. */
+.dv-wk { width: 168px; }
+.dv-wk__a, .dv-st__a { display: flex; flex-direction: column; gap: 3px; color: inherit; text-decoration: none; }
+.dv-wk__art { display: block; width: 100%; aspect-ratio: 1; margin-bottom: var(--s-2); border-radius: var(--r-xs); background: var(--surface-hover) center / cover no-repeat; }
+.dv-wk__a b, .dv-st__a b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-wk__a small, .dv-st__a small { color: var(--text-2); font-size: var(--fs-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-wk__a:hover b, .dv-st__a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.dv-wk__a:focus-visible, .dv-st__a:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-xs); }
+.dv-wk > .dv-why, .dv-st > .dv-why { margin-top: 3px; }
+/* On a picture the hide control needs its own ground to stay readable over any artwork. */
+.dv-x--on { position: absolute; top: 6px; right: 6px; width: var(--h-ctl-sm); height: var(--h-ctl-sm); margin: 0; background: rgba(10, 10, 10, 0.62); color: #fff; }
+.dv-x--on:hover { background: rgba(10, 10, 10, 0.86); color: #fff; }
+.dv-x--on::after { content: ''; position: absolute; inset: -4px; }
+
+/* ── Studios: the photograph. */
+.dv-st { width: min(300px, 78vw); }
+.dv-st__ph { display: block; width: 100%; aspect-ratio: 3 / 2; margin-bottom: var(--s-2); border-radius: var(--r-card); background: var(--surface-hover) center / cover no-repeat; }
+
+/* ── The question. Light: a panel in the flow, big friendly answers, never a gate. */
+.dv-ask--feed { padding: clamp(20px, 3.4vw, 36px); border-radius: var(--r-panel); background: var(--fill); }
+.dv-ask[aria-busy='true'] { opacity: 0.6; pointer-events: none; }
+.dv-ask__k { margin: 0 0 var(--s-2); }
+.dv-ask__q { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+.dv-ask--sheet .dv-ask__q { font-size: var(--fs-body); letter-spacing: 0; color: var(--text); }
+.dv-ask__s { max-width: 56ch; margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-ui); line-height: 1.5; }
+.dv-ask__opts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
+.dv-ask--sheet .dv-ask__opts { margin-top: var(--s-4); }
+.dv-opt { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--h-ctl-lg); padding: 0 var(--s-5); border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-ui); cursor: pointer; transition: background var(--m-fast, 0.15s), color var(--m-fast, 0.15s), transform var(--m-fast, 0.15s); }
+.dv-opt:hover { background: var(--line); }
+.dv-opt:active { transform: scale(0.97); }
+.dv-opt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.dv-opt[aria-pressed='true'], .dv-opt[aria-pressed='true']:hover { background: var(--text); color: var(--bg); }
+.dv-opt[aria-pressed='true']::before { content: ''; width: 11px; height: 6px; margin-top: -3px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+.dv-ask__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-5); }
+.dv-ask__err { margin: 0; color: var(--danger, var(--text)); font-size: var(--fs-sub); }
+
+/* ── A quiet Opus, and the end of the page. */
+.dv-first { padding-bottom: var(--s-2); }
+.dv-first__t { max-width: 20ch; margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3rem); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.05; }
+.dv-first__s { max-width: 44ch; margin: var(--s-3) 0 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.55; }
+.dv-end { margin-top: var(--s-8); }
+.dv-end__t { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; }
+.dv-end__s { max-width: 58ch; margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-ui); line-height: 1.5; }
+.dv-do { list-style: none; margin: var(--s-5) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.dv-do--first { margin-top: var(--s-6); }
+.dv-do a { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: var(--s-5) var(--s-4) var(--s-4); border-radius: var(--r-panel); background: var(--fill); color: inherit; text-decoration: none; transition: background var(--m-fast, 0.15s), transform var(--m-fast, 0.15s); }
+.dv-do a:active { transform: scale(0.98); }
+/* Each door is drawn as what it opens: a waveform, a live ring, two faces, the globe. Shapes, never content. */
+.dv-do__ic { display: flex; align-items: center; height: 56px; margin-bottom: var(--s-4); color: var(--text); }
+.dv-do__ic--wave { gap: 4px; }
+.dv-do__ic--wave i { width: 4px; border-radius: 2px; background: currentColor; opacity: 0.85; }
+.dv-do__ic--wave i:nth-child(1) { height: 30%; } .dv-do__ic--wave i:nth-child(2) { height: 62%; } .dv-do__ic--wave i:nth-child(3) { height: 100%; } .dv-do__ic--wave i:nth-child(4) { height: 48%; } .dv-do__ic--wave i:nth-child(5) { height: 80%; } .dv-do__ic--wave i:nth-child(6) { height: 40%; } .dv-do__ic--wave i:nth-child(7) { height: 22%; }
+.dv-do__ic--live i { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--now, #e5484d); box-shadow: inset 0 0 0 5px var(--fill), inset 0 0 0 26px var(--fill-2); }
+.dv-do__ic--faces i { width: 48px; height: 48px; border-radius: 50%; background: var(--fill-2); border: 3px solid var(--fill); }
+.dv-do__ic--faces i + i { margin-left: -14px; background: var(--line); }
+.dv-do__ic--world::before { content: ''; width: 52px; height: 52px; box-sizing: border-box; border-radius: 50%; border: 2px solid currentColor; opacity: 0.85; background: radial-gradient(ellipse 34% 100% at 50% 50%, transparent 92%, currentColor 94%, currentColor 100%, transparent 102%), linear-gradient(transparent calc(50% - 1px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 1px)); }
+.dv-do a:hover { background: var(--fill-2); }
+.dv-do a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.dv-do b { font-size: var(--fs-ui); font-weight: var(--fw-ui); }
+.dv-do small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.4; }
+
+/* ── Your interests: centred on desktop, a sheet from the bottom on phones. */
+
+@media (max-width: 720px) {
+  .dv-next { grid-template-columns: minmax(0, 1fr) auto; }
+  .dv-next .dv-k { grid-column: 1 / -1; }
+  .dv-room { align-items: flex-start; }
+  .dv-room__a { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--s-3); }
+  .dv-room__in { grid-column: 1 / 2; grid-row: 2; grid-column: 1 / -1; justify-content: space-between; }
+  .dv-room__go { display: none; }
+  .dv-room__in::after { content: 'View session'; display: inline-flex; align-items: center; height: var(--h-ctl-sm); padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-weight: var(--fw-ui); }
+  .dv-up__a { grid-template-columns: 84px minmax(0, 1fr); }
+  .dv-up__in { display: none; }
+  .dv-pp { width: 132px; }
+  .dv-pp .person--stack.person--xl { --person: 104px; }
+  .dv-wk { width: 148px; }
+  .dv-opt { padding: 0 var(--s-4); }
+  .dv-ask__acts .btn-app { flex: 1; }
+  .dv-do { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dv-do__ic { height: 44px; margin-bottom: var(--s-3); }
+  .dv-lead__foot .btn-app { width: 100%; }
+}
+
+/* Phones: every control in Discover is a 44px target, the small buttons included. */
+@media (max-width: 960px) { .dv__tune, .dv-pp .btn-app { min-height: var(--h-ctl); } }
+.dv-room.is-hidden, .dv-lead.is-hidden { padding: var(--s-2); background: none; box-shadow: none; }
+@media (max-width: 430px) { .dv-dm__t { display: inline-block; padding-block: 10px; } .dv-x--on { width: var(--h-ctl); height: var(--h-ctl); } }

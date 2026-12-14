@@ -1,0 +1,252 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { STUDIO_TYPES, getPublicStudio, listServices, getRules, getClosedDays } from '@/server/business';
+import { openAt } from '@/server/status';
+import { listGallery, mediaUrl } from '@/server/profiles';
+import { PLACES, visibleLabel } from '@/data/places';
+import { money } from '@/lib/booking-time';
+import { recordView } from '@/server/views';
+import '@/styles/app.css';
+import '@/styles/business.css';
+export const prerender = false;
+
+const viewer = Astro.locals.user;
+const db = Astro.locals.runtime.env.DB;
+const studio = await getPublicStudio(db, Astro.params.handle ?? '', viewer?.id ?? null);
+if (!studio) return new Response(null, { status: 404, statusText: 'Not found' });
+if (studio.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, studio.id, Astro.request, viewer?.id === studio.ownerUserId);
+// The member's own name, from their profile, so the booking form is not asked twice (QA-12).
+const viewerName = viewer ? (await db.prepare("SELECT display_name FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(viewer.id).first<{ display_name: string }>().catch(() => null))?.display_name ?? '' : '';
+const services = await listServices(db, studio.id);
+const gallery = await listGallery(db, studio.id).catch(() => []);
+const rules = await getRules(db, studio.id).catch(() => []);
+const closedDays = await getClosedDays(db, studio.id).catch(() => []);
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const clock = (m: number) => { const h = Math.floor(m / 60) % 24; const mm = m % 60; return (h % 12 || 12) + (mm ? ':' + String(mm).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm'); };
+const hoursRows = [1, 2, 3, 4, 5, 6, 0].map((wd) => ({ day: DAYS[wd]!, spans: rules.filter((r) => r.weekday === wd).map((r) => clock(r.start_min) + ' to ' + clock(r.end_min >= 1440 ? 1440 : r.end_min)) }));
+const isOpen = studio.status === 'published' && rules.length > 0 && openAt(rules, closedDays.map((c) => c.day), studio.timezone, Date.now());
+const fromPrice = services.length ? Math.min(...services.map((x) => x.priceCents)) : null;
+const hue = [...studio.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
+const place = PLACES.find((p) => p.id === studio.placeId);
+const isOwner = viewer?.id === studio.ownerUserId;
+const live = studio.status === 'published';
+const canBook = live && !isOwner && services.length > 0;
+const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min' : m / 60 + ' h');
+const BADGE: Record<string, string> = { identity: 'Identity Verified', studio: 'Opus Studio Verified' };
+const source = Astro.url.searchParams.get('from') === 'world' ? 'directory' : 'link';
+const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toLowerCase()}${place ? ` in ${place.name}` : ''}. Request a session on Opus.`;
+---
+<BaseLayout title={studio.name} description={description} noindex={!live} image={studio.photoKey ? mediaUrl(studio.photoKey) ?? undefined : undefined}>
+  <section class="app">
+  <div class="pg sp2">
+    <div class="sp2__hero" style={studio.coverKey || studio.photoKey ? `background-image:url(${mediaUrl(studio.coverKey ?? studio.photoKey)})` : ''}>
+      {!studio.coverKey && !studio.photoKey && <img class="sp2__mark" src="/images/oc-logo.png" alt="" width="64" height="64" />}
+    </div>
+    <header class="pg-head sp2__head">
+      <div>
+        <h1 class="pg-title">{studio.name}</h1>
+        <p class="sp2__meta">{STUDIO_TYPES[studio.studioType].label}{place && <> · {studio.studioType === 'home' ? `${place.name} area` : visibleLabel(studio.placeId, studio.locationVisibility)}</>}</p>
+        <ul class="sp2__facts" role="list">
+          {isOpen && <li class="sp2__open">Open now</li>}
+          {BADGE[studio.verification] && <li><span class="pill pill--accepted">{BADGE[studio.verification]}</span></li>}
+          {services.length > 0 && <li>{services.length} {services.length === 1 ? 'service' : 'services'}</li>}
+          {fromPrice !== null && <li>From {money(fromPrice, 'USD')}</li>}
+        </ul>
+      </div>
+      <div class="pg-acts">
+        {canBook && <a class="btn-app btn-app--lg" href="#book">Request a session</a>}
+        {Astro.locals.user && <a class="btn-app btn-app--lg btn-app--ghost" href={`/sessions/new?kind=place&studio=${studio.id}`}>Open a session here</a>}
+      </div>
+    </header>
+  <div class="sp">
+    <div class="sp__body">
+      {!live && <p class="notice notice--warn" style="margin-top:24px">Draft preview. Only you can see this page. <a class="link" href="/business">Publish it</a> to start taking requests.</p>}
+      {isOwner && live && <p class="notice" style="margin-top:24px">This is your public page. <a class="link" href="/business">Back to your dashboard</a>.</p>}
+      {gallery.length > 0 && (
+        <section><h2>The space</h2>
+          <ul class="sp__gal" role="list">{gallery.map((g) => <li><span style={`background-image:url(${g.url})`} role="img" aria-label={`${studio.name} photo`}></span></li>)}</ul>
+        </section>
+      )}
+      {studio.bio && <section><h2>About</h2><p class="sp__bio">{studio.bio}</p></section>}
+      {rules.length > 0 && (
+        <section><h2>Hours</h2>
+          <dl class="sp__hours">{hoursRows.map((r) => <><dt>{r.day}</dt><dd class:list={{ 'is-off': r.spans.length === 0 }}>{r.spans.length ? r.spans.join(', ') : 'Closed'}</dd></>)}</dl>
+        </section>
+      )}
+      {services.length > 0 && (
+        <section><h2>Services and prices</h2>
+          <ul role="list">{services.map((s) => (
+            <li class="svc"><div><b>{s.name}</b><small>{s.mode === 'session' ? len(s.durationMin) : 'Remote project'}{s.description && ` · ${s.description}`}</small></div><div class="svc__price">{money(s.priceCents, s.currency)}</div></li>
+          ))}</ul>
+        </section>
+      )}
+      {studio.equipment.length > 0 && <section><h2>Equipment</h2><ul class="sp__gear" role="list">{studio.equipment.map((e) => <li>{e}</li>)}</ul></section>}
+      {(studio.bookingPolicy || studio.cancellationPolicy) && (
+        <section><h2>Policies</h2>
+          {studio.bookingPolicy && <p class="sp__policy"><b>Booking.</b> {studio.bookingPolicy}</p>}
+          {studio.cancellationPolicy && <p class="sp__policy" style="margin-top:10px"><b>Cancellation.</b> {studio.cancellationPolicy}</p>}
+        </section>
+      )}
+      {studio.studioType === 'home' && <section><h2>Location</h2><p class="sp__policy">This is a home studio. The exact address is shared by the studio after they accept your request.</p></section>}
+      {(studio.website || studio.instagram) && (
+        <section><h2>Links</h2><p class="row">
+          {studio.website && <a class="link" href={studio.website} rel="noopener nofollow ugc" target="_blank">Website</a>}
+          {studio.instagram && <a class="link" href={studio.instagram} rel="noopener nofollow ugc" target="_blank">Instagram</a>}
+        </p></section>
+      )}
+      {!isOwner && <p><button class="report-link" type="button" data-report-kind="profile" data-report-id={studio.handle} data-report-name={studio.name}>Report this listing</button></p>}
+    </div>
+
+    <aside class="sp__book" id="book" aria-label="Request a booking">
+      {canBook ? (
+        <div class="bk" data-bk data-handle={studio.handle} data-source={source} data-home={studio.studioType === 'home' ? '1' : ''} data-tz={studio.timezone}>
+          <div data-steps>
+            <h2>Request a booking</h2>
+            <p class="bk__fine" style="margin-top:6px">The studio accepts or declines within 48 hours. Nothing is charged on Opus.</p>
+
+            <div class="bk__step">
+              <p class="bk__label">Service</p>
+              <div class="bk__svc">
+                {services.map((s, i) => (
+                  <label><input type="radio" name="service" value={s.id} checked={i === 0} data-mode={s.mode} data-name={s.name} data-price={money(s.priceCents, s.currency)} data-len={s.mode === 'session' ? len(s.durationMin) : ''} />
+                    <span><b>{s.name}</b><small>{s.mode === 'session' ? len(s.durationMin) : 'Remote project, no visit'}</small></span><span class="price">{money(s.priceCents, s.currency)}</span></label>
+                ))}
+              </div>
+            </div>
+
+            <div class="bk__step" data-when>
+              <p class="bk__label"><span>Day</span><span data-tzlabel></span></p>
+              <div class="bk__days" data-days><div class="skel" style="grid-column:span 5"></div></div>
+              <div class="bk__nav"><button type="button" data-prev hidden>← Earlier</button><button type="button" data-next>Later dates →</button></div>
+              <p class="bk__label" style="margin-top:16px">Time</p>
+              <div class="bk__times" data-times></div>
+              <p class="bk__fine" data-times-empty hidden>No open times on this day. Try another.</p>
+            </div>
+
+            <form class="form bk__step" data-form novalidate>
+              <label class="field"><span>Your name *</span><input class="input" name="name" autocomplete="name" maxlength="80" required value={viewerName} /></label>
+              <label class="field"><span>Email *</span><input class="input" name="email" type="email" autocomplete="email" maxlength="254" required value={viewer?.email ?? ''} readonly={!!viewer} /></label>
+              <label class="field"><span>Phone</span><input class="input" name="phone" type="tel" autocomplete="tel" maxlength="30" /></label>
+              <label class="field"><span>{studio.studioType === 'home' ? 'About your session *' : 'Message to the studio'}</span><textarea class="textarea" name="message" rows="3" maxlength="1000" placeholder="What are you working on? How many people are coming?"></textarea>
+                {studio.studioType === 'home' && <small>Home studios ask for a short note before accepting.</small>}</label>
+              <div class="bk__summary" data-summary hidden></div>
+              <div data-status class="form-status"></div>
+              <button class="btn-app btn-app--block" type="submit">Send request</button>
+              <p class="bk__fine">By sending a request you agree to share these details with {studio.name}. Payment is arranged with the studio after they accept; online payment is not switched on yet.</p>
+            </form>
+          </div>
+          <div class="bk__done" data-done hidden>
+            <h2 tabindex="-1">Request sent</h2>
+            <p class="bk__summary" data-done-summary></p>
+            <p class="bk__fine">We emailed you a link to view or cancel the request. Keep it: it works without an account.</p>
+            <p style="margin-top:16px"><a class="btn-app btn-app--ghost" data-done-link href="#">View your request</a></p>
+          </div>
+        </div>
+      ) : (
+        <div class="bk"><h2>Bookings</h2><p class="bk__fine" style="margin-top:8px">{isOwner ? 'Customers will see the booking form here.' : 'This studio isn’t taking requests right now.'}</p></div>
+      )}
+    </aside>
+  </div>
+  </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { bindForm, values } from '@/scripts/form';
+  const root = document.querySelector<HTMLElement>('[data-bk]');
+  if (root) {
+    const handle = root.dataset.handle!;
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+    const daysEl = root.querySelector<HTMLElement>('[data-days]')!;
+    const timesEl = root.querySelector<HTMLElement>('[data-times]')!;
+    const emptyEl = root.querySelector<HTMLElement>('[data-times-empty]')!;
+    const whenEl = root.querySelector<HTMLElement>('[data-when]')!;
+    const summary = root.querySelector<HTMLElement>('[data-summary]')!;
+    const prev = root.querySelector<HTMLButtonElement>('[data-prev]')!;
+    const next = root.querySelector<HTMLButtonElement>('[data-next]')!;
+    type Day = { day: string; slots: { at: number; label: string }[] };
+    let days: Day[] = [], day: string | null = null, at: number | null = null, atLabel = '', from: string | null = null, nextFrom = '', today = '';
+    const history: string[] = [];
+
+    const svc = () => root.querySelector<HTMLInputElement>('[name="service"]:checked')!;
+    const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    const dayLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+    function renderSummary() {
+      const s = svc();
+      const session = s.dataset.mode === 'session';
+      if (session && !at) { summary.hidden = true; return; }
+      summary.hidden = false;
+      summary.innerHTML = `<b>${esc(s.dataset.name!)}</b><br>${session ? `${esc(dayLong(day!))} at ${esc(atLabel)} (${esc(s.dataset.len!)})` : 'Remote project'}<br>Price <b>${esc(s.dataset.price!)}</b>, arranged with the studio.`;
+    }
+    function renderTimes() {
+      const d = days.find((x) => x.day === day);
+      timesEl.replaceChildren(...(d?.slots ?? []).map((s) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'bk__time'; b.textContent = s.label;
+        b.setAttribute('aria-pressed', String(s.at === at));
+        b.addEventListener('click', () => { at = s.at; atLabel = s.label; renderTimes(); renderSummary(); });
+        return b;
+      }));
+      emptyEl.hidden = !!d?.slots.length || !day;
+    }
+    function renderDays() {
+      daysEl.replaceChildren(...days.map((d) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'bk__day'; b.disabled = d.slots.length === 0;
+        b.setAttribute('aria-pressed', String(d.day === day));
+        b.setAttribute('aria-label', `${dayLong(d.day)}, ${d.slots.length ? `${d.slots.length} open times` : 'no open times'}`);
+        b.innerHTML = `<small>${dayName(d.day)}</small><b>${Number(d.day.slice(8))}</b>`;
+        b.addEventListener('click', () => { day = d.day; at = null; renderDays(); renderTimes(); renderSummary(); });
+        return b;
+      }));
+    }
+    async function load(start: string | null) {
+      at = null; renderSummary();
+      daysEl.innerHTML = '<div class="skel" style="grid-column:span 5"></div>'; timesEl.replaceChildren();
+      const q = new URLSearchParams({ service: svc().value });
+      if (start) q.set('from', start);
+      const r = await fetch(`/api/studios/${encodeURIComponent(handle)}/slots?${q}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { daysEl.innerHTML = `<p class="bk__fine">${esc(d.error ?? 'Couldn’t load times.')}</p>`; return; }
+      days = d.days; from = d.from; nextFrom = d.next; today = d.today;
+      root!.querySelector('[data-tzlabel]')!.textContent = `Times in ${String(d.timezone).split('/').pop()!.replace(/_/g, ' ')} time`;
+      day = days.find((x) => x.slots.length)?.day ?? null;
+      prev.hidden = from === today;
+      renderDays(); renderTimes();
+      if (!day) { emptyEl.hidden = false; emptyEl.textContent = 'No open times in these two weeks. Try later dates.'; }
+      else emptyEl.textContent = 'No open times on this day. Try another.';
+    }
+    function onService() {
+      const session = svc().dataset.mode === 'session';
+      whenEl.hidden = !session;
+      history.length = 0;
+      if (session) load(null); else { at = null; renderSummary(); }
+    }
+    root.querySelectorAll('[name="service"]').forEach((r) => r.addEventListener('change', onService));
+    next.addEventListener('click', () => { if (from) history.push(from); load(nextFrom); });
+    prev.addEventListener('click', () => load(history.pop() ?? null));
+    onService();
+
+    bindForm(form, {
+      url: '/api/bookings',
+      body: (f) => {
+        const s = svc();
+        return { ...values(f), handle, serviceId: s.value, start: s.dataset.mode === 'session' ? at : undefined, source: root.dataset.source };
+      },
+      busyLabel: 'Sending…',
+      // A taken time (409) means the grid is stale: reload it so the customer can pick again.
+      onError: (_d, code) => { if (code === 409) load(day); },
+      onSuccess: (d) => {
+        root.querySelector<HTMLElement>('[data-steps]')!.hidden = true;
+        const done = root.querySelector<HTMLElement>('[data-done]')!;
+        done.hidden = false;
+        root.querySelector('[data-done-summary]')!.innerHTML = `<b>${esc(svc().dataset.name!)}</b><br>${esc(String(d.when))}<br>Reference <b>${esc(String(d.ref))}</b>`;
+        root.querySelector<HTMLAnchorElement>('[data-done-link]')!.href = String(d.manageUrl);
+        done.querySelector('h2')!.focus?.();
+        done.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      },
+    });
+  }
+</script>

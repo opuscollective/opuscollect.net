@@ -1,0 +1,68 @@
+{
+ "demos": {
+  "scenic": {
+   "demo": "qa-d-scenic",
+   "file": "qa-df-scenic",
+   "title": "Scenic (demo)",
+   "owner": "bogo-fixture",
+   "audience": "public"
+  },
+  "latelight": {
+   "demo": "qa-d-latelight",
+   "file": "qa-df-latelight",
+   "title": "Late Light",
+   "owner": "bogo-fixture",
+   "audience": "public"
+  },
+  "sideb": {
+   "demo": "qa-d-sideb",
+   "file": "qa-df-sideb",
+   "title": "Side B sketch",
+   "owner": "bogo-fixture",
+   "audience": "connections"
+  },
+  "ar": {
+   "demo": "qa-d-ar",
+   "file": "qa-df-ar",
+   "title": "For A&R",
+   "owner": "bogo-fixture",
+   "audience": "link"
+  },
+  "memo": {
+   "demo": "qa-d-memo",
+   "file": "qa-df-memo",
+   "title": "Voice memo 14",
+   "owner": "bogo-fixture",
+   "audience": "private"
+  },
+  "pia1": {
+   "demo": "qa-d-pia1",
+   "file": "qa-df-pia1",
+   "title": "Pia loop 03",
+   "owner": "producer-test",
+   "audience": "public"
+  },
+  "demi1": {
+   "demo": "qa-d-demi1",
+   "file": "qa-df-demi1",
+   "title": "Glasshouse",
+   "owner": "demos-test",
+   "audience": "public"
+  },
+  "demi2": {
+   "demo": "qa-d-demi2",
+   "file": "qa-df-demi2",
+   "title": "Night bus",
+   "owner": "demos-test",
+   "audience": "public"
+  },
+  "demi3": {
+   "demo": "qa-d-demi3",
+   "file": "qa-df-demi3",
+   "title": "Static bloom",
+   "owner": "demos-test",
+   "audience": "public"
+  }
+ },
+ "linkToken": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+}

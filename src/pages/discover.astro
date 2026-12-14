@@ -1,0 +1,384 @@
+---
+/**
+ * Discover: what is happening on Opus that is relevant to you, regardless of place (World is who and what is where).
+ * A finite page, not a feed to scroll forever: a few blocks, each drawn the way its content deserves (something to
+ * hear is a waveform, a person is a circle, a live session is people in a room, finished work is its cover, a studio
+ * is its photograph), then an honest end. Rules and reasons: src/lib/discover.ts. Data: src/server/discover.ts.
+ * Real rows only; an empty block is not drawn; a quiet Opus gets real things to do, never filler.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
+import Ask from '@/components/discover/Ask.astro';
+import { ago, needLabel, playerHtml } from '@/lib/demos';
+import { lookingLine } from '@/lib/discover';
+import { facePic } from '@/lib/person';
+import { discover, type DemoItem } from '@/server/discover';
+import { nextSteps } from '@/server/next-steps';
+import '@/styles/app.css';
+import '@/styles/demos.css';
+import '@/styles/discover.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/discover'));
+const env = Astro.locals.runtime.env;
+let failed = false;
+let d: Awaited<ReturnType<typeof discover>> | null = null;
+try { d = await discover(env, user); } catch (e) { console.error('discover', e); failed = true; }
+// The one next step from Home, so a new member is never left without one when they land here. Home keeps the rest.
+const step = (await nextSteps(env, user, 1).catch(() => null))?.steps[0] ?? null;
+
+const tuned = d ? lookingLine(d.prefs.looking) : '';
+const needs = (x: DemoItem) => x.needs.map(needLabel).join(' · ');
+const player = (x: DemoItem, size: 'lg' | 'sm') => x.card.current ? playerHtml({ src: x.card.current.src, title: x.card.title, by: x.ownerName, ms: x.card.current.ms, peaks: x.card.current.peaks, size }) : '';
+const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
+const startedAgo = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? 'Just started' : m < 60 ? m + 'm in' : Math.round(m / 60) + 'h in'; };
+const inLine = (taken: number, spots: number) => (taken ? taken + ' of ' + spots + ' in' : spots + (spots === 1 ? ' spot' : ' spots'));
+const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const blocks = d?.plan.blocks ?? [];
+const askAt = d?.plan.askAfter ?? -1;
+---
+<BaseLayout title="Discover" description="What’s happening on Opus." noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class="pg dv" data-discover>
+      <header class="pg-head">
+        <h1 class="pg-title">Discover</h1>
+        {d && <button class="btn-app btn-app--ghost btn-app--sm dv__tune" type="button" data-sheet-open="dv-interests" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          Your interests
+        </button>}
+      </header>
+      {tuned && <p class="dv__tuned">Tuned for <b>{tuned}</b>.</p>}
+
+      {step && (
+        <a class="dv-next" href={step.href}>
+          <span class="dv-k">Next for you</span>
+          <b>{step.title}</b>
+          <span class="dv-next__go">{step.act}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+        </a>
+      )}
+
+      {failed && <div class="state state--error"><h3>Discover couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><a class="btn-app btn-app--ghost" href="/discover">Try again</a></div>}
+
+      {d && d.plan.empty && (
+        <section class="dv-first">
+          <h2 class="dv-first__t">Be the beginning.</h2>
+          <p class="dv-first__s">Nothing is public yet. The first song, session or face here can be yours.</p>
+        </section>
+      )}
+
+      {d && blocks.map((b, i) => (
+        <>
+          {i === askAt && <Ask options={d.options} again={d.ask === 'again'} where="feed" />}
+
+          {b === 'live' && (
+            <section class="dv-sec dv-live" aria-labelledby="dv-live">
+              <div class="sec-head"><h2 class="dv-h" id="dv-live"><i class="dv-dot" aria-hidden="true"></i>Live now</h2></div>
+              <ul class="dv-rooms" role="list">
+                {d.live.map(({ item: s, why }) => (
+                  <li class="dv-room" data-item={s.key}>
+                    <a class="dv-room__a" href={s.href}>
+                      <span class="dv-room__host" set:html={facePic(s.host.photo)} />
+                      <span class="dv-room__b">
+                        <b>{s.title}</b>
+                        <small>{s.hostName} · {s.remote ? 'Remote' : s.city} · {startedAgo(s.at)}</small>
+                        <small class="dv-why">{why}</small>
+                      </span>
+                      <span class="dv-room__in">
+                        {s.faces.length > 0 && <span class="faces" aria-hidden="true" set:html={s.faces.map((f) => facePic(f)).join('')} />}
+                        <span>{inLine(s.taken, s.spots)}</span>
+                      </span>
+                      <span class="dv-room__go">View session</span>
+                    </a>
+                    <button class="dv-x" type="button" data-hide={s.key} aria-label={'Hide ' + s.title} set:html={X} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'lead' && d.lead && (
+            <article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
+              <div class="dv-lead__top">
+                <p class="dv-lead__k"><span class="dv-k">Unfinished{d.lead.item.needs.length ? ' · needs' : ''}</span>{' '}{needs(d.lead.item)}</p>
+                <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
+              </div>
+              <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
+              <Person name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} line={[d.lead.item.ownerCity, d.lead.item.genre, ago(d.lead.item.at)].filter(Boolean).join(' · ')} />
+              {d.lead.item.card.context && <p class="dv-lead__ctx">{d.lead.item.card.context}</p>}
+              <Fragment set:html={player(d.lead.item, 'lg')} />
+              <div class="dv-lead__foot">
+                <a class="btn-app" href={d.lead.item.card.href}>Open this Demo</a>
+                <span class="dv-why">{d.lead.why}</span>
+              </div>
+            </article>
+          )}
+
+          {b === 'people' && (
+            <section class="dv-sec" aria-labelledby="dv-people">
+              <div class="sec-head"><h2 id="dv-people">People to meet</h2><a href="/world">Everyone in World</a></div>
+              <ul class="shelf dv-shelf dv-people" role="list">
+                {d.people.map(({ item: p, why }) => (
+                  <li class="dv-pp" data-item={p.key}>
+                    <Person name={p.name} href={p.href} photo={p.photo} line={p.specialtyLabel} note={p.city} size="xl" stack />
+                    <small class="dv-why">{why}</small>
+                    {!d.draft && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect={p.handle}>Connect</button>}
+                    <button class="dv-x" type="button" data-hide={p.key} aria-label={'Hide ' + p.name} set:html={X} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'demos' && (
+            <section class="dv-sec" aria-labelledby="dv-demos">
+              <div class="sec-head"><h2 id="dv-demos">Unfinished, looking for someone</h2><a href="/demos?tab=open">All open Demos</a></div>
+              <ul class="shelf dv-shelf dv-demos" role="list">
+                {d.demos.map(({ item: x, why }) => (
+                  <li class="dv-dm" data-item={x.key}>
+                    <div class="dv-dm__top">
+                      <Person name={x.ownerName} href={x.card.owner.handle ? '/' + x.card.owner.handle : null} photo={x.card.owner.photo} size="sm" />
+                      <button class="dv-x" type="button" data-hide={x.key} aria-label={'Hide ' + x.card.title} set:html={X} />
+                    </div>
+                    <a class="dv-dm__t" href={x.card.href}>{x.card.title}</a>
+                    {x.needs.length > 0 && <p class="dv-dm__need"><span class="dv-k">Needs</span>{needs(x)}</p>}
+                    <Fragment set:html={player(x, 'sm')} />
+                    <small class="dv-why">{why}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'upcoming' && (
+            <section class="dv-sec" aria-labelledby="dv-up">
+              <div class="sec-head"><h2 id="dv-up">Sessions coming up</h2><a href="/world?show=sessions">All sessions</a></div>
+              <ul class="dv-ups" role="list">
+                {d.upcoming.map(({ item: s, why }) => (
+                  <li class="dv-up" data-item={s.key}>
+                    <a class="dv-up__a" href={s.href}>
+                      <time class="dv-up__when" datetime={new Date(s.at).toISOString()} data-when={s.at}>{s.when}</time>
+                      <span class="dv-up__b"><b>{s.title}</b><small>{s.hostName} · {s.remote ? 'Remote' : s.city}{s.lookingFor ? ' · Looking for ' + s.lookingFor : ''}</small><small class="dv-why">{why}</small></span>
+                      <span class="dv-up__in">{inLine(s.taken, s.spots)}</span>
+                    </a>
+                    <button class="dv-x" type="button" data-hide={s.key} aria-label={'Hide ' + s.title} set:html={X} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'opportunities' && (
+            <section class="dv-sec" aria-labelledby="dv-opp">
+              <div class="sec-head"><h2 id="dv-opp">Paid opportunities</h2></div>
+              <p class="dv-note">Demos and sessions are never paid unless both people agree here.</p>
+              <ul class="dv-ups" role="list">
+                {d.opportunities.map(({ item: o, why }) => (
+                  <li class="dv-up dv-up--paid" data-item={o.key}>
+                    <a class="dv-up__a" href={o.href}>
+                      <span class="dv-up__price">{o.price ?? 'Paid'}</span>
+                      <span class="dv-up__b"><b>{o.title}</b><small>{[o.person.name, o.remote ? 'Remote' : o.city, o.line].filter(Boolean).join(' · ')}</small><small class="dv-why">{why}</small></span>
+                    </a>
+                    <button class="dv-x" type="button" data-hide={o.key} aria-label={'Hide ' + o.title} set:html={X} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'services' && (
+            <section class="dv-sec" aria-labelledby="dv-svc">
+              <div class="sec-head"><h2 id="dv-svc">Services from members</h2></div>
+              <ul class="shelf dv-shelf dv-svcs" role="list">
+                {d.services.map(({ item: o, why }) => (
+                  <li class="dv-svc" data-item={o.key}>
+                    <div class="dv-dm__top">
+                      <Person name={o.person.name} href={o.person.handle ? '/' + o.person.handle : null} photo={o.person.photo} size="sm" />
+                      <button class="dv-x" type="button" data-hide={o.key} aria-label={'Hide ' + o.title} set:html={X} />
+                    </div>
+                    <a class="dv-dm__t" href={o.href}>{o.title}</a>
+                    <p class="dv-svc__l">{o.line}</p>
+                    {o.price && <p class="dv-svc__p">{o.price}</p>}
+                    <small class="dv-why">{why}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'works' && (
+            <section class="dv-sec" aria-labelledby="dv-works">
+              <div class="sec-head"><h2 id="dv-works">Finished and out</h2></div>
+              <ul class="shelf dv-shelf dv-works" role="list">
+                {d.works.map(({ item: w, why }) => (
+                  <li class="dv-wk" data-item={w.key}>
+                    <a class="dv-wk__a" href={w.href}>
+                      <span class:list={['dv-wk__art', { 'st-blank': !w.cover }]} style={bg(w.cover)} role="img" aria-label={'Cover of ' + w.title}></span>
+                      <b>{w.title}</b>
+                      <small>{[w.artist, w.year].filter(Boolean).join(' · ')}</small>
+                    </a>
+                    <small class="dv-why">{why}</small>
+                    <button class="dv-x dv-x--on" type="button" data-hide={w.key} aria-label={'Hide ' + w.title} set:html={X} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {b === 'studios' && (
+            <section class="dv-sec" aria-labelledby="dv-st">
+              <div class="sec-head"><h2 id="dv-st">Studios</h2><a href="/studios">All studios</a></div>
+              <ul class="shelf dv-shelf dv-studios" role="list">
+                {d.studios.map(({ item: s, why }) => (
+                  <li class="dv-st" data-item={s.key}>
+                    <a class="dv-st__a" href={s.href}>
+                      <span class:list={['dv-st__ph', { 'st-blank': !s.photo }]} style={bg(s.photo)} role="img" aria-label={s.name}></span>
+                      <b>{s.name}</b>
+                      <small>{[s.city, s.line].filter(Boolean).join(' · ')}</small>
+                    </a>
+                    <small class="dv-why">{why}</small>
+                    <button class="dv-x dv-x--on" type="button" data-hide={s.key} aria-label={'Hide ' + s.name} set:html={X} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      ))}
+      {d && askAt >= blocks.length && <Ask options={d.options} again={d.ask === 'again'} where="feed" />}
+
+      {/* The end. Discover is finite on purpose: when it is short, it says so and offers real things to do. */}
+      {d && (
+        <footer class="dv-end">
+          {d.plan.empty ? null
+            : d.plan.thin ? <h2 class="dv-end__t">That’s everything for now</h2>
+            : <h2 class="dv-end__t">You’re caught up</h2>}
+          <ul class:list={['dv-do', { 'dv-do--first': d.plan.empty }]} role="list">
+            <li><a href="/demos/new"><span class="dv-do__ic dv-do__ic--wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>Share an unfinished song</b><small>Private until you say.</small></a></li>
+            <li><a href="/sessions/new"><span class="dv-do__ic dv-do__ic--live" aria-hidden="true"><i></i></span><b>Start a session</b><small>Others ask to join.</small></a></li>
+            <li><a href="/account/invite"><span class="dv-do__ic dv-do__ic--faces" aria-hidden="true"><i></i><i></i></span><b>Invite a collaborator</b><small>Opus is invitation only.</small></a></li>
+            <li><a href="/world"><span class="dv-do__ic dv-do__ic--world" aria-hidden="true"></span><b>Explore World</b><small>People and studios, city by city.</small></a></li>
+          </ul>
+        </footer>
+      )}
+    </div>
+  </section>
+
+  {d && (
+    <dialog class="sheet sheet--wide" id="dv-interests" data-interests aria-labelledby="dv-int-h">
+      <header class="sheet__head"><h2 id="dv-int-h">Your interests</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
+      <div class="sheet__body">
+        <Ask options={d.options} where="sheet" />
+        <section class="dv-sec2">
+          <h3>Why you see what you see</h3>
+          <p>What you pick above, your specialty, city, genres and connections set the order; each item says why in grey. Private Demos, messages and files are never used, and taps are not tracked.</p>
+        </section>
+        <section class="dv-sec2">
+          <h3>Hidden</h3>
+          {d.prefs.hidden.length > 0
+            ? <p data-hidden-line>You’ve hidden {d.prefs.hidden.length} {d.prefs.hidden.length === 1 ? 'thing' : 'things'}. <button class="link dv-linkbtn" type="button" data-hidden-reset>Show them again</button></p>
+            : <p>Nothing hidden. × hides anything, for you only.</p>}
+        </section>
+      </div>
+    </dialog>
+  )}
+</BaseLayout>
+
+<script>
+  import { initPlayers } from '@/scripts/demo-player';
+  initPlayers();
+
+  const post = async (url: string, body: unknown) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    if (!r.ok) throw new Error(j.error || 'That didn’t work. Please try again.');
+    return j;
+  };
+
+  // ---- The question. "Just exploring" stands alone; saving reloads so the page is re-ordered by the server's rules.
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-ask]')) {
+    const opts = [...form.querySelectorAll<HTMLButtonElement>('[data-opt]')];
+    const err = form.querySelector<HTMLElement>('[data-ask-err]');
+    const picked = () => opts.filter((o) => o.getAttribute('aria-pressed') === 'true').map((o) => o.dataset.opt!);
+    for (const o of opts) o.addEventListener('click', () => {
+      const on = o.getAttribute('aria-pressed') !== 'true';
+      o.setAttribute('aria-pressed', String(on));
+      if (on) for (const x of opts) if (x !== o && (o.dataset.opt === 'explore' || x.dataset.opt === 'explore')) x.setAttribute('aria-pressed', 'false');
+    });
+    const save = async (looking: string[], reload: boolean) => {
+      form.setAttribute('aria-busy', 'true');
+      try {
+        await post('/api/discover', { looking });
+        if (reload) { scrollTo(0, 0); location.reload(); } else form.remove();
+      } catch (e) { if (err) { err.textContent = (e as Error).message; err.hidden = false; } form.removeAttribute('aria-busy'); }
+    };
+    form.addEventListener('submit', (e) => { e.preventDefault(); void save(picked(), true); });
+    // "Not now" keeps what was already saved and records the pass: the wait doubles, and after three it is not asked again.
+    form.querySelector('[data-ask-later]')?.addEventListener('click', async () => {
+      form.setAttribute('aria-busy', 'true');
+      try { await post('/api/discover', { later: true }); } catch { /* it can be asked again another day */ }
+      form.remove();
+    });
+  }
+
+  // ---- Your interests.
+  const sheet = document.querySelector<HTMLDialogElement>('[data-interests]');
+  sheet?.querySelector('[data-hidden-reset]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    try { await post('/api/discover', { reset: true }); location.reload(); } catch { b.disabled = false; }
+  });
+
+  // ---- Hide, with a way back. The item stays in place as one quiet line until the page is next loaded.
+  document.addEventListener('click', async (e) => {
+    const t = e.target as Element;
+    const hide = t.closest<HTMLButtonElement>('[data-hide]');
+    if (hide) {
+      const item = hide.closest<HTMLElement>('[data-item]');
+      if (!item) return;
+      hide.disabled = true;
+      try {
+        await post('/api/discover', { hide: hide.dataset.hide });
+        const audio = item.querySelector('[data-player][data-state="playing"] [data-play]') as HTMLElement | null;
+        audio?.click();
+        const gone = document.createElement('p');
+        gone.className = 'dv-gone';
+        gone.setAttribute('role', 'status');
+        gone.append('Hidden. ');
+        const undo = Object.assign(document.createElement('button'), { type: 'button', className: 'link dv-linkbtn', textContent: 'Undo' });
+        undo.dataset.unhide = hide.dataset.hide!;
+        gone.append(undo);
+        for (const c of [...item.children]) (c as HTMLElement).hidden = true;
+        item.classList.add('is-hidden');
+        item.append(gone);
+        undo.focus();
+      } catch { hide.disabled = false; }
+      return;
+    }
+    const undo = t.closest<HTMLButtonElement>('[data-unhide]');
+    if (undo) {
+      const item = undo.closest<HTMLElement>('[data-item]');
+      undo.disabled = true;
+      try {
+        await post('/api/discover', { unhide: undo.dataset.unhide });
+        undo.parentElement?.remove();
+        if (item) { item.classList.remove('is-hidden'); for (const c of [...item.children]) (c as HTMLElement).hidden = false; const h = item.querySelector<HTMLButtonElement>('[data-hide]'); if (h) { h.disabled = false; h.focus(); } }
+      } catch { undo.disabled = false; }
+      return;
+    }
+    // ---- Connect, in place. The request is the same one the profile sends; the person still has to accept.
+    const con = t.closest<HTMLButtonElement>('[data-connect]');
+    if (con) {
+      con.disabled = true;
+      try { await post('/api/connections', { to: con.dataset.connect, message: '' }); con.textContent = 'Request sent'; }
+      catch (er) { con.disabled = false; con.textContent = 'Connect'; const m = con.parentElement?.querySelector('.dv-why'); if (m) m.textContent = (er as Error).message; }
+    }
+  });
+
+  // Times in the viewer's own clock.
+  const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  for (const el of document.querySelectorAll<HTMLElement>('[data-when]')) {
+    const at = Number(el.dataset.when);
+    if (at) el.innerHTML = '<b></b><small></small>', (el.firstChild as HTMLElement).textContent = day.format(at), (el.lastChild as HTMLElement).textContent = hm.format(at);
+  }
+</script>

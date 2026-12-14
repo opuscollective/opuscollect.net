@@ -1,0 +1,50 @@
+// Cloudflare Worker for opuscollect.net: static pages from dist/, server routes in dist/_worker.js.
+{
+  "name": "opuscollect-net",
+  "main": "./dist/_worker.js/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Private early access (src/server/private-gate.ts): the Worker sees every request before a static file is
+    // served, so prerendered pages (World, About, ...) can't be opened by a visitor. Only the build's own scripts,
+    // styles, fonts and icons skip it (they hold no member data).
+    "run_worker_first": ["/*", "!/_astro/*", "!/fonts/*", "!/icons/*"]
+    // No not_found_handling: unmatched paths must reach the Worker (accounts, profiles, API).
+    // The Worker serves the 404 page itself.
+  },
+  "observability": { "logs": { "enabled": true, "invocation_logs": true }, "traces": { "enabled": false } },
+
+  // Production data. Members, profiles, connections and verification live here.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "opus-db", "database_id": "19bb8afa-2fc3-49fa-ab5d-1eaed7ef2cfd", "migrations_dir": "migrations" }
+  ],
+  // Profile photos and verification evidence. Never public by URL; served through the Worker.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "opus-media" }],
+  // Existing waitlist storage (moved from Pages Functions).
+  "kv_namespaces": [{ "binding": "WAITLIST", "id": "6cfbc14233c141aa9bbc4b3888d6bfeb" }],
+  // Global Chat: one worldwide room (SQLite-backed Durable Object, runs on the Free plan).
+  "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "GlobalChat" }] },
+  "migrations": [{ "tag": "v1-global-chat", "new_sqlite_classes": ["GlobalChat"] }],
+  // The timer (Bogo's OK 2026-12-03): every five minutes the Worker clears empty and finished session rooms in the
+  // Opus Discord (`scheduled` in src/worker.ts). Free. Runs on production only; previews have no timer.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // EARLY_ACCESS "1": creating an account needs an invitation (src/server/access.ts). ADMIN_EMAILS is set in Cloudflare, never here.
+  // SERVICES_LIVE "1": Services as listings and inquiries for Founding Creatives (Bogo 2026-12-13). No payment of any
+  // kind runs on production (pay.ts refuses there until LIVE_PAYMENTS_APPROVED); never set PAY_MODE here.
+  "vars": { "SITE_ENV": "production", "SHOW_SAMPLE_DATA": "0", "EARLY_ACCESS": "1", "SERVICES_LIVE": "1", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" },
+
+  // PR preview builds use separate, throwaway data so testing never touches real members.
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_name": "opus-db-preview", "database_id": "222a516b-3e7d-43f2-a8c3-31509e6022de", "migrations_dir": "migrations" }
+    ],
+    "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "opus-media-preview" }],
+    "kv_namespaces": [{ "binding": "WAITLIST", "id": "bda17c52a1b6484ba1f82fd25057247d" }],
+    "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "GlobalChat" }] },
+    // EARLY_ACCESS "1" on previews too (Bogo 2026-12-13: previews must not let strangers in). Testers join with an
+    // invitation made at /account/access by an ADMIN_EMAILS address (set under Previews Base in Cloudflare).
+    "vars": { "SITE_ENV": "preview", "SHOW_SAMPLE_DATA": "1", "EARLY_ACCESS": "1", "EMAIL_FROM": "Opus Collective <hello@opuscollect.net>" }
+  }
+}

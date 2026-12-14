@@ -1,0 +1,220 @@
+/**
+ * Feed posts (Bogo 2026-11-29, "a Twitter for music"): words and pictures a member posts, on their own or from a
+ * session. A session post lives in the session's folder, seen by the host and the people in it; its author can put
+ * it on their feed. A repost puts someone else's post or song on your feed, once per thing. Songs themselves stay in
+ * feedback_tracks (src/server/feedback.ts). Everything is a row: no counts are stored, nothing is ranked.
+ * Pictures go to R2 under po/<post>/pic-…, shrunk in the browser first and stripped of metadata here.
+ * Every reader checks `postsReady`, so the site is safe before migration 0020 reaches a database.
+ */
+import { POSTS } from '@/lib/posts';
+import { MEMBER_COLS, MEMBER_JOIN, NOT_BLOCKED, SHOWS_CITY, TRACK_SELECT, feedbackReady, listTracks, member, track, type FeedbackMember, type FeedbackTrack, type MemberRow, type TrackRow } from './feedback';
+import { cleanUpload, mediaUrl } from './profiles';
+import { limit } from './ratelimit';
+import type { SessionUser } from './session';
+import { HttpError, now, randomId, str } from './util';
+
+let ready: Promise<boolean> | null = null;
+export function postsReady(db: D1Database): Promise<boolean> {
+  ready ??= db.prepare('PRAGMA table_info(posts)').all<{ name: string }>().then((r) => r.results.length > 0).catch(() => false);
+  return ready;
+}
+
+export interface FeedPost {
+  id: string; body: string; at: number; by: FeedbackMember; pics: string[];
+  session: { id: string; title: string } | null; onFeed: boolean; mine: boolean; reposts: number; reposted: boolean;
+}
+export type FeedItem =
+  | { kind: 'post'; at: number; post: FeedPost; via: FeedbackMember | null; viaMine: boolean }
+  | { kind: 'song'; at: number; track: FeedbackTrack; via: FeedbackMember | null; viaMine: boolean; reposted: boolean };
+
+type PostRow = MemberRow & { id: string; user_id: string; body: string; session_id: string | null; session_title: string | null; on_feed: number; created_at: number; reposts: number; reposted: number };
+const POST_SELECT = `SELECT o.id, o.user_id, o.body, o.session_id, o.on_feed, o.created_at, ${MEMBER_COLS},
+    (SELECT s.title FROM open_sessions s WHERE s.id = o.session_id) AS session_title,
+    (SELECT COUNT(*) FROM posts r WHERE r.repost_post = o.id AND r.status = 'visible') AS reposts,
+    (SELECT COUNT(*) FROM posts r WHERE r.repost_post = o.id AND r.status = 'visible' AND r.user_id = ?1) AS reposted
+  FROM posts o ${MEMBER_JOIN('o.user_id')}`;
+const ORIGINAL = "o.status = 'visible' AND o.repost_post IS NULL AND o.repost_track IS NULL";
+const IN_METRO = `AND ${SHOWS_CITY} AND EXISTS (SELECT 1 FROM places pl WHERE pl.id = p.place_id AND coalesce(pl.metro_id, pl.id) = ?2)`;
+const marks = (n: number, from: number) => Array.from({ length: n }, (_, i) => `?${from + i}`).join(',');
+
+async function withPics(db: D1Database, rows: PostRow[], viewer: string): Promise<FeedPost[]> {
+  if (!rows.length) return [];
+  const { results } = await db.prepare(`SELECT post_id, key FROM post_media WHERE post_id IN (${marks(rows.length, 1)}) ORDER BY position, created_at`).bind(...rows.map((r) => r.id)).all<{ post_id: string; key: string }>();
+  const pics = new Map<string, string[]>();
+  for (const m of results) { const u = mediaUrl(m.key); if (u) (pics.get(m.post_id) ?? pics.set(m.post_id, []).get(m.post_id)!).push(u); }
+  return rows.map((r) => ({
+    id: r.id, body: r.body, at: r.created_at, by: member(r), pics: pics.get(r.id) ?? [], onFeed: r.on_feed !== 0, mine: r.user_id === viewer,
+    session: r.session_id && r.session_title ? { id: r.session_id, title: r.session_title } : null, reposts: r.reposts, reposted: r.reposted > 0,
+  }));
+}
+
+type RepostRow = MemberRow & { user_id: string; repost_post: string | null; repost_track: string | null; created_at: number };
+/** Reposts (newest first) turned into feed items: the original, with who put it on their feed. */
+async function repostItems(db: D1Database, viewer: string, where: string, binds: unknown[], max: number): Promise<FeedItem[]> {
+  const { results } = await db.prepare(`SELECT o.user_id, o.repost_post, o.repost_track, o.created_at, ${MEMBER_COLS} FROM posts o ${MEMBER_JOIN('o.user_id')}
+      WHERE o.status = 'visible' AND (o.repost_post IS NOT NULL OR o.repost_track IS NOT NULL) AND ${NOT_BLOCKED('o.user_id')} ${where} ORDER BY o.created_at DESC LIMIT ${max}`)
+    .bind(viewer, ...binds).all<RepostRow>();
+  if (!results.length) return [];
+  const postIds = [...new Set(results.map((r) => r.repost_post).filter((x): x is string => !!x))];
+  const trackIds = [...new Set(results.map((r) => r.repost_track).filter((x): x is string => !!x))];
+  const posts = postIds.length ? await withPics(db, (await db.prepare(`${POST_SELECT} WHERE ${ORIGINAL} AND o.on_feed = 1 AND ${NOT_BLOCKED('o.user_id')} AND o.id IN (${marks(postIds.length, 2)})`).bind(viewer, ...postIds).all<PostRow>()).results, viewer) : [];
+  const tracks = trackIds.length && (await feedbackReady(db)) ? (await db.prepare(`${TRACK_SELECT} WHERE t.status = 'open' AND ${NOT_BLOCKED('t.user_id')} AND t.id IN (${marks(trackIds.length, 2)})`).bind(viewer, ...trackIds).all<TrackRow>()).results.map((r) => track(r, viewer)) : [];
+  const out: FeedItem[] = [];
+  for (const r of results) {
+    const via = member(r), viaMine = r.user_id === viewer;
+    const p = r.repost_post ? posts.find((x) => x.id === r.repost_post) : null;
+    const t = r.repost_track ? tracks.find((x) => x.id === r.repost_track) : null;
+    if (p) out.push({ kind: 'post', at: r.created_at, post: p, via, viaMine });
+    else if (t) out.push({ kind: 'song', at: r.created_at, track: t, via, viaMine, reposted: false });
+  }
+  return out;
+}
+
+/** Marks which songs the viewer has reposted, and keeps one row per thing (its newest appearance). */
+async function finish(db: D1Database, items: FeedItem[], viewer: string, max: number): Promise<FeedItem[]> {
+  items.sort((a, b) => b.at - a.at);
+  const seen = new Set<string>();
+  const out = items.filter((i) => { const k = i.kind === 'post' ? 'p' + i.post.id : 's' + i.track.id; return !seen.has(k) && !!seen.add(k); }).slice(0, max);
+  const songs = out.filter((i): i is Extract<FeedItem, { kind: 'song' }> => i.kind === 'song');
+  if (viewer && songs.length && (await postsReady(db))) {
+    const { results } = await db.prepare(`SELECT repost_track AS id FROM posts WHERE user_id = ?1 AND status = 'visible' AND repost_track IN (${marks(songs.length, 2)})`).bind(viewer, ...songs.map((s) => s.track.id)).all<{ id: string }>();
+    const mine = new Set(results.map((r) => r.id));
+    for (const s of songs) s.reposted = mine.has(s.track.id);
+  }
+  return out;
+}
+
+/** The feed, newest first: songs, posts and reposts in one stream. Global, or one city (members who show that city). */
+export async function listFeed(db: D1Database, viewerId: string | null, metro: string | null = null, max = 60): Promise<FeedItem[]> {
+  const viewer = viewerId ?? '';
+  const songs: FeedItem[] = (await feedbackReady(db)) ? (await listTracks(db, viewerId, metro, max)).map((t) => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })) : [];
+  if (!(await postsReady(db))) return songs;
+  const where = metro ? IN_METRO : '', binds = metro ? [metro] : [];
+  const rows = (await db.prepare(`${POST_SELECT} WHERE ${ORIGINAL} AND o.on_feed = 1 AND ${NOT_BLOCKED('o.user_id')} ${where} ORDER BY o.created_at DESC LIMIT ${max}`).bind(viewer, ...binds).all<PostRow>()).results;
+  const posts: FeedItem[] = (await withPics(db, rows, viewer)).map((p) => ({ kind: 'post', at: p.at, post: p, via: null, viaMine: false }));
+  return finish(db, [...songs, ...posts, ...(await repostItems(db, viewer, where, binds, max))], viewer, max);
+}
+
+/** One member's posts and reposts, newest first, for their profile. Their songs are listed beside these (tracksBy). */
+export async function postsBy(db: D1Database, ownerId: string, viewerId: string | null, max = 12): Promise<FeedItem[]> {
+  if (!(await postsReady(db))) return [];
+  const viewer = viewerId ?? '';
+  const rows = (await db.prepare(`${POST_SELECT} WHERE ${ORIGINAL} AND o.on_feed = 1 AND o.user_id = ?2 ORDER BY o.created_at DESC LIMIT ${max}`).bind(viewer, ownerId).all<PostRow>()).results;
+  const posts: FeedItem[] = (await withPics(db, rows, viewer)).map((p) => ({ kind: 'post', at: p.at, post: p, via: null, viaMine: false }));
+  return finish(db, [...posts, ...(await repostItems(db, viewer, 'AND o.user_id = ?2', [ownerId], max))], viewer, max);
+}
+
+/** Whether this member is in the session: its host, or someone the host accepted. */
+async function inSession(db: D1Database, sessionId: string, userId: string): Promise<boolean> {
+  return !!(await db.prepare(`SELECT 1 FROM open_sessions s WHERE s.id = ?1 AND (s.host_user_id = ?2 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?2 AND j.status = 'accepted'))`).bind(sessionId, userId).first());
+}
+
+/** A session's folder: every post made in it. The host and the people in it see all of it; anyone else sees what its authors put on their feeds. */
+export async function sessionPosts(db: D1Database, sessionId: string, viewerId: string | null, max = 60): Promise<{ posts: FeedPost[]; member: boolean }> {
+  if (!(await postsReady(db))) return { posts: [], member: false };
+  const viewer = viewerId ?? '';
+  const isIn = !!viewerId && (await inSession(db, sessionId, viewerId));
+  const rows = (await db.prepare(`${POST_SELECT} WHERE ${ORIGINAL} AND o.session_id = ?2 ${isIn ? '' : 'AND o.on_feed = 1'} AND ${NOT_BLOCKED('o.user_id')} ORDER BY o.created_at DESC LIMIT ${max}`).bind(viewer, sessionId).all<PostRow>()).results;
+  return { posts: await withPics(db, rows, viewer), member: isIn };
+}
+
+export async function getPost(db: D1Database, id: string, viewerId: string | null): Promise<FeedPost | null> {
+  if (!(await postsReady(db))) return null;
+  const viewer = viewerId ?? '';
+  const r = await db.prepare(`${POST_SELECT} WHERE ${ORIGINAL} AND o.id = ?2 AND ${NOT_BLOCKED('o.user_id')}`).bind(viewer, id).first<PostRow>();
+  if (!r) return null;
+  if (r.on_feed === 0 && !(viewerId && r.session_id && (await inSession(db, r.session_id, viewerId)))) return null;
+  return (await withPics(db, [r], viewer))[0] ?? null;
+}
+
+async function poster(db: D1Database, user: SessionUser) {
+  if (!(await postsReady(db))) throw new HttpError(503, 'Posts aren’t open here yet.');
+  if (!user.emailVerified) throw new HttpError(403, 'Confirm your email first.');
+  if (!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first())) throw new HttpError(403, 'Publish your profile first.');
+}
+const text = (v: unknown) => str(v, POSTS.bodyMax * 2).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, POSTS.bodyMax);
+
+/** POST { body, sessionId?, onFeed?, pics }: with pictures to come the post waits as a draft until they are in. */
+export async function createPost(env: Env, user: SessionUser, body: Record<string, unknown>) {
+  const db = env.DB;
+  await poster(db, user);
+  const words = text(body.body);
+  const pics = Math.max(0, Math.min(POSTS.picsMax, Number(body.pics) | 0));
+  if (!words && !pics) throw new HttpError(400, 'Write something or add a picture.', 'body');
+  const sessionId = str(body.sessionId, 40) || null;
+  if (sessionId && !(await inSession(db, sessionId, user.id))) throw new HttpError(403, 'Only people in this session can post to it.');
+  await limit(db, `post:${user.id}`, 30, 86_400_000);
+  const id = randomId();
+  await db.prepare('INSERT INTO posts (id, user_id, body, session_id, on_feed, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, user.id, words, sessionId, sessionId && body.onFeed === false ? 0 : 1, pics ? 'draft' : 'visible', now()).run();
+  return { id, draft: pics > 0 };
+}
+
+async function mine(db: D1Database, user: SessionUser, id: string) {
+  const p = await db.prepare("SELECT id, user_id, status, session_id, body FROM posts WHERE id = ? AND status != 'removed'").bind(id).first<{ id: string; user_id: string; status: string; session_id: string | null; body: string }>();
+  if (!p || p.user_id !== user.id) throw new HttpError(404, 'That post isn’t available.');
+  return p;
+}
+
+/** One picture for a draft post: the image bytes as the request body (JPEG or WebP). */
+export async function addPicture(env: Env, user: SessionUser, id: string, request: Request) {
+  const db = env.DB;
+  const p = await mine(db, user, id);
+  if (p.status !== 'draft') throw new HttpError(400, 'This post is already up.');
+  const n = (await db.prepare('SELECT COUNT(*) AS n FROM post_media WHERE post_id = ?').bind(id).first<{ n: number }>())?.n ?? 0;
+  if (n >= POSTS.picsMax) throw new HttpError(400, `Up to ${POSTS.picsMax} pictures on a post.`);
+  await limit(db, `postpic:${user.id}`, 80, 3_600_000);
+  const { clean, ext, type } = await cleanUpload(request);
+  const key = `po/${id}/pic-${randomId(12)}.${ext}`;
+  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined);
+  await db.prepare('INSERT INTO post_media (id, post_id, key, position, created_at) VALUES (?, ?, ?, ?, ?)').bind(randomId(), id, key, n, now()).run();
+  return { ok: true };
+}
+
+export async function publishPost(env: Env, user: SessionUser, id: string) {
+  const db = env.DB;
+  const p = await mine(db, user, id);
+  if (p.status === 'draft') {
+    const n = (await db.prepare('SELECT COUNT(*) AS n FROM post_media WHERE post_id = ?').bind(id).first<{ n: number }>())?.n ?? 0;
+    if (!n && !p.body) { await removePost(env, user, id); throw new HttpError(400, 'The picture didn’t upload. Try again.'); }
+    await db.prepare("UPDATE posts SET status = 'visible', created_at = ? WHERE id = ?").bind(now(), id).run();
+  }
+  return { ok: true, id };
+}
+
+/** The author puts a session post on their feed, or takes it back into the folder only. */
+export async function setOnFeed(db: D1Database, user: SessionUser, id: string, on: unknown) {
+  const p = await mine(db, user, id);
+  if (!p.session_id) throw new HttpError(400, 'This post is already on your feed.');
+  await db.prepare('UPDATE posts SET on_feed = ? WHERE id = ?').bind(on ? 1 : 0, id).run();
+  return { ok: true, onFeed: !!on };
+}
+
+/** Repost a post or a song: a second call takes it back. Never your own, and only what is on a feed. */
+export async function toggleRepost(db: D1Database, user: SessionUser, target: { post?: unknown; track?: unknown }) {
+  await poster(db, user);
+  const postId = str(target.post, 40), trackId = str(target.track, 40);
+  const col = postId ? 'repost_post' : 'repost_track', id = postId || trackId;
+  if (!id) throw new HttpError(400, 'Nothing to repost.');
+  const had = await db.prepare(`SELECT id FROM posts WHERE user_id = ? AND ${col} = ?`).bind(user.id, id).first<{ id: string }>();
+  if (had) { await db.prepare('DELETE FROM posts WHERE id = ?').bind(had.id).run(); return { reposted: false }; }
+  const owner = postId
+    ? await db.prepare(`SELECT o.user_id FROM posts o WHERE o.id = ? AND ${ORIGINAL} AND o.on_feed = 1`).bind(id).first<{ user_id: string }>()
+    : (await feedbackReady(db)) ? await db.prepare("SELECT user_id FROM feedback_tracks WHERE id = ? AND status = 'open'").bind(id).first<{ user_id: string }>() : null;
+  if (!owner) throw new HttpError(404, 'That isn’t available.');
+  if (owner.user_id === user.id) throw new HttpError(400, 'It’s already on your feed.');
+  if (await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, owner.user_id).first()) throw new HttpError(404, 'That isn’t available.');
+  await limit(db, `repost:${user.id}`, 60, 86_400_000);
+  await db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now()).run();
+  return { reposted: true };
+}
+
+/** The author takes a post down: its pictures leave storage, and reposts of it go with it. */
+export async function removePost(env: Env, user: SessionUser, id: string) {
+  const db = env.DB;
+  await mine(db, user, id);
+  const { results } = await db.prepare('SELECT key FROM post_media WHERE post_id = ?').bind(id).all<{ key: string }>();
+  for (const m of results) await env.MEDIA.delete(m.key);
+  await db.batch([db.prepare('DELETE FROM post_media WHERE post_id = ?').bind(id), db.prepare('DELETE FROM posts WHERE repost_post = ?').bind(id), db.prepare("UPDATE posts SET status = 'removed', body = '' WHERE id = ?").bind(id)]);
+  return { ok: true };
+}

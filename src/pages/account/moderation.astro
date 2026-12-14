@@ -1,0 +1,103 @@
+---
+/**
+ * Global Chat moderation queue: reported, held and flagged messages.
+ * Moderators are admins plus the chat_moderators list. Every action is written to the audit log.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { isModerator, moderationQueue } from '@/server/chat';
+import { reportQueue } from '@/server/reports';
+import '@/styles/app.css';
+export const prerender = false;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/moderation');
+const db = Astro.locals.runtime.env.DB;
+if (!(await isModerator(db, user.id, user.role))) return Astro.redirect('/account');
+const items = await moderationQueue(db);
+const reports = await reportQueue(db);
+const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+---
+<BaseLayout title="Moderation" noindex>
+  <section class="app">
+    <div class="pg">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Moderation</h1>
+          <p class="pg-sub">What members reported, and what the rules held back. Every action is written to the audit log.</p>
+        </div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account">Settings</a></div>
+      </header>
+      <section class="mq__sec" aria-labelledby="mq-r">
+        <div class="sec-head"><h2 id="mq-r">Reports on people and content</h2></div>
+        <p class="mq__lead">A member reported a person, a studio, a work, a Demo, a session or a post. Hide takes it out of public view; Keep closes the report. Copyright reports need a reply to the person who sent them.</p>
+        {reports.length === 0 ? <div class="state"><h3>No reports waiting</h3><p>When a member reports something, it lands here for you to keep or hide.</p></div> : (
+          <ul class="mq" role="list">{reports.map((r) => (
+            <li class="mq__item" data-report={r.id}>
+              <p class="mq__who"><b>{r.href ? <a href={r.href}>{r.label}</a> : r.label}</b> <span class="dim">{r.kind} · {when(r.at)} · from {r.reporter}</span>
+                <span class="mq__tag">{r.reason}</span>{r.count > 1 && <span class="mq__tag">{r.count} reports</span>}
+              </p>
+              {r.note && <p class="mq__body">{r.note}</p>}
+              <div class="row">
+                <button class="btn-app btn-app--ghost" data-ract="dismiss">Keep</button>
+                <button class="btn-app btn-app--ghost" data-ract="hide">Hide</button>
+              </div>
+            </li>
+          ))}</ul>
+        )}
+      </section>
+      <section class="mq__sec" aria-labelledby="mq-c">
+        <div class="sec-head"><h2 id="mq-c">Global Chat</h2></div>
+        <p class="mq__lead">Messages members reported, messages hidden after three reports, and messages the rules flagged as borderline. Oldest first.</p>
+        {items.length === 0 ? <div class="state"><h3>Nothing waiting</h3><p>Reported, held and flagged chat messages will show here.</p></div> : (
+          <ul class="mq" role="list">{items.map((m) => (
+            <li class="mq__item" data-id={m.id}>
+              <p class="mq__who"><b>{m.author.handle ? <a href={`/${m.author.handle}`}>{m.author.name}</a> : m.author.name}</b> <span class="dim">{when(m.at)}</span>
+                {m.status === 'held' && <span class="mq__tag">Hidden after reports</span>}
+                {m.reports > 0 && <span class="mq__tag">{m.reports} {m.reports === 1 ? 'report' : 'reports'}: {m.reasons.join(', ')}</span>}
+                {m.flagged && <span class="mq__tag">Flagged: {m.flagReason}</span>}
+                {m.banned && <span class="mq__tag">Banned</span>}
+              </p>
+              <p class="mq__body">{m.body}</p>
+              <div class="row">
+                <button class="btn-app btn-app--ghost" data-act="dismiss">{m.status === 'held' ? 'Restore' : 'Keep'}</button>
+                <button class="btn-app btn-app--ghost" data-act="remove">Remove</button>
+                <button class="btn-app btn-app--ghost" data-act="timeout" data-min="60">Time out 1 hour</button>
+                {m.banned ? <button class="btn-app btn-app--ghost" data-act="unban">Lift ban</button> : <button class="btn-app btn-app--ghost" data-act="ban">Ban from chat</button>}
+              </div>
+            </li>
+          ))}</ul>
+        )}
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.mq [data-act]').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest<HTMLElement>('[data-id]')!;
+    li.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    const r = await fetch('/api/chat/moderate', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: b.dataset.act, messageId: Number(li.dataset.id), minutes: Number(b.dataset.min) || undefined }) });
+    if (r.ok) li.remove(); else { li.querySelectorAll('button').forEach((x) => (x.disabled = false)); }
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-ract]').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest<HTMLElement>('[data-report]')!;
+    if (b.dataset.ract === 'hide' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Hide it?'; return; }
+    li.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    const r = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ resolve: li.dataset.report, action: b.dataset.ract }) });
+    if (r.ok) li.remove(); else li.querySelectorAll('button').forEach((x) => (x.disabled = false));
+  }));
+</script>
+
+<style>
+  .mq__sec { margin-top: clamp(32px, 5vw, 48px); }
+  .mq__sec:first-of-type { margin-top: 0; }
+  .mq__lead { margin: -4px 0 16px; max-width: 64ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+  .mq { list-style: none; margin: 0; padding: 0; }
+  .mq__item { padding: 18px 0; border-top: 1px solid var(--line-faint); }
+  .mq__item:first-child { border-top: 0; padding-top: 4px; }
+  .mq__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; font-size: var(--fs-ui); }
+  .mq__who a { color: var(--text); }
+  .mq__tag { padding: 3px 10px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font-size: var(--fs-meta); }
+  .mq__body { margin: 8px 0 12px; font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .mq .row { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>

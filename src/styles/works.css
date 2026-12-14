@@ -1,0 +1,193 @@
+/**
+ * Works art direction (2026-11-21).
+ * One continuous surface (the theme's --bg) from top to bottom: no alternating bands, no boxed mockups.
+ * Colour comes from the artwork itself (a blurred, low-opacity wash behind a stage), depth from one soft shadow,
+ * and variety from scale and alignment, not from new containers. Everything uses the existing theme tokens, so dark
+ * (primary) and light follow the same rules. Local type and control sizes follow the compact scale.
+ */
+.wk { --wk-sec: clamp(64px, 8vw, 112px); --wk-h1: clamp(2.3rem, 1.1rem + 3.7vw, 4.3rem); --wk-ink: var(--text); --wk-wash: 0.3; --wk-shadow: rgba(0, 0, 0, 0.7); }
+:root[data-theme='light'] .wk { --wk-wash: 0.18; --wk-shadow: rgba(52, 38, 22, 0.42); }
+@media (prefers-color-scheme: light) { :root:not([data-theme='dark']):not([data-theme='light']) .wk { --wk-wash: 0.18; --wk-shadow: rgba(52, 38, 22, 0.42); } }
+.wk-wrap { width: 100%; max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter); }
+.wk-ex { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--r-pill); background: var(--surface-sunken); color: var(--text-3);
+  font-size: 10px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.wk-label { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.wk-h2 { margin: 0; font-size: clamp(1.9rem, 1.2rem + 2.3vw, 3.2rem); font-weight: 600; line-height: 1.03; letter-spacing: -0.04em; color: var(--text); }
+.wk-p { margin: 0; max-width: 46ch; font-size: 16px; line-height: 1.55; color: var(--text-2); }
+.wk-art { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 3px; background: var(--surface-sunken); }
+.wk-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wk-shadow { box-shadow: 0 30px 60px -28px var(--wk-shadow), 0 2px 6px rgba(0, 0, 0, 0.18); }
+
+/* Artwork-tinted light: the cover, scaled up and blurred, fades into the page. Decorative only. */
+
+/* ---------- Overview: the stage ---------- */
+.wk-stage { position: relative; isolation: isolate; min-height: clamp(560px, calc(100svh - var(--hdr-h) - var(--pnav-h)), 840px); display: flex; align-items: center; }
+.wk-stage__in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 88px); align-items: center; padding-block: clamp(40px, 6vw, 84px); }
+.wk-stage__copy { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+.wk-stage__copy h1 { margin: 0; font-size: var(--wk-h1); font-weight: 600; line-height: 0.98; letter-spacing: -0.048em; color: var(--text); }
+.wk-stage__copy .lead { margin: 0; font-size: clamp(1.05rem, 0.98rem + 0.4vw, 1.3rem); line-height: 1.4; color: var(--text-2); max-width: 30ch; }
+.wk-stage__ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
+
+/* The example record: one sheet, the artwork breaking out of it. */
+.wk-rec { position: relative; width: min(100%, 640px); margin: 0 auto; padding-top: 40px; }
+.wk-sheet { position: relative; display: grid; grid-template-columns: 46% minmax(0, 1fr); column-gap: clamp(16px, 2.4vw, 32px); padding: clamp(18px, 2.4vw, 30px); border-radius: 10px;
+  background: var(--surface); box-shadow: 0 60px 100px -50px var(--wk-shadow), 0 0 0 1px var(--line-faint); }
+.wk-sheet__cover { grid-row: 1 / span 2; position: relative; z-index: 2; margin: calc(-40px - clamp(18px, 2.4vw, 30px)) 0 0 calc(-1 * clamp(18px, 2.4vw, 30px) - 22px); align-self: start; width: calc(100% + 22px); }
+.wk-sheet__cover.wk-art { border-radius: 3px; }
+.wk-sheet__id { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wk-sheet__id h2 { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2.2rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+.wk-sheet__id p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.wk-sheet__id p.dim { color: var(--text-3); font-size: 13px; }
+.wk-sheet__body { grid-column: 2; grid-row: 2; align-self: end; display: flex; flex-direction: column; gap: 12px; margin-top: 18px; min-width: 0; }
+.wk-sheet__work { display: flex; flex-direction: column; gap: 2px; }
+.wk-sheet__work b { font-size: 20px; font-weight: 600; letter-spacing: -0.025em; }
+.wk-sheet__work span { font-size: 13px; color: var(--text-3); }
+.wk-roles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wk-roles li { padding: 4px 10px; border-radius: var(--r-pill); background: var(--surface-hover); font-size: 12px; color: var(--text-2); }
+.wk-sheet__more { grid-column: 1 / -1; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line-faint); }
+.wk-sheet__more b { display: block; font-size: 14px; font-weight: 500; }
+.wk-sheet__more small { font-size: 12px; color: var(--text-3); }
+.wk-sheet__more .wk-ex { justify-self: end; }
+.wk-rec__note { margin: 14px 0 0; font-size: 12px; color: var(--text-3); text-align: right; }
+
+/* ---------- 1. Portfolio: a wall that bleeds off both edges ---------- */
+.wk-port { padding-block: var(--wk-sec) 0; }
+.wk-port__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 40px; }
+.wk-port__head > div { display: flex; flex-direction: column; gap: 14px; }
+.wk-share { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; white-space: nowrap; }
+.wk-share em { font-style: normal; font-size: 13px; color: var(--text-3); margin-right: 4px; }
+.wk-wall { display: flex; align-items: flex-end; gap: clamp(14px, 2vw, 28px); margin: clamp(28px, 4vw, 48px) 0 0 !important; padding: 0 max(var(--gutter), calc((100vw - 1320px) / 2 + var(--gutter))) 6px !important; overflow-x: auto; list-style: none; scroll-snap-type: x proximity; scrollbar-width: none; }
+.wk-wall::-webkit-scrollbar { display: none; }
+.wk-wall li { flex: none; scroll-snap-align: start; width: var(--w); }
+.wk-wall a { display: block; color: var(--text); }
+.wk-wall .wk-art { transition: transform var(--m-card) var(--m-ease); }
+@media (hover: hover) { .wk-wall a:hover .wk-art { transform: translateY(-4px); } }
+.wk-wall a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
+.wk-wall b { display: block; margin-top: 10px; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-wall small { display: block; font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-wall li:nth-child(6n+1) { --w: clamp(190px, 21vw, 300px); }
+.wk-wall li:nth-child(6n+2) { --w: clamp(140px, 15vw, 210px); }
+.wk-wall li:nth-child(6n+3) { --w: clamp(170px, 18vw, 260px); }
+.wk-wall li:nth-child(6n+4) { --w: clamp(120px, 13vw, 180px); }
+.wk-wall li:nth-child(6n+5) { --w: clamp(180px, 20vw, 280px); }
+.wk-wall li:nth-child(6n) { --w: clamp(150px, 16vw, 230px); }
+.wk-port__src { margin: 22px 0 0; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+
+/* ---------- 2. Recognition: a credit roll, set as type ---------- */
+.wk-rec2 { position: relative; isolation: isolate; padding-block: var(--wk-sec); }
+.wk-rec2__in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: end; }
+.wk-rec2__head { display: flex; flex-direction: column; gap: 14px; }
+.wk-roll { margin: 0; padding: 0; list-style: none; }
+.wk-roll li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; align-items: baseline; padding: 14px 0; }
+.wk-roll li + li { border-top: 1px solid var(--line-faint); }
+.wk-roll b { font-size: clamp(1.4rem, 1rem + 1.6vw, 2.3rem); font-weight: var(--fw-title); letter-spacing: -0.03em; line-height: 1.1; color: var(--text); }
+.wk-roll small { grid-column: 1; font-size: 13px; color: var(--text-3); }
+.wk-roll .px-tag { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.wk-roll__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 18px 0 0; font-size: 13px; color: var(--text-3); }
+
+/* ---------- 3. Record: a timeline that grows toward the present ---------- */
+.wk-line { padding-block: 0 var(--wk-sec); }
+.wk-line__head { display: flex; flex-direction: column; gap: 14px; align-items: flex-end; text-align: right; }
+.wk-line__head .wk-p { text-align: right; }
+.wk-track { position: relative; display: grid; grid-template-columns: 0.8fr 1.7fr 1fr 0.7fr; gap: clamp(14px, 2.4vw, 36px); align-items: start; margin: clamp(32px, 5vw, 60px) 0 0; padding: 38px 0 0; list-style: none; }
+.wk-track::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 1px; background: var(--line-strong); }
+.wk-track li { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wk-track li::before { content: ''; position: absolute; left: 0; top: -32px; width: 9px; height: 9px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 4px var(--bg); }
+.wk-track li.is-gap::before { background: var(--bg); box-shadow: 0 0 0 4px var(--bg), inset 0 0 0 1px var(--line-strong); border: 1px solid var(--line-strong); }
+.wk-track__when { margin-bottom: 10px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.wk-track b { font-size: 15px; font-weight: 500; }
+.wk-track small { font-size: 13px; color: var(--text-3); }
+.wk-slot { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed var(--line-strong); border-radius: 3px; font-size: 12px; color: var(--text-3); text-align: center; padding: 8px; }
+.wk-close { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; margin-top: clamp(48px, 6vw, 88px); padding-top: 28px; border-top: 1px solid var(--line-faint); }
+.wk-close p { margin: 0; font-size: clamp(1.2rem, 1rem + 0.8vw, 1.6rem); font-weight: 500; letter-spacing: -0.025em; max-width: 28ch; line-height: 1.25; }
+
+@media (max-width: 900px) {
+  .wk-stage { align-items: flex-start; }
+  .wk-stage__in { grid-template-columns: 1fr; gap: 28px; padding-block: 28px 56px; }
+  .wk-rec { width: min(100%, 520px); margin: 0; }
+  .wk-rec2__in { grid-template-columns: 1fr; gap: 28px; }
+  .wk-track { grid-template-columns: 1fr 1fr; row-gap: 32px; }
+  .wk-track::before, .wk-track li::before { display: none; }
+  .wk-track { padding-top: 0; }
+  .wk-line__head { align-items: flex-start; text-align: left; }
+  .wk-line__head .wk-p { text-align: left; }
+}
+@media (max-width: 520px) {
+  .wk-sheet { grid-template-columns: 38% minmax(0, 1fr); padding: 14px; }
+  .wk-sheet__cover { margin: calc(-40px - 14px) 0 0 calc(-14px - 6px); width: calc(100% + 6px); }
+  .wk-sheet__body { margin-top: 10px; }
+  .wk-sheet__work b { font-size: 17px; }
+  .wk-roles li { padding: 3px 8px; font-size: 11px; }
+  .wk-sheet__more { margin-top: 14px; padding-top: 12px; grid-template-columns: 40px minmax(0, 1fr); }
+  .wk-sheet__more .wk-ex { display: none; }
+  .wk-rec__note { text-align: left; }
+}
+
+/* ---------- My Works and Explore (members): the app frame, works as large artwork ---------- */
+.wk-grid { display: grid; gap: 28px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); margin: 0; padding: 0; list-style: none; }
+@media (max-width: 480px) { .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } }
+.wk-sub { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
+.wk-sec { margin-top: clamp(36px, 5vw, 56px); }
+.wk-sec:first-of-type { margin-top: 0; }
+.wk-sec .sec-head span { margin-left: 8px; font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
+.wk-help { margin: -6px 0 16px; font-size: var(--fs-body); color: var(--text-2); max-width: 56ch; }
+.wk-foot { margin-top: clamp(40px, 5vw, 64px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: var(--fs-sub); color: var(--text-2); }
+.wk-foot p { margin: 0; max-width: 60ch; }
+.wk-pages { display: flex; justify-content: space-between; margin-top: 32px; }
+/* Credits waiting: a quiet group, artwork first. */
+.wk-sec#requests .mu-req { margin: 0; padding: 0; list-style: none; border-radius: var(--r-panel); background: var(--fill); overflow: hidden; }
+.wk-sec#requests .mu-req li { gap: 16px; padding: 16px; border-top: 0; }
+.wk-sec#requests .mu-req li + li { border-top: 1px solid var(--line-faint); }
+.wk-sec#requests .mu-req__cover { width: 72px; height: 72px; border: 0; border-radius: var(--r-md); background-color: var(--fill-2); }
+.wk-sec#requests .mu-req__body { font-size: var(--fs-body); gap: 4px; }
+.wk-sec#requests .mu-req__body .dim { font-size: var(--fs-sub); color: var(--text-2); margin: 0; }
+.wk-sec#requests .mu-req__body p { margin: 0; }
+.wk-sec#requests .mu-req__note { font-size: var(--fs-sub); }
+.wk-sec#requests .mu-req .row { margin-top: 10px; display: flex; gap: 8px; }
+/* Explore's showcase of the Collective catalog (labelled). */
+.wk-show { margin-top: clamp(40px, 6vw, 72px); }
+.wk-show__tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; margin-right: 10px; border-radius: 6px; background: var(--fill-2); color: var(--text-2); font-size: var(--fs-meta); font-weight: var(--fw-title); vertical-align: middle; }
+.wk-mosaic { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 24px 20px; margin: 0; padding: 0; list-style: none; }
+.wk-mosaic a, .wk-mosaic .wk-cat { display: flex; flex-direction: column; gap: 3px; color: var(--text); }
+.wk-mosaic .wk-art { margin-bottom: 8px; border-radius: var(--r-card); }
+.wk-mosaic b { font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+.wk-mosaic small { font-size: var(--fs-sub); color: var(--text-2); }
+.wk-add { display: grid; place-items: center; align-content: center; gap: 8px; width: 100%; aspect-ratio: 1; border: 0; border-radius: var(--r-card); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); text-align: center; cursor: pointer; }
+.wk-add:hover { background: var(--fill-2); color: var(--text); }
+.wk-add:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+
+/* Floating Messages and Ask Opus stay out of the artwork on Works pages: they step aside on the stage and while
+   scrolling down, on every screen size, and come back as soon as the reader scrolls up. */
+html.wk-stage-in .oa-launch, html.wk-stage-in .om-launch, html.wk-away .oa-launch, html.wk-away .om-launch { opacity: 0; pointer-events: none; transform: translateY(10px); }
+
+/* Credit roll: a thumbnail and project beside each credit; selecting one opens the details in place. */
+.wk-roll li { display: block; padding: 0; }
+.wk-roll li + li { border-top: 1px solid var(--line-faint); }
+.wk-cr summary { list-style: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 18px; align-items: center; padding: 14px 0; cursor: pointer; }
+.wk-cr summary::-webkit-details-marker { display: none; }
+.wk-cr__art { display: block; width: 44px; height: 44px; overflow: hidden; border-radius: 3px; transition: transform var(--m-card) var(--ds-ease); }
+.wk-cr__art img { width: 100%; height: 100%; object-fit: cover; }
+.wk-cr__t { display: grid; gap: 2px; min-width: 0; }
+.wk-cr__t b { font-size: clamp(1.4rem, 1rem + 1.6vw, 2.3rem); font-weight: var(--fw-title); letter-spacing: -0.03em; line-height: 1.1; color: var(--text); transition: transform var(--m-card) var(--ds-ease); }
+.wk-cr__t small { font-size: 13px; color: var(--text-3); }
+.wk-cr summary:hover .wk-cr__art, .wk-cr[open] .wk-cr__art { transform: scale(1.06); }
+.wk-cr summary:hover .wk-cr__t b { transform: translateX(4px); }
+.wk-cr summary:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: 4px; }
+.wk-cr__more { padding: 0 0 18px 62px; display: grid; gap: 6px; max-width: 52ch; font-size: 14px; line-height: 1.5; color: var(--text-2); animation: wk-open var(--m-card) var(--ds-ease); }
+.wk-cr__more p { margin: 0; }
+.wk-cr__more b { font-weight: 600; color: var(--text); }
+@keyframes wk-open { from { opacity: 0; transform: translateY(-6px); } }
+@media (max-width: 600px) { .wk-cr summary { grid-template-columns: 40px minmax(0, 1fr); } .wk-roll .wk-cr summary .px-tag { grid-column: 2; justify-self: start; } .wk-cr__more { padding-left: 0; } }
+/* The roll's older row rules assumed a two-column list item; credits now sit inside details. */
+.wk-roll .wk-cr small, .wk-roll .wk-cr .px-tag { grid-column: auto; grid-row: auto; }
+.wk-roll .wk-cr .wk-cr__more b { font-size: inherit; font-weight: 600; letter-spacing: 0; line-height: inherit; }
+.wk-roll .wk-cr summary .px-tag { justify-self: end; align-self: center; }
+@media (max-width: 600px) { .wk-roll .wk-cr summary .px-tag { grid-column: 2; justify-self: start; } }
+.wk-stage__in { grid-template-columns: minmax(0, 4.6fr) minmax(0, 7.4fr); }
+.wk-stage__copy .wk-label { margin-bottom: 2px; }
+.wk-close h2 { margin-bottom: 8px; }
+@media (max-width: 900px) { .wk-stage__in { grid-template-columns: 1fr; } }
+.wk-stage__in { grid-template-columns: minmax(0, 4.6fr) minmax(0, 7.4fr); }
+.wk-stage__copy .wk-label { margin-bottom: 2px; }
+.wk-close h2 { margin-bottom: 8px; }
+@media (max-width: 900px) { .wk-stage__in { grid-template-columns: 1fr; } }

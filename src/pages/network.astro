@@ -1,0 +1,434 @@
+---
+/**
+ * Network. Signed in: My Network, with connections, received requests and sent requests in one place, plus
+ * Discover people and Messages. Signed out: what Network is, and the way in. Real relationships only:
+ * every count here is a count of rows, never an estimate.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProductNav from '@/components/product/ProductNav.astro';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import { facePic } from '@/lib/person';
+import { DEFAULT_INTRO } from '@/lib/connect';
+import { listConnections, type ConnItem } from '@/server/connections';
+import { getMyProfile, mediaUrl } from '@/server/profiles';
+import { directory } from '@/server/directory';
+import { homeMetroOf } from '@/server/progress';
+import { PLACE_BY_ID } from '@/data/places';
+import { SPECIALTIES } from '@/data/specialties';
+import type { MusicianListing } from '@/types/directory';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+const TABS = ['connections', 'received', 'sent'] as const;
+type Tab = (typeof TABS)[number];
+const q = Astro.url.searchParams.get('tab');
+const asked = (TABS as readonly string[]).includes(q ?? '') ? (q as Tab) : null;
+let data: Awaited<ReturnType<typeof listConnections>> | null = null;
+let failed = false;
+if (user) {
+  try { data = await listConnections(Astro.locals.runtime.env.DB, user.id); }
+  catch (e) { console.error('network', e); failed = true; }
+}
+const connected = data?.connected ?? [], incoming = data?.incoming ?? [], outgoing = data?.outgoing ?? [], blocked = data?.blocked ?? [];
+// A waiting request is the reason someone opens Network, so it is the first thing they see.
+const tab: Tab = asked ?? (incoming.length > 0 ? 'received' : 'connections');
+const specialties = [...new Map(connected.filter((c) => c.other.specialty).map((c) => [c.other.specialtyKey!, c.other.specialty!])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const ago = (t: number) => {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 7 * 86400) { const d = Math.round(s / 86400); return `${d} day${d === 1 ? '' : 's'} ago`; }
+  return DATE.format(t);
+};
+const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
+const pic = (key: string | null) => facePic(key ? mediaUrl(key) : null);
+const COUNT = { connections: connected.length, received: incoming.length, sent: outgoing.length };
+const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' };
+// Nobody connected yet: the page shows people to connect with instead of an empty state. Listings come from World's
+// own directory (published members; sample listings only where the preview shows them, each labeled). Home city first.
+let near: MusicianListing[] = [];
+let nearCity = '';
+if (user && data && connected.length === 0) {
+  try {
+    const me = await getMyProfile(Astro.locals.runtime.env.DB, user.id);
+    const home = me ? PLACE_BY_ID.get(homeMetroOf(me.placeId) ?? '')?.name ?? '' : '';
+    const known = new Set([...incoming, ...outgoing].map((c) => c.other.handle).filter(Boolean).map((h) => '/' + h));
+    const all = (await directory(Astro.locals.runtime.env, user.id)).listings.filter((l): l is MusicianListing => l.kind === 'musician' && l.href !== '/' + (me?.handle ?? '') && !known.has(l.href ?? ''));
+    const rank = (l: MusicianListing) => (l.isSample ? 2 : 0) + (l.photo ? 0 : 1);
+    const here = home ? all.filter((l) => (l.metro?.name ?? l.location.city) === home).sort((a, b) => rank(a) - rank(b)) : [];
+    nearCity = here.length ? home : '';
+    near = (here.length ? here : all.sort((a, b) => rank(a) - rank(b))).slice(0, 12);
+  } catch (e) { console.error('network near', e); }
+}
+---
+<BaseLayout title={user ? 'Network' : 'Network'} description="Network on Opus: turn discovery into working relationships. Connect with an introduction, then message your connections." noindex={!!user}>
+  {!user && <ProductNav product="network" current="connections" />}
+  <section class="app">
+    <div class="pg nw" data-intro={DEFAULT_INTRO}>
+      {!user ? (
+        <>
+          <header class="pg-head">
+            <div>
+              <h1 class="pg-title">Turn discovery into working relationships.</h1>
+              <p class="pg-sub">Find people in World, send a request with a short introduction, and once they accept, message them directly. Your connections are yours: no follower counts, no paid reach.</p>
+            </div>
+          </header>
+          <div class="pg-acts"><a class="btn-app" href="/sign-in?next=/network">Sign in</a><a class="btn-app btn-app--ghost" href="/sign-up">Join Opus</a><a class="btn-app btn-app--ghost" href="/musicians">Discover people</a></div>
+          <ol class="nw__how" role="list">
+            <li><b>Discover</b><span>Find artists, producers, engineers and writers by city and specialty in World.</span></li>
+            <li><b>Connect</b><span>Send a request with an optional introduction. They accept or decline.</span></li>
+            <li><b>Message</b><span>Connected members talk in private messages, on any page.</span></li>
+          </ol>
+        </>
+      ) : (
+        <>
+          <header class="pg-head">
+            <div>
+              <h1 class="pg-title">Network</h1>
+              <p class="pg-sub nw__sum">{connected.length === 0 ? 'The people you work with will gather here.' : connected.length + (connected.length === 1 ? ' connection' : ' connections')}{incoming.length > 0 && <> · <a class="link" href="/network?tab=received" data-tab="received">{incoming.length} waiting for you</a></>}</p>
+            </div>
+            <div class="pg-acts">
+              <a class="btn-app btn-app--ghost" href="/musicians">Discover people</a>
+              <button class="btn-app nw__msgbtn" type="button" data-open-messages="private">Messages</button>
+            </div>
+          </header>
+
+          {failed && <p class="notice notice--error" style="margin-bottom:20px">Your network couldn’t be loaded just now. Please try again.</p>}
+
+          <nav class="tabs" aria-label="Network" data-tabs>
+            {TABS.map((t) => (
+              <a class="tabs__tab" href={`/network?tab=${t}`} data-tab={t} aria-current={tab === t ? 'page' : undefined}>
+                {LABEL[t]}<span class:list={['tabs__n', { 'is-hot': t === 'received' }]} data-count={t} hidden={COUNT[t] === 0}>{COUNT[t]}</span>
+              </a>
+            ))}
+          </nav>
+
+          <!-- Connections -->
+          <section class="nw__pane" data-pane="connections" hidden={tab !== 'connections'} aria-label="Connections">
+            {connected.length === 0 ? (
+              near.length > 0 ? (
+                <>
+                  <div class="sec-head"><h2>{nearCity ? 'People in ' + nearCity : 'People on Opus'}</h2></div>
+                  <ul class="nw__grid" role="list">{near.map((l) => {
+                    const h = l.href ? l.href.replace(/^\//, '') : '';
+                    const city = l.metro?.name ?? l.location.city;
+                    return (
+                      <li class="nwc" data-handle={!l.isSample && h ? h : undefined}>
+                        <a class="person person--stack person--xl" href={l.isSample || !l.href ? '/musicians?p=' + l.id : l.href}>
+                          <Fragment set:html={facePic(l.photo)} />
+                          <span class="person__t"><b>{l.name}{l.verification === 'verified' && <VerifiedBadge size={14} />}</b>
+                            <small>{SPECIALTIES[l.primarySpecialty]?.label}</small>
+                            {city && <small class="person__n">{city}</small>}</span>
+                        </a>
+                        {l.isSample && <span class="nw__sample">Sample</span>}
+                        {!l.isSample && l.href && <button class="btn-app btn-app--ghost nwc__btn" type="button" data-connect={h} data-name={l.name}>Connect</button>}
+                      </li>
+                    );
+                  })}</ul>
+                </>
+              ) : (
+                <div class="state"><h2>No connections yet</h2><p>Find people in World by city and specialty, and send a request with a short introduction.</p><div class="state__acts"><a class="btn-app" href="/musicians">Discover people</a></div></div>
+              )
+            ) : (
+              <>
+                {connected.length > 8 && (
+                  <div class="nw__tools">
+                    <label class="sr-only" for="nw-q">Search your connections</label>
+                    <input class="input" id="nw-q" type="search" placeholder="Search by name, specialty or city" autocomplete="off" data-search />
+                    {specialties.length > 1 && (
+                      <>
+                        <label class="sr-only" for="nw-s">Specialty</label>
+                        <select class="select" id="nw-s" data-spec>
+                          <option value="">All specialties</option>
+                          {specialties.map(([k, v]) => <option value={k}>{v}</option>)}
+                        </select>
+                      </>
+                    )}
+                  </div>
+                )}
+                <ul class="nw__grid" role="list" data-list>
+                  {connected.map((c) => (
+                    <li class="nwc" data-id={c.id} data-spec={c.other.specialtyKey ?? ''} data-text={`${c.other.name} ${sub(c)}`.toLowerCase()}>
+                      <a class="person person--stack person--xl" href={c.other.handle ? `/${c.other.handle}` : undefined}>
+                        <Fragment set:html={pic(c.other.photoKey)} />
+                        <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
+                          <small>{c.other.specialty ?? 'Opus member'}</small>
+                          {c.other.place && <small class="person__n">{c.other.place}</small>}</span>
+                      </a>
+                      {c.other.handle && <button class="btn-app nwc__btn" type="button" data-message-handle={c.other.handle}>Message</button>}
+                      <button class="icon-btn nwc__more" type="button" data-sheet-open="nw-remove" data-remove-id={c.id} data-name={c.other.name} aria-label={`Remove ${c.other.name} from your network`}>
+                        <svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18.5" cy="12" r="1" /></svg>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p class="nw__none" data-none hidden>No connections match.</p>
+              </>
+            )}
+            {blocked.length > 0 && (
+              <details class="nw__blocked">
+                <summary>Blocked members <span>({blocked.length})</span></summary>
+                <ul class="rows" role="list">{blocked.map((b) => (
+                  <li class="nws"><span class="nws__t"><b>{b.display_name ?? 'Opus member'}</b></span>
+                    {b.handle && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-unblock={b.handle}>Unblock</button>}</li>
+                ))}</ul>
+              </details>
+            )}
+          </section>
+
+          <!-- Received requests -->
+          <section class="nw__pane" data-pane="received" hidden={tab !== 'received'} aria-label="Received requests">
+            {incoming.length === 0 ? (
+              <div class="state"><h2>No requests waiting</h2><p>When someone asks to connect, it shows here with their introduction.</p></div>
+            ) : (
+              <ul class="nw__reqs" role="list">{incoming.map((c) => (
+                <li class="nwr" data-id={c.id} data-handle={c.other.handle ?? undefined} data-name={c.other.name}>
+                  <a class="person person--lg" href={c.other.handle ? `/${c.other.handle}` : undefined}>
+                    <Fragment set:html={pic(c.other.photoKey)} />
+                    <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={15} />}</b>
+                      <small>{sub(c) || 'Opus member'}</small>
+                      <small class="person__n"><time datetime={new Date(c.createdAt).toISOString()}>{ago(c.createdAt)}</time></small></span>
+                  </a>
+                  {c.message && <p class="nwr__intro">{c.message}</p>}
+                  <div class="nwr__acts">
+                    <button class="btn-app" type="button" data-act="accept">Accept</button>
+                    <button class="btn-app btn-app--ghost" type="button" data-act="decline">Decline</button>
+                  </div>
+                </li>
+              ))}</ul>
+            )}
+          </section>
+
+          <!-- Sent requests -->
+          <section class="nw__pane" data-pane="sent" hidden={tab !== 'sent'} aria-label="Sent requests">
+            {outgoing.length === 0 ? (
+              <div class="state"><h2>No pending requests</h2><p>Requests you send wait here until they’re answered.</p><div class="state__acts"><a class="btn-app" href="/musicians">Discover people</a></div></div>
+            ) : (
+              <ul class="rows" role="list">{outgoing.map((c) => (
+                <li class="nws" data-id={c.id}>
+                  <a class="person" href={c.other.handle ? `/${c.other.handle}` : undefined}>
+                    <Fragment set:html={pic(c.other.photoKey)} />
+                    <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
+                      <small>{c.other.specialty ?? 'Opus member'}</small>
+                      <small class="person__n">Pending · sent {DATE.format(c.createdAt)}</small></span>
+                  </a>
+                  <button class="btn-app btn-app--ghost" type="button" data-act="withdraw">Cancel request</button>
+                </li>
+              ))}</ul>
+            )}
+          </section>
+
+          <dialog class="sheet" id="nw-remove" aria-labelledby="nw-remove-t">
+            <div class="sheet__head"><h2 id="nw-remove-t">Remove from your network?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+            <div class="sheet__body"><p><b data-remove-name>This person</b> will no longer be in your connections. You can connect again later.</p></div>
+            <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Keep connection</button><button class="btn-app btn-app--danger" type="button" data-remove-confirm>Remove</button></div>
+          </dialog>
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { dur } from '@/lib/motion';
+  const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
+  const root = document.querySelector<HTMLElement>('.nw');
+  const intro = root?.dataset.intro ?? '';
+  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const failMsg = async (r: Response) => ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Please try again.';
+
+  // Tabs switch in place (the URL follows, so refresh and Back keep the same view).
+  const tabs = document.querySelector<HTMLElement>('[data-tabs]');
+  let stale = false; // something changed that the Connections tab has not drawn yet
+  const show = (t: string) => {
+    if (t === 'connections' && stale) { location.href = '/network?tab=connections'; return; }
+    document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => {
+      const on = p.dataset.pane === t;
+      if (on && p.hidden) { p.classList.remove('is-shown'); void p.offsetWidth; p.classList.add('is-shown'); }
+      p.hidden = !on;
+    });
+    tabs?.querySelectorAll<HTMLAnchorElement>('[data-tab]').forEach((a) => (a.dataset.tab === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    history.replaceState(null, '', `/network?tab=${t}`);
+  };
+  root?.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-tab]');
+    if (!a || e.metaKey || e.ctrlKey) return;
+    e.preventDefault(); show(a.dataset.tab!);
+  });
+  // Arriving from the Messages link in the header opens the Messages panel.
+  if (new URLSearchParams(location.search).has('messages')) {
+    window.addEventListener('load', () => document.querySelector<HTMLButtonElement>('[data-open-messages]')?.click());
+  }
+
+  // Search and specialty filter, on what is already on the page.
+  const search = document.querySelector<HTMLInputElement>('[data-search]');
+  const spec = document.querySelector<HTMLSelectElement>('[data-spec]');
+  const none = document.querySelector<HTMLElement>('[data-none]');
+  const filter = () => {
+    const q = (search?.value ?? '').trim().toLowerCase(), s = spec?.value ?? '';
+    let n = 0;
+    document.querySelectorAll<HTMLElement>('[data-list] > li').forEach((li) => {
+      const on = (!q || li.dataset.text!.includes(q)) && (!s || li.dataset.spec === s);
+      li.hidden = !on; if (on) n++;
+    });
+    if (none) none.hidden = n > 0;
+  };
+  search?.addEventListener('input', filter);
+  spec?.addEventListener('change', filter);
+
+  const bump = (t: string, d: number) => {
+    const el = document.querySelector<HTMLElement>(`[data-count="${t}"]`);
+    if (!el) return;
+    const n = Math.max(0, Number(el.textContent) + d);
+    el.textContent = String(n); el.hidden = n === 0;
+  };
+  const fold = async (li: HTMLElement) => {
+    const ms = dur(220);
+    if (ms && li.animate) {
+      li.style.overflow = 'hidden';
+      await li.animate([{ opacity: 1, height: `${li.offsetHeight}px` }, { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginBottom: '0px' }],
+        { duration: ms, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)' }).finished.catch(() => {});
+    }
+    li.remove();
+  };
+  const busy = (b: HTMLElement, on: boolean) => { if (on) b.setAttribute('data-busy', ''); else b.removeAttribute('data-busy'); b.toggleAttribute('disabled', on); };
+
+  // Accept, decline, cancel: the server checks that each one is yours to take.
+  document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest<HTMLElement>('[data-id]')!;
+    const act = b.dataset.act!;
+    const name = li.dataset.name ?? li.querySelector('.person__t b')?.textContent ?? 'them';
+    li.querySelectorAll<HTMLButtonElement>('button').forEach((x) => (x.disabled = true));
+    busy(b, true);
+    let r: Response;
+    try { r = await post(`/api/connections/${li.dataset.id}`, { action: act }); } catch { r = new Response('{}', { status: 500 }); }
+    if (!r.ok) {
+      li.querySelectorAll<HTMLButtonElement>('button').forEach((x) => (x.disabled = false));
+      busy(b, false);
+      toast(await failMsg(r), true);
+      return;
+    }
+    if (act === 'accept') {
+      // The request becomes a connection in place: the buttons say so, and Message is one tap away.
+      const acts = li.querySelector<HTMLElement>('.nwr__acts')!;
+      const handle = li.dataset.handle;
+      acts.replaceChildren();
+      const done = document.createElement('span'); done.className = 'nwr__done'; done.textContent = 'Connected'; acts.append(done);
+      if (handle) { const m = document.createElement('button'); m.type = 'button'; m.className = 'btn-app'; m.textContent = 'Message'; m.dataset.messageHandle = handle; acts.append(m); }
+      li.classList.add('is-done');
+      bump('received', -1); bump('connections', 1); stale = true;
+      toast(`You’re connected with ${name}`);
+      return;
+    }
+    await fold(li);
+    bump(act === 'withdraw' ? 'sent' : 'received', -1);
+    document.querySelectorAll<HTMLElement>('[data-req-count]').forEach((el) => { if (act === 'decline') { const n = Math.max(0, Number(el.textContent) - 1); el.textContent = String(n); el.hidden = n === 0; } });
+    toast(act === 'withdraw' ? 'Request cancelled' : 'Request declined');
+  }));
+
+  // Connect, from the people to meet: one tap sends the same short introduction the profile offers.
+  document.querySelectorAll<HTMLButtonElement>('[data-connect]').forEach((b) => b.addEventListener('click', async () => {
+    busy(b, true);
+    let r: Response;
+    try { r = await post('/api/connections', { to: b.dataset.connect, message: intro }); } catch { r = new Response('{}', { status: 500 }); }
+    busy(b, false);
+    if (!r.ok) { toast(await failMsg(r), true); return; }
+    b.textContent = 'Requested'; b.disabled = true; b.classList.add('is-sent');
+    bump('sent', 1);
+    toast(`Request sent to ${b.dataset.name ?? 'them'}`);
+  }));
+
+  // Remove a connection: a sheet asks first.
+  const sheet = document.getElementById('nw-remove') as HTMLDialogElement | null;
+  let removeId = '', removeName = '';
+  document.querySelectorAll<HTMLButtonElement>('[data-remove-id]').forEach((b) => b.addEventListener('click', () => {
+    removeId = b.dataset.removeId!; removeName = b.dataset.name ?? 'This person';
+    const n = sheet?.querySelector('[data-remove-name]'); if (n) n.textContent = removeName;
+  }));
+  sheet?.querySelector<HTMLButtonElement>('[data-remove-confirm]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    busy(b, true);
+    let r: Response;
+    try { r = await post(`/api/connections/${removeId}`, { action: 'remove' }); } catch { r = new Response('{}', { status: 500 }); }
+    busy(b, false);
+    if (!r.ok) { toast(await failMsg(r), true); return; }
+    sheet.close();
+    const li = document.querySelector<HTMLElement>(`[data-list] > li[data-id="${removeId}"]`);
+    if (li) await fold(li);
+    bump('connections', -1);
+    toast(`${removeName} removed from your network`);
+    if (!document.querySelector('[data-list] > li')) location.href = '/network?tab=connections';
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-unblock]').forEach((b) => b.addEventListener('click', async () => {
+    busy(b, true);
+    const r = await post('/api/connections/block', { handle: b.dataset.unblock, on: false });
+    if (r.ok) { toast('Unblocked'); location.reload(); } else { busy(b, false); toast(await failMsg(r), true); }
+  }));
+</script>
+
+<style>
+  .nw__how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin: 56px 0 0; padding: 0; list-style: none; }
+  .nw__how li { display: flex; flex-direction: column; gap: 6px; }
+  .nw__how b { font-size: var(--fs-sec); font-weight: var(--fw-title); color: var(--text); }
+  .nw__how span { font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+  .nw__sum { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
+  .nw__sum a { color: var(--text); font-weight: var(--fw-ui); text-decoration: underline; text-underline-offset: 3px; }
+  .tabs__n[hidden] { display: none; }
+  .tabs__n.is-hot { min-width: 22px; height: 22px; padding: 0 7px; display: inline-grid; place-items: center; border-radius: 11px; background: var(--text); color: var(--bg); font-weight: var(--fw-title); }
+  .nw__pane.is-shown { animation: nw-in var(--m-card) var(--m-ease) both; }
+  @keyframes nw-in { from { opacity: 0; } }
+  .nw__tools { display: flex; gap: 10px; margin-bottom: 20px; max-width: 640px; }
+  .nw__tools .input { flex: 1; min-width: 0; }
+  .nw__tools .select { width: auto; max-width: 220px; }
+  .nw__none { padding: 16px 0; color: var(--text-3); }
+
+  /* People as circles: a grid on wide screens, two across on phones. */
+  .nw__grid { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 28px 20px; }
+  .nwc { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; padding: 12px 8px 8px; border-radius: var(--r-panel); }
+  .nwc[hidden] { display: none; }
+  .nwc .person--xl { width: 100%; }
+  .nwc__btn { width: 100%; max-width: 168px; margin-top: auto; }
+  .nwc__btn.is-sent { opacity: 1; color: var(--text-3); }
+  .nwc__more { position: absolute; top: 0; right: 0; width: 40px; height: 40px; color: var(--text-3); opacity: 0; }
+  .nwc__more svg { fill: currentColor; stroke: none; }
+  .nwc:hover .nwc__more, .nwc__more:focus-visible { opacity: 1; }
+  @media (hover: none) { .nwc__more { opacity: 1; width: 44px; height: 44px; } }
+  .nw__sample { padding: 1px 8px; border: 1px dashed var(--line-strong); border-radius: var(--r-xs); font-size: var(--fs-meta); color: var(--text-3); }
+  .person__t b { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+
+  /* Requests received: the first thing you see when someone is waiting. */
+  .nw__reqs { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .nwr { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: var(--r-panel); background: var(--fill); min-width: 0; }
+  .nwr .person--lg { align-self: flex-start; }
+  .nwr__intro { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill-2); font-size: var(--fs-body); line-height: 1.5; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+  .nwr__acts { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+  .nwr__acts .btn-app { flex: 1; }
+  .nwr__done { flex: 1; font-size: var(--fs-ui); font-weight: var(--fw-ui); color: var(--text-2); }
+  .nwr__acts .nwr__done + .btn-app { flex: none; }
+
+  /* Requests sent, blocked: one list. */
+  .nws { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; padding: 12px 16px; }
+  .nws + .nws { border-top: 1px solid var(--line-faint); }
+  .nws__t b { font-weight: var(--fw-ui); }
+  .nws .person { flex: 1; min-width: 0; }
+  .nw__blocked { margin-top: 36px; }
+  .nw__blocked summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); color: var(--text-2); }
+  .nw__blocked .rows { margin-top: 8px; }
+
+  @media (max-width: 960px) { .nw__msgbtn { display: none; } }
+  @media (max-width: 720px) {
+    .nw__how { grid-template-columns: 1fr; gap: 24px; margin-top: 40px; }
+    .nw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+    .nwc { padding: 8px 4px; }
+    .nw__reqs { grid-template-columns: 1fr; }
+    .nw__tools { flex-direction: column; max-width: none; }
+    .nw__tools .select { max-width: none; width: 100%; }
+    .nws { flex-wrap: wrap; }
+    .nws .btn-app { width: 100%; }
+    .pg-acts { width: 100%; }
+    .pg-acts > * { flex: 1; }
+  }
+</style>

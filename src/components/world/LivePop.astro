@@ -1,0 +1,238 @@
+---
+/**
+ * Live now, on the map (Bogo 2026-12-01: sessions pinned on the map as they happen; "Imagine there is 100000").
+ * The map shows ONE pin per city with a count, never a pin per session, plus one "worldwide" chip for sessions
+ * that belong to no city. A pin opens this pop-up: the same Happening shell and cards, a row of the busiest
+ * cities, and the sessions a page at a time. Rows come from /api/live (src/server/live.ts): Opus's own sessions
+ * that are running, live listening parties, and sessions fed in from the Discord server. Real rows only;
+ * with nothing live, nothing is drawn. A session that runs on Discord opens Discord in a new tab.
+ */
+---
+<div class="hapx livex" data-livex hidden>
+  <div class="hapx__scrim" data-livex-close></div>
+  <section class="hap" role="dialog" aria-modal="true" aria-labelledby="live-title" tabindex="-1" data-live>
+    <header class="hap__head">
+      <div>
+        <p class="hap__k live__k"><i></i>Live now</p>
+        <h2 class="hap__city" id="live-title" data-live-title>&nbsp;</h2>
+      </div>
+      <a class="hap__host" href="/sessions/new">Start a session</a>
+      <button type="button" class="hap__x" data-livex-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="hap__tabs" role="tablist" aria-label="Where" data-live-tabs></div>
+    <div class="hap__scroll" data-live-scroll>
+      <ul class="sx-list live__list" role="list" data-live-list></ul>
+      <p class="live__more"><button type="button" data-live-more hidden>Show more</button></p>
+      <p class="live__none" data-live-none hidden>Nothing is live here right now.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+  import type { HapRow } from '@/server/happening';
+  import type { LiveSummary } from '@/server/live';
+  import { hapCard, sesCard } from '@/scripts/hap-card';
+  import '@/styles/sessions.css';
+  import { liveCount } from '@/lib/discord-events';
+
+  const wrap = document.querySelector<HTMLElement>('[data-livex]');
+  const world = document.querySelector<HTMLElement>('[data-world]');
+  if (wrap && world) {
+    const pop = wrap.querySelector<HTMLElement>('[data-live]')!;
+    const $ = (s: string) => pop.querySelector<HTMLElement>(s)!;
+    const list = $('[data-live-list]'), more = $('[data-live-more]') as HTMLButtonElement;
+    const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    const sessions = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'session' : 'sessions'}`;
+    let sum: LiveSummary = { total: 0, global: 0, cities: [] };
+    let at = 'global', shown = 0, opener: HTMLElement | null = null, turn = 0;
+
+    // ---- What the map and the panel show: counts only ----
+    const mapEl = world.querySelector<HTMLElement>('[data-map]');
+    const chip = el('button', 'wm-live wm-live--global') as HTMLButtonElement; chip.type = 'button'; chip.hidden = true;
+    chip.addEventListener('click', () => open('global'));
+    mapEl?.append(chip);
+    const bar = el('button', 'wlive-bar') as HTMLButtonElement; bar.type = 'button'; bar.hidden = true;
+    bar.addEventListener('click', () => (world.querySelector('[data-sessions-panel]') ? window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true })) : open(sum.cities[0]?.id ?? 'global')));
+    world.querySelector('[data-parties]')?.before(bar);
+
+    function paint() {
+      chip.hidden = !sum.global;
+      chip.replaceChildren(el('i', ''), el('b', '', 'Live'), el('span', '', liveCount(sum.global) + ' worldwide'));
+      chip.setAttribute('aria-label', `${sessions(sum.global)} live worldwide`);
+      bar.hidden = !sum.total;
+      bar.replaceChildren(el('i', ''), el('b', '', 'Live now'), el('span', '', sessions(sum.total)), el('em', '', 'Join'));
+      window.dispatchEvent(new CustomEvent('opus:live', { detail: sum.cities }));
+      window.dispatchEvent(new CustomEvent('opus:live-total', { detail: sum.total }));
+    }
+    async function refresh() {
+      try {
+        const r = await fetch('/api/live');
+        if (r.ok) sum = await r.json() as LiveSummary;
+      } catch { /* keep what we had */ }
+      paint();
+      if (!wrap!.hidden) tabs();
+    }
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    // The map asks again when it is (re)built, and its pins open a city here.
+    window.addEventListener('opus:live-ask', () => window.dispatchEvent(new CustomEvent('opus:live', { detail: sum.cities })));
+    window.addEventListener('opus:live-open', (e) => open((e as CustomEvent<string>).detail));
+
+    // ---- The list a pin opens ----
+    function tabs() {
+      const items: [string, string, number][] = sum.cities.slice(0, 12).map((c) => [c.id, c.name, c.n]);
+      if (sum.global) items.push(['global', 'Worldwide', sum.global]);
+      if (!items.some(([id]) => id === at)) { const c = sum.cities.find((x) => x.id === at); if (c) items.unshift([c.id, c.name, c.n]); }
+      $('[data-live-tabs]').replaceChildren(...items.map(([id, name, n]) => {
+        const b = el('button', '', `${name} · ${liveCount(n)}`) as HTMLButtonElement; b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === at));
+        b.addEventListener('click', () => { if (id !== at) show(id); }); return b;
+      }));
+      const here = items.find(([id]) => id === at);
+      $('[data-live-title]').textContent = here ? here[1] : 'Opus';
+    }
+    async function page(reset: boolean) {
+      const mine = ++turn;
+      if (reset) { shown = 0; list.replaceChildren(); more.hidden = true; $('[data-live-none]').hidden = true; }
+      let data: { rows: HapRow[]; more: boolean } = { rows: [], more: false };
+      try {
+        const r = await fetch(`/api/live?in=${encodeURIComponent(at)}&offset=${shown}`);
+        if (r.ok) data = await r.json();
+      } catch { /* shown as nothing live */ }
+      if (mine !== turn) return;
+      const now = Date.now();
+      list.append(...data.rows.map((row) => (row.kind === 'session' ? sesCard(row, now) : hapCard(row, now))));
+      shown += data.rows.length;
+      more.hidden = !data.more;
+      $('[data-live-none]').hidden = shown > 0;
+      pop.classList.add('is-ready');
+    }
+    function show(id: string) { at = id; tabs(); $('[data-live-scroll]').scrollTop = 0; void page(true); }
+    more.addEventListener('click', () => void page(false));
+
+    function open(id: string) {
+      if (wrap!.hidden) {
+        opener = document.activeElement as HTMLElement | null;
+        wrap!.hidden = false; document.documentElement.classList.add('hap-open');
+        requestAnimationFrame(() => wrap!.classList.add('is-open'));
+        pop.focus();
+      }
+      show(id);
+    }
+    function close() {
+      if (wrap!.hidden) return;
+      wrap!.classList.remove('is-open'); document.documentElement.classList.remove('hap-open');
+      setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
+      opener?.focus?.();
+    }
+    // ---- Sessions, its own part of World (Bogo 2026-12-03: out of the category row; opened from the left bar,
+    // in the left panel, with the map still there). Open one, or look through what is on: remote or in person,
+    // live now or coming up. Real rows only.
+    const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
+    if (panel) {
+      let rows: HapRow[] = [], own: HapRow[] = [], loaded = false;
+      const list = el('div', 'wses__body');
+      const draw = () => {
+        const now = Date.now();
+        // Sessions is for calls you can join or start right away (Bogo 2026-12-06): remote only. In-person ones are opened
+        // from a studio; the ones you host or are in still lead under My sessions.
+        const fits = (r: HapRow) => !!r.remote;
+        // My sessions lead (Bogo 2026-12-03): the ones you host or are in, never repeated below.
+        const yours = own, seen = new Set(yours.map((r) => r.key));
+        const mine = rows.filter((r) => fits(r) && !seen.has(r.key));
+        const group = (title: string, rs: HapRow[], live = false) => {
+          if (!rs.length) return [];
+          const h = el('h3', 'wses__h'); if (live) h.append(el('i', 'live-dot')); h.append(document.createTextNode(title), el('small', '', String(rs.length)));
+          const ul = el('ul', 'sx-list' + (rs.some((r) => r.live) ? '' : ' sx-list--quiet')); ul.setAttribute('role', 'list'); ul.append(...rs.map((r) => sesCard(r, now)));
+          return [h, ul];
+        };
+        // Yours: an invitation first (one tap to join), then what is running, then what is ahead.
+        const rank = (r: HapRow) => (r.role === 'invited' ? 0 : r.live ? 1 : 2);
+        const kids = [...group('Yours', [...yours].sort((x, y) => rank(x) - rank(y) || x.at - y.at)), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live))];
+        const startBtn = panel!.querySelector<HTMLElement>('.wses__start'); if (startBtn) startBtn.hidden = !kids.length && loaded;
+        if (kids.length) { list.replaceChildren(...kids); return; }
+        if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
+        // Nothing on: say what a session is and what happens when you start one. The one button lives here, never a second.
+        const st = el('div', 'state wses__empty');
+        const ic = el('span', 'state__ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3M21 9v6" transform="translate(-1 0)"/></svg>';
+        const steps = el('ol', 'wses__steps'); steps.setAttribute('role', 'list');
+        for (const [h, t] of [['Name it', 'Say what you are making and who you are looking for.'], ['Go live', 'It shows here and on the map, and the call opens in one tap.'], ['Let people in', 'Anyone can ask to join. You choose who comes in.']]) { const li = el('li', ''); li.append(el('b', '', h), el('span', '', t)); steps.append(li); }
+        st.append(ic, el('h3', '', 'Make something with someone, live.'), el('p', '', 'A session is a call you open with other creatives to work on a song, a mix or an idea together. Nothing is live right now, so the first one is yours.'), steps);
+        const go = el('a', 'btn-app btn-app--lg', 'Start a session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
+        list.replaceChildren(st);
+      };
+      const build = () => {
+        const top = el('div', 'wses__top');
+        const open = el('a', 'btn-app wses__start', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        top.append(el('h2', 'wses__title', 'Sessions'), open);
+        const lede = el('p', 'wses__lede', 'Create with people anywhere, right now.');
+        // Discord is how a call connects, not what Sessions is: one quiet row, only until the member has connected.
+        const dc = el('a', 'wses__dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.setAttribute('data-dc-hide', '');
+        const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'), document.createTextNode('Calls open there in one tap.'));
+        dc.append(el('i', 'dc-mark'), dt); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
+        // Only where Discord is configured: otherwise the row would lead to a page that says it opens soon.
+        panel.replaceChildren(top, lede, list, ...(document.documentElement.dataset.discord ? [dc] : []));
+      };
+      async function fill() {
+        if (!panel!.childElementCount) build();
+        draw();
+        const get = async (q: string) => { try { const r = await fetch('/api/live?' + q, { credentials: 'same-origin' }); return r.ok ? (await r.json() as { rows: HapRow[] }).rows : []; } catch { return []; } };
+        [rows, own] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve([])]);
+        loaded = true; draw();
+      }
+      // Opening Sessions from World is a step in history, so Back returns to World (not to the page before it).
+      function setOn(on: boolean, record = true) {
+        if (on === world!.hasAttribute('data-sessions')) return;
+        if (record && !on && history.state?.ses) { history.back(); return; }
+        world!.toggleAttribute('data-sessions', on); panel!.hidden = !on;
+        world!.querySelector<HTMLElement>('[data-panel]')?.scrollTo({ top: 0 });
+        if (on) void fill();
+        if (!record) return;
+        const u = new URL(location.href); on ? u.searchParams.set('show', 'sessions') : u.searchParams.delete('show');
+        if (on) history.pushState({ ...(history.state ?? {}), ses: 1 }, '', u); else history.replaceState(history.state, '', u);
+      }
+      addEventListener('popstate', () => setOn(new URLSearchParams(location.search).get('show') === 'sessions', false));
+      window.addEventListener('opus:sessions', (e) => setOn(!!(e as CustomEvent<boolean>).detail));
+      if (new URLSearchParams(location.search).get('show') === 'sessions') setOn(true, false);
+    }
+
+    wrap.querySelectorAll('[data-livex-close]').forEach((b) => b.addEventListener('click', close));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
+  }
+</script>
+
+<style is:global>
+  /* One pin per city: a red dot, "Live", and how many. Dark glass like the party pins, on either theme. */
+  .wm-live { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border: 0; border-radius: 999px; background: rgba(17, 17, 19, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    color: #f4f4f4; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; z-index: 4 !important;
+    box-shadow: 0 0 0 1px rgba(244, 244, 244, 0.14), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
+  .wm-live i, .wlive-bar i, .live__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+  .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--now); }
+  .wm-live span { font-variant-numeric: tabular-nums; }
+  .wm-live:hover { background: rgba(28, 28, 28, 0.94); }
+  .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  html[data-motion='fluid'] .wm-live i { animation: wparty 1.8s ease-out infinite; }
+  /* Sessions that belong to no city: one chip at the top of the map. */
+  .wm-live--global { position: absolute; z-index: 5 !important; top: calc(14px + var(--hdr-h, 0px)); left: 50%; transform: translateX(-50%); height: 32px; }
+  .wm-live--global[hidden], .wlive-bar[hidden] { display: none; }
+  /* The same count in the directory panel, so it is there in List view and on phones. */
+  .wlive-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 10px; padding: 0 14px; border: 0; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .wlive-bar:hover { background: var(--surface-hover); }
+  .wlive-bar b { font-weight: 600; }
+  .wlive-bar span { flex: 1; color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wlive-bar em { font-style: normal; font-weight: var(--fw-ui); }
+  .live__k { display: flex; align-items: center; gap: 8px; }
+  .livex .hap { height: min(720px, 100%); }
+  .live__more { margin: 14px 0 0; text-align: center; }
+  .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
+  .live__none[hidden] { display: none; }
+  /* Sessions: the left panel is Sessions and nothing else; the map beside it is untouched. */
+  .world[data-sessions] .world__panel > :not([data-sessions-panel]):not(.world__grip) { display: none; }
+  .livex .live__list { max-width: var(--w-page); }
+  .livex .live__list > .hapc, .livex .live__list > .pc { max-width: 320px; }
+  @media (min-width: 961px) { .world[data-view='list'] .wlive-bar { width: var(--wl, calc(100% - 24px)); margin-inline: auto; } }
+  @media (max-width: 720px) { .wm-live--global { top: calc(10px + var(--hdr-h, 0px)); } .livex .hap { height: 100%; } }
+</style>

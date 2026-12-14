@@ -1,0 +1,255 @@
+---
+/**
+ * My World: everything you own or run on Opus, in one place. Your profile, works, studios (as many as you list),
+ * groups, bookings, the cities you follow and your Future. Counts are real; nothing is invented.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { membershipsOf } from '@/server/clans';
+import { mediaUrl } from '@/server/profiles';
+import { listNotifications } from '@/server/notify';
+import { nextSteps } from '@/server/next-steps';
+import { NEEDS_ANSWER } from '@/lib/notice';
+import { INTENTS } from '@/lib/intent';
+import { facePic } from '@/lib/person';
+import { hasTable } from '@/server/schema';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/world');
+const env = Astro.locals.runtime.env;
+const db = env.DB;
+const one = async <T,>(q: string, ...b: unknown[]) => db.prepare(q).bind(...b).first<T>().catch(() => null);
+
+const profile = await one<{ handle: string; display_name: string; status: string; photo_key: string | null }>(
+  "SELECT handle, display_name, status, photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician'", user.id);
+const groups = await membershipsOf(db, user.id, false).catch(() => []);
+const myBookings = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status IN ('requested','accepted')", user.id))?.n ?? 0;
+const nowD = new Date();
+const monthName = nowD.toLocaleDateString('en-US', { month: 'long' });
+const state = (s: string) => (s === 'published' ? 'Public in World' : 'Draft, only you can see it');
+const first = (profile?.display_name ?? '').trim().split(/\s+/)[0] ?? '';
+const photo = profile?.photo_key ? mediaUrl(profile.photo_key) : null;
+// What needs you: the one notification list (src/server/notify.ts). Unread first; answered or read ones leave after a week.
+const WEEK = 7 * 86_400_000;
+const notes = (await listNotifications(db, user.id, 40).catch(() => []))
+  .filter((x) => x.kind !== 'connection_request' || x.state === 'pending')
+  .filter((x) => x.unread || Date.now() - x.at < WEEK)
+  .sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || Number(b.unread) - Number(a.unread) || b.at - a.at)
+  .slice(0, 12);
+const next = await nextSteps(env, user).catch(() => ({ steps: [], intent: null, city: null }));
+const demosLive = await hasTable(db, 'demos');
+const intents = INTENTS.filter((i) => !i.needs || demosLive);
+const ago = (t: number) => { const m = Math.max(1, Math.round((Date.now() - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
+const ICON: Record<string, string> = {
+  works: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  studio: '<path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M10 21v-6h4v6"/>',
+  groups: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.6 6 5.5"/>',
+  network: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M6.5 7.5l4 3M17.5 7.5l-4 3M12 14.5V18"/>',
+  events: '<path d="M4 8.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.7a1.8 1.8 0 0 0 0 3.6v1.7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.7a1.8 1.8 0 0 0 0-3.6z"/><path d="M14.5 7v10" stroke-dasharray="1.5 2.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.3-.9-2 3.4 2 1.500a7 7 0 0 0 0 2.6l-2 1.5 2 3.4 2.300-.9a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.3.9 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/>',
+  city: '<path d="M12 21s7-5.6 7-11a7 7 0 10-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+};
+---
+<BaseLayout title="Home" noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class="pg hm">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">{profile ? (first ? `Welcome back, ${first}.` : 'Welcome back.') : 'Welcome to Opus.'}</h1>
+          <p class="pg-sub">{profile ? 'What needs you, and everything that’s yours.' : 'One step and you’re in.'}</p>
+        </div>
+      </header>
+
+      <div class:list={['hm__cols', { 'hm__cols--solo': !profile }]}>
+        <div class="hm__main">
+          {/* The phone top bar's bell lands here. With nothing waiting, one quiet line says so, only when someone came to look. */}
+          {notes.length === 0 && <p class="hm__none" id="for-you"><b>Nothing needs you right now.</b> Requests, invitations and approvals show up here.</p>}
+          {notes.length > 0 && (
+            <section class="hm__sec" id="for-you" aria-labelledby="hm-you" data-notes>
+              <div class="sec-head"><h2 id="hm-you">For you</h2></div>
+              <ul class="hm__list" role="list">
+                {notes.map((x) => (
+                  <li class:list={['hm__row', { 'is-new': x.unread }]}>
+                    <a class="hm__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
+                    <p class="hm__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hm__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>
+                    <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {next.steps.length > 0 && (
+            <section class="hm__sec hm__next" aria-labelledby="hm-next">
+              {profile ? <div class="sec-head"><h2 id="hm-next">Next</h2></div> : <h2 class="sr-only" id="hm-next">Your first step</h2>}
+              <div class="hm__lead">
+                <h3>{next.steps[0]!.title}</h3>
+                <p>{next.steps[0]!.line}</p>
+                <a class="btn-app btn-app--lg" href={next.steps[0]!.href}>{next.steps[0]!.act}</a>
+              </div>
+              {next.steps.length > 1 && (
+                <ul class="rows hm__more" role="list">
+                  {next.steps.slice(1).map((s) => (
+                    <li><a class="rowi" href={s.href}><span class="rowi__t"><b>{s.title}</b><small>{s.line}</small></span>
+                      <svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  ))}
+                </ul>
+              )}
+              {profile && !next.intent && (
+                <div class="hm__why" data-intent>
+                  <p>What brings you to Opus?</p>
+                  <div class="hm__chips">{intents.map((i) => <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-intent-pick={i.key}>{i.label}</button>)}</div>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        {profile && (
+          <aside class="hm__side" aria-label="You">
+            <div class="hm__me">
+              <span class="hm__av"><Fragment set:html={facePic(photo, profile.display_name)} /></span>
+              <div class="hm__who2"><b>{profile.display_name}</b><small>{state(profile.status)}</small><small>opuscollect.net/{profile.handle}</small></div>
+            </div>
+            <ul class="rows" role="list">
+              <li><a class="rowi" href="/me"><span class="rowi__t"><b>See my page</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/page"><span class="rowi__t"><b>Customize</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              <li><a class="rowi" href="/account/profile"><span class="rowi__t"><b>Edit profile</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+            </ul>
+          </aside>
+        )}
+      </div>
+
+      <section class="hm__sec hm__places" aria-labelledby="hm-yours">
+        <div class="sec-head"><h2 id="hm-yours">{profile ? 'Yours' : 'Around Opus'}</h2></div>
+        <div class="hm-grid">
+        <a class="hm-tile" href="/events">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.events}></svg>
+          <span class="hm-tile__t">Events</span>
+          <span class="hm-tile__s">Shows, open mics and what’s on Discord.</span>
+        </a>
+        <a class="hm-tile" href="/works/mine">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.works}></svg>
+          <span class="hm-tile__t">Works</span>
+          <span class="hm-tile__s">Your releases, credits and résumé.</span>
+        </a>
+        <a class="hm-tile" href="/business">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.studio}></svg>
+          <span class="hm-tile__t">Studios</span>
+          <span class="hm-tile__s">Studios you list, bookings and requests.</span>
+        </a>
+        <a class="hm-tile" href="/clans/mine">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.groups}></svg>
+          <span class="hm-tile__t">Groups</span>
+          <span class="hm-tile__s">The bands and crews you’re in, and their chat.</span>
+        </a>
+        <a class="hm-tile" href="/network">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.network}></svg>
+          <span class="hm-tile__t">Network</span>
+          <span class="hm-tile__s">Your connections and who’s waiting to connect.</span>
+        </a>
+        <a class="hm-tile" href="/world/cities">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.city}></svg>
+          <span class="hm-tile__t">Cities</span>
+          <span class="hm-tile__s">The cities you follow and what’s happening there.</span>
+        </a>
+        <a class="hm-tile" href="/account">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.settings}></svg>
+          <span class="hm-tile__t">Settings</span>
+          <span class="hm-tile__s">Account, password and appearance.</span>
+        </a>
+        </div>
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  // Opening Home is reading it: everything except what still waits for an answer is marked read after a moment.
+  const list = document.querySelector('[data-notes]');
+  if (list) setTimeout(() => { fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);
+  document.querySelectorAll<HTMLAnchorElement>('[data-note]').forEach((a) => a.addEventListener('click', () => {
+    fetch('/api/notifications', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read', id: a.dataset.note }) }).catch(() => {});
+  }));
+  // Why they came: one tap, saved, and Home's next step follows it.
+  document.querySelectorAll<HTMLButtonElement>('[data-intent-pick]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    await fetch('/api/intent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: b.dataset.intentPick }) }).catch(() => {});
+    location.reload();
+  }));
+</script>
+
+<style>
+  #for-you { scroll-margin-top: calc(var(--hdr-h, 56px) + 12px); }
+  html { scroll-behavior: smooth; }
+  .hm__cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(32px, 5vw, 72px); align-items: start; }
+  .hm__cols--solo { grid-template-columns: minmax(0, 1fr); }
+  .hm__cols--solo .hm__lead { max-width: 640px; }
+  .hm__main { min-width: 0; display: grid; gap: clamp(32px, 4vw, 48px); }
+  .hm__main:empty { display: none; }
+  .hm__sec { min-width: 0; }
+  .hm__places { margin-top: clamp(40px, 6vw, 72px); }
+  .hm__side { display: grid; gap: 20px; position: sticky; top: 24px; }
+
+  .hm__none { display: none; margin: 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.5; }
+  .hm__none b { display: block; color: var(--text); font-weight: var(--fw-title); font-size: var(--fs-sec); }
+  .hm__none:target { display: block; }
+
+  .hm__list { margin: 0; padding: 0; list-style: none; }
+  .hm__row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line-faint); }
+  .hm__row:first-child { border-top: 0; padding-top: 4px; }
+  .hm__who { display: block; width: 48px; height: 48px; border-radius: 50%; }
+  .hm__who :global(.person__pic) { --person: 48px; display: block; }
+  .hm__txt { margin: 0; font-size: var(--fs-body); line-height: 1.4; color: var(--text-2); }
+  .hm__txt b { font-weight: var(--fw-title); color: var(--text); }
+  .hm__txt small { margin-left: 8px; font-size: var(--fs-meta); color: var(--text-3); }
+  .hm__note { display: block; color: var(--text-3); font-size: var(--fs-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hm__row.is-new .hm__txt { color: var(--text); }
+  .hm__row.is-new .hm__who { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+
+  .hm__lead h3 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.2; }
+  .hm__lead p { margin: 8px 0 18px; max-width: 52ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+  .hm__more { margin-top: 28px; }
+  .hm__why { margin-top: 28px; }
+  .hm__why p { margin: 0 0 10px; font-size: var(--fs-body); font-weight: var(--fw-ui); }
+  .hm__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .hm__me { display: flex; align-items: center; gap: 16px; }
+  .hm__av { flex: none; display: block; }
+  .hm__av :global(.person__pic) { --person: 88px; }
+  .hm__who2 { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .hm__who2 b { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .hm__who2 small { font-size: var(--fs-sub); color: var(--text-3); overflow-wrap: anywhere; }
+
+  /* Destinations: vivid colour tiles, big labels. Colour is the one place Home is allowed it (Bogo 2026-12-03). */
+  .hm-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .hm-tile { grid-column: span 3; position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 6px; min-height: 200px; padding: 24px; border-radius: var(--r-xl); overflow: hidden; color: #fff; text-decoration: none;
+    background: linear-gradient(150deg, hsl(var(--h) 72% 46%), hsl(calc(var(--h) + 32) 70% 30%)); transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease); }
+  .hm-tile:nth-child(n + 5) { grid-column: span 4; }
+  .hm-tile:nth-child(1) { --h: 346; } .hm-tile:nth-child(2) { --h: 196; } .hm-tile:nth-child(3) { --h: 14; } .hm-tile:nth-child(4) { --h: 216; }
+  .hm-tile:nth-child(5) { --h: 150; } .hm-tile:nth-child(6) { --h: 268; } .hm-tile:nth-child(7) { --h: 34; }
+  .hm-tile:hover { transform: translateY(-3px); box-shadow: 0 24px 44px -24px rgba(0, 0, 0, .7); }
+  .hm-tile:active { transform: scale(0.985); }
+  .hm-tile:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  .hm-tile > svg { width: 40px; height: 40px; margin-bottom: auto; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-tile__t { margin-top: 20px; font-size: 1.625rem; font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.1; }
+  .hm-tile__s { font-size: var(--fs-sub); line-height: 1.4; color: rgba(255, 255, 255, .88); }
+
+  @media (max-width: 1000px) {
+    .hm__cols { grid-template-columns: minmax(0, 1fr); }
+    .hm__side { position: static; }
+    .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .hm-tile, .hm-tile:nth-child(n + 5) { grid-column: auto; }
+    .hm-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) {
+    .hm__row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; }
+    .hm__row .btn-app { min-height: var(--h-ctl); }
+    .hm__lead .btn-app { width: 100%; }
+    .hm__chips .btn-app { min-height: var(--h-ctl); }
+    .hm-tile { min-height: 176px; padding: 18px; }
+    .hm-tile__t { font-size: 1.375rem; }
+    .hm-tile > svg { width: 34px; height: 34px; }
+  }
+</style>

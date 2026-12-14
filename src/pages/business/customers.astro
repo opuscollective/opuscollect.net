@@ -1,0 +1,28 @@
+---
+import BusinessShell from '@/components/business/BusinessShell.astro';
+import { listCustomers } from '@/server/bookings';
+import { loadBusiness } from '@/server/business-page';
+export const prerender = false;
+
+const ctx = await loadBusiness(Astro);
+if ('redirect' in ctx) return ctx.redirect;
+const { studio, pending, db } = ctx;
+const customers = await listCustomers(db, studio.id);
+const date = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: studio.timezone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(t));
+---
+<BusinessShell title="Customers" section="customers" studio={studio} pending={pending}
+  lead="Everyone who has requested a booking with you. Only you can see this list.">
+  <div class="panel">
+    {customers.length === 0 ? <p class="empty"><b>No customers yet.</b>When someone requests a booking, they’re added here, with or without an Opus account.</p> : (
+      <ul class="cu" role="list">{customers.map((c) => (
+        <li class="cu__c">
+          <span class="cu__av" aria-hidden="true"><img src="/images/oc-logo.png" alt="" width="26" height="17" /></span>
+          <div class="cu__id"><b>{c.name}</b><a class="link" href={`mailto:${c.email}`}>{c.email}</a>{c.phone && <small>{c.phone}</small>}</div>
+          <div class="cu__n"><span><b>{c.requests}</b> {c.requests === 1 ? 'request' : 'requests'}</span><span><b>{c.accepted}</b> accepted</span></div>
+          <span class="cu__bar" aria-hidden="true"><i style={`width:${c.requests ? Math.round((c.accepted / c.requests) * 100) : 0}%`}></i></span>
+          <small class="cu__last">Last request {date(c.last_seen_at)}</small>
+        </li>
+      ))}</ul>
+    )}
+  </div>
+</BusinessShell>

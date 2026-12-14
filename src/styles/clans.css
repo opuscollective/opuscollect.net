@@ -1,0 +1,177 @@
+/* Clans: create flow, the public Clan page, its roster and the admins' tools. Tokens only; light and dark follow the theme. */
+.cl-sample { margin-bottom: 20px; }
+.cl__sec { margin-top: clamp(48px, 8vw, 88px); }
+.cl__sec > h2 { margin: 0 0 18px; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); font-weight: 600; letter-spacing: -0.03em; color: var(--text); text-transform: none; }
+.cl__empty { font-size: 14px; color: var(--text-3); line-height: 1.55; }
+.cl-ev { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-top: 0; }
+
+/* Shared work */
+.cl-works-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px 18px; margin: 0; padding: 0; list-style: none; }
+.cl-w { display: flex; flex-direction: column; gap: 4px; color: var(--text); }
+.cl-w__cover { aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-md); background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--line-faint); }
+.cl-w b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+.cl-w small { font-size: 13px; color: var(--text-3); }
+.cl-w__rm { background: none; border: 0; padding: 6px 0 0; font: inherit; font-size: 13px; color: var(--text-3); cursor: pointer; }
+
+/* Private setup prompt and manage tools */
+.cl-todo { margin-bottom: 8px; padding: 16px 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+.cl-todo__h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0 0 8px; font-size: 14px; }
+.cl-todo__h span { color: var(--text-3); }
+.cl-todo ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cl-todo__a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.cl-todo__a:hover { border-color: var(--text); }
+.cl-admin__h { margin: 0 0 14px; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); font-weight: 600; letter-spacing: -0.03em; }
+.cl-me { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; margin: 16px 0 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-sunken); }
+.cl-me p { margin: 0; font-size: 14px; }
+.cl-me .form-status { grid-column: 1 / -1; }
+@media (max-width: 700px) { .cl-me { grid-template-columns: 1fr; } }
+
+/* Roster */
+
+/* Admin tools */
+.cl-admin { margin-top: clamp(56px, 9vw, 96px); padding-top: 32px; border-top: 1px solid var(--line); }
+.cl-admin .panel + .panel { margin-top: 12px; }
+.cl-step { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 13px; color: var(--text-3); }
+.cl-step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; }
+.cl-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+.cl-add .field--wide { grid-column: 1 / -1; }
+.cl-add .row { grid-column: 1 / -1; }
+.cl-rolepick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-rolepick button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.cl-rolepick button:hover { border-color: var(--line-strong); color: var(--text); }
+.cl-spots { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line-faint); }
+.cl-spot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-faint); }
+.cl-spot__who b { display: block; font-size: 15px; font-weight: 500; }
+.cl-spot__who small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); }
+.cl-spot__st { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; margin-top: 6px; border-radius: var(--r-pill); background: var(--nav-hover); font-size: 13px; color: var(--text-2); }
+.cl-spot__acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.cl-spot__acts button, .cl-spot__acts a { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; }
+.cl-spot__acts button:hover { background: var(--surface-hover); }
+.cl-spot__acts [data-remove] { color: var(--danger); }
+.cl-link { grid-column: 1 / -1; display: flex; gap: 8px; }
+.cl-link input { flex: 1; min-height: 40px; font-size: 13px; }
+.cl-works { display: flex; flex-direction: column; margin-top: 14px; }
+.cl-works label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text); border-bottom: 1px solid var(--line-faint); }
+.cl-works small { color: var(--text-3); }
+
+/* Invitations */
+.cl-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; justify-content: space-between; margin-bottom: 24px; }
+.cl-invite p { margin: 0; font-size: 15px; color: var(--text-2); }
+.cl-invite b { color: var(--text); font-weight: 500; }
+
+/* Create */
+.clc-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; }
+.clc-type { position: relative; }
+.clc-type input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.clc-type span { display: flex; flex-direction: column; gap: 4px; min-height: 76px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); transition: border-color var(--m-control) var(--m-ease), background var(--m-control) var(--m-ease); }
+.clc-type b { font-size: 15px; font-weight: 500; color: var(--text); }
+.clc-type small { font-size: 13px; color: var(--text-3); line-height: 1.4; }
+.clc-type input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+.clc-type input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
+.clc-steps { display: flex; gap: 18px; margin-top: 20px; font-size: 13px; color: var(--text-3); }
+.clc-steps span { display: inline-flex; align-items: center; gap: 8px; }
+.clc-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 13px; font-weight: 600; color: var(--text-2); }
+.clc-steps .is-on { color: var(--text); }
+.clc-steps .is-on b { background: var(--text); color: var(--bg); border-color: var(--text); }
+.clc-photo { display: flex; align-items: center; gap: 14px; }
+.clc-photo__pv { width: 72px; height: 72px; border-radius: var(--r-md); background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--line); }
+
+/* Clans on a member's profile */
+.cl-aff { display: flex; flex-direction: column; gap: 4px; }
+.cl-aff a { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--text); }
+.cl-aff a:hover b { color: var(--accent); }
+.cl-aff__ph { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--fill-2) center / cover no-repeat; }
+.cl-aff__ph img { width: 22px; height: auto; opacity: 0.4; }
+.cl-aff b { display: block; font-size: 15px; font-weight: 500; }
+.cl-aff small { display: block; font-size: 13px; color: var(--text-3); }
+
+@media (max-width: 860px) {
+}
+@media (max-width: 560px) {
+  .cl-add { grid-template-columns: 1fr; }
+  .clc-types { grid-template-columns: 1fr; }
+  .cl-spot { grid-template-columns: 1fr; }
+  .cl-spot__acts { justify-content: flex-start; }
+}
+.cl-aff__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cl-aff__row a { flex: 1; min-width: 0; }
+.cl-aff__row [data-leave] { flex-shrink: 0; font-size: 14px; }
+
+.cl-admin__nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 18px; }
+.cl-admin__nav a { font-size: 14px; color: var(--text-2); text-decoration: none; padding: 4px 0; border-bottom: 1px solid transparent; }
+.cl-admin__nav a:hover { color: var(--text); border-bottom-color: var(--line-strong); }
+
+/* Public group page: the opening is the name with its artwork (split on desktop), or type alone when there is none. */
+.cl { max-width: 1120px; margin: 0 auto; padding: clamp(24px, 5vw, 64px) var(--gutter) 96px; }
+.cl__open { display: grid; gap: 20px; align-items: center; }
+.cl__intro { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
+.cl__type { margin: 0; font-size: 14px; font-weight: 500; color: var(--text-3); }
+.cl__name { margin: 0; max-width: 14ch; font-size: clamp(2.5rem, 1rem + 6vw, 5.5rem); line-height: 0.98; letter-spacing: -0.055em; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+.cl__open.has-art .cl__name { font-size: clamp(2.25rem, 1rem + 4.6vw, 4.5rem); }
+.cl__art { aspect-ratio: 1; border-radius: var(--r-lg); background: var(--surface-sunken) center / cover no-repeat; }
+.cl__bio { margin: 4px 0 0; max-width: 32em; white-space: pre-line; font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); line-height: 1.55; letter-spacing: -0.01em; color: var(--text-2); }
+.cl__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 8px; }
+.cl__quiet { background: none; border: 0; padding: 8px 0; font: inherit; font-size: 14px; color: var(--text-3); cursor: pointer; }
+.cl__quiet:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.cl__quiet:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
+@media (min-width: 900px) {
+  .cl__open.has-art { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 96px); }
+  .cl__open.has-art .cl__intro { order: -1; }
+  .cl__art { aspect-ratio: 4 / 5; }
+}
+.cl__open:not(.has-art) { padding-top: clamp(8px, 3vw, 40px); }
+
+/* Featured release: its cover is the page's second focal point */
+.cl-feat { display: flex; align-items: center; gap: 14px; width: min(100%, 380px); margin-top: 10px; padding: 8px 18px 8px 8px; border-radius: var(--r-md); background: var(--surface); color: var(--text); }
+.cl-feat:hover { background: var(--surface-hover); }
+.cl-feat:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.cl-feat__cover { flex-shrink: 0; width: 64px; height: 64px; border-radius: var(--r-sm); background: var(--surface-sunken) center / cover no-repeat; }
+.cl-feat__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cl-feat__txt small { font-size: 13px; color: var(--text-3); }
+.cl-feat__txt b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-feat__go { font-size: 14px; font-weight: 500; color: var(--accent); }
+
+/* Lineup: photo, name, role. Spacing groups people; no rules. */
+.cl-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 36px 24px; margin: 0; padding: 0; list-style: none; }
+.cl-roster li { display: flex; flex-direction: column; align-items: flex-start; }
+.cl-m { display: flex; flex-direction: column; gap: 4px; width: 100%; color: var(--text); }
+.cl-m__ph { width: 100%; aspect-ratio: 1; margin-bottom: 10px; border-radius: var(--r-md); background: var(--surface) center / cover no-repeat; display: grid; place-items: center; font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem); font-weight: 500; letter-spacing: -0.03em; color: var(--text-3); transition: opacity var(--m-hover) var(--m-ease); }
+a.cl-m:hover .cl-m__ph { opacity: 0.88; }
+a.cl-m:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-md); }
+.cl-m__name { font-size: 17px; font-weight: 500; letter-spacing: -0.015em; }
+.cl-m__roles { font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.cl-m__tag { margin-top: 6px; padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: var(--text-3); cursor: pointer; }
+button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
+@media (max-width: 520px) { .cl-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; } }
+.cl-admin { max-width: 760px; }
+
+/* Group page: entering their world */
+.cl { position: relative; display: flex; flex-direction: column; }
+.cl > * { order: 0; }
+.cl__open { order: -2; } .cl > [data-page-status] { order: -2; }
+.cl__wash { position: absolute; inset: -60px -60px auto; height: 560px; background: radial-gradient(60% 80% at 30% 20%, hsl(var(--cl-hue, 220) 55% 45% / .5), transparent 70%) center / cover no-repeat; filter: blur(70px) saturate(1.3); opacity: .5; -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); pointer-events: none; z-index: -1; }
+/* A colour wash only ever comes from the group's own photograph, never from a made-up hue. */
+.cl__wash:not([style*="url"]) { display: none; }
+.cl__tag { margin: 0; font-size: clamp(16px, 1.4vw, 20px); color: var(--text-2); max-width: 40ch; }
+.cl__facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--text-2); }
+.cl__facts b { color: var(--text); font-weight: 500; }
+.cl__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cl__chips a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: 13px; text-decoration: none; }
+.cl__chips a:hover { background: var(--surface-hover); }
+.cl-m__out { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; width: 100%; }
+.cl-m__out small { font-size: 13px;  color: var(--text-3); }
+.cl-m__out > span { display: flex; gap: 4px; }
+.cl-m__out a { flex: 1; max-width: 56px; aspect-ratio: 1; border-radius: 6px; background: linear-gradient(135deg, hsl(var(--c, 220) 45% 42%), hsl(calc(var(--c, 220) + 50) 50% 22%)) center / cover no-repeat; transition: transform .2s ease; }
+.cl-m__out a:hover { transform: translateY(-2px); }
+.cl-admin, .cl > .panel:last-child { order: 10; }
+.cl-sample, .cl-invite, .cl-todo { order: -3; }
+
+/* Sessions shared in the group chat: a plain list, members only. */
+.cl__only { margin-left: 8px; color: var(--text-3); font-size: 13px; font-weight: 500;  vertical-align: middle; }
+.cl-sess { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-faint); }
+.cl-sess li { border-bottom: 1px solid var(--line-faint); }
+.cl-sess a, .cl-sess div { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 2px; color: var(--text); text-decoration: none; }
+.cl-sess a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cl-sess b { font-weight: 500; }
+.cl-sess span { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.cl-sess small { grid-column: 1 / -1; color: var(--text-3); font-size: 13px; }
