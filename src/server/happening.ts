@@ -35,7 +35,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
   const [parties, events, dir, people, mine] = await Promise.all([
     soft(listPublicParties(env, t), []),
     soft(listPublicEvents(env.DB, { placeId: city.id, limit: 12 }, t), []),
-    soft(directory(env), { listings: [], includesSample: false }),
+    soft(directory(env, userId), { listings: [], includesSample: false }),
     soft(env.DB.prepare(
       `SELECT p.id, (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = p.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key, p.handle, p.display_name, p.photo_key, p.primary_specialty, p.created_at FROM profiles p JOIN places pl ON pl.id = p.place_id
        WHERE p.kind = 'musician' AND p.status = 'published' ${listed} AND coalesce(pl.metro_id, pl.id) = ? AND coalesce(p.location_visibility, 'city') IN ('city', 'metro')
@@ -49,7 +49,9 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
   const inCity = (l: { location: { city: string }; metro?: { name: string } }) => l.metro?.name === city.name || l.location.city === city.name || l.location.city === `${city.name} area`;
   const studios = dir.listings.filter((l): l is StudioListing => l.kind === 'studio' && inCity(l)).slice(0, 4)
     .map((s) => ({ href: s.href ?? `/studios/${s.slug}`, name: s.name, photo: s.cover ?? s.photo ?? null, line: [s.priceFrom ? `From ${s.priceFrom}` : null, s.services.slice(0, 2).join(', ') || null].filter(Boolean).join(' · '), isSample: !!s.isSample }));
-  const ppl = people.map((r) => ({ id: r.id, href: `/${r.handle}`, name: r.display_name, photo: mediaUrl(r.photo_key) ?? mediaUrl(r.art_key), specialty: SPECIALTIES[r.primary_specialty as keyof typeof SPECIALTIES]?.label ?? 'Opus member', isNew: t - r.created_at < NEW_MS, at: r.created_at }));
+  // Only people World lists to this viewer (confirmed, not revoked, not blocked either way).
+  const listedIds = new Set(dir.listings.map((l) => l.id));
+  const ppl = people.filter((r) => listedIds.has(r.id)).map((r) => ({ id: r.id, href: `/${r.handle}`, name: r.display_name, photo: mediaUrl(r.photo_key) ?? mediaUrl(r.art_key), specialty: SPECIALTIES[r.primary_specialty as keyof typeof SPECIALTIES]?.label ?? 'Opus member', isNew: t - r.created_at < NEW_MS, at: r.created_at }));
   return {
     city, slug: citySlug(city.name), items,
     mine: mine.filter((m) => m.role === 'invited' || m.role === 'hosting' || m.role === 'performing').slice(0, 4).map((m) => ({ href: m.event.href, title: m.event.title, when: m.event.when, role: ROLE_LABEL[m.role] })),

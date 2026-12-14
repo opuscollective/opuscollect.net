@@ -1436,3 +1436,16 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .wg__follow, .wg__all, .wg__everyone, .pc__wave, .wp__where { min-height: 44px; }
   .wt__hit { min-height: 44px; display: flex; align-items: center; }
 }
+
+/* Phones and tablets: every World control takes a 44px touch, measured at 390 and 320 (the rule above lost to
+   `.world .wg__all { min-height: 0 }`). Controls that sit inside a taller bar keep their look and get the extra
+   reach from an invisible ::after, so nothing moves. */
+@media (max-width: 960px) {
+  .world .wg__all { min-height: 44px; }
+  .world .wp__search .wp__filterbtn { position: relative; }
+  .world .wp__search .wp__filterbtn::after, .world .wg__live::after { content: ''; position: absolute; inset: -8px -4px; }
+  .world .wp__kinds button::after { content: ''; position: absolute; inset: -4px 0; }
+}
+/* The phone map card's banner is short (108px) and its name, place and numbers fill it from the bottom, so the
+   "Live N sessions" chip at its top sat on the city's name. With the chip the banner grows by the chip's row. */
+@media (max-width: 960px) { .wm-city .wg__banner:has(.wg__live) { height: 146px; } }
