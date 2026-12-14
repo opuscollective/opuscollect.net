@@ -105,8 +105,9 @@ export type ReturnPlan =
  *    connect: platforms' emails are unverified (Spotify says so), so a match only stops a new account being made.
  */
 export function returnPlan(f: { mode: 'login' | 'link'; denied: boolean; stateOk: boolean; externalId: string; owner: string | null; me: string | null; mine: string | null; emailAccount: boolean; consent: boolean }): ReturnPlan {
-  if (!f.stateOk) return { kind: 'refuse', reason: 'expired' };
+  // A no on the platform's screen is said as such even when the state is gone: nothing happens either way.
   if (f.denied) return { kind: 'refuse', reason: 'denied' };
+  if (!f.stateOk) return { kind: 'refuse', reason: 'expired' };
   if (!f.externalId) return { kind: 'refuse', reason: 'failed' };
   if (f.mode === 'link') {
     if (!f.me) return { kind: 'refuse', reason: 'expired' };

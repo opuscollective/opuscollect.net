@@ -61,6 +61,7 @@ test('a leftover link from a deleted account does not block', () => {
 
 test('denied, revoked and stale returns land with a plain message', () => {
   assert.deepEqual(returnPlan({ ...base, denied: true }), { kind: 'refuse', reason: 'denied' });
+  assert.deepEqual(returnPlan({ ...base, denied: true, stateOk: false }), { kind: 'refuse', reason: 'denied' });
   assert.deepEqual(returnPlan({ ...base, stateOk: false, owner: 'u1' }), { kind: 'refuse', reason: 'expired' });
   assert.deepEqual(returnPlan({ ...base, externalId: '' }), { kind: 'refuse', reason: 'failed' });
   assert.deepEqual(returnPlan({ ...base, mode: 'link', me: null }), { kind: 'refuse', reason: 'expired' });
