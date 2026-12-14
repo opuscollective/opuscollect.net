@@ -24,6 +24,9 @@ const isAdmin = user.role === 'admin';
 // The Discord row is drawn only where Discord is configured (a connect button that goes nowhere is never shown).
 const discordOn = discordShown(Astro.locals as never);
 const connectOn = discordOn || providerOn(Astro.locals.runtime.env, 'spotify');
+// Joined with Discord or Spotify: no password of their own until they set one through the emailed reset link.
+import { hasOwnPassword } from '@/server/auth';
+const ownPassword = await hasOwnPassword(db, user.id);
 ---
 <BaseLayout title="Settings" noindex>
   <section class="app">
@@ -131,7 +134,9 @@ const connectOn = discordOn || providerOn(Astro.locals.runtime.env, 'spotify');
           <section class="st__sec st__foot" id="st-account" aria-labelledby="h-account">
             <h2 id="h-account">Account</h2>
             <ul class="rows" role="list">
-              <li><button class="rowi" type="button" data-sheet-open="st-pw"><span class="rowi__t"><b>Change password</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+              {ownPassword
+                ? <li><button class="rowi" type="button" data-sheet-open="st-pw"><span class="rowi__t"><b>Change password</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+                : <li><button class="rowi" type="button" data-sheet-open="st-setpw"><span class="rowi__t"><b>Set a password</b><small>You joined with Discord or Spotify. You sign in with them or a code sent to your email.</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>}
               <li><button class="rowi" type="button" data-logout><span class="rowi__t"><b>Sign out</b><small>Of Opus on this device</small></span></button></li>
               <li><button class="rowi st__danger" type="button" data-sheet-open="st-del"><span class="rowi__t"><b>Delete account</b><small>Permanently removes your account, profile, photos and connections</small></span></button></li>
             </ul>
@@ -153,11 +158,23 @@ const connectOn = discordOn || providerOn(Astro.locals.runtime.env, 'spotify');
     </form>
   </dialog>
 
+  {!ownPassword && (
+    <dialog class="sheet" id="st-setpw" aria-labelledby="st-setpw-h">
+      <div class="sheet__head"><h2 id="st-setpw-h">Set a password</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sheet__body">
+        <p>Your account has no password because you joined with Discord or Spotify. We’ll email a link to <b>{user.email}</b> to choose one. You’ll need it to delete your account.</p>
+        <div data-setpw-status class="form-status"></div>
+      </div>
+      <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app" type="button" data-setpw data-email={user.email}>Email me the link</button></div>
+    </dialog>
+  )}
+
   <dialog class="sheet" id="st-del" aria-labelledby="st-del-h">
     <div class="sheet__head"><h2 id="st-del-h">Delete your account?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <form class="form" data-delete novalidate>
       <div class="sheet__body">
         <p>This permanently deletes your account, profile, photos and connections. It can’t be undone.</p>
+        {!ownPassword && <p class="notice" style="margin-top:14px">Your account has no password yet (you joined with Discord or Spotify). <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-sheet-open="st-setpw">Set a password</button> first, then come back here.</p>}
         <label class="field" style="margin-top:14px"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required /></label>
         <label class="field" style="margin-top:14px"><span>Type DELETE to confirm</span><input class="input" name="confirm" type="text" autocomplete="off" required /></label>
         <div data-status class="form-status"></div>
@@ -171,6 +188,15 @@ const connectOn = discordOn || providerOn(Astro.locals.runtime.env, 'spotify');
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; opusGuide?: { reset: () => Promise<void> | void } } }
   const pw = document.querySelector<HTMLFormElement>('[data-password]')!;
   bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); pw.closest('dialog')?.close(); window.opusToast?.('Password updated. Other devices were signed out'); } });
+  // No password yet (joined with Discord or Spotify): the ordinary Forgot password mail, sent to their own address.
+  document.querySelector<HTMLButtonElement>('[data-setpw]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement, out = document.querySelector<HTMLElement>('[data-setpw-status]');
+    b.dataset.busy = ''; b.disabled = true;
+    const r = await fetch('/api/auth/forgot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: b.dataset.email }) }).catch(() => null);
+    delete b.dataset.busy;
+    if (r?.ok) { if (out) out.textContent = 'Sent. The link works for 1 hour. Check your spam folder if you don’t see it.'; }
+    else { b.disabled = false; const d = r ? await r.json().catch(() => null) as { error?: string } | null : null; if (out) out.textContent = d?.error ?? 'That didn’t work. Try again.'; }
+  });
   const del = document.querySelector<HTMLFormElement>('[data-delete]')!;
   bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { location.href = '/?deleted=1'; } });
 

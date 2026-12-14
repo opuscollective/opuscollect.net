@@ -24,6 +24,10 @@ const ok = Astro.url.searchParams.get('spotify') === 'connected' ? 'Spotify is c
 const artist = doc.artist ?? null;
 // Joined with Spotify and not yet confirmed their email: it connects when they do (src/server/connected.ts holdLink).
 const held = !doc.links.spotify && !user.emailConfirmed ? await heldLink(env, user.id) : null;
+// No password of their own (joined with Discord or Spotify): disconnecting never locks them out, because a code sent
+// to their confirmed email always signs them in; say so beside Disconnect, with the way to set a password.
+import { hasOwnPassword } from '@/server/auth';
+const noPassword = (!!doc.links.spotify || !!discord) && !(await hasOwnPassword(env.DB, user.id));
 // A connection with no switch on this build (keys removed) is still shown, so it can always be disconnected.
 const spotifyRow = rows.some((p) => p.id === 'spotify') || !!doc.links.spotify;
 const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
@@ -63,6 +67,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
       ) : (
         <div class="state state--plain"><p>No accounts can be connected here yet.</p></div>
       )}
+      {noPassword && <p class="ca__fine">Your account has no password. If you disconnect, sign in with a code sent to {user.email}, or <a href="/account#st-account">set a password</a> in Settings first.</p>}
 
       {(artistOn || artist) && (
         <section class="ca__sec" aria-labelledby="ca-artist">

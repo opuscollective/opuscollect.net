@@ -244,13 +244,25 @@ export async function changePassword(env: Env, user: SessionUser, body: { curren
   await audit(db, user.id, 'account.password_changed');
 }
 
+/**
+ * Did this member ever choose a password? Accounts made by Continue with Discord or Spotify (and accounts Discord took
+ * over) get a random one nobody knows, until the member sets one through Forgot password. Read from the audit log
+ * (no migration): the latest of those events decides; an account with none of them was made with a password.
+ */
+export async function hasOwnPassword(db: D1Database, userId: string): Promise<boolean> {
+  const r = await db.prepare(`SELECT action FROM audit_log WHERE user_id = ?1 AND (action IN ('account.password_reset', 'account.password_changed')
+      OR (action = 'account.created' AND detail LIKE '%"via":%') OR (action = 'account.email_verified' AND detail LIKE '%"via":"discord"%'))
+    ORDER BY created_at DESC LIMIT 1`).bind(userId).first<{ action: string }>().catch(() => null);
+  return !r || r.action === 'account.password_reset' || r.action === 'account.password_changed';
+}
+
 /** Permanently deletes the account, its profiles, connections and uploaded media. */
 export async function deleteAccount(env: Env, user: SessionUser, body: { password?: unknown; confirm?: unknown }) {
   const db = env.DB;
   await limit(db, `delete:user:${user.id}`, 5, 60 * MIN);
   const row = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first<{ password_hash: string }>();
   if (!row || !(await verifyPassword(typeof body.password === 'string' ? body.password : '', row.password_hash))) {
-    throw new HttpError(400, 'Your password is incorrect.', 'password');
+    throw new HttpError(400, (await hasOwnPassword(db, user.id)) ? 'Your password is incorrect.' : 'Your account doesn’t have a password yet. Set one with the emailed link first.', 'password');
   }
   if (body.confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm.', 'confirm');
   const media = await db.prepare('SELECT photo_key, cover_key FROM profiles WHERE owner_user_id = ?').bind(user.id).all<{ photo_key: string | null; cover_key: string | null }>();
