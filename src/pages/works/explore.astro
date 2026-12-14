@@ -72,7 +72,7 @@ const addHref = user ? '/works/add' : `/sign-in?next=${encodeURIComponent('/work
           <p class="wk-help">{res.works.length ? 'Releases by Collective artists.' : 'Releases by Collective artists. Member works appear here as they’re published.'}</p>
           <ul class="wk-mosaic" role="list">
             {(res.works.length ? CATALOG.slice(0, 6) : CATALOG).map((c) => (
-              <li><a href={c.href}><span class="wk-art"><img src={c.cover} alt="" loading="lazy" decoding="async" /></span><b>{c.title}</b><small>{c.artist}</small></a></li>
+              <li><div class="wk-cat"><span class="wk-art"><img src={c.cover} alt="" loading="lazy" decoding="async" /></span><b>{c.title}</b><small>{c.artist}</small></div></li>
             ))}
             {!res.works.length && (
               <li>

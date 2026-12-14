@@ -148,7 +148,7 @@
 .wk-show { margin-top: clamp(40px, 6vw, 72px); }
 .wk-show__tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; margin-right: 10px; border-radius: 6px; background: var(--fill-2); color: var(--text-2); font-size: var(--fs-meta); font-weight: var(--fw-title); vertical-align: middle; }
 .wk-mosaic { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 24px 20px; margin: 0; padding: 0; list-style: none; }
-.wk-mosaic a { display: flex; flex-direction: column; gap: 3px; color: var(--text); }
+.wk-mosaic a, .wk-mosaic .wk-cat { display: flex; flex-direction: column; gap: 3px; color: var(--text); }
 .wk-mosaic .wk-art { margin-bottom: 8px; border-radius: var(--r-card); }
 .wk-mosaic b { font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; }
 .wk-mosaic small { font-size: var(--fs-sub); color: var(--text-2); }

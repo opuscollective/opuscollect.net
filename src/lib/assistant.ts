@@ -31,7 +31,7 @@ export const PAGES = {
   bookings: '/account/bookings',
   music: '/works',
   start: '/start',
-  releases: '/releases',
+  releases: '/works/explore',
   verified: '/verified',
   charts: '/charts',
   collective: '/collective',
@@ -59,7 +59,7 @@ export interface Reply {
   suggestions?: string[];
 }
 
-const KIND_PATH = { musician: '/musicians', studio: '/studios', organization: '/organizations' } as const;
+const KIND_PATH = { musician: '/musicians', studio: '/studios', organization: '/clans' } as const;
 
 /** The only way an Action becomes an address. */
 export function actionHref(a: Action): string {
