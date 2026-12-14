@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanAvailability, freeSlots, mayRequest, DEFAULT_AVAILABILITY, type Availability } from '../src/lib/availability.ts';
+import { defaultZone, defaultSessionType, cleanAvailability, freeSlots, mayRequest, DEFAULT_AVAILABILITY, type Availability } from '../src/lib/availability.ts';
 import { cells, zonedToUtc } from '../src/lib/booking-time.ts';
 
 const base = (o: Partial<Availability> = {}): Availability => cleanAvailability({
@@ -90,4 +90,29 @@ test('mayRequest by status and connection', () => {
   assert.equal(mayRequest('connections', { isConnection: true }), 'slots');
   assert.equal(mayRequest('inquiry', { isConnection: false }), 'inquiry');
   assert.equal(mayRequest('off', { isConnection: true }), null);
+});
+
+test('time zone default: the city first, then the browser, never silently UTC', () => {
+  assert.deepEqual(defaultZone({ saved: 'UTC', fresh: true, cityTz: 'America/Chicago', browserTz: 'Europe/Paris' }), { tz: 'America/Chicago', source: 'city', confirm: false });
+  assert.equal(defaultZone({ saved: 'UTC', fresh: true, cityTz: null, browserTz: 'Europe/Paris' }).tz, 'Europe/Paris');
+  assert.equal(defaultZone({ saved: 'UTC', fresh: true, cityTz: 'Nowhere/Land', browserTz: 'Asia/Tokyo' }).tz, 'Asia/Tokyo');
+  assert.equal(defaultZone({ saved: 'UTC', fresh: true }).source, 'utc');
+});
+
+test('a saved zone is left alone; it asks once when it differs from the city', () => {
+  const d = defaultZone({ saved: 'UTC', fresh: false, cityTz: 'America/Chicago', browserTz: 'America/Chicago' });
+  assert.deepEqual(d, { tz: 'UTC', source: 'saved', confirm: true });
+  assert.equal(defaultZone({ saved: 'America/Chicago', fresh: false, cityTz: 'America/Chicago' }).confirm, false);
+  assert.equal(defaultZone({ saved: 'America/Toronto', fresh: false, cityTz: 'America/New_York' }).confirm, false);
+  assert.equal(defaultZone({ saved: 'UTC', fresh: false, cityTz: null }).confirm, false);
+});
+
+test('a first session kind is chosen from the member\u2019s specialty', () => {
+  assert.equal(defaultSessionType('producer'), 'production');
+  assert.equal(defaultSessionType('mixing-engineer'), 'mixing');
+  assert.equal(defaultSessionType('mastering-engineer'), 'mastering');
+  assert.equal(defaultSessionType('songwriter'), 'songwriting');
+  assert.equal(defaultSessionType('vocalist'), 'recording');
+  assert.equal(defaultSessionType('photographer'), 'general');
+  assert.equal(defaultSessionType(null), 'general');
 });

@@ -4,6 +4,7 @@
  * notice, time zone, status); other people only ever see the free start times computed from it.
  * No payments, deposits or fees anywhere in this feature.
  */
+import { zoneName } from './place-tz.ts';
 import { DAY_MS, SLOT_MS, addDays, cells, isDay, isTimeZone, weekdayOf, zonedToUtc } from './booking-time.ts';
 
 export const SESSION_TYPES: readonly (readonly [string, string])[] = [
@@ -133,3 +134,27 @@ export function freeSlots(q: { avail: Availability; taken: Set<number>; now: num
 }
 
 export { SLOT_MS };
+
+/**
+ * The zone a member's hours are in (Bogo 2026-12-14 QA D3). Never silently UTC: a member opening availability for the
+ * first time gets their city's zone, else their browser's. A saved zone is never changed here; when it differs from
+ * the city's (older saves defaulted to UTC) the page asks once, in one line, whether to switch (`confirm`).
+ */
+export function defaultZone(o: { saved: string; fresh: boolean; cityTz?: string | null; browserTz?: string | null }): { tz: string; source: 'saved' | 'city' | 'browser' | 'utc'; confirm: boolean } {
+  const valid = (z?: string | null) => !!z && isTimeZone(z);
+  if (!o.fresh) return { tz: o.saved, source: 'saved', confirm: valid(o.cityTz) && zoneName(o.cityTz!) !== zoneName(o.saved) };
+  if (valid(o.cityTz)) return { tz: o.cityTz!, source: 'city', confirm: false };
+  if (valid(o.browserTz)) return { tz: o.browserTz!, source: 'browser', confirm: false };
+  return { tz: 'UTC', source: 'utc', confirm: false };
+}
+
+/** The first session kind that fits what the member does, so "Open to sessions" can be saved without hunting for one. */
+export function defaultSessionType(specialty: string | null | undefined): string {
+  const k = specialty ?? '';
+  if (/mastering/.test(k)) return 'mastering';
+  if (/mixing/.test(k)) return 'mixing';
+  if (/producer|dj|arranger|composer/.test(k)) return 'production';
+  if (/songwriter/.test(k)) return 'songwriting';
+  if (/recording-artist|vocalist|audio-engineer|instrumentalist/.test(k)) return 'recording';
+  return 'general';
+}
