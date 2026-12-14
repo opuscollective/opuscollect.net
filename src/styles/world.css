@@ -612,14 +612,14 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 .wg__banner:hover .wg__credit, .wg__banner:focus-within .wg__credit { opacity: 1; }
 .wg__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255, 255, 255, 0.4); }
 .wg__follow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: var(--r-pill);
-  background: rgba(16, 16, 18, 0.55); color: #f4f2ee; font-size: 12.5px; font-weight: 500; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  background: rgba(16, 16, 18, 0.55); color: #f4f4f4; font-size: 12.5px; font-weight: 500; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   transition: background-color var(--m-hover) var(--m-ease), transform var(--m-control) var(--m-ease); }
 .wg__follow:hover { background: rgba(16, 16, 18, 0.75); }
 .wg__follow:active { transform: scale(0.97); }
 .wg__follow:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wg__follow:disabled { cursor: progress; }
 .wg__follow .wg__fcheck { display: none; }
-.wg__follow.is-on { background: rgba(244, 242, 238, 0.92); color: #000000; border-color: transparent; }
+.wg__follow.is-on { background: rgba(244, 244, 244, 0.92); color: #000000; border-color: transparent; }
 .wg__follow.is-on .wg__fplus { display: none; }
 .wg__follow.is-on .wg__fcheck { display: inline; }
 .wg__follow.is-error { border-color: var(--c-danger, #d4544a); }
@@ -686,7 +686,7 @@ html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fl
 
 /* The question: centered over the globe, dark glass, three answers. */
 .wx { position: fixed; z-index: 30; left: calc(var(--rail-w, 0px) + (100vw - var(--rail-w, 0px)) / 2); top: 50%; width: min(440px, calc(100vw - 32px)); padding: 30px 28px 22px;
-  transform: translate(-50%, calc(-50% + 14px)); opacity: 0; text-align: center; color: #f4f2ee;
+  transform: translate(-50%, calc(-50% + 14px)); opacity: 0; text-align: center; color: #f4f4f4;
   background: rgba(14, 14, 17, 0.72); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 22px;
   backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.8);
   transition: opacity var(--m-modal) var(--ease), transform var(--m-modal) var(--ease-glide); }
@@ -695,28 +695,28 @@ html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fl
 .wx__title { margin: 0 0 20px; font-size: clamp(1.45rem, 1.2rem + 0.8vw, 1.85rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.12; outline: none; }
 .wx__opts { display: flex; flex-direction: column; gap: 8px; }
 .wx__opt { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px; border-radius: var(--r-pill);
-  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: #f4f2ee; font-size: 15px; font-weight: 500; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: #f4f4f4; font-size: 15px; font-weight: 500; cursor: pointer;
   transition: background var(--dur-fast), border-color var(--dur-fast), opacity var(--dur-fast); }
 .wx__opt:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.24); }
 .wx__opt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wx__opt--main { background: #f4f2ee; color: #0d0d0f; border-color: transparent; }
+.wx__opt--main { background: #f4f4f4; color: #0d0d0f; border-color: transparent; }
 .wx__opt--main:hover { background: #fff; }
 .wx__opt:disabled { opacity: 0.5; cursor: progress; }
 .wx__opt[aria-expanded='true'] { border-color: rgba(255, 255, 255, 0.3); }
 .wx__form { position: relative; margin-top: 10px; }
 .wx__form[hidden] { display: none; }
 .wx__form input { width: 100%; height: 50px; padding: 0 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(0, 0, 0, 0.35);
-  color: #f4f2ee; font-size: 16px; outline: none; }
+  color: #f4f4f4; font-size: 16px; outline: none; }
 .wx__form input:focus { border-color: var(--c-accent); }
 .wx__list { margin: 6px 0 0; padding: 4px; list-style: none; text-align: left; border-radius: 14px; background: rgba(20, 20, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.08); }
 .wx__list[hidden] { display: none; }
 .wx__list li { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 15px; }
-.wx__list li span { font-size: 13px; color: rgba(244, 242, 238, 0.55); }
+.wx__list li span { font-size: 13px; color: rgba(244, 244, 244, 0.55); }
 .wx__list li[aria-selected='true'], .wx__list li:hover { background: rgba(255, 255, 255, 0.08); }
-.wx__list .wx__none { cursor: default; font-size: 13.5px; color: rgba(244, 242, 238, 0.6); }
+.wx__list .wx__none { cursor: default; font-size: 13.5px; color: rgba(244, 244, 244, 0.6); }
 .wx__list .wx__none:hover { background: none; }
-.wx__note { min-height: 1.3em; margin: 12px 0 0; font-size: 13.5px; color: rgba(244, 242, 238, 0.78); }
-.wx__fine { margin: 2px 0 0; font-size: 12px; color: rgba(244, 242, 238, 0.45); }
+.wx__note { min-height: 1.3em; margin: 12px 0 0; font-size: 13.5px; color: rgba(244, 244, 244, 0.78); }
+.wx__fine { margin: 2px 0 0; font-size: 12px; color: rgba(244, 244, 244, 0.45); }
 
 /* Where you're connecting from, in the directory: one tap to change it. */
 .wp__where { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 28px; padding: 0 10px; border: 1px solid var(--c-hairline-strong); border-radius: var(--r-pill);

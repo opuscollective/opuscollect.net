@@ -87,6 +87,7 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 .btn-app--lg { min-height: var(--h-ctl-lg); padding: 0 24px; }
 .btn-app--block { width: 100%; }
 @media (max-width: 760px) { .btn-app--sm, .px-btn--sm { min-height: 40px; } }
+@media (max-width: 430px) { .btn-app--sm, .px-btn--sm { min-height: var(--h-ctl); } }
 
 /* A small tracked caps label: page kickers, section labels, field groups. Sans, never mono. */
 .label, .t-meta, .app__kicker, .px-eyebrow, .ds-eyebrow {
@@ -167,9 +168,9 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .pg-sec { margin-top: clamp(32px, 5vw, 56px); }
 
 /* Section header: a strong heading, an optional quiet link at the end of the line. */
-.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
 .sec-head h2, .sec-head h3 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
-.sec-head a, .sec-head button { flex: none; padding: 6px 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+.sec-head a, .sec-head button { flex: none; display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
 .sec-head a:hover, .sec-head button:hover { color: var(--text); }
 .sec-head small { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
 
