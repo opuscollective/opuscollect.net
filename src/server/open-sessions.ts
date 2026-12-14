@@ -132,6 +132,8 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   // Held in the Opus Discord (Bogo 2026-12-03): the host has connected their Discord, and the session gets its own
   // voice channel. Until Discord is set up this is just the server's ordinary invite, as before.
   const inDiscord = remote && str(body.address, 200) === DISCORD_INVITE && linkOn(env);
+  // Without Discord set up, the Opus invite is never a session's address: the host brings their own link.
+  if (remote && !inDiscord && str(body.address, 200) === DISCORD_INVITE) throw new HttpError(400, 'Add the link to your call.', 'link');
   if (inDiscord && !(await myDiscord(env, user.id))) throw new HttpError(403, 'Connect your Discord first.', 'discord');
   // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
   if (rightNow && more) {

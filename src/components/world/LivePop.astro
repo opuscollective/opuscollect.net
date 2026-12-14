@@ -172,7 +172,8 @@
         const dc = el('a', 'wses__dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.setAttribute('data-dc-hide', '');
         const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'), document.createTextNode('Calls open there in one tap.'));
         dc.append(el('i', 'dc-mark'), dt); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
-        panel.replaceChildren(top, lede, list, dc);
+        // Only where Discord is configured: otherwise the row would lead to a page that says it opens soon.
+        panel.replaceChildren(top, lede, list, ...(document.documentElement.dataset.discord ? [dc] : []));
       };
       async function fill() {
         if (!panel!.childElementCount) build();

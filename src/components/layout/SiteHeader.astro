@@ -2,8 +2,8 @@
 import { HEADER_NAV, ACCOUNT, ACCOUNT_MENU, MEMBER_MORE, SITE } from '@/data/site';
 import Icon from '../ui/Icon.astro';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
-interface Props { overlay?: boolean }
-const { overlay = false } = Astro.props;
+interface Props { overlay?: boolean; discord?: boolean }
+const { overlay = false, discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 // Which pages light up each nav item.
 const SECTIONS: Record<string, string[]> = {
@@ -126,7 +126,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
           {/* Members on phones: the same More list as the desktop rail, never the marketing nav (the tab bar is the navigation). */}
           {MEMBER_MORE.map((l) => <li><a href={l.href}>{l.label}{'badge' in l && <b class="hdr__count" data-req-count hidden></b>}</a></li>)}
           <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests</a></li>
-          <li><a href="/account/discord">Discord</a></li>
+          {discord && <li><a href="/account/discord">Discord</a></li>}
           <li><button type="button" data-logout>Sign out</button></li>
         </ul>
         <a href={ACCOUNT.signIn.href} class="mmenu__signin" data-auth-out>{ACCOUNT.signIn.label}</a>
@@ -304,6 +304,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
     };
     pull();
     setInterval(pull, 60000);
+    window.addEventListener('opus:me-refresh', () => { void pull(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   }
 </script>

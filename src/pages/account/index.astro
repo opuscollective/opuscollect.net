@@ -5,6 +5,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import '@/styles/app.css';
 import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
 export const prerender = false;
+import { discordShown } from '@/server/discord-link';
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account');
 const db = Astro.locals.runtime.env.DB;
@@ -19,6 +20,8 @@ import { NOTE_MAX } from '@/server/status';
 import { noticeMailOn } from '@/server/notify';
 const mailOn = await noticeMailOn(Astro.locals.runtime.env, user.id).catch(() => true);
 const isAdmin = user.role === 'admin';
+// The Discord row is drawn only where Discord is configured (a connect button that goes nowhere is never shown).
+const discordOn = discordShown(Astro.locals as never);
 ---
 <BaseLayout title="Settings" noindex>
   <section class="app">
@@ -69,7 +72,7 @@ const isAdmin = user.role === 'admin';
               <li><a class="rowi" href="/network"><span class="rowi__t"><b>Connections</b><small>{pending?.n ? `${pending.n} request${pending.n === 1 ? '' : 's'} waiting for your reply` : 'Requests, connections and people you’ve blocked'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               <li><a class="rowi" href="/account/bookings"><span class="rowi__t"><b>Your bookings</b><small>Studio sessions you’ve requested</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               <li><a class="rowi" href="/business"><span class="rowi__t"><b>Opus Business</b><small>Tools if you run a studio</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              <li><a class="rowi" href="/account/discord"><span class="rowi__t"><b>Discord</b><small>Connect it for remote sessions</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+              {discordOn && <li><a class="rowi" href="/account/discord"><span class="rowi__t"><b>Discord</b><small>Connect it for remote sessions</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>}
             </ul>
           </section>
 

@@ -41,6 +41,12 @@ const VOICE = 2;
 /** The Opus server's id as saved on the Worker, forgiving a stray space, line break or quotes around it. */
 export const guildId = (env: Env) => (env.DISCORD_VOICE_GUILD_ID ?? '').replace(/[\s"'`]/g, '') || OPUS_DISCORD_GUILD_ID;
 export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env));
+/**
+ * Whether Discord is configured here, for the layout: every Discord entry point (the rail, the drawer, Settings, the
+ * Sessions panel) is drawn only when this is true, so no button leads to "Opens here soon". False on a prerendered
+ * page, where there is no Worker environment to ask.
+ */
+export const discordShown = (locals: { runtime?: { env?: Env } }): boolean => { try { const env = locals.runtime?.env; return !!env && linkOn(env); } catch { return false; } };
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
