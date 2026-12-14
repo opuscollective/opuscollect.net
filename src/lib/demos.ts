@@ -63,6 +63,25 @@ export const VISIBILITY: Record<Visibility, { label: string; line: string }> = {
   shared: { label: 'Shared', line: 'You and the people you add.' },
   public: { label: 'Public', line: 'Members can find it and listen. Nobody can download unless you add them.' },
 };
+
+/** What the owner picks (Bogo 2026-12-14): four audiences, plus the older "people you add" that a Demo with collaborators already has. */
+export type Audience = 'public' | 'connections' | 'link' | 'private' | 'people';
+export const AUDIENCE: Record<Audience, { label: string; line: string }> = {
+  public: { label: 'Public', line: 'Members can find it and listen.' },
+  connections: { label: 'Connections only', line: 'Your connections can listen.' },
+  link: { label: 'Private link', line: 'Only members with the link can listen.' },
+  private: { label: 'Only me', line: 'Nobody else.' },
+  people: { label: 'People you add', line: 'You and the people you add.' },
+};
+/** The four a member can choose. */
+export const AUDIENCE_CHOICES = ['public', 'connections', 'link', 'private'] as const satisfies readonly Audience[];
+export const isAudienceChoice = (v: unknown): v is (typeof AUDIENCE_CHOICES)[number] => AUDIENCE_CHOICES.includes(v as never);
+/** Stored visibility + audience to what the member sees. */
+export function audienceOf(visibility: Visibility, audience: string | null | undefined): Audience {
+  if (visibility === 'public') return 'public';
+  if (visibility === 'private') return 'private';
+  return audience === 'connections' ? 'connections' : audience === 'link' ? 'link' : 'people';
+}
 export const isVisibility = (v: unknown): v is Visibility => v === 'private' || v === 'shared' || v === 'public';
 
 /** Audio we accept, by the type the browser reports. The server also checks the file's first bytes (`sniffAudio`). */
@@ -106,6 +125,12 @@ export interface AccessFacts {
   blocked: boolean;
   /** Their demo_access row, if any. */
   access: { canDownload: boolean; canContribute: boolean } | null;
+  /** Shared Demos only: '' = the people added, 'connections', or 'link'. Missing = ''. */
+  audience?: '' | 'connections' | 'link';
+  /** The viewer is one of the owner's accepted connections. */
+  isConnection?: boolean;
+  /** The viewer presented the Demo's private-link token (compared on the server, in constant time). */
+  hasLink?: boolean;
 }
 export interface DemoAccess { role: DemoRole; listen: boolean; download: boolean; contribute: boolean; note: boolean; request: boolean }
 const NONE: DemoAccess = { role: 'none', listen: false, download: false, contribute: false, note: false, request: false };
@@ -118,7 +143,9 @@ export function demoAccess(f: AccessFacts): DemoAccess {
   if (f.isOwner) return f.status === 'removed' ? { ...NONE, role: 'owner', listen: true, download: true } : { role: 'owner', listen: true, download: true, contribute: true, note: true, request: false };
   if (f.status !== 'active' || !f.member || f.blocked) return NONE;
   if (f.visibility !== 'private' && f.access) return { role: 'collab', listen: true, download: f.access.canDownload, contribute: f.access.canContribute, note: true, request: false };
-  if (f.visibility === 'public') return { role: 'listener', listen: true, download: false, contribute: false, note: false, request: true };
+  const listener = f.visibility === 'public'
+    || (f.visibility === 'shared' && ((f.audience === 'connections' && !!f.isConnection) || (f.audience === 'link' && !!f.hasLink)));
+  if (listener) return { role: 'listener', listen: true, download: false, contribute: false, note: false, request: true };
   return NONE;
 }
 

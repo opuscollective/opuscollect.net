@@ -78,6 +78,9 @@ export async function confirmWithCode(ctx: Ctx, user: SessionUser, body: { code?
   await audit(db, user.id, 'account.email_verified');
   await promoteIfAdmin(ctx.env, user.id);
   await track(ctx.env, user.id, 'email_confirmed');
+  // Joined with Spotify: the code was typed in the session that brought the Spotify, so the same person holds both
+  // and the held Spotify account is connected now (src/server/connected.ts releaseHold).
+  await import('./connected').then((m) => m.releaseHold(ctx.env, user.id)).catch((e) => console.error('spotify hold', e instanceof Error ? e.message : 'error'));
   return { ok: true as const };
 }
 
@@ -89,7 +92,8 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   const pwErr = passwordProblem(password);
   if (pwErr) throw new HttpError(400, pwErr, 'password');
   requireConsent(body);
-  await limit(db, `register:ip:${ctx.ip}`, 10, 60 * MIN);
+  // 60 an hour per address: a room of invited people on one Wi-Fi must be able to join together (staff demo); an invitation is still required.
+  await limit(db, `register:ip:${ctx.ip}`, 60, 60 * MIN);
   await checkTurnstile(ctx.env, body.turnstile, ctx.ip);
 
   const existing = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
@@ -135,7 +139,7 @@ export async function requestLoginCode(ctx: Ctx, body: { email?: unknown }) {
   const db = ctx.env.DB;
   const email = normEmail(body.email);
   if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address.', 'email');
-  await limit(db, `code:ip:${ctx.ip}`, 12, 15 * MIN);
+  await limit(db, `code:ip:${ctx.ip}`, 60, 15 * MIN);
   await limit(db, `code:email:${email}`, 5, 15 * MIN);
   const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first<{ id: string; email: string }>();
   if (!user) return { ok: true as const };
@@ -155,7 +159,7 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   const bad = () => new HttpError(401, 'That code didn’t work. Check it or ask for a new one.');
   const key = `login:${email}`;
   const rec = code.length === 6 ? await ctx.env.WAITLIST.get<{ h: string; n: number; exp: number }>(key, 'json') : null;
-  const user = rec ? await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>() : null;
+  const user = rec ? await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>() : null;
   if (!rec || !user || rec.n >= CODE_TRIES) throw bad();
   if (rec.h !== (await sha256(`${user.id}:${code}`))) {
     const ttl = Math.max(60, Math.ceil((rec.exp - Date.now()) / 1000));
@@ -165,6 +169,12 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   await ctx.env.WAITLIST.delete(key);
   // Receiving the code proves the address, so mark it verified.
   await db.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').bind(now(), now(), user.id).run();
+  // An account whose email was never confirmed may have been made by someone else with this address: whoever made it
+  // is signed out (as Forgot password does), and a Spotify account held for it is dropped, never connected.
+  if (!user.email_verified_at) {
+    await destroyOtherSessions(db, user.id);
+    await import('./connected').then((m) => m.dropHold(ctx.env, user.id)).catch(() => undefined);
+  }
   await createSession(db, ctx.cookies, user.id, ctx.request.headers.get('user-agent'), ctx.secure);
   await audit(db, user.id, 'account.signed_in_code');
   return { id: user.id };
@@ -213,6 +223,8 @@ export async function resetPassword(ctx: Ctx, body: { token?: unknown; password?
   await db.prepare('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?')
     .bind(await hashPassword(password), now(), now(), userId).run();
   await destroyOtherSessions(db, userId);
+  // Proves the email, not a Spotify account held for it at sign-up: that one is dropped (connected.ts releaseHold).
+  await import('./connected').then((m) => m.dropHold(ctx.env, userId)).catch(() => undefined);
   await createSession(db, ctx.cookies, userId, ctx.request.headers.get('user-agent'), ctx.secure);
   await audit(db, userId, 'account.password_reset');
 }
@@ -232,13 +244,25 @@ export async function changePassword(env: Env, user: SessionUser, body: { curren
   await audit(db, user.id, 'account.password_changed');
 }
 
+/**
+ * Did this member ever choose a password? Accounts made by Continue with Discord or Spotify (and accounts Discord took
+ * over) get a random one nobody knows, until the member sets one through Forgot password. Read from the audit log
+ * (no migration): the latest of those events decides; an account with none of them was made with a password.
+ */
+export async function hasOwnPassword(db: D1Database, userId: string): Promise<boolean> {
+  const r = await db.prepare(`SELECT action FROM audit_log WHERE user_id = ?1 AND (action IN ('account.password_reset', 'account.password_changed')
+      OR (action = 'account.created' AND detail LIKE '%"via":%') OR (action = 'account.email_verified' AND detail LIKE '%"via":"discord"%'))
+    ORDER BY created_at DESC LIMIT 1`).bind(userId).first<{ action: string }>().catch(() => null);
+  return !r || r.action === 'account.password_reset' || r.action === 'account.password_changed';
+}
+
 /** Permanently deletes the account, its profiles, connections and uploaded media. */
 export async function deleteAccount(env: Env, user: SessionUser, body: { password?: unknown; confirm?: unknown }) {
   const db = env.DB;
   await limit(db, `delete:user:${user.id}`, 5, 60 * MIN);
   const row = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first<{ password_hash: string }>();
   if (!row || !(await verifyPassword(typeof body.password === 'string' ? body.password : '', row.password_hash))) {
-    throw new HttpError(400, 'Your password is incorrect.', 'password');
+    throw new HttpError(400, (await hasOwnPassword(db, user.id)) ? 'Your password is incorrect.' : 'Your account doesn’t have a password yet. Set one with the emailed link first.', 'password');
   }
   if (body.confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm.', 'confirm');
   const media = await db.prepare('SELECT photo_key, cover_key FROM profiles WHERE owner_user_id = ?').bind(user.id).all<{ photo_key: string | null; cover_key: string | null }>();
@@ -248,9 +272,35 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   // Their Demos' audio (every file in a Demo they own, and files they sent to other people's Demos) leaves storage with them.
   const { demoKeysOf } = await import('./demos');
   keys.push(...(await demoKeysOf(db, user.id).catch(() => [])));
+  // Post pictures (served under /media while their key is known), event images and listening-party audio and video
+  // (unreleased music) go too. Each table may be missing on an older database, so each read stands alone.
+  const col = async (sql: string) => (await db.prepare(sql).bind(user.id).all<{ k: string | null }>().catch(() => ({ results: [] as { k: string | null }[] }))).results.map((r) => r.k);
+  keys.push(...(await col('SELECT m.key AS k FROM post_media m JOIN posts p ON p.id = m.post_id WHERE p.user_id = ?')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT image_key AS k FROM events WHERE organizer_user_id = ? AND image_key IS NOT NULL')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT t.audio_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT t.visual_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
   for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
-  // Private settings kept outside the database: why they came to Opus, and the email switch.
-  await Promise.all([env.WAITLIST.delete('intent:' + user.id), env.WAITLIST.delete('mailoff:' + user.id), env.WAITLIST.delete('discover:' + user.id)]).catch(() => {});
+  // Private settings kept outside the database: why they came to Opus, the email switch, Discover, availability,
+  // guidance seen, the page settings of every profile they own (tagline, links, notes), their Discord link and calendar feed.
+  const kv = env.WAITLIST;
+  const owned = await col('SELECT id AS k FROM profiles WHERE owner_user_id = ?');
+  const discord = await kv.get<{ id?: string }>('dc:u:' + user.id, 'json').catch(() => null);
+  const calendar = await kv.get('calu:' + user.id).catch(() => null);
+  await Promise.all([
+    ...['intent:', 'mailoff:', 'discover:', 'avail:v1:', 'guide:', 'dc:u:', 'calu:', 'confirm:'].map((p) => kv.delete(p + user.id)),
+    kv.delete('login:' + user.email.toLowerCase()),
+    ...owned.filter((id): id is string => !!id).map((id) => kv.delete('page:' + id)),
+    ...(discord?.id ? [kv.delete('dc:d:' + discord.id)] : []),
+    ...(calendar ? [kv.delete('cal:' + calendar)] : []),
+  ].map((p) => p.catch(() => {})));
+  // Connected accounts (Spotify and the rest, src/server/connected.ts): their document and every key naming them.
+  await import('./connected').then((m) => m.forgetConnections(env, user.id)).catch(() => {});
+  // Their start year in World's one shared index (page-config.ts, `since:v1`).
+  try {
+    const all = JSON.parse((await kv.get('since:v1')) ?? '{}') as Record<string, unknown>;
+    const mine = owned.filter((id): id is string => !!id && id in all);
+    if (mine.length) { for (const id of mine) delete all[id]; await kv.put('since:v1', JSON.stringify(all)); }
+  } catch { /* the index only feeds a proof line; a profile that no longer exists is never shown */ }
   await db.batch([
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),

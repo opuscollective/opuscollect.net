@@ -8,6 +8,7 @@ import { tellRoom } from './chat';
 import { noticeMail, sendMail } from './email';
 import { AUTHOR_COLS, AUTHOR_SQL, author, type AuthorRow } from './messages';
 import { hasOpenNotifications } from './schema';
+import { mediaUrl } from './profiles';
 import { now, randomId } from './util';
 
 const OLD_KINDS = new Set(['connection_request', 'connection_accepted']);
@@ -71,24 +72,56 @@ export interface NoticeItem {
   connectionId: string | null; note: string; state: string;
 }
 
+/**
+ * Ids of "asked to join" and session-invitation notices that nobody waits on any more (QA-02): the request was approved,
+ * declined or withdrawn, the invitation was taken up, or the session ended or was canceled. Read from the session's own
+ * tables, so it holds however the notice was marked read (Messages marks every notice read when it opens).
+ */
+async function answeredSessionNotices(db: D1Database, me: string, rows: { id: string; kind: string; ref_id: string | null; actor_id: string | null }[]): Promise<Set<string>> {
+  const gone = new Set<string>();
+  const want = rows.filter((r) => (r.kind === 'session_request' || r.kind === 'session_invite') && r.ref_id);
+  if (!want.length) return gone;
+  try {
+    const ids = [...new Set(want.map((r) => r.ref_id!))];
+    const q = ids.map(() => '?').join(',');
+    const t = now();
+    const live = new Set((await db.prepare(`SELECT id FROM open_sessions WHERE id IN (${q}) AND status <> 'canceled' AND COALESCE(end_at, start_at + 14400000) >= ?`).bind(...ids, t).all<{ id: string }>()).results.map((x) => x.id));
+    const joins = (await db.prepare(`SELECT session_id, user_id, status FROM open_session_joins WHERE session_id IN (${q})`).bind(...ids).all<{ session_id: string; user_id: string; status: string }>()).results;
+    const status = new Map(joins.map((j) => [j.session_id + ':' + j.user_id, j.status]));
+    for (const r of want) {
+      if (!live.has(r.ref_id!)) { gone.add(r.id); continue; }
+      if (r.kind === 'session_request') { if (status.get(r.ref_id + ':' + r.actor_id) !== 'requested') gone.add(r.id); }
+      else if (status.get(r.ref_id + ':' + me) === 'accepted') gone.add(r.id);
+    }
+  } catch (e) { console.error('answeredSessionNotices', e); }
+  return gone;
+}
+
+/** A person is drawn with their photo, else their latest release's artwork, else the quiet mark (src/lib/person.ts). */
+const withArt = (a: ReturnType<typeof author>, art: string | null) => (!a.photo && a.handle && art ? { ...a, photo: mediaUrl(art) } : a);
+
 export async function listNotifications(db: D1Database, me: string, max = 50): Promise<NoticeItem[]> {
   const open = await hasOpenNotifications(db);
-  const rows = await db.prepare(`SELECT n.id, n.kind, n.ref_id, ${open ? 'n.data' : "'{}'"} AS data, n.created_at, n.read_at, ${AUTHOR_COLS('p')},
+  const rows = await db.prepare(`SELECT n.id, n.kind, n.ref_id, n.actor_id, ${open ? 'n.data' : "'{}'"} AS data, n.created_at, n.read_at, ${AUTHOR_COLS('p')},
+      (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = n.actor_id AND r.status = 'published' AND r.cover_key IS NOT NULL
+        ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key,
       (SELECT status FROM connections x WHERE x.id = n.ref_id) AS conn_status,
       (SELECT message FROM connections x WHERE x.id = n.ref_id) AS conn_message
     FROM notifications n ${AUTHOR_SQL('p', 'n.actor_id')}
     WHERE n.user_id = ? AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.blocker_id = n.user_id AND k.blocked_id = n.actor_id)
     ORDER BY n.created_at DESC LIMIT ?`).bind(me, max)
-    .all<AuthorRow & { id: string; kind: string; ref_id: string | null; data: string; created_at: number; read_at: number | null; conn_status: string | null; conn_message: string | null }>();
+    .all<AuthorRow & { id: string; kind: string; ref_id: string | null; actor_id: string | null; art_key: string | null; data: string; created_at: number; read_at: number | null; conn_status: string | null; conn_message: string | null }>();
   const out: NoticeItem[] = [];
+  const over = await answeredSessionNotices(db, me, rows.results);
   for (const r of rows.results) {
+    if (over.has(r.id)) continue;
     let data: NoticeData = {};
     try { data = JSON.parse(r.data || '{}'); } catch { /* an unreadable payload falls back to the kind's own words */ }
     const text = noticeText(r.kind, data, r.ref_id);
     if (!text) continue;
     const conn = OLD_KINDS.has(r.kind);
     out.push({
-      id: r.id, kind: r.kind, at: r.created_at, unread: !r.read_at, who: author(r), ...text,
+      id: r.id, kind: r.kind, at: r.created_at, unread: !r.read_at, who: withArt(author(r), r.art_key), ...text,
       connectionId: conn ? r.ref_id : null,
       note: r.kind === 'connection_request' ? (r.conn_message ?? '').slice(0, 300) : '',
       // A request that was answered or withdrawn shows as such, not as a live button.
@@ -115,4 +148,7 @@ export async function settleNotice(db: D1Database, userId: string, kind: string,
 export async function seenNotifications(db: D1Database, me: string) {
   const keep = [...NEEDS_ANSWER];
   await db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind NOT IN (${keep.map(() => '?').join(',')})`).bind(now(), me, ...keep).run();
+  // A request to join or an invitation to a session that is over (canceled, or past its end, else four hours) waits on nobody.
+  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE user_id = ?2 AND read_at IS NULL AND kind IN ('session_request', 'session_invite')
+      AND ref_id IN (SELECT id FROM open_sessions WHERE status = 'canceled' OR COALESCE(end_at, start_at + 14400000) < ?1)`).bind(now(), me).run().catch(() => undefined);
 }

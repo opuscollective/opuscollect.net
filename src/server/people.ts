@@ -6,7 +6,7 @@
  * place each of them chose to show (city level at most). Nothing is stored, nothing is paid for, nothing is invented:
  * too few people means a shorter list, never padding.
  */
-import { publicMusicians } from './directory';
+import { publicMusicians, revokedOwners } from './directory';
 import { SPECIALTIES } from '@/data/specialties';
 import type { MusicianListing } from '@/types/directory';
 
@@ -23,7 +23,7 @@ async function owners(db: D1Database) {
 
 /** The newest members, newest first, from the last 90 days. */
 export async function recentMembers(env: Env, max = 6, t = Date.now()): Promise<PersonCard[]> {
-  const [people, own] = await Promise.all([publicMusicians(env.DB), owners(env.DB)]);
+  const [people, own] = await Promise.all([revokedOwners(env).then((h) => publicMusicians(env.DB, undefined, h)), owners(env.DB)]);
   return people.map((m) => ({ ...card(m), at: own.get(m.id)?.created_at ?? 0 }))
     .filter((p) => p.at > t - 90 * DAY).sort((a, b) => b.at - a.at).slice(0, max);
 }
@@ -35,7 +35,7 @@ export async function recentMembers(env: Env, max = 6, t = Date.now()): Promise<
  */
 /** Members who joined in the last 30 days in the signed-in member's own city, newest first. Not the member themselves. */
 export async function newInCity(env: Env, userId: string, max = 4, t = Date.now()): Promise<{ city: string; people: PersonCard[] }> {
-  const [people, own] = await Promise.all([publicMusicians(env.DB), owners(env.DB)]);
+  const [people, own] = await Promise.all([revokedOwners(env).then((h) => publicMusicians(env.DB, undefined, h)), owners(env.DB)]);
   const me = people.find((m) => own.get(m.id)?.owner_user_id === userId);
   const city = me?.metro?.name ?? me?.location.city ?? '';
   if (!city) return { city: '', people: [] };
@@ -55,7 +55,7 @@ export async function newInCity(env: Env, userId: string, max = 4, t = Date.now(
 export async function suggestions(env: Env, userId: string, max = 4): Promise<PersonCard[]> {
   const db = env.DB;
   const [people, own, conns, blocks] = await Promise.all([
-    publicMusicians(db), owners(db),
+    revokedOwners(env).then((h) => publicMusicians(db, undefined, h)), owners(db),
     db.prepare("SELECT requester_id AS a, addressee_id AS b, status FROM connections WHERE status IN ('pending', 'accepted') LIMIT 20000").all<{ a: string; b: string; status: string }>(),
     db.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(userId).all<{ a: string; b: string }>(),
   ]);

@@ -2,8 +2,12 @@
 import { MEMBER_LANDING } from '@/lib/features';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
+import { isProfileNext } from '@/lib/private-access';
+import { PRIVATE_EARLY_ACCESS } from '@/lib/features';
+import { PROFILE_SIGNIN_LINE } from '@/lib/link-copy';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
+import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
 import '@/styles/app.css';
 export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
@@ -15,12 +19,16 @@ const landing = Astro.url.searchParams.has('next') ? '' : MEMBER_LANDING;
 const tok = Astro.url.searchParams.get('invite') ?? '';
 const inviteClan = /^[\w-]{8,64}$/.test(tok) ? await readInvite(Astro.locals.runtime.env.DB, tok) : null;
 const invite = inviteClan ? tok : '';
+// Someone who followed a shared profile link while Opus is private. Any profile-shaped address gets this, whether or not a member has it, so it says nothing about who exists.
+const fromProfileLink = PRIVATE_EARLY_ACCESS && !invite && isProfileNext(next);
 if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` : next);
 ---
-<BaseLayout title="Sign in" noindex assistant={false} messages={false}>
+<BaseLayout title={fromProfileLink ? 'Private early access' : 'Sign in'} description={fromProfileLink ? `${PROFILE_SIGNIN_LINE} Sign in, or enter with an invitation.` : undefined} noindex assistant={false} messages={false}>
   <AuthFrame>
+    {fromProfileLink && <p class="si__link">{PROFILE_SIGNIN_LINE} Sign in, or <a class="link" href="/sign-up">enter with an invitation</a>.</p>}
     <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite}></div>
     {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
+    {!invite && <SpotifyContinue next={next === '/account' ? '' : next} under />}
   </AuthFrame>
 </BaseLayout>
 <script>
@@ -36,5 +44,6 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
 
 <style is:global>
   .si { min-width: 0; }
+  .si__link { margin: 0 0 var(--s-4); font-size: var(--fs-sub); color: var(--text-2); line-height: 1.5; }
   .si .sm__title { font-size: var(--fs-title); }
 </style>

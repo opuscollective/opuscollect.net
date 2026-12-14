@@ -3,9 +3,7 @@ import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
-import MadeWith from '@/components/profile/MadeWith.astro';
 import FounderMark from '@/components/ui/FounderMark.astro';
-import OpusMark from '@/components/ui/OpusMark.astro';
 import Person from '@/components/ui/Person.astro';
 import { facesHtml } from '@/lib/person';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
@@ -13,28 +11,32 @@ import { tracksBy } from '@/server/feedback';
 import { postsBy, type FeedItem } from '@/server/posts';
 import FeedRow from '@/components/feed/FeedRow.astro';
 import SocialRow from '@/components/profile/SocialRow.astro';
-import { connectionMetros, homeMetroOf, memberStats } from '@/server/progress';
+import { connectionMetros, homeMetroOf } from '@/server/progress';
 import { pageStyle } from '@/lib/page-style';
 import { SPECIALTIES, allSpecialties, toSpecialty, type Specialty } from '@/data/specialties';
 import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
 import { PLACE_BY_ID } from '@/data/places';
-import { flagOf, shortWhere } from '@/lib/place-short';
+import { shortWhere } from '@/lib/place-short';
 import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
 import { backing } from '@/server/specialty-proof';
 import { isBacked, proofAsk } from '@/lib/specialty-proof';
-import { relationship, DEFAULT_INTRO, INTRO_MAX, profileConnections } from '@/server/connections';
+import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
-import { connectionCount } from '@/server/messages';
 import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
-import { getPageConfig, yearsLine } from '@/server/page-config';
-import { CREATING_LABEL, DISCOVERED_LABEL } from '@/lib/creating';
+import { getPageConfig } from '@/server/page-config';
+import { CREATING_LABEL } from '@/lib/creating';
 import { listProfileServices, servicesReady } from '@/server/services';
 import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
-import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
-import { listPublicDemos } from '@/server/demos';
+import { AUDIENCE, DEMOS_ENABLED, playerHtml } from '@/lib/demos';
+import { profileDemos } from '@/server/demos';
+import { getAvailability, publicAvailability } from '@/server/availability';
+import { sessionRequestsReady } from '@/server/session-requests';
+import { AVAIL_STATUS, typeLabel } from '@/lib/availability';
+import RequestSession from '@/components/profile/RequestSession.astro';
+import ProfileEditor from '@/components/profile/ProfileEditor.astro';
 import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityHidden } from '@/server/status';
 import { isBlockedEitherWay } from '@/server/connections';
@@ -44,8 +46,6 @@ import '@/styles/clans.css';
 import '@/styles/music.css';
 import '@/styles/profile.css';
 import '@/styles/feedback.css';
-import { imageDims } from '@/server/image-dims';
-import { collageRows, ratioOf } from '@/lib/collage';
 export const prerender = false;
 
 const handle = Astro.params.handle ?? '';
@@ -61,26 +61,22 @@ const { profile: p, isOwner: ownerReal, ownerId } = found;
 // "View as a visitor" (owner only, live profiles): the page exactly as someone signed out gets it.
 const asVisitor = ownerReal && p.status === 'published' && Astro.url.searchParams.get('as') === 'visitor';
 const isOwner = ownerReal && !asVisitor;
+// Editing mode (Bogo 2026-12-14): the owner's page with one panel of every edit in one place. The normal owner view is the visitor view.
+const editing = isOwner && Astro.url.searchParams.get('edit') === '1';
 const viewer = asVisitor ? null : me;
 if (p.handle !== handle) return Astro.redirect(`/${p.handle}`, 301);
 if (p.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, p.id, Astro.request, ownerReal);
 
 // Honour the member's location choice (city, metro area, state/country, or hidden).
 // US cities read "Birmingham, Alabama" (no country) with a small flag beside them (Bogo 2026-12-03).
-const { label: where, flag: whereFlag } = shortWhere(p.placeId, p.locationVisibility);
+const { label: where } = shortWhere(p.placeId, p.locationVisibility);
 // Links to the metro area on World, unless the member shows only a region or nothing.
 const metroPlace = p.placeId ? PLACE_BY_ID.get(PLACE_BY_ID.get(p.placeId)?.metroId ?? '') : undefined;
 const worldCity = p.locationVisibility === 'city' || p.locationVisibility === 'metro' ? metroPlace?.name : undefined;
 // A specialty beyond the primary shows to others only once real work backs it (Bogo 2026-12-08); its owner still sees it, with what to add.
 const photos = await listGallery(db, p.id).catch(() => []);
-// The collage keeps every photograph whole at its own shape (src/lib/collage.ts): rows fill the width exactly, no
-// cropping, no gaps, no lone narrow picture. Desktop rows are wide (about 3:1), phones about 1.6:1; both are drawn and
-// CSS shows one, so nothing is measured in the browser and nothing moves as the pictures load.
-const dims = photos.length ? await imageDims(Astro.locals.runtime.env, photos.map((x) => x.key)).catch(() => new Map()) : new Map();
-const shots = photos.map((x) => ({ ...x, r: ratioOf(dims.get(x.key)) }));
-const rowsFor = (target: number, max: number) => collageRows(shots.map((x) => x.r), target, max).map((row) => row.map((i) => ({ ...shots[i]!, i })));
-const photoRows = rowsFor(3.1, 4);
-const photoRowsPhone = rowsFor(1.7, 2);
+// Photos are thumbnails on the page (square, consistent) and whole, at full quality, in the viewer.
+const shots = photos;
 const proof = await backing(db, ownerId, p.id);
 // A specialty key the catalogue no longer has (an old row) is skipped, never an error page.
 const primarySpec = toSpecialty(p.primarySpecialty) || null;
@@ -89,16 +85,10 @@ const extraSpecs = primarySpec ? allSpecialties(primarySpec, knownSpecs).slice(1
 const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: SPECIALTIES[s].label, ...proofAsk(s) })) : [];
 const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map((s) => SPECIALTIES[s].label);
 const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
-// Accepted connections only; never estimated.
-const connections = await connectionCount(db, ownerId);
-const people = connections > 0 ? await profileConnections(db, ownerId, viewer?.id ?? null).catch(() => ({ faces: [], mutual: 0 })) : { faces: [], mutual: 0 };
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
 const sharedNames = shared.mutuals.slice(0, 2).map((x) => x.name.split(' ')[0]!);
-const firstNames = people.faces.slice(0, 2).map((f) => f.name.split(' ')[0]);
 // The member's record: releases they put out, plus releases where they confirmed a credit.
-// Working on: their public Demos, for members only (a visitor sees none). One short section under the main sections.
-const workingOn = DEMOS_ENABLED && viewer ? await listPublicDemos(db, viewer, { ownerId, max: 3 }).catch(() => []) : [];
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
 const live = viewer && p.status === 'published' && (isOwner || (!(await activityHidden(Astro.locals.runtime.env, ownerId).catch(() => true)) && !(await isBlockedEitherWay(db, viewer.id, ownerId).catch(() => true))))
@@ -120,7 +110,6 @@ const links = Object.entries(p.links).filter(([, v]) => !!v);
 // Services: paid offers on this profile, for members only. The owner also sees paused ones.
 const offersOn = await servicesReady(Astro.locals.runtime.env);
 const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
-const usd = (c: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(c / 100);
 const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
 // Signatures (the showcase, see src/lib/showcase.ts) lead the page; with none chosen, the latest work leads on its own. Then all work, by year.
 const picks = showcasePicks(page, canShowcase(p.verification));
@@ -135,8 +124,10 @@ const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includ
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const founder = p.distinction === 'founder';
 const look = pageStyle(page.accent, page.backdrop, p.distinction);
-const metros = await connectionMetros(db, ownerId);
-const stats = await memberStats(db, ownerId, p, metros);
+// A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
+// connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
+const signedOut = !me;
+const metros = signedOut ? [] : await connectionMetros(db, ownerId);
 // Travel: home is the profile city. "Now in" and marked cities are the member's own word; connection counts are real.
 const homeMetro = homeMetroOf(p.placeId);
 const showPlace = p.locationVisibility === 'city' || p.locationVisibility === 'metro';
@@ -154,14 +145,11 @@ const territory = (() => {
   return out;
 })();
 const rail = show('journey');
-const ord = (k: string) => page.order.indexOf(k as never);
-const hasAbout = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const byLine = (x: (typeof record)[number]) => [x.artist && (!x.own || !x.roles.includes('Primary Artist')) ? x.artist : null, x.roles.includes('Primary Artist') ? x.roles.filter((r) => r !== 'Primary Artist').join(', ') || null : x.roles.length ? x.roles.join(', ') : null].filter(Boolean).join(' · ');
 const leadIds = essentials.length ? essentials.map((x) => x.id) : featuredWork ? [featuredWork.id] : [];
 const shelf = [...(leadIds.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record), ...record.filter((x) => !leadIds.includes(x.id))]
   .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, kind: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), date: x.releaseDate && x.releaseDate.length >= 10 ? Number(x.releaseDate.slice(5, 7)) + '.' + x.releaseDate.slice(8, 10) : '', by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, work: x.roles.includes('Primary Artist') || (x.own && !x.roles.length), artist: x.artist, roles: x.roles.filter((r) => r !== 'Primary Artist'), year: x.releaseDate?.slice(0, 4) ?? '', genres: x.genres.slice(0, 3), with: made.get(x.id),
     listen: RELEASE_LINK_KEYS.filter((k) => /^https?:\/\//.test(x.links[k] ?? '')).slice(0, 3).map((k) => ({ label: k === 'other' ? 'Listen' : RELEASE_LINK_LABEL[k], url: x.links[k]! })) }));
-const FIRST = 6;
 // The résumé split (Bogo 2026-12-06): Works = their own music (they are the artist); Credits = what they did on other people's.
 const works = shelf.filter((x) => x.work);
 // The same song can reach a profile twice (added from search, and claimed on the artist's own page): one row, every role.
@@ -189,33 +177,23 @@ const lead = works[0] ?? null;
 // A lead only stands beside its story when it has one (a line about it, who it was made with, where to hear it): a
 // cover with an empty column beside it reads as a gap (Bogo's review, 2026-12-13). Otherwise every work is one size.
 const hasStory = !!lead && !!(lead.about || lead.with || lead.listen.length);
-const leadStory = works.length === 1 || (works.length >= 5 && hasStory);
-const grid = leadStory ? works.slice(1) : works;
-const cols = grid.length <= 4 && !leadStory ? Math.max(2, grid.length) : grid.length % 4 === 0 || grid.length % 3 !== 0 ? 4 : 3;
-const gridFirst = grid.length <= 12 ? grid.length : cols * 2;
 // A long list of credits can be read by role (a producer with 300 credits): only roles they really hold, most first.
 const roleCount = new Map<string, number>();
 for (const r of [...creditRows.flatMap((x) => x.roles), ...p.credits.map((c) => c.role)]) if (r) roleCount.set(r, (roleCount.get(r) ?? 0) + 1);
 const roleTabs = creditN > CREDITS_FIRST ? [...roleCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) : [];
-// The page leads with the kind of work the person does: pictures for visual creatives, credits when they have no releases of their own.
-const order: ('works' | 'credits' | 'photos')[] = ['photographer', 'videographer', 'creative'].includes(p.primarySpecialty ?? '') ? ['photos', 'works', 'credits'] : works.length === 0 ? ['credits', 'photos', 'works'] : ['works', 'credits', 'photos'];
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
-// "Opus since 12.2026" (Bogo 2026-12-07: sleek and minimal, the same dotted date as the releases).
-const since = joinedAt ? `${new Date(joinedAt).getUTCMonth() + 1}.${new Date(joinedAt).getUTCFullYear()}` : '';
-// One count (Bogo 2026-12-08: "works", not "credits"): their own releases and what they did on other people's.
-const allWorks = works.length + creditRows.length + p.credits.length;
 const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
 // Songs the member posted for feedback lead their Feed (Bogo 2026-11-28: the profile is where songs get heard and talked about).
-const songs = p.status === 'published' || isOwner ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
+const songs = !signedOut && (p.status === 'published' || isOwner) ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
 // Rating needs a confirmed member with a live profile; the server checks again on every tap.
 const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(viewer.id).first().catch(() => null));
 // Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
-const posted: FeedItem[] = p.status === 'published' || isOwner ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
+const posted: FeedItem[] = !signedOut && (p.status === 'published' || isOwner) ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
 const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
 // What the owner could still add, kept in one closed list at the foot of their own view.
 const leadPicked = !!lead && leadIds.includes(lead.id);
@@ -228,116 +206,114 @@ const todo = !isOwner ? [] : [
   ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),
   offersOn && offers.length === 0 && { label: 'Services', hint: 'Paid work you offer.', href: '/services/new', cta: 'Add a service' },
 ].filter(Boolean) as { label: string; hint: string; href: string; cta: string }[];
-const isEmpty = !record.length && !p.credits.length && !hasAbout && !feed.length && !stream.length;
+// ── The 2026-12-14 composition (profile redesign): identity header, then a wide main column for the work and a
+// narrower side column for the person (about, details, links, photos, people, cities). Phones stack the same parts.
+const kindOf = new Map(record.map((x) => [x.id, x.kind]));
+const disco = works.map((x) => ({ ...x, k: kindOf.get(x.id) ?? 'single' }));
+// Kinds shown as filters only when there is something to filter: more than eight releases in at least two kinds.
+const KIND_PLURAL: Record<string, string> = { album: 'Albums', ep: 'EPs', single: 'Singles', mixtape: 'Mixtapes' };
+const kinds = (['album', 'ep', 'mixtape', 'single'] as const).map((k) => [k, disco.filter((x) => x.k === k).length] as const).filter(([, n]) => n > 0);
+const kindTabs = disco.length > 8 && kinds.length > 1 ? kinds : [];
+const DG_FIRST = 8;
+// One work leads the main column as "Featured" when there is a real reason: the member chose it, or it carries a story,
+// or it is the only release. Otherwise the discography speaks for itself.
+const featured = lead && (works.length === 1 || leadPicked || hasStory) ? lead : null;
+// The discography is everything they released (the featured work included, as on any artist page), once two or more exist.
+const discoList = works.length > 1 ? disco : [];
+// Photos: square thumbnails in the side column, six at most; the viewer opens them all at full quality.
+const THUMBS = 6;
+// Facts in the side column, each said once on the page.
+// The header says where they are (Bogo 2026-12-14: no duplicated location, no flags); About carries everything else once.
+const facts = [
+  roles.length > 1 ? { k: 'Specialties', v: roles.join(', '), href: null } : null,
+  page.since > 0 ? { k: CREATING_LABEL, v: String(page.since), href: null } : null,
+  p.genres.length ? { k: 'Genres', v: p.genres.slice(0, 4).join(', '), href: null } : null,
+  clans.length ? { k: 'Affiliations', v: clans.map((m) => m.clan.name).join(', '), href: clans.length === 1 ? clans[0]!.clan.href : null } : null,
+].filter(Boolean) as { k: string; v: string; href: string | null }[];
+// Expanded info, behind "More about": where they are this week and when they joined Opus.
+const factsMore = [
+  awayCity ? { k: 'Now in', v: awayCity.name, href: cityHref(awayCity.name) } : null,
+  joined ? { k: 'On Opus since', v: joined, href: null } : null,
+].filter(Boolean) as { k: string; v: string; href: string | null }[];
+const hasLinks = links.length > 0 || page.links.length > 0;
+const hasPeople = workedWith.length > 0;
+const showCities = rail && territory.length > 1;
+const showAbout = show('about') && hasMore;
+// Demos: what this viewer may hear, in the member's order (server rule: src/server/demos.ts profileDemos).
+const demoIdx = (id: string) => { const i = page.demoOrder.indexOf(id); return i < 0 ? 1e6 : i; };
+const demos = (DEMOS_ENABLED && viewer ? await profileDemos(db, ownerId, viewer).catch(() => []) : []).sort((a, b) => demoIdx(a.id) - demoIdx(b.id) || b.updatedAt - a.updatedAt);
+// Sessions: published availability, for signed-in members on a live profile. Nothing private reaches the page.
+const env = Astro.locals.runtime.env;
+const reqReady = !!viewer && p.status === 'published' ? await sessionRequestsReady(db).catch(() => false) : false;
+const avail = reqReady && viewer && !isOwner ? await publicAvailability(env, ownerId, viewer.id, { days: 14 }).catch(() => null) : null;
+const ownAvail = reqReady && isOwner ? await getAvailability(env, ownerId).catch(() => null) : null;
+const canRequest = !!avail && avail.mode !== 'connections-only' && avail.types.length > 0;
+const availShown = avail ?? (ownAvail && ownAvail.status !== 'off' ? { statusLabel: AVAIL_STATUS[ownAvail.status], remote: ownAvail.remote, inPerson: ownAvail.inPerson, types: ownAvail.types, mode: 'own' as const } : null);
+const nextFree = avail?.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
+// What can lead the page: a release they picked, a Demo (`demo:<id>`), or a contribution to someone else's record.
+const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;
+const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
+const featRel = featDemo || featCredit ? null : featured;
+const featItem = featRel ?? featCredit;
+const featKind = featItem ? [RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featItem.year].filter(Boolean).join(' · ') : '';
+const featBy = featItem ? (featCredit ? [featItem.artist, featItem.roles.join(', ')].filter(Boolean).join(' · ') : featItem.artist || p.displayName) : '';
+const featLabel = featDemo ? 'Featured demo' : featCredit ? 'Featured' : works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release';
+// Section rendering: an owner in edit mode gets hidden sections drawn (hidden) so the switches can preview them.
+const sec = (k: string) => editing || !page.hide.includes(k);
+const hid = (k: string) => page.hide.includes(k);
+const sideHas = (shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || showAbout || offers.length > 0 || (!!availShown && sec('availability'));
+const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
+const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
+const hasMain = (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!(live && liveAct) || !!featDemo || !!featCredit;
+const BIO_CLAMP = 320;
+// A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
+const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
+// Structured data for search engines: who this is, and only what the page itself shows (published profiles only).
+const ld = p.status === 'published' && !asVisitor ? JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'ProfilePage',
+  mainEntity: { '@type': 'Person', name: p.displayName, alternateName: '@' + p.handle, url: new URL('/' + p.handle, Astro.url).href,
+    ...(roles.length ? { jobTitle: roles.join(', ') } : {}), ...(where ? { homeLocation: { '@type': 'Place', name: where } } : {}),
+    ...(p.photoKey ? { image: new URL(mediaUrl(p.photoKey)!, Astro.url).href } : {}),
+    ...(p.bio ? { description: p.bio.slice(0, 300) } : {}),
+    sameAs: Object.values(p.links).filter((v): v is string => typeof v === 'string' && /^https:\/\//.test(v)) },
+}).replace(/</g, '\\u003c') : '';
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
-<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+  {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
     <div class="op">
-      {/* Masthead: the portrait, then the name as the largest thing on the page, with everything that says who they are set beside it. */}
-      <header class:list={['op-hd', { 'is-sparse': !p.bio && !page.tagline && !(live && liveAct) }]}>
-        {hero
-          ? <div class:list={['op-hd__ph', { 'is-art': !ownPhoto }]} style={`view-transition-name:pf-${p.handle};background-image:url(${hero})`} role="img" aria-label={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`}></div>
-          : <div class="op-hd__ph op-plate st-blank" style={`view-transition-name:pf-${p.handle}`} role="img" aria-label="No photo yet">
-              {isOwner && <a class="op-plate__add" href="/account/profile">Add a photo</a>}
-            </div>}
-        <div class="op-hd__id">
-          {founder && <p class="op-hd__over"><FounderMark /></p>}
-          <div class="op-hd__line">
-            <h1 class="op-hd__name">{p.displayName}</h1>
+      {/* Identity: the person first. A round portrait, the name as the largest type on the page, what they do, where
+          they are, and the actions, all read in one glance. Everything else about them lives in the side column. */}
+      <header class:list={['pf-hd', { 'has-tag': !!page.tagline }]}>
+        <div class:list={['pf-hd__av', { 'is-art': !ownPhoto && !!hero, 'st-blank': !hero }]} style={`view-transition-name:pf-${p.handle}`}>
+          {hero
+            ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority="high" />
+            : <span class="sr-only">No photo yet</span>}
+        </div>
+        <div class="pf-hd__id">
+          {founder && <p class="pf-hd__over"><FounderMark /></p>}
+          <h1 class:list={['pf-hd__name', { 'is-long': p.displayName.length > 22, 'is-xlong': p.displayName.length > 34 }]}>
+            <span>{p.displayName}</span>
             {p.verification === 'verified' && (
               <details class="mp__vf">
-                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={26} /></summary>
+                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={24} /></summary>
                 <div role="note">
                   <b>Opus Verified</b>
                   <p>Given by Opus, one person at a time, for real work in music. It can’t be bought or applied for.</p>
                 </div>
               </details>
             )}
-          </div>
-          {roles.length > 0 && <p class="op-hd__roles">{roles.map((r, i) => <span class:list={{ 'is-main': i === 0 }}>{r}</span>)}</p>}
-          {(where || awayCity || p.genres.length > 0) && (
-            <p class="op-hd__where">
-              {where && (worldCity ? <a href={cityHref(worldCity)}>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</a> : <span>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</span>)}
-              {awayCity && <a class="is-away" href={cityHref(awayCity.name)}>In {awayCity.name} now</a>}
-              {p.genres.length > 0 && <span>{p.genres.slice(0, 4).join(', ')}</span>}
+          </h1>
+          {/* One line: the one profession they lead with, then where they are (Bogo 2026-12-14). Other specialties live in About. */}
+          {(roles[0] || where) && (
+            <p class="pf-hd__roles">
+              {roles[0] && <span class="is-main">{roles[0]}</span>}
+              {where && (worldCity ? <a href={cityHref(worldCity)}>{where}</a> : <span>{where}</span>)}
             </p>
           )}
-          {page.tagline && <p class="op-hd__tag">{page.tagline}</p>}
-          {p.bio && <p class="op-hd__bio">{p.bio}</p>}
-          {(links.length > 0 || page.links.length > 0) && (
-            <div class="op-hd__links">
-              {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={22} /></div>}
-              {page.links.map((l) => <a class="op-hd__link" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} <i aria-hidden="true">↗</i></a>)}
-            </div>
-          )}
-          {live && liveAct && (
-            <div class="pvp op-live" role="status">
-              <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>Creating now</p>
-              <a class="pvp__t" href={live.href}>{live.title}</a>
-              <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}</span></div>
-              <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>
-            </div>
-          )}
-          <div class="op-hd__act">
-          {isOwner ? (
-            <>
-              <a class="btn-app btn-app--ghost" href="/account/profile">Edit profile</a>
-              <button class="btn-app btn-app--ghost" type="button" data-share data-guide="share-own">Share</button>
-              <details class="mp__more">
-                <summary aria-label="More">···</summary>
-                <div>
-                  <a class="mp__more-link" href="/works/add">Add a work</a>
-                  <a class="mp__more-link" href="/account/photos">Photos</a>
-                  <a class="mp__more-link" href="/account/page">Customize page</a>
-                  <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
-                  {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
-                </div>
-              </details>
-            </>
-          ) : !viewer ? (
-            <>
-              <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Connect</a>
-              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Message</a>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-            </>
-          ) : rel?.state === 'connected' ? (
-            <>
-              <button class="btn-app" type="button" data-message-handle={p.handle}>Message</button>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-              <span class="mp__state" data-conn-state="connected">Connected</span>
-            </>
-          ) : rel?.state === 'sent' ? (
-            <>
-              <span class="mp__state" data-conn-state="sent">Request sent</span>
-              <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-            </>
-          ) : rel?.state === 'received' ? (
-            <>
-              <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-              <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
-            </>
-          ) : rel?.state === 'none' ? (
-            <>
-              <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
-              <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-            </>
-          ) : <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>}
-          {viewer && !isOwner && (
-            <details class="mp__more">
-              <summary aria-label="More actions">···</summary>
-              <div>
-                {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
-                {rel?.state === 'connected' && <a class="mp__more-link" href="/network">My Network</a>}
-                <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
-                <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
-              </div>
-            </details>
-          )}
-          </div>
+          {page.tagline && <p class="pf-hd__tag">{page.tagline}</p>}
           {(shared.mutualCount > 0 || shared.works.length > 0) && (
             <div class="mp__shared">
               {shared.mutuals.length > 0 && <Fragment set:html={facesHtml(shared.mutuals)} />}
@@ -351,13 +327,74 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </div>
           )}
         </div>
+        <div class="pf-hd__act">
+          {editing ? (
+            <>
+              <a class="btn-app btn-app--ghost" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
+              <button class="btn-app" type="button" data-ed-save>Save</button>
+            </>
+          ) : isOwner ? (
+            <>
+              <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
+              {reqReady && <a class="btn-app btn-app--ghost" href="/account/availability">Availability</a>}
+              <details class="mp__more">
+                <summary aria-label="More">···</summary>
+                <div>
+                  <button type="button" class="mp__more-plain" data-share data-guide="share-own">Share</button>
+                  {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
+                  <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
+                  {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
+                </div>
+              </details>
+            </>
+          ) : !viewer ? (
+            <>
+              {/* A visitor gets one way in; connecting and messaging are for members. */}
+              <a class="btn-app" href="/sign-up">Join Opus</a>
+              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
+            </>
+          ) : (
+            <>
+              {/* Visitor: Request session (when they publish availability), Message, Connect, More (Bogo 2026-12-14). */}
+              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request session</button>}
+              {rel?.state === 'connected' ? (
+                <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-message-handle={p.handle}>Message</button>
+              ) : rel?.state === 'none' ? (
+                <>
+                  <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
+                  <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-connect-open aria-haspopup="dialog">Connect</button>
+                </>
+              ) : rel?.state === 'sent' ? (
+                <>
+                  <span class="mp__state" data-conn-state="sent">Request sent</span>
+                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
+                </>
+              ) : rel?.state === 'received' ? (
+                <>
+                  <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
+                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+                </>
+              ) : null}
+              <details class="mp__more">
+                <summary aria-label="More actions">···</summary>
+                <div>
+                  <button type="button" class="mp__more-plain" data-share>Share</button>
+                  {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
+                  {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
+                  <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+                  <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
+                </div>
+              </details>
+            </>
+          )}
+        </div>
       </header>
-      {/* The colophon: the two dates as a quiet detail, and the page's own address, which copies on a tap. */}
-      <div class="op-col">
-        <p>{page.since > 0 && <span><small>{CREATING_LABEL}</small>{page.since}</span>}{since && <span><small>{DISCOVERED_LABEL}</small>{since}</span>}</p>
-        {p.status === 'published' && <button type="button" data-share data-quiet>opuscollect.net/{p.handle}</button>}
-      </div>
-      {invites.length > 0 && <p class="notice" style="margin-top:20px"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
+      {editing && <ProfileEditor handle={p.handle} page={page} todo={todo} reqReady={reqReady}
+        releases={works.map((x) => ({ id: x.id, title: x.title, sub: [RELEASE_KINDS[(kindOf.get(x.id) ?? 'single') as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ') }))}
+        credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
+        demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
+        sections={[['demos', 'Demos'], ['works', 'Discography'], ['credits', 'Credits'], ['availability', 'Availability'], ['photos', 'Photos'], ['about', 'Highlights'], ['posts', 'Posts'], ['cities', 'Cities']]} />}
+      {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
       {viewer && !isOwner && rel?.state === 'none' && (
@@ -386,194 +423,249 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
 
-
-      {isEmpty && !isOwner && offers.length === 0 && <p class="mp__new">{p.displayName} is new to Opus. Their work will appear here.</p>}
-      {isEmpty && isOwner && todo.length === 0 && <p class="mp__new">Your work will appear here as you add it.</p>}
-      <div class="op-body">
-          {order.map((key) => key === 'photos' ? photos.length > 0 && (
-            <section class="op-sec" id="photos">
-              <div class="op-sec__h"><h2>Photos</h2>{isOwner && <a href="/account/photos">Manage</a>}</div>
-              <div class="op-sec__b">
-                {[['clg--d', photoRows], ['clg--m', photoRowsPhone]].map(([cls, rows]) => (
-                  <div class:list={['clg', cls as string]} data-lbx-set>{(rows as typeof photoRows).map((row) => (
-                    <div class="clg__row">{row.map((x) => (
-                      <a href={x.url} data-lbx={x.i} style={`--r:${x.r}`} aria-label={`Photo ${x.i + 1} of ${shots.length}, open`}><img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" /></a>
-                    ))}</div>
-                  ))}</div>
-                ))}
+      <div class:list={['pf-body', { 'no-main': !hasMain, 'no-side': !hasSide }]}>
+        {/* About comes first in reading order (right after the name on phones); on desktop it heads the side column. */}
+        {(p.bio || facts.length > 0 || factsMore.length > 0 || hasLinks) && (
+          <aside class="pf-about" aria-label={`About ${p.displayName}`} data-about>
+            <h2 class="pf-about__h">About</h2>
+            {p.bio && (
+              <div class:list={['pf-bio', { 'is-long': p.bio.length > BIO_CLAMP }]} data-bio>
+                <p>{p.bio}</p>
               </div>
-            </section>
-          ) : key === 'works' ? show('works') && works.length > 0 && (
-            <section class="op-sec" id="works">
-              <div class="op-sec__h"><h2>Collection</h2><small>{works.length} {works.length === 1 ? 'release' : 'releases'}</small>{isOwner && <a href="/works/add">Add</a>}</div>
-              <div class="op-sec__b">
-                {lead && leadStory && (
-                  <div class="rl-lead">
-                    <a class="rl-lead__c" href={`/r/${lead.id}`} aria-label={lead.title}><span class:list={['rl__cover', 'op-art', { 'st-blank': !lead.cover }]} style={lead.cover ? `background-image:url(${lead.cover})` : ''}></span></a>
-                    <div class="rl-lead__t">
-                      <small class="rl__k">{lead.kind}</small>
-                      <h3><a href={`/r/${lead.id}`}>{lead.title}</a></h3>
-                      {lead.by && <p class="rl-lead__by">{lead.by}</p>}
-                      {lead.about && <p class="rl__about">{lead.about}</p>}
-                      {isOwner && !lead.about && lead.own && <a class="op-quiet" href={`/works/${lead.id}`}>Add a line about it</a>}
-                      {(lead.with || lead.listen.length > 0) && (
-                        <div class="rl__meta">
-                          <MadeWith with={lead.with} />
-                          {lead.listen.map((l) => <a class="wk__l" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} ↗</a>)}
-                        </div>
-                      )}
+            )}
+            {facts.length > 0 && (
+              <dl class="pf-facts">{facts.map((f) => (
+                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
+              ))}</dl>
+            )}
+            {factsMore.length > 0 && (
+              <dl class="pf-facts pf-facts--more" data-facts-more hidden>{factsMore.map((f) => (
+                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
+              ))}</dl>
+            )}
+            {(p.bio.length > BIO_CLAMP || factsMore.length > 0) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
+            {hasLinks && (
+              <div class="pf-links">
+                {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={20} /></div>}
+                {page.links.length > 0 && <ul role="list">{page.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener nofollow ugc"><span>{l.label}</span><i aria-hidden="true">↗</i></a></li>)}</ul>}
+              </div>
+            )}
+          </aside>
+        )}
+
+        <div class="pf-main">
+          {live && liveAct && (
+            <div class="pvp pf-live" role="status">
+              <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>Creating now</p>
+              <a class="pvp__t" href={live.href}>{live.title}</a>
+              <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}</span></div>
+              <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>
+            </div>
+          )}
+
+          {/* Featured: one thing, said simply (Bogo 2026-12-14): artwork, type · year, title, artist, an optional line, Listen and View credits. */}
+          {(featDemo || (featItem && (featCredit || show('works')))) && (
+            <section class="pf-sec" id="featured" aria-labelledby="h-featured">
+              <div class="pf-sec__h"><h2 id="h-featured">{featLabel}</h2></div>
+              {featDemo ? (
+                <div class="ft ft--demo">
+                  <div class="ft__t">
+                    <small class="ft__k">Demo{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</small>
+                    <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={`/demos/${featDemo.id}`}>{featDemo.title}</a></h3>
+                    <p class="ft__by">{p.displayName}</p>
+                    {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
+                    <Fragment set:html={playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
+                  </div>
+                </div>
+              ) : featItem && (
+                <div class="ft">
+                  <a class="ft__c" href={`/r/${featItem.id}`} aria-label={`${featItem.title}, open`}>
+                    {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="212" height="212" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                  </a>
+                  <div class="ft__t">
+                    <h3 class:list={{ 'is-long': featItem.title.length > 36 }}><a href={`/r/${featItem.id}`}>{featItem.title}</a></h3>
+                    {featKind && <small class="ft__k">{featKind}</small>}
+                    {featBy && <p class="ft__by">{featBy}</p>}
+                    {featItem.about && <p class="ft__about">{featItem.about}</p>}
+                    <div class="ft__acts">
+                      {featItem.listen[0] && <a class="btn-app btn-app--sm" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Listen</a>}
+                      <a class="btn-app btn-app--ghost btn-app--sm" href={`/r/${featItem.id}`}>View credits</a>
                     </div>
                   </div>
-                )}
-                {grid.length > 0 && (
-                  <ul class:list={['rl', { 'rl--even': !leadStory && grid.length <= 4 }]} role="list" data-works style={`--cols:${cols};--first:${gridFirst}`}>{grid.map((x, i) => (
-                    <li class:list={{ 'is-more': i >= gridFirst }}>
-                      <a class="rl__a" href={`/r/${x.id}`}>
-                        <span class:list={['rl__cover', 'op-art', { 'st-blank': !x.cover }]} style={x.cover ? `background-image:url(${x.cover})` : ''}></span>
-                        <b class="rl__n">{x.title}</b>
-                      </a>
-                      <small class="rl__k">{[x.kind, x.by].filter(Boolean).join(' · ')}</small>
-                      {x.about && <p class="rl__about">{x.about}</p>}
-                      {(x.with || x.listen.length > 0) && (
-                        <div class="rl__meta">
-                          <MadeWith with={x.with} />
-                          {x.listen.map((l) => <a class="wk__l" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} ↗</a>)}
-                        </div>
-                      )}
-                    </li>
-                  ))}</ul>
-                )}
-                {grid.length > gridFirst && <button class="mp__allb" type="button" data-all-works>Show all {works.length}</button>}
-              </div>
+                </div>
+              )}
             </section>
-          ) : show('credits') && creditN > 0 && (
-            <section class="op-sec" id="credits">
-              <div class="op-sec__h"><h2>Credited on</h2><small>{creditN} {creditN === 1 ? 'work' : 'works'}</small>{isOwner && <a href="/works/add">Add</a>}</div>
-              <div class="op-sec__b">
-                {roleTabs.length > 1 && (
-                  <div class="op-flt" role="group" aria-label="Show by role" data-role-filter>
-                    <button type="button" aria-pressed="true" data-role="">All</button>
-                    {roleTabs.map(([r, n]) => <button type="button" aria-pressed="false" data-role={r}>{r} <i>{n}</i></button>)}
+          )}
+
+          {/* Demos: a tracklist (Bogo 2026-12-14). Only what this viewer may hear is here; the server decides (profileDemos). */}
+          {demos.length > 0 && sec('demos') && (
+            <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" hidden={hid('demos')}>
+              <div class="pf-sec__h"><h2 id="h-demos">Demos</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
+              <ol class="dtl" role="list">{demos.map((d, i) => (
+                <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id}>
+                  <div class="dtl__t">
+                    <a href={`/demos/${d.id}`}><b>{d.title}</b></a>
+                    <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
+                    {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
                   </div>
-                )}
-                <ul class:list={['crd', { 'is-long': creditN > 6 }]} role="list" data-credits>
-                  {creditRows.map((x, i) => (
-                    <li class:list={{ 'is-more': i >= CREDITS_FIRST }} data-roles={x.roles.join('|')}><a href={`/r/${x.id}`}>
-                      <span class:list={['crd__art', 'op-art', { 'st-blank': !x.cover }]} style={x.cover ? `background-image:url(${x.cover})` : ''}></span>
-                      <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
-                      <span class="crd__role">{x.roles.join(', ')}</span>
-                    </a></li>
-                  ))}
-                  {p.credits.map((c, i) => {
-                    const inner = <><span class="crd__art op-art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
-                    return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }} data-roles={c.role}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
-                  })}
-                </ul>
-                {creditN > CREDITS_FIRST && <button class="mp__allb" type="button" data-all-credits>Show all {creditN}</button>}
-              </div>
+                  <Fragment set:html={playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
+                  <details class="mp__more dtl__more">
+                    <summary aria-label={`More for ${d.title}`}>···</summary>
+                    <div>
+                      <a class="mp__more-link" href={`/demos/${d.id}`}>Open</a>
+                      {isOwner ? (
+                        <>
+                          <button type="button" class="mp__more-plain" data-demo-feature={d.id}>{featDemo?.id === d.id ? 'Stop featuring' : 'Feature on profile'}</button>
+                          {demos.length > 1 && i > 0 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="-1">Move up</button>}
+                          {demos.length > 1 && i < demos.length - 1 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="1">Move down</button>}
+                          <a class="mp__more-link" href={`/demos/${d.id}#settings`}>Edit, visibility and audio</a>
+                        </>
+                      ) : (
+                        <>
+                          {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request a session on this</button>}
+                          <button type="button" class="mp__more-plain" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>
+                        </>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              ))}</ol>
+              {demos.length > 5 && <button class="pf-all" type="button" data-all-demos>Show all {demos.length}</button>}
+            </section>
+          )}
+
+          {mainOrder.map((key) => key === 'works' ? sec('works') && discoList.length > 0 && (
+            <section class="pf-sec" id="works" aria-labelledby="h-works" data-sec="works" hidden={hid('works')}>
+              <div class="pf-sec__h"><h2 id="h-works">Discography</h2><small>{discoList.length}</small></div>
+              {kindTabs.length > 0 && (
+                <div class="pf-flt" role="group" aria-label="Show by type" data-kind-filter>
+                  <button type="button" aria-pressed="true" data-kind="">All</button>
+                  {kindTabs.map(([k, n]) => <button type="button" aria-pressed="false" data-kind={k}>{KIND_PLURAL[k]} <i>{n}</i></button>)}
+                </div>
+              )}
+              <ul class="dg" role="list" data-works>{discoList.map((x, i) => (
+                <li class:list={{ 'is-more': i >= DG_FIRST }} data-kind={x.k}>
+                  <a href={`/r/${x.id}`}>
+                    {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                    <b>{x.title}</b>
+                    <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
+                  </a>
+                </li>
+              ))}</ul>
+              {discoList.length > DG_FIRST && <button class="pf-all" type="button" data-all-works>Show all {discoList.length}</button>}
+            </section>
+          ) : sec('credits') && creditN > 0 && (
+            <section class="pf-sec" id="credits" aria-labelledby="h-credits" data-sec="credits" hidden={hid('credits')}>
+              <div class="pf-sec__h"><h2 id="h-credits">Credits</h2><small>{creditN}</small></div>
+              {roleTabs.length > 1 && (
+                <div class="pf-flt" role="group" aria-label="Show by role" data-role-filter>
+                  <button type="button" aria-pressed="true" data-role="">All</button>
+                  {roleTabs.map(([r, n]) => <button type="button" aria-pressed="false" data-role={r}>{r} <i>{n}</i></button>)}
+                </div>
+              )}
+              <ul class:list={['crd', { 'crd--grid': creditGrid }]} role="list" data-credits>
+                {creditRows.map((x, i) => (
+                  <li class:list={{ 'is-more': i >= CREDITS_FIRST }} data-roles={x.roles.join('|')}><a href={`/r/${x.id}`}>
+                    {x.cover ? <img class="pf-art crd__art" src={x.cover} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <span class="pf-art crd__art st-blank" aria-hidden="true"></span>}
+                    <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
+                    <span class="crd__role">{x.roles.join(', ')}</span>
+                  </a></li>
+                ))}
+                {p.credits.map((c, i) => {
+                  const inner = <><span class="pf-art crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
+                  return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }} data-roles={c.role}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
+                })}
+              </ul>
+              {creditN > CREDITS_FIRST && <button class="pf-all" type="button" data-all-credits>Show all {creditN}</button>}
             </section>
           ))}
-          {offers.length > 0 && (
-            <section class="op-sec" id="services">
-              <div class="op-sec__h"><h2>Services</h2>{isOwner && <a href="/services/mine">Manage</a>}</div>
-              <div class="op-sec__b">
-              {(
-                <ul class="rows mp__svc" role="list">{offers.map((x) => (
-                  <li>
-                    <a class="mp__svc-a" href={'/services/' + x.id}>
-                      <b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b>
-                      <small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small>
-                    </a>
-                    <span class="mp__svc-p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
-                  </li>
-                ))}</ul>
-              )}
-              </div>
-            </section>
-          )}
-          {workingOn.length > 0 && (
-            <section class="op-sec" id="working-on">
-              <div class="op-sec__h"><h2>Working on</h2>{isOwner && <a href="/demos">Manage</a>}</div>
-              <div class="op-sec__b">
-                <ul class="dm-on dm-list" role="list">{workingOn.map((d) => (
-                  <li class="dm-row">
-                    <a class="dm-row__t" href={d.href}><b>{d.title}</b><small>{d.needs.length ? 'Needs ' + d.needs.map(needLabel).join(' · ').toLowerCase() : 'Unfinished'}</small></a>
-                    {d.current && <Fragment set:html={playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' })} />}
-                  </li>
-                ))}</ul>
-              </div>
-            </section>
-          )}
-          {stream.length > 0 && (
-            <section class="op-sec" id="feed">
-              <div class="op-sec__h"><h2>Posts</h2></div>
-              <div class="op-sec__b"><ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul></div>
-            </section>
-          )}
+
           {ahead.length > 0 && (
-            <section class="op-sec">
-              <div class="op-sec__h"><h2>Coming up</h2></div>
-              <div class="op-sec__b">
+            <section class="pf-sec" aria-labelledby="h-ahead">
+              <div class="pf-sec__h"><h2 id="h-ahead">Coming up</h2></div>
               <ul class="act" role="list">{ahead.map((f) => (
                 <li><a href={f.href}>
-                  <span class:list={['act__i', 'op-art', { 'is-round': f.round, 'st-blank': !f.image }]} style={f.image ? `background-image:url(${f.image})` : ''}></span>
+                  <span class:list={['act__i', 'pf-art', { 'is-round': f.round, 'st-blank': !f.image }]} style={f.image ? `background-image:url(${f.image})` : ''}></span>
                   <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
                 </a></li>
               ))}</ul>
-              </div>
             </section>
           )}
-          {(workedWith.length > 0 || clans.length > 0) && (
-            <section class="op-sec">
-              <div class="op-sec__h"><h2>Works with</h2></div>
-              <div class="op-sec__b">
-              {workedWith.length > 0 && (
-                <ul class="op-ppl" role="list">{workedWith.slice(0, 12).map((f) => (
+          {stream.length > 0 && sec('posts') && (
+            <section class="pf-sec" id="feed" aria-labelledby="h-feed" data-sec="posts" hidden={hid('posts')}>
+              <div class="pf-sec__h"><h2 id="h-feed">Posts</h2></div>
+              <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
+            </section>
+          )}
+        </div>
+
+        {sideHas && (
+          <div class="pf-side">
+            {/* Availability: only what they published, never why a time is taken (Bogo 2026-12-14). */}
+            {availShown && sec('availability') && (
+              <section class="pf-sec pf-sec--s" id="availability" aria-labelledby="h-avail" data-sec="availability" hidden={hid('availability')}>
+                <div class="pf-sec__h"><h2 id="h-avail">Availability</h2></div>
+                <p class="pf-av"><i class:list={['pf-av__dot', { 'is-on': availShown.mode !== 'connections-only' }]} aria-hidden="true"></i><b>{availShown.statusLabel}</b></p>
+                <p class="pf-av__l">{[availShown.remote && availShown.inPerson ? 'Remote and in person' : availShown.remote ? 'Remote' : availShown.inPerson ? 'In person' : '', availShown.types.slice(0, 3).map(typeLabel).join(', ')].filter(Boolean).join(' · ')}</p>
+                {nextFree && <p class="pf-av__l">Next open: {nextFree}</p>}
+                {canRequest ? <button class="btn-app btn-app--ghost btn-app--sm pf-av__go" type="button" data-sheet-open="rq-sheet">View availability</button>
+                  : isOwner ? <a class="btn-app btn-app--ghost btn-app--sm pf-av__go" href="/account/availability">Edit availability</a>
+                  : availShown.mode === 'connections-only' ? <p class="pf-av__l">Connect with {p.displayName.split(' ')[0]} to request a session.</p> : null}
+              </section>
+            )}
+            {shots.length > 0 && sec('photos') && (
+              <section class="pf-sec pf-sec--s" id="photos" aria-labelledby="h-photos" data-sec="photos" hidden={hid('photos')}>
+                <div class="pf-sec__h"><h2 id="h-photos">Photos</h2>{shots.length > 1 && <small>{shots.length}</small>}</div>
+                <ul class:list={['pf-ph', `pf-ph--${Math.min(shots.length, 3)}`]} role="list">{shots.slice(0, THUMBS).map((x, i) => (
+                  <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Photo ${i + 1} of ${shots.length}, open` : 'Open photo'}>
+                    <img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" width="104" height="104" />
+                    {i === THUMBS - 1 && shots.length > THUMBS && <span class="pf-ph__n" aria-hidden="true">+{shots.length - THUMBS}</span>}
+                  </a></li>
+                ))}</ul>
+              </section>
+            )}
+            {showAbout && (
+              <section class="pf-sec pf-sec--s" aria-labelledby="h-acc" data-sec="about" hidden={hid('about')}>
+                <div class="pf-sec__h"><h2 id="h-acc">Highlights</h2></div>
+                <div class="op-about">
+                  {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
+                  {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
+                  {p.portfolio.length > 0 && <ul class="mp__links" role="list">{p.portfolio.map((x) => <li><a href={x.url} target="_blank" rel="noopener nofollow ugc">{x.title || new URL(x.url).hostname} ↗</a></li>)}</ul>}
+                </div>
+              </section>
+            )}
+            {offers.length > 0 && (
+              <section class="pf-sec pf-sec--s" id="services" aria-labelledby="h-svc">
+                <div class="pf-sec__h"><h2 id="h-svc">Services</h2></div>
+                <ul class="pf-svc" role="list">{offers.map((x) => (
+                  <li><a href={'/services/' + x.id}>
+                    <span><b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b><small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small></span>
+                    <span class="pf-svc__p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
+                  </a></li>
+                ))}</ul>
+              </section>
+            )}
+            {hasPeople && (
+              <section class="pf-sec pf-sec--s" aria-labelledby="h-with">
+                <div class="pf-sec__h"><h2 id="h-with">Works with</h2></div>
+                <ul class="pf-ppl" role="list">{workedWith.slice(0, 6).map((f) => (
                   <li><Person name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={[f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ')} /></li>
-                ))}{workedWith.length > 12 && <li class="is-n">and {workedWith.length - 12} more</li>}</ul>
-              )}
-              {clans.length > 0 && (
-                <ul class="mp__groups" role="list" aria-label="Groups">
-                  {clans.map((m) => (
-                    <li><a href={m.clan.href} title={[m.clan.typeLabel, m.roles.join(', ')].filter(Boolean).join(' · ')}>
-                      <span class:list={['mp__gl', { 'st-blank': !m.clan.photo }]} style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}></span>
-                      <span class="mp__gn">{m.clan.name}</span>
-                    </a></li>
-                  ))}
-                </ul>
-              )}
-              </div>
-            </section>
-          )}
-          {show('about') && hasMore && (
-            <section class="op-sec">
-              <div class="op-sec__h"><h2>About</h2></div>
-              <div class="op-sec__b op-about">
-              {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
-              {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
-              {p.portfolio.length > 0 && <ul class="mp__links" role="list">{p.portfolio.map((x) => <li><a href={x.url} target="_blank" rel="noopener nofollow ugc">{x.title || new URL(x.url).hostname} ↗</a></li>)}</ul>}
-              </div>
-            </section>
-          )}
-          {/* Cities are doors into World: home first, then where they have connections or have been. */}
-          {rail && territory.length > 1 && (
-            <section class="op-sec" id="cities">
-              <div class="op-sec__h"><h2>Cities</h2>{isOwner && <a href="/account/page#cities">Edit</a>}</div>
-              <div class="op-sec__b">
-              <ul class="op-cities" role="list">{territory.map((t) => (
-                <li><a href={cityHref(t.name)}><b>{flagOf(PLACE_BY_ID.get(t.id)?.country) && <i class="lp__flag" aria-hidden="true">{flagOf(PLACE_BY_ID.get(t.id)?.country)}</i>}{t.name}</b><small>{[t.kind === 'home' ? 'Based here' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small><i aria-hidden="true">→</i></a></li>
-              ))}</ul>
-              </div>
-            </section>
-          )}
-          {/* The owner's own to-do, closed and last: the page above is what everyone else sees. */}
-          {isOwner && todo.length > 0 && (
-            <details class="op-todo">
-              <summary><span>Finish your profile</span><small>{todo.length} {todo.length === 1 ? 'suggestion' : 'suggestions'} · only you see this</small><i aria-hidden="true"></i></summary>
-              <ul role="list">{todo.map((u) => <li><b>{u.label}</b><span>{u.hint}</span><a href={u.href}>{u.cta}</a></li>)}</ul>
-            </details>
-          )}
+                ))}{workedWith.length > 6 && <li class="is-n">and {workedWith.length - 6} more</li>}</ul>
+              </section>
+            )}
+            {showCities && sec('cities') && (
+              <section class="pf-sec pf-sec--s" id="cities" aria-labelledby="h-cities" data-sec="cities" hidden={hid('cities')}>
+                <div class="pf-sec__h"><h2 id="h-cities">Cities</h2></div>
+                <ul class="op-cities" role="list">{territory.map((t) => (
+                  <li><a href={cityHref(t.name)}><b>{t.name}</b><small>{[t.kind === 'home' ? 'Based here' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small><i aria-hidden="true">→</i></a></li>
+                ))}</ul>
+              </section>
+            )}
+          </div>
+        )}
       </div>
+      {canRequest && avail && <RequestSession handle={p.handle} name={p.displayName} avail={avail}
+        refs={[...demos.filter((d) => d.audience === 'public' || d.audience === 'connections').map((d) => ({ v: 'demo:' + d.id, label: d.title + ' (demo)' })), ...works.slice(0, 20).map((x) => ({ v: 'work:' + x.id, label: x.title }))]} />}
       {shots.length > 0 && (
         <dialog class="lbx" data-lbx-dlg aria-label={`Photos by ${p.displayName}`}>
           <figure class="lbx__fig"><img data-lbx-img alt="" /></figure>
@@ -584,7 +676,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
       <footer class="op-ft">
-        <a href={viewer ? '/world' : '/sign-up'}>Be a part of the collective. <i aria-hidden="true">→</i></a>
+        {!viewer && <a href="/sign-up">Be a part of the collective. <i aria-hidden="true">→</i></a>}
         <small>opuscollect.net</small>
       </footer>
     </div>
@@ -593,167 +685,195 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 </BaseLayout>
 
 <style>
-  /* ───────── The Opus profile ─────────
-     One wide page on a two-column measure: a narrow left column (the portrait, then each section's name) and a wide
-     right column (the name, then the work). Hairlines separate; nothing sits in a box. Type carries the hierarchy:
-     the name is the largest thing, section names are plain sentence case, tracked caps are kept for the colophon and
-     one caption. Colour comes only from the member's photographs and artwork. People other than the member are drawn
-     with the shared Person component (system.css). This block is the whole design: no earlier layouts remain. */
+  /* ───────── The Opus profile (redesign 2026-12-14) ─────────
+     Desktop: an identity header across the page, then two columns: the work (about two thirds) and the person (a
+     third: about, details, links, photos, people, cities). Phones: the same parts stacked in reading order.
+     No boxes around content, no hairlines between sections: space and headings carry the structure. Colour comes only
+     from the member's photographs and artwork. */
   .mp { position: relative; }
-  .op { --col: 300px; --ph: clamp(300px, 30vw, 380px); --gap: clamp(28px, 4vw, 56px); max-width: var(--w-wide); margin: 0 auto; padding: clamp(24px, 4vw, 56px) var(--gutter) 72px; text-align: left; }
-  .op-art:not(.st-blank) { display: block; }
-  .op-art { aspect-ratio: 1; border-radius: var(--r-xs); background: var(--surface-sunken) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); }
-  .op-art.is-round { border-radius: 50%; }
+  .op { --side: clamp(280px, 28vw, 340px); --col-gap: clamp(40px, 5vw, 72px); max-width: var(--w-wide); margin: 0 auto; padding: clamp(28px, 4vw, 56px) var(--gutter) 72px; text-align: left; }
+  .pf-art { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-xs); background: var(--surface-sunken) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line-faint); }
+  img.pf-art { height: auto; box-shadow: 0 0 0 1px var(--line-faint); }
+  .pf-art.is-round { border-radius: 50%; }
   .lp__flag { margin-right: .45em; font-style: normal; font-size: .9em; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* Draft line (owner only) */
   .mp-preview { display: flex; justify-content: center; padding: 10px var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface-sunken); font-size: var(--fs-sub); color: var(--text-2); }
   .mp-preview b { color: var(--text); font-weight: var(--fw-ui); }
 
-  /* Masthead: the portrait and the identity start on one line; the name leads. */
-  .op-hd { display: grid; grid-template-columns: var(--ph) minmax(0, 1fr); gap: var(--gap); align-items: center; }
-  .op-hd__ph { align-self: start; }
-  .op-hd__ph { aspect-ratio: 4 / 5; border-radius: var(--r-xs); background: var(--surface-sunken) center 22% / cover no-repeat; }
-  .op-hd__ph.is-art { aspect-ratio: 1; background-position: center; box-shadow: inset 0 0 0 1px var(--line); }
-  /* No photo: a composed plate, still the quiet mark, never a dead grey box. */
-  .op-hd__ph.st-blank { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-panel); background: radial-gradient(120% 90% at 30% 20%, var(--fill-2), var(--fill) 70%); box-shadow: none; overflow: hidden; }
-  .op-hd__ph.st-blank::before { width: 28%; max-width: 84px; opacity: .22; }
-  .op-plate__add { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 16px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; }
-  .op-plate__add:hover { color: var(--text); background: var(--surface-hover); }
-  .is-founder .op-hd__ph { box-shadow: 0 0 0 1px color-mix(in oklab, #c99a3c 55%, transparent); }
-  .op-hd__id { min-width: 0; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; }
-  .op-hd__act { padding-top: 28px; }
-  .op-hd__over { margin: 0 0 14px; }
-  .op-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; letter-spacing: .2em; }
-  .op-hd__line { display: flex; align-items: flex-end; gap: 14px; max-width: 100%; position: relative; }
-  .op-hd__name { margin: -0.06em 0 0; font-size: clamp(2.75rem, 1.2rem + 4.6vw, 5.25rem); font-weight: var(--fw-title); letter-spacing: -0.045em; line-height: .96; text-wrap: balance; overflow-wrap: anywhere; }
-  .op-hd__roles { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 18px 0 0; font-size: clamp(17px, 1rem + .45vw, 21px); line-height: 1.35; color: var(--text-3); }
-  .op-hd__roles .is-main { color: var(--text); font-weight: var(--fw-ui); }
-  .op-hd__roles span + span::before { content: '/'; margin: 0 .6em; color: var(--line-strong); font-weight: 400; }
-  .op-hd__where { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 8px 0 0; font-size: var(--fs-ui); color: var(--text-3); }
-  .op-hd__where > * + *::before { content: '·'; margin: 0 .7em; color: var(--text-3); }
-  .op-hd__where a { color: inherit; text-decoration: none; } .op-hd__where a:hover { color: var(--text); }
-  .op-hd__where .is-away { color: var(--text-2); }
-  .op-hd__tag { margin: 24px 0 0; max-width: 30ch; font-size: clamp(20px, 1rem + .8vw, 26px); font-weight: var(--fw-ui); line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
-  .op-hd__bio { margin: 20px 0 0; max-width: 60ch; font-size: var(--fs-body); line-height: 1.6; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
-  .op-hd__tag + .op-hd__bio { margin-top: 12px; }
-  .op-hd__links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 16px; }
-  .mp__soc { margin: 0 0 0 -9px; }
-  .mp__soc :global(.soc) { justify-content: flex-start; gap: 0; margin: 0; }
-  .mp__soc :global(.soc a) { width: 40px; height: 40px; box-shadow: none; color: var(--text); }
-  .op-hd__link { font-size: var(--fs-ui); color: var(--text-2); text-decoration: none; } .op-hd__link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
-  .op-hd__link i { font-style: normal; color: var(--text-3); }
-  .op-hd__act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  /* ── Identity ── portrait, name, roles, place, actions. */
+  .pf-hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'av id act'; align-items: center; column-gap: clamp(24px, 3vw, 44px); }
+  .pf-hd__av { grid-area: av; position: relative; width: clamp(128px, 11.5vw, 168px); aspect-ratio: 1; border-radius: 50%; }
+  .pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: 50%; }
+  .pf-hd__av.is-art img { border-radius: var(--r-md); }
+  .pf-hd__av.is-art { border-radius: var(--r-md); }
+  .pf-hd__av.st-blank { border-radius: 50%; }
+  .pf-hd__av.st-blank::before { width: 30%; max-width: 48px; }
+  .is-founder .pf-hd__av:not(.is-art)::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px color-mix(in oklab, #c99a3c 70%, transparent); pointer-events: none; }
+  .pf-hd__add { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-meta); font-weight: var(--fw-ui); text-decoration: none; white-space: nowrap; }
+  .pf-hd__id { grid-area: id; min-width: 0; }
+  .pf-hd__over { margin: 0 0 10px; }
+  .pf-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; background: none; letter-spacing: .18em; }
+  .pf-hd__name { display: flex; align-items: center; gap: 12px; margin: 0; font-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.5rem); font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.02; }
+  .pf-hd__name.is-long { font-size: clamp(2rem, 1.3rem + 1.9vw, 2.75rem); }
+  .pf-hd__name.is-xlong { font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.25rem); }
+  .pf-hd__name > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+  .pf-hd__roles { display: flex; flex-wrap: wrap; margin: 12px 0 0; font-size: clamp(16px, .9rem + .35vw, 19px); line-height: 1.35; color: var(--text-2); }
+  .pf-hd__roles .is-main { color: var(--text); font-weight: var(--fw-ui); }
+  .pf-hd__roles > :not(:last-child)::after { content: '·'; margin: 0 .5em; color: var(--text-3); font-weight: 400; }
+  .pf-hd__roles a { color: inherit; text-decoration: none; } .pf-hd__roles a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+  .pf-hd__meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 8px 0 0; font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .pf-hd__meta:empty { display: none; }
+  .pf-hd__meta > :not(:last-child)::after { content: '·'; margin: 0 .6em; color: var(--text-3); }
+  .pf-hd__meta a { color: var(--text-2); text-decoration: none; } .pf-hd__meta a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .pf-hd__tag { margin: 10px 0 0; max-width: 46ch; font-size: var(--fs-body); line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+  .pf-hd__act { grid-area: act; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .pf-hd__act > :global(.btn-app) { white-space: nowrap; }
   .mp__state { display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
   .mp__state::before { content: ''; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
+  .pf-note { margin-top: 24px; }
+
   /* The "···" menu and the Verified note share the menu surface. */
   .mp__more { position: relative; }
   .mp__more summary { list-style: none; display: grid; place-items: center; width: var(--h-ctl); height: var(--h-ctl); border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; color: var(--text-2); letter-spacing: 1px; }
   .mp__more summary::-webkit-details-marker, .mp__vf summary::-webkit-details-marker { display: none; }
   .mp__more summary:hover { color: var(--text); background: var(--surface-hover); }
   .mp__more summary:focus-visible, .mp__vf summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .mp__more div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); }
+  .mp__more div { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); }
   .mp__more button, .mp__more-link { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; cursor: pointer; }
   .mp__more button { color: var(--danger); } .mp__more button.mp__more-plain { color: var(--text); }
   .mp__more button:hover, .mp__more-link:hover { background: var(--surface-hover); }
   :global(.mp__sheet) { display: grid; gap: 2px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-  :global(.mp__sheet button), :global(.mp__sheet .mp__more-link) { display: block; width: 100%; min-height: var(--h-ctl-lg); padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-body); text-decoration: none; display: flex; align-items: center; }
+  :global(.mp__sheet button), :global(.mp__sheet .mp__more-link) { width: 100%; min-height: var(--h-ctl-lg); padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-body); text-decoration: none; display: flex; align-items: center; }
   :global(.mp__sheet button[data-block]), :global(.mp__sheet button[data-report-kind]), :global(.mp__sheet button[data-conn-act='remove']) { color: var(--danger); }
   :global(.mp__sheet button.mp__more-plain) { color: var(--text); }
-  .mp__vf { display: grid; flex: none; margin-bottom: .5em; }
+  .mp__vf { position: relative; display: grid; flex: none; font-size: var(--fs-body); font-weight: 400; letter-spacing: 0; line-height: 1.5; }
   .mp__vf summary { list-style: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
-  .mp__vf > div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: min(300px, 78vw); padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+  .mp__vf > div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: min(300px, 78vw); padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); font-size: var(--fs-sub); color: var(--text-2); }
   .mp__vf b { display: block; margin-bottom: 4px; font-weight: var(--fw-ui); color: var(--text); }
   .mp__vf p { margin: 0; }
-  /* What the visitor shares with this person: real mutual connections and works only. */
-  .mp__shared { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 18px; }
+  .mp__shared { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; }
   .mp__shared p { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
   .mp__shared b { font-weight: var(--fw-ui); color: var(--text); }
   .mp__shared i { font-style: normal; opacity: .6; }
   .mp__note { margin: 16px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
-  .mp__new { margin: 28px 0 0; padding: 18px 20px; border-radius: var(--r-panel); background: var(--fill); color: var(--text-2); font-size: var(--fs-body); }
+  .mp__new { margin: 0; padding: 18px 20px; border-radius: var(--r-panel); background: var(--fill); color: var(--text-2); font-size: var(--fs-body); }
 
-  /* Colophon: the two dates as a quiet detail, and the page's own address. */
-  .op-col { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 32px; margin-top: clamp(28px, 4vw, 44px); padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: var(--fs-ui); color: var(--text); font-variant-numeric: tabular-nums; }
-  .op-col p { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; }
-  .op-col p span { display: flex; flex-direction: column; gap: 2px; }
-  .op-col p small { font-size: var(--fs-meta); color: var(--text-3); }
-  .op-col button { all: unset; cursor: pointer; text-transform: none; letter-spacing: .02em; font-size: var(--fs-sub); color: var(--text-2); }
-  .op-col button:hover { color: var(--text); } .op-col button:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: 2px; }
+  /* ── Body: the work (main) and the person (side). On desktop About heads the side column and the main column spans
+     both side rows, so the reading order on phones (About, the work, the rest) is the DOM order. */
+  .pf-body { display: grid; grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr); grid-template-areas: 'main about' 'main side'; grid-template-rows: auto 1fr; column-gap: var(--col-gap); margin-top: clamp(40px, 4.5vw, 64px); }
+  .pf-about { grid-area: about; display: grid; gap: 24px; align-content: start; min-width: 0; }
+  .pf-main { grid-area: main; display: grid; gap: clamp(44px, 4.5vw, 64px); align-content: start; min-width: 0; }
+  .pf-side { grid-area: side; display: grid; gap: 40px; align-content: start; min-width: 0; margin-top: 40px; }
+  .pf-about:empty, .pf-main:empty { display: none; }
+  .pf-body.no-main { grid-template-columns: minmax(0, var(--w-read)); grid-template-areas: 'about' 'side'; }
+  .pf-body.no-main > .pf-main { display: none; }
+  .pf-body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main'; }
 
-  /* Sections: the name on the left stays in view while its content scrolls. */
-  /* Each section: its name and count on one line, the quiet owner link at the right edge, the work at full width beneath.
-     (The earlier side column of section names left a third of the page empty beside every section.) */
-  .op-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: clamp(28px, 3.4vw, 44px) 0 0; }
-  .op-body { padding-bottom: clamp(8px, 2vw, 20px); }
-  .op-body > .op-sec:last-of-type { border-bottom: 0; }
-  .op-sec__h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-  .op-sec__h h2 { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
-  .op-sec__h small { font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .op-sec__h a { margin-left: auto; }
-  .op-sec__h a, .op-quiet { font-size: var(--fs-sub); color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
-  .op-sec__h a:hover, .op-quiet:hover { color: var(--text); }
-  .op-sec__b { min-width: 0; }
+  /* About: the person's own words, then facts said once, then where else to find them. */
+  .pf-bio p { margin: 0; font-size: var(--fs-body); line-height: 1.6; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+  .pf-bio.is-long:not(.is-open) p { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+  .pf-bio__more { all: unset; margin-top: 6px; cursor: pointer; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+  .pf-bio__more:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 2px; }
+  .pf-bio.is-open .pf-bio__more { display: none; }
+  .pf-facts { display: grid; margin: 0; }
+  .pf-facts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); }
+  .pf-facts > div:last-child { border-bottom: 1px solid var(--line-faint); }
+  .pf-facts dt { color: var(--text-3); }
+  .pf-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .pf-facts a { color: inherit; text-decoration: none; } .pf-facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-links { display: grid; gap: 8px; }
+  .mp__soc { margin: 0 0 0 -10px; }
+  .mp__soc :global(.soc) { justify-content: flex-start; gap: 0; margin: 0; flex-wrap: wrap; }
+  .mp__soc :global(.soc a) { width: 40px; height: 40px; box-shadow: none; color: var(--text); }
+  .pf-links ul { margin: 0; padding: 0; list-style: none; }
+  .pf-links li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; color: var(--text); font-size: var(--fs-ui); text-decoration: none; }
+  .pf-links li a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-links li a i { font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
+  .pf-links li a:hover span { text-decoration: underline; text-underline-offset: 4px; } .pf-links li a:hover i { transform: translate(2px, -2px); color: var(--text); }
 
-  /* Collection: one work leads beside its story; the rest are three across. A cover never stands alone: what it is,
-     the member's part in it, who it was made with, where to hear it. */
-  .rl-lead { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
-  .rl-lead + .rl { margin-top: clamp(32px, 4vw, 48px); }
-  .rl-lead__c, .rl__a { display: block; color: inherit; text-decoration: none; }
-  .rl__cover { width: 100%; transition: transform var(--m-fast, .2s) ease; }
-  .rl-lead__c:hover .rl__cover, .rl__a:hover .rl__cover { transform: translateY(-3px); }
-  .rl-lead__t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding-bottom: 2px; }
-  .rl-lead__t h3 { margin: 10px 0 0; font-size: clamp(1.7rem, 1rem + 2.2vw, 2.75rem); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.02; overflow-wrap: anywhere; }
-  .rl-lead__t h3 a { color: inherit; text-decoration: none; }
-  .rl-lead__by { margin: 10px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
-  .rl-lead__t .rl__k { margin: 0; font-size: var(--fs-meta); color: var(--text-2); }
-  .rl-lead__t .rl__about { max-width: 44ch; margin-top: 12px; font-size: var(--fs-ui); -webkit-line-clamp: 5; }
-  .rl { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 32px 20px; margin: 0; padding: 0; list-style: none; }
-  .rl:not(.is-all) li.is-more { display: none; }
-  /* Two to four works side by side at one size: each title a step larger, since nothing leads above them. */
-  .rl--even { gap: 32px clamp(16px, 2vw, 28px); }
-  .rl--even .rl__n { font-size: clamp(17px, 1rem + .3vw, 20px); }
-  .rl li { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-  .rl__a { width: 100%; }
-  .rl__n { display: block; margin-top: 12px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere; }
-  .rl__k { margin-top: 3px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-3); }
-  .rl__about { margin: 8px 0 0; max-width: 40ch; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .rl__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; max-width: 100%; font-size: var(--fs-sub); }
-  .wk__l { color: var(--text-2); text-decoration: none; white-space: nowrap; } .wk__l:hover { color: var(--text); }
-  .mp__allb { margin-top: 20px; min-height: var(--h-ctl-sm); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
-  .mp__allb:hover { background: var(--surface-hover); } .mp__allb:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  /* Sections: heading, count, the owner's quiet link at the edge. */
+  .pf-sec { min-width: 0; }
+  .pf-sec__h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 20px; }
+  .pf-sec__h h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
+  .pf-sec--s .pf-sec__h { margin-bottom: 16px; }
+  .pf-sec--s .pf-sec__h h2 { font-size: var(--fs-sec); }
+  .pf-sec__h small { font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .pf-sec__h a { margin-left: auto; }
+  .pf-sec__h a, .pf-quiet { font-size: var(--fs-sub); color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+  .pf-sec__h a:hover, .pf-quiet:hover { color: var(--text); }
+  .pf-live { max-width: 520px; margin: 0; }
 
-  /* Credited on: compact rows (cover, work, artist and year, what they did). Past eight, readable by role. */
+  /* Featured: one work beside its story, at a size that leaves the page in balance. */
+  .ft { display: grid; grid-template-columns: clamp(168px, 17.5vw, 212px) minmax(0, 1fr); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
+  .ft__c { display: block; }
+  .ft__c .pf-art { transition: transform var(--m-fast, .2s) ease; } .ft__c:hover .pf-art { transform: translateY(-2px); }
+  .ft__t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .ft__k { margin-top: 8px; font-size: var(--fs-sub); color: var(--text-3); }
+  .ft__t h3 { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; }
+  .ft__t h3.is-long { font-size: clamp(1.25rem, 1rem + .6vw, 1.5rem); line-height: 1.2; }
+  .ft__t h3 a { color: inherit; text-decoration: none; } .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .ft__by { margin: 2px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
+  .ft__about { margin: 12px 0 0; max-width: 52ch; font-size: var(--fs-ui); line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .ft__meta { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 100%; margin-top: 16px; font-size: var(--fs-sub); }
+  .ft__meta > :global(*) { max-width: 100%; }
+  .ft__ls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pf-listen { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; white-space: nowrap; }
+  .pf-listen i { font-style: normal; color: var(--text-3); } .pf-listen:hover { background: var(--surface-hover); }
+  .pf-listen:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+  /* Discography: one even grid of artwork at a collectible size; title, then type and year. */
+  .dg { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(128px, 10vw, 152px), 1fr)); gap: 28px clamp(16px, 1.6vw, 24px); margin: 0; padding: 0; list-style: none; }
+  .dg:not(.is-all):not(.is-filtered) li.is-more { display: none; }
+  .dg.is-filtered li:not(.is-hit) { display: none; }
+  .dg li { min-width: 0; }
+  .dg a { display: block; color: inherit; text-decoration: none; }
+  .dg .pf-art { transition: transform var(--m-fast, .2s) ease; } .dg a:hover .pf-art { transform: translateY(-2px); }
+  .dg b { display: -webkit-box; margin-top: 10px; font-size: var(--fs-ui); font-weight: var(--fw-ui); line-height: 1.3; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .dg small { display: block; margin-top: 2px; font-size: var(--fs-meta); color: var(--text-3); }
+  .dg a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .dg a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-xs); }
+  .pf-all { margin-top: 24px; min-height: var(--h-ctl-sm); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+  .pf-all:hover { background: var(--surface-hover); } .pf-all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .pf-flt { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 20px; }
+  .pf-flt button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); cursor: pointer; white-space: nowrap; }
+  .pf-flt button i { font-style: normal; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .pf-flt button[aria-pressed='true'] { background: var(--text); color: var(--bg); } .pf-flt button[aria-pressed='true'] i { color: inherit; opacity: .7; }
+  .pf-flt button:hover:not([aria-pressed='true']) { color: var(--text); background: var(--fill-2); } .pf-flt button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+  /* Credits: what they did on other people's work. The work and its artist on the left, their part on the right. */
   .crd { margin: 0; padding: 0; list-style: none; }
-  .crd li { border-bottom: 1px solid var(--line); }
-  @media (min-width: 1000px) { .crd.is-long { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 4vw, 56px); } .crd.is-all li.is-more, .crd.is-filtered li.is-hit { display: block; } }
+  .crd li + li { border-top: 1px solid var(--line-faint); }
   .crd li.is-more { display: none; } .crd.is-all li.is-more { display: block; }
   .crd.is-filtered li { display: none; } .crd.is-filtered li.is-hit { display: block; }
-  .crd li > * { display: flex; align-items: center; gap: 14px; padding: 10px 0; color: inherit; text-decoration: none; }
-  .crd__art { flex: none; width: 48px; }
+  .crd li > * { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 16px; padding: 10px 0; color: inherit; text-decoration: none; }
+  .crd__art { width: 48px; }
   .crd__art.st-blank::before { width: 16px; opacity: .5; }
-  .crd__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .crd__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .crd__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crd__t small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .crd__role { flex: none; max-width: 42%; font-size: var(--fs-sub); color: var(--text-2); text-align: right; }
+  .crd__role { max-width: 20em; font-size: var(--fs-sub); color: var(--text-2); text-align: right; }
   .crd a:hover .crd__t b { text-decoration: underline; text-underline-offset: 3px; }
   .crd a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-xs); }
-  .op-flt { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 18px; }
-  .op-flt button { all: unset; cursor: pointer; padding: 4px 0; font-size: var(--fs-sub); color: var(--text-3); border-bottom: 1px solid transparent; }
-  .op-flt button i { font-style: normal; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .op-flt button[aria-pressed='true'] { color: var(--text); border-color: var(--text); }
-  .op-flt button:hover { color: var(--text); } .op-flt button:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 
-  /* Photos: rows that fill the width exactly with every picture whole at its own shape (src/lib/collage.ts). Each
-     picture's width is its share of the row by aspect ratio, so the row is one height: no cropping, no gaps. */
-  .clg { display: flex; flex-direction: column; gap: 6px; }
-  .clg--m { display: none; }
-  @media (max-width: 600px) { .clg--d { display: none; } .clg--m { display: flex; } }
-  .clg__row { display: flex; gap: 6px; }
-  .clg__row a { flex: var(--r) 1 0%; min-width: 0; aspect-ratio: var(--r); border-radius: var(--r-xs); overflow: hidden; background: var(--surface-sunken); cursor: zoom-in; }
-  .clg__row a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .clg__row img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--m-med, .3s) ease; }
-  .clg__row a:hover img { transform: scale(1.02); }
+  /* Credits as artwork, for those whose work is on other people's records. */
+  .crd--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(128px, 10vw, 152px), 1fr)); gap: 28px clamp(16px, 1.6vw, 24px); }
+  .crd--grid li + li { border-top: 0; }
+  .crd--grid li > * { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+  .crd--grid .crd__art { width: 100%; }
+  .crd--grid .crd__art.st-blank::before { width: 30%; }
+  .crd--grid .crd__t { margin-top: 10px; }
+  .crd--grid .crd__t b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+  .crd--grid .crd__role { max-width: none; margin-top: 4px; text-align: left; font-size: var(--fs-meta); color: var(--text-2); }
+
+  /* Photos: square thumbnails, three across; one or two photos stay small, never a banner. The viewer shows each whole. */
+  .pf-ph { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .pf-ph a { position: relative; display: block; aspect-ratio: 1; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-sunken); cursor: zoom-in; }
+  .pf-ph img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--m-med, .3s) ease, opacity var(--m-fast, .2s); }
+  .pf-ph a:hover img { transform: scale(1.04); }
+  .pf-ph a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .pf-ph__n { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .45); color: #fff; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
   /* The viewer: black, the photograph whole, quiet controls. */
   .lbx { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / .94); color: #fff; overscroll-behavior: contain; }
   .lbx::backdrop { background: transparent; }
@@ -767,7 +887,37 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .lbx__x:focus-visible, .lbx__nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (max-width: 600px) { .lbx__nav { display: none; } }
 
-  /* Coming up, people, about, cities */
+  /* People, groups, highlights, cities, services, coming up */
+  .pf-ppl { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  .pf-ppl li { min-width: 0; } .pf-ppl .is-n { font-size: var(--fs-sub); color: var(--text-3); }
+  .mp__groups { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .pf-ppl + .mp__groups { margin-top: 20px; }
+  .mp__groups a { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
+  .mp__gl { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--surface-hover) center / cover; }
+  .mp__gt { display: flex; flex-direction: column; min-width: 0; }
+  .mp__gn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
+  .mp__gt small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mp__groups a:hover .mp__gn { text-decoration: underline; text-underline-offset: 3px; }
+  .op-about { display: grid; gap: 14px; } .op-about__g { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .mp__list { margin: 0; padding: 0; list-style: none; }
+  .mp__list li { position: relative; padding: 6px 0 6px 16px; font-size: var(--fs-sub); color: var(--text-2); line-height: 1.5; }
+  .mp__list li::before { content: ''; position: absolute; left: 0; top: 16px; width: 6px; height: 1px; background: var(--text-3); }
+  .mp__links { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sub); }
+  .mp__links a { color: var(--text); } .mp__links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .op-cities { margin: 0; padding: 0; list-style: none; }
+  .op-cities li + li { border-top: 1px solid var(--line-faint); }
+  .op-cities a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 12px; padding: 10px 0; color: inherit; text-decoration: none; }
+  .op-cities b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .op-cities small { grid-column: 1; font-size: var(--fs-meta); color: var(--text-3); }
+  .op-cities a > i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
+  .op-cities a:hover > i { transform: translateX(3px); color: var(--text); }
+  .op-cities a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .pf-svc { margin: 0; padding: 0; list-style: none; }
+  .pf-svc li + li { border-top: 1px solid var(--line-faint); }
+  .pf-svc a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none; }
+  .pf-svc a > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+  .pf-svc b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .pf-svc small { font-size: var(--fs-meta); color: var(--text-3); } .pf-svc em { font-style: normal; color: var(--text-3); font-weight: 400; }
+  .pf-svc a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-svc__p { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
   .act { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .act a { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
   .act__i { flex: none; width: 44px; }
@@ -775,36 +925,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .act__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .act a:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .act__t small { font-size: var(--fs-sub); color: var(--text-3); }
-  .op-ppl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
-  .op-ppl li { min-width: 0; } .op-ppl .is-n { align-self: center; font-size: var(--fs-sub); color: var(--text-3); }
-  .mp__groups { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 0; padding: 0; list-style: none; }
-  .op-ppl + .mp__groups { margin-top: 22px; }
-  .mp__groups a { display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px; border-radius: var(--r-md); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: var(--fs-sub); text-decoration: none; }
-  .mp__groups a:hover { box-shadow: inset 0 0 0 1px var(--text-3); }
-  .mp__gl { width: 34px; height: 34px; border-radius: var(--r-sm); background: var(--surface-hover) center / cover; }
-  .mp__gn { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-ui); }
-  .op-about { display: grid; gap: 14px; } .op-about__g { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
-  .mp__list { margin: 0; padding: 0; list-style: none; }
-  .mp__list li { position: relative; padding: 8px 0 8px 18px; color: var(--text-2); line-height: 1.5; }
-  .mp__list li::before { content: ''; position: absolute; left: 0; top: 19px; width: 6px; height: 1px; background: var(--text-3); }
-  .mp__links { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); }
-  .mp__links a { color: var(--text); } .mp__links a:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .op-cities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); margin: 0; padding: 0; list-style: none; }
-  .op-cities a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-  .op-cities b { font-size: var(--fs-body); font-weight: var(--fw-ui); letter-spacing: -0.01em; } .op-cities small { grid-column: 1; font-size: var(--fs-sub); color: var(--text-3); }
-  .op-cities a > i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
-  .op-cities a:hover > i { transform: translateX(4px); color: var(--text); }
-  .op-cities a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  /* Services: paid offers, one row each. */
-  .mp__svc { margin: 0; padding: 0; list-style: none; }
-  .mp__svc li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 14px 16px; } .mp__svc li + li { box-shadow: inset 0 1px 0 var(--line-faint); }
-  .mp__svc small { display: block; margin-top: 3px; font-size: var(--fs-sub); color: var(--text-3); } .mp__svc b { font-weight: var(--fw-ui); }
-  .mp__svc-a { color: inherit; text-decoration: none; min-width: 0; } .mp__svc-a:hover b { text-decoration: underline; } .mp__svc em { font-style: normal; color: var(--text-3); font-weight: 400; }
-  .mp__svc-p { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-weight: var(--fw-ui); }
 
   /* The owner's to-do: closed, last, never in the way. */
-  .op-todo { margin-top: clamp(24px, 3vw, 36px); border-radius: var(--r-panel); background: var(--fill); }
-  .op-todo summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 16px 20px; cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: var(--fw-ui); position: relative; padding-right: 48px; }
+  .op-todo { border-radius: var(--r-panel); background: var(--fill); }
+  .op-todo summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 16px 48px 16px 20px; cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: var(--fw-ui); position: relative; }
   .op-todo summary small { margin-left: auto; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
   .op-todo summary i { position: absolute; right: 22px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--m-fast, .2s); }
   .op-todo[open] summary i { transform: rotate(225deg); margin-top: -2px; }
@@ -816,60 +940,127 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .op-todo li a { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); background: var(--fill-2); font-size: var(--fs-sub); color: var(--text); text-decoration: none; white-space: nowrap; }
 
   /* Foot: every profile says where it came from. */
-  .op-ft { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-top: clamp(36px, 5vw, 64px); padding-top: 18px; border-top: 1px solid var(--line); }
-  .op-ft a { font-size: clamp(1.1rem, 1rem + .5vw, 1.4rem); font-weight: var(--fw-ui); letter-spacing: -0.02em; color: var(--text); text-decoration: none; }
+  .op-ft { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-top: clamp(56px, 6vw, 88px); padding-top: 18px; border-top: 1px solid var(--line-faint); }
+  .op-ft a { font-size: var(--fs-sec); font-weight: var(--fw-ui); letter-spacing: -0.015em; color: var(--text); text-decoration: none; }
   .op-ft a i { font-style: normal; display: inline-block; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; } .op-ft a:hover i { transform: translateX(4px); }
   .op-ft small { font-size: var(--fs-sub); color: var(--text-3); }
   .op-asv { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; padding: 10px 16px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; }
   @media (min-width: 961px) { .op-asv { bottom: 24px; } }
 
-  @media (max-width: 1100px) { .op { --col: 240px; } }
-  @media (max-width: 860px) {
-    .op { --col: 200px; --gap: 24px; }
-    .op-sec { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .op-hd { grid-template-columns: var(--col) minmax(0, 1fr); align-items: start; }
-    .op-cities { grid-template-columns: minmax(0, 1fr); }
+  /* Tablet: the header keeps its line, the actions move under the name; the two columns hold down to 900px. */
+
+  /* 2026-12-14 refinement: Featured actions, the Demos tracklist, Availability, About heading. */
+  .ft__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .ft__acts :global(.btn-app) { gap: 6px; }
+  .ft--demo { grid-template-columns: minmax(0, 1fr); }
+  .ft--demo .ft__t { align-items: stretch; }
+  .ft--demo .ft__k { margin-top: 0; order: -1; margin-bottom: 6px; }
+  .ft--demo :global(.dp) { margin-top: 18px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'play wave time'; gap: 16px; }
+  .ft--demo :global(.dp__wave) { height: 64px; margin: 0; }
+  .ft--demo :global(.dp__play) { width: 52px; height: 52px; } .ft--demo :global(.dp__play svg) { width: 22px; height: 22px; }
+  .ft--demo :global(.dp__time) { font-size: var(--fs-sub); font-weight: 400; letter-spacing: 0; }
+  .pf-about__h { margin: 0 0 -8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
+  .pf-facts--more[hidden] { display: none; }
+  .pf-facts + .pf-facts--more { margin-top: -24px; } .pf-facts + .pf-facts--more > div:first-child { border-top: 0; }
+  .pf-about > .pf-bio__more { justify-self: start; margin-top: -12px; }
+  .mp__more-note { display: block; padding: 8px 12px 6px; font-size: var(--fs-meta); color: var(--text-3); }
+  .dtl { margin: 0; padding: 0; list-style: none; }
+  .dtl__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1.15fr) auto 36px; align-items: center; column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
+  .dtl__row:last-child { border-bottom: 1px solid var(--line-faint); }
+  .dtl:not(.is-all) .dtl__row.is-more { display: none; }
+  .dtl__row :global(.dp) { display: contents; }
+  .dtl__row :global(.dp__play) { grid-column: 1; grid-row: 1; }
+  .dtl__t { grid-column: 2; grid-row: 1; display: grid; gap: 1px; min-width: 0; }
+  .dtl__t a { color: inherit; text-decoration: none; min-width: 0; } .dtl__t a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .dtl__t b { display: block; font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dtl__t small { font-size: var(--fs-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dtl__t small:empty { display: none; }
+  .dtl__with { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .dtl__row :global(.dp__wave) { grid-column: 3; grid-row: 1; height: 32px; }
+  .dtl__row :global(.dp__time) { grid-column: 4; grid-row: 1; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dtl__row :global(.dp__err) { grid-column: 2 / -1; grid-row: 2; }
+  .dtl__more { grid-column: 5; grid-row: 1; }
+  .dtl__more summary { width: 36px; height: 36px; box-shadow: none; }
+  .pf-av { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-ui); } .pf-av b { font-weight: var(--fw-ui); }
+  .pf-av__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); } .pf-av__dot.is-on { background: var(--c-live, #9fcaa9); }
+  .pf-av__l { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .pf-av__go { margin-top: 14px; }
+  .pf-sec[hidden] { display: none; }
+  @media (max-width: 1180px) {
+    .pf-hd { grid-template-areas: 'av id' 'av act'; grid-template-columns: auto minmax(0, 1fr); row-gap: 18px; }
+    .pf-hd__id { align-self: end; } .pf-hd__act { align-self: start; }
   }
-  /* Phones are their own composition: the portrait at full width, then the name; the actions share one row; works go two across. */
-  @media (max-width: 600px) {
-    .op { padding-top: 16px; padding-bottom: 48px; }
-    .op-hd { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-    /* A member's own photograph runs edge to edge and the name stands on it; with no photograph the picture is a small tile
-       and the name leads, so the first work is in the first screen (Bogo 2026-12-13). */
-    .op-hd { gap: 0; }
-    .op-hd__ph { position: relative; width: auto; margin: -16px calc(-1 * var(--gutter)) 0; aspect-ratio: auto; height: min(54svh, 118vw); border-radius: 0; background-position: center 18%; }
-    .op-hd__ph::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 26%, transparent 58%); }
-    .op-hd__ph:not(.is-art):not(.st-blank) + .op-hd__id { position: relative; margin-top: -76px; }
-    .op-hd__ph.is-art, .op-hd__ph.st-blank { width: 96px; height: 96px; margin: 4px 0 18px; aspect-ratio: 1; border-radius: var(--r-md); }
-    .op-hd__ph.is-art::after, .op-hd__ph.st-blank::after { content: none; }
-    .op-hd__ph.st-blank .op-plate__add { display: none; }
-    .op-hd__name { font-size: clamp(2.5rem, 12.5vw, 3.4rem); }
-    .op-hd__line { gap: 10px; }
-    .op-hd__roles { margin-top: 14px; }
-    .op-hd__act { margin-top: 22px; flex-wrap: nowrap; align-self: stretch; }
-    .op-hd__where { flex-direction: column; gap: 3px; } .op-hd__where > * + *::before { content: none; }
-    .op-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl-lg); padding-inline: 10px; white-space: nowrap; }
-    .op-hd__act .mp__more:last-child div { left: auto; right: 0; }
-    .op-col { flex-direction: row; align-items: flex-end; gap: 10px 20px; margin-top: 22px; padding: 14px 0; }
-    .op-col p { gap: 10px 24px; }
-    .op-sec { padding: 28px 0; }
-    .rl-lead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .rl, .rl--even { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
-    .rl--even[style*='--cols:3'] > li:first-child { grid-column: 1 / -1; }
-    .op-flt { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; white-space: nowrap; }
-    .op-flt button { min-height: var(--h-ctl); display: inline-flex; align-items: center; gap: 5px; }
-    .op-ppl { grid-template-columns: minmax(0, 1fr); }
-    .crd li > * { padding: 12px 0; }
+  @media (max-width: 900px) {
+    /* One column: About, then the work, then the rest, the side parts two across where they fit. */
+    .pf-body, .pf-body.no-main, .pf-body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'about' 'main' 'side'; grid-template-rows: none; }
+    .pf-about { margin-bottom: 48px; }
+    .pf-about { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+    .pf-bio { grid-row: span 2; }
+    .pf-side { margin-top: 56px; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 44px; }
+    .pf-body.no-main .pf-side { margin-top: 0; }
+  }
+  /* Phones: their own composition. The portrait and name side by side, the actions one row across, then everything stacked. */
+  @media (max-width: 640px) {
+    .op { padding-top: 20px; padding-bottom: 48px; }
+    .pf-hd { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'av' 'id' 'act'; row-gap: 0; }
+    .pf-hd__av { width: 96px; margin-bottom: 18px; }
+    .pf-hd__over { margin-bottom: 8px; }
+    .pf-hd__name { font-size: clamp(2rem, 9vw, 2.5rem); gap: 8px; }
+    .pf-hd__name.is-long { font-size: clamp(1.625rem, 7vw, 2rem); } .pf-hd__name.is-xlong { font-size: 1.5rem; }
+    .pf-hd__name :global(svg) { width: 22px; height: 22px; }
+    .pf-hd__roles { margin-top: 8px; font-size: var(--fs-body); }
+    .pf-hd__meta { margin-top: 6px; }
+    .pf-hd__act { margin-top: 20px; }
+    /* The Verified note opens across the identity block, never past the screen edge. */
+    .pf-hd__id { position: relative; } .mp__vf { position: static; } .mp__vf > div { top: calc(100% + 8px); right: 0; width: auto; z-index: 7; }
+    .pf-hd__act { flex-wrap: wrap; }
+    .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl); padding-inline: 10px; }
+    .pf-hd__act > :global(.btn-app[data-sheet-open='rq-sheet']) { flex: 1 0 100%; min-height: var(--h-ctl-lg); }
+    .pf-hd__add { bottom: -10px; font-size: 12px; min-height: 26px; padding: 0 10px; }
+    .pf-body { margin-top: 28px; }
+    .pf-about, .pf-side { grid-template-columns: minmax(0, 1fr); }
+    .pf-about { gap: 20px; margin-bottom: 40px; }
+    .pf-bio { grid-row: auto; }
+    .pf-main { gap: 44px; }
+    .pf-side { margin-top: 44px; gap: 40px; }
+    .pf-sec__h { margin-bottom: 16px; } .pf-sec__h h2 { font-size: var(--fs-sec); }
+    /* Featured on phones: a small cover beside the title; the story and where to listen run the full width under both. */
+    .ft { grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; }
+    .ft__c { grid-row: 1 / 4; }
+    .ft__t { display: contents; }
+    .ft__k, .ft__t h3, .ft__by { grid-column: 2; }
+    .ft__t h3 { grid-row: 1; padding-top: 4px; } .ft__k { grid-row: 2; margin-top: 4px; } .ft__by { grid-row: 3; }
+    .ft__t h3 { font-size: 1.375rem; } .ft__t h3.is-long { font-size: 1.125rem; }
+    .ft__about, .ft__acts { grid-column: 1 / -1; }
+    .ft--demo .ft__t { display: flex; } .ft--demo :global(.dp) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'play wave' 'time time'; row-gap: 6px; } .ft--demo :global(.dp__time) { justify-self: end; }
+    .dtl__row { grid-template-columns: 40px minmax(0, 1fr) auto 36px; column-gap: 12px; row-gap: 6px; }
+    .dtl__row :global(.dp__wave) { grid-column: 2 / 4; grid-row: 2; height: 28px; } .dtl__row :global(.dp__time) { grid-column: 3; } .dtl__more { grid-column: 4; }
+    .dtl__row :global(.dp__time [data-cur]) { display: none; } .dtl__row :global(.dp__err) { grid-row: 3; }
+    .dtl__row:not(:has([data-state='playing'], [data-state='paused'], [data-state='loading'])) :global(.dp__wave) { display: none; }
+    .ft__about { margin-top: 16px; -webkit-line-clamp: 4; }
+    .ft__meta { margin-top: 14px; }
+    /* The discography is one swipe row on phones: covers at a collectible size, the whole list a flick away. */
+    .dg { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 136px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 6px; scrollbar-width: none; }
+    .dg::-webkit-scrollbar { display: none; }
+    .dg li { scroll-snap-align: start; }
+    .dg:not(.is-all):not(.is-filtered) li.is-more { display: block; }
+    .dg + .pf-all { display: none; }
+    .pf-flt { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; }
+    .pf-flt button { min-height: var(--h-ctl); }
+    .crd:not(.crd--grid) li > * { grid-template-columns: 48px minmax(0, 1fr); row-gap: 0; padding: 12px 0; }
+    .crd:not(.crd--grid) .crd__art { grid-row: span 2; }
+    .crd:not(.crd--grid) .crd__role { grid-column: 2; text-align: left; margin-top: 2px; font-size: var(--fs-meta); }
+    .crd--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
+    .pf-ph { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    .pf-ph--1 { grid-template-columns: minmax(0, 168px); }
+    .pf-ph--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .op-ft { flex-direction: column; }
   }
-  @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .rl__cover, .clg__row img { transition: none; } }
-  /* Creating now, under the bio and above the actions. */
-  .op-live { width: 100%; max-width: 440px; margin: 18px 0 2px; }
-  /* Little to say yet: a smaller, square picture, so identity and picture stand at one height. */
-  @media (min-width: 601px) { .op-hd.is-sparse { --ph: clamp(220px, 20vw, 280px); } .op-hd.is-sparse .op-hd__ph:not(.st-blank) { aspect-ratio: 1; } }
+  @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i { transition: none !important; } }
+  @media (max-width: 430px) { .pf-bio__more, .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } .pf-bio__more { display: inline-flex; align-items: center; } summary[aria-label^="Opus Verified"] { display: inline-grid; place-items: center; min-width: var(--h-ctl); min-height: var(--h-ctl); margin: -10px; } }
 </style>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   import { initPlayers } from '@/scripts/demo-player';
   if (document.querySelector('[data-player]')) initPlayers();
   import '@/scripts/feedback-vote.ts';
@@ -944,8 +1135,42 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   // The Verified note closes on a tap anywhere else.
   const vf = document.querySelector<HTMLDetailsElement>('.mp__vf');
   if (vf) document.addEventListener('click', (e) => { if (vf.open && !vf.contains(e.target as Node)) vf.open = false; });
-  // The bio shows three lines; a tap opens the rest.
-  document.querySelector<HTMLElement>('[data-bio]')?.addEventListener('click', (e) => (e.currentTarget as HTMLElement).classList.add('is-open'));
+  // A long bio shows its first lines; More opens the rest in place.
+  document.querySelector<HTMLButtonElement>('[data-bio-more]')?.addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLButtonElement, box = b.closest('[data-about]');
+    box?.querySelector('[data-bio]')?.classList.add('is-open'); box?.querySelector<HTMLElement>('[data-facts-more]')?.removeAttribute('hidden'); b.remove();
+  });
+  document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
+  // The owner's Demo row menu: feature one on the profile, or move it. Both are page settings (POST /api/page); the page reloads on the result.
+  document.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-demo-feature], [data-demo-move]'); if (!b || b.dataset.busy !== undefined) return;
+    b.dataset.busy = '';
+    try {
+      const cur = (await (await fetch('/api/page', { headers: { accept: 'application/json' } })).json()) as { page?: Record<string, unknown> & { featured: string | null } };
+      if (!cur.page) throw new Error();
+      const next = { ...cur.page };
+      if (b.dataset.demoFeature) next.featured = cur.page.featured === 'demo:' + b.dataset.demoFeature ? null : 'demo:' + b.dataset.demoFeature;
+      else {
+        const ids = [...document.querySelectorAll<HTMLElement>('[data-demo]')].map((n) => n.dataset.demo!), i = ids.indexOf(b.dataset.demoMove!), j = i + Number(b.dataset.dir);
+        if (i < 0 || j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j]!, ids[i]!]; next.demoOrder = ids;
+      }
+      const r = await fetch('/api/page', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
+      if (!r.ok) throw new Error();
+      location.reload();
+    } catch { toast('Couldn’t save that. Try again.', true); delete b.dataset.busy; }
+  });
+  // The discography by type (Albums, EPs, Singles, Mixtapes): only the types they really have.
+  const kf = document.querySelector<HTMLElement>('[data-kind-filter]');
+  kf?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b) return;
+    const list = document.querySelector<HTMLElement>('[data-works]'); if (!list) return;
+    kf.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const k = b.dataset.kind ?? '';
+    list.classList.toggle('is-filtered', !!k);
+    list.querySelectorAll<HTMLElement>('li').forEach((li) => li.classList.toggle('is-hit', !!k && li.dataset.kind === k));
+    const all = document.querySelector<HTMLElement>('[data-all-works]'); if (all) all.hidden = !!k;
+  });
   // Connect: a compact dialog with an optional, editable introduction. Nothing is sent until "Send request".
   const dlg = document.querySelector<HTMLDialogElement>('[data-connect]');
   const form = dlg?.querySelector<HTMLFormElement>('[data-connect-form]');
@@ -970,7 +1195,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   const cstatus = document.querySelector<HTMLElement>('[data-conn-status]');
   document.querySelectorAll<HTMLButtonElement>('[data-conn-act]').forEach((b) => b.addEventListener('click', async () => {
     const act = b.dataset.connAct!;
-    if (act === 'remove' && !confirm('Remove this connection? You can connect again later.')) return;
+    if (act === 'remove') { (b.closest('dialog') as HTMLDialogElement | null)?.close(); document.querySelector('details.mp__more')?.removeAttribute('open'); }
+    if (act === 'remove' && !(await confirmSheet({ title: 'Remove this connection?', text: 'You can connect again later.', yes: 'Remove', no: 'Keep it' }))) return;
     b.disabled = true; if (cstatus) cstatus.textContent = '';
     const r = await fetch(`/api/connections/${b.dataset.connId}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
     if (r.ok) { location.href = location.pathname; return; }
@@ -981,7 +1207,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   document.querySelector<HTMLButtonElement>('[data-block]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const on = b.dataset.block === 'on';
-    if (on && !confirm('Block this member? They won’t be able to send you requests, and any connection between you is removed.')) return;
+    (b.closest('dialog') as HTMLDialogElement | null)?.close();
+    document.querySelector('details.mp__more')?.removeAttribute('open');
+    if (on && !(await confirmSheet({ title: 'Block this member?', text: 'They won’t be able to send you requests, and any connection between you is removed.', yes: 'Block', no: 'Cancel' }))) return;
     const handle = location.pathname.split('/').pop();
     const r = await fetch('/api/connections/block', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, on }) });
     if (r.ok) location.reload();

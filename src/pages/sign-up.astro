@@ -5,6 +5,7 @@ import { turnstileOn } from '@/server/turnstile';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
+import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
 import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import '@/styles/app.css';
 export const prerender = false;
@@ -30,9 +31,11 @@ const choosing = !next && !goal && !joining && !(gated && !adminDoor);
 const env = Astro.locals.runtime.env;
 const turnstileKey = turnstileOn(env) ? env.TURNSTILE_SITE_KEY! : '';
 const signInHref = joining ? `/sign-in?invite=${inviteToken}&join=1` : after && after !== '/start' ? `/sign-in?next=${encodeURIComponent(after)}` : '/sign-in';
+// The team door (?team=1) has to survive the choice, or an admin with no invitation lands back on the invitation gate.
+const door = adminDoor ? '&team=1' : '';
 const OPTIONS = [
-  { key: 'individual', title: 'Individual', line: 'Artists and professionals', href: '/sign-up?setup=individual' },
-  { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' },
+  { key: 'individual', title: 'Individual', line: 'Artists and professionals', href: '/sign-up?setup=individual' + door },
+  { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' + door },
   { key: 'label', title: 'Label', line: 'Labels and organizations', href: '', soon: true },
 ];
 ---
@@ -96,6 +99,7 @@ const OPTIONS = [
           <h1 class="au__t">Create your account.</h1>
           <p class="au__lead">{joining ? `You’ll join ${inviteClan!.name} as soon as your account is ready.` : goal === 'group' ? 'One account, one email. Next, you’ll set up your group.' : 'An email and a password, then a code we send you. After that it’s your photo, your name, what you do and where.'}</p>
 
+          {!joining && <SpotifyContinue next={after} terms />}
           {!joining && <DiscordContinue next={after} terms />}
           <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
             <label class="field"><span>Email</span>
@@ -117,7 +121,7 @@ const OPTIONS = [
             <p class="au__fine">One account per person. You can change your artist name any time without making a new one.</p>
           </form>
           <p class="au__alt">Already a member? <a href={signInHref}>Sign in</a></p>
-          <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>
+          <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : adminDoor ? '/sign-up?team=1' : '/sign-up'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>
           </div>
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>

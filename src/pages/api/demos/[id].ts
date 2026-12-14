@@ -8,7 +8,7 @@ export const prerender = false;
  * POST { action, ... } on one Demo. Every action checks who is asking on the server.
  * request { kind: 'contribute' | 'session', note } · withdraw { requestId } · accept | decline { requestId } (owner)
  * invite { handle } · access { userId, canDownload?, canContribute? } · remove { userId } (owner) · leave
- * note { body, fileId? } · unnote { noteId } · work { workId | null } (owner)
+ * note { body, fileId?, k? } · request also takes k (the private-link token) · unnote { noteId } · work { workId | null } (owner)
  */
 export const POST: APIRoute = async ({ locals, params, request }) => {
   try {
@@ -17,14 +17,14 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
     const env = locals.runtime.env, id = params.id ?? '';
     const b = await readJson<Record<string, unknown>>(request, 8_000);
     switch (b.action) {
-      case 'request': return json(await requestDemo(env, user, id, b.kind, b.note));
+      case 'request': return json(await requestDemo(env, user, id, b.kind, b.note, b.k));
       case 'withdraw': return json(await withdrawRequest(env, user, id, b.requestId));
       case 'accept': case 'decline': return json(await answerRequest(env, user, id, b.requestId, b.action === 'accept'));
       case 'invite': return json(await inviteCollaborator(env, user, id, b.handle));
       case 'access': return json(await setCollaborator(env, user, id, b.userId, b));
       case 'remove': return json(await removeCollaborator(env, user, id, b.userId));
       case 'leave': return json(await removeCollaborator(env, user, id, null));
-      case 'note': return json(await addNote(env, user, id, b.body, b.fileId));
+      case 'note': return json(await addNote(env, user, id, b.body, b.fileId, b.k));
       case 'unnote': return json(await deleteNote(env, user, id, b.noteId));
       case 'work': return json(await linkWork(env, user, id, b.workId));
       default: throw new HttpError(400, 'Unknown action.');
@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
   } catch (e) { return fail(e); }
 };
 
-/** PATCH: the owner changes the title, context, needs, visibility, BPM, key or genre. */
+/** PATCH: the owner changes the title, context, needs, audience ('public' | 'connections' | 'link' | 'private'; the older visibility still works), { newLink: true } for a new private link, BPM, key or genre. */
 export const PATCH: APIRoute = async ({ locals, params, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');

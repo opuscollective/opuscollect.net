@@ -172,7 +172,8 @@
         const dc = el('a', 'wses__dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.setAttribute('data-dc-hide', '');
         const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'), document.createTextNode('Calls open there in one tap.'));
         dc.append(el('i', 'dc-mark'), dt); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
-        panel.replaceChildren(top, lede, list, dc);
+        // Only where Discord is configured: otherwise the row would lead to a page that says it opens soon.
+        panel.replaceChildren(top, lede, list, ...(document.documentElement.dataset.discord ? [dc] : []));
       };
       async function fill() {
         if (!panel!.childElementCount) build();
@@ -210,7 +211,7 @@
   .wm-live i, .wlive-bar i, .live__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
   .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--now); }
   .wm-live span { font-variant-numeric: tabular-nums; }
-  .wm-live:hover { background: rgba(28, 28, 31, 0.94); }
+  .wm-live:hover { background: rgba(28, 28, 28, 0.94); }
   .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   html[data-motion='fluid'] .wm-live i { animation: wparty 1.8s ease-out infinite; }
   /* Sessions that belong to no city: one chip at the top of the map. */

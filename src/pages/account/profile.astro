@@ -375,6 +375,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
       if (intent === 'publish') { try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } }
       if (pendingPhoto) {
         const r = await fetch('/api/profile/image?slot=photo', { method: 'POST', headers: { 'content-type': pendingPhoto.type }, body: pendingPhoto });
+        if (r.ok) window.dispatchEvent(new Event('opus:me-refresh'));
         if (r.ok && intent === 'publish') {
           const r2 = await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(buildBody(form, true)) });
           if (!r2.ok) try { sessionStorage.setItem('opus.pe.saved', 'save'); } catch { /* fine */ }
@@ -426,6 +427,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
       if (!r.ok) throw new Error(d.error ?? 'Upload failed.');
       const el = document.querySelector<HTMLElement>(slot === 'photo' ? '[data-photo-preview]' : '[data-cover-preview]')!;
       el.style.backgroundImage = `url(${d.url})`; el.textContent = '';
+      if (slot === 'photo') window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: d.url } }));
       upStatus.textContent = slot === 'photo' ? 'Photo updated.' : 'Cover updated.';
     } catch (e) {
       upStatus.textContent = e instanceof Error ? e.message : 'Upload failed.';

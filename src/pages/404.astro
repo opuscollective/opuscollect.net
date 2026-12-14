@@ -2,7 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 ---
-<BaseLayout title="Not found" noindex>
+<BaseLayout title="Not found" noindex canonicalPath={false}>
   <AuthFrame aside={false}>
     <h1 class="au__t">This page doesn’t exist.</h1>
     <p class="au__lead">It may have moved, or it isn’t public yet. Find people and studios in World, or head back home.</p>

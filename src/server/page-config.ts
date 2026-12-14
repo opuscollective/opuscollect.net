@@ -6,7 +6,8 @@ import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
 
-export const PAGE_SECTIONS: Record<string, string> = { works: 'Collection', journey: 'Level and achievements', credits: 'Credited on', about: 'About' };
+export const PAGE_SECTIONS: Record<string, string> = { works: 'Discography', journey: 'Level and achievements', credits: 'Credits', about: 'Highlights',
+  demos: 'Demos', photos: 'Photos', availability: 'Availability', posts: 'Posts', cities: 'Cities' };
 /** Groups arrange their own sections. */
 export const GROUP_SECTIONS: Record<string, string> = { members: 'Members', works: 'Works', events: 'Upcoming' };
 export type PageSection = string;
@@ -26,7 +27,9 @@ export interface PageConfig { tagline: string; featured: string | null; links: P
    *  `cities`: metros the member marked as places they have been or regularly are. Self-marked: they earn nothing. */
   away: string; cities: string[];
   /** The year the member started creating (0 = not said). Kept as a year so "N years" stays right over time. Public. */
-  since: number }
+  since: number;
+  /** Demo order on the profile (Demo ids, the member's own order; others follow newest first). */
+  demoOrder: string[] }
 export const MAX_PINS = 4;
 export const MAX_CITIES = 24;
 const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_ID.get(v)?.kind === 'metro';
@@ -36,13 +39,14 @@ export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); ret
 /** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
 export const yearsLine = (since: number) => creatingSince(since);
 
-export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0 };
+export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [] };
 
 export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_SECTIONS): PageConfig {
   const keys = Object.keys(sections);
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const tagline = String(o.tagline ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
-  const featured = typeof o.featured === 'string' && /^[\w-]{1,40}$/.test(o.featured) ? o.featured : null;
+  // A release id, or `demo:<id>` when the member features an unfinished song (Bogo 2026-12-14).
+  const featured = typeof o.featured === 'string' && /^(demo:)?[\w-]{1,40}$/.test(o.featured) ? o.featured : null;
   const links: PageLink[] = [];
   for (const l of Array.isArray(o.links) ? o.links : []) {
     const r = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>;
@@ -64,7 +68,8 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
   const key = (v: unknown) => (typeof v === 'string' && /^[a-z0-9:-]{1,40}$/.test(v) ? v : '');
   const pins = [...new Set((Array.isArray(o.pins) ? o.pins : []).map(key).filter(Boolean))].slice(0, MAX_PINS);
   return { tagline, featured, links, order, hide, essentials, notes, accent: key(o.accent), backdrop: key(o.backdrop), title: key(o.title), pins,
-    away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since) };
+    away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since),
+    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40) };
 }
 
 const SINCE_KEY = 'since:v1';

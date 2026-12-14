@@ -10,6 +10,7 @@ import { getReleaseForOwner, missingForPublish, type Credit } from '@/server/rel
 import { mediaUrl } from '@/server/profiles';
 import { activePartyForRelease } from '@/server/parties';
 import { HttpError } from '@/server/util';
+import { TRUST_HELP } from '@/lib/credits';
 import '@/styles/app.css';
 import '@/styles/music.css';
 export const prerender = false;
@@ -31,9 +32,11 @@ const groups: { key: string; label: string; credits: Credit[] }[] = [
   ...r.tracks.map((t) => ({ key: t.id, label: `${t.position}. ${t.title}`, credits: r.credits.filter((c) => c.trackId === t.id) })),
 ].filter((g) => g.key === '' || g.credits.length);
 const STATUS: Record<Credit['status'], [string, string]> = {
-  confirmed: ['Confirmed', 'mu-pill--confirmed'], pending: ['Waiting to confirm', 'mu-pill--pending'],
+  confirmed: ['Confirmed', 'mu-pill--confirmed'], pending: ['Awaiting confirmation', 'mu-pill--pending'],
   declined: ['Declined', 'mu-pill--declined'], unlinked: ['Not on Opus', 'mu-pill--draft'],
 };
+// A credit someone added for themselves is Self-reported, never Confirmed (Works: Confirmed / Self-reported / Awaiting confirmation).
+const pill = (c: Credit): [string, string] => (c.status === 'confirmed' && c.userId && c.userId === c.createdBy ? ['Self-reported', 'mu-pill--draft'] : STATUS[c.status]);
 const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 ---
 <BaseLayout title={r.title === 'Untitled' ? 'New release' : r.title} noindex assistant={false} messages={false}>
@@ -125,7 +128,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
               <div class="mb-credit" data-credit={c.id}>
                 <span class="mb-credit__av" style={c.photoKey ? `background-image:url(${mediaUrl(c.photoKey)})` : ''}></span>
                 <span class="mb-credit__text">{c.handle && c.status === 'confirmed' ? <a class="link" href={`/${c.handle}`}>{c.name}</a> : c.name}<small>{roleLabel(c.role)}</small></span>
-                <span class:list={['mu-pill', STATUS[c.status][1]]}>{STATUS[c.status][0]}</span>
+                <span class:list={['mu-pill', pill(c)[1]]} title={pill(c)[0] === 'Self-reported' ? TRUST_HELP.self : undefined}>{pill(c)[0]}</span>
                 <button type="button" class="mb-x" data-remove-credit aria-label={`Remove ${c.name} as ${roleLabel(c.role)}`}>×</button>
               </div>
             ))}

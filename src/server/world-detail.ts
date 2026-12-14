@@ -10,7 +10,7 @@ import type { Listing } from '@/types/directory';
 import { madeWith, profileReleases } from './releases';
 import { RELEASE_KINDS } from '@/data/music';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
-import { publicClans, publicMusicians, publicStudios, withProof } from './directory';
+import { hiddenOwners, publicClans, publicMusicians, publicStudios, withProof } from './directory';
 import { membershipsOf, roster } from './clans';
 import { money } from '@/lib/booking-time';
 import { feedbackReady, tracksBy } from './feedback';
@@ -192,7 +192,8 @@ function sampleDetail(l: Listing): ProfileDetail {
   };
 }
 
-export async function worldDetail(env: Env, id: string): Promise<{ listing: Listing; detail: ProfileDetail } | null> {
+/** One listing's card. Someone revoked, or blocked either way with the viewer, is not found (the same 404 as a private profile). */
+export async function worldDetail(env: Env, id: string, viewerId?: string | null): Promise<{ listing: Listing; detail: ProfileDetail } | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
   if (/^[mso]-\d+$/.test(id)) {
     // Sample ids only resolve where sample data is switched on, and never in production.
@@ -201,7 +202,8 @@ export async function worldDetail(env: Env, id: string): Promise<{ listing: List
     const l = SAMPLE_LISTINGS.find((x) => x.id === id);
     return l ? { listing: l, detail: sampleDetail(l) } : null;
   }
-  const [m, s, c] = await Promise.all([publicMusicians(env.DB, id), publicStudios(env.DB, id), publicClans(env.DB, id).catch(() => [])]);
+  const hide = await hiddenOwners(env, viewerId);
+  const [m, s, c] = await Promise.all([publicMusicians(env.DB, id, hide), publicStudios(env.DB, id, hide), publicClans(env.DB, id).catch(() => [])]);
   if (m[0]) await withProof(env, m);
   const l: Listing | undefined = m[0] ?? s[0] ?? c[0];
   if (!l) return null;

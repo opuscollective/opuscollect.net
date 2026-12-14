@@ -15,8 +15,8 @@ import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_DRAWER } from '@/data/site';
 import { DISCOVER_ENABLED } from '@/lib/features';
 
-interface Props { title?: string }
-const { title } = Astro.props;
+interface Props { title?: string; discord?: boolean }
+const { title, discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
@@ -90,7 +90,7 @@ const ICONS: Record<string, string> = {
     </div>
     <nav class="mdr__nav" aria-label="More of Opus">
       {MEMBER_DRAWER.map((g) => {
-        const links = g.links.filter((l) => l.when !== 'discover' || DISCOVER_ENABLED);
+        const links = g.links.filter((l) => (l.when !== 'discover' || DISCOVER_ENABLED) && (!l.discord || discord));
         return (
           <section>
             <h2 class="label">{g.title}</h2>

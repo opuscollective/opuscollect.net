@@ -1,4 +1,5 @@
 ---
-import WorldApp from '@/components/world/WorldApp.astro';
+/** Organizations are groups on Opus now (labels, collectives, crews). */
+export const prerender = false;
+return Astro.redirect('/clans', 301);
 ---
-<WorldApp kind="organization" title="Organizations" description="Labels, management companies and collectives on Opus." />

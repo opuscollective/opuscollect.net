@@ -7,6 +7,7 @@ import { myEvents, listPublicEvents, ROLE_LABEL, type EventView, type MyRole } f
 import { formatSlot, tzAbbr, localDay } from '@/lib/booking-time';
 import { formatDay, type FutureItem } from '@/lib/future';
 import { partyFutureItems } from './parties';
+import { requestFutureItems } from './session-requests';
 
 const LIVE = new Set(['requested', 'accepted']);
 const KIND_NAME: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', mixtape: 'Mixtape' };
@@ -64,6 +65,8 @@ export async function futureFor(db: D1Database, userId: string, now = Date.now()
       });
     }
   }
+  // Session requests between creatives: pending and confirmed. Confirmed ones are not listed anywhere else here.
+  items.push(...await requestFutureItems(db, userId, now).catch(() => []));
   // Releases with a planned date that has not passed.
   const today = new Date(now).toISOString().slice(0, 10);
   for (const r of await listMyReleases(db, userId)) {

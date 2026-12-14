@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canDownloadFile, canSeeFile, demoAccess, parseNeeds, parsePeaks, playerHtml, sniffAudio, type AccessFacts, type FileFacts } from '../src/lib/demos.ts';
+import { audienceOf, canDownloadFile, canSeeFile, demoAccess, parseNeeds, parsePeaks, playerHtml, sniffAudio, type AccessFacts, type FileFacts } from '../src/lib/demos.ts';
 
 const base: AccessFacts = { isOwner: false, status: 'active', visibility: 'private', member: true, blocked: false, access: null };
 const file: FileFacts = { role: 'version', isCurrent: true, uploaderIsViewer: false, downloadable: true, review: '', status: 'active' };
@@ -77,4 +77,50 @@ test('a waveform is drawn only from measured numbers', () => {
 test('needs keep only known keys', () => {
   assert.deepEqual(parseNeeds('vocals,nonsense,mixing,vocals'), ['vocals', 'mixing']);
   assert.deepEqual(parseNeeds(['feedback', 7]), ['feedback']);
+});
+
+const shared = { ...base, visibility: 'shared' as const };
+
+test('connections only: a connection listens like a public listener; others get nothing', () => {
+  const a = demoAccess({ ...shared, audience: 'connections', isConnection: true });
+  assert.deepEqual([a.role, a.listen, a.download, a.contribute, a.request], ['listener', true, false, false, true]);
+  assert.equal(canSeeFile(a, file), true);
+  assert.equal(canSeeFile(a, { ...file, isCurrent: false }), false);
+  assert.equal(demoAccess({ ...shared, audience: 'connections', isConnection: false }).role, 'none');
+  assert.equal(demoAccess({ ...shared, audience: 'connections', isConnection: true, hasLink: true, member: false }).role, 'none', 'unconfirmed');
+  assert.equal(demoAccess({ ...shared, audience: 'link', isConnection: true }).role, 'none', 'a connection is not a link holder');
+});
+
+test('private link: a listener only with the token', () => {
+  assert.equal(demoAccess({ ...shared, audience: 'link', hasLink: false }).role, 'none');
+  const a = demoAccess({ ...shared, audience: 'link', hasLink: true });
+  assert.deepEqual([a.role, a.listen, a.download], ['listener', true, false]);
+  assert.equal(demoAccess({ ...shared, audience: 'connections', hasLink: true }).role, 'none', 'a token means nothing on another audience');
+  assert.equal(demoAccess({ ...shared, audience: '', hasLink: true, isConnection: true }).role, 'none', 'people you add stays closed');
+});
+
+test('only me ignores connections, links and rows; removed and blocked close everything', () => {
+  assert.equal(demoAccess({ ...base, audience: 'link', hasLink: true, isConnection: true, access: { canDownload: true, canContribute: true } }).role, 'none');
+  for (const extra of [{ status: 'removed' as const }, { blocked: true }]) {
+    assert.equal(demoAccess({ ...shared, audience: 'connections', isConnection: true, ...extra }).role, 'none');
+    assert.equal(demoAccess({ ...shared, audience: 'link', hasLink: true, ...extra }).role, 'none');
+    assert.equal(demoAccess({ ...shared, audience: 'link', hasLink: true, access: { canDownload: true, canContribute: true }, ...extra }).role, 'none');
+  }
+  assert.equal(demoAccess({ ...shared, audience: 'link', hasLink: true, status: 'pending' }).role, 'none');
+});
+
+test('a collaborator keeps the collaborator role whatever the audience', () => {
+  for (const audience of ['', 'connections', 'link'] as const) {
+    const a = demoAccess({ ...shared, audience, isConnection: true, hasLink: true, access: { canDownload: true, canContribute: false } });
+    assert.deepEqual([a.role, a.download, a.contribute], ['collab', true, false]);
+  }
+});
+
+test('audienceOf names what the member sees', () => {
+  assert.equal(audienceOf('public', ''), 'public');
+  assert.equal(audienceOf('private', 'link'), 'private');
+  assert.equal(audienceOf('shared', 'connections'), 'connections');
+  assert.equal(audienceOf('shared', 'link'), 'link');
+  assert.equal(audienceOf('shared', ''), 'people');
+  assert.equal(audienceOf('shared', undefined), 'people');
 });

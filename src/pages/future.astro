@@ -261,7 +261,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
   .fut__views a[aria-selected='true'] { background: var(--surface-raised); color: var(--text); box-shadow: 0 1px 2px var(--shadow-c); }
   .fcal { margin-top: 20px; }
   .fcal__head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-  .fcal__head h2 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.04em; flex: 0 1 auto; }
+  .fcal__head h2 { margin: 0; font-size: 26px; font-weight: var(--fw-title); letter-spacing: -0.04em; flex: 0 1 auto; }
   .fcal__nav { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
   .fcal__nav:hover { background: var(--surface-hover); color: var(--text); }
   .fcal__today { margin-left: auto; font-size: 14px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
@@ -278,7 +278,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
   .fcal__note { margin-top: 12px; font-size: 13px; }
   @media (max-width: 720px) { .fcal__cell { min-height: 64px; padding: 3px; } .fcal__ev { font-size: 0; padding: 0; height: 6px; border-radius: 3px; } .fcal__dow span { padding: 4px 2px; font-size: 10px; letter-spacing: 0; } }
   .fsync { margin-top: 28px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .fsync > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 0; cursor: pointer; list-style: none; font-size: 18px; font-weight: 300; letter-spacing: -0.02em; }
+  .fsync > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 0; cursor: pointer; list-style: none; font-size: 18px; font-weight: var(--fw-title); letter-spacing: -0.02em; }
   .fsync > summary::-webkit-details-marker { display: none; }
   .fsync > summary small { font-size: 13px; color: var(--text-3); letter-spacing: 0; }
   .fsync__body { display: grid; gap: 14px; padding: 4px 0 22px; max-width: 640px; }
@@ -343,6 +343,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
 </style>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   // Add to my calendar: create, copy, reset or turn off the private subscription link.
   const sync = document.querySelector<HTMLElement>('[data-sync]');
   if (sync) {
@@ -355,7 +356,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
     const run = async (method: string, ok: string) => { try { msg.textContent = ''; show(await call(method)); msg.textContent = ok; } catch (e) { msg.textContent = (e as Error).message; } };
     sync.addEventListener('toggle', () => { if ((sync as HTMLDetailsElement).open && !sync.dataset.loaded) { sync.dataset.loaded = '1'; call('GET').then(show).catch(() => {}); } });
     sync.querySelector('[data-sync-make]')!.addEventListener('click', () => run('POST', ''));
-    sync.querySelector('[data-sync-reset]')!.addEventListener('click', () => { if (confirm('Reset your calendar link? Calendars using the old one will stop updating until you add the new one.')) run('POST', 'New link ready. The old one no longer works.'); });
+    sync.querySelector('[data-sync-reset]')!.addEventListener('click', async () => { if (await confirmSheet({ title: 'Reset your calendar link?', text: 'Calendars using the old one will stop updating until you add the new one.', yes: 'Reset link', no: 'Keep it' })) run('POST', 'New link ready. The old one no longer works.'); });
     sync.querySelector('[data-sync-stop]')!.addEventListener('click', () => run('DELETE', 'Calendar link turned off.'));
     sync.querySelector('[data-sync-copy]')!.addEventListener('click', async () => { try { await navigator.clipboard.writeText(urlEl.value); msg.textContent = 'Link copied.'; } catch { urlEl.select(); msg.textContent = 'Press copy on your keyboard.'; } });
   }

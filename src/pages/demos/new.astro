@@ -4,8 +4,8 @@
  * and can be changed later on the Demo's own page. Private unless the member chooses otherwise.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { ACCEPT, DEMO_LIMITS, NEEDS, VISIBILITY, sizeLabel } from '@/lib/demos';
-import { demosReady, usage } from '@/server/demos';
+import { ACCEPT, AUDIENCE, AUDIENCE_CHOICES, DEMO_LIMITS, NEEDS, sizeLabel } from '@/lib/demos';
+import { demosReady, hasAudienceColumns, usage } from '@/server/demos';
 import '@/styles/app.css';
 import '@/styles/demos.css';
 export const prerender = false;
@@ -14,6 +14,7 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/demos/new')}`);
 const db = Astro.locals.runtime.env.DB;
 if (!(await demosReady(db))) return new Response(null, { status: 404 });
+const audienceOn = await hasAudienceColumns(db);
 const use = await usage(db, user.id);
 const full = use.used >= use.max;
 const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
@@ -60,8 +61,8 @@ const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
           <fieldset class="field">
             <legend>Who can hear it</legend>
             <div class="dm-vis">
-              {(['private', 'shared', 'public'] as const).map((v) => (
-                <label><input type="radio" name="visibility" value={v} checked={v === 'private'} /><span><b>{VISIBILITY[v].label}</b><small>{VISIBILITY[v].line}</small></span></label>
+              {AUDIENCE_CHOICES.filter((v) => audienceOn || (v !== 'connections' && v !== 'link')).map((v) => (
+                <label><input type="radio" name="audience" value={v} checked={v === 'private'} /><span><b>{AUDIENCE[v].label}</b><small>{AUDIENCE[v].line}</small></span></label>
               ))}
             </div>
           </fieldset>
@@ -104,7 +105,12 @@ const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
       $('[data-drop-empty]').hidden = s === 'empty' ? false : true;
       $('[data-drop-picked]').hidden = s === 'empty';
     };
-    const problem = (msg: string) => { $('[data-file-err-t]').textContent = msg; err.hidden = false; };
+    // A failed save brings the first thing to fix into view, clear of the pinned Save bar, with its message beside it.
+    const reveal = (el: HTMLElement, focus = false) => {
+      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (focus) el.focus({ preventScroll: true });
+    };
+    const problem = (msg: string) => { $('[data-file-err-t]').textContent = msg; err.hidden = false; reveal(drop); };
 
     const pick = (f: File | null) => {
       err.hidden = true; status.textContent = '';
@@ -143,8 +149,9 @@ const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
       if (busy || locked) return;
       status.textContent = '';
       if (!file || !measured) { problem('Choose the audio first.'); return; }
-      if (!title.value.trim()) { status.textContent = 'Give it a name.'; title.focus(); return; }
-      if (!(form.elements.namedItem('rights') as HTMLInputElement).checked) { status.textContent = 'Confirm that this is yours to share.'; return; }
+      if (!title.value.trim()) { status.textContent = 'Give it a name.'; reveal(title, true); return; }
+      const rights = form.elements.namedItem('rights') as HTMLInputElement;
+      if (!rights.checked) { status.textContent = 'Confirm that this is yours to share.'; reveal(rights.closest('label') ?? rights, false); rights.focus({ preventScroll: true }); return; }
       busy = true; save.disabled = true; save.dataset.busy = ''; save.textContent = 'Saving…';
       const bar = $('[data-bar]'), fill = $('[data-fill]'), meta = $('[data-meta]');
       try {
@@ -152,7 +159,7 @@ const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
         if (!m.ms) throw new Error('This browser couldn’t read that file. Try an MP3, M4A or WAV.');
         const fd = new FormData(form);
         const r = await fetch('/api/demos', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-          title: title.value, needs: fd.getAll('needs'), visibility: fd.get('visibility'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') }) });
+          title: title.value, needs: fd.getAll('needs'), audience: fd.get('audience'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') }) });
         const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
         if (!r.ok || !d.id) throw new Error(d.error || 'That didn’t save. Please try again.');
         show('uploading'); bar.hidden = false;

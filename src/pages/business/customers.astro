@@ -15,8 +15,8 @@ const date = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: studio.
   <div class="panel">
     {customers.length === 0 ? <p class="empty"><b>No customers yet.</b>When someone requests a booking, they’re added here, with or without an Opus account.</p> : (
       <ul class="cu" role="list">{customers.map((c) => (
-        <li class="cu__c" style={`--h:${[...c.name].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) % 360, 0)}`}>
-          <span class="cu__av" aria-hidden="true">{c.name.slice(0, 1).toUpperCase()}</span>
+        <li class="cu__c">
+          <span class="cu__av" aria-hidden="true"><img src="/images/oc-logo.png" alt="" width="26" height="17" /></span>
           <div class="cu__id"><b>{c.name}</b><a class="link" href={`mailto:${c.email}`}>{c.email}</a>{c.phone && <small>{c.phone}</small>}</div>
           <div class="cu__n"><span><b>{c.requests}</b> {c.requests === 1 ? 'request' : 'requests'}</span><span><b>{c.accepted}</b> accepted</span></div>
           <span class="cu__bar" aria-hidden="true"><i style={`width:${c.requests ? Math.round((c.accepted / c.requests) * 100) : 0}%`}></i></span>

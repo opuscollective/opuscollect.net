@@ -2,7 +2,7 @@
 .au { min-height: calc(100svh - var(--hdr-h, 52px)); padding: clamp(20px, 5vh, 72px) var(--page-x) 96px; display: grid; align-items: start; }
 .au__grid { width: 100%; max-width: 1120px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
 .au__main { width: 100%; max-width: var(--w-form); margin-inline: auto; min-width: 0; }
-.au__mark { display: inline-grid; place-items: center; margin-bottom: 20px; color: var(--text); }
+.au__mark { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; margin-bottom: 20px; color: var(--text); }
 .au__side { display: none; }
 @media (min-width: 960px) {
   .au { align-items: center; padding-top: 32px; }

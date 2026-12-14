@@ -80,7 +80,8 @@
 .cl-aff { display: flex; flex-direction: column; gap: 4px; }
 .cl-aff a { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--text); }
 .cl-aff a:hover b { color: var(--accent); }
-.cl-aff__ph { flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--surface-sunken) center / cover no-repeat; }
+.cl-aff__ph { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--fill-2) center / cover no-repeat; }
+.cl-aff__ph img { width: 22px; height: auto; opacity: 0.4; }
 .cl-aff b { display: block; font-size: 15px; font-weight: 500; }
 .cl-aff small { display: block; font-size: 13px; color: var(--text-3); }
 
@@ -149,6 +150,8 @@ button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
 .cl > * { order: 0; }
 .cl__open { order: -2; } .cl > [data-page-status] { order: -2; }
 .cl__wash { position: absolute; inset: -60px -60px auto; height: 560px; background: radial-gradient(60% 80% at 30% 20%, hsl(var(--cl-hue, 220) 55% 45% / .5), transparent 70%) center / cover no-repeat; filter: blur(70px) saturate(1.3); opacity: .5; -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); pointer-events: none; z-index: -1; }
+/* A colour wash only ever comes from the group's own photograph, never from a made-up hue. */
+.cl__wash:not([style*="url"]) { display: none; }
 .cl__tag { margin: 0; font-size: clamp(16px, 1.4vw, 20px); color: var(--text-2); max-width: 40ch; }
 .cl__facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--text-2); }
 .cl__facts b { color: var(--text); font-weight: 500; }

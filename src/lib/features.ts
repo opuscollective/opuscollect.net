@@ -74,3 +74,14 @@ export const MEMBER_LANDING = DISCOVER_ENABLED ? '/discover' : '/world';
  * The public launch is this constant set to false and one deploy, with Bogo's written go-ahead; nothing is rebuilt.
  */
 export const PRIVATE_EARLY_ACCESS = true;
+
+/**
+ * PUBLIC PROFILE LINKS (QA-01, 2026-12-14). OFF; the founder decides whether to turn it on. While PRIVATE_EARLY_ACCESS
+ * is true, a shared `/<handle>` goes to sign-in for anyone who is not a member. With this true, a signed-out GET of a
+ * PUBLISHED profile page `/<handle>` (and only what that page needs to draw: the photos and artwork of published
+ * profiles and releases under /media, plus build assets) passes the gate and shows the visitor view, still noindex,
+ * with no member-only sections and one "Join Opus" action. Unpublished, unknown and reserved addresses, the links page,
+ * /r/<id>, every API and every other page stay behind sign-in and answer exactly as they do today.
+ * Rules: src/lib/private-access.ts `publicProfileRequest`; enforced in src/server/private-gate.ts.
+ */
+export const PUBLIC_PROFILE_LINKS = false;

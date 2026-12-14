@@ -15,6 +15,8 @@ const db = Astro.locals.runtime.env.DB;
 const studio = await getPublicStudio(db, Astro.params.handle ?? '', viewer?.id ?? null);
 if (!studio) return new Response(null, { status: 404, statusText: 'Not found' });
 if (studio.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, studio.id, Astro.request, viewer?.id === studio.ownerUserId);
+// The member's own name, from their profile, so the booking form is not asked twice (QA-12).
+const viewerName = viewer ? (await db.prepare("SELECT display_name FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(viewer.id).first<{ display_name: string }>().catch(() => null))?.display_name ?? '' : '';
 const services = await listServices(db, studio.id);
 const gallery = await listGallery(db, studio.id).catch(() => []);
 const rules = await getRules(db, studio.id).catch(() => []);
@@ -122,7 +124,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
             </div>
 
             <form class="form bk__step" data-form novalidate>
-              <label class="field"><span>Your name *</span><input class="input" name="name" autocomplete="name" maxlength="80" required value="" /></label>
+              <label class="field"><span>Your name *</span><input class="input" name="name" autocomplete="name" maxlength="80" required value={viewerName} /></label>
               <label class="field"><span>Email *</span><input class="input" name="email" type="email" autocomplete="email" maxlength="254" required value={viewer?.email ?? ''} readonly={!!viewer} /></label>
               <label class="field"><span>Phone</span><input class="input" name="phone" type="tel" autocomplete="tel" maxlength="30" /></label>
               <label class="field"><span>{studio.studioType === 'home' ? 'About your session *' : 'Message to the studio'}</span><textarea class="textarea" name="message" rows="3" maxlength="1000" placeholder="What are you working on? How many people are coming?"></textarea>
@@ -176,7 +178,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
       const session = s.dataset.mode === 'session';
       if (session && !at) { summary.hidden = true; return; }
       summary.hidden = false;
-      summary.innerHTML = `<b>${esc(s.dataset.name!)}</b><br>${session ? `${esc(dayLong(day!))} at ${esc(atLabel)} (${esc(s.dataset.len!)})` : 'Remote project'}<br>Price <b>${esc(s.dataset.price!)}</b>, paid to the studio. No Opus fees for customers.`;
+      summary.innerHTML = `<b>${esc(s.dataset.name!)}</b><br>${session ? `${esc(dayLong(day!))} at ${esc(atLabel)} (${esc(s.dataset.len!)})` : 'Remote project'}<br>Price <b>${esc(s.dataset.price!)}</b>, arranged with the studio.`;
     }
     function renderTimes() {
       const d = days.find((x) => x.day === day);
