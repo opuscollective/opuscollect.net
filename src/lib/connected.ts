@@ -223,3 +223,13 @@ export async function spotifyWhoIs(fetchFn: typeof fetch, o: { clientId: string;
   if (!mr?.ok) { console.warn('spotify connect me', mr?.status ?? 'no answer'); return null; }
   return spotifyIdentity(await mr.json().catch(() => null));
 }
+
+/**
+ * A release from the linked artist page as a search result for /works/add's existing quick-add (`/api/works/quick`):
+ * the member still taps the release and what they did on it. Nothing is credited automatically. Spotify calls an EP
+ * a single: four or more tracks are shown as an EP.
+ */
+export function releaseToWork(r: ArtistRelease, artist: string) {
+  const kind: 'single' | 'ep' | 'album' = r.kind === 'single' ? (r.tracks >= 4 ? 'ep' : 'single') : 'album';
+  return { title: r.title, artist: artist.slice(0, 80), album: kind === 'single' ? '' : r.title, kind, project: kind !== 'single', releaseDate: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '', genre: '', artwork: r.image ?? '', source: 'link' as const, links: { spotify: r.url } };
+}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PROVIDERS, provider, readDoc, refusal, liveOwner, returnPlan, finishPlan, spotifyIdentity, spotifyArtistId, safeNext,
-  pkceVerifier, pkceChallenge, parseArtistAlbums, spotifyWhoIs, type Refusal,
+  pkceVerifier, pkceChallenge, parseArtistAlbums, spotifyWhoIs, releaseToWork, type Refusal,
 } from '../src/lib/connected.ts';
 import { classify } from '../src/lib/private-access.ts';
 
@@ -157,4 +157,12 @@ test('private gate: a signed-out person reaches Continue with Spotify and its em
   assert.equal(classify('/api/connect/spotify/other'), 'api');
   assert.equal(classify('/account/connected'), 'page');
   assert.equal(classify('/sign-up/spotify/../../account'), 'page');
+});
+
+test('Find my releases: each release becomes a search result to review, shaped for the existing quick add', () => {
+  const r = { id: '4aawyAB9vmqN3uQ7FjRGTy', title: 'Night Drive', kind: 'single' as const, year: '2024', date: '2024-03-08', tracks: 5, image: 'https://i.scdn.co/image/300', url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy' };
+  const w = releaseToWork(r, 'Mira Vale');
+  assert.equal(w.kind, 'ep'); assert.equal(w.project, true); assert.equal(w.releaseDate, '2024-03-08'); assert.equal(w.links.spotify, r.url);
+  assert.equal(releaseToWork({ ...r, tracks: 1 }, 'Mira').kind, 'single');
+  assert.equal(releaseToWork({ ...r, kind: 'album', date: '2021' }, 'Mira').releaseDate, '', 'a year alone is not a release date');
 });

@@ -7,6 +7,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { CREDIT_ROLES, CREDIT_ROLE_KEYS } from '@/data/music';
 import { getMyProfile } from '@/server/profiles';
+import { artistLinkOn, readConnections } from '@/server/connected';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -16,6 +17,8 @@ const env = Astro.locals.runtime.env;
 const profile = await getMyProfile(env.DB, user.id);
 if (!profile) return Astro.redirect('/start');
 // What they most likely did comes first: the roles that match their Primary Specialty.
+// A linked Spotify artist page (Connected accounts) offers its releases to review and add, one tap each.
+const linkedArtist = artistLinkOn(env) ? (await readConnections(env, user.id).catch(() => null))?.artist ?? null : null;
 const mine = profile.primarySpecialty;
 const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
   .map((k) => ({ k, label: CREDIT_ROLES[k].label }));
@@ -40,6 +43,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       <div data-stage>
         <div class="state state--plain aw__idle" data-idle>
           <p>Works from Spotify and Apple Music come up as you type. A pasted link works too.</p>
+          {linkedArtist && <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-mine>Find my releases</button></div>}
         </div>
         <ul class="aw__grid" data-results role="list" hidden></ul>
         <div class="state" data-empty hidden>
@@ -242,7 +246,29 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     let timer = 0;
     q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 280); });
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); } });
-    root.querySelector('[data-retry]')?.addEventListener('click', run);
+    // Find my releases: the linked artist page's albums and singles, as a list to review. Each is added only by a tap.
+    let last: 'search' | 'mine' = 'search';
+    const findMine = async () => {
+      last = 'mine'; const mine = ++seq;
+      say.textContent = 'Asking Spotify…'; skeletons();
+      try {
+        const res = await fetch('/api/connect/releases', { credentials: 'same-origin' });
+        const d = (await res.json().catch(() => ({}))) as { releases?: Found[]; artist?: string; error?: string };
+        if (mine !== seq) return;
+        if (!res.ok) throw new Error(d.error || 'Spotify didn’t answer.');
+        found = d.releases ?? [];
+        if (found.length) { draw(); say.textContent = 'From ' + (d.artist || 'your artist page') + ' on Spotify. Tap one, then what you did.'; }
+        else { say.textContent = ''; emptyText.textContent = 'Spotify lists no albums or singles on your linked artist page. Search for a song instead.'; view('empty'); }
+      } catch (e) {
+        if (mine !== seq) return;
+        found = []; say.textContent = '';
+        failedText.textContent = ((e as Error).message || 'Spotify didn’t answer.') + ' Try again in a moment, or search for a song instead.';
+        view('failed');
+      }
+    };
+    root.querySelector('[data-mine]')?.addEventListener('click', findMine);
+    q.addEventListener('input', () => { last = 'search'; });
+    root.querySelector('[data-retry]')?.addEventListener('click', () => (last === 'mine' ? findMine() : run()));
     dlg.addEventListener('close', () => { if (found.length) draw(); });
   }
 </script>
