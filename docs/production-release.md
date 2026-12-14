@@ -85,7 +85,7 @@ Preview database (`opus-db-preview`) is missing 0010, 0011, 0012, 0014, 0017, 00
 3. Production migrations (section 3). Note the Time Travel bookmark first: `npx wrangler d1 time-travel info opus-db`.
 4. Merge this PR into `main` and deploy the Worker (Cloudflare's build from `main`, or `npx wrangler deploy`).
    The Worker is then live at its workers.dev address only, behind the gate.
-5. Bogo registers at `/sign-up?team=1` with his `ADMIN_EMAILS` address, confirms, sets up his profile.
+5. Bogo registers at `/sign-up?team=1` with his `ADMIN_EMAILS` address, confirms, sets up his profile with the handle `bogo` (the About page's founder block links to `/bogo`).
 6. Discord app: add `https://opuscollect.net/api/discord/linked` and `/api/discord/callback` to its redirects.
 7. Point opuscollect.net at the Worker (Worker → Settings → Domains & Routes → Custom domain). Check `/`,
    `/world` (should go to sign-in), `/robots.txt`, then make the first invitations at `/account/access`.
