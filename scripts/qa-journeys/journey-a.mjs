@@ -67,8 +67,10 @@ await S('A9 World search finds the profile + list', async () => {
 });
 await S('A10 World card then full profile', async () => {
   await p.locator('article.wt--person', { hasText: name }).locator('visible=true').first().click();
-  await p.waitForTimeout(2500); await shot(p, `A-${tag}-10-world-card`);
-  const link2 = p.locator(`a.pv__btn[href="/${handle}"], a[href="/${handle}"]:has-text("View full profile")`).first();
+  // Wait for the real condition: the card has loaded its profile and shows the link (not a fixed sleep).
+  const link2 = p.locator(`.world__preview.is-open a.pv__btn[href="/${handle}"], .world__preview.is-open a[href="/${handle}"]:has-text("View full profile")`).first();
+  await link2.waitFor({ state: 'visible', timeout: 10000 });
+  await shot(p, `A-${tag}-10-world-card`);
   expect(await link2.count(), 'link to full profile in card');
   await link2.click(); await p.waitForURL(new RegExp('/' + handle), { timeout: 10000 }); await p.waitForTimeout(1500);
   await shot(p, `A-${tag}-10b-full-profile`);
