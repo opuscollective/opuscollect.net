@@ -1,0 +1,19 @@
+---
+/**
+ * One calm state for a surface that is planned and not open yet: what it is, that it is not open, one real next step.
+ * Used for pages still reachable by address (Charts, Airplay, Venues, Verified). Never linked from navigation.
+ */
+import '@/styles/app.css';
+interface Props { title: string; what: string; next: { href: string; label: string } }
+const { title, what, next } = Astro.props;
+---
+<section class="app">
+  <div class="pg pg--read">
+    <header class="pg-head"><div><h1 class="pg-title">{title}</h1></div></header>
+    <div class="state">
+      <h2>Not open yet</h2>
+      <p>{what}</p>
+      <div class="state__acts"><a class="btn-app" href={next.href}>{next.label}</a></div>
+    </div>
+  </div>
+</section>

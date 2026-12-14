@@ -230,7 +230,8 @@ html:not([data-motion='fluid']) .skel { animation: none; }
 /* Customers */
 .cu { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 4px; }
 .cu__c { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px 14px; align-items: center; padding: 18px; border-radius: 18px; background: var(--surface-sunken); }
-.cu__av { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; font-size: 20px; color: #fff; background: linear-gradient(145deg, hsl(var(--h) 45% 40%), hsl(calc(var(--h) + 50) 50% 24%)); }
+.cu__av { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--fill-2); }
+.cu__av img { width: 26px; height: auto; opacity: 0.45; }
 .cu__id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cu__id b { font-weight: 500; font-size: 16px; }
 .cu__id a, .cu__id small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }

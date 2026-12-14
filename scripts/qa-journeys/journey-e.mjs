@@ -3,7 +3,7 @@ import { chromium, BASE, PW, newCtx, watch, shot, text, makeUser, RUN, step, exp
 const view = process.argv[2] || 'desktop', theme = process.argv[3] || 'dark', tag = `${view}-${theme}`, J = 'E';
 const b = await chromium.launch();
 const clean = (s) => s.replace(/-/g, ' ');
-const mkU = async (name, role) => { const u = await makeUser(b, 'desktop', 'dark', name, role); await u.ctx.close(); return { name, handle: u.handle, email: u.email, state: `/tmp/qa-j/${RUN}-${name.replace(/\W/g, '')}.json` }; };
+const mkU = async (name, role) => { const u = await makeUser(b, 'desktop', 'dark', name, role); await u.ctx.close(); return { name, handle: u.handle, email: u.email, state: `${process.env.QJ || '/tmp/qa-j'}/${RUN}-${name.replace(/\W/g, '')}.json` }; };
 const OW = await mkU(clean(`Rhea Return ${tag} ${RUN}`), 'Music Producer'), VW = await mkU(clean(`Vik Viewer ${tag} ${RUN}`), 'Vocalist');
 const oc = await newCtx(b, view, theme); const O = oc.pages()[0] ?? await oc.newPage(); const olog = watch(O); O.on('dialog', (d) => d.accept());
 const vc = await newCtx(b, view, theme, VW.state); const V = await vc.newPage(); const vlog = watch(V);

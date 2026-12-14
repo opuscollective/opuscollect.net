@@ -157,6 +157,7 @@ export async function saveStudio(env: Env, user: SessionUser, body: StudioInput,
   if (placeId) await ensurePlace(env, placeId);
   const place = placeId ? await db.prepare('SELECT country, region, lat, lng FROM places WHERE id = ?').bind(placeId).first<{ country: string; region: string | null; lat: number; lng: number }>() : null;
   if (placeId && !place) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
+  if (!existing && !place) throw new HttpError(400, 'Choose your studio’s city.', 'placeId');
   const bio = str(body.bio, 2000);
   const equipment = (Array.isArray(body.equipment) ? body.equipment : String(body.equipment ?? '').split('\n'))
     .map((e) => str(e, 80)).filter(Boolean).slice(0, 40);

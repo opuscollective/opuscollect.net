@@ -48,7 +48,7 @@ const startDay = event ? localDay(event.startAt, event.timezone) : '';
   <label class="field"><span>Link for details or tickets</span><input class="input" name="link" maxlength="500" inputmode="url" value={event?.link ?? ''} placeholder="https://" /><small>Optional. Opus doesn’t sell tickets; people follow this link for that.</small></label>
   <fieldset class="field evf__vis">
     <legend>Who can find it</legend>
-    <label class="check"><input type="radio" name="visibility" value="public" checked={(event?.visibility ?? 'public') === 'public'} /><span><b>Public</b>: listed in Our Future and on Events.</span></label>
+    <label class="check"><input type="radio" name="visibility" value="public" checked={(event?.visibility ?? 'public') === 'public'} /><span><b>Public</b>: listed on Events for everyone.</span></label>
     <label class="check"><input type="radio" name="visibility" value="unlisted" checked={event?.visibility === 'unlisted'} /><span><b>Unlisted</b>: only people with the link can open it.</span></label>
   </fieldset>
   <div data-status class="form-status"></div>

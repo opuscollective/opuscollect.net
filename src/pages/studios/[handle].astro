@@ -176,7 +176,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
       const session = s.dataset.mode === 'session';
       if (session && !at) { summary.hidden = true; return; }
       summary.hidden = false;
-      summary.innerHTML = `<b>${esc(s.dataset.name!)}</b><br>${session ? `${esc(dayLong(day!))} at ${esc(atLabel)} (${esc(s.dataset.len!)})` : 'Remote project'}<br>Price <b>${esc(s.dataset.price!)}</b>, paid to the studio. No Opus fees for customers.`;
+      summary.innerHTML = `<b>${esc(s.dataset.name!)}</b><br>${session ? `${esc(dayLong(day!))} at ${esc(atLabel)} (${esc(s.dataset.len!)})` : 'Remote project'}<br>Price <b>${esc(s.dataset.price!)}</b>, arranged with the studio.`;
     }
     function renderTimes() {
       const d = days.find((x) => x.day === day);

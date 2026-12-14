@@ -4,7 +4,7 @@ import { chromium, BASE, newCtx, watch, shot, text, users, makeUser, RUN, step, 
 const view = process.argv[2] || 'desktop', theme = process.argv[3] || 'dark', tag = `${view}-${theme}`, J = 'C';
 const b = await chromium.launch();
 // Fresh pair of members per run, made through the real invitation flow, so the journey is re-runnable.
-const mkUser = async (name, role) => { const u = await makeUser(b, 'desktop', 'dark', name, role); await u.ctx.close(); return { name, handle: u.handle, state: `/tmp/qa-j/${RUN}-${name.replace(/\W/g, '')}.json` }; };
+const mkUser = async (name, role) => { const u = await makeUser(b, 'desktop', 'dark', name, role); await u.ctx.close(); return { name, handle: u.handle, state: `${process.env.QJ || '/tmp/qa-j'}/${RUN}-${name.replace(/\W/g, '')}.json` }; };
 const A = await mkUser(`Nell Net ${tag} ${RUN}`.replace(/-/g, ' '), 'Music Producer'), B = await mkUser(`Ivo Inbound ${tag} ${RUN}`.replace(/-/g, ' '), 'Vocalist');
 const mk = async (u) => { const c = await newCtx(b, view, theme, u.state); const p = await c.newPage(); return { c, p, log: watch(p) }; };
 const M1 = await mk(A), M2 = await mk(B);
