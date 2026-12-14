@@ -417,3 +417,4 @@
 
 /* Saved: the same rows. */
 .dmr__by { font-size: var(--fs-sub); color: var(--text-3); }
+@media (max-width: 480px) { .dm-long { display: none; } }

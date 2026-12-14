@@ -37,7 +37,8 @@ This is the continuation record. If the lead model changes, resume here: read CL
 - `/mnt/project-files/staff-demo-2026-12-14/`: the earlier pass.
 - Preview of the work branch: `https://claude-project-thread-wgakzl-opuscollect-net.mbogoleny.workers.dev` (never opened from the sandbox).
 
-## Next
-1. Bogo: approve shipping PR 53; `docs/founder-actions.md` items 1 to 4; the iPhone checklist.
-2. The 2:26 PM brief in his order: launch blockers, visual polish (More menu first), mobile, native Demo lifecycle, demo posts and sharing, verified [untitled] embedding, integration registry, regression QA.
-3. Discord keys, then a real two-person session. Studio items after launch work.
+## Next (updated 2026-12-14 23:40Z)
+- **In production**: PR 53 (merged 21:52Z on Bogo's card answer "Ship PR 53 to production"; Cloudflare build succeeded; `/` entrance, `/world` to sign-in and `robots.txt` checked by fetch). opuscollect.net is attached to the Worker; `ADMIN_EMAILS` is set; **no `RESEND_API_KEY` yet, so nobody can confirm an email and join**. 0 accounts.
+- **Polish PR** (same work branch, into `main`; Locally verified, not Preview verified): minimal More, Home without Events, Settings groups, desktop audit fixes, Demo posts, integrations registry, [untitled] findings. Independent security review: safe to ship with its two fixes (included). Independent regression at 320 to 1920 light and dark: ready with listed fixes; R1, R3, R4, R5, R7 fixed, the rest are listed in CLAUDE.md "Polish pass". Shots: `/mnt/project-files/polish-2026-12-14/`.
+- Waiting on Bogo: approval to ship the polish PR; OK for migration 0047 on preview then production (Add link, artwork and Save stay hidden without it); Resend key; legal facts; the iPhone checklist; whether to email [untitled] (`docs/untitled-integration.md`).
+- After that: Discord keys and a real two-person session; studio items.

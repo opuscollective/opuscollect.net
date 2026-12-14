@@ -302,7 +302,7 @@
 .pv__title h2 { font-size: 21px; font-weight: 500; letter-spacing: -0.025em; line-height: 1.15; color: var(--c-text); }
 .pv__title .vb { width: 20px; height: 20px; }
 .pv__roles { display: flex; flex-wrap: wrap; gap: 0 4px; font-size: 13px; color: var(--c-fg-faint); }
-.pv__roles span + span::before { content: '·'; margin-right: 4px; color: var(--c-fg-ghost); }
+.pv__roles span + span::before { content: '·'; margin: 0 4px; color: var(--c-fg-ghost); }
 .pv__roles .is-primary { color: var(--c-text); }
 .pv__head .wc__where { font-size: 13px; }
 .pv__price { display: flex; align-items: center; gap: 12px; }

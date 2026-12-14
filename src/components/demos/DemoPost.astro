@@ -475,6 +475,12 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
   document.querySelectorAll<HTMLDetailsElement>('.dmp__more').forEach((dt) => {
     dt.addEventListener('click', (e) => { if ((e.target as Element).closest('.menu__row')) setTimeout(() => (dt.open = false), 0); });
     document.addEventListener('click', (e) => { if (!dt.contains(e.target as Node)) dt.open = false; });
+    // The menu hangs from the button's right edge; when the button is near the left edge it hangs from the left instead.
+    dt.addEventListener('toggle', () => {
+      const m = dt.querySelector<HTMLElement>('.dmp__menu'); if (!m || !dt.open) return;
+      m.style.left = ''; m.style.right = '';
+      if (m.getBoundingClientRect().left < 8) { m.style.left = '0'; m.style.right = 'auto'; }
+    });
   });
   import { carryOver, initPlayers } from '@/scripts/demo-player';
   import { measure, problemWith, sendFile } from '@/scripts/demo-upload';

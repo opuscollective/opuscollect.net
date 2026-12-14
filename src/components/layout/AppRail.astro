@@ -250,6 +250,11 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     /* More (Bogo 2026-12-14): a rounded panel, a few rows, each a line icon and a label at an even 60px pitch, one divider before Sign out. */
     .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 16px; border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
     .railm__view[hidden] { display: none; }
+    /* Appearance: the controls take the panel's width; labels only, and Motion's four choices sit two by two. */
+    .railm .railm__view .theme--seg { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .railm .railm__view .theme--seg button { justify-content: center; padding: 0 4px; }
+    .railm .railm__view .theme--seg svg { display: none; }
+    .railm .railm__view [data-motion-switch] { grid-auto-flow: row; grid-template-columns: 1fr 1fr; border-radius: var(--r-lg); }
     .railm ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .railm__row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
     .railm__row svg, .railm__back svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.750; stroke-linecap: round; stroke-linejoin: round; }

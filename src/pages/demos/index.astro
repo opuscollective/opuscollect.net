@@ -46,7 +46,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
       </header>
       <nav class="tabs" aria-label="Demos">
         <a class="tabs__tab" data-nav href="/demos" aria-current={tab === 'yours' ? 'page' : undefined}>Yours{tab === 'yours' && yoursCount > 0 && <span class="tabs__n">{yoursCount}</span>}</a>
-        <a class="tabs__tab" data-nav href="/demos?tab=open" aria-current={tab === 'open' ? 'page' : undefined}>Open to collaborate</a>
+        <a class="tabs__tab" data-nav href="/demos?tab=open" aria-current={tab === 'open' ? 'page' : undefined}>Open<span class="dm-long"> to collaborate</span></a>
         {postOn && <a class="tabs__tab" data-nav href="/demos?tab=saved" aria-current={tab === 'saved' ? 'page' : undefined}>Saved</a>}
       </nav>
 
