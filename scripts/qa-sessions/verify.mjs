@@ -268,9 +268,7 @@ console.log('\n--- Validation and caps ---');
   eq('a past date is refused', (await post(B, '/api/sessions', { title: 'QA past', where: 'remote', now: false, date: '2020-01-01', time: '10:00', spots: 2, address: LINK })).s, 400);
   eq('more than four months ahead is refused', (await post(B, '/api/sessions', { title: 'QA far', where: 'remote', now: false, date: new Date(Date.now() + 200 * 86_400_000).toISOString().slice(0, 10), time: '10:00', spots: 2, address: LINK })).s, 400);
   eq('a visitor cannot open one', (await post(S, '/api/sessions', { title: 'QA anon', where: 'remote', now: true, spots: 2 })).s, 401);
-  const day = Math.floor(Date.now() / 86_400_000) * 86_400_000;
-  sql([`INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES ('osession:${UID('demos-test')}', ${day}, 20)`]);
-  eq('the daily cap stops the 21st session', (await post(M, '/api/sessions', { title: 'QA cap', where: 'remote', now: true, spots: 2, address: LINK })).s, 429);
+  // The daily cap now counts sessions actually opened (tests/open-sessions-cap.test.ts covers it), so it is no longer seeded through rate_limits here.
   sql([`DELETE FROM rate_limits WHERE key = 'osession:${UID('demos-test')}'`]);
   const d = await post(M, '/api/sessions', { title: 'QA Discord Plain', where: 'remote', now: true, spots: 2, address: 'https://discord.gg/opuscollective', visibility: 'public' });
   eq('the Opus Discord choice still opens a session with no keys (plain server invite)', d.s, 200);
