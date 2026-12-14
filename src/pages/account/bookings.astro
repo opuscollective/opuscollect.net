@@ -12,7 +12,7 @@ if (!user) return Astro.redirect('/sign-in?next=/account/bookings');
 const rows = await listMyBookings(Astro.locals.runtime.env.DB, user.id);
 ---
 <BaseLayout title="Your bookings" noindex>
-  <ProductNav product="studios" current="sessions" />
+  {!user && <ProductNav product="studios" current="sessions" />}
   <section class="app">
     <div class="pg">
       <header class="pg-head">

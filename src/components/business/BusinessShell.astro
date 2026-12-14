@@ -51,6 +51,14 @@ const items = [
           )}
         </aside>
         <div class="biz__main">
+          <details class="biz__who">
+            <summary><span><b>{studio.name}</b><small>{STUDIO_TYPES[studio.studioType].label} · {studio.status === 'published' ? 'Live' : 'Draft'}</small></span><i aria-hidden="true"></i></summary>
+            <ul role="list" aria-label="Your studios">
+              {studios.length > 1 && studios.map((x) => <li><a href={`/business/switch?id=${x.id}&to=${here}`} aria-current={x.id === studio.id ? 'true' : undefined}>{x.name}</a></li>)}
+              {studio.status === 'published' && <li><a href={`/studios/${studio.handle}`}>Public page</a></li>}
+              <li><a href="/business?new=1">Add another studio</a></li>
+            </ul>
+          </details>
           <nav class="tabs biz__tabs" aria-label="Business sections">
             {items.map((i) => (
               <a class="tabs__tab" href={i.href} aria-current={i.key === section ? 'page' : undefined}>
@@ -64,3 +72,7 @@ const items = [
     </div>
   </section>
 </BaseLayout>
+<script>
+  // On a phone the section tabs scroll sideways: bring the current one into view so none is cut off at the edge.
+  document.querySelector<HTMLElement>('.biz__tabs [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+</script>

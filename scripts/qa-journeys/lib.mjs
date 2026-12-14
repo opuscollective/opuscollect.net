@@ -58,7 +58,7 @@ export async function signIn(page, email, pw = PW) {
 export const RUN = process.env.RUN || Date.now().toString(36).slice(-5);
 export async function makeInvite(browser, uses = 40) {
   clearLimits();
-  const actx = await newCtx(browser, 'desktop', 'dark', '/tmp/qa-j/admin.json');
+  const actx = await newCtx(browser, 'desktop', 'dark', (process.env.QJ || '/tmp/qa-j')+'/admin.json');
   const a = await actx.newPage();
   await a.goto(BASE + '/account/access');
   await a.fill('input[name=note]', 'QA ' + RUN); await a.fill('input[name=uses]', String(uses));
@@ -87,7 +87,7 @@ export async function step(journey, name, fn, page, tag = '') {
 }
 export function expect(cond, msg) { if (!cond) throw new Error('expected: ' + msg); }
 export async function dismissHints(page) { for (const t of ['Not now', 'Got it', 'Dismiss']) { const l = page.locator(`.hint__btn:has-text("${t}"), [data-guide-dismiss]`).first(); if (await l.isVisible().catch(() => false)) await l.click().catch(() => {}); } }
-export function save(name) { fs.mkdirSync('/tmp/qa-j', { recursive: true }); fs.writeFileSync(`/tmp/qa-j/${name}.json`, JSON.stringify(results, null, 1)); }
+export function save(name) { fs.mkdirSync((process.env.QJ || '/tmp/qa-j')+'', { recursive: true }); fs.writeFileSync(`${process.env.QJ || '/tmp/qa-j'}/${name}.json`, JSON.stringify(results, null, 1)); }
 export async function makeUser(browser, view, theme, name, role = 'Music Producer', city = 'Atlanta') {
   const link = await makeInvite(browser);
   const email = `qa-${name.toLowerCase().replace(/\W/g, '')}-${RUN}@test.local`;
@@ -100,7 +100,7 @@ export async function makeUser(browser, view, theme, name, role = 'Music Produce
   await p.locator(`text=${city}, GA`).first().click();
   await p.click('button:has-text("Go live")'); await p.waitForURL(/\/start/); await p.waitForTimeout(2000);
   const handle = (await p.locator('text=/opuscollect.net\\//').first().innerText()).split('/').pop().trim();
-  await ctx.storageState({ path: `/tmp/qa-j/${RUN}-${name.replace(/\W/g, '')}.json` });
+  await ctx.storageState({ path: `${process.env.QJ || '/tmp/qa-j'}/${RUN}-${name.replace(/\W/g, '')}.json` });
   return { ctx, p, log, email, handle, name };
 }
 
@@ -110,12 +110,12 @@ export function clearLimits() { try { execSync(`cd ${new URL('../..', import.met
 
 // Four published members shared by journeys B to E (created once per RUN through the real invitation flow; state in /tmp/qa-j/users-<RUN>.json).
 export async function users(browser) {
-  const f = `/tmp/qa-j/users-${RUN}.json`;
+  const f = `${process.env.QJ || '/tmp/qa-j'}/users-${RUN}.json`;
   if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f));
   const out = {};
   for (const [k, name, role] of [['host', `Hana Host ${RUN}`, 'Music Producer'], ['guest', `Gus Guest ${RUN}`, 'Vocalist'], ['third', `Thea Third ${RUN}`, 'Songwriter'], ['owner', `Otto Owner ${RUN}`, 'Audio Engineer']]) {
     const u = await makeUser(browser, 'desktop', 'dark', name, role);
-    out[k] = { name, handle: u.handle, email: u.email, state: `/tmp/qa-j/${RUN}-${name.replace(/\W/g, '')}.json` };
+    out[k] = { name, handle: u.handle, email: u.email, state: `${process.env.QJ || '/tmp/qa-j'}/${RUN}-${name.replace(/\W/g, '')}.json` };
     await u.ctx.close();
   }
   fs.writeFileSync(f, JSON.stringify(out, null, 1));

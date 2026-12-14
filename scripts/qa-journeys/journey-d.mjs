@@ -2,7 +2,7 @@
 import { chromium, BASE, newCtx, watch, shot, text, makeUser, RUN, step, expect, dismissHints, dumpLog, save } from './lib.mjs';
 const view = process.argv[2] || 'desktop', theme = process.argv[3] || 'dark', tag = `${view}-${theme}`, J = 'D';
 const b = await chromium.launch();
-const mkU = async (name, role) => { const u = await makeUser(b, 'desktop', 'dark', name, role); await u.ctx.close(); return { name, handle: u.handle, state: `/tmp/qa-j/${RUN}-${name.replace(/\W/g, '')}.json` }; };
+const mkU = async (name, role) => { const u = await makeUser(b, 'desktop', 'dark', name, role); await u.ctx.close(); return { name, handle: u.handle, state: `${process.env.QJ || '/tmp/qa-j'}/${RUN}-${name.replace(/\W/g, '')}.json` }; };
 const clean = (s) => s.replace(/-/g, ' ');
 const OW = await mkU(clean(`Studio Owner ${tag} ${RUN}`), 'Audio Engineer'), RQ = await mkU(clean(`Booker ${tag} ${RUN}`), 'Vocalist'), TH = await mkU(clean(`Bystander ${tag} ${RUN}`), 'Songwriter');
 const mk = async (u) => { const c = await newCtx(b, view, theme, u.state); const p = await c.newPage(); return { c, p, log: watch(p) }; };

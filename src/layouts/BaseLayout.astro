@@ -25,12 +25,14 @@ interface Props {
   assistant?: boolean;
   /** Show Messages (Global Chat and private messages); on by default. */
   messages?: boolean;
+  /** The address people should share. Defaults to this page's own path without a trailing slash; false leaves it out (the 404 page). */
+  canonicalPath?: string | false;
 }
-const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true } = Astro.props;
+const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true, canonicalPath } = Astro.props;
 // Discord entry points exist only where Discord is configured (src/server/discord-link.ts).
 const discord = discordShown(Astro.locals as never);
 const fullTitle = title ? `${title} · ${SITE.product}` : `${SITE.product} · The professional network for independent music`;
-const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const canonical = canonicalPath === false ? null : new URL(canonicalPath ?? (Astro.url.pathname.replace(/\/+$/, '') || '/'), SITE.url).href;
 const ogImage = new URL(image, SITE.url).href;
 ---
 <!doctype html>
@@ -40,15 +42,18 @@ const ogImage = new URL(image, SITE.url).href;
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {canonical && <link rel="canonical" href={canonical} />}
     {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {canonical && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
     <meta name="theme-color" content="#0a0a0a" />
     <script is:inline>
       // Apply the saved theme before first paint (System, Light or Dark). See src/scripts/theme.ts.

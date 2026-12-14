@@ -1,7 +1,7 @@
 // After journey C (which blocks then unblocks), a former connection must not be able to open a conversation or message.
 import { chromium, BASE, newCtx } from './lib.mjs';
 import fs from 'node:fs';
-const latest = (n) => '/tmp/qa-j/' + fs.readdirSync('/tmp/qa-j').filter((x) => x.includes(n) && x.endsWith('.json')).map((x) => [x, fs.statSync('/tmp/qa-j/' + x).mtimeMs]).sort((a, b) => a[1] - b[1]).pop()[0];
+const latest = (n) => (process.env.QJ || '/tmp/qa-j')+'/' + fs.readdirSync((process.env.QJ || '/tmp/qa-j')+'').filter((x) => x.includes(n) && x.endsWith('.json')).map((x) => [x, fs.statSync((process.env.QJ || '/tmp/qa-j')+'/' + x).mtimeMs]).sort((a, b) => a[1] - b[1]).pop()[0];
 const b = await chromium.launch();
 const ivo = await newCtx(b, 'desktop', 'dark', latest('Ivo')); const nell = await newCtx(b, 'desktop', 'dark', latest('Nell'));
 const handle = latest('Nell').match(/Nell(.*)\.json/)[1];
