@@ -101,7 +101,10 @@ const DAILY_SESSIONS = 20;
 export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>, opts: { /** A voice channel the host is already in (a call started inside the Discord server). */ channel?: string } = {}) {
   if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
   const me = await member(env.DB, user);
-  await limit(env.DB, `osession:${user.id}`, DAILY_SESSIONS, 24 * 3_600_000);
+  // The cap counts sessions actually opened in the last day (index open_sessions_host), not attempts: a form sent back
+  // for a missing title or a past time costs nothing.
+  const opened = (await env.DB.prepare('SELECT COUNT(*) AS n FROM open_sessions WHERE host_user_id = ? AND created_at > ?').bind(user.id, now() - 24 * 3_600_000).first<{ n: number }>())?.n ?? 0;
+  if (opened >= DAILY_SESSIONS) throw new HttpError(429, 'You’ve opened a lot of sessions today. Try again tomorrow.');
   const more = await invitesReady(env.DB);
   const remote = body.where === 'remote';
   // A studio picked from the directory gives its own name and city; nothing typed can stand in for it.
