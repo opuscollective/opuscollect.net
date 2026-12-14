@@ -37,28 +37,28 @@ const none = !failed && releases.length === 0;
           <h1 class="pg-title">My Works</h1>
           {releases.length > 0 && <p class="wk-sub">{out.length + ' on your profile'}{building.length > 0 && ' · ' + building.length + (building.length === 1 ? ' draft' : ' drafts')}</p>}
         </div>
-        <div class="pg-acts">
-          {profile?.status === 'published' && <a class="btn-app btn-app--ghost" href={`/${profile.handle}#works`}>View profile</a>}
-          <a class="btn-app" href="/works/add">Add a work</a>
-        </div>
+        {!none && (
+          <div class="pg-acts">
+            {profile?.status === 'published' && <a class="btn-app btn-app--ghost" href={`/${profile.handle}#works`}>View profile</a>}
+            <a class="btn-app" href="/works/add">Add work</a>
+          </div>
+        )}
       </header>
 
       {!profile && (
         <div class="state">
           <h3>Set up your profile first</h3>
-          <p>Works and credits live on your Opus profile, so start there. It takes about a minute.</p>
           <div class="state__acts"><a class="btn-app" href="/start">Set up your profile</a></div>
         </div>
       )}
       {profile && profile.status !== 'published' && (
-        <p class="notice" style="margin-bottom:24px"><b>Your profile isn’t published yet.</b> Works stay as drafts until it is. <a class="link" href="/account/profile">Finish your profile</a></p>
+        <p class="notice" style="margin-bottom:24px"><b>Profile not published.</b> Works stay drafts until it is. <a class="link" href="/account/profile">Finish profile</a></p>
       )}
-      {failed && <div class="state state--error"><h3>Your works couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/mine">Try again</a></div></div>}
+      {failed && <div class="state state--error"><h3>Works didn’t load</h3><div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/mine">Try again</a></div></div>}
 
       {requests.length > 0 && (
         <section class="wk-sec" id="requests" aria-labelledby="mw-req">
           <div class="sec-head"><h2 id="mw-req">Credits waiting for you <span>{requests.length}</span></h2></div>
-          <p class="wk-help">Confirm to add the work to your profile as a confirmed credit. Decline if it isn’t right.</p>
           <ul class="mu-req" role="list">{requests.map((r) => (
             <li data-credit={r.id}>
               <a class="mu-req__cover" href={`/r/${r.releaseId}`} style={r.coverKey ? `background-image:url(${mediaUrl(r.coverKey)})` : ''} aria-label={r.releaseTitle}></a>
@@ -78,9 +78,8 @@ const none = !failed && releases.length === 0;
       {profile && none && (
         <div class="state wk-empty">
           <span class="state__ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg></span>
-          <h3>Your works start here</h3>
-          <p>Search a song or project and tap what you did on it. It joins your profile straight away: under Collection if it is yours, under Credited on if you worked on someone else’s.</p>
-          <div class="state__acts"><a class="btn-app btn-app--lg" href="/works/add">Add your first work</a><button class="btn-app btn-app--lg btn-app--ghost" type="button" data-add-work>Add it by hand</button></div>
+          <h3>No works yet</h3>
+          <div class="state__acts"><a class="btn-app" href="/works/add">Add a work</a><button class="btn-app btn-app--ghost" type="button" data-add-work>Add by hand</button></div>
         </div>
       )}
 
@@ -102,11 +101,8 @@ const none = !failed && releases.length === 0;
         </section>
       )}
 
-      {profile && (
-        <div class="wk-foot">
-          <p>Selected work, collaborations and milestones live on your profile, next to your works and confirmed credits.</p>
-          <a class="link" href="/account/profile">Edit your profile</a>
-        </div>
+      {profile && !none && (
+        <div class="wk-foot"><a class="link" href="/account/profile">Edit your profile</a></div>
       )}
     </div>
   </section>

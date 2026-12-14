@@ -73,28 +73,28 @@ const hostFirst = s.host.name.split(' ')[0];
             {inside && dcCall && (needsDiscord
               ? <a class="btn-app btn-app--lg btn-app--block" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
               : <a class="btn-app btn-app--lg btn-app--block os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Open the call room'}</a>)}
-            {inside && dcCall && <p class="os__hint">{noRoom ? 'Discord didn’t make a room for this one, so the button opens the Opus Collective server.' : needsDiscord ? 'Calls run on Discord. Connect once and every session opens in one tap.' : 'The call opens in Discord.'}</p>}
+            {inside && dcCall && noRoom && <p class="os__hint">No room was made, so this opens the Opus Collective server.</p>}
             {inside && seat.address && !dcCall && (s.remote && /^https:\/\/\S+$/.test(seat.address)
-              ? <><a class="btn-app btn-app--lg btn-app--block" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{liveNow ? 'Join the call' : 'Open the link'}</a><p class="os__hint">{liveNow ? 'The call opens in a new tab.' : 'The link opens in a new tab when it is time.'} <span class="os__link">{seat.address}</span></p></>
+              ? <><a class="btn-app btn-app--lg btn-app--block" href={seat.address} target="_blank" rel="noopener noreferrer nofollow">{liveNow ? 'Join the call' : 'Open link'}</a><p class="os__hint"><span class="os__link">{seat.address}</span></p></>
               : <p class="os__addr"><span class="label">{s.remote ? 'Link' : 'Address'}</span>{seat.address}</p>)}
             {seat.role === 'invited' && <>
               <div class="os__pair"><button class="btn-app btn-app--lg" type="button" data-act="accept-invite">{liveNow ? 'Join now' : 'Join'}</button><button class="btn-app btn-app--lg btn-app--ghost" type="button" data-act="decline-invite">Decline</button></div>
-              <p class="os__hint"><b>{hostFirst} invited you.</b> {s.left > 0 ? (liveNow ? 'Joining takes you straight into the call.' : 'Say yes and you are in.') : 'Every spot is taken for now.'}</p>
+              <p class="os__hint"><b>{hostFirst} invited you.</b>{s.left > 0 ? '' : ' Every spot is taken.'}</p>
             </>}
             {seat.role === null && (user
               ? (s.left > 0
-                ? <><button class="btn-app btn-app--lg btn-app--block" type="button" data-act="join">Ask to join</button><p class="os__hint">{hostFirst} lets each person in. You will see the answer here{liveNow ? ', and the call opens the moment you are in' : ''}.</p></>
-                : <p class="os__lead"><b>Every spot is taken.</b> Sessions open all the time; start your own or look at what else is on.</p>)
-              : <><a class="btn-app btn-app--lg btn-app--block" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a><p class="os__hint">Members ask to join and {hostFirst} lets each person in.</p></>)}
+                ? <><button class="btn-app btn-app--lg btn-app--block" type="button" data-act="join">Ask to join</button></>
+                : <p class="os__lead"><b>Every spot is taken.</b> <a class="link" href="/world?show=sessions">See other sessions</a></p>)
+              : <><a class="btn-app btn-app--lg btn-app--block" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a></>)}
             {seat.role === 'requested' && <>
-              <p class="os__lead"><b>You asked to join.</b> {hostFirst} will let you in from here{liveNow ? '; keep this page open' : ''}.</p>
+              <p class="os__lead"><b>Asked to join.</b> {hostFirst} answers here.</p>
               <div class="os__pair"><button class="btn-app btn-app--ghost" type="button" data-message-handle={s.host.handle}>Message {hostFirst}</button><button class="btn-app btn-app--ghost" type="button" data-act="leave">Withdraw</button></div>
             </>}
-            {seat.role === 'declined' && <p class="os__lead"><b>Not this time.</b> {hostFirst} couldn’t fit you into this one.</p>}
+            {seat.role === 'declined' && <p class="os__lead"><b>Not this time.</b></p>}
             <p class="os__msg" data-msg role="status" aria-live="polite"></p>
           </div>
         )}
-        {closed && <p class="os__lead os__lead--closed">{s.status === 'canceled' ? 'This session was canceled.' : 'This session has ended.'} <a class="link" href="/world?show=sessions">See what is on now</a></p>}
+        {closed && <p class="os__lead os__lead--closed">{s.status === 'canceled' ? 'Canceled.' : 'Ended.'} <a class="link" href="/world?show=sessions">See what’s live</a></p>}
 
         {/* Who is here: people are circles. The host first, then everyone the host let in. */}
         <section class="os__sec os__people" aria-labelledby="os-people">
@@ -130,7 +130,7 @@ const hostFirst = s.host.name.split(' ')[0];
           <dl class="os__facts">
             <div><dt>When</dt><dd>{s.when}</dd></div>
             <div><dt>Where</dt><dd>{studio ? <a class="link" href={'/studios/' + studio.handle}>{studio.name}, {s.city}</a> : s.remote ? 'Remote' + (s.city ? ' · ' + s.city : '') : [s.studio, s.city].filter(Boolean).join(' · ')}</dd></div>
-            <div><dt>Open to</dt><dd>{s.inviteOnly ? 'Invited people only' : 'Anyone can ask; the host lets each person in'}</dd></div>
+            <div><dt>Open to</dt><dd>{s.inviteOnly ? 'Invited people only' : 'Anyone can ask'}</dd></div>
           </dl>
           {s.note && <p class="os__note">{s.note}</p>}
         </section>
@@ -164,7 +164,7 @@ const hostFirst = s.host.name.split(' ')[0];
         {open && seat.role === 'host' && lock && (
           <section class="os__sec" aria-labelledby="os-lock">
             <h2 id="os-lock">The call</h2>
-            <p class="os__hint os__hint--left">{lock.locked ? 'Locked: only people in the session can connect.' : 'Open: anyone with the link can connect. Lock it to let in only the people in this session.'}</p>
+            <p class="os__hint os__hint--left">{lock.locked ? 'Locked: only people in the session can connect.' : 'Open: anyone with the link can connect.'}</p>
             <button class="btn-app btn-app--ghost" type="button" data-act={lock.locked ? 'unlock' : 'lock'}>{lock.locked ? 'Unlock call' : 'Lock call'}</button>
           </section>
         )}

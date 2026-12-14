@@ -26,7 +26,7 @@ const today = new Date().toISOString().slice(0, 10);
 
     {!profile ? (
       <div class="aw__body">
-        <p class="aw__note">Your works live on your Opus profile, so set that up first. It takes about a minute, and you’ll come straight back here.</p>
+        <p class="aw__note">Set up your profile first. You’ll come straight back.</p>
         <div class="state__acts" style="margin-top:20px"><a class="btn-app" href="/start">Set up your profile</a></div>
       </div>
     ) : (
@@ -37,7 +37,7 @@ const today = new Date().toISOString().slice(0, 10);
               <input class="input" type="search" data-aw-find placeholder="Search by song or artist, or paste a link" autocomplete="off" spellcheck="false" />
             </label>
             <ul class="aw__results" data-aw-results role="listbox" aria-label="Matches" hidden></ul>
-            <p class="aw__hint" data-aw-find-note>Pick a match and we fill in the title, artist, date and artwork. Not there? Paste a Spotify, Apple Music, YouTube or SoundCloud link, or just fill it in below.</p>
+            <p class="aw__hint" data-aw-find-note>Pick a match, paste a link, or fill it in below.</p>
           </div>
 
           <div class="aw__top">
@@ -57,7 +57,7 @@ const today = new Date().toISOString().slice(0, 10);
               </fieldset>
             </div>
           </div>
-          <p class="aw__hint" id="aw-art-hint">Square artwork you have the rights to use. JPEG, PNG or WebP.</p>
+          <p class="aw__hint" id="aw-art-hint">Square artwork you have rights to. JPEG, PNG or WebP.</p>
 
           <label class="field" data-f="role"><span>Your role</span>
             <select class="select" name="role" required><option value="" selected disabled>Choose what you did</option>{CREDIT_ROLE_KEYS.map((k) => <option value={k}>{CREDIT_ROLES[k].label}</option>)}</select>
@@ -70,7 +70,7 @@ const today = new Date().toISOString().slice(0, 10);
               <label class="check"><input type="checkbox" name="past" /> <span>This is already out</span></label>
               <label class="field" data-f="releaseDate"><span data-aw-date-label>Planned release date</span><input class="input" type="date" name="releaseDate" data-aw-date data-max={today} /></label>
               <label class="field" data-f="description"><span>About this work</span><textarea class="textarea" name="description" maxlength="1500" rows="3"></textarea></label>
-              <p class="px-meta">Tracks, credits for everyone who worked on it, sound and streaming links are in the full editor after you add it.</p>
+              <p class="px-meta">Tracks, credits and links come next in the editor.</p>
             </div>
           </details>
 

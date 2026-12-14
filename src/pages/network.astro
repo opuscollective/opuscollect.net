@@ -87,10 +87,9 @@ if (user && data && connected.length === 0) {
           <header class="pg-head">
             <div>
               <h1 class="pg-title">Network</h1>
-              <p class="pg-sub nw__sum">{connected.length === 0 ? 'The people you work with will gather here.' : connected.length + (connected.length === 1 ? ' connection' : ' connections')}{incoming.length > 0 && <> · <a class="link" href="/network?tab=received" data-tab="received">{incoming.length} waiting for you</a></>}</p>
             </div>
             <div class="pg-acts">
-              <a class="btn-app btn-app--ghost" href="/musicians">Discover people</a>
+              <a class="btn-app btn-app--ghost" href="/musicians">Find people</a>
               <button class="btn-app nw__msgbtn" type="button" data-open-messages="private">Messages</button>
             </div>
           </header>
@@ -98,7 +97,7 @@ if (user && data && connected.length === 0) {
           {failed && <p class="notice notice--error" style="margin-bottom:20px">Your network couldn’t be loaded just now. Please try again.</p>}
 
           <nav class="tabs" aria-label="Network" data-tabs>
-            {TABS.map((t) => (
+            {TABS.filter((t) => t === 'connections' || t === tab || COUNT[t] > 0).map((t) => (
               <a class="tabs__tab" href={`/network?tab=${t}`} data-tab={t} aria-current={tab === t ? 'page' : undefined}>
                 {LABEL[t]}<span class:list={['tabs__n', { 'is-hot': t === 'received' }]} data-count={t} hidden={COUNT[t] === 0}>{COUNT[t]}</span>
               </a>
@@ -129,14 +128,14 @@ if (user && data && connected.length === 0) {
                   })}</ul>
                 </>
               ) : (
-                <div class="state"><h2>No connections yet</h2><p>Find people in World by city and specialty, and send a request with a short introduction.</p><div class="state__acts"><a class="btn-app" href="/musicians">Discover people</a></div></div>
+                <div class="state"><h2>No connections yet</h2><div class="state__acts"><a class="btn-app" href="/musicians">Find people</a></div></div>
               )
             ) : (
               <>
                 {connected.length > 8 && (
                   <div class="nw__tools">
                     <label class="sr-only" for="nw-q">Search your connections</label>
-                    <input class="input" id="nw-q" type="search" placeholder="Search by name, specialty or city" autocomplete="off" data-search />
+                    <input class="input" id="nw-q" type="search" placeholder="Search" autocomplete="off" data-search />
                     {specialties.length > 1 && (
                       <>
                         <label class="sr-only" for="nw-s">Specialty</label>
@@ -181,7 +180,7 @@ if (user && data && connected.length === 0) {
           <!-- Received requests -->
           <section class="nw__pane" data-pane="received" hidden={tab !== 'received'} aria-label="Received requests">
             {incoming.length === 0 ? (
-              <div class="state"><h2>No requests waiting</h2><p>When someone asks to connect, it shows here with their introduction.</p></div>
+              <div class="state"><h2>No requests</h2></div>
             ) : (
               <ul class="nw__reqs" role="list">{incoming.map((c) => (
                 <li class="nwr" data-id={c.id} data-handle={c.other.handle ?? undefined} data-name={c.other.name}>
@@ -204,7 +203,7 @@ if (user && data && connected.length === 0) {
           <!-- Sent requests -->
           <section class="nw__pane" data-pane="sent" hidden={tab !== 'sent'} aria-label="Sent requests">
             {outgoing.length === 0 ? (
-              <div class="state"><h2>No pending requests</h2><p>Requests you send wait here until they’re answered.</p><div class="state__acts"><a class="btn-app" href="/musicians">Discover people</a></div></div>
+              <div class="state"><h2>Nothing pending</h2><div class="state__acts"><a class="btn-app" href="/musicians">Find people</a></div></div>
             ) : (
               <ul class="rows" role="list">{outgoing.map((c) => (
                 <li class="nws" data-id={c.id}>
@@ -212,9 +211,9 @@ if (user && data && connected.length === 0) {
                     <Fragment set:html={pic(c.other.photoKey)} />
                     <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
                       <small>{c.other.specialty ?? 'Opus member'}</small>
-                      <small class="person__n">Pending · sent {DATE.format(c.createdAt)}</small></span>
+                      <small class="person__n">Sent {ago(c.createdAt)}</small></span>
                   </a>
-                  <button class="btn-app btn-app--ghost" type="button" data-act="withdraw">Cancel request</button>
+                  <button class="btn-app btn-app--ghost" type="button" data-act="withdraw">Cancel</button>
                 </li>
               ))}</ul>
             )}
@@ -222,7 +221,7 @@ if (user && data && connected.length === 0) {
 
           <dialog class="sheet" id="nw-remove" aria-labelledby="nw-remove-t">
             <div class="sheet__head"><h2 id="nw-remove-t">Remove from your network?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
-            <div class="sheet__body"><p><b data-remove-name>This person</b> will no longer be in your connections. You can connect again later.</p></div>
+            <div class="sheet__body"><p><b data-remove-name>This person</b> leaves your connections.</p></div>
             <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Keep connection</button><button class="btn-app btn-app--danger" type="button" data-remove-confirm>Remove</button></div>
           </dialog>
         </>
@@ -421,14 +420,28 @@ if (user && data && connected.length === 0) {
   @media (max-width: 960px) { .nw__msgbtn { display: none; } }
   @media (max-width: 720px) {
     .nw__how { grid-template-columns: 1fr; gap: 24px; margin-top: 40px; }
-    .nw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
-    .nwc { padding: 8px 4px; }
+    /* Phones: people as rows (circle, name, one line, a compact action) so more of the network is on screen. */
+    .nw__grid { grid-template-columns: 1fr; gap: 0; }
+    .nwc { flex-direction: row; align-items: center; gap: 12px; padding: 10px 0; border-radius: 0; }
+    .nwc + .nwc { border-top: 1px solid var(--line-faint); }
+    .nwc .person--stack { flex-direction: row; flex: 1; width: auto; min-width: 0; text-align: left; gap: 14px; }
+    .nwc .person--stack :global(.person__t) { align-items: flex-start; }
+    .nwc .person--stack.person--xl :global(.person__t) { min-width: 0; max-width: 100%; }
+    .nwc .person--stack.person--xl :global(.person__t b) { display: block; max-width: 100%; font-size: var(--fs-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nwc .person--stack.person--xl :global(.person__pic) { width: 52px; height: 52px; flex: none; }
+    .nwc .person--stack :global(.person__t small) { font-size: var(--fs-meta); }
+    .nwc__btn { width: auto; max-width: none; margin: 0; min-height: var(--h-ctl); padding: 0 18px; flex: none; }
+    .nwc__more { position: static; flex: none; opacity: 1; }
+    .nw__sample { flex: none; }
     .nw__reqs { grid-template-columns: 1fr; }
     .nw__tools { flex-direction: column; max-width: none; }
     .nw__tools .select { max-width: none; width: 100%; }
     .nws { flex-wrap: wrap; }
     .nws .btn-app { width: 100%; }
-    .pg-acts { width: 100%; }
-    .pg-acts > * { flex: 1; }
+  }
+  @media (max-width: 400px) {
+    .nwc__btn { padding: 0 14px; } .nwc .person--stack { gap: 10px; }
+    .nwc .person--stack.person--xl :global(.person__t b) { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .nwc .person--stack :global(.person__n) { display: none; }
   }
 </style>
