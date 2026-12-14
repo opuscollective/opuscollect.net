@@ -98,7 +98,7 @@ const hostFirst = s.host.name.split(' ')[0];
 
         {/* Who is here: people are circles. The host first, then everyone the host let in. */}
         <section class="os__sec os__people" aria-labelledby="os-people">
-          <h2 id="os-people">Who is here <small>{s.taken + 1} {s.taken ? 'people' : 'person'}{open ? (s.left > 0 ? ` · ${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : ' · Full') : ''}</small>{lock?.locked && <span class="os__tag">Locked</span>}</h2>
+          <h2 id="os-people">Who is here <small>{s.taken + 1} {s.taken ? 'people' : 'person'}{open && !s.inviteOnly ? (s.left > 0 ? ` · ${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : ' · Full') : ''}</small>{lock?.locked && <span class="os__tag">Locked</span>}</h2>
           <ul role="list" class="os__circles">
             <li><Person name={s.host.name} href={'/' + s.host.handle} photo={s.host.photo} line="Host" size="lg" stack /></li>
             {seat.going.map((p) => (
