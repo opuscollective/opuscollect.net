@@ -1,4 +1,112 @@
 {
+ "avail:v1:qa-u-bogo-fixture": {
+  "status": "open",
+  "types": [
+   "recording",
+   "songwriting",
+   "production"
+  ],
+  "remote": true,
+  "inPerson": true,
+  "tz": "America/Chicago",
+  "weekly": [
+   {
+    "weekday": 1,
+    "start_min": 600,
+    "end_min": 1080
+   },
+   {
+    "weekday": 2,
+    "start_min": 600,
+    "end_min": 1080
+   },
+   {
+    "weekday": 3,
+    "start_min": 600,
+    "end_min": 1080
+   },
+   {
+    "weekday": 4,
+    "start_min": 600,
+    "end_min": 1080
+   },
+   {
+    "weekday": 5,
+    "start_min": 600,
+    "end_min": 1080
+   },
+   {
+    "weekday": 6,
+    "start_min": 720,
+    "end_min": 960
+   }
+  ],
+  "dates": [],
+  "blocked": [],
+  "durations": [
+   60,
+   120,
+   180
+  ],
+  "noticeHours": 24,
+  "horizonDays": 30,
+  "placeId": "us-al-birmingham"
+ },
+ "avail:v1:qa-u-producer-test": {
+  "status": "connections",
+  "types": [
+   "mixing",
+   "production"
+  ],
+  "remote": true,
+  "inPerson": false,
+  "tz": "America/New_York",
+  "weekly": [
+   {
+    "weekday": 2,
+    "start_min": 780,
+    "end_min": 1260
+   },
+   {
+    "weekday": 3,
+    "start_min": 780,
+    "end_min": 1260
+   },
+   {
+    "weekday": 4,
+    "start_min": 780,
+    "end_min": 1260
+   }
+  ],
+  "dates": [],
+  "blocked": [],
+  "durations": [
+   60,
+   120
+  ],
+  "noticeHours": 24,
+  "horizonDays": 30,
+  "placeId": ""
+ },
+ "avail:v1:qa-u-demos-test": {
+  "status": "inquiry",
+  "types": [
+   "general"
+  ],
+  "remote": true,
+  "inPerson": false,
+  "tz": "America/Chicago",
+  "weekly": [],
+  "dates": [],
+  "blocked": [],
+  "durations": [
+   60,
+   120
+  ],
+  "noticeHours": 24,
+  "horizonDays": 30,
+  "placeId": ""
+ },
  "page:qa-p-bogo-fixture": {
   "tagline": "Producer and artist from Birmingham, Alabama",
   "since": 2012,

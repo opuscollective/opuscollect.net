@@ -16,6 +16,8 @@ const handles = pos.length ? pos : FIXTURES;
 const widths = flag('widths', '390,1440').split(',').map(Number);
 const themes = flag('themes', 'light').split(',');
 const owner = args.includes('--owner');
+// --as=<handle>: signed in as that fixture (/tmp/qa/<handle>.json from login.mjs); adds "-as-<handle>" to the names.
+const as = flag('as', '');
 const base = flag('base', 'http://localhost:4321');
 fs.mkdirSync(outdir, { recursive: true });
 // `astro dev` cannot serve /media/* (the route hands request.headers to R2 through the platform proxy: "Cannot stringify
@@ -23,8 +25,9 @@ fs.mkdirSync(outdir, { recursive: true });
 const MEDIA = new Map(JSON.parse(fs.readFileSync(new URL('./media.json', import.meta.url))).map(([k, f]) => [k, `/tmp/qa-img/${f}`]));
 const browser = await chromium.launch();
 for (const theme of themes) for (const width of widths) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, ...(owner ? { storageState: '/tmp/qa/owner.json' } : {}) });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, ...(owner ? { storageState: '/tmp/qa/owner.json' } : as ? { storageState: `/tmp/qa/${as}.json` } : {}) });
   await ctx.addInitScript((t) => { try { localStorage.setItem('opus.theme', t); } catch {} }, theme);
+  await ctx.route('**/api/guide', (route) => route.abort()); // feature hints would cover the page being judged
   await ctx.route('**/media/**', (route) => {
     const key = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/media\//, ''));
     const f = MEDIA.get(key);
@@ -36,11 +39,11 @@ for (const theme of themes) for (const width of widths) {
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {}); // pages with a live connection never go fully idle
     await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
     // Lazy images: scroll through once so everything loads, then return to the top for the full-page capture.
-    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
+    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } window.scrollTo(0, 0); });
     await page.waitForTimeout(900); // let scroll-driven header states settle back to the top
     await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
-    await page.addStyleTag({ content: 'astro-dev-toolbar, vite-error-overlay { display: none !important }' }).catch(() => {});
-    const file = `${outdir.replace(/\/$/, '')}/${h.replace(/\//g, '_')}-${width}-${theme}${owner ? '-owner' : ''}.png`;
+    await page.addStyleTag({ content: 'astro-dev-toolbar, vite-error-overlay, .hint, .announce { display: none !important } [data-guide-on] { outline: none !important; box-shadow: none !important }' }).catch(() => {});
+    const file = `${outdir.replace(/\/$/, '')}/${h.replace(/[\/?=&]/g, '_')}-${width}-${theme}${owner ? '-owner' : as ? '-as-' + as : ''}.png`;
     await page.screenshot({ path: file, fullPage: true });
     console.log(res?.status() ?? 'ERR', file);
     await page.close();

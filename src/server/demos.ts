@@ -13,8 +13,8 @@
  * - No likes, play counts or follower counts are stored or shown.
  * Safe before migration 0031 reaches a database (`demosReady`).
  */
-import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
-  type DemoAccess, type NeedKey, type Visibility } from '@/lib/demos';
+import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
+  type Audience, type DemoAccess, type NeedKey, type Visibility } from '@/lib/demos';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
@@ -32,6 +32,24 @@ export function demosReady(db: D1Database): Promise<boolean> {
   return ready.then((ok) => { if (!ok) ready = null; return ok; });
 }
 
+let audCols: Promise<boolean> | null = null;
+/** Whether migration 0046 has added demos.audience and demos.link_token. Before it, Demos behave exactly as they did. */
+export function hasAudienceColumns(db: D1Database): Promise<boolean> {
+  audCols ??= db.prepare('PRAGMA table_info(demos)').all<{ name: string }>()
+    .then((r) => r.results.some((c) => c.name === 'audience') && r.results.some((c) => c.name === 'link_token')).catch(() => false);
+  void audCols.then((ok) => { if (!ok) audCols = null; });
+  return audCols;
+}
+
+/** Same answer in the same time for any token of the same length; a wrong length is rejected at once (the length is not secret). */
+function sameToken(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+const tokenIn = (v: unknown) => (typeof v === 'string' ? v.slice(0, 64) : '');
+
 // ---------- shapes ----------
 
 export interface DemoPerson { userId: string; name: string; handle: string | null; photo: string | null }
@@ -41,7 +59,7 @@ export interface DemoFile {
   downloadable: boolean; canDownload: boolean; review: '' | 'new' | 'changes' | 'accepted'; reviewNote: string; src: string;
 }
 export interface DemoCard {
-  id: string; href: string; title: string; context: string; needs: NeedKey[]; visibility: Visibility; bpm: number | null; musicKey: string; genre: string;
+  id: string; href: string; title: string; context: string; needs: NeedKey[]; visibility: Visibility; audience: Audience; bpm: number | null; musicKey: string; genre: string;
   owner: DemoPerson; mine: boolean; updatedAt: number; createdAt: number; finished: boolean;
   /** The current version, when this viewer may hear it. */
   current: Pick<DemoFile, 'id' | 'ms' | 'peaks' | 'src' | 'versionNo'> | null;
@@ -53,6 +71,7 @@ export interface DemoSessionRow { id: string; href: string; title: string; when:
 
 interface Row {
   id: string; owner_user_id: string; title: string; context: string; needs: string; visibility: Visibility; bpm: number | null; music_key: string; genre: string;
+  audience?: string; link_token?: string | null;
   current_file_id: string | null; work_id: string | null; finished_at: number | null; status: 'pending' | 'active' | 'removed'; created_at: number; updated_at: number;
 }
 interface FileRow {
@@ -67,7 +86,8 @@ const P_COLS = 'pp.display_name AS p_name, pp.handle AS p_handle, pp.photo_key A
 const person = (userId: string, r: PRow): DemoPerson => ({ userId, name: r.p_name ?? 'Opus member', handle: r.p_handle, photo: mediaUrl(r.p_photo) });
 const line = (v: unknown, n: number) => str(v, n * 2).replace(/\s+/g, ' ').trim().slice(0, n);
 const text = (v: unknown, n: number) => str(v, n * 2).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
-const fileSrc = (demoId: string, fileId: string) => `/api/demos/${demoId}/files/${fileId}`;
+/** The Worker's address for a file. A listener who came by a private link carries the token on every file address. */
+const fileSrc = (demoId: string, fileId: string, k?: string) => `/api/demos/${demoId}/files/${fileId}${k ? '?k=' + encodeURIComponent(k) : ''}`;
 const notFound = () => new HttpError(404, 'That demo isn’t here.');
 
 // ---------- access ----------
@@ -77,22 +97,27 @@ async function getRow(db: D1Database, id: string): Promise<Row | null> {
   return db.prepare('SELECT * FROM demos WHERE id = ?').bind(str(id, 40)).first<Row>();
 }
 
-/** The viewer's standing on one Demo, read fresh from the database. */
-async function accessOf(db: D1Database, d: Row, user: SessionUser | null): Promise<DemoAccess> {
+/** The viewer's standing on one Demo, read fresh from the database. `k` is the private-link token they presented, if any. */
+async function accessOf(db: D1Database, d: Row, user: SessionUser | null, k?: string): Promise<DemoAccess> {
   const isOwner = !!user && user.id === d.owner_user_id;
+  const audience = d.audience === 'connections' ? 'connections' : d.audience === 'link' ? 'link' : '';
   if (isOwner || !user) return demoAccess({ visibility: d.visibility, status: d.status, isOwner, member: false, blocked: false, access: null });
-  const [blocked, acc] = await Promise.all([
+  const [blocked, acc, isConnection] = await Promise.all([
     isBlockedEitherWay(db, user.id, d.owner_user_id),
     db.prepare('SELECT can_download, can_contribute FROM demo_access WHERE demo_id = ? AND user_id = ?').bind(d.id, user.id).first<{ can_download: number; can_contribute: number }>(),
+    d.visibility === 'shared' && audience === 'connections' ? areConnected(db, user.id, d.owner_user_id) : Promise.resolve(false),
   ]);
-  return demoAccess({ visibility: d.visibility, status: d.status, isOwner: false, member: user.emailVerified, blocked, access: acc ? { canDownload: !!acc.can_download, canContribute: !!acc.can_contribute } : null });
+  return demoAccess({
+    visibility: d.visibility, status: d.status, isOwner: false, member: user.emailVerified, blocked, access: acc ? { canDownload: !!acc.can_download, canContribute: !!acc.can_contribute } : null,
+    audience, isConnection, hasLink: d.visibility === 'shared' && audience === 'link' && !!d.link_token && sameToken(d.link_token, tokenIn(k)),
+  });
 }
 
 /** The Demo and the viewer's access, or a 404 that says nothing about whether it exists. */
-async function open(db: D1Database, id: string, user: SessionUser | null) {
+async function open(db: D1Database, id: string, user: SessionUser | null, k?: string) {
   const d = await getRow(db, id);
   if (!d) throw notFound();
-  const a = await accessOf(db, d, user);
+  const a = await accessOf(db, d, user, k);
   if (a.role === 'none' || (d.status === 'pending' && a.role !== 'owner')) throw notFound();
   return { d, a };
 }
@@ -146,6 +171,26 @@ function details(body: Record<string, unknown>) {
   };
 }
 
+/**
+ * What a change of audience does to the stored columns. Only me = private (audience and token cleared); Public = public;
+ * Connections only = shared + 'connections'; Private link = shared + 'link' with a token made here when there is none
+ * (or a new one on `newLink`). The older `visibility` field is still read. Without migration 0046 only the old behaviour exists.
+ */
+async function planAudience(db: D1Database, cur: { visibility: Visibility; audience?: string; link_token?: string | null } | null, body: Record<string, unknown>) {
+  const cols = await hasAudienceColumns(db);
+  const was = cur ? audienceOf(cur.visibility, cur.audience) : 'private' as Audience;
+  let want: Audience = was;
+  if (isAudienceChoice(body.audience)) want = body.audience;
+  else if (isVisibility(body.visibility)) want = body.visibility === 'shared' ? (was === 'connections' || was === 'link' ? was : 'people') : body.visibility;
+  if (!cols && (want === 'connections' || want === 'link' || body.newLink === true)) throw new HttpError(409, 'Connections only and private links aren’t available here yet.');
+  const visibility: Visibility = want === 'public' ? 'public' : want === 'private' ? 'private' : 'shared';
+  const audience = want === 'connections' ? 'connections' : want === 'link' ? 'link' : '';
+  let token: string | null = null;
+  if (want === 'link') token = body.newLink === true || was !== 'link' || !cur?.link_token ? randomId(24) : cur.link_token;
+  else if (body.newLink === true) throw new HttpError(400, 'Choose Private link first.');
+  return { visibility, audience, token, cols, was, want };
+}
+
 /** Makes the Demo; its first file is sent next (`uploadFile`), and it does not exist for anyone until that lands. Private unless asked otherwise. */
 export async function createDemo(env: Env, user: SessionUser, body: Record<string, unknown>) {
   const db = env.DB;
@@ -153,13 +198,15 @@ export async function createDemo(env: Env, user: SessionUser, body: Record<strin
   mustBeMember(user, 'adding a demo');
   const title = line(body.title, L.titleMax);
   if (!title) throw new HttpError(400, 'Give it a name.', 'title');
-  const visibility: Visibility = isVisibility(body.visibility) ? body.visibility : 'private';
+  const plan = await planAudience(db, null, { audience: body.audience, visibility: body.visibility === 'shared' ? 'private' : body.visibility });
+  const visibility = plan.visibility;
   if (visibility === 'public') await mustBePublished(db, user, 'making a demo public');
   await sweep(env, user.id);
   await limit(db, `demo-new:${user.id}`, L.demosPerDay, 86_400_000);
   const id = randomId(12), t = now(), x = details(body);
   await db.prepare(`INSERT INTO demos (id, owner_user_id, title, context, needs, visibility, bpm, music_key, genre, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
     .bind(id, user.id, title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, t, t).run();
+  if (plan.cols && plan.want !== 'private' && plan.want !== 'public') await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, id).run();
   return { id, href: '/demos/' + id };
 }
 
@@ -168,16 +215,20 @@ export async function updateDemo(env: Env, user: SessionUser, id: string, body: 
   const d = await own(db, id, user);
   const title = body.title === undefined ? d.title : line(body.title, L.titleMax);
   if (!title) throw new HttpError(400, 'Give it a name.', 'title');
-  const visibility: Visibility = body.visibility === undefined ? d.visibility : isVisibility(body.visibility) ? body.visibility : d.visibility;
+  const changing = body.audience !== undefined || body.visibility !== undefined || body.newLink === true;
+  const plan = changing ? await planAudience(db, d, body) : null;
+  const visibility: Visibility = plan ? plan.visibility : d.visibility;
   if (visibility === 'public' && d.visibility !== 'public') await mustBePublished(db, user, 'making a demo public');
   const x = details({ context: body.context ?? d.context, needs: body.needs ?? d.needs, bpm: body.bpm === undefined ? d.bpm : body.bpm, musicKey: body.musicKey ?? d.music_key, genre: body.genre ?? d.genre });
   await db.prepare('UPDATE demos SET title = ?, context = ?, needs = ?, visibility = ?, bpm = ?, music_key = ?, genre = ?, updated_at = ? WHERE id = ?')
     .bind(title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, now(), d.id).run();
+  if (plan?.cols) await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, d.id).run();
   // No longer public: requests nobody answered are closed, so nothing lingers that the owner can no longer see a reason for.
   if (d.visibility === 'public' && visibility !== 'public') await db.prepare("UPDATE demo_requests SET status = 'declined', answered_at = ? WHERE demo_id = ? AND status = 'pending'").bind(now(), d.id).run();
-  if (visibility !== d.visibility) await audit(db, user.id, 'demo.visibility', { id: d.id, from: d.visibility, to: visibility });
+  if (plan && plan.want !== plan.was) await audit(db, user.id, 'demo.visibility', { id: d.id, from: plan.was, to: plan.want });
+  else if (plan && body.newLink === true) await audit(db, user.id, 'demo.link.new', { id: d.id });
   if (visibility === 'public' && d.visibility !== 'public') await track(env, user.id, 'demo_published');
-  return { ok: true };
+  return { ok: true, audience: plan ? plan.want : audienceOf(d.visibility, d.audience), linkToken: plan ? plan.token : null };
 }
 
 /** Deletes the Demo and every file in it, other people's contributions included. Cannot be undone. */
@@ -296,7 +347,7 @@ export async function serveFile(env: Env, user: SessionUser | null, id: string, 
   if (!user) return deny(401, 'Sign in to listen.');
   const d = await getRow(env.DB, id);
   if (!d) return deny(404, 'Not found');
-  const a = await accessOf(env.DB, d, user);
+  const a = await accessOf(env.DB, d, user, new URL(request.url).searchParams.get('k') ?? undefined);
   const got = a.listen ? await fileOf(env.DB, d, a, user, fileId) : null;
   if (!got) return deny(404, 'Not found');
   if (download && !canDownloadFile(a, got.facts)) return deny(403, 'Downloading isn’t allowed for this file.');
@@ -359,9 +410,9 @@ export async function changeFile(env: Env, user: SessionUser, id: string, fileId
 // ---------- requests ----------
 
 /** Ask to contribute, or ask for a Session. Public Demos only; nothing is granted and no Session is made. */
-export async function requestDemo(env: Env, user: SessionUser, id: string, kindRaw: unknown, noteRaw: unknown) {
+export async function requestDemo(env: Env, user: SessionUser, id: string, kindRaw: unknown, noteRaw: unknown, k?: unknown) {
   const db = env.DB;
-  const { d, a } = await open(db, id, user);
+  const { d, a } = await open(db, id, user, tokenIn(k));
   const kind = kindRaw === 'session' ? 'session' : 'contribute';
   if (a.role === 'owner') throw new HttpError(400, 'This is your demo.');
   if (a.role === 'collab' && kind === 'contribute') throw new HttpError(409, 'You’re already working on this one.');
@@ -459,9 +510,9 @@ export async function removeCollaborator(env: Env, user: SessionUser, id: string
 // ---------- notes ----------
 
 /** A note inside the project. The owner and collaborators only; on a public Demo that asks for Feedback, any member who can listen. */
-export async function addNote(env: Env, user: SessionUser, id: string, bodyRaw: unknown, fileIdRaw: unknown) {
+export async function addNote(env: Env, user: SessionUser, id: string, bodyRaw: unknown, fileIdRaw: unknown, k?: unknown) {
   const db = env.DB;
-  const { d, a } = await open(db, id, user);
+  const { d, a } = await open(db, id, user, tokenIn(k));
   const feedback = a.role === 'listener' && parseNeeds(d.needs).includes('feedback');
   if (!a.note && !feedback) throw new HttpError(403, 'Notes are for the people working on this demo.');
   if (feedback) await mustBePublished(db, user, 'leaving feedback');
@@ -554,13 +605,13 @@ export async function demoOfSession(db: D1Database, sessionId: string, user: Ses
 
 // ---------- reading ----------
 
-function fileView(d: Row, a: DemoAccess, viewerId: string, f: FileRow & PRow): DemoFile | null {
+function fileView(d: Row, a: DemoAccess, viewerId: string, f: FileRow & PRow, k?: string): DemoFile | null {
   const facts = { role: f.role, isCurrent: f.id === d.current_file_id, uploaderIsViewer: f.user_id === viewerId, downloadable: !!f.downloadable, review: f.review, status: f.status };
   if (!canSeeFile(a, facts)) return null;
   return {
     id: f.id, role: f.role, versionNo: f.version_no, kind: f.kind, label: f.label, note: f.note, ms: f.duration_ms ?? 0, bytes: f.bytes, peaks: parsePeaks(f.peaks), at: f.created_at,
     by: person(f.user_id, f), mine: f.user_id === viewerId, isCurrent: facts.isCurrent, downloadable: !!f.downloadable, canDownload: canDownloadFile(a, facts),
-    review: f.review, reviewNote: f.review_note, src: fileSrc(d.id, f.id),
+    review: f.review, reviewNote: f.review_note, src: fileSrc(d.id, f.id, a.role === 'listener' ? k : undefined),
   };
 }
 
@@ -568,7 +619,7 @@ type CardRow = Row & PRow & { f_id: string | null; f_ms: number | null; f_peaks:
 const CARD = `SELECT d.*, ${P_COLS}, f.id AS f_id, f.duration_ms AS f_ms, f.peaks AS f_peaks, f.version_no AS f_no
   FROM demos d ${P_JOIN('d.owner_user_id')} LEFT JOIN demo_files f ON f.id = d.current_file_id AND f.status = 'active'`;
 const card = (r: CardRow, viewerId: string): DemoCard => ({
-  id: r.id, href: '/demos/' + r.id, title: r.title, context: r.context, needs: parseNeeds(r.needs), visibility: r.visibility, bpm: r.bpm, musicKey: r.music_key, genre: r.genre,
+  id: r.id, href: '/demos/' + r.id, title: r.title, context: r.context, needs: parseNeeds(r.needs), visibility: r.visibility, audience: audienceOf(r.visibility, r.audience), bpm: r.bpm, musicKey: r.music_key, genre: r.genre,
   owner: person(r.owner_user_id, r), mine: r.owner_user_id === viewerId, updatedAt: r.updated_at, createdAt: r.created_at, finished: !!r.work_id,
   current: r.f_id ? { id: r.f_id, ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id), versionNo: r.f_no } : null,
 });
@@ -589,6 +640,74 @@ export async function listPublicDemos(db: D1Database, viewer: SessionUser | null
       AND (?3 = '' OR d.owner_user_id = ?3) AND (?4 = 0 OR d.owner_user_id <> ?1)
     ORDER BY d.updated_at DESC LIMIT ${max}`).bind(viewer.id, need, opts.ownerId ?? '', opts.notMine ? 1 : 0).all<CardRow>();
   return results.map((r) => card(r, viewer.id));
+}
+
+export interface ProfileDemo {
+  id: string; title: string; context: string; needs: string[]; seeking: boolean; audience: Audience;
+  ms: number; peaks: number[] | null;
+  /** The Worker's address for the current version, e.g. /api/demos/<id>/files/<fileId>. Nobody gets a token here: a private link is never listed. */
+  src: string;
+  downloadable: boolean; updatedAt: number;
+  collaborators: { handle: string; name: string; photo: string | null }[];
+  finished: boolean;
+}
+
+/**
+ * The Demos on one member's profile. The owner sees every active Demo that has a current version, with its audience.
+ * Anyone else sees only what `demoAccess` lets them hear AND that is public, or connections-only for a connection, or
+ * where they are a collaborator. A Demo reached by a private link is never listed, and a private one never is.
+ * Blocked either way, a visitor and an unconfirmed member get an empty list.
+ */
+export async function profileDemos(db: D1Database, ownerUserId: string, viewer: SessionUser | null): Promise<ProfileDemo[]> {
+  if (!viewer || !(await demosReady(db))) return [];
+  const isOwner = viewer.id === ownerUserId;
+  if (!isOwner && (!viewer.emailVerified || (await isBlockedEitherWay(db, viewer.id, ownerUserId)))) return [];
+  const cols = await hasAudienceColumns(db);
+  const { results } = await db.prepare(`SELECT d.*, f.duration_ms AS f_ms, f.peaks AS f_peaks, f.downloadable AS f_dl, f.id AS f_id
+      FROM demos d JOIN demo_files f ON f.id = d.current_file_id AND f.status = 'active'
+      WHERE d.owner_user_id = ? AND d.status = 'active' ORDER BY d.updated_at DESC LIMIT 60`)
+    .bind(ownerUserId).all<Row & { f_ms: number | null; f_peaks: string | null; f_dl: number; f_id: string }>();
+  if (!results.length) return [];
+  let mineAccess = new Map<string, { canDownload: boolean; canContribute: boolean }>();
+  let connected = false;
+  if (!isOwner) {
+    const ids = results.map((r) => r.id);
+    const [acc, conn] = await Promise.all([
+      db.prepare(`SELECT demo_id, can_download, can_contribute FROM demo_access WHERE user_id = ? AND demo_id IN (${ids.map(() => '?').join(',')})`).bind(viewer.id, ...ids)
+        .all<{ demo_id: string; can_download: number; can_contribute: number }>(),
+      cols ? areConnected(db, viewer.id, ownerUserId) : Promise.resolve(false),
+    ]);
+    mineAccess = new Map(acc.results.map((r) => [r.demo_id, { canDownload: !!r.can_download, canContribute: !!r.can_contribute }]));
+    connected = conn;
+  }
+  const shown = results.filter((r) => {
+    if (isOwner) return true;
+    const audience = audienceOf(r.visibility, r.audience);
+    const a = demoAccess({ visibility: r.visibility, status: r.status, isOwner: false, member: true, blocked: false, access: mineAccess.get(r.id) ?? null,
+      audience: r.audience === 'connections' ? 'connections' : r.audience === 'link' ? 'link' : '', isConnection: connected, hasLink: false });
+    if (!a.listen) return false;
+    return a.role === 'collab' || audience === 'public' || (audience === 'connections' && connected);
+  }).slice(0, 20);
+  if (!shown.length) return [];
+
+  const people = new Map<string, ProfileDemo['collaborators']>();
+  const ids = shown.map((r) => r.id);
+  const { results: rows } = await db.prepare(`SELECT x.demo_id, ${P_COLS} FROM demo_access x ${P_JOIN('x.user_id')} WHERE x.demo_id IN (${ids.map(() => '?').join(',')}) AND pp.id IS NOT NULL ORDER BY x.created_at`)
+    .bind(...ids).all<PRow & { demo_id: string }>();
+  for (const r of rows) {
+    const list = people.get(r.demo_id) ?? [];
+    if (list.length < 4 && r.p_handle) list.push({ handle: r.p_handle, name: r.p_name ?? 'Opus member', photo: mediaUrl(r.p_photo) });
+    people.set(r.demo_id, list);
+  }
+  return shown.map((r) => {
+    const needs = parseNeeds(r.needs), finished = !!r.work_id;
+    return {
+      id: r.id, title: r.title, context: r.context, needs: needs.map(needLabel), seeking: needs.length > 0 && !finished,
+      audience: audienceOf(r.visibility, r.audience), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id),
+      downloadable: isOwner ? !!r.f_dl : false, updatedAt: r.updated_at,
+      collaborators: isOwner || mineAccess.has(r.id) ? people.get(r.id) ?? [] : [], finished,
+    };
+  });
 }
 
 /** The member's own Demos and the ones shared with them, with what is waiting on them. */
@@ -639,20 +758,26 @@ export interface DemoPage {
   work: { id: string; title: string; href: string } | null;
   /** May the viewer leave feedback although they are not a collaborator? */
   feedbackOpen: boolean;
+  /** Migration 0046 is on this database: Connections only and Private link can be chosen. */
+  audienceOn: boolean;
+  /** Owner only: the private link's token (null when the audience is not Private link). */
+  linkToken: string | null;
+  /** The token this viewer arrived with, when it opened the Demo for them. */
+  k: string | null;
 }
 
 /** Everything one viewer may see of one Demo, or null (which the page turns into the site's 404). */
-export async function getDemoPage(db: D1Database, id: string, user: SessionUser | null): Promise<DemoPage | null> {
+export async function getDemoPage(db: D1Database, id: string, user: SessionUser | null, k?: string): Promise<DemoPage | null> {
   const d = await getRow(db, id);
   if (!d || !user) return null;
-  const a = await accessOf(db, d, user);
+  const a = await accessOf(db, d, user, k);
   if (a.role === 'none' || (d.status === 'pending' && a.role !== 'owner')) return null;
   const inside = a.role === 'owner' || a.role === 'collab';
   const head = await db.prepare(`${CARD} WHERE d.id = ?`).bind(d.id).first<CardRow>();
   if (!head) return null;
 
   const { results: fileRows } = await db.prepare(`SELECT f.*, ${P_COLS} FROM demo_files f ${P_JOIN('f.user_id')} WHERE f.demo_id = ? AND f.status = 'active' ORDER BY f.created_at DESC LIMIT 100`).bind(d.id).all<FileRow & PRow>();
-  const all = fileRows.map((f) => fileView(d, a, user.id, f)).filter((f): f is DemoFile => !!f);
+  const all = fileRows.map((f) => fileView(d, a, user.id, f, k)).filter((f): f is DemoFile => !!f);
 
   const collaborators = inside
     ? (await db.prepare(`SELECT x.user_id, x.can_download, x.can_contribute, x.created_at, ${P_COLS} FROM demo_access x ${P_JOIN('x.user_id')} WHERE x.demo_id = ? ORDER BY x.created_at`).bind(d.id)
@@ -700,6 +825,9 @@ export async function getDemoPage(db: D1Database, id: string, user: SessionUser 
     collaborators, requests: reqs, notes, sessions,
     work: work && (work.status === 'published' || a.role === 'owner') ? { id: work.id, title: work.title, href: '/r/' + work.id } : null,
     feedbackOpen: a.role === 'listener' && parseNeeds(d.needs).includes('feedback'),
+    audienceOn: await hasAudienceColumns(db),
+    linkToken: a.role === 'owner' && d.visibility === 'shared' && d.audience === 'link' ? d.link_token ?? null : null,
+    k: a.role === 'listener' && d.audience === 'link' ? tokenIn(k) : null,
   };
 }
 

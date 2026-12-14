@@ -7,7 +7,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
-import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, VISIBILITY, ago, fileKindLabel, needLabel, playerHtml, sizeLabel } from '@/lib/demos';
+import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, AUDIENCE, AUDIENCE_CHOICES, ago, fileKindLabel, needLabel, playerHtml, sizeLabel } from '@/lib/demos';
 import { getDemoPage, type DemoFile } from '@/server/demos';
 import { listMyReleases } from '@/server/releases';
 import { servicesReady } from '@/server/services';
@@ -19,11 +19,12 @@ const user = Astro.locals.user;
 const id = Astro.params.id ?? '';
 if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/demos/' + id)}`);
 const db = Astro.locals.runtime.env.DB;
-const page = await getDemoPage(db, id, user).catch((e) => { console.error('demo page', e); return null; });
+const page = await getDemoPage(db, id, user, Astro.url.searchParams.get('k') ?? undefined).catch((e) => { console.error('demo page', e); return null; });
 if (!page) return new Response(null, { status: 404 });
 // Paid help is a separate thing from collaboration: one quiet door for the owner, only when Services is on.
 const paidOn = await servicesReady(Astro.locals.runtime.env);
-const { demo: d, access: a, versions, files, contributions, collaborators, requests, notes, sessions, work } = page;
+const { demo: d, access: a, versions, files, contributions, collaborators, requests, notes, sessions, work, audienceOn, linkToken, k } = page;
+const linkUrl = linkToken ? `${Astro.url.origin}/demos/${d.id}?k=${linkToken}` : '';
 const owner = a.role === 'owner', collab = a.role === 'collab', listener = a.role === 'listener', inside = owner || collab;
 const removed = d.status === 'removed';
 const cur = d.current as DemoFile | null;
@@ -44,7 +45,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
 ---
 <BaseLayout title={d.title} description="A demo on Opus." noindex>
   <section class="app">
-    <article class="pg dm dmp" data-demo={d.id}>
+    <article class="pg dm dmp" data-demo={d.id} data-k={k ?? undefined}>
       <a class="dm__back" href={listener ? '/demos?tab=open' : '/demos'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Demos</a>
 
       {removed && <p class="notice notice--error"><b>This demo was taken down by Opus.</b> Only you can see it. You can delete it from Details, or write to us if you think this is a mistake.</p>}
@@ -52,7 +53,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
       <header class="dmp__head">
         <div class="dmp__id">
           <p class="dmp__state">
-            {inside && <span class:list={['dmr__vis', `dmr__vis--${d.visibility}`]}>{VISIBILITY[d.visibility].label}</span>}
+            {inside && <span class:list={['dmr__vis', `dmr__vis--${d.visibility}`]}>{AUDIENCE[d.audience].label}</span>}
             {work ? <span>Finished</span> : <span>Demo</span>}
             <span>Updated {ago(d.updatedAt).toLowerCase()}</span>
           </p>
@@ -252,7 +253,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
             <section class="dmp__sec o-6" id="access">
               <div class="sec-head"><h2>Who can hear it</h2>{owner && <button type="button" data-sheet-open="sheet-settings">Change</button>}</div>
               {owner ? (
-                <p class="dmp__acc"><b>{VISIBILITY[d.visibility].label}</b><span>{VISIBILITY[d.visibility].line}</span></p>
+                <p class="dmp__acc"><b>{AUDIENCE[d.audience].label}</b><span>{AUDIENCE[d.audience].line}</span></p>
               ) : (
                 <p class="dmp__acc"><b>Your access</b><span>You can listen{a.download ? ' and download the files the owner allows' : ''}{a.contribute ? ', and send contributions' : ''}.</span></p>
               )}
@@ -352,11 +353,20 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
               <fieldset class="field">
                 <legend>Who can hear it</legend>
                 <div class="dm-vis">
-                  {(['private', 'shared', 'public'] as const).map((v) => (
-                    <label><input type="radio" name="visibility" value={v} checked={v === d.visibility} /><span><b>{VISIBILITY[v].label}</b><small>{VISIBILITY[v].line}</small></span></label>
+                  {AUDIENCE_CHOICES.filter((v) => audienceOn || (v !== 'connections' && v !== 'link') || d.audience === v).map((v) => (
+                    <label><input type="radio" name="audience" value={v} checked={v === d.audience} /><span><b>{AUDIENCE[v].label}</b><small>{AUDIENCE[v].line}</small></span></label>
                   ))}
+                  {d.audience === 'people' && <label><input type="radio" name="audience" value="people" checked /><span><b>{AUDIENCE.people.label}</b><small>{AUDIENCE.people.line}</small></span></label>}
                 </div>
-                {collaborators.length > 0 && <small>Private closes it to the {collaborators.length === 1 ? 'person' : `${collaborators.length} people`} you added, straight away. They stay on the list for when you share it again.</small>}
+                {linkUrl && (
+                  <div class="dm-link" data-link>
+                    <input class="input" readonly value={linkUrl} data-link-url aria-label="Private link" />
+                    <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-link-copy>Copy</button>
+                    <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-link-new>Make a new link</button>
+                    <small>Anyone with this link who is signed in to Opus can listen, and can pass it on. A new link stops the old one at once.</small>
+                  </div>
+                )}
+                {collaborators.length > 0 && <small>Only me closes it to the {collaborators.length === 1 ? 'person' : `${collaborators.length} people`} you added, straight away. They stay on the list for when you share it again.</small>}
               </fieldset>
               <fieldset class="field">
                 <legend>What does it need?</legend>
@@ -421,7 +431,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
     const id = root.dataset.demo!;
     const dlg = (sel: string) => root.querySelector<HTMLDialogElement>(sel);
     const api = async (method: string, path: string, body?: unknown) => {
-      const r = await fetch('/api/demos/' + id + path, { method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch('/api/demos/' + id + path, { method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(root.dataset.k && method === 'POST' ? { ...(body as object), k: root.dataset.k } : body) : undefined });
       const d = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) throw new Error(d.error || 'That didn’t work. Please try again.');
       return d;
@@ -514,9 +524,18 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
       const btn = root.querySelector<HTMLElement>('button[form="demo-edit"]');
       st.textContent = ''; btn?.setAttribute('data-busy', '');
       try {
-        await api('PATCH', '', { title: fd.get('title'), visibility: fd.get('visibility'), needs: fd.getAll('needs'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') });
-        sessionStorage.setItem('opus.demo.toast', 'Saved'); location.hash = ''; location.reload();
+        await api('PATCH', '', { title: fd.get('title'), ...(fd.get('audience') === 'people' ? { visibility: 'shared' } : { audience: fd.get('audience') }), needs: fd.getAll('needs'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') });
+        sessionStorage.setItem('opus.demo.toast', 'Saved'); location.hash = fd.get('audience') === 'link' ? '#settings' : ''; location.reload();
       } catch (x) { st.textContent = (x as Error).message; btn?.removeAttribute('data-busy'); }
+    });
+    root.querySelector<HTMLElement>('[data-link-copy]')?.addEventListener('click', async () => {
+      const u = root.querySelector<HTMLInputElement>('[data-link-url]')!;
+      try { await navigator.clipboard.writeText(u.value); toast('Link copied'); } catch { u.select(); flash('Press copy to copy the link.'); }
+    });
+    root.querySelector<HTMLElement>('[data-link-new]')?.addEventListener('click', async (e) => {
+      const b = e.currentTarget as HTMLElement; b.setAttribute('data-busy', '');
+      try { await api('PATCH', '', { newLink: true }); sessionStorage.setItem('opus.demo.toast', 'New link made. The old one stopped.'); location.hash = '#settings'; location.reload(); }
+      catch (x) { flash((x as Error).message); b.removeAttribute('data-busy'); }
     });
     if (location.hash === '#settings') dlg('#sheet-settings')?.showModal();
 

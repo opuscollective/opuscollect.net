@@ -6,7 +6,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
-import { NEEDS, VISIBILITY, ago, needLabel, playerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
+import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
 import { demosReady, listMyDemos, listPublicDemos, type DemoCard } from '@/server/demos';
 import '@/styles/app.css';
 import '@/styles/demos.css';
@@ -70,7 +70,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
                   <div class="dmr__t">
                     <a class="dmr__name" href={d.href}>{d.title}</a>
                     <p class="dmr__meta">
-                      <span class={`dmr__vis dmr__vis--${d.visibility}`}>{VISIBILITY[d.visibility].label}</span>
+                      <span class={`dmr__vis dmr__vis--${d.visibility}`}>{AUDIENCE[d.audience].label}</span>
                       {d.finished ? <span>Finished</span> : d.needs.length ? <span>Needs {needsLine(d.needs).toLowerCase()}</span> : null}
                       <span>{ago(d.updatedAt)}</span>
                     </p>

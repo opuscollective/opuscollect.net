@@ -3,7 +3,6 @@ import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
-import MadeWith from '@/components/profile/MadeWith.astro';
 import FounderMark from '@/components/ui/FounderMark.astro';
 import Person from '@/components/ui/Person.astro';
 import { facesHtml } from '@/lib/person';
@@ -17,13 +16,12 @@ import { pageStyle } from '@/lib/page-style';
 import { SPECIALTIES, allSpecialties, toSpecialty, type Specialty } from '@/data/specialties';
 import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
 import { PLACE_BY_ID } from '@/data/places';
-import { flagOf, shortWhere } from '@/lib/place-short';
+import { shortWhere } from '@/lib/place-short';
 import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
 import { backing } from '@/server/specialty-proof';
 import { isBacked, proofAsk } from '@/lib/specialty-proof';
 import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
-import { connectionCount } from '@/server/messages';
 import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
 import { getPageConfig } from '@/server/page-config';
@@ -32,8 +30,13 @@ import { listProfileServices, servicesReady } from '@/server/services';
 import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
-import { DEMOS_ENABLED, needLabel, playerHtml } from '@/lib/demos';
-import { listPublicDemos } from '@/server/demos';
+import { AUDIENCE, DEMOS_ENABLED, playerHtml } from '@/lib/demos';
+import { profileDemos } from '@/server/demos';
+import { getAvailability, publicAvailability } from '@/server/availability';
+import { sessionRequestsReady } from '@/server/session-requests';
+import { AVAIL_STATUS, typeLabel } from '@/lib/availability';
+import RequestSession from '@/components/profile/RequestSession.astro';
+import ProfileEditor from '@/components/profile/ProfileEditor.astro';
 import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityHidden } from '@/server/status';
 import { isBlockedEitherWay } from '@/server/connections';
@@ -58,13 +61,15 @@ const { profile: p, isOwner: ownerReal, ownerId } = found;
 // "View as a visitor" (owner only, live profiles): the page exactly as someone signed out gets it.
 const asVisitor = ownerReal && p.status === 'published' && Astro.url.searchParams.get('as') === 'visitor';
 const isOwner = ownerReal && !asVisitor;
+// Editing mode (Bogo 2026-12-14): the owner's page with one panel of every edit in one place. The normal owner view is the visitor view.
+const editing = isOwner && Astro.url.searchParams.get('edit') === '1';
 const viewer = asVisitor ? null : me;
 if (p.handle !== handle) return Astro.redirect(`/${p.handle}`, 301);
 if (p.status === 'published') await recordView(Astro.locals.runtime.env, Astro.locals.runtime.ctx, p.id, Astro.request, ownerReal);
 
 // Honour the member's location choice (city, metro area, state/country, or hidden).
 // US cities read "Birmingham, Alabama" (no country) with a small flag beside them (Bogo 2026-12-03).
-const { label: where, flag: whereFlag } = shortWhere(p.placeId, p.locationVisibility);
+const { label: where } = shortWhere(p.placeId, p.locationVisibility);
 // Links to the metro area on World, unless the member shows only a region or nothing.
 const metroPlace = p.placeId ? PLACE_BY_ID.get(PLACE_BY_ID.get(p.placeId)?.metroId ?? '') : undefined;
 const worldCity = p.locationVisibility === 'city' || p.locationVisibility === 'metro' ? metroPlace?.name : undefined;
@@ -80,14 +85,10 @@ const extraSpecs = primarySpec ? allSpecialties(primarySpec, knownSpecs).slice(1
 const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: SPECIALTIES[s].label, ...proofAsk(s) })) : [];
 const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map((s) => SPECIALTIES[s].label);
 const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
-// Accepted connections only; never estimated.
-const connections = await connectionCount(db, ownerId);
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
 const sharedNames = shared.mutuals.slice(0, 2).map((x) => x.name.split(' ')[0]!);
 // The member's record: releases they put out, plus releases where they confirmed a credit.
-// Working on: their public Demos, for members only (a visitor sees none). One short section under the main sections.
-const workingOn = DEMOS_ENABLED && viewer ? await listPublicDemos(db, viewer, { ownerId, max: 3 }).catch(() => []) : [];
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
 const live = viewer && p.status === 'published' && (isOwner || (!(await activityHidden(Astro.locals.runtime.env, ownerId).catch(() => true)) && !(await isBlockedEitherWay(db, viewer.id, ownerId).catch(() => true))))
@@ -141,7 +142,6 @@ const territory = (() => {
   return out;
 })();
 const rail = show('journey');
-const hasAbout = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const byLine = (x: (typeof record)[number]) => [x.artist && (!x.own || !x.roles.includes('Primary Artist')) ? x.artist : null, x.roles.includes('Primary Artist') ? x.roles.filter((r) => r !== 'Primary Artist').join(', ') || null : x.roles.length ? x.roles.join(', ') : null].filter(Boolean).join(' · ');
 const leadIds = essentials.length ? essentials.map((x) => x.id) : featuredWork ? [featuredWork.id] : [];
 const shelf = [...(leadIds.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record), ...record.filter((x) => !leadIds.includes(x.id))]
@@ -181,8 +181,6 @@ const roleTabs = creditN > CREDITS_FIRST ? [...roleCount.entries()].sort((a, b) 
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
-// One count (Bogo 2026-12-08: "works", not "credits"): their own releases and what they did on other people's.
-const allWorks = works.length + creditRows.length + p.credits.length;
 const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
@@ -205,7 +203,6 @@ const todo = !isOwner ? [] : [
   ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),
   offersOn && offers.length === 0 && { label: 'Services', hint: 'Paid work you offer.', href: '/services/new', cta: 'Add a service' },
 ].filter(Boolean) as { label: string; hint: string; href: string; cta: string }[];
-const isEmpty = !record.length && !p.credits.length && !hasAbout && !feed.length && !stream.length;
 // ── The 2026-12-14 composition (profile redesign): identity header, then a wide main column for the work and a
 // narrower side column for the person (about, details, links, photos, people, cities). Phones stack the same parts.
 const kindOf = new Map(record.map((x) => [x.id, x.kind]));
@@ -223,20 +220,48 @@ const discoList = works.length > 1 ? disco : [];
 // Photos: square thumbnails in the side column, six at most; the viewer opens them all at full quality.
 const THUMBS = 6;
 // Facts in the side column, each said once on the page.
+// The header says where they are (Bogo 2026-12-14: no duplicated location, no flags); About carries everything else once.
 const facts = [
-  where ? { k: 'Based in', v: where, href: worldCity ? cityHref(worldCity) : null, flag: whereFlag } : null,
-  awayCity ? { k: 'Now in', v: awayCity.name, href: cityHref(awayCity.name), flag: '' } : null,
-  page.since > 0 ? { k: CREATING_LABEL, v: String(page.since), href: null, flag: '' } : null,
-  joined ? { k: 'On Opus since', v: joined, href: null, flag: '' } : null,
-  p.genres.length ? { k: 'Genres', v: p.genres.slice(0, 4).join(', '), href: null, flag: '' } : null,
-].filter(Boolean) as { k: string; v: string; href: string | null; flag: string }[];
+  roles.length > 1 ? { k: 'Specialties', v: roles.join(', '), href: null } : null,
+  page.since > 0 ? { k: CREATING_LABEL, v: String(page.since), href: null } : null,
+  p.genres.length ? { k: 'Genres', v: p.genres.slice(0, 4).join(', '), href: null } : null,
+  clans.length ? { k: 'Affiliations', v: clans.map((m) => m.clan.name).join(', '), href: clans.length === 1 ? clans[0]!.clan.href : null } : null,
+].filter(Boolean) as { k: string; v: string; href: string | null }[];
+// Expanded info, behind "More about": where they are this week and when they joined Opus.
+const factsMore = [
+  awayCity ? { k: 'Now in', v: awayCity.name, href: cityHref(awayCity.name) } : null,
+  joined ? { k: 'On Opus since', v: joined, href: null } : null,
+].filter(Boolean) as { k: string; v: string; href: string | null }[];
 const hasLinks = links.length > 0 || page.links.length > 0;
-const hasPeople = workedWith.length > 0 || clans.length > 0;
+const hasPeople = workedWith.length > 0;
 const showCities = rail && territory.length > 1;
 const showAbout = show('about') && hasMore;
-const hasSide = !!p.bio || facts.length > 0 || hasLinks || shots.length > 0 || hasPeople || showCities || showAbout || offers.length > 0;
+// Demos: what this viewer may hear, in the member's order (server rule: src/server/demos.ts profileDemos).
+const demoIdx = (id: string) => { const i = page.demoOrder.indexOf(id); return i < 0 ? 1e6 : i; };
+const demos = (DEMOS_ENABLED && viewer ? await profileDemos(db, ownerId, viewer).catch(() => []) : []).sort((a, b) => demoIdx(a.id) - demoIdx(b.id) || b.updatedAt - a.updatedAt);
+// Sessions: published availability, for signed-in members on a live profile. Nothing private reaches the page.
+const env = Astro.locals.runtime.env;
+const reqReady = !!viewer && p.status === 'published' ? await sessionRequestsReady(db).catch(() => false) : false;
+const avail = reqReady && viewer && !isOwner ? await publicAvailability(env, ownerId, viewer.id, { days: 14 }).catch(() => null) : null;
+const ownAvail = reqReady && isOwner ? await getAvailability(env, ownerId).catch(() => null) : null;
+const canRequest = !!avail && avail.mode !== 'connections-only' && avail.types.length > 0;
+const availShown = avail ?? (ownAvail && ownAvail.status !== 'off' ? { statusLabel: AVAIL_STATUS[ownAvail.status], remote: ownAvail.remote, inPerson: ownAvail.inPerson, types: ownAvail.types, mode: 'own' as const } : null);
+const nextFree = avail?.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
+// What can lead the page: a release they picked, a Demo (`demo:<id>`), or a contribution to someone else's record.
+const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;
+const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
+const featRel = featDemo || featCredit ? null : featured;
+const featItem = featRel ?? featCredit;
+const featKind = featItem ? [RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featItem.year].filter(Boolean).join(' · ') : '';
+const featBy = featItem ? (featCredit ? [featItem.artist, featItem.roles.join(', ')].filter(Boolean).join(' · ') : featItem.artist || p.displayName) : '';
+const featLabel = featDemo ? 'Featured demo' : featCredit ? 'Featured' : works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release';
+// Section rendering: an owner in edit mode gets hidden sections drawn (hidden) so the switches can preview them.
+const sec = (k: string) => editing || !page.hide.includes(k);
+const hid = (k: string) => page.hide.includes(k);
+const sideHas = (shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || showAbout || offers.length > 0 || (!!availShown && sec('availability'));
+const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
-const hasMain = (show('works') && works.length > 0) || (show('credits') && creditN > 0) || workingOn.length > 0 || stream.length > 0 || ahead.length > 0 || (isOwner && todo.length > 0) || !!(live && liveAct);
+const hasMain = (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!(live && liveAct) || !!featDemo || !!featCredit;
 const BIO_CLAMP = 320;
 // A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
@@ -263,7 +288,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           {hero
             ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority="high" />
             : <span class="sr-only">No photo yet</span>}
-          {isOwner && !ownPhoto && <a class="pf-hd__add" href="/account/profile">Add a photo</a>}
         </div>
         <div class="pf-hd__id">
           {founder && <p class="pf-hd__over"><FounderMark /></p>}
@@ -279,15 +303,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </details>
             )}
           </h1>
-          {roles.length > 0 && <p class="pf-hd__roles">{roles.map((r, i) => <span class:list={{ 'is-main': i === 0 }}>{r}</span>)}</p>}
-          <p class="pf-hd__meta">
-            {where && (worldCity
-              ? <a href={cityHref(worldCity)}>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</a>
-              : <span>{whereFlag && <i class="lp__flag" aria-hidden="true">{whereFlag}</i>}{where}</span>)}
-            {allWorks > 0 && <span>{allWorks} {allWorks === 1 ? 'work' : 'works'}</span>}
-            {connections > 0 && <span>{connections} {connections === 1 ? 'connection' : 'connections'}</span>}
-            {!isOwner && p.status === 'published' && <span class="pf-hd__h">@{p.handle}</span>}
-          </p>
+          {/* One line: the one profession they lead with, then where they are (Bogo 2026-12-14). Other specialties live in About. */}
+          {(roles[0] || where) && (
+            <p class="pf-hd__roles">
+              {roles[0] && <span class="is-main">{roles[0]}</span>}
+              {where && (worldCity ? <a href={cityHref(worldCity)}>{where}</a> : <span>{where}</span>)}
+            </p>
+          )}
           {page.tagline && <p class="pf-hd__tag">{page.tagline}</p>}
           {(shared.mutualCount > 0 || shared.works.length > 0) && (
             <div class="mp__shared">
@@ -303,16 +325,20 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           )}
         </div>
         <div class="pf-hd__act">
-          {isOwner ? (
+          {editing ? (
             <>
-              <a class="btn-app" href="/account/profile">Edit profile</a>
-              <button class="btn-app btn-app--ghost" type="button" data-share data-guide="share-own">Share</button>
+              <a class="btn-app btn-app--ghost" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
+              <button class="btn-app" type="button" data-ed-save>Save</button>
+            </>
+          ) : isOwner ? (
+            <>
+              <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
+              {reqReady && <a class="btn-app btn-app--ghost" href="/account/availability">Availability</a>}
               <details class="mp__more">
                 <summary aria-label="More">···</summary>
                 <div>
-                  <a class="mp__more-link" href="/works/add">Add a work</a>
-                  <a class="mp__more-link" href="/account/photos">Photos</a>
-                  <a class="mp__more-link" href="/account/page">Customize page</a>
+                  <button type="button" class="mp__more-plain" data-share data-guide="share-own">Share</button>
+                  {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
                   <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
                   {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
                 </div>
@@ -324,43 +350,47 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Message</a>
               <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
             </>
-          ) : rel?.state === 'connected' ? (
+          ) : (
             <>
-              <button class="btn-app" type="button" data-message-handle={p.handle}>Message</button>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-              <span class="mp__state" data-conn-state="connected">Connected</span>
+              {/* Visitor: Request session (when they publish availability), Message, Connect, More (Bogo 2026-12-14). */}
+              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request session</button>}
+              {rel?.state === 'connected' ? (
+                <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-message-handle={p.handle}>Message</button>
+              ) : rel?.state === 'none' ? (
+                <>
+                  <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
+                  <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-connect-open aria-haspopup="dialog">Connect</button>
+                </>
+              ) : rel?.state === 'sent' ? (
+                <>
+                  <span class="mp__state" data-conn-state="sent">Request sent</span>
+                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
+                </>
+              ) : rel?.state === 'received' ? (
+                <>
+                  <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
+                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+                </>
+              ) : null}
+              <details class="mp__more">
+                <summary aria-label="More actions">···</summary>
+                <div>
+                  <button type="button" class="mp__more-plain" data-share>Share</button>
+                  {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
+                  {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
+                  <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+                  <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
+                </div>
+              </details>
             </>
-          ) : rel?.state === 'sent' ? (
-            <>
-              <span class="mp__state" data-conn-state="sent">Request sent</span>
-              <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-            </>
-          ) : rel?.state === 'received' ? (
-            <>
-              <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-              <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
-            </>
-          ) : rel?.state === 'none' ? (
-            <>
-              <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
-              <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
-            </>
-          ) : <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>}
-          {viewer && !isOwner && (
-            <details class="mp__more">
-              <summary aria-label="More actions">···</summary>
-              <div>
-                {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
-                {rel?.state === 'connected' && <a class="mp__more-link" href="/network">My Network</a>}
-                <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
-                <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
-              </div>
-            </details>
           )}
         </div>
       </header>
+      {editing && <ProfileEditor handle={p.handle} page={page} todo={todo} reqReady={reqReady}
+        releases={works.map((x) => ({ id: x.id, title: x.title, sub: [RELEASE_KINDS[(kindOf.get(x.id) ?? 'single') as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ') }))}
+        credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
+        demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
+        sections={[['demos', 'Demos'], ['works', 'Discography'], ['credits', 'Credits'], ['availability', 'Availability'], ['photos', 'Photos'], ['about', 'Highlights'], ['posts', 'Posts'], ['cities', 'Cities']]} />}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
@@ -392,19 +422,25 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
       <div class:list={['pf-body', { 'no-main': !hasMain, 'no-side': !hasSide }]}>
         {/* About comes first in reading order (right after the name on phones); on desktop it heads the side column. */}
-        {(p.bio || facts.length > 0 || hasLinks) && (
-          <aside class="pf-about" aria-label={`About ${p.displayName}`}>
+        {(p.bio || facts.length > 0 || factsMore.length > 0 || hasLinks) && (
+          <aside class="pf-about" aria-label={`About ${p.displayName}`} data-about>
+            <h2 class="pf-about__h">About</h2>
             {p.bio && (
               <div class:list={['pf-bio', { 'is-long': p.bio.length > BIO_CLAMP }]} data-bio>
                 <p>{p.bio}</p>
-                {p.bio.length > BIO_CLAMP && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More</button>}
               </div>
             )}
             {facts.length > 0 && (
               <dl class="pf-facts">{facts.map((f) => (
-                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.flag && <i class="lp__flag" aria-hidden="true">{f.flag}</i>}{f.v}</a> : <>{f.flag && <i class="lp__flag" aria-hidden="true">{f.flag}</i>}{f.v}</>}</dd></div>
+                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
               ))}</dl>
             )}
+            {factsMore.length > 0 && (
+              <dl class="pf-facts pf-facts--more" data-facts-more hidden>{factsMore.map((f) => (
+                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
+              ))}</dl>
+            )}
+            {(p.bio.length > BIO_CLAMP || factsMore.length > 0) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
             {hasLinks && (
               <div class="pf-links">
                 {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={20} /></div>}
@@ -423,58 +459,101 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>
             </div>
           )}
-                    {isEmpty && isOwner && todo.length === 0 && <p class="mp__new">Your work will appear here as you add it.</p>}
 
-          {mainOrder.map((key) => key === 'works' ? show('works') && works.length > 0 && (
-            <>
-              {featured && (
-                <section class="pf-sec" id="featured" aria-labelledby="h-featured">
-                  <div class="pf-sec__h"><h2 id="h-featured">{works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release'}</h2>{isOwner && works.length > 1 && <a href="/account/page">Choose</a>}</div>
-                  <div class="ft">
-                    <a class="ft__c" href={`/r/${featured.id}`} aria-label={`${featured.title}, open`}>
-                      {featured.cover ? <img class="pf-art" src={featured.cover} alt="" width="260" height="260" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                    </a>
-                    <div class="ft__t">
-                      <small class="ft__k">{featured.kind}</small>
-                      <h3 class:list={{ 'is-long': featured.title.length > 36 }}><a href={`/r/${featured.id}`}>{featured.title}</a></h3>
-                      {featured.by && <p class="ft__by">{featured.by}</p>}
-                      {featured.about && <p class="ft__about">{featured.about}</p>}
-                      {isOwner && !featured.about && featured.own && <a class="pf-quiet" href={`/works/${featured.id}`}>Add a line about it</a>}
-                      {(featured.with || featured.listen.length > 0) && (
-                        <div class="ft__meta">
-                          <MadeWith with={featured.with} />
-                          {featured.listen.length > 0 && <span class="ft__ls">{featured.listen.map((l) => <a class="pf-listen" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label} <i aria-hidden="true">↗</i></a>)}</span>}
-                        </div>
-                      )}
+          {/* Featured: one thing, said simply (Bogo 2026-12-14): artwork, type · year, title, artist, an optional line, Listen and View credits. */}
+          {(featDemo || (featItem && (featCredit || show('works')))) && (
+            <section class="pf-sec" id="featured" aria-labelledby="h-featured">
+              <div class="pf-sec__h"><h2 id="h-featured">{featLabel}</h2></div>
+              {featDemo ? (
+                <div class="ft ft--demo">
+                  <div class="ft__t">
+                    <small class="ft__k">Demo{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</small>
+                    <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={`/demos/${featDemo.id}`}>{featDemo.title}</a></h3>
+                    <p class="ft__by">{p.displayName}</p>
+                    {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
+                    <Fragment set:html={playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
+                  </div>
+                </div>
+              ) : featItem && (
+                <div class="ft">
+                  <a class="ft__c" href={`/r/${featItem.id}`} aria-label={`${featItem.title}, open`}>
+                    {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="212" height="212" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                  </a>
+                  <div class="ft__t">
+                    <h3 class:list={{ 'is-long': featItem.title.length > 36 }}><a href={`/r/${featItem.id}`}>{featItem.title}</a></h3>
+                    {featKind && <small class="ft__k">{featKind}</small>}
+                    {featBy && <p class="ft__by">{featBy}</p>}
+                    {featItem.about && <p class="ft__about">{featItem.about}</p>}
+                    <div class="ft__acts">
+                      {featItem.listen[0] && <a class="btn-app btn-app--sm" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Listen</a>}
+                      <a class="btn-app btn-app--ghost btn-app--sm" href={`/r/${featItem.id}`}>View credits</a>
                     </div>
                   </div>
-                </section>
+                </div>
               )}
-              {discoList.length > 0 && (
-                <section class="pf-sec" id="works" aria-labelledby="h-works">
-                  <div class="pf-sec__h"><h2 id="h-works">Discography</h2><small>{discoList.length}</small>{isOwner && <a href="/works/add">Add</a>}</div>
-                  {kindTabs.length > 0 && (
-                    <div class="pf-flt" role="group" aria-label="Show by type" data-kind-filter>
-                      <button type="button" aria-pressed="true" data-kind="">All</button>
-                      {kindTabs.map(([k, n]) => <button type="button" aria-pressed="false" data-kind={k}>{KIND_PLURAL[k]} <i>{n}</i></button>)}
+            </section>
+          )}
+
+          {/* Demos: a tracklist (Bogo 2026-12-14). Only what this viewer may hear is here; the server decides (profileDemos). */}
+          {demos.length > 0 && sec('demos') && (
+            <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" hidden={hid('demos')}>
+              <div class="pf-sec__h"><h2 id="h-demos">Demos</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
+              <ol class="dtl" role="list">{demos.map((d, i) => (
+                <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id}>
+                  <div class="dtl__t">
+                    <a href={`/demos/${d.id}`}><b>{d.title}</b></a>
+                    <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
+                    {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
+                  </div>
+                  <Fragment set:html={playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
+                  <details class="mp__more dtl__more">
+                    <summary aria-label={`More for ${d.title}`}>···</summary>
+                    <div>
+                      <a class="mp__more-link" href={`/demos/${d.id}`}>Open</a>
+                      {isOwner ? (
+                        <>
+                          <button type="button" class="mp__more-plain" data-demo-feature={d.id}>{featDemo?.id === d.id ? 'Stop featuring' : 'Feature on profile'}</button>
+                          {demos.length > 1 && i > 0 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="-1">Move up</button>}
+                          {demos.length > 1 && i < demos.length - 1 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="1">Move down</button>}
+                          <a class="mp__more-link" href={`/demos/${d.id}#settings`}>Edit, visibility and audio</a>
+                        </>
+                      ) : (
+                        <>
+                          {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request a session on this</button>}
+                          <button type="button" class="mp__more-plain" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>
+                        </>
+                      )}
                     </div>
-                  )}
-                  <ul class="dg" role="list" data-works>{discoList.map((x, i) => (
-                    <li class:list={{ 'is-more': i >= DG_FIRST }} data-kind={x.k}>
-                      <a href={`/r/${x.id}`}>
-                        {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                        <b>{x.title}</b>
-                        <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
-                      </a>
-                    </li>
-                  ))}</ul>
-                  {discoList.length > DG_FIRST && <button class="pf-all" type="button" data-all-works>Show all {discoList.length}</button>}
-                </section>
+                  </details>
+                </li>
+              ))}</ol>
+              {demos.length > 5 && <button class="pf-all" type="button" data-all-demos>Show all {demos.length}</button>}
+            </section>
+          )}
+
+          {mainOrder.map((key) => key === 'works' ? sec('works') && discoList.length > 0 && (
+            <section class="pf-sec" id="works" aria-labelledby="h-works" data-sec="works" hidden={hid('works')}>
+              <div class="pf-sec__h"><h2 id="h-works">Discography</h2><small>{discoList.length}</small></div>
+              {kindTabs.length > 0 && (
+                <div class="pf-flt" role="group" aria-label="Show by type" data-kind-filter>
+                  <button type="button" aria-pressed="true" data-kind="">All</button>
+                  {kindTabs.map(([k, n]) => <button type="button" aria-pressed="false" data-kind={k}>{KIND_PLURAL[k]} <i>{n}</i></button>)}
+                </div>
               )}
-            </>
-          ) : show('credits') && creditN > 0 && (
-            <section class="pf-sec" id="credits" aria-labelledby="h-credits">
-              <div class="pf-sec__h"><h2 id="h-credits">Credits</h2><small>{creditN}</small>{isOwner && <a href="/works/add">Add</a>}</div>
+              <ul class="dg" role="list" data-works>{discoList.map((x, i) => (
+                <li class:list={{ 'is-more': i >= DG_FIRST }} data-kind={x.k}>
+                  <a href={`/r/${x.id}`}>
+                    {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                    <b>{x.title}</b>
+                    <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
+                  </a>
+                </li>
+              ))}</ul>
+              {discoList.length > DG_FIRST && <button class="pf-all" type="button" data-all-works>Show all {discoList.length}</button>}
+            </section>
+          ) : sec('credits') && creditN > 0 && (
+            <section class="pf-sec" id="credits" aria-labelledby="h-credits" data-sec="credits" hidden={hid('credits')}>
+              <div class="pf-sec__h"><h2 id="h-credits">Credits</h2><small>{creditN}</small></div>
               {roleTabs.length > 1 && (
                 <div class="pf-flt" role="group" aria-label="Show by role" data-role-filter>
                   <button type="button" aria-pressed="true" data-role="">All</button>
@@ -498,17 +577,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </section>
           ))}
 
-          {workingOn.length > 0 && (
-            <section class="pf-sec" id="working-on" aria-labelledby="h-on">
-              <div class="pf-sec__h"><h2 id="h-on">Working on</h2>{isOwner && <a href="/demos">Manage</a>}</div>
-              <ul class="dm-on dm-list" role="list">{workingOn.map((d) => (
-                <li class="dm-row">
-                  <a class="dm-row__t" href={d.href}><b>{d.title}</b><small>{d.needs.length ? 'Needs ' + d.needs.map(needLabel).join(' · ').toLowerCase() : 'Unfinished'}</small></a>
-                  {d.current && <Fragment set:html={playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' })} />}
-                </li>
-              ))}</ul>
-            </section>
-          )}
           {ahead.length > 0 && (
             <section class="pf-sec" aria-labelledby="h-ahead">
               <div class="pf-sec__h"><h2 id="h-ahead">Coming up</h2></div>
@@ -520,37 +588,31 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               ))}</ul>
             </section>
           )}
-          {stream.length > 0 && (
-            <section class="pf-sec" id="feed" aria-labelledby="h-feed">
+          {stream.length > 0 && sec('posts') && (
+            <section class="pf-sec" id="feed" aria-labelledby="h-feed" data-sec="posts" hidden={hid('posts')}>
               <div class="pf-sec__h"><h2 id="h-feed">Posts</h2></div>
               <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
             </section>
           )}
-          {/* The owner's own to-do, closed and last: the page above is what everyone else sees. */}
-          {isOwner && todo.length > 0 && (
-            <details class="op-todo">
-              <summary><span>Finish your profile</span><small>{todo.length} {todo.length === 1 ? 'suggestion' : 'suggestions'} · only you see this</small><i aria-hidden="true"></i></summary>
-              <ul role="list">{todo.map((u) => <li><b>{u.label}</b><span>{u.hint}</span><a href={u.href}>{u.cta}</a></li>)}</ul>
-            </details>
-          )}
         </div>
 
-        {(shots.length > 0 || hasPeople || showCities || showAbout || offers.length > 0) && (
+        {sideHas && (
           <div class="pf-side">
-            {offers.length > 0 && (
-              <section class="pf-sec pf-sec--s" id="services" aria-labelledby="h-svc">
-                <div class="pf-sec__h"><h2 id="h-svc">Services</h2>{isOwner && <a href="/services/mine">Manage</a>}</div>
-                <ul class="pf-svc" role="list">{offers.map((x) => (
-                  <li><a href={'/services/' + x.id}>
-                    <span><b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b><small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small></span>
-                    <span class="pf-svc__p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
-                  </a></li>
-                ))}</ul>
+            {/* Availability: only what they published, never why a time is taken (Bogo 2026-12-14). */}
+            {availShown && sec('availability') && (
+              <section class="pf-sec pf-sec--s" id="availability" aria-labelledby="h-avail" data-sec="availability" hidden={hid('availability')}>
+                <div class="pf-sec__h"><h2 id="h-avail">Availability</h2></div>
+                <p class="pf-av"><i class:list={['pf-av__dot', { 'is-on': availShown.mode !== 'connections-only' }]} aria-hidden="true"></i><b>{availShown.statusLabel}</b></p>
+                <p class="pf-av__l">{[availShown.remote && availShown.inPerson ? 'Remote and in person' : availShown.remote ? 'Remote' : availShown.inPerson ? 'In person' : '', availShown.types.slice(0, 3).map(typeLabel).join(', ')].filter(Boolean).join(' · ')}</p>
+                {nextFree && <p class="pf-av__l">Next open: {nextFree}</p>}
+                {canRequest ? <button class="btn-app btn-app--ghost btn-app--sm pf-av__go" type="button" data-sheet-open="rq-sheet">View availability</button>
+                  : isOwner ? <a class="btn-app btn-app--ghost btn-app--sm pf-av__go" href="/account/availability">Edit availability</a>
+                  : availShown.mode === 'connections-only' ? <p class="pf-av__l">Connect with {p.displayName.split(' ')[0]} to request a session.</p> : null}
               </section>
             )}
-            {shots.length > 0 && (
-              <section class="pf-sec pf-sec--s" id="photos" aria-labelledby="h-photos">
-                <div class="pf-sec__h"><h2 id="h-photos">Photos</h2>{shots.length > 1 && <small>{shots.length}</small>}{isOwner && <a href="/account/photos">Manage</a>}</div>
+            {shots.length > 0 && sec('photos') && (
+              <section class="pf-sec pf-sec--s" id="photos" aria-labelledby="h-photos" data-sec="photos" hidden={hid('photos')}>
+                <div class="pf-sec__h"><h2 id="h-photos">Photos</h2>{shots.length > 1 && <small>{shots.length}</small>}</div>
                 <ul class:list={['pf-ph', `pf-ph--${Math.min(shots.length, 3)}`]} role="list">{shots.slice(0, THUMBS).map((x, i) => (
                   <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Photo ${i + 1} of ${shots.length}, open` : 'Open photo'}>
                     <img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" width="104" height="104" />
@@ -559,28 +621,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 ))}</ul>
               </section>
             )}
-            {hasPeople && (
-              <section class="pf-sec pf-sec--s" aria-labelledby="h-with">
-                <div class="pf-sec__h"><h2 id="h-with">Works with</h2></div>
-                {workedWith.length > 0 && (
-                  <ul class="pf-ppl" role="list">{workedWith.slice(0, 6).map((f) => (
-                    <li><Person name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={[f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ')} /></li>
-                  ))}{workedWith.length > 6 && <li class="is-n">and {workedWith.length - 6} more</li>}</ul>
-                )}
-                {clans.length > 0 && (
-                  <ul class="mp__groups" role="list" aria-label="Groups">
-                    {clans.map((m) => (
-                      <li><a href={m.clan.href} title={[m.clan.typeLabel, m.roles.join(', ')].filter(Boolean).join(' · ')}>
-                        <span class:list={['mp__gl', { 'st-blank': !m.clan.photo }]} style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}></span>
-                        <span class="mp__gt"><span class="mp__gn">{m.clan.name}</span><small>{[m.clan.typeLabel, m.roles.join(', ')].filter(Boolean).join(' · ')}</small></span>
-                      </a></li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
             {showAbout && (
-              <section class="pf-sec pf-sec--s" aria-labelledby="h-acc">
+              <section class="pf-sec pf-sec--s" aria-labelledby="h-acc" data-sec="about" hidden={hid('about')}>
                 <div class="pf-sec__h"><h2 id="h-acc">Highlights</h2></div>
                 <div class="op-about">
                   {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
@@ -589,17 +631,38 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 </div>
               </section>
             )}
-            {showCities && (
-              <section class="pf-sec pf-sec--s" id="cities" aria-labelledby="h-cities">
-                <div class="pf-sec__h"><h2 id="h-cities">Cities</h2>{isOwner && <a href="/account/page#cities">Edit</a>}</div>
+            {offers.length > 0 && (
+              <section class="pf-sec pf-sec--s" id="services" aria-labelledby="h-svc">
+                <div class="pf-sec__h"><h2 id="h-svc">Services</h2></div>
+                <ul class="pf-svc" role="list">{offers.map((x) => (
+                  <li><a href={'/services/' + x.id}>
+                    <span><b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b><small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small></span>
+                    <span class="pf-svc__p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
+                  </a></li>
+                ))}</ul>
+              </section>
+            )}
+            {hasPeople && (
+              <section class="pf-sec pf-sec--s" aria-labelledby="h-with">
+                <div class="pf-sec__h"><h2 id="h-with">Works with</h2></div>
+                <ul class="pf-ppl" role="list">{workedWith.slice(0, 6).map((f) => (
+                  <li><Person name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={[f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ')} /></li>
+                ))}{workedWith.length > 6 && <li class="is-n">and {workedWith.length - 6} more</li>}</ul>
+              </section>
+            )}
+            {showCities && sec('cities') && (
+              <section class="pf-sec pf-sec--s" id="cities" aria-labelledby="h-cities" data-sec="cities" hidden={hid('cities')}>
+                <div class="pf-sec__h"><h2 id="h-cities">Cities</h2></div>
                 <ul class="op-cities" role="list">{territory.map((t) => (
-                  <li><a href={cityHref(t.name)}><b>{flagOf(PLACE_BY_ID.get(t.id)?.country) && <i class="lp__flag" aria-hidden="true">{flagOf(PLACE_BY_ID.get(t.id)?.country)}</i>}{t.name}</b><small>{[t.kind === 'home' ? 'Based here' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small><i aria-hidden="true">→</i></a></li>
+                  <li><a href={cityHref(t.name)}><b>{t.name}</b><small>{[t.kind === 'home' ? 'Based here' : null, awayCity?.id === t.id ? 'Here now' : null, t.n > 0 && t.kind !== 'home' ? t.n + (t.n === 1 ? ' connection' : ' connections') : null].filter(Boolean).join(' · ') || 'Been here'}</small><i aria-hidden="true">→</i></a></li>
                 ))}</ul>
               </section>
             )}
           </div>
         )}
       </div>
+      {canRequest && avail && <RequestSession handle={p.handle} name={p.displayName} avail={avail}
+        refs={[...demos.filter((d) => d.audience === 'public' || d.audience === 'connections').map((d) => ({ v: 'demo:' + d.id, label: d.title + ' (demo)' })), ...works.slice(0, 20).map((x) => ({ v: 'work:' + x.id, label: x.title }))]} />}
       {shots.length > 0 && (
         <dialog class="lbx" data-lbx-dlg aria-label={`Photos by ${p.displayName}`}>
           <figure class="lbx__fig"><img data-lbx-img alt="" /></figure>
@@ -655,12 +718,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-hd__name > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
   .pf-hd__roles { display: flex; flex-wrap: wrap; margin: 12px 0 0; font-size: clamp(16px, .9rem + .35vw, 19px); line-height: 1.35; color: var(--text-2); }
   .pf-hd__roles .is-main { color: var(--text); font-weight: var(--fw-ui); }
-  .pf-hd__roles span:not(:last-child)::after { content: '·'; margin: 0 .5em; color: var(--text-3); font-weight: 400; }
+  .pf-hd__roles > :not(:last-child)::after { content: '·'; margin: 0 .5em; color: var(--text-3); font-weight: 400; }
+  .pf-hd__roles a { color: inherit; text-decoration: none; } .pf-hd__roles a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
   .pf-hd__meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 8px 0 0; font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .pf-hd__meta:empty { display: none; }
   .pf-hd__meta > :not(:last-child)::after { content: '·'; margin: 0 .6em; color: var(--text-3); }
   .pf-hd__meta a { color: var(--text-2); text-decoration: none; } .pf-hd__meta a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .pf-hd__tag { margin: 14px 0 0; max-width: 46ch; font-size: var(--fs-body); line-height: 1.45; color: var(--text); text-wrap: pretty; }
+  .pf-hd__tag { margin: 10px 0 0; max-width: 46ch; font-size: var(--fs-body); line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
   .pf-hd__act { grid-area: act; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
   .pf-hd__act > :global(.btn-app) { white-space: nowrap; }
   .mp__state { display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
@@ -695,7 +759,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
   /* ── Body: the work (main) and the person (side). On desktop About heads the side column and the main column spans
      both side rows, so the reading order on phones (About, the work, the rest) is the DOM order. */
-  .pf-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); grid-template-areas: 'main about' 'main side'; grid-template-rows: auto 1fr; column-gap: var(--col-gap); margin-top: clamp(40px, 4.5vw, 64px); }
+  .pf-body { display: grid; grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr); grid-template-areas: 'main about' 'main side'; grid-template-rows: auto 1fr; column-gap: var(--col-gap); margin-top: clamp(40px, 4.5vw, 64px); }
   .pf-about { grid-area: about; display: grid; gap: 24px; align-content: start; min-width: 0; }
   .pf-main { grid-area: main; display: grid; gap: clamp(44px, 4.5vw, 64px); align-content: start; min-width: 0; }
   .pf-side { grid-area: side; display: grid; gap: 40px; align-content: start; min-width: 0; margin-top: 40px; }
@@ -739,15 +803,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-live { max-width: 520px; margin: 0; }
 
   /* Featured: one work beside its story, at a size that leaves the page in balance. */
-  .ft { display: grid; grid-template-columns: clamp(200px, 21vw, 260px) minmax(0, 1fr); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
+  .ft { display: grid; grid-template-columns: clamp(168px, 17.5vw, 212px) minmax(0, 1fr); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
   .ft__c { display: block; }
   .ft__c .pf-art { transition: transform var(--m-fast, .2s) ease; } .ft__c:hover .pf-art { transform: translateY(-2px); }
   .ft__t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-  .ft__k { font-size: var(--fs-meta); color: var(--text-3); }
-  .ft__t h3 { margin: 6px 0 0; font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; }
+  .ft__k { margin-top: 8px; font-size: var(--fs-sub); color: var(--text-3); }
+  .ft__t h3 { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; }
   .ft__t h3.is-long { font-size: clamp(1.25rem, 1rem + .6vw, 1.5rem); line-height: 1.2; }
   .ft__t h3 a { color: inherit; text-decoration: none; } .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .ft__by { margin: 8px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
+  .ft__by { margin: 2px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
   .ft__about { margin: 12px 0 0; max-width: 52ch; font-size: var(--fs-ui); line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .ft__meta { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 100%; margin-top: 16px; font-size: var(--fs-sub); }
   .ft__meta > :global(*) { max-width: 100%; }
@@ -881,6 +945,43 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   @media (min-width: 961px) { .op-asv { bottom: 24px; } }
 
   /* Tablet: the header keeps its line, the actions move under the name; the two columns hold down to 900px. */
+
+  /* 2026-12-14 refinement: Featured actions, the Demos tracklist, Availability, About heading. */
+  .ft__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .ft__acts :global(.btn-app) { gap: 6px; }
+  .ft--demo { grid-template-columns: minmax(0, 1fr); }
+  .ft--demo .ft__t { align-items: stretch; }
+  .ft--demo .ft__k { margin-top: 0; order: -1; margin-bottom: 6px; }
+  .ft--demo :global(.dp) { margin-top: 18px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'play wave time'; gap: 16px; }
+  .ft--demo :global(.dp__wave) { height: 64px; margin: 0; }
+  .ft--demo :global(.dp__play) { width: 52px; height: 52px; } .ft--demo :global(.dp__play svg) { width: 22px; height: 22px; }
+  .ft--demo :global(.dp__time) { font-size: var(--fs-sub); font-weight: 400; letter-spacing: 0; }
+  .pf-about__h { margin: 0 0 -8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
+  .pf-facts--more[hidden] { display: none; }
+  .pf-facts + .pf-facts--more { margin-top: -24px; } .pf-facts + .pf-facts--more > div:first-child { border-top: 0; }
+  .pf-about > .pf-bio__more { justify-self: start; margin-top: -12px; }
+  .mp__more-note { display: block; padding: 8px 12px 6px; font-size: var(--fs-meta); color: var(--text-3); }
+  .dtl { margin: 0; padding: 0; list-style: none; }
+  .dtl__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1.15fr) auto 36px; align-items: center; column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
+  .dtl__row:last-child { border-bottom: 1px solid var(--line-faint); }
+  .dtl:not(.is-all) .dtl__row.is-more { display: none; }
+  .dtl__row :global(.dp) { display: contents; }
+  .dtl__row :global(.dp__play) { grid-column: 1; grid-row: 1; }
+  .dtl__t { grid-column: 2; grid-row: 1; display: grid; gap: 1px; min-width: 0; }
+  .dtl__t a { color: inherit; text-decoration: none; min-width: 0; } .dtl__t a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .dtl__t b { display: block; font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dtl__t small { font-size: var(--fs-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dtl__t small:empty { display: none; }
+  .dtl__with { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .dtl__row :global(.dp__wave) { grid-column: 3; grid-row: 1; height: 32px; }
+  .dtl__row :global(.dp__time) { grid-column: 4; grid-row: 1; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dtl__row :global(.dp__err) { grid-column: 2 / -1; grid-row: 2; }
+  .dtl__more { grid-column: 5; grid-row: 1; }
+  .dtl__more summary { width: 36px; height: 36px; box-shadow: none; }
+  .pf-av { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-ui); } .pf-av b { font-weight: var(--fw-ui); }
+  .pf-av__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); } .pf-av__dot.is-on { background: var(--c-live, #9fcaa9); }
+  .pf-av__l { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .pf-av__go { margin-top: 14px; }
+  .pf-sec[hidden] { display: none; }
   @media (max-width: 1180px) {
     .pf-hd { grid-template-areas: 'av id' 'av act'; grid-template-columns: auto minmax(0, 1fr); row-gap: 18px; }
     .pf-hd__id { align-self: end; } .pf-hd__act { align-self: start; }
@@ -908,8 +1009,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .pf-hd__act { margin-top: 20px; }
     /* The Verified note opens across the identity block, never past the screen edge. */
     .pf-hd__id { position: relative; } .mp__vf { position: static; } .mp__vf > div { top: calc(100% + 8px); right: 0; width: auto; z-index: 7; }
-    .pf-hd__act { flex-wrap: nowrap; }
+    .pf-hd__act { flex-wrap: wrap; }
     .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl); padding-inline: 10px; }
+    .pf-hd__act > :global(.btn-app[data-sheet-open='rq-sheet']) { flex: 1 0 100%; min-height: var(--h-ctl-lg); }
     .pf-hd__add { bottom: -10px; font-size: 12px; min-height: 26px; padding: 0 10px; }
     .pf-body { margin-top: 28px; }
     .pf-about, .pf-side { grid-template-columns: minmax(0, 1fr); }
@@ -923,10 +1025,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .ft__c { grid-row: 1 / 4; }
     .ft__t { display: contents; }
     .ft__k, .ft__t h3, .ft__by { grid-column: 2; }
-    .ft__k { grid-row: 1; } .ft__t h3 { grid-row: 2; } .ft__by { grid-row: 3; }
-    .ft__k { padding-top: 4px; }
+    .ft__t h3 { grid-row: 1; padding-top: 4px; } .ft__k { grid-row: 2; margin-top: 4px; } .ft__by { grid-row: 3; }
     .ft__t h3 { font-size: 1.375rem; } .ft__t h3.is-long { font-size: 1.125rem; }
-    .ft__about, .ft__meta, .ft__t .pf-quiet { grid-column: 1 / -1; }
+    .ft__about, .ft__acts { grid-column: 1 / -1; }
+    .ft--demo .ft__t { display: flex; } .ft--demo :global(.dp) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'play wave' 'time time'; row-gap: 6px; } .ft--demo :global(.dp__time) { justify-self: end; }
+    .dtl__row { grid-template-columns: 40px minmax(0, 1fr) auto 36px; column-gap: 12px; row-gap: 6px; }
+    .dtl__row :global(.dp__wave) { grid-column: 2 / 4; grid-row: 2; height: 28px; } .dtl__row :global(.dp__time) { grid-column: 3; } .dtl__more { grid-column: 4; }
+    .dtl__row :global(.dp__time [data-cur]) { display: none; } .dtl__row :global(.dp__err) { grid-row: 3; }
+    .dtl__row:not(:has([data-state='playing'], [data-state='paused'], [data-state='loading'])) :global(.dp__wave) { display: none; }
     .ft__about { margin-top: 16px; -webkit-line-clamp: 4; }
     .ft__meta { margin-top: 14px; }
     /* The discography is one swipe row on phones: covers at a collectible size, the whole list a flick away. */
@@ -1025,7 +1131,30 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   const vf = document.querySelector<HTMLDetailsElement>('.mp__vf');
   if (vf) document.addEventListener('click', (e) => { if (vf.open && !vf.contains(e.target as Node)) vf.open = false; });
   // A long bio shows its first lines; More opens the rest in place.
-  document.querySelector<HTMLButtonElement>('[data-bio-more]')?.addEventListener('click', (e) => { const b = e.currentTarget as HTMLButtonElement; b.closest('[data-bio]')?.classList.add('is-open'); b.setAttribute('aria-expanded', 'true'); });
+  document.querySelector<HTMLButtonElement>('[data-bio-more]')?.addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLButtonElement, box = b.closest('[data-about]');
+    box?.querySelector('[data-bio]')?.classList.add('is-open'); box?.querySelector<HTMLElement>('[data-facts-more]')?.removeAttribute('hidden'); b.remove();
+  });
+  document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
+  // The owner's Demo row menu: feature one on the profile, or move it. Both are page settings (POST /api/page); the page reloads on the result.
+  document.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-demo-feature], [data-demo-move]'); if (!b || b.dataset.busy !== undefined) return;
+    b.dataset.busy = '';
+    try {
+      const cur = (await (await fetch('/api/page', { headers: { accept: 'application/json' } })).json()) as { page?: Record<string, unknown> & { featured: string | null } };
+      if (!cur.page) throw new Error();
+      const next = { ...cur.page };
+      if (b.dataset.demoFeature) next.featured = cur.page.featured === 'demo:' + b.dataset.demoFeature ? null : 'demo:' + b.dataset.demoFeature;
+      else {
+        const ids = [...document.querySelectorAll<HTMLElement>('[data-demo]')].map((n) => n.dataset.demo!), i = ids.indexOf(b.dataset.demoMove!), j = i + Number(b.dataset.dir);
+        if (i < 0 || j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j]!, ids[i]!]; next.demoOrder = ids;
+      }
+      const r = await fetch('/api/page', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
+      if (!r.ok) throw new Error();
+      location.reload();
+    } catch { toast('Couldn’t save that. Try again.', true); delete b.dataset.busy; }
+  });
   // The discography by type (Albums, EPs, Singles, Mixtapes): only the types they really have.
   const kf = document.querySelector<HTMLElement>('[data-kind-filter]');
   kf?.addEventListener('click', (e) => {

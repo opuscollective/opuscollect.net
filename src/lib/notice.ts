@@ -30,6 +30,12 @@ const KINDS: Record<string, Maker> = {
   demo_review: (d, id) => ({ line: `answered your contribution on ${t(d, 'a Demo')}`, act: 'Open', href: d.href || `/demos/${id}` }),
   demo_version: (d, id) => ({ line: `added a new version of ${t(d, 'a Demo')}`, act: 'Listen', href: d.href || `/demos/${id}` }),
   demo_feedback: (d, id) => ({ line: `left feedback on ${t(d, 'your Demo')}`, act: 'Read', href: d.href || `/demos/${id}` }),
+  // Session requests between creatives (sent by src/server/session-requests.ts). No payments.
+  sreq_new: (d, id) => ({ line: `asked for a ${t(d, 'session')}`, act: 'Answer', href: d.href || '/sessions/requests' }),
+  sreq_proposed: (d, id) => ({ line: `proposed a new time for the ${t(d, 'session')}`, act: 'Answer', href: d.href || '/sessions/requests' }),
+  sreq_accepted: (d, id) => ({ line: `confirmed the ${t(d, 'session')}`, act: 'Open', href: d.href || '/sessions/requests' }),
+  sreq_declined: (d) => ({ line: `declined the ${t(d, 'session')}`, act: 'See requests', href: d.href || '/sessions/requests' }),
+  sreq_canceled: (d) => ({ line: `canceled the ${t(d, 'session')}`, act: 'See requests', href: d.href || '/sessions/requests' }),
   // Services and paid projects (sent by src/server/services.ts). Always worded as paid work.
   service_inquiry: (d, id) => ({ line: `asked about your service ${t(d, '')}`.trim(), act: 'Reply', href: d.href || `/projects/${id}` }),
   opportunity_proposal: (d, id) => ({ line: `sent a proposal for ${t(d, 'your paid opportunity')}`, act: 'Read', href: d.href || `/projects/${id}` }),
@@ -56,4 +62,4 @@ export function noticeText(kind: string, data: NoticeData, refId: string | null)
 }
 export const NOTICE_KINDS = Object.keys(KINDS);
 /** Kinds that wait for the member's answer; they stay at the top of "For you". */
-export const NEEDS_ANSWER = new Set(['connection_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
+export const NEEDS_ANSWER = new Set(['connection_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);

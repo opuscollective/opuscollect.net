@@ -1,0 +1,282 @@
+---
+/**
+ * Availability for sessions (Bogo 2026-12-14): the hours a creative publishes so other members can request a session.
+ * Only free start times ever leave this page's document (`avail:v1:<userId>`); nothing here says why a time is busy.
+ * No payments, deposits or fees. Rules: src/lib/availability.ts; save: POST /api/availability.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PlaceSelect from '@/components/business/PlaceSelect.astro';
+import { getAvailability } from '@/server/availability';
+import { sessionRequestsReady } from '@/server/session-requests';
+import { AVAIL_STATUS, AVAIL_STATUS_HINT, DURATION_CHOICES, HORIZON_CHOICES, NOTICE_CHOICES, SESSION_TYPES } from '@/lib/availability';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/availability');
+const env = Astro.locals.runtime.env;
+const ready = await sessionRequestsReady(env.DB);
+const a = await getAvailability(env, user.id);
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const order = [1, 2, 3, 4, 5, 6, 0];
+const dur = (m: number) => (m < 60 ? m + ' min' : m % 60 ? (m / 60).toFixed(1) + ' h' : m / 60 + ' h');
+const notice = (h: number) => (h === 0 ? 'None' : h < 48 ? h + ' hours' : h === 48 ? '2 days' : '1 week');
+const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d === 60 ? '2 months' : '3 months');
+---
+<BaseLayout title="Availability" noindex>
+  <section class="app">
+    <div class="pg pg--read">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">Availability</h1>
+          <p class="pg-sub">The times other creatives can ask you for a session. They see free start times only, never your calendar.</p>
+        </div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/sessions/requests">Requests</a></div>
+      </header>
+
+      {!ready ? (
+        <div class="state"><h2>Not open yet</h2><p>Session requests are being switched on. Check back soon.</p></div>
+      ) : (
+        <form class="av" data-av novalidate>
+          <section class="av__sec">
+            <h2 class="sec-head">Who can ask</h2>
+            <div class="rows" role="radiogroup" aria-label="Who can ask">
+              {(['open', 'connections', 'inquiry', 'off'] as const).map((s) => (
+                <label class="rowi av__radio">
+                  <span class="rowi__t"><b>{AVAIL_STATUS[s]}</b><small>{AVAIL_STATUS_HINT[s]}</small></span>
+                  <input type="radio" name="status" value={s} checked={a.status === s} />
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <div data-when-on>
+            <section class="av__sec">
+              <h2 class="sec-head">What you offer</h2>
+              <div class="chips" role="group" aria-label="Kinds of session">
+                {SESSION_TYPES.map(([k, l]) => <label class="chip"><input type="checkbox" name="type" value={k} checked={a.types.includes(k)} /><span>{l}</span></label>)}
+              </div>
+              <div class="rows av__rows">
+                <label class="rowi"><span class="rowi__t"><b>Remote</b><small>Over a call or file exchange.</small></span><span class="sw"><input type="checkbox" name="remote" checked={a.remote} /><i></i></span></label>
+                <label class="rowi"><span class="rowi__t"><b>In person</b><small>Only the city is shown. The address stays between you.</small></span><span class="sw"><input type="checkbox" name="inPerson" checked={a.inPerson} /><i></i></span></label>
+              </div>
+              <label class="field" data-city hidden><span>City for in-person sessions</span><PlaceSelect name="placeId" selected={a.placeId || null} /></label>
+            </section>
+
+            <section class="av__sec" data-when-slots>
+              <h2 class="sec-head">Weekly hours</h2>
+              <ul class="av__week" role="list">
+                {order.map((wd) => (
+                  <li class="av__day" data-wd={wd}>
+                    <label class="av__dayn"><span class="sw"><input type="checkbox" data-wd-on /><i></i></span><b>{DAYS[wd]}</b></label>
+                    <div class="av__ranges" data-ranges></div>
+                    <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-add-range hidden>Add hours</button>
+                  </li>
+                ))}
+              </ul>
+
+              <h3 class="av__h">Extra dates</h3>
+              <div class="av__add"><input class="input" type="date" data-date-day aria-label="Date" /><input class="input" type="time" step="900" value="10:00" data-date-start aria-label="From" /><input class="input" type="time" step="900" value="16:00" data-date-end aria-label="To" /><button class="btn-app btn-app--ghost" type="button" data-add-date>Add</button></div>
+              <ul class="av__tags" data-dates role="list"></ul>
+
+              <h3 class="av__h">Days off</h3>
+              <div class="av__add"><input class="input" type="date" data-block-day aria-label="Date" /><button class="btn-app btn-app--ghost" type="button" data-add-block>Block</button></div>
+              <ul class="av__tags" data-blocked role="list"></ul>
+            </section>
+
+            <section class="av__sec">
+              <h2 class="sec-head">Details</h2>
+              <fieldset class="field"><legend>How long</legend>
+                <div class="chips">{DURATION_CHOICES.map((m) => <label class="chip"><input type="checkbox" name="dur" value={m} checked={a.durations.includes(m)} /><span>{dur(m)}</span></label>)}</div>
+              </fieldset>
+              <fieldset class="field" data-when-slots><legend>Notice needed</legend>
+                <div class="chips">{NOTICE_CHOICES.map((h) => <label class="chip"><input type="radio" name="notice" value={h} checked={a.noticeHours === h} /><span>{notice(h)}</span></label>)}</div>
+              </fieldset>
+              <fieldset class="field" data-when-slots><legend>How far ahead</legend>
+                <div class="chips">{HORIZON_CHOICES.map((d) => <label class="chip"><input type="radio" name="horizon" value={d} checked={a.horizonDays === d} /><span>{horizon(d)}</span></label>)}</div>
+              </fieldset>
+              <label class="field"><span>Your time zone</span><input class="input" name="tz" value={a.tz} data-tz autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" /><small data-tz-note>Times are published in this zone and shown to others in theirs.</small></label>
+            </section>
+          </div>
+
+          <p class="av__preview" data-preview role="status" aria-live="polite"></p>
+          <div class="pe-actions">
+            <span class="pe-dirty" data-dirty role="status" aria-live="polite"></span>
+            <button class="btn-app" type="submit" data-save>Save</button>
+          </div>
+        </form>
+      )}
+    </div>
+  </section>
+  <script type="application/json" id="av-data" set:html={JSON.stringify(a)}></script>
+</BaseLayout>
+
+<script>
+  import { cleanAvailability, freeSlots, AVAIL_STATUS, typeLabel, type Availability } from '@/lib/availability';
+  import { formatSlot, isTimeZone, tzAbbr } from '@/lib/booking-time';
+
+  const form = document.querySelector<HTMLFormElement>('[data-av]');
+  if (form) {
+    const st: Availability = cleanAvailability(JSON.parse(document.getElementById('av-data')!.textContent || '{}'));
+    const fresh = st.status === 'off' && !st.weekly.length;
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (fresh && browserTz && isTimeZone(browserTz)) { st.tz = browserTz; (form.querySelector('[data-tz]') as HTMLInputElement).value = browserTz; }
+    const $ = <T extends HTMLElement>(s: string) => form.querySelector<T>(s)!;
+    const hhmm = (m: number) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const mins = (v: string) => { const [h, m] = v.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+    const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const dayLabel = (d: string) => DAY.format(new Date(d + 'T00:00:00Z'));
+    let dirty = false;
+    const mark = () => { dirty = true; $('[data-dirty]').textContent = 'Unsaved changes'; $('[data-dirty]').classList.add('is-dirty'); preview(); };
+
+    // Read the plain inputs into the state.
+    const read = () => {
+      st.status = (form.querySelector<HTMLInputElement>('[name=status]:checked')?.value ?? 'off') as Availability['status'];
+      st.types = [...form.querySelectorAll<HTMLInputElement>('[name=type]:checked')].map((i) => i.value);
+      st.remote = $<HTMLInputElement>('[name=remote]').checked;
+      st.inPerson = $<HTMLInputElement>('[name=inPerson]').checked;
+      st.durations = [...form.querySelectorAll<HTMLInputElement>('[name=dur]:checked')].map((i) => Number(i.value));
+      st.noticeHours = Number(form.querySelector<HTMLInputElement>('[name=notice]:checked')?.value ?? 24);
+      st.horizonDays = Number(form.querySelector<HTMLInputElement>('[name=horizon]:checked')?.value ?? 30);
+      st.tz = $<HTMLInputElement>('[data-tz]').value.trim();
+      st.placeId = (form.querySelector<HTMLInputElement>('[name=placeId]')?.value ?? '').trim();
+    };
+    const sync = () => {
+      const off = st.status === 'off';
+      $('[data-when-on]').hidden = off;
+      form.querySelectorAll<HTMLElement>('[data-when-slots]').forEach((e) => { e.hidden = st.status === 'inquiry'; });
+      $('[data-city]').hidden = !st.inPerson;
+    };
+
+    // Weekly rows.
+    const paintWeek = () => {
+      form.querySelectorAll<HTMLElement>('[data-wd]').forEach((li) => {
+        const wd = Number(li.dataset.wd), rules = st.weekly.filter((r) => r.weekday === wd);
+        (li.querySelector('[data-wd-on]') as HTMLInputElement).checked = rules.length > 0;
+        (li.querySelector('[data-add-range]') as HTMLElement).hidden = rules.length === 0 || rules.length >= 4;
+        li.querySelector('[data-ranges]')!.innerHTML = rules.map((r, i) => `<span class="av__range" data-i="${st.weekly.indexOf(r)}"><input class="input" type="time" step="900" value="${hhmm(r.start_min)}" data-f="start_min" aria-label="From"><i aria-hidden="true">to</i><input class="input" type="time" step="900" value="${hhmm(r.end_min === 1440 ? 1425 : r.end_min)}" data-f="end_min" aria-label="To">${rules.length > 1 ? `<button class="icon-btn" type="button" data-rm-range aria-label="Remove hours">×</button>` : ''}</span>`).join('');
+      });
+    };
+    const tags = (sel: string, items: { key: string; label: string }[], kind: string) => {
+      $(sel).innerHTML = items.map((x) => `<li><span class="av__tag">${x.label}<button type="button" data-rm="${kind}" data-k="${x.key}" aria-label="Remove ${x.label}">×</button></span></li>`).join('');
+    };
+    const paintLists = () => {
+      tags('[data-dates]', st.dates.map((d) => ({ key: d.day + '|' + d.start_min + '|' + d.end_min, label: `${dayLabel(d.day)} · ${hhmm(d.start_min)}–${hhmm(d.end_min)}` })), 'date');
+      tags('[data-blocked]', st.blocked.map((d) => ({ key: d, label: dayLabel(d) })), 'block');
+    };
+    const paint = () => { paintWeek(); paintLists(); sync(); preview(); };
+
+    const preview = () => {
+      read();
+      const out = $('[data-preview]');
+      if (st.status === 'off') { out.textContent = 'Visitors see nothing: you’re unavailable.'; return; }
+      const how = [st.remote && 'Remote', st.inPerson && 'in person'].filter(Boolean).join(' and ') || 'No mode chosen';
+      let next = '';
+      if (st.status === 'inquiry') next = 'they can ask for any time';
+      else if (isTimeZone(st.tz) && st.durations.length) {
+        const now = Date.now(), c = cleanAvailability({ ...st });
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: c.tz }).format(new Date(now));
+        const first = freeSlots({ avail: c, taken: new Set(), now, fromDay: today, days: 31, minutes: c.durations[0]! }).find((d) => d.starts.length)?.starts[0];
+        next = first ? 'next free: ' + formatSlot(first, c.tz) + ' ' + tzAbbr(first, c.tz) : 'no free time yet';
+      }
+      out.textContent = `Visitors see: ${AVAIL_STATUS[st.status]} · ${how}${st.types.length ? ' · ' + st.types.map(typeLabel).join(', ') : ''} · ${next}`;
+    };
+
+    form.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.matches('[data-wd-on]')) {
+        const wd = Number((t.closest('[data-wd]') as HTMLElement).dataset.wd);
+        st.weekly = st.weekly.filter((r) => r.weekday !== wd);
+        if (t.checked) st.weekly.push({ weekday: wd, start_min: 600, end_min: 1020 });
+        paintWeek();
+      } else if (t.matches('[data-f]')) {
+        const i = Number((t.closest('[data-i]') as HTMLElement).dataset.i);
+        (st.weekly[i] as unknown as Record<string, number>)[t.dataset.f!] = mins(t.value);
+      } else if (t.matches('[data-tz]')) {
+        const ok = isTimeZone(t.value.trim());
+        $('[data-tz-note]').textContent = ok ? 'Times are published in this zone and shown to others in theirs.' : 'That isn’t a time zone we know. Try a name like America/Chicago.';
+      }
+      read(); sync(); mark();
+    });
+    form.addEventListener('input', (e) => { if ((e.target as HTMLElement).matches('[data-tz]')) mark(); });
+    form.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('.cf')) setTimeout(mark, 0);
+      const add = t.closest('[data-add-range]');
+      if (add) { const wd = Number((add.closest('[data-wd]') as HTMLElement).dataset.wd); const last = st.weekly.filter((r) => r.weekday === wd).pop(); const s = Math.min(1350, (last?.end_min ?? 540) + 60); st.weekly.push({ weekday: wd, start_min: s, end_min: Math.min(1425, s + 120) }); st.weekly.sort((a, b) => a.weekday - b.weekday || a.start_min - b.start_min); paintWeek(); mark(); return; }
+      if (t.closest('[data-rm-range]')) { const i = Number((t.closest('[data-i]') as HTMLElement).dataset.i); st.weekly.splice(i, 1); paintWeek(); mark(); return; }
+      if (t.closest('[data-add-date]')) {
+        const day = $<HTMLInputElement>('[data-date-day]').value, s = mins($<HTMLInputElement>('[data-date-start]').value), e2 = mins($<HTMLInputElement>('[data-date-end]').value);
+        if (!day || e2 <= s) { window.opusToast?.('Choose a date and a start before the end.', { error: true }); return; }
+        st.dates.push({ day, start_min: s, end_min: e2 }); st.dates.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.start_min - b.start_min)); paintLists(); mark(); return;
+      }
+      if (t.closest('[data-add-block]')) { const day = $<HTMLInputElement>('[data-block-day]').value; if (!day) return; if (!st.blocked.includes(day)) st.blocked.push(day); st.blocked.sort(); paintLists(); mark(); return; }
+      const rm = t.closest<HTMLElement>('[data-rm]');
+      if (rm) {
+        if (rm.dataset.rm === 'date') st.dates = st.dates.filter((d) => d.day + '|' + d.start_min + '|' + d.end_min !== rm.dataset.k);
+        else st.blocked = st.blocked.filter((d) => d !== rm.dataset.k);
+        paintLists(); mark();
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      read();
+      if (!isTimeZone(st.tz)) { window.opusToast?.('Check your time zone.', { error: true }); return; }
+      const btn = $<HTMLButtonElement>('[data-save]'); btn.dataset.busy = ''; btn.disabled = true;
+      try {
+        const r = await fetch('/api/availability', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(st) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { window.opusToast?.(j.error || 'Could not save.', { error: true }); return; }
+        Object.assign(st, j.availability);
+        dirty = false; $('[data-dirty]').textContent = ''; $('[data-dirty]').classList.remove('is-dirty');
+        window.opusToast?.('Saved'); paint();
+      } catch { window.opusToast?.('Could not save. Check your connection.', { error: true }); }
+      finally { delete btn.dataset.busy; btn.disabled = false; }
+    });
+    window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    paint();
+  }
+  declare global { interface Window { opusToast?: (m: string, o?: { error?: boolean }) => void } }
+</script>
+
+<style is:global>
+  .av { display: flex; flex-direction: column; gap: 36px; margin-top: 28px; }
+  .av [data-when-on] { display: flex; flex-direction: column; gap: 36px; }
+  .av [hidden] { display: none !important; }
+  .av__sec { display: flex; flex-direction: column; gap: 16px; }
+  .av__sec .sec-head { margin: 0; }
+  .av .rows { border-radius: var(--r-panel); background: var(--fill); overflow: hidden; }
+  .av__radio { cursor: pointer; }
+  .av__radio input { width: 22px; height: 22px; accent-color: var(--text); flex: none; margin: 0; }
+  .rowi__t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .rowi__t small { font-size: var(--fs-sub); color: var(--text-3); }
+  .av__week { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
+  .av__day { display: grid; grid-template-columns: 170px 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; min-height: 60px; }
+  .av__day + .av__day { border-top: 1px solid var(--line-faint); }
+  .av__dayn { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .av__dayn b { font-weight: var(--fw-ui); }
+  .av__ranges { display: flex; flex-direction: column; gap: 8px; }
+  .av__range { display: flex; align-items: center; gap: 8px; }
+  .av__range .input { width: 132px; background: var(--fill-2); }
+  .av__range i { font-style: normal; color: var(--text-3); font-size: var(--fs-sub); }
+  .av__h { margin: 8px 0 0; font-size: var(--fs-body); font-weight: var(--fw-title); }
+  .av__add { display: flex; flex-wrap: wrap; gap: 8px; }
+  .av__add .input { width: auto; flex: 0 1 170px; background: var(--fill-2); }
+  .av__tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .av__tag { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); }
+  .av__tag button { width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--text-2); font-size: 18px; cursor: pointer; }
+  .av__tag button:hover { background: var(--fill-2); color: var(--text); }
+  .av .field { margin: 0; }
+  .av__preview { margin: 0; padding: 14px 16px; border-radius: var(--r-panel); background: var(--fill); font-size: var(--fs-sub); color: var(--text-2); }
+  .av .pe-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); }
+  .av .pe-dirty { margin-right: auto; font-size: var(--fs-sub); color: var(--text-3); } .pe-dirty.is-dirty { color: var(--text); }
+  @media (max-width: 640px) {
+    .av__day { grid-template-columns: 1fr; gap: 8px; }
+    .av__range .input { width: 0; flex: 1; min-height: 44px; font-size: 16px; }
+    .av .pe-actions { margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+    .av .pe-actions .btn-app { min-height: 44px; flex: 1 1 100%; }
+    .av .pe-dirty:empty { display: none; } .pe-dirty { flex: 1 1 100%; margin: 0; }
+    .av__add .input { flex: 1 1 100%; min-height: 44px; font-size: 16px; }
+  }
+</style>

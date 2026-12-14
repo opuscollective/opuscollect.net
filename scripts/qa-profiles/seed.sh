@@ -16,4 +16,10 @@ if [ "$1" != "--skip-media" ]; then
     npx wrangler r2 object put "opus-media/$KEY" --local --file "/tmp/qa-img/$FILE" --content-type image/jpeg >/dev/null 2>&1 || echo "r2 put failed: $KEY"
   done
 fi
-echo "seeded. owner login: $(node -p "const o=require('./$D/owner.json').owner;o.email+' / '+o.password")"
+# demo audio (generated WAVs) into local R2, always (cheap)
+node -e "for (const [k,f] of require('/tmp/qa-demo/media.json')) console.log(k+' '+f)" | while read -r KEY FILE; do
+  npx wrangler r2 object put "opus-media/$KEY" --local --file "$FILE" --content-type audio/wav >/dev/null 2>&1 || echo "r2 put failed: $KEY"
+done
+# writer-test publishes no availability (the verify script saves and resets it)
+npx wrangler kv key delete "avail:v1:qa-u-writer-test" --local --binding WAITLIST >/dev/null 2>&1 || true
+echo "seeded. owner login (also producer-test, writer-test, demos-test, same password): $(node -p "const o=require('./$D/owner.json').owner;o.email+' / '+o.password")"
