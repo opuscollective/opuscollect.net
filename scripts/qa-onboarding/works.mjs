@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { chromium, BASE, OUT, check, shot, watch, failures, newCtx, resetLimits } from './lib.mjs';
 resetLimits();
 const who = JSON.parse(fs.readFileSync(OUT + '/new.json'));
-const ADMIN = process.env.ADMIN || 'admin-qa@example.test';
+import { ADMIN } from './lib.mjs';
 const PW = 'correct horse battery';
 const ART = process.env.ART || '/tmp/qa-img/cover-02.jpg', ART2 = process.env.ART2 || '/tmp/qa-img/cover-03.jpg';
 const PHONE = process.env.PHONE === '1';
@@ -18,7 +18,7 @@ const p = await c.newPage(); const errs = watch(p, 'works');
 const title = 'Midnight Drive ' + Date.now().toString(36).slice(-4);
 
 await p.goto(BASE + '/works/mine'); await shot(p, 'mine-empty');
-check(await p.isVisible('text=Add your first work') || await p.isVisible('text=On your profile'), 'My Works shows a way to add');
+check(await p.isVisible('text=No works yet') || await p.isVisible('text=On your profile'), 'My Works shows a way to add');
 
 // Search with every catalogue unreachable
 await p.goto(BASE + '/works/add');

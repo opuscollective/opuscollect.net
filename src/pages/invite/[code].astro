@@ -9,10 +9,13 @@ import { earlyAccess, findInvite, rememberInvite } from '@/server/access';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
+import { passesGate } from '@/server/private-gate';
+import { MEMBER_LANDING } from '@/lib/features';
 import '@/styles/app.css';
 export const prerender = false;
 const env = Astro.locals.runtime.env;
-if (Astro.locals.user) return Astro.redirect('/world');
+// Already a member: no second account and the invitation is left untouched (nothing is remembered or spent).
+if (Astro.locals.user) return Astro.redirect((await passesGate(Astro.request, env)) ? MEMBER_LANDING : '/sign-in');
 const inv = await findInvite(env.DB, Astro.params.code);
 if (inv?.live) rememberInvite(Astro.cookies, inv.code, Astro.url.protocol === 'https:');
 const by = inv ? await env.DB.prepare(`SELECT p.display_name AS name, p.photo_key AS photo, p.handle FROM access_invites i JOIN profiles p ON p.owner_user_id = i.created_by AND p.kind = 'musician' AND p.status = 'published' WHERE i.code = ?`)
@@ -25,14 +28,14 @@ const open = !earlyAccess(env);
       <>
         {by && <span class="iv__face"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /></span>}
         <h1 class="au__t">{by ? `${by.name} invited you to Opus.` : 'You’re invited to Opus.'}</h1>
-        <p class="au__lead">Find the people, the sessions and the studios to finish your music. Opus is opening to a small group of creatives first, and you’re one of them.</p>
+        <p class="au__lead">Find the people, sessions and studios to finish your music.</p>
         <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up?setup=individual">Accept invitation</a></div>
         <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
       </>
     ) : (
       <>
         <h1 class="au__t">{inv ? 'This invitation has been used.' : 'That invitation isn’t valid.'}</h1>
-        <p class="au__lead">{inv ? 'Each invitation works a set number of times. Ask the person who sent it for a new one.' : 'Check the link you were sent. If it was cut short, ask for it again.'}</p>
+        <p class="au__lead">{inv ? 'Ask the person who sent it for a new one.' : 'Check the link, or ask for it again.'}</p>
         <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up">{open ? 'Join Opus' : 'Ask for an invitation'}</a></div>
         <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
       </>

@@ -16,7 +16,7 @@ const detail = (s: Service) => [s.mode === 'session' ? len(s.durationMin) + ' se
 const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min' : m / 60 + ' h');
 ---
 <BusinessShell title="Services" section="services" studio={studio} pending={pending}
-  lead="What customers can request, with your price. Prices are shown on your booking page. Payment is arranged between you and the customer.">
+  lead="You and the customer arrange payment. Payments through Opus are coming soon.">
   <button slot="actions" type="button" class="btn-app" data-open="new">Add a service</button>
 
   <div class="panel">
@@ -25,7 +25,7 @@ const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + 
       <ServiceForm s={blank} remoteOnly={isRemote} />
     </form>
     {services.length === 0 ? (
-      <p class="empty" data-empty><b>No services yet.</b>Add what you sell, for example “Recording session, 2 hours” or “Mix and master, one song”.</p>
+      <p class="empty" data-empty><b>No services yet.</b></p>
     ) : (
       <ul role="list">{services.map((s) => (
         <li class="svc" data-row={s.id}>
@@ -37,7 +37,7 @@ const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + 
       ))}</ul>
     )}
   </div>
-  <p class="dim" style="margin-top:12px;font-size:13px">Removing a service hides it from your page. Requests already made for it keep their details and price.</p>
+  <p class="dim" style="margin-top:12px;font-size:13px">Removing a service hides it from your page.</p>
   <dialog class="sheet" id="svc-remove" aria-labelledby="svc-remove-t">
     <div class="sheet__head"><h2 id="svc-remove-t">Remove this service?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="sheet__body"><p>It leaves your booking page. Requests already made for it keep their details and price.</p></div>

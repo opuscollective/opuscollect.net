@@ -11,6 +11,7 @@ import WorldHome from '@/components/world/WorldHome.astro';
 import LivePop from '@/components/world/LivePop.astro';
 import OpusMark from '@/components/ui/OpusMark.astro';
 import '@/styles/world.css';
+import '@/styles/portraits.css';
 import '@/styles/party.css';
 import '@/styles/connect.css';
 import '@/styles/demos.css';
@@ -37,6 +38,10 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   <ProductNav product={navProduct} current={navCurrent} noCta={kind !== 'studio'} />
   <div class="world" data-world data-view="split" data-home={!kind && !city ? '' : undefined} data-default-kind={kind || undefined} data-city={city}>
     <h1 class="sr-only">{title}</h1>
+    {/* Phones open on the list, so say so before the first paint: the sheet then never starts as a peek at the bottom and slides up (layout shift). Same rule as `fit` in world-page.ts. */}
+    <script is:inline>
+      if (matchMedia('(max-width: 860px)').matches && !/[?&]view=(map|split)/.test(location.search)) document.currentScript.parentElement.dataset.view = 'list';
+    </script>
 
     <div class="world__map" data-map aria-label="Interactive map of Opus members. Use the list for keyboard navigation." role="region">
       <!-- Entering from the homepage: show the homepage's last frame in the same place until the live map has drawn,
@@ -231,6 +236,13 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <div class="wp__results" id="world-results" data-results tabindex="-1">
         {/* Loading is drawn in the shape of what comes first, people (World is people first): the same tile classes as a
             real person, a circle and two lines, three across, so nothing changes size when they arrive. */}
+        {/* Phones: two shelves of round portraits (heading, three circles with a name each), the shape the list opens in (QA D7). */}
+        {[0, 1].map(() => (
+          <div class="wsk" aria-hidden="true">
+            <span class="skel wsk__h"></span>
+            <div class="wsk__row">{[0, 1, 2].map(() => <div class="wsk__p"><span class="skel skel--circle wsk__c"></span><span class="skel skel--line wsk__n"></span></div>)}</div>
+          </div>
+        ))}
         {[0, 1, 2, 3, 4, 5].map(() => (
           <div class="wt wt--grid wt--person wt--skeleton" aria-hidden="true">
             <div class="wt__media"><span class="im im--portrait is-skel"></span></div>

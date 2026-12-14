@@ -14,10 +14,10 @@ const KINDS: Record<string, Maker> = {
   connection_accepted: () => ({ line: 'accepted your connection', act: 'Message', href: '/network' }),
   session_invite: (d, id) => ({ line: `invited you to ${t(d, 'a session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
   session_request: (d, id) => ({ line: `asked to join ${t(d, 'your session')}`, act: 'Answer', href: d.href || `/sessions/${id}` }),
-  session_accepted: (d, id) => ({ line: `let you in to ${t(d, 'the session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
-  session_declined: (d, id) => ({ line: `couldn’t fit you in ${t(d, 'the session')}`, act: 'See sessions', href: d.href || '/world?show=sessions' }),
+  session_accepted: (d, id) => ({ line: `let you into ${t(d, 'the session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
+  session_declined: (d, id) => ({ line: `couldn’t fit you in ${t(d, 'the session')}`, act: 'Sessions', href: d.href || '/world?show=sessions' }),
   session_joined: (d, id) => ({ line: `joined ${t(d, 'your session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
-  credit_added: (d, id) => ({ line: `added a credit on ${t(d, 'your work')}`, act: 'See it', href: d.href || `/r/${id}` }),
+  credit_added: (d, id) => ({ line: `added a credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
   booking_request: (d) => ({ line: `asked to book ${t(d, 'your studio')}`, act: 'Answer', href: d.href || '/business' }),
   booking_answer: (d) => ({ line: `answered your booking at ${t(d, 'the studio')}`, act: 'Open', href: d.href || '/account/bookings' }),
   // Demos (sent by src/server/demos.ts).
@@ -31,24 +31,25 @@ const KINDS: Record<string, Maker> = {
   demo_version: (d, id) => ({ line: `added a new version of ${t(d, 'a Demo')}`, act: 'Listen', href: d.href || `/demos/${id}` }),
   demo_feedback: (d, id) => ({ line: `left feedback on ${t(d, 'your Demo')}`, act: 'Read', href: d.href || `/demos/${id}` }),
   // Session requests between creatives (sent by src/server/session-requests.ts). No payments.
-  sreq_new: (d, id) => ({ line: `asked for a ${t(d, 'session')}`, act: 'Answer', href: d.href || '/sessions/requests' }),
+  sreq_new: (d, id) => ({ line: `requested a ${t(d, 'session')}`, act: 'Answer', href: d.href || '/sessions/requests' }),
   sreq_proposed: (d, id) => ({ line: `proposed a new time for the ${t(d, 'session')}`, act: 'Answer', href: d.href || '/sessions/requests' }),
   sreq_accepted: (d, id) => ({ line: `confirmed the ${t(d, 'session')}`, act: 'Open', href: d.href || '/sessions/requests' }),
-  sreq_declined: (d) => ({ line: `declined the ${t(d, 'session')}`, act: 'See requests', href: d.href || '/sessions/requests' }),
-  sreq_canceled: (d) => ({ line: `canceled the ${t(d, 'session')}`, act: 'See requests', href: d.href || '/sessions/requests' }),
+  sreq_declined: (d) => ({ line: `declined the ${t(d, 'session')}`, act: 'Requests', href: d.href || '/sessions/requests' }),
+  // Informational: the session is gone, so there is nothing to open.
+  sreq_canceled: (d) => ({ line: `canceled the ${t(d, 'session')}`, act: '', href: '' }),
   // Services and paid projects (sent by src/server/services.ts). Always worded as paid work.
   service_inquiry: (d, id) => ({ line: `asked about your service ${t(d, '')}`.trim(), act: 'Reply', href: d.href || `/projects/${id}` }),
   opportunity_proposal: (d, id) => ({ line: `sent a proposal for ${t(d, 'your paid opportunity')}`, act: 'Read', href: d.href || `/projects/${id}` }),
   service_proposal: (d, id) => ({ line: `sent you a proposal for ${t(d, 'your project')}`, act: 'Read', href: d.href || `/projects/${id}` }),
   service_accepted: (d, id) => ({ line: `accepted your proposal for ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
   service_declined: (d, id) => ({ line: `declined ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
-  service_paid: (d, id) => ({ line: `made the test payment for ${t(d, 'the project')}. You can start`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_paid: (d, id) => ({ line: `paid for ${t(d, 'the project')} (test). You can start`, act: 'Open', href: d.href || `/projects/${id}` }),
   service_delivered: (d, id) => ({ line: `delivered ${t(d, 'your project')}`, act: 'Review', href: d.href || `/projects/${id}` }),
   service_revision: (d, id) => ({ line: `asked for changes on ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
   service_completed: (d, id) => ({ line: `approved ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
   service_cancelled: (d, id) => ({ line: `cancelled ${t(d, 'the project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
-  service_disputed: (d, id) => ({ line: `raised a problem on ${t(d, 'a project')}. Opus will look`, act: 'Open', href: d.href || `/projects/${id}` }),
-  service_resolved: (d, id) => ({ line: `reviewed ${t(d, 'your project')} and settled it`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_disputed: (d, id) => ({ line: `raised a problem on ${t(d, 'a project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
+  service_resolved: (d, id) => ({ line: `resolved ${t(d, 'your project')}`, act: 'Open', href: d.href || `/projects/${id}` }),
 };
 
 /** A link a notification may carry: a path on this site only. */

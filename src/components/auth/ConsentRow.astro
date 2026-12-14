@@ -1,0 +1,19 @@
+---
+/**
+ * The one 18+ and terms confirmation on /sign-up, shared by every way in: the email form, Continue with Spotify and
+ * Continue with Discord all read this box (`[data-consent]`). The server still requires both yeses as the boolean
+ * true (src/server/consent.ts requireConsent); the form sends both from this one tick, the buttons add ok=1.
+ */
+---
+<label class="check su__consent" data-consent-row>
+  <input type="checkbox" data-consent />
+  <span>I’m 18 or older and agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, <a class="link" href="/legal/content" target="_blank">Content Policy</a> and <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
+</label>
+<style is:global>
+  .check.su__consent { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; margin: 4px 0 0; min-height: 44px; color: var(--text-2); font-size: var(--fs-sub); line-height: 1.45; cursor: pointer; }
+  .au__t + .su__consent { margin-top: 24px; }
+  .check.su__consent input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--text); }
+  /* Links inside the sentence stay inline; the whole row (44px) is the tap target for the box. */
+  .check.su__consent a { display: inline; padding: 0; color: var(--text); }
+  .su__consent .field__error { grid-column: 1 / -1; margin: 0; }
+</style>

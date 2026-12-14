@@ -25,7 +25,7 @@
     <div class="hap__scroll" data-live-scroll>
       <ul class="sx-list live__list" role="list" data-live-list></ul>
       <p class="live__more"><button type="button" data-live-more hidden>Show more</button></p>
-      <p class="live__none" data-live-none hidden>Nothing is live here right now.</p>
+      <p class="live__none" data-live-none hidden>Nothing live here.</p>
     </div>
   </section>
 </div>
@@ -154,26 +154,23 @@
         const startBtn = panel!.querySelector<HTMLElement>('.wses__start'); if (startBtn) startBtn.hidden = !kids.length && loaded;
         if (kids.length) { list.replaceChildren(...kids); return; }
         if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
-        // Nothing on: say what a session is and what happens when you start one. The one button lives here, never a second.
+        // Nothing on: one line and the one action.
         const st = el('div', 'state wses__empty');
         const ic = el('span', 'state__ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3M21 9v6" transform="translate(-1 0)"/></svg>';
-        const steps = el('ol', 'wses__steps'); steps.setAttribute('role', 'list');
-        for (const [h, t] of [['Name it', 'Say what you are making and who you are looking for.'], ['Go live', 'It shows here and on the map, and the call opens in one tap.'], ['Let people in', 'Anyone can ask to join. You choose who comes in.']]) { const li = el('li', ''); li.append(el('b', '', h), el('span', '', t)); steps.append(li); }
-        st.append(ic, el('h3', '', 'Make something with someone, live.'), el('p', '', 'A session is a call you open with other creatives to work on a song, a mix or an idea together. Nothing is live right now, so the first one is yours.'), steps);
-        const go = el('a', 'btn-app btn-app--lg', 'Start a session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
+        st.append(ic, el('h3', '', 'Nothing live right now'));
+        const go = el('a', 'btn-app', 'Start session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
         list.replaceChildren(st);
       };
       const build = () => {
         const top = el('div', 'wses__top');
-        const open = el('a', 'btn-app wses__start', 'Start a session') as HTMLAnchorElement; open.href = '/sessions/new';
+        const open = el('a', 'btn-app wses__start', 'Start session') as HTMLAnchorElement; open.href = '/sessions/new';
         top.append(el('h2', 'wses__title', 'Sessions'), open);
-        const lede = el('p', 'wses__lede', 'Create with people anywhere, right now.');
         // Discord is how a call connects, not what Sessions is: one quiet row, only until the member has connected.
         const dc = el('a', 'wses__dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.setAttribute('data-dc-hide', '');
-        const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'), document.createTextNode('Calls open there in one tap.'));
+        const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'));
         dc.append(el('i', 'dc-mark'), dt); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
         // Only where Discord is configured: otherwise the row would lead to a page that says it opens soon.
-        panel.replaceChildren(top, lede, list, ...(document.documentElement.dataset.discord ? [dc] : []));
+        panel.replaceChildren(top, list, ...(document.documentElement.dataset.discord ? [dc] : []));
       };
       async function fill() {
         if (!panel!.childElementCount) build();

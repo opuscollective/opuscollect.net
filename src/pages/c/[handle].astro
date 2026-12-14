@@ -199,13 +199,13 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         </nav>
         <div class="panel" id="invite">
           <h2>Invite link</h2>
-          <p class="dim">Anyone with this link can join as a member. They’ll see {clan.name} first, and can create an account along the way. Members never get admin access.</p>
+          <p class="dim">Anyone with this link can join as a member, never as an admin.</p>
           <div class="cl-link" style="margin-top:12px"><input class="input" readonly data-invite-url placeholder="Loading…" aria-label="Invite link" /><button class="btn-app" type="button" data-invite-copy>Copy link</button></div>
           <p style="margin:10px 0 0"><button type="button" class="link" style="background:none;border:0;font:inherit;color:var(--text-3);cursor:pointer" data-invite-renew>Replace link</button> <span class="dim" style="font-size:13px">The old link stops working.</span></p>
         </div>
         <div class="panel" id="admins">
           <h2>Admins</h2>
-          <p class="dim">Admins can edit the page, the roster and invites. This is separate from the public member list: leaving the roster never removes admin access.</p>
+          <p class="dim">Admins edit the page, roster and invites.</p>
           <ul class="cl-spots" role="list">
             {admins.map((a) => (
               <li class="cl-spot" data-admin={a.userId}>
@@ -223,7 +223,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
 
         <div class="panel" id="members">
           <h2>{T.membersStep}</h2>
-          <p class="dim">List each member with their role. If they’re on Opus, add their username and they’ll get an invitation in their account. If they’re new, you’ll get an invite link for their spot to send them. Nobody shows on the public page until they accept.</p>
+          <p class="dim">Add each member with a role. Nobody shows until they accept.</p>
           {!onRoster && (myProfile ? (
             <form class="cl-me" data-me-form novalidate>
               <p><b>Show yourself as a member</b><br /><span class="dim">You manage this group either way. This adds your own profile to the public roster.</span></p>
@@ -237,7 +237,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
             <label class="field"><span>Opus username</span><input class="input" name="handle" maxlength="60" autocomplete="off" placeholder="Leave empty if they’re new" /></label>
             <label class="field field--wide"><span>Role in the {clan.typeLabel.toLowerCase()}</span><input class="input" name="roles" maxlength="160" placeholder={T.rolePlaceholder} data-roles />
               <span class="cl-rolepick">{ROLE_SUGGESTIONS.map((r) => <button type="button" data-role={r}>{r}</button>)}</span>
-              <small>One or more roles, separated by commas.</small>
+              <small>Separate roles with commas.</small>
             </label>
             <div data-status class="form-status field--wide"></div>
             <div class="row"><button class="btn-app" type="submit">Add to roster</button></div>
@@ -256,17 +256,17 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
               ))}
             </ul>
           )}
-          <p class="cl__empty" style="margin-top:14px">Only admins see this list. Spot links work once, for that spot.</p>
+          <p class="cl__empty" style="margin-top:14px">Only admins see this list.</p>
         </div>
 
         <div class="panel" id="works">
           <h2>Shared work</h2>
-          <p class="dim">Pick the Works to show on the page. Any published Work by, or crediting, someone on the roster can be added.</p>
+          <p class="dim">Pick Works to show on the page.</p>
           {eligible.length ? (
             <div class="cl-works">{eligible.map((w) => (
               <label><input type="checkbox" data-link-work={w.id} /> {w.title} <small>{[w.artist, RELEASE_KINDS[w.kind as keyof typeof RELEASE_KINDS], w.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</small></label>
             ))}</div>
-          ) : <p class="cl__empty" style="margin-top:12px">Nothing to add yet. Published Works from members show here.</p>}
+          ) : <p class="cl__empty" style="margin-top:12px">No Works to add yet.</p>}
         </div>
 
         <details class="panel" id="edit">

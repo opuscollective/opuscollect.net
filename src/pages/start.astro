@@ -15,6 +15,7 @@ import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
+import { MEMBER_LANDING } from '@/lib/features';
 import { getPageConfig } from '@/server/page-config';
 import { PROFILE_LINK_NOTE } from '@/lib/link-copy';
 import '@/styles/app.css';
@@ -42,6 +43,8 @@ const STEPS = canPublish ? ['You', 'Live'] : ['You', 'Confirm', 'Live'];
 const here = canPublish ? (step === 3 ? 2 : 1) : step;
 const FIRST_NAME = (profile?.displayName ?? '').trim();
 const intents = INTENTS.filter((i) => !i.needs || demosLive);
+// "What do you want to do first?" is asked once: never again once answered or skipped (KV intent:<id>, next-steps.ts).
+const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + user.id).catch(() => null)) : false;
 ---
 <BaseLayout title="Set up Opus" noindex assistant={false} messages={false}>
   <AuthFrame aside={false} mark={false} wide>
@@ -54,7 +57,6 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
       {step === 1 && (
         <>
           <h1 class="au__t">Who are you on Opus?</h1>
-          <p class="au__lead">{canPublish ? 'A photo, your name, what you do and where. Then you’re in World. Everything else can wait.' : 'A photo, your name, what you do and where. Then confirm your email and you’re in World.'}</p>
           <form class="au__form" data-basics data-has-photo={profile?.photoKey ? '1' : ''} data-can-publish={canPublish ? '1' : ''} novalidate>
             <div class="st__photo">
               <label class="st__face" data-photo-preview style={profile?.photoKey ? `background-image:url(${mediaUrl(profile.photoKey)})` : ''} aria-label="Choose a photo">
@@ -64,7 +66,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               </label>
               <div class="st__photo-txt">
                 <b data-photo-label>{profile?.photoKey ? 'Your photo' : 'Add your photo'}</b>
-                <small data-photo-status role="status">A clear picture of you. People connect with faces, and it’s what they see in World.</small>
+                <small data-photo-status role="status">People connect with faces.</small>
                 <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-photo-btn>{profile?.photoKey ? 'Change photo' : 'Choose a photo'}</button>
               </div>
             </div>
@@ -73,13 +75,12 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               <div class="chips" role="radiogroup" aria-label="Your main role">
                 {Object.entries(SPECIALTIES).map(([k, sp]) => <label class="chip"><input type="radio" name="primarySpecialty" value={k} checked={profile?.primarySpecialty === k} /><span>{sp.label}</span></label>)}
               </div>
-              <small>Your main role. You can add more later, as work backs them up.</small>
             </fieldset>
             <label class="field"><span>Where are you based?</span>
               <PlaceSelect selected={profile?.placeId ?? null} required />
-              <small>Type your city or ZIP code. Only your city is ever shown, never an address.</small>
+              <small>Only your city is shown.</small>
             </label>
-            <div class="field"><span>When did you start creating? <span class="dim">(optional)</span></span>
+            <div class="field"><span>When did you start creating?</span>
               <SinceRow since={since} />
             </div>
             <div data-status class="form-status"></div>
@@ -92,16 +93,16 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
       {step === 2 && profile && !canPublish && (
         <div class="st__confirm" data-confirm>
           <h1 class="au__t">Check your email.</h1>
-          <p class="au__lead">Your profile is saved. Type the six-digit code we sent to <b>{user.email}</b> and you can go live in World. No code? Press “Send a new code”.</p>
+          <p class="au__lead">Your profile is saved. Enter the code we sent to <b>{user.email}</b> to go live.</p>
           <ConfirmCode next="/start" />
-          <p class="au__fine" style="margin-top:20px">Opus is a directory of real people, so every member confirms an email before they appear. <a class="au__quiet" href="/account/profile">Keep building my profile</a></p>
+          <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account/profile">Keep building my profile</a></p>
         </div>
       )}
 
       {step === 2 && profile && canPublish && (
         <div class="st__confirm">
           <h1 class="au__t">Ready when you are.</h1>
-          <p class="au__lead">Your email is confirmed. One tap and <b>{profile.displayName}</b> is live in World.</p>
+          <p class="au__lead">One tap and <b>{profile.displayName}</b> is live in World.</p>
           <div class="au__acts">
             <button class="btn-app btn-app--lg btn-app--block" type="button" data-publish>Go live in World</button>
             <a class="btn-app btn-app--ghost btn-app--lg btn-app--block" href="/account/profile">Edit my profile first</a>
@@ -116,7 +117,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
             <span class="st__pic" aria-hidden="true"><Fragment set:html={facePic(mediaUrl(profile.photoKey), profile.displayName)} /></span>
             <p class="st__hi">Welcome to Opus, {FIRST_NAME}.</p>
             <h1 class="au__t st__live-t">Your page is live.</h1>
-            <p class="au__lead st__live-s">You’re in World now, and this is your address. {PROFILE_LINK_NOTE}</p>
+            <p class="au__lead st__live-s">{PROFILE_LINK_NOTE}</p>
             <p class="st__live-u">opuscollect.net/{profile.handle}</p>
             <div class="au__acts st__live-a">
               <a class="btn-app btn-app--lg btn-app--block" href={`/${profile.handle}`}>View your page</a>
@@ -126,15 +127,20 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
               </div>
             </div>
           </div>
-          {/* Why they came, in one tap (Bogo 2026-12-12): each answer goes straight to the place that serves it. */}
-          <div class="st__why">
-            <h2 class="st__why-t">What do you want to do first?</h2>
-            <ul class="st__why-l" role="list">
-              {intents.map((i) => (
-                <li><a class="st__why-i" href={i.href} data-intent-pick={i.key}><span><b>{i.label}</b><small>{i.line}</small></span><span aria-hidden="true">→</span></a></li>
-              ))}
-            </ul>
-          </div>
+          {/* Why they came, in one tap (Bogo 2026-12-12), asked once: each answer goes straight to the place that serves it. */}
+          {!asked && (
+            <div class="st__why" data-why>
+              <div class="st__why-h">
+                <h2 class="st__why-t">What first?</h2>
+                <a class="st__skip" href={MEMBER_LANDING} data-intent-skip>Skip</a>
+              </div>
+              <ul class="st__why-l" role="list">
+                {intents.map((i) => (
+                  <li><a class="st__why-i" href={i.href} data-intent-pick={i.key}><b>{i.label}</b><span aria-hidden="true">→</span></a></li>
+                ))}
+              </ul>
+            </div>
+          )}
           {!user.emailConfirmed && <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
         </>
       )}
@@ -160,6 +166,28 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
       fine.textContent = hasPhoto() ? 'Your page goes public when you press this. You can unpublish any time.' : 'Add a photo to go live in World. Without one, this saves as a draft only you can see.';
     };
     label();
+    // What was typed is kept until the profile is saved, so leaving and coming back (a call, a tab, a reload) loses nothing (QA D15).
+    const DRAFT = 'opus.start.draft';
+    const nameIn = form.querySelector<HTMLInputElement>('[name="displayName"]')!;
+    const cityText = form.querySelector<HTMLInputElement>('[data-cf-text]');
+    const cityVal = form.querySelector<HTMLInputElement>('[data-cf-value]');
+    const yearIn = form.querySelector<HTMLInputElement>('[data-since-input]');
+    const readDraft = (): { name?: string; role?: string; city?: string; cityLabel?: string; since?: string } => { try { return JSON.parse(sessionStorage.getItem(DRAFT) || '{}'); } catch { return {}; } };
+    const d0 = readDraft();
+    if (d0.name) nameIn.value = d0.name;
+    if (d0.role) { const r = form.querySelector<HTMLInputElement>(`[name="primarySpecialty"][value="${CSS.escape(d0.role)}"]`); if (r) r.checked = true; }
+    if (d0.city && cityText && cityVal) { cityVal.value = d0.city; cityText.value = d0.cityLabel ?? ''; }
+    if (d0.since && yearIn) { yearIn.value = d0.since; yearIn.dispatchEvent(new Event('input', { bubbles: true })); }
+    let keep = 0;
+    const remember = () => {
+      clearTimeout(keep);
+      keep = window.setTimeout(() => {
+        const v = values(form);
+        const d = { name: String(v.displayName ?? ''), role: String(v.primarySpecialty ?? ''), city: String(v.placeId ?? ''), cityLabel: cityText?.value ?? '', since: yearIn?.value ?? '' };
+        try { if (d.name || d.role || d.city || d.since) sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* private mode */ }
+      }, 150);
+    };
+    ['input', 'change', 'click'].forEach((t) => form.addEventListener(t, remember));
     const fileIn = form.querySelector<HTMLInputElement>('[data-photo]')!;
     const face = form.querySelector<HTMLElement>('[data-photo-preview]')!;
     form.querySelector('[data-photo-btn]')!.addEventListener('click', () => fileIn.click());
@@ -224,6 +252,7 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
       go.disabled = true; go.textContent = 'Saving…';
       try {
         await save(false);
+        clearTimeout(keep); try { sessionStorage.removeItem(DRAFT); } catch { /* fine */ }
         if (photo) {
           const r = await fetch('/api/profile/image?slot=photo', { method: 'POST', headers: { 'content-type': photo.type }, body: photo });
           if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Your details are saved, but the photo didn’t upload. Try it again.');
@@ -257,8 +286,8 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
   });
 
   // The first thing they want to do: saved (it orders Home's next steps), then straight there.
-  document.querySelectorAll<HTMLAnchorElement>('[data-intent-pick]').forEach((el) => el.addEventListener('click', () => {
-    fetch('/api/intent', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: el.dataset.intentPick }) }).catch(() => {});
+  document.querySelectorAll<HTMLAnchorElement>('[data-intent-pick], [data-intent-skip]').forEach((el) => el.addEventListener('click', () => {
+    fetch('/api/intent', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: el.dataset.intentPick ?? 'skip' }) }).catch(() => {});
   }));
   // "Your page is live": copy and share the public link.
   const live = document.querySelector<HTMLElement>('[data-live]');
@@ -275,6 +304,8 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
 </script>
 
 <style>
+  /* Setup is a focused flow: on phones the tab bar steps aside until the page is live, so Go live is never under it. */
+  @media (max-width: 960px) { :global(html:has([data-basics], [data-confirm], [data-publish]) .rail) { display: none !important; } }
   .st__steps { display: flex; gap: 8px 22px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: var(--fs-sub); color: var(--text-3); }
   .st__steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
   .st__steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: var(--fs-meta); }
@@ -311,13 +342,16 @@ const intents = INTENTS.filter((i) => !i.needs || demosLive);
   @keyframes st-rise { from { opacity: 0; transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { .st__pic, .st__hi, .st__live-t { animation: none; } }
   .st__why { margin-top: 40px; }
-  .st__why-t { margin: 0 0 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .st__why-h { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+  .st__skip { display: inline-flex; align-items: center; min-height: var(--h-ctl); padding: 0 4px; color: var(--text-2); font-size: var(--fs-body); text-decoration: none; }
+  .st__skip:hover { color: var(--text); }
+  .st__skip:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
+  .st__why-t { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
   .st__why-l { margin: 0; padding: 0; list-style: none; border-radius: var(--r-lg); background: var(--fill); overflow: hidden; }
   .st__why-l li + li .st__why-i { border-top: 1px solid var(--line-faint); }
-  .st__why-i { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 12px 18px; color: inherit; text-decoration: none; transition: background var(--dur, .15s) var(--ease, ease); }
+  .st__why-i { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 18px; color: inherit; text-decoration: none; transition: background var(--dur, .15s) var(--ease, ease); }
   .st__why-i:hover { background: var(--fill-2); }
   .st__why-i b { display: block; font-size: var(--fs-body); font-weight: var(--fw-ui); }
-  .st__why-i small { display: block; margin-top: 2px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); }
   .st__why-i > span:last-child { color: var(--text-3); transition: transform var(--m-fast, .15s) ease; }
   .st__why-i:hover > span:last-child { transform: translateX(3px); color: var(--text); }
   .st__why-i:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--r-lg); }

@@ -538,7 +538,7 @@ function init() {
     panel.classList.remove('in-convo');
     if (!signedIn()) {
       const st = el('div', 'om__state');
-      st.append(el('strong', '', 'Private messages'), document.createTextNode('Join Opus to message the people you connect with.'), el('br'));
+      st.append(el('strong', '', 'Private messages'), document.createTextNode('Join Opus to message people.'), el('br'));
       const a = el('a', 'om__btn om__btn--solid', 'Join'); a.href = joinHref(); a.style.marginTop = '12px';
       st.append(a);
       p.notes.replaceChildren(); p.convos.replaceChildren(st);
@@ -557,7 +557,7 @@ function init() {
     } catch {
       const st = el('div', 'om__state');
       const retry = el('button', 'om__btn om__btn--small', 'Try again'); retry.type = 'button'; retry.addEventListener('click', loadPrivateHome);
-      st.append(el('strong', '', 'Couldn’t load your messages.'), document.createTextNode('Check your connection.'), el('br'), retry);
+      st.append(el('strong', '', 'Messages didn’t load.'), el('br'), retry);
       p.convos.replaceChildren(st);
     }
   }
@@ -668,7 +668,7 @@ function init() {
       const people: Friend[] = d.connected.filter((c) => c.other.handle).map((c) => ({ handle: c.other.handle!, name: c.other.name, photo: c.other.photoKey ? `/media/${c.other.photoKey}` : null, specialty: c.other.specialty }));
       const list = document.createDocumentFragment();
       list.append(head);
-      if (!people.length) { const st = el('div', 'om__state'); st.append(el('strong', '', 'No connections yet.'), document.createTextNode('Connect with people from World, then message them here.')); list.append(st); }
+      if (!people.length) { const st = el('div', 'om__state'); st.append(el('strong', '', 'No connections yet.'), document.createTextNode('Connect from World to message them.')); list.append(st); }
       for (const x of people) {
         const row = el('button', 'om-row'); row.type = 'button';
         const a: Author = { handle: '', name: x.name, photo: x.photo, city: null, verified: false };

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 export const { chromium } = require('playwright');
 export const BASE = process.env.BASE || 'http://localhost:8793';
+/** The admin the walks use: an address on ADMIN_EMAILS in .dev.vars (qa-door@test.local there), removed first so the team door is walked fresh. */
+export const ADMIN = process.env.ADMIN || 'qa-door@test.local';
 export const OUT = process.env.OUT || '/tmp/qa-ob';
 fs.mkdirSync(OUT, { recursive: true });
 let n = 0, bad = 0;
@@ -27,4 +29,20 @@ import { execSync } from 'node:child_process';
 export function resetLimits() {
   if (!/localhost|127\.0\.0\.1/.test(BASE)) return;
   try { execSync(`npx wrangler d1 execute opus-db --local --command "DELETE FROM rate_limits"`, { cwd: new URL('../..', import.meta.url).pathname, stdio: 'ignore' }); } catch { /* fine */ }
+}
+
+/** Waits on a real condition (never a fixed sleep): polls fn until it returns something truthy, or gives up after ms. */
+export async function until(fn, ms = 10000, every = 150) {
+  const end = Date.now() + ms;
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) return v; await new Promise((r) => setTimeout(r, every)); }
+}
+/** Local only: one SQL statement against the local database. */
+export function sqlLocal(cmd) {
+  if (!/localhost|127\.0\.0\.1/.test(BASE)) throw new Error('local only');
+  return execSync(`npx wrangler d1 execute opus-db --local --command ${JSON.stringify(cmd)}`, { cwd: new URL('../..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+}
+/** The latest reset link the local Worker logged for this address ([email:dev] lines; DEVLOG = this run's wrangler log). */
+export async function resetLinkFor(email, ms = 10000) {
+  const file = process.env.DEVLOG || '/tmp/ob-wrangler.log';
+  return until(() => { try { return [...fs.readFileSync(file, 'utf8').matchAll(new RegExp('to=' + email.replace(/[.+]/g, '\\$&') + ' [^\\n]*reset-password\\?token=([\\w-]+)', 'g'))].pop()?.[1]; } catch { return null; } }, ms);
 }

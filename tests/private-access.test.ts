@@ -13,10 +13,12 @@ test('every product page needs a member', () => {
 });
 
 test('APIs need a member except signing in', () => {
-  for (const p of ['/api/world', '/api/people', '/api/discover', '/api/demos/1/files/2', '/api/services/list', '/api/waitlist', '/api/waitlist-export', '/api/status', '/api/works/search', '/api/discord/link', '/api/discord/callback'])
+  for (const p of ['/api/world', '/api/people', '/api/discover', '/api/demos/1/files/2', '/api/services/list', '/api/waitlist-export', '/api/status', '/api/works/search', '/api/discord/link', '/api/discord/callback'])
     assert.equal(classify(p), 'api', p);
-  for (const p of ['/api/auth/login', '/api/auth/register', '/api/access', '/api/discord/login', '/api/discord/linked', '/api/pay/webhook', '/api/help'])
+  for (const p of ['/api/auth/login', '/api/auth/register', '/api/access', '/api/discord/login', '/api/discord/linked', '/api/pay/webhook', '/api/help', '/api/waitlist'])
     assert.equal(classify(p), 'open', p);
+  // Only the exact waitlist form address opens; its admin export stays closed.
+  for (const p of ['/api/waitlist-export', '/api/waitlist/x', '/api/waitlistx']) assert.equal(classify(p), 'api', p);
 });
 
 test('media is always members only', () => {

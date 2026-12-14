@@ -21,12 +21,12 @@ const origin = Astro.url.origin;
     <div class="pg pg--read">
       <header class="pg-head">
         <div>
-          <h1 class="pg-title">Bring someone you’d work with.</h1>
-          <p class="pg-sub">{!gated ? 'Anyone can join Opus right now. Send them your page or the site and they can create an account.' : `Opus is open by invitation for now. You have ${left} of ${MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.`}</p>
+          <h1 class="pg-title">Invite someone</h1>
+          <p class="pg-sub">{!gated ? 'Anyone can join Opus right now.' : `${left} of ${MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.`}</p>
         </div>
         <div class="pg-acts">
           {!gated ? <button class="btn-app" type="button" data-share-site data-url={origin}>Share Opus</button>
-            : left > 0 ? <button class="btn-app" type="button" data-make>Make an invitation link</button> : null}
+            : left > 0 ? <button class="btn-app" type="button" data-make>New invitation</button> : null}
         </div>
       </header>
       {gated && (
@@ -38,7 +38,7 @@ const origin = Astro.url.origin;
               <ul class="rows" role="list">
                 {mine.map((i) => (
                   <li class="rowi inv__row">
-                    <span class="rowi__t"><b>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}</b><small>{i.uses >= i.maxUses ? 'Used' : i.revoked ? 'Ended' : i.live ? 'Waiting for someone to join' : 'Expired'}</small></span>
+                    <span class="rowi__t"><b>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}</b><small>{i.uses >= i.maxUses ? 'Used' : i.revoked ? 'Ended' : i.live ? 'Waiting' : 'Expired'}</small></span>
                     {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Share</button>}
                   </li>
                 ))}
@@ -46,8 +46,7 @@ const origin = Astro.url.origin;
             </section>
           ) : (
             <div class="state">
-              <h2>{left > 0 ? 'No invitations made yet' : 'Your invitations come with your page'}</h2>
-              <p>{left > 0 ? 'Make a link and send it to someone you’d work with. It opens the door for one person.' : 'Publish your profile and you get invitations to share.'}</p>
+              <h2>{left > 0 ? 'No invitations yet' : 'Publish your profile to get invitations'}</h2>
               {left <= 0 && <div class="state__acts"><a class="btn-app" href="/account/profile">Finish your page</a></div>}
             </div>
           )}

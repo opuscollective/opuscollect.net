@@ -31,12 +31,11 @@ const hosting = upcoming.filter((m) => m.role === 'hosting').length;
         </div>
         <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/events">All events</a><a class="btn-app" href="/events/new">Create event</a></div>
       </header>
-      {failed ? <div class="state state--error"><h3>Your events couldn’t be loaded just now.</h3><p>Please try again in a moment.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href="/events/mine">Try again</a></div></div>
+      {failed ? <div class="state state--error"><h3>Your events couldn’t be loaded just now.</h3><div class="state__acts"><a class="btn-app btn-app--ghost" href="/events/mine">Try again</a></div></div>
       : upcoming.length === 0 ? (
         <div class="state">
-          <h3>Nothing coming up</h3>
-          <p>Events you create, perform at or save show here. Find one to save, or start your own.</p>
-          <div class="state__acts"><a class="btn-app" href="/events/new">Create an event</a><a class="btn-app btn-app--ghost" href="/events">Find events</a></div>
+          <h3>No events coming up</h3>
+                    <div class="state__acts"><a class="btn-app" href="/events/new">Create an event</a><a class="btn-app btn-app--ghost" href="/events">Find events</a></div>
         </div>
       ) : (
         <div class="ev-grid" style="margin-top:0">{upcoming.map(({ event: e, role }) => (

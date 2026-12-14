@@ -181,8 +181,8 @@ export const MEMBER_DRAWER: { title: string; links: { label: string; href: strin
   { title: 'Account', links: [
     { label: 'Settings', href: '/account', icon: 'gear' },
     { label: 'Discord', href: '/account/discord', icon: 'discord', discord: true },
-    { label: 'Invite someone', href: '/account/invite', icon: 'invite' },
-    { label: 'Help and feedback', href: '/account/help', icon: 'help' },
+    { label: 'Invite', href: '/account/invite', icon: 'invite' },
+    { label: 'Help', href: '/account/help', icon: 'help' },
   ] },
 ];
 

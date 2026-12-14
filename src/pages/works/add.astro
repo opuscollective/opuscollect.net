@@ -29,31 +29,29 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Add a work</h1>
-          <p class="pg-sub">Search a song or project, then tap what you did on it. It joins your profile straight away.</p>
         </div>
         <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/works/mine">My Works</a></div>
       </header>
 
       <div class="aw__search">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
-        <input class="aw__q" type="search" data-q placeholder="Song or artist name, or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Song or artist name, or paste a link" autofocus />
+        <input class="aw__q" type="search" data-q placeholder="Search a song or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search a song or paste a link" autofocus />
       </div>
       <p class="aw__say" data-say role="status"></p>
 
       <div data-stage>
         <div class="state state--plain aw__idle" data-idle>
-          <p>Works from Spotify and Apple Music come up as you type. A pasted link works too.</p>
           {linkedArtist && <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-mine>Find my releases</button></div>}
         </div>
         <ul class="aw__grid" data-results role="list" hidden></ul>
         <div class="state" data-empty hidden>
           <h3>Nothing found</h3>
-          <p data-empty-text>Try the artist’s name with the title, or paste a link to the song.</p>
+          <p data-empty-text>Try artist and title, or paste a link.</p>
           <div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/mine?add=1">Add it by hand</a></div>
         </div>
         <div class="state state--error" data-failed hidden>
-          <h3>Search isn’t working right now</h3>
-          <p data-failed-text>You can try again in a moment, or add the work by hand: a title, its artwork and your role.</p>
+          <h3>Search is unavailable</h3>
+          <p data-failed-text>Try again, or add it by hand.</p>
           <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-retry>Try again</button><a class="btn-app" href="/works/mine?add=1">Add it by hand</a></div>
         </div>
       </div>
@@ -64,7 +62,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
         <div class="state__acts"><a class="btn-app" href={`/${profile.handle}#works`}>Done</a></div>
       </section>
 
-      <p class="aw__fine"><a class="link" href="/works/mine?add=1">Can’t find it? Add it by hand</a></p>
+      <p class="aw__fine"><a class="link" href="/works/mine?add=1">Add it by hand</a></p>
     </div>
   </section>
 
@@ -281,6 +279,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
   .aw__q::-webkit-search-cancel-button { -webkit-appearance: none; }
   .aw__say { min-height: 20px; margin: 12px 8px 4px; font-size: var(--fs-sub); color: var(--text-3); }
   .aw__idle { padding: 4px 8px; }
+  .aw__idle:not(:has(*)) { display: none; }
   .aw__idle p { font-size: var(--fs-body); }
   .aw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 26px 18px; margin: 18px 0 0; padding: 0; list-style: none; }
   @media (max-width: 480px) { .aw__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } }

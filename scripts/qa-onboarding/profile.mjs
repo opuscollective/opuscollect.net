@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { chromium, BASE, OUT, check, shot, watch, failures, newCtx, resetLimits } from './lib.mjs';
 resetLimits();
 const who = JSON.parse(fs.readFileSync(OUT + '/new.json'));
-const ADMIN = process.env.ADMIN || 'admin-qa@example.test';
+import { ADMIN } from './lib.mjs';
 const PW = 'correct horse battery';
 const PHONE = process.env.PHONE === '1';
 const b = await chromium.launch();

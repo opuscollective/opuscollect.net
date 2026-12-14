@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createInvite, findInvite, rememberInvite, revokeInvite } from '@/server/access';
+import { setArtistConfirmed } from '@/server/connected';
 import { limit } from '@/server/ratelimit';
 import { restoreMember, revokeMember } from '@/server/revoke';
 import { HttpError, clientIp, fail, json, readJson } from '@/server/util';
@@ -28,6 +29,7 @@ export const POST: APIRoute = async ({ locals, request, cookies, url }) => {
     if (b.action === 'revoke') return json(await revokeInvite(env, user, b.code));
     if (b.action === 'end-member') return json(await revokeMember(env, user, b.member));
     if (b.action === 'restore-member') return json(await restoreMember(env, user, b.member));
+    if (b.action === 'artist-confirm' || b.action === 'artist-unconfirm') return json(await setArtistConfirmed(env, user, b.member, b.action === 'artist-confirm'));
     throw new HttpError(400, 'Unknown action.');
   } catch (e) { return fail(e); }
 };

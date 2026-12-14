@@ -5,7 +5,7 @@
  * arrives connected. Drawn only when Discord is set up on the Worker (src/server/discord-link.ts).
  */
 import { linkOn } from '@/server/discord-link';
-interface Props { next?: string; /** Sign-up: the terms line under the button. */ terms?: boolean; /** Sign-in: under the form, in its column, "or" first. */ under?: boolean }
+interface Props { next?: string; /** Sign-up: the button needs the page's one 18+ and terms box (`[data-consent]`, drawn by sign-up.astro). */ terms?: boolean; /** Sign-in: under the form, in its column, "or" first. */ under?: boolean }
 const { next = '', terms = false, under = false } = Astro.props;
 const on = linkOn(Astro.locals.runtime.env);
 const raw = Astro.url.searchParams.get('note');
@@ -15,12 +15,7 @@ const note = raw ? raw.slice(0, 160) : '';
 {on && (
   <div class:list={['dcc', under && 'dcc--under']}>
     <a class="dcc__btn" data-dcc-go={terms ? '' : undefined} href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
-    {terms && (
-      <label class="dcc__check"><input type="checkbox" data-dcc-ok />
-        <span>I’m 18 or older and agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, <a class="link" href="/legal/content" target="_blank">Content Policy</a> and <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
-      </label>
-    )}
-    {terms && <p class="dcc__need" data-dcc-need role="alert" hidden>Tick the box first: Opus is for people 18 and older.</p>}
+    {terms && <p class="dcc__need" data-dcc-need role="alert" hidden>Tick the box above first: Opus is for people 18 and older.</p>}
     <p class="dcc__or" aria-hidden="true"><span>or</span></p>
   </div>
 )}
@@ -28,7 +23,7 @@ const note = raw ? raw.slice(0, 160) : '';
   // Joining with Discord: the server makes no new account unless both confirmations were given here first
   // (src/server/consent.ts). The tick adds ok=1 to the way out; without it, a new person is sent back to this page.
   document.querySelectorAll<HTMLAnchorElement>('[data-dcc-go]').forEach((a) => {
-    const box = a.parentElement?.querySelector<HTMLInputElement>('[data-dcc-ok]'), need = a.parentElement?.querySelector<HTMLElement>('[data-dcc-need]');
+    const box = document.querySelector<HTMLInputElement>('[data-consent]'), need = a.parentElement?.querySelector<HTMLElement>('[data-dcc-need]');
     if (!box) return;
     box.addEventListener('change', () => { if (box.checked && need) need.hidden = true; });
     a.addEventListener('click', (e) => {
@@ -38,8 +33,6 @@ const note = raw ? raw.slice(0, 160) : '';
   });
 </script>
 <style>
-  .dcc__check { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; min-height: 44px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); cursor: pointer; }
-  .dcc__check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--text); }
   .dcc__need { margin: 0; font-size: var(--fs-sub); color: var(--text); }
   .dcc { display: grid; gap: 10px; margin: 28px 0 20px; }
   .dcc--under { margin: 8px 0 0; } .dcc--under .dcc__or { order: -1; margin: 0 0 6px; }

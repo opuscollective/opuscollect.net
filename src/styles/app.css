@@ -27,7 +27,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
   transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .textarea { min-height: 120px; padding: 12px 14px; line-height: 1.55; resize: vertical; }
-.input:hover, .select:hover, .textarea:hover { background: var(--fill-2); }
+@media (hover: hover) { .input:hover, .select:hover, .textarea:hover { background: var(--fill-2); } }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--text); background: var(--fill); }
 .panel .input, .panel .select, .panel .textarea, .state .input, .sheet .input, .sheet .textarea { background: var(--fill-2); }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { box-shadow: none; }
@@ -63,9 +63,11 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
   font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); transition: background var(--dur), border-color var(--dur), color var(--dur);
 }
 .chip input:checked + span { background: var(--text); border-color: var(--text); color: var(--bg); }
-.chip:hover input:not(:checked):not(:disabled) + span { background: var(--fill-2); color: var(--text); }
+@media (hover: hover) { .chip:hover input:not(:checked):not(:disabled) + span { background: var(--fill-2); color: var(--text); } }
 .chip input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
 .chip input:disabled + span { opacity: 0.4; }
+
+@media (max-width: 960px) { .chip span { min-height: var(--h-ctl); } }
 
 /* Phones keep 44px fields and 16px text (no iOS zoom). */
 @media (max-width: 760px) { .input, .select { min-height: 44px; font-size: 16px; } .textarea { font-size: 16px; } }

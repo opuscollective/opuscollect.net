@@ -31,7 +31,7 @@ const listHref = user ? '/business' : '/sign-up?next=/business';
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Studios</h1>
-          <p class="pg-sub">Rooms to record, mix and make music in. Pick one and request a session.</p>
+          
         </div>
         <div class="pg-acts">
           <a class="btn-app btn-app--ghost" href="/world?kind=studio">See on the map</a>
@@ -42,13 +42,13 @@ const listHref = user ? '/business' : '/sign-up?next=/business';
       {failed ? (
         <div class="state">
           <h3>Studios couldn’t be loaded just now.</h3>
-          <p>Please try again in a moment.</p>
+          
           <div class="state__acts"><a class="btn-app btn-app--ghost" href="/studios">Try again</a></div>
         </div>
       ) : studios.length === 0 ? (
         <div class="state">
           <h3>No studios are listed yet</h3>
-          <p>Studios are free to list. Add yours with a photo, a service and your hours, and it shows here and in World.</p>
+          
           <div class="state__acts"><a class="btn-app" href={listHref}>List your studio</a></div>
         </div>
       ) : (

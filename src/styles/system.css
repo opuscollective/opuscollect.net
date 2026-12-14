@@ -65,7 +65,7 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
   font: inherit; font-size: var(--fs-ui); font-weight: var(--fw-title); line-height: 1; letter-spacing: -0.005em; white-space: nowrap; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none;
   transition: opacity var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease), border-color var(--m-hover) var(--m-ease), color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease);
 }
-.btn-app:hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover, .ds-btn--accent:hover { background: var(--text); opacity: 0.86; }
+@media (hover: hover) { .btn-app:hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover, .ds-btn--accent:hover { background: var(--text); opacity: 0.86; } }
 .btn-app:active, .px-btn:active, .ds-btn:active { transform: scale(0.97); }
 /* Busy: the label stays, a small ring turns beside it, taps are ignored (ui.ts sets data-busy on submit). */
 .btn-app[data-busy], .px-btn[data-busy] { pointer-events: none; opacity: 0.75; }
@@ -75,10 +75,10 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 .btn-app[disabled], .px-btn[disabled], .ds-btn[disabled], .btn-app[aria-disabled='true'] { opacity: 0.5; cursor: default; pointer-events: none; }
 /* Quiet: an outline. */
 .btn-app--ghost, .px-btn--line, .ds-btn--ghost { background: none; color: var(--text); border-color: var(--line-strong); }
-.btn-app--ghost:hover, .px-btn--line:hover, .ds-btn--ghost:hover { background: var(--surface-hover); border-color: var(--line-strong); opacity: 1; }
+@media (hover: hover) { .btn-app--ghost:hover, .px-btn--line:hover, .ds-btn--ghost:hover { background: var(--surface-hover); border-color: var(--line-strong); opacity: 1; } }
 /* Destructive: outlined, never filled. */
 .btn-app--danger { background: none; color: var(--danger); border-color: var(--danger-line); }
-.btn-app--danger:hover { background: var(--danger-soft); opacity: 1; }
+@media (hover: hover) { .btn-app--danger:hover { background: var(--danger-soft); opacity: 1; } }
 /* Text action with an arrow. */
 .px-btn--text { min-height: var(--h-ctl); padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--text); }
 .px-btn--text:hover { opacity: 1; }
@@ -98,7 +98,7 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 .menu { padding: 6px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
 .menu__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
   background: none; color: var(--text); font: inherit; font-size: var(--fs-sub); text-align: left; text-decoration: none; cursor: pointer; }
-.menu__row:hover { background: var(--surface-hover); }
+@media (hover: hover) { .menu__row:hover { background: var(--surface-hover); } }
 .menu__row:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 @media (max-width: 960px) { .menu__row { min-height: 48px; font-size: var(--fs-body); } }
 
@@ -183,7 +183,7 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .tabs { display: flex; gap: 24px; margin: 0 0 20px; border-bottom: 1px solid var(--line-faint); overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs__tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 2px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; white-space: nowrap; text-decoration: none; cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
-.tabs__tab:hover { color: var(--text); }
+@media (hover: hover) { .tabs__tab:hover { color: var(--text); } }
 .tabs__tab[aria-selected='true'], .tabs__tab[aria-current], .tabs__tab.is-on { color: var(--text); }
 .tabs__tab[aria-selected='true']::after, .tabs__tab[aria-current]::after, .tabs__tab.is-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: currentColor; }
 .tabs__tab:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--r-sm); }
@@ -193,7 +193,7 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .rows { margin: 0; padding: 0; list-style: none; border-radius: var(--r-panel); background: var(--fill); overflow: hidden; }
 .rowi { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
 .rows > li + li .rowi::before, .rows > .rowi + .rowi::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--line-faint); }
-a.rowi:hover, button.rowi:hover { background: var(--fill-2); }
+@media (hover: hover) { a.rowi:hover, button.rowi:hover { background: var(--fill-2); } }
 .rowi:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .rowi__ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--fill-2); }
 .rowi__ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -205,7 +205,7 @@ a.rowi:hover, button.rowi:hover { background: var(--fill-2); }
 
 /* Icon button: 44px target, round. */
 .icon-btn { display: inline-grid; place-items: center; flex: none; width: var(--h-ctl); height: var(--h-ctl); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
-.icon-btn:hover { background: var(--nav-hover); }
+@media (hover: hover) { .icon-btn:hover { background: var(--nav-hover); } }
 .icon-btn:active { transform: scale(0.94); }
 .icon-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -242,7 +242,20 @@ html[data-motion='fluid'] dialog.sheet[open] { animation: sheet-in var(--m-modal
 html[data-motion='fluid'] dialog.sheet[open]::backdrop { animation: fade-in var(--m-menu) var(--m-ease) both; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 @keyframes fade-in { from { opacity: 0; } }
+/* Closing is the opening played back (ui.ts adds .is-closing and closes on animationend): transform and opacity only,
+   and a sliding-away sheet takes no taps. */
+html[data-motion='fluid'] dialog.sheet.is-closing { animation: sheet-out var(--m-menu) var(--m-ease-in) both; pointer-events: none; }
+html[data-motion='fluid'] dialog.sheet.is-closing::backdrop { animation: fade-out var(--m-menu) var(--m-ease-in) both; }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes fade-out { to { opacity: 0; } }
+/* A sheet whose content is not wrapped in .sheet__body still scrolls inside itself, and never drags the page behind it. */
+dialog.sheet { overscroll-behavior: contain; }
+dialog.sheet:not(:has(.sheet__body))[open] { overflow-y: auto; }
+/* While a sheet or the drawer is open the page behind keeps its place (ui.ts lockScroll). */
+html.scroll-locked, html.scroll-locked body { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 640px) {
+  dialog.sheet::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; } /* nothing live-blurred behind a moving sheet */
+  html[data-motion='fluid'] dialog.sheet.is-closing { animation-name: sheet-down; }
   dialog.sheet, dialog.sheet--wide { width: 100%; max-height: 90dvh; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; padding-bottom: env(safe-area-inset-bottom); }
   dialog.sheet::before { content: ''; flex: none; align-self: center; width: 36px; height: 5px; margin-top: 8px; border-radius: 3px; background: var(--line-strong); }
   .sheet__head { padding: 12px 12px 4px 20px; }
@@ -251,11 +264,12 @@ html[data-motion='fluid'] dialog.sheet[open]::backdrop { animation: fade-in var(
   .sheet__foot > .btn-app { flex: 1 1 100%; min-height: var(--h-ctl-lg); }
   html[data-motion='fluid'] dialog.sheet[open] { animation-name: sheet-up; }
   @keyframes sheet-up { from { transform: translateY(100%); } }
+  @keyframes sheet-down { to { transform: translateY(100%); } }
 }
 
 /* ───────── Toast ─────────
    window.opusToast('Saved'): one short confirmation above the tab bar, read out politely, gone by itself. */
-.toasts { position: fixed; z-index: var(--z-toast); left: 0; right: 0; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 16px); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
+.toasts { position: fixed; z-index: var(--z-toast); left: 0; right: 0; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 16px); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); pointer-events: none; }
 @media (min-width: 961px) { .toasts { left: var(--rail-w, 0px); bottom: 28px; } }
 .toast { display: inline-flex; align-items: center; gap: 10px; max-width: min(440px, 100%); min-height: 44px; padding: 10px 18px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-ui); font-weight: var(--fw-ui); line-height: 1.3; box-shadow: 0 12px 32px -10px var(--shadow-c); pointer-events: auto; }
 .toast--error { background: var(--danger); color: #fff; }
@@ -322,3 +336,11 @@ html[data-motion='fluid'] .pvp__dot { animation: pvp-pulse 2s ease-out infinite;
   summary.icon-btn, details > summary[aria-label] { min-width: var(--h-ctl); min-height: var(--h-ctl); }
   .link { display: inline-block; padding-block: 12px; }
 }
+
+/* ───────── Touch ─────────
+   No double-tap zoom delay or accidental zoom on a control; a swipe row never hands its momentum to the page. */
+a, button, summary, label, select, input, textarea, [role='button'], [role='tab'], [data-sheet-open] { touch-action: manipulation; }
+.shelf, .tabs { overscroll-behavior-x: contain; }
+
+/* Touch: no browser tap flash (it painted rows and chips light blue) and no sticky hover (QA D5); hover rules above are for pointers that hover. */
+label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -webkit-tap-highlight-color: transparent; }

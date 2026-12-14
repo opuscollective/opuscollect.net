@@ -28,7 +28,7 @@ export const compact = (n: number) => (n < 10_000 ? n.toLocaleString('en-US') : 
  * The Opus score (src/lib/territory.ts) is switched off, not deleted: see SCORE_ENABLED in src/lib/features.ts.
  */
 function nums(g: GuideCounts): string {
-  const n = (v: number, label: string) => `<span><strong>${compact(v)}</strong> ${label}</span>`;
+  const n = (v: number, label: string) => `<span${v === 0 ? ' class="is-zero"' : ''}><strong>${compact(v)}</strong> ${label}</span>`;
   return `<p class="wg__nums">${n(g.musicians, g.musicians === 1 ? 'Person' : 'People')}${n(g.studios, g.studios === 1 ? 'Studio' : 'Studios')}<span data-score-popbox hidden><strong data-score-pop></strong> Population</span></p>`;
 }
 

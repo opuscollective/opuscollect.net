@@ -38,7 +38,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Connected accounts</h1>
-          <p class="pg-sub">The music and social accounts that are part of your Opus identity. Opus keeps each account’s name and id, nothing else.</p>
+          <p class="pg-sub">Connecting proves the account is yours. It never makes you Verified.</p>
         </div>
       </header>
 
@@ -50,7 +50,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
           {spotifyRow && (
             <li class="rowi ca__row" data-provider="spotify">
               <span class="ca__ic ca__ic--spotify" aria-hidden="true"><i class="sp-mark"></i></span>
-              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : held ? 'Connects as ' + held.name + ' once you confirm your email' : user.emailConfirmed ? 'Sign in with Spotify' : 'Confirm your email first, then connect Spotify'}</small></span>
+              <span class="rowi__t"><b>Spotify</b><small>{doc.links.spotify ? 'Connected as ' + doc.links.spotify.name : held ? 'Connects as ' + held.name + ' once you confirm your email' : user.emailConfirmed ? 'Sign in with Spotify' : 'Confirm your email first'}</small></span>
               {doc.links.spotify
                 ? <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-ca-off="spotify">Disconnect</button>
                 : user.emailConfirmed && <a class="btn-app btn-app--sm" href="/api/connect/spotify/login?next=/account/connected">Connect</a>}
@@ -67,7 +67,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
       ) : (
         <div class="state state--plain"><p>No accounts can be connected here yet.</p></div>
       )}
-      {noPassword && <p class="ca__fine">Your account has no password. If you disconnect, sign in with a code sent to {user.email}, or <a href="/account#st-account">set a password</a> in Settings first.</p>}
+      {noPassword && <p class="ca__fine">No password yet. <a href="/account#st-account">Set one</a> before disconnecting.</p>}
 
       {(artistOn || artist) && (
         <section class="ca__sec" aria-labelledby="ca-artist">
@@ -92,7 +92,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
               <button class="btn-app" type="submit">Link artist</button>
             </form>
           )}
-          <p class="ca__fine">Linking says an artist page is yours. Spotify doesn’t confirm it and neither does connecting your Spotify account: it shows as self-reported until Opus confirms it by hand, and it never makes you Verified.</p>
+          <p class="ca__fine">Self-reported until Opus confirms it.</p>
         </section>
       )}
     </div>
@@ -107,7 +107,7 @@ const discordRow = rows.some((p) => p.id === 'discord') || !!discord;
     b.dataset.busy = ''; b.disabled = true;
     const r = await post({ action: 'disconnect', provider: b.dataset.caOff }).catch(() => null);
     if (r?.ok) location.replace('/account/connected');
-    else { delete b.dataset.busy; b.disabled = false; window.opusToast?.('That didn’t work. Try again.', { error: true }); }
+    else { const d = await r?.json().catch(() => null) as { error?: string } | null; delete b.dataset.busy; b.disabled = false; window.opusToast?.(d?.error ?? 'That didn’t work. Try again.', { error: true }); }
   }));
   document.querySelector<HTMLButtonElement>('[data-ca-artist-off]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement; b.dataset.busy = ''; b.disabled = true;

@@ -5,6 +5,7 @@ import { SPECIALTIES, allSpecialties, type Specialty } from '@/data/specialties'
 import { esc } from './html';
 import { imageHtml } from './media';
 import { keywordTokens, matchesKeywords } from './keywords';
+import { portraitHtml } from './person';
 
 export interface WorldFilters {
   kinds: ListingKind[]; // empty = all
@@ -141,4 +142,17 @@ export function tileHtml(l: Listing, variant: 'wide' | 'portrait' | 'grid'): str
     ${over ? `<p class="wt__where">${esc(where)}</p>` : status}${person && where !== placeText(l) ? `<p class="wt__more">${esc(placeText(l))}</p>` : ''}
   </div>
 </article>`;
+}
+
+/**
+ * A person as a portrait (phones and tablets: World's shelves and See all; src/lib/person.ts, src/styles/portraits.css).
+ * The circle and the name only: the shelf's heading already says what they do. It keeps World's hooks: `data-id` (open
+ * the card, warm it on press, mark it active), `data-pid` (live status on the circle), the `data-open` button.
+ */
+export function portraitTile(l: Listing, o: { line?: boolean } = {}): string {
+  const live = l.isSample ? '' : ` data-pid="${esc(l.id)}"`;
+  return portraitHtml(
+    { name: l.name, photo: mainImage(l) ?? null, badge: badgeHtml(l), sample: !!l.isSample, line: o.line ? kindLabel(l) : null },
+    { attrs: `data-id="${esc(l.id)}"${live}`, open: `${l.name}, ${kindLabel(l)}, ${placeText(l)}${l.isSample ? ', sample listing' : ''}. Open preview` },
+  );
 }

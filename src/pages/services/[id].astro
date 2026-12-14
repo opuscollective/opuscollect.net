@@ -29,10 +29,10 @@ const first = s.by.name.split(' ')[0];
       <p class="sv-top"><span class="paid">Paid</span><span>{categoryLabel(s.category)}</span>{s.status === 'paused' && <span class="sv-state">Paused</span>}</p>
       <h1 class="pg-title">{s.title}</h1>
       <p class="sv-price">{priceLabel(s.priceKind, s.priceCents, s.currency)}</p>
-      <div class="sv-by"><Person name={s.by.name} href={s.by.handle ? '/' + s.by.handle : null} photo={s.by.photo} line={s.by.kind === 'studio' ? 'Studio' : 'See their work and credits'} size="lg" /></div>
+      <div class="sv-by"><Person name={s.by.name} href={s.by.handle ? '/' + s.by.handle : null} photo={s.by.photo} line={s.by.kind === 'studio' ? 'Studio' : undefined} size="lg" /></div>
       <dl class="sv-facts">{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {s.deliverables && <div class="sv-block"><h2>What you get</h2><p class="sv-text">{s.deliverables}</p></div>}
-      {s.description && <div class="sv-block"><h2>About this service</h2><p class="sv-text">{s.description}</p></div>}
+      {s.deliverables && <div class="sv-block"><h2>Includes</h2><p class="sv-text">{s.deliverables}</p></div>}
+      {s.description && <div class="sv-block"><h2>About</h2><p class="sv-text">{s.description}</p></div>}
       {s.example && <div class="sv-block"><h2>Example</h2><a class="sv-ex" href={'/r/' + s.example.id}>{s.example.cover ? <img src={s.example.cover} alt="" loading="lazy" /> : <i></i>}<span>{s.example.title}</span></a></div>}
       {s.terms && <div class="sv-block"><h2>{first}’s terms</h2><p class="sv-text">{s.terms}</p></div>}
 
@@ -40,15 +40,15 @@ const first = s.by.name.split(' ')[0];
       </div>
       <aside class="sv-side">
       {mine ? (
-        <div class="sv-ask"><h2>Your service</h2><p class="sv-fine">This is what members see. Requests arrive under Your projects.</p><a class="btn-app btn-app--block" href={'/services/new?id=' + s.id}>Edit this service</a></div>
+        <div class="sv-ask"><h2>Your service</h2><a class="btn-app btn-app--block" href={'/services/new?id=' + s.id}>Edit this service</a></div>
       ) : s.status === 'active' ? (
         <form class="sv-form sv-ask" data-ask novalidate>
-          <h2>Ask {first} about this</h2>
+          <h2>Ask {first}</h2>
           <input type="hidden" name="serviceId" value={s.id} />
           <label class="field"><span>Your project</span><textarea class="textarea" name="brief" maxlength="1500" placeholder="What you’re making, what you need, and when you need it."></textarea></label>
           <div data-status class="form-status"></div>
           <button class="btn-app btn-app--lg btn-app--block" type="submit">Send</button>
-          <p class="sv-fine">Asking is free and commits you to nothing. {first} replies with a proposal: the exact scope, date and price. The project starts only if you accept it.{!pay.on && ' Payments through Opus are coming soon. Until then you two arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</p>
+          <p class="sv-fine">Asking is free. {first} replies with a proposal and nothing starts unless you accept.{!pay.on && ' Payments through Opus are coming soon. You two arrange payment yourselves; Opus does not handle, protect or guarantee it.'}</p>
         </form>
       ) : <div class="sv-ask"><h2>Paused</h2><p class="sv-fine">{first} is not taking requests for this right now.</p></div>}
       </aside>

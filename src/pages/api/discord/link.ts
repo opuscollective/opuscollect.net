@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { assertCanDisconnect } from '@/server/connected';
 import { linkUrl, setAuto, unlink } from '@/server/discord-link';
 import { safeNext } from '@/lib/discord-link';
 import { HttpError, fail, json, readJson } from '@/server/util';
@@ -20,6 +21,7 @@ export const GET: APIRoute = async ({ locals, url, redirect }) => {
 export const DELETE: APIRoute = async ({ locals }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
+    await assertCanDisconnect(locals.runtime.env, locals.user.id, 'discord');
     return json(await unlink(locals.runtime.env, locals.user));
   } catch (e) { return fail(e); }
 };

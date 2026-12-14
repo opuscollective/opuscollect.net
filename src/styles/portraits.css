@@ -1,0 +1,51 @@
+/* ==========================================================================
+   Portraits: people offered for discovery (Bogo 2026-12-14, "the photography should dominate").
+   Markup: portraitHtml / portraitRowHtml in src/lib/person.ts (server and browser), Person.astro `portrait`.
+   .ptr  one person: a large circle, the name centred under it, a Verified seal beside a verified name.
+   .prow one swipeable row of them (native momentum, gentle start-aligned snap, no scrollbar, never traps a vertical scroll).
+   .pgrid a collection (World's See all): two across on phones, more as the width allows.
+   Size: --ptr. Phones and tablets clamp(118px, 37vw, 165px), so about two and a third portraits show with the next one
+   cut by the edge (measured 2.3 to 2.4 from 320 to 430). Wider screens keep the 112px circle the shelves already had.
+   ========================================================================== */
+.ptr { --ptr: 112px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: calc(var(--ptr) + 36px); min-width: 0; text-align: center; }
+.ptr__hit { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: var(--r-md); }
+.ptr__hit:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
+.ptr__pic { position: relative; display: block; flex: none; width: var(--ptr); height: var(--ptr); border-radius: 50%; background: var(--fill, var(--surface-hover)); }
+.ptr__img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 25%; transition: transform var(--m-fast, .2s) var(--m-ease, ease); }
+.ptr__pic.st-blank { background: var(--fill, var(--surface-hover)); box-shadow: none; }
+.ptr__pic.st-blank::before { width: 26%; max-width: 44px; }
+.ptr__name { display: flex; align-items: flex-start; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; }
+.ptr__n { min-width: 0; font-size: var(--fs-body, 16px); font-weight: var(--fw-ui, 500); line-height: 1.25; letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ptr__vb, .ptr__name .vb { display: inline-flex; flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.ptr__vb svg, .ptr__name .vb svg { width: 100%; height: 100%; }
+.ptr__vb .s, .ptr__name .vb .s { fill: var(--c-verified); }
+.ptr__vb .c, .ptr__name .vb .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ptr__line { display: block; max-width: 100%; font-size: var(--fs-meta, 13px); line-height: 1.35; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptr__line--note { color: var(--text-3); }
+.ptr__sample { display: inline-block; margin-top: 2px; padding: 0 6px; border: 1px dashed var(--line-strong); border-radius: var(--r-xs); font-size: 11px; line-height: 16px; color: var(--text-3); }
+.ptr:has(> .btn-app) { align-self: stretch; }
+.ptr > .btn-app { margin-top: auto; }
+.ptr > :has(+ .btn-app) { margin-bottom: 8px; }
+@media (hover: hover) and (pointer: fine) { .ptr__hit:hover .ptr__img { transform: scale(1.03); } .ptr__hit:hover .ptr__n { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); } }
+@media (prefers-reduced-motion: reduce) { .ptr__img { transition: none; } }
+/* Live status (live-status.ts) draws into [data-face]: the red ring of "Creating now" follows the circle. */
+.ptr__pic > .st-live { position: absolute; inset: -3px; border-radius: 50%; }
+
+.prow, .prow[role] { list-style: none; display: flex; align-items: flex-start; gap: 14px; margin-block: 0; padding: 2px var(--prow-x, var(--page-x, 20px)) 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--prow-x, var(--page-x, 20px)); scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+.prow::-webkit-scrollbar { display: none; }
+.prow > * { flex: none; scroll-snap-align: start; }
+.prow:has(.btn-app) { align-items: stretch; }
+
+.pgrid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ptr, 112px) + 36px), 1fr)); gap: 24px 14px; margin: 0; padding: 0; }
+.pgrid > .ptr { width: auto; }
+
+@media (max-width: 960px) {
+  .ptr { --ptr: clamp(118px, 37vw, 165px); width: var(--ptr); }
+  .ptr__hit { gap: 8px; }
+  .ptr__n { font-size: 15px; }
+  .ptr > .btn-app { min-height: var(--h-ctl, 44px); }
+  /* A collection: two across on phones, three or more as the width allows; the circle fills its column. */
+  .pgrid { grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(50% - 7px)), 1fr)); gap: 22px 14px; }
+  .pgrid > .ptr { --ptr: 100%; width: 100%; }
+  .pgrid > .ptr .ptr__pic { width: 100%; height: auto; aspect-ratio: 1; }
+}

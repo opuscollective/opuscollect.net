@@ -26,7 +26,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
       <header class="pe-head">
         <div>
           <h1 class="app__title">{p ? 'Edit your profile' : 'Four things. That’s all.'}</h1>
-          <p class="app__lead">{p ? 'Changes save as a draft until you publish. Published profiles appear in World at city level only.' : 'A photo, your name, what you do and where. Add the rest whenever you like.'}</p>
+          {!p && <p class="app__lead">A photo, your name, what you do and where.</p>}
         </div>
         <p class="pe-state" data-state>
           {p?.status === 'published'
@@ -50,7 +50,6 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
             <button type="button" class="btn-app btn-app--ghost" data-copy>Copy link</button>
             <button type="button" class="btn-app btn-app--ghost" data-share hidden>Share</button>
             <a class="btn-app btn-app--ghost" href={`/${p.handle}`} target="_blank" rel="noopener">View page</a>
-            <a class="btn-app btn-app--ghost" href="/works/mine?add=1">Add a work</a>
           </div>
         </div>
       )}
@@ -62,7 +61,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
         </nav>
         <div class="pe-secs">
         <section class="pe-sec" id="pe-you">
-          <header><h2>You</h2><p>The three things on every profile.</p></header>
+          <header><h2>You</h2></header>
           <div class="panel">
             <div class="form">
               <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" value={p?.displayName ?? ''} maxlength="80" required /></label>
@@ -77,14 +76,14 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
               </div>
               <label class="field"><span>Where are you?</span>
                 <PlaceSelect selected={p?.placeId ?? null} required />
-                <small>Type your city, a suburb or your ZIP code. Only your city shows publicly, never an address. Don’t see yours? Choose the nearest big city.</small>
+                <small>Only your city shows publicly, never an address.</small>
               </label>
             </div>
           </div>
         </section>
 
         <section class="pe-sec" id="pe-photos">
-          <header><h2>Photos</h2><p>A clear photo of you leads your page. JPEG, PNG or WebP. Location data is removed from every photo you upload.</p></header>
+          <header><h2>Photos</h2></header>
           <div class="panel">
             <div class="pe-photos">
               <div class="pe-photo">
@@ -92,7 +91,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
                 <label class="btn-app btn-app--ghost pe-file">{p?.photoKey ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-upload="photo" /></label>
               </div>
               <div class="pe-cover">
-                <div class="pe-cover__img" data-cover-preview style={p?.coverKey ? `background-image:url(${mediaUrl(p.coverKey)})` : ''}>{!p?.coverKey && <span>Banner: a wide image across the top of your page</span>}</div>
+                <div class="pe-cover__img" data-cover-preview style={p?.coverKey ? `background-image:url(${mediaUrl(p.coverKey)})` : ''}>{!p?.coverKey && <span>Banner</span>}</div>
                 <div class="row">
                   <label class="btn-app btn-app--ghost pe-file">Upload banner<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="cover" /></label>
                   {p?.coverKey && <button type="button" class="btn-app btn-app--ghost" data-remove="cover">Remove</button>}
@@ -104,9 +103,9 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
         </section>
 
         <details class="pe-more" open={!!p}>
-          <summary><span>Add more to your profile</span><small>Optional. Do it now or later.</small></summary>
+          <summary><span>Add more to your profile</span><small>Optional</small></summary>
         <section class="pe-sec" id="pe-about">
-          <header><h2>About you</h2><p>Your address, other specialties, genres and bio.</p></header>
+          <header><h2>About you</h2></header>
           <div class="panel">
             <div class="form">
               <label class="field"><span>Profile address</span><input class="input" name="handle" value={p?.handle ?? ''} maxlength="30" placeholder="your-name" /><small>opuscollect.net/<b data-handle-preview>{p?.handle || 'your-name'}</b></small></label>
@@ -118,13 +117,23 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
                 <SinceRow since={since} />
               </div>
               <fieldset class="field"><legend>Additional specialties <span class="dim">(up to 6)</span></legend>
+                <div class="chipsel" data-chipsel>
+                  <div class="chipsel__on" data-chipsel-on></div>
+                  <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
                 <div class="chips" data-specialties>
                   {Object.entries(SPECIALTIES).map(([k, s]) => <label class="chip"><input type="checkbox" value={k} checked={p?.specialties.includes(k as never)} /><span>{s.label}</span></label>)}
                 </div>
+                  </details>
+                </div>
               </fieldset>
               <fieldset class="field"><legend>Genres <span class="dim">(up to 5)</span></legend>
+                <div class="chipsel" data-chipsel>
+                  <div class="chipsel__on" data-chipsel-on></div>
+                  <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
                 <div class="chips" data-genres>
                   {GENRES.map((g) => <label class="chip"><input type="checkbox" value={g} checked={p?.genres.includes(g)} /><span>{g}</span></label>)}
+                </div>
+                  </details>
                 </div>
               </fieldset>
             </div>
@@ -132,7 +141,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
         </section>
 
         <section class="pe-sec" id="pe-privacy">
-          <header><h2>Location and World</h2><p>What the map and directory show.</p></header>
+          <header><h2>Location and World</h2></header>
           <div class="panel">
             <div class="form">
               <label class="field"><span>Public location</span>
@@ -140,32 +149,32 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
                   <option value="city" selected={!p || p.locationVisibility === 'city' || p.locationVisibility === 'metro' || p.locationVisibility === 'region'}>Show my city</option>
                   <option value="hidden" selected={p?.locationVisibility === 'hidden'}>Don’t show my city (not on the map)</option>
                 </select>
-                <small>Opus never sends a more precise location than you choose here, not even behind the scenes.</small>
+                <small>Never more precise than this.</small>
               </label>
-              {canHide && <label class="check"><input type="checkbox" name="inWorld" checked={p ? p.inWorld : true} /> <span><b class="pe-b">Show me in World.</b> Turn this off to stay out of World’s directory, map and counts. Your page and link still work for anyone you give them to.</span></label>}
-              <label class="check"><input type="checkbox" name="showOnMap" checked={p ? p.showOnMap : true} /> <span><b class="pe-b">Show me on the World map.</b> Your pin sits at your city or area, never your address. Turn this off to appear in list results only.</span></label>
+              {canHide && <label class="check"><input type="checkbox" name="inWorld" checked={p ? p.inWorld : true} /> <span><b class="pe-b">Show me in World.</b> Off keeps you out of the directory, map and counts; your link still works.</span></label>}
+              <label class="check"><input type="checkbox" name="showOnMap" checked={p ? p.showOnMap : true} /> <span><b class="pe-b">Show me on the map.</b> Your pin sits at your city, never your address. Off: list results only.</span></label>
             </div>
           </div>
         </section>
 
         <section class="pe-sec" id="pe-links">
-          <header><h2>Links</h2><p>Socials, streaming links and link buttons live in one place.</p></header>
+          <header><h2>Links</h2></header>
           <div class="panel"><a class="btn-app btn-app--ghost" href="/account/page#links">{p ? 'Edit your links' : 'Add links after you save'}</a></div>
         </section>
 
         <section class="pe-sec" id="pe-credits">
-          <header><h2>Credits and highlights</h2><p>All optional. Releases you worked on, achievements, collaborations and press.</p></header>
+          <header><h2>Credits and highlights</h2></header>
           <div class="panel pe-stack">
-            <div><h3>Professional credits</h3><p class="dim">Releases you worked on and your role.</p>
+            <div><h3>Professional credits</h3>
               <div data-rows="credits" data-template="credit" class="pe-rows"></div>
               <button type="button" class="btn-app btn-app--ghost" data-add="credits">Add a credit</button></div>
-            <div><h3>Notable achievements</h3><p class="dim">Placements, charting, awards, sync, tours. One line each.</p>
+            <div><h3>Notable achievements</h3>
               <div data-rows="achievements" data-template="line" class="pe-rows"></div>
               <button type="button" class="btn-app btn-app--ghost" data-add="achievements">Add an achievement</button></div>
-            <div><h3>Past collaborations</h3><p class="dim">Artists, producers or brands you’ve worked with.</p>
+            <div><h3>Past collaborations</h3>
               <div data-rows="collaborations" data-template="line" class="pe-rows"></div>
               <button type="button" class="btn-app btn-app--ghost" data-add="collaborations">Add a collaboration</button></div>
-            <div><h3>Portfolio</h3><p class="dim">Press, videos, case studies or anything else that shows your work.</p>
+            <div><h3>Portfolio</h3>
               <div data-rows="portfolio" data-template="portfolio" class="pe-rows"></div>
               <button type="button" class="btn-app btn-app--ghost" data-add="portfolio">Add a link</button></div>
           </div>
@@ -174,7 +183,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
 
         {p?.status === 'published' && (
           <section class="pe-sec">
-            <header><h2>Visibility</h2><p>Take your page offline. Your work and settings are kept.</p></header>
+            <header><h2>Visibility</h2></header>
             <div class="panel"><button class="btn-app btn-app--ghost" type="button" data-intent="unpublish" data-unpublish>Unpublish page</button></div>
           </section>
         )}
@@ -198,6 +207,13 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
 </BaseLayout>
 
 <style>
+  .chipsel__on { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  :global(.chipsel__pill) { min-height: var(--h-ctl); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+  .chipsel__d > summary { list-style: none; cursor: pointer; }
+  .chipsel__d > summary::-webkit-details-marker { display: none; }
+  .chipsel__d[open] > summary { margin-bottom: 12px; }
+  @media (min-width: 641px) { .chipsel__on, .chipsel__d > summary { display: none; } .chipsel__d > :global(.chips) { margin: 0; } }
+
   .pe-head, .pe-live { max-width: 1080px; }
   .pe-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
   .pe-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sub); color: var(--text-2); max-width: 46ch; }
@@ -339,6 +355,25 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
     };
     host.addEventListener('change', update); update();
   }
+  // Phones: the chosen chips come first, the whole list sits behind "Choose" (desktop keeps the list open and hides the mirror).
+  const desktop = matchMedia('(min-width: 641px)');
+  document.querySelectorAll<HTMLElement>('[data-chipsel]').forEach((box) => {
+    const on = box.querySelector<HTMLElement>('[data-chipsel-on]')!, d = box.querySelector<HTMLDetailsElement>('details')!, lbl = box.querySelector<HTMLElement>('[data-chipsel-lbl]')!;
+    const paint = () => {
+      const picked = Array.from(box.querySelectorAll<HTMLInputElement>('.chips input:checked'));
+      on.replaceChildren(...picked.map((i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'chipsel__pill';
+        b.textContent = (i.nextElementSibling?.textContent ?? i.value) + ' \u00d7'; b.setAttribute('aria-label', 'Remove ' + (i.nextElementSibling?.textContent ?? i.value));
+        b.addEventListener('click', () => { i.checked = false; i.dispatchEvent(new Event('change', { bubbles: true })); });
+        return b;
+      }));
+      on.hidden = !picked.length;
+      lbl.textContent = d.open ? 'Done' : picked.length ? 'Change' : 'Choose';
+    };
+    box.addEventListener('change', paint); d.addEventListener('toggle', paint);
+    const fit = () => { if (desktop.matches) d.open = true; paint(); };
+    desktop.addEventListener('change', fit); fit();
+  });
   capChips('[data-specialties]', 6);
   capChips('[data-genres]', 5);
   // The primary specialty can't also be an additional one.

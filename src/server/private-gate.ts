@@ -45,6 +45,15 @@ export async function memberOf(request: Request, env: Env): Promise<string | nul
   return row.user_id;
 }
 
+/**
+ * Whether a signed-in account gets past the gate. False for an account that is neither confirmed nor invited (an
+ * admin address before its code, or an account made before invitations): the sign-in and sign-up pages then ask
+ * for the email code instead of sending them on into the app, which the gate would bounce straight back (a loop).
+ */
+export async function passesGate(request: Request, env: Env): Promise<boolean> {
+  return !PRIVATE_EARLY_ACCESS || !!(await memberOf(request, env));
+}
+
 function denied(kind: 'page' | 'api' | 'media', url: URL): Response {
   const headers = new Headers({ 'cache-control': 'private, no-store', 'x-robots-tag': NOINDEX, vary: 'cookie' });
   // A stale "signed in" hint would show member chrome on the open pages; clear it with the denial.

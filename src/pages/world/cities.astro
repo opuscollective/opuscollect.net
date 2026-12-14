@@ -23,7 +23,7 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
     <div class="app__wrap app__wrap--wide mc" style="margin-inline:auto">
       <p class="t-meta app__kicker"><a href="/world" class="mc__back">World</a></p>
       <h1 class="app__title">My Cities</h1>
-      <p class="app__lead">Follow the cities you work in, travel to or want to reach. Their events lead in Events, and you can save any of them to My Future. Following a city doesn’t change your profile location.</p>
+      
 
       {!user && (
         <div class="row" style="margin-top:24px">
@@ -37,8 +37,8 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
 
       {user && !failed && cities.length === 0 && (
         <div class="panel mc__empty">
-          <h2>You’re not following any cities yet</h2>
-          <p class="dim">Open a city guide in World and choose Follow City.</p>
+          <h2>No cities followed</h2>
+          <p class="dim">Choose Follow City on a city in World.</p>
           <div class="mc__suggest">{SUGGEST.map(([n, s]) => <a href={`/world/${s}`}>{n}</a>)}</div>
         </div>
       )}
@@ -87,7 +87,7 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
   .mc__empty { margin-top: 28px; }
   .mc__empty h2 { margin: 0; font-size: 20px; }
   .mc__suggest { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-  .mc__suggest a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 14px; color: var(--text);
+  .mc__suggest a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 14px; color: var(--text);
     transition: border-color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
   .mc__suggest a:hover { border-color: var(--line-strong); background: var(--surface-hover); }
   .mc__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 32px 0 0; padding: 0; list-style: none; }
@@ -103,7 +103,7 @@ const SUGGEST = [['Birmingham', 'birmingham'], ['Atlanta', 'atlanta'], ['Nashvil
   .mc__body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 16px; }
   .mc__name { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.03em; }
   .mc__region { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
-  .mc__follow { position: relative; z-index: 2; flex-shrink: 0; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer;
+  .mc__follow { position: relative; z-index: 2; flex-shrink: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer;
     transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease), border-color var(--m-control) var(--m-ease); }
   .mc__follow:not(.is-on) { background: var(--text); color: var(--bg); border-color: var(--text); }
   .mc__follow:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }

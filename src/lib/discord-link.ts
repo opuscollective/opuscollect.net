@@ -52,3 +52,6 @@ export function discordLoginPlan(f: { linkedAccount: boolean; email: string; acc
 
 /** Connecting a Discord to the signed-in member: refused only when it belongs to another account that still exists. */
 export const linkTaken = (owner: string | null, ownerExists: boolean, userId: string) => !!owner && owner !== userId && ownerExists;
+
+/** The voice sweep's list (`dc:all`, [Opus user, Discord id] pairs) without one member. */
+export const withoutMember = (all: [string, string][], userId: string): [string, string][] => all.filter((r) => r[0] !== userId);

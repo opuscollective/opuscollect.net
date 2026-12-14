@@ -41,7 +41,10 @@ import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityHidden } from '@/server/status';
 import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
+import { artistLine } from '@/lib/connected';
+import { readConnections } from '@/server/connected';
 import '@/styles/app.css';
+import '@/styles/portraits.css';
 import '@/styles/clans.css';
 import '@/styles/music.css';
 import '@/styles/profile.css';
@@ -107,6 +110,8 @@ const workedWith = [...withMap.values()].sort((a, b) => b.n - a.n);
 const clans = await membershipsOf(db, ownerId).catch(() => []);
 const invites = isOwner ? await myInvites(db, ownerId).catch(() => []) : [];
 const links = Object.entries(p.links).filter(([, v]) => !!v);
+// Linked Spotify artist (self-reported until an admin confirms it by hand; never the Verified badge).
+const artistRow = artistLine((await readConnections(Astro.locals.runtime.env, ownerId).catch(() => null))?.artist, p.links.spotify);
 // Services: paid offers on this profile, for members only. The owner also sees paused ones.
 const offersOn = await servicesReady(Astro.locals.runtime.env);
 const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
@@ -283,7 +288,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
-    <div class="op">
+    <div class:list={['op', { 'is-editing': editing }]}>
       {/* Identity: the person first. A round portrait, the name as the largest type on the page, what they do, where
           they are, and the actions, all read in one glance. Everything else about them lives in the side column. */}
       <header class:list={['pf-hd', { 'has-tag': !!page.tagline }]}>
@@ -327,7 +332,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </div>
           )}
         </div>
-        <div class="pf-hd__act">
+        <div class:list={['pf-hd__act', { 'has-req': !editing && !isOwner && !!viewer && canRequest, 'is-ed': editing }]}>
           {editing ? (
             <>
               <a class="btn-app btn-app--ghost" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
@@ -356,29 +361,27 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           ) : (
             <>
               {/* Visitor: Request session (when they publish availability), Message, Connect, More (Bogo 2026-12-14). */}
-              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request session</button>}
+              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog" aria-label="Request session"><span>Request<span class="pf-s"> session</span></span></button>}
               {rel?.state === 'connected' ? (
-                <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-message-handle={p.handle}>Message</button>
+                <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-message-handle={p.handle} aria-label="Message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
               ) : rel?.state === 'none' ? (
                 <>
-                  <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog">Message</button>
+                  <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
                   <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-connect-open aria-haspopup="dialog">Connect</button>
                 </>
               ) : rel?.state === 'sent' ? (
-                <>
-                  <span class="mp__state" data-conn-state="sent">Request sent</span>
-                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="withdraw" data-conn-id={rel.id}>Cancel request</button>
-                </>
+                <button class="btn-app btn-app--ghost pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
               ) : rel?.state === 'received' ? (
                 <>
                   <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-                  <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+                  {!canRequest && <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>}
                 </>
               ) : null}
               <details class="mp__more">
                 <summary aria-label="More actions">···</summary>
                 <div>
                   <button type="button" class="mp__more-plain" data-share>Share</button>
+                  {rel?.state === 'received' && canRequest && <button type="button" class="mp__more-plain" data-conn-act="decline" data-conn-id={rel.id}>Decline request</button>}
                   {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
                   {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
                   <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
@@ -393,7 +396,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         releases={works.map((x) => ({ id: x.id, title: x.title, sub: [RELEASE_KINDS[(kindOf.get(x.id) ?? 'single') as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ') }))}
         credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
         demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
-        sections={[['demos', 'Demos'], ['works', 'Discography'], ['credits', 'Credits'], ['availability', 'Availability'], ['photos', 'Photos'], ['about', 'Highlights'], ['posts', 'Posts'], ['cities', 'Cities']]} />}
+        sections={([['demos', 'Demos', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0], ['cities', 'Cities', showCities]] as [string, string, boolean][]).filter((x) => x[2] || page.hide.includes(x[0])).map((x) => [x[0], x[1]])} />}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
@@ -437,6 +440,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <dl class="pf-facts">{facts.map((f) => (
                 <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
               ))}</dl>
+            )}
+            {artistRow && (
+              <p class="pf-artist">
+                <i class="sp-mark" aria-hidden="true"></i>
+                <a href={artistRow.href} target="_blank" rel="noopener nofollow">{artistRow.name}</a>
+                <small>{artistRow.state}</small>
+              </p>
             )}
             {factsMore.length > 0 && (
               <dl class="pf-facts pf-facts--more" data-facts-more hidden>{factsMore.map((f) => (
@@ -609,7 +619,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <p class="pf-av__l">{[availShown.remote && availShown.inPerson ? 'Remote and in person' : availShown.remote ? 'Remote' : availShown.inPerson ? 'In person' : '', availShown.types.slice(0, 3).map(typeLabel).join(', ')].filter(Boolean).join(' · ')}</p>
                 {nextFree && <p class="pf-av__l">Next open: {nextFree}</p>}
                 {canRequest ? <button class="btn-app btn-app--ghost btn-app--sm pf-av__go" type="button" data-sheet-open="rq-sheet">View availability</button>
-                  : isOwner ? <a class="btn-app btn-app--ghost btn-app--sm pf-av__go" href="/account/availability">Edit availability</a>
                   : availShown.mode === 'connections-only' ? <p class="pf-av__l">Connect with {p.displayName.split(' ')[0]} to request a session.</p> : null}
               </section>
             )}
@@ -651,6 +660,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <ul class="pf-ppl" role="list">{workedWith.slice(0, 6).map((f) => (
                   <li><Person name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={[f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ')} /></li>
                 ))}{workedWith.length > 6 && <li class="is-n">and {workedWith.length - 6} more</li>}</ul>
+                <ul class="prow pf-pptr" role="list" aria-label="Works with">{workedWith.slice(0, 12).map((f) => (
+                  <Person portrait name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={f.role ? roleLabel(f.role) : null} />
+                ))}</ul>
               </section>
             )}
             {showCities && sec('cities') && (
@@ -722,15 +734,17 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-hd__roles { display: flex; flex-wrap: wrap; margin: 12px 0 0; font-size: clamp(16px, .9rem + .35vw, 19px); line-height: 1.35; color: var(--text-2); }
   .pf-hd__roles .is-main { color: var(--text); font-weight: var(--fw-ui); }
   .pf-hd__roles > :not(:last-child)::after { content: '·'; margin: 0 .5em; color: var(--text-3); font-weight: 400; }
+  @media (max-width: 960px) { .pf-hd__roles a { display: inline-flex; align-items: center; min-height: var(--h-ctl); margin-block: -12px; } }
   .pf-hd__roles a { color: inherit; text-decoration: none; } .pf-hd__roles a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
   .pf-hd__meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 8px 0 0; font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .pf-hd__meta:empty { display: none; }
   .pf-hd__meta > :not(:last-child)::after { content: '·'; margin: 0 .6em; color: var(--text-3); }
   .pf-hd__meta a { color: var(--text-2); text-decoration: none; } .pf-hd__meta a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .pf-hd__tag { margin: 10px 0 0; max-width: 46ch; font-size: var(--fs-body); line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+  .pf-ico { display: none; }
   .pf-hd__act { grid-area: act; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
   .pf-hd__act > :global(.btn-app) { white-space: nowrap; }
-  .mp__state { display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
+  .mp__state { /* kept for older markup */ display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
   .mp__state::before { content: ''; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
   .pf-note { margin-top: 24px; }
 
@@ -780,15 +794,19 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-facts { display: grid; margin: 0; }
   .pf-facts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); }
   .pf-facts > div:last-child { border-bottom: 1px solid var(--line-faint); }
+  .pf-artist { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--fs-sub); color: var(--text-2); min-width: 0; }
+  .pf-artist .sp-mark { color: var(--text-3); }
+  .pf-artist a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; } .pf-artist a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-artist small { flex: none; font-size: var(--fs-meta); color: var(--text-3); }
   .pf-facts dt { color: var(--text-3); }
   .pf-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .pf-facts a { color: inherit; text-decoration: none; } .pf-facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .pf-links { display: grid; gap: 8px; }
   .mp__soc { margin: 0 0 0 -10px; }
   .mp__soc :global(.soc) { justify-content: flex-start; gap: 0; margin: 0; flex-wrap: wrap; }
-  .mp__soc :global(.soc a) { width: 40px; height: 40px; box-shadow: none; color: var(--text); }
+  .mp__soc :global(.soc a) { width: 44px; height: 44px; box-shadow: none; color: var(--text); }
   .pf-links ul { margin: 0; padding: 0; list-style: none; }
-  .pf-links li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; color: var(--text); font-size: var(--fs-ui); text-decoration: none; }
+  .pf-links li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--text); font-size: var(--fs-ui); text-decoration: none; }
   .pf-links li a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-links li a i { font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
   .pf-links li a:hover span { text-decoration: underline; text-underline-offset: 4px; } .pf-links li a:hover i { transform: translate(2px, -2px); color: var(--text); }
@@ -889,6 +907,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
   /* People, groups, highlights, cities, services, coming up */
   .pf-ppl { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  /* Phones: the people they work with as one row of portraits (src/styles/portraits.css); wider screens keep the rows. */
+  .pf-pptr.prow { display: none; }
+  @media (max-width: 640px) { .pf-ppl { display: none; } .pf-pptr.prow { display: flex; margin-inline: calc(var(--page-x) * -1); } }
   .pf-ppl li { min-width: 0; } .pf-ppl .is-n { font-size: var(--fs-sub); color: var(--text-3); }
   .mp__groups { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .pf-ppl + .mp__groups { margin-top: 20px; }
@@ -971,7 +992,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .dtl__row :global(.dp) { display: contents; }
   .dtl__row :global(.dp__play) { grid-column: 1; grid-row: 1; }
   .dtl__t { grid-column: 2; grid-row: 1; display: grid; gap: 1px; min-width: 0; }
-  .dtl__t a { color: inherit; text-decoration: none; min-width: 0; } .dtl__t a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .dtl__t a { display: block; color: inherit; text-decoration: none; min-width: 0; }
+  @media (max-width: 960px) { .dtl__t a { display: flex; align-items: center; min-height: var(--h-ctl); } .pf-hd__meta a { display: inline-flex; align-items: center; min-height: var(--h-ctl); margin-block: -10px; } } .dtl__t a:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .dtl__t b { display: block; font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dtl__t small { font-size: var(--fs-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dtl__t small:empty { display: none; }
   .dtl__with { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
@@ -1012,9 +1034,21 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .pf-hd__act { margin-top: 20px; }
     /* The Verified note opens across the identity block, never past the screen edge. */
     .pf-hd__id { position: relative; } .mp__vf { position: static; } .mp__vf > div { top: calc(100% + 8px); right: 0; width: auto; z-index: 7; }
-    .pf-hd__act { flex-wrap: wrap; }
-    .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: 0; min-height: var(--h-ctl); padding-inline: 10px; }
-    .pf-hd__act > :global(.btn-app[data-sheet-open='rq-sheet']) { flex: 1 0 100%; min-height: var(--h-ctl-lg); }
+    .pf-hd__act { flex-wrap: nowrap; }
+    .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: min-content; min-height: var(--h-ctl); padding-inline: 10px; }
+    .pf-hd__act > :global(.btn-app[data-sheet-open='rq-sheet']) { flex: 2 1 0; }
+    /* With Request session in the row, Message becomes its icon so Request, Connect and the overflow share one line. */
+    .pf-hd__act.has-req .pf-lbl { display: none; }
+    .pf-hd__act.has-req .pf-ico { display: block; }
+    @media (max-width: 359px) { .pf-hd__act.has-req .pf-s { display: none; } }
+    .pf-hd__act > :global(.btn-app.pf-req) { flex: 1 1 0; }
+    .pf-hd__act > :global(.btn-app > span) { white-space: nowrap; }
+    .pf-hd__act > .mp__more { flex: 0 0 var(--h-ctl); }
+    .pf-hd__act.has-req > :global(.btn-app[aria-label='Message']) { flex: 0 0 var(--h-ctl); padding: 0; }
+    /* Editing: Save and Cancel stand on the tab bar, always in reach (the form below has matching bottom room). */
+    .pf-hd__act.is-ed { position: fixed; left: 0; right: 0; z-index: 30; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); margin: 0; padding: 10px var(--gutter, 20px); background: var(--bg); border-top: 1px solid var(--line); }
+    :global(html.kb-open) .pf-hd__act.is-ed { bottom: 0; }
+    .op.is-editing { padding-bottom: calc(var(--tabs-h, 0px) + 96px + env(safe-area-inset-bottom)); }
     .pf-hd__add { bottom: -10px; font-size: 12px; min-height: 26px; padding: 0 10px; }
     .pf-body { margin-top: 28px; }
     .pf-about, .pf-side { grid-template-columns: minmax(0, 1fr); }
@@ -1030,11 +1064,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .ft__k, .ft__t h3, .ft__by { grid-column: 2; }
     .ft__t h3 { grid-row: 1; padding-top: 4px; } .ft__k { grid-row: 2; margin-top: 4px; } .ft__by { grid-row: 3; }
     .ft__t h3 { font-size: 1.375rem; } .ft__t h3.is-long { font-size: 1.125rem; }
+    .ft__t h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
     .ft__about, .ft__acts { grid-column: 1 / -1; }
     .ft--demo .ft__t { display: flex; } .ft--demo :global(.dp) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'play wave' 'time time'; row-gap: 6px; } .ft--demo :global(.dp__time) { justify-self: end; }
     .dtl__row { grid-template-columns: 40px minmax(0, 1fr) auto 36px; column-gap: 12px; row-gap: 6px; }
     .dtl__row :global(.dp__wave) { grid-column: 2 / 4; grid-row: 2; height: 28px; } .dtl__row :global(.dp__time) { grid-column: 3; } .dtl__more { grid-column: 4; }
-    .dtl__row :global(.dp__time [data-cur]) { display: none; } .dtl__row :global(.dp__err) { grid-row: 3; }
+    .dtl__row :global(.dp__time) { white-space: nowrap; font-size: var(--fs-meta); } .dtl__row :global(.dp__err) { grid-row: 3; }
     .dtl__row:not(:has([data-state='playing'], [data-state='paused'], [data-state='loading'])) :global(.dp__wave) { display: none; }
     .ft__about { margin-top: 16px; -webkit-line-clamp: 4; }
     .ft__meta { margin-top: 14px; }
@@ -1197,6 +1232,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     const act = b.dataset.connAct!;
     if (act === 'remove') { (b.closest('dialog') as HTMLDialogElement | null)?.close(); document.querySelector('details.mp__more')?.removeAttribute('open'); }
     if (act === 'remove' && !(await confirmSheet({ title: 'Remove this connection?', text: 'You can connect again later.', yes: 'Remove', no: 'Keep it' }))) return;
+    if (act === 'withdraw' && !(await confirmSheet({ title: 'Cancel your request?', text: 'You can send another later.', yes: 'Cancel request', no: 'Keep it' }))) return;
     b.disabled = true; if (cstatus) cstatus.textContent = '';
     const r = await fetch(`/api/connections/${b.dataset.connId}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
     if (r.ok) { location.href = location.pathname; return; }

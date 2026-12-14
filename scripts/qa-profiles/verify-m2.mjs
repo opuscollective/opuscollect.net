@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const { request } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:4321';
+const QA_DIR = process.env.QA_DIR || '/tmp/qa';
 const ROOT = new URL('../..', import.meta.url).pathname;
 const FIX = JSON.parse(fs.readFileSync(new URL('./demos.json', import.meta.url)));
 const D = FIX.demos, TOKEN = FIX.linkToken;
@@ -52,7 +53,7 @@ const resetState = () => sql([
 ]);
 
 // ---- http ----
-const mk = async (h) => request.newContext({ baseURL: BASE, storageState: h ? `/tmp/qa/${h}.json` : undefined, extraHTTPHeaders: { origin: BASE }, maxRedirects: 0 });
+const mk = async (h) => request.newContext({ baseURL: BASE, storageState: h ? `${QA_DIR}/${h}.json` : undefined, extraHTTPHeaders: { origin: BASE }, maxRedirects: 0 });
 const B = await mk('bogo-fixture'), P = await mk('producer-test'), W = await mk('writer-test'), M = await mk('demos-test'), S = await mk(null);
 const text = async (r) => { try { return await r.text(); } catch { return ''; } };
 const get = async (c, u, headers) => { const r = await c.get(u, { headers }); return { s: r.status(), t: await text(r), h: r.headers() }; };
@@ -445,7 +446,7 @@ eq('R5 demos-test: 201', R5.s, 201);
   const huge = await W.post('/api/availability', { data: '{"status":"open","types":["general"],"weekly":[' + '{"weekday":1,"start_min":600,"end_min":900},'.repeat(100000) + '{}]}' , headers: { 'content-type': 'application/json' } });
   check('oversized body is refused cleanly (4xx), not a 500', huge.status() >= 400 && huge.status() < 500, String(huge.status()));
   eq('signed out POST /api/availability: 401', (await post(S, '/api/availability', good)).s, 401);
-  eq('POST without Origin header is refused (CSRF)', await (async () => { const c = await request.newContext({ baseURL: BASE, storageState: '/tmp/qa/writer-test.json' }); const r = await c.post('/api/availability', { data: good, headers: { origin: 'https://evil.example' } }); return r.status() >= 400 ? 1 : 0; })(), 1);
+  eq('POST without Origin header is refused (CSRF)', await (async () => { const c = await request.newContext({ baseURL: BASE, storageState: `${QA_DIR}/writer-test.json` }); const r = await c.post('/api/availability', { data: good, headers: { origin: 'https://evil.example' } }); return r.status() >= 400 ? 1 : 0; })(), 1);
   await post(W, '/api/availability', { status: 'off' });
 }
 

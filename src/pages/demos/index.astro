@@ -38,7 +38,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
     <div class="pg dm">
       <header class="pg-head">
         <h1 class="pg-title">Demos</h1>
-        <div class="pg-acts"><a class="btn-app" href="/demos/new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New demo</a></div>
+        <div class="pg-acts"><a class="btn-app" href="/demos/new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Upload demo</a></div>
       </header>
       <nav class="tabs" aria-label="Demos">
         <a class="tabs__tab" data-nav href="/demos" aria-current={tab === 'yours' ? 'page' : undefined}>Yours{tab === 'yours' && yoursCount > 0 && <span class="tabs__n">{yoursCount}</span>}</a>
@@ -48,8 +48,8 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
       <div data-view>
       {failed && (
         <div class="state state--error">
-          <h3>Demos couldn’t be loaded just now</h3>
-          <p>Your music is safe. Check your connection and try again.</p>
+          <h3>Demos didn’t load</h3>
+          <p>Your music is safe.</p>
           <div class="state__acts"><a class="btn-app btn-app--ghost" href={Astro.url.pathname + Astro.url.search}>Try again</a></div>
         </div>
       )}
@@ -57,9 +57,9 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
       {tab === 'yours' && my && (nothing ? (
         <div class="state dm__empty">
           <span class="state__ic" set:html={wave}></span>
-          <h3>Your unfinished music lives here</h3>
-          <p>Half a song, a beat, a voice memo. Add it and it stays private until you decide to share it or ask for a feature, a verse or a mix.</p>
-          <div class="state__acts"><a class="btn-app" href="/demos/new">Add your first demo</a><a class="btn-app btn-app--ghost" href="/demos?tab=open">Hear what others need</a></div>
+          <h3>No demos yet</h3>
+          <p>Private until you share it.</p>
+          <div class="state__acts"><a class="btn-app" href="/demos/new">Upload demo</a></div>
         </div>
       ) : (
         <>
@@ -83,7 +83,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
             </ul>
           )}
           {my.mine.length === 0 && (
-            <div class="state state--plain"><h3>Nothing of your own yet</h3><p>Others have shared music with you below. Add your own whenever you have something.</p><div class="state__acts"><a class="btn-app" href="/demos/new">Add a demo</a></div></div>
+            <div class="state state--plain"><h3>Nothing of yours yet</h3><div class="state__acts"><a class="btn-app" href="/demos/new">Upload demo</a></div></div>
           )}
 
           {my.shared.length > 0 && (
@@ -134,9 +134,9 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
           {open.length === 0 ? (
             <div class="state dm__empty">
               <span class="state__ic" set:html={wave}></span>
-              <h3>{need ? `Nothing needs ${needLabel(need).toLowerCase()} right now` : 'No public demos yet'}</h3>
-              <p>{need ? 'Try another need, or check back. Demos appear here when their owners make them public.' : 'When someone makes a demo public to find a feature, a verse or a mix, it shows up here. Yours can be the first.'}</p>
-              <div class="state__acts">{need ? <a class="btn-app btn-app--ghost" href="/demos?tab=open">See everything</a> : <a class="btn-app" href="/demos/new">Add a demo</a>}</div>
+              <h3>{need ? `Nothing needs ${needLabel(need).toLowerCase()} right now` : 'Nothing open yet'}</h3>
+              <p>{need ? 'Try another need.' : 'Public demos that need people show up here.'}</p>
+              <div class="state__acts">{need ? <a class="btn-app btn-app--ghost" href="/demos?tab=open">See everything</a> : <a class="btn-app" href="/demos/new">Upload demo</a>}</div>
             </div>
           ) : (
             <ul class="dmo" role="list">

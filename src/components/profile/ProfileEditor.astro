@@ -21,7 +21,7 @@ const doors = [
   <script is:inline type="application/json" data-ed-page set:html={JSON.stringify(page).replace(/</g, '\\u003c')}></script>
   <div class="ed__cols">
     <div class="ed__col">
-      <label class="field"><span>Tagline <span class="dim">(one short line under your name)</span></span>
+      <label class="field"><span>Tagline</span>
         <input class="input" type="text" name="tagline" maxlength="90" value={page.tagline} placeholder="still becoming." data-ed-in />
       </label>
       <label class="field"><span>Featured</span>
@@ -35,11 +35,13 @@ const doors = [
       <p class="ed__hint">A featured Demo shows only to people who may hear it.</p>
     </div>
     <div class="ed__col">
-      <h3 class="ed__h">Sections</h3>
+      <details class="ed__fold" open>
+      <summary class="ed__h">Sections</summary>
       <ul class="ed__sw" role="list">{sections.map(([k, label]) => (
         <li><span>{label}</span><label class="sw"><input type="checkbox" data-ed-sec={k} checked={!page.hide.includes(k!)} aria-label={'Show ' + label} /><i></i></label></li>
       ))}</ul>
-      <p class="ed__hint">A section with nothing in it is never shown.</p>
+      </details>
+      <script is:inline>if (matchMedia('(max-width: 640px)').matches) document.currentScript.previousElementSibling.removeAttribute('open');</script>
     </div>
     <div class="ed__col">
       <h3 class="ed__h">Edit</h3>
@@ -61,12 +63,13 @@ const doors = [
   .ed__col { min-width: 0; }
   .ed .field { display: block; margin: 0 0 16px; } .ed .field > span { display: block; margin-bottom: 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
   .ed .input { width: 100%; background: var(--bg); }
+  .ed__fold > summary { list-style: none; cursor: default; } .ed__fold > summary::-webkit-details-marker { display: none; }
   .ed__h { margin: 0 0 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); } .ed__h small { margin-left: 8px; font-weight: 400; color: var(--text-3); }
   .ed__hint { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
   .ed__sw, .ed__doors, .ed__todo ul { margin: 0; padding: 0; list-style: none; }
   .ed__sw li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: var(--fs-ui); }
   .ed__sw li + li, .ed__doors li + li, .ed__todo li + li { border-top: 1px solid var(--line-faint); }
-  .ed__doors a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 9px 0; color: inherit; text-decoration: none; }
+  .ed__doors a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 44px; padding: 9px 0; color: inherit; text-decoration: none; }
   .ed__doors b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .ed__doors small { grid-column: 1; font-size: var(--fs-meta); color: var(--text-3); }
   .ed__doors i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; }
   .ed__doors a:hover i { transform: translateX(3px); color: var(--text); }
@@ -75,7 +78,7 @@ const doors = [
   .ed__todo span { display: grid; min-width: 0; } .ed__todo b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .ed__todo small { font-size: var(--fs-sub); color: var(--text-3); }
   .ed__todo .btn-app { flex: none; }
   @media (max-width: 900px) { .ed__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ed__col:first-child { grid-column: 1 / -1; } }
-  @media (max-width: 640px) { .ed__cols { grid-template-columns: minmax(0, 1fr); } .ed { margin-inline: calc(-1 * var(--gutter) + 8px); padding: 20px 16px; } }
+  @media (max-width: 640px) { .ed__doors small { display: none; } .ed__fold > summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: 0; } .ed__fold > summary::after { content: '+'; color: var(--text-3); font-size: 20px; } .ed__fold[open] > summary::after { content: '−'; } .ed__cols { grid-template-columns: minmax(0, 1fr); } .ed { margin-inline: calc(-1 * var(--gutter) + 8px); padding: 20px 16px; } }
 </style>
 
 <script>

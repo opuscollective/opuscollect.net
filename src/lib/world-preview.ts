@@ -21,11 +21,21 @@ const EXT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke=
 const UP = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Thumbs up"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.300l-1.200 6a2 2 0 0 1-2 1.700H7"/></svg>';
 const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>';
 
+/** Small drawn icons for the card's actions on phones (hidden on wide screens, where the words are enough). */
+const IC = (d: string) => `<svg class="pv__ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONS: Record<string, string> = {
+  Connect: IC('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>'),
+  Request: IC('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  View: IC('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
+};
+const iconFor = (label: string) => ICONS[label.split(' ')[0] ?? ''] ?? '';
+
 /** A button only looks live when it does something. Otherwise it is disabled and says why. */
 function actionHtml(a: PreviewAction, primary: boolean): string {
   const cls = primary ? 'btn-app btn-app--sm pv__btn' : 'btn-app btn-app--ghost btn-app--sm pv__btn pv__btn--quiet';
-  if (a.href) return `<a class="${cls}" href="${esc(a.href)}">${esc(a.label)}</a>`;
-  return `<button type="button" class="${cls}" disabled aria-describedby="pv-why">${esc(a.label)}</button>`;
+  const inner = `${iconFor(a.label)}<span>${esc(a.label)}</span>`;
+  if (a.href) return `<a class="${cls}" href="${esc(a.href)}">${inner}</a>`;
+  return `<button type="button" class="${cls}" disabled aria-describedby="pv-why">${inner}</button>`;
 }
 
 /** ProfileGallery: a scroll-snapping strip of fixed-ratio photos. */

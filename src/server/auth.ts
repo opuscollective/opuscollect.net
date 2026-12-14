@@ -3,7 +3,8 @@
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
 import { recordConsent, requireConsent } from './consent';
-import { claim, gate, promoteIfAdmin, spend } from './access';
+import { claim, gate, promoteIfAdmin, spend, unclaim } from './access';
+import { isRevoked } from './revoke';
 
 /**
  * Codes on screen instead of by email: only where DEV_CODES=1 (local .dev.vars, or a preview Bogo chooses), never
@@ -20,6 +21,7 @@ import { checkTurnstile } from './turnstile';
 import { HttpError, audit, isEmail, now, randomId, sha256 } from './util';
 
 const MIN = 60_000;
+const ENDED = 'Your access to Opus has ended.';
 const RESET_TTL = 60 * MIN;
 
 interface Ctx { env: Env; cookies: AstroCookies; request: Request; ip: string; origin: string; secure: boolean }
@@ -68,7 +70,7 @@ export async function confirmWithCode(ctx: Ctx, user: SessionUser, body: { code?
   const bad = () => new HttpError(400, 'That code didn’t work. Check it or send a new one.', 'code');
   const key = `confirm:${user.id}`;
   const rec = code.length === 6 ? await ctx.env.WAITLIST.get<{ h: string; n: number; exp: number }>(key, 'json') : null;
-  if (!rec || rec.n >= CODE_TRIES) throw bad();
+  if (!rec || rec.n >= CODE_TRIES || rec.exp < Date.now()) throw bad();
   if (rec.h !== (await sha256(`${user.id}:${code}`))) {
     await ctx.env.WAITLIST.put(key, JSON.stringify({ ...rec, n: rec.n + 1 }), { expirationTtl: Math.max(60, Math.ceil((rec.exp - Date.now()) / 1000)) });
     throw bad();
@@ -104,8 +106,16 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
 
   const id = randomId();
   const t = now();
-  await db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, email, await hashPassword(password), t, t).run();
+  // The unique index on email decides between two sign-ups with the same address at once; the loser's place on the
+  // invitation is given back, so a single-use link is never burned without an account.
+  try {
+    await db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, email, await hashPassword(password), t, t).run();
+  } catch (e) {
+    await unclaim(ctx.env, invite);
+    if (/UNIQUE/i.test(String((e as Error)?.message ?? e))) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
+    throw e;
+  }
   await recordConsent(ctx.env, id, 'email');
   await audit(db, id, 'account.created');
   await spend(ctx.env, ctx.cookies, id, invite);
@@ -125,6 +135,8 @@ export async function login(ctx: Ctx, body: { email?: unknown; password?: unknow
   const user = await db.prepare('SELECT id, password_hash FROM users WHERE email = ?').bind(email).first<{ id: string; password_hash: string }>();
   const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
   if (!user || !ok) throw new HttpError(401, 'That email and password don’t match an account.');
+  // Only someone who knows the password learns this; without it the gate would bounce them back to sign-in in silence.
+  if (await isRevoked(ctx.env, user.id)) throw new HttpError(403, ENDED);
   await createSession(db, ctx.cookies, user.id, ctx.request.headers.get('user-agent'), ctx.secure);
   await audit(db, user.id, 'account.signed_in');
   return { id: user.id };
@@ -160,13 +172,14 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   const key = `login:${email}`;
   const rec = code.length === 6 ? await ctx.env.WAITLIST.get<{ h: string; n: number; exp: number }>(key, 'json') : null;
   const user = rec ? await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>() : null;
-  if (!rec || !user || rec.n >= CODE_TRIES) throw bad();
+  if (!rec || !user || rec.n >= CODE_TRIES || rec.exp < Date.now()) throw bad();
   if (rec.h !== (await sha256(`${user.id}:${code}`))) {
     const ttl = Math.max(60, Math.ceil((rec.exp - Date.now()) / 1000));
     await ctx.env.WAITLIST.put(key, JSON.stringify({ ...rec, n: rec.n + 1 }), { expirationTtl: ttl });
     throw bad();
   }
   await ctx.env.WAITLIST.delete(key);
+  if (await isRevoked(ctx.env, user.id)) throw new HttpError(403, ENDED);
   // Receiving the code proves the address, so mark it verified.
   await db.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').bind(now(), now(), user.id).run();
   // An account whose email was never confirmed may have been made by someone else with this address: whoever made it
@@ -283,6 +296,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   // Private settings kept outside the database: why they came to Opus, the email switch, Discover, availability,
   // guidance seen, the page settings of every profile they own (tagline, links, notes), their Discord link and calendar feed.
   const kv = env.WAITLIST;
+  // The Discord voice sweep walks one list of linked members (`dc:all`): they leave it too.
+  await import('./discord-link').then((m) => m.forgetMember(env, user.id)).catch(() => {});
   const owned = await col('SELECT id AS k FROM profiles WHERE owner_user_id = ?');
   const discord = await kv.get<{ id?: string }>('dc:u:' + user.id, 'json').catch(() => null);
   const calendar = await kv.get('calu:' + user.id).catch(() => null);

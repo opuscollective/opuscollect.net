@@ -23,7 +23,7 @@ const asked = Astro.url.searchParams.get('step');
 const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
 ---
 <BusinessShell title="Studio" section="studio" studio={s} pending={pending}
-  lead={isNew ? 'Studio created. Add a description and a photo, then set up services and hours.' : 'What customers see on your booking page and in World.'}>
+  lead={isNew ? 'Studio created. Add a description and a photo.' : undefined}>
   {s.status === 'published' && <button slot="actions" type="button" class="btn-app btn-app--ghost" data-unpublish>Unpublish</button>}
 
   <div class="tabs st-steps" role="tablist" aria-label="Studio profile steps" data-steps data-step={step}>
@@ -62,14 +62,14 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
     {s.studioType !== 'remote' && (
     <div class="panel">
       <h2>Private address</h2>
-      <p class="dim">Only you can see this. It is never shown on your page or the map. You share it with a customer yourself once you accept their booking.</p>
+      <p class="dim">Never shown on your page or the map. You share it after accepting a booking.</p>
       <label class="field"><span>Street address</span><textarea class="textarea" name="privateAddress" rows="2" maxlength="300">{s.privateAddress}</textarea></label>
     </div>
     )}
 
     <div class="panel" style="margin-top:16px">
       <h2>Booking rules</h2>
-      <p class="dim">Every booking is a request you accept or decline. Instant booking will come with online payments.</p>
+      <p class="dim">Every booking is a request you accept or decline.</p>
       <div class="grid-2">
         <label class="field"><span>Time zone</span>
           <select class="select" name="timezone">
@@ -93,7 +93,7 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
   <div id="st-photos" role="tabpanel" aria-labelledby="st-tab-photos" data-pane="photos" hidden={step !== 'photos'}>
   <div class="panel" id="photos">
     <h2>Photos</h2>
-    <p class="dim">A main photo is required to publish. JPEG, PNG or WebP. Location data is removed from every photo before upload.</p>
+    <p class="dim">A main photo is required to publish. Location data is removed.</p>
     <div class="ph">
       <div class="ph__col">
         <div class="ph__img ph__img--photo" data-preview="photo" style={s.photoKey ? `background-image:url(${mediaUrl(s.photoKey)})` : ''}>{!s.photoKey && <span>No photo</span>}</div>
@@ -112,7 +112,7 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
 
   <div class="panel" style="margin-top:16px" id="gallery">
     <h2>Gallery</h2>
-    <p class="dim">Up to {GALLERY_MAX} photos of the rooms, booth and gear. They appear in your World preview and booking page. Location data is removed before upload.</p>
+    <p class="dim">Up to {GALLERY_MAX} photos.</p>
     <ul class="gal" data-gallery data-max={GALLERY_MAX}>
       {gallery.map((g) => (
         <li data-gid={g.id}><img src={g.url} alt="" loading="lazy" /><button type="button" class="btn-app btn-app--ghost" data-gal-remove={g.id} aria-label="Remove photo">Remove</button></li>
