@@ -343,6 +343,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
 </style>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   // Add to my calendar: create, copy, reset or turn off the private subscription link.
   const sync = document.querySelector<HTMLElement>('[data-sync]');
   if (sync) {
@@ -355,7 +356,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
     const run = async (method: string, ok: string) => { try { msg.textContent = ''; show(await call(method)); msg.textContent = ok; } catch (e) { msg.textContent = (e as Error).message; } };
     sync.addEventListener('toggle', () => { if ((sync as HTMLDetailsElement).open && !sync.dataset.loaded) { sync.dataset.loaded = '1'; call('GET').then(show).catch(() => {}); } });
     sync.querySelector('[data-sync-make]')!.addEventListener('click', () => run('POST', ''));
-    sync.querySelector('[data-sync-reset]')!.addEventListener('click', () => { if (confirm('Reset your calendar link? Calendars using the old one will stop updating until you add the new one.')) run('POST', 'New link ready. The old one no longer works.'); });
+    sync.querySelector('[data-sync-reset]')!.addEventListener('click', async () => { if (await confirmSheet({ title: 'Reset your calendar link?', text: 'Calendars using the old one will stop updating until you add the new one.', yes: 'Reset link', no: 'Keep it' })) run('POST', 'New link ready. The old one no longer works.'); });
     sync.querySelector('[data-sync-stop]')!.addEventListener('click', () => run('DELETE', 'Calendar link turned off.'));
     sync.querySelector('[data-sync-copy]')!.addEventListener('click', async () => { try { await navigator.clipboard.writeText(urlEl.value); msg.textContent = 'Link copied.'; } catch { urlEl.select(); msg.textContent = 'Press copy on your keyboard.'; } });
   }

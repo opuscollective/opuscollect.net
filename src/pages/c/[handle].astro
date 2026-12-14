@@ -288,6 +288,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
 </BaseLayout>
 
 <script>
+  import { askSheet } from '@/scripts/confirm-sheet';
   // A confirmation is a sheet, never a browser dialog.
   const ask = (text: string, ok: string) => new Promise<boolean>((resolve) => {
     const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', 'Confirm');
@@ -383,7 +384,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
     const spotId = li.dataset.spot;
     li.querySelector('[data-remove]')?.addEventListener('click', async () => { try { await act({ action: 'remove-spot', spotId }); reload(); } catch (e) { say((e as Error).message); } });
     li.querySelector<HTMLElement>('[data-edit-roles]')?.addEventListener('click', async (ev) => {
-      const v = prompt('Role in the group (comma separated)', (ev.currentTarget as HTMLElement).dataset.editRoles ?? '');
+      const v = await askSheet({ title: 'Role in the group', label: 'Roles, comma separated', value: (ev.currentTarget as HTMLElement).dataset.editRoles ?? '', yes: 'Save' });
       if (v === null) return;
       try { await act({ action: 'edit-spot', spotId, roles: v }); reload(); } catch (e) { say((e as Error).message); }
     });
