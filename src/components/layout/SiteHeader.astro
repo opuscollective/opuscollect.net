@@ -138,6 +138,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
 <div class="nav-scrim" data-nav-scrim aria-hidden="true"></div>
 
 <script>
+  import { lockScroll, unlockScroll } from '@/scripts/ui';
   const header = document.querySelector<HTMLElement>('[data-header]');
   const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
   const menu = document.querySelector<HTMLElement>('[data-menu]');
@@ -153,11 +154,12 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
     onScroll();
   }
   if (toggle && menu && header) {
+    let locked = false;
     const set = (open: boolean) => {
+      if (open !== locked) { locked = open; if (open) lockScroll(); else unlockScroll(); }
       toggle.setAttribute('aria-expanded', String(open));
       header.classList.toggle('is-open', open);
       tone();
-      document.documentElement.style.overflow = open ? 'hidden' : '';
       if (open) menu.hidden = false;
       else setTimeout(() => { if (toggle.getAttribute('aria-expanded') === 'false') menu.hidden = true; }, 300);
     };
@@ -436,9 +438,9 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   .is-open :global(.hdr__icon-open) { display: none; }
   .is-open :global(.hdr__icon-close) { display: block; }
 
-  .mmenu { position: fixed; inset: var(--hdr-h) 0 0; background: var(--bg); z-index: var(--z-menu); overflow-y: auto; opacity: 0; transition: opacity var(--dur) var(--ease); }
+  .mmenu { position: fixed; inset: var(--hdr-h) 0 0; background: var(--bg); z-index: var(--z-menu); overflow-y: auto; overscroll-behavior: contain; opacity: 0; transition: opacity var(--dur) var(--ease); }
   .is-open .mmenu { opacity: 1; }
-  .mmenu nav { display: flex; flex-direction: column; min-height: 100%; padding-block: 12px 36px; padding-inline: max(24px, 6vw); gap: 20px; }
+  .mmenu nav { display: flex; flex-direction: column; min-height: 100%; padding-block: 12px calc(36px + env(safe-area-inset-bottom)); padding-inline: max(24px, 6vw, env(safe-area-inset-left), env(safe-area-inset-right)); gap: 20px; }
   .mmenu__actions { margin-top: auto; }
   .mmenu__list { display: flex; flex-direction: column; margin: 0; }
   .mmenu__list li { opacity: 0; transform: translateY(6px); transition: opacity var(--m-card) var(--m-ease), transform var(--m-card) var(--m-ease); transition-delay: calc(var(--i) * 25ms + 40ms); }

@@ -113,7 +113,7 @@ html:not([data-motion='fluid'])::view-transition-group(*) { animation-duration: 
 /* Explore World: "Preparing your world", shown on the homepage as the Earth turns to the visitor's area and kept in
    the same place on World until the zoom into their city begins. One quiet glass pill, no glow. */
 .opus-prep {
-  position: fixed; left: 50%; bottom: calc(clamp(56px, 16vh, 150px) + env(safe-area-inset-bottom)); z-index: 60;
+  position: fixed; left: 50%; bottom: calc(clamp(56px, 16svh, 150px) + env(safe-area-inset-bottom)); z-index: 60;
   margin: 0; padding: 11px 20px; transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
   border-radius: 999px; background: rgba(12, 13, 16, 0.58); border: 1px solid rgba(255, 255, 255, 0.14);
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
@@ -229,3 +229,6 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 /* A member is in an app, not on a website (Bogo 2026-12-03: "lose that bottom footer", "feel native"): no site footer
    once signed in. About and the legal pages are in the side bar's More. */
 html.is-signed-in .ftr { display: none; }
+
+/* Discord is drawn only where it is configured (discordShown sets html[data-discord]); a visitor's footer follows the same rule. */
+html:not([data-discord]) [data-discord-only] { display: none; }

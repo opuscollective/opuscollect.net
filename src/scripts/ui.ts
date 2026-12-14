@@ -4,10 +4,30 @@
  *   window.opusToast('Could not save', { error })   the same, for a failure
  *   <dialog class="sheet" id="x">                  opened by [data-sheet-open="x"], closed by [data-sheet-close],
  *                                                   a tap outside, Escape, or a downward swipe on phones
+ * Every modal dialog on the site (however it is opened) is made to behave the same: the page behind does not scroll
+ * and is where it was when the dialog closes, the browser's Back button closes it, and focus returns to the control
+ * that opened it (`installModals`). The same scroll lock serves the navigation drawer (`lockScroll`).
  */
 export interface ToastOptions { error?: boolean; ms?: number }
 
 let stack: HTMLElement | null = null;
+/**
+ * How far from the bottom of the screen a toast must stand to clear whatever is pinned there: the tab bar and a page's own
+ * pinned Save bar. Measured when the toast is shown, never a guessed number.
+ */
+const PINNED = '.rail, .pe-actions, .mb-actions, .hw__actions, .st-actions, [data-pinned-bar]';
+export function pinnedClearance(): number {
+  const vh = window.innerHeight, vw = window.innerWidth;
+  let top = vh;
+  document.querySelectorAll<HTMLElement>(PINNED).forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.height < 4 || r.width < vw * 0.5 || r.top < vh * 0.4 || r.top >= vh) return; // not a bar along the bottom (it may stand on the keyboard)
+    if (getComputedStyle(el).visibility === 'hidden') return;
+    top = Math.min(top, r.top);
+  });
+  return vh - top;
+}
+
 export function toast(text: string, o: ToastOptions = {}): void {
   if (!text) return;
   if (!stack) { stack = document.createElement('div'); stack.className = 'toasts'; stack.setAttribute('role', 'status'); stack.setAttribute('aria-live', 'polite'); document.body.append(stack); }
@@ -19,8 +39,83 @@ export function toast(text: string, o: ToastOptions = {}): void {
   for (const e of Array.from(stack.children)) if (e.textContent === text) e.remove();
   while (stack.children.length > 1) stack.firstElementChild?.remove();
   stack.append(t);
+  // Above a pinned bar (and the tab bar), plus the safe area when nothing is pinned.
+  const lift = pinnedClearance();
+  stack.style.bottom = lift > 0 ? lift + 16 + 'px' : '';
   const gone = () => { t.classList.add('is-out'); setTimeout(() => t.remove(), 180); };
   setTimeout(gone, o.ms ?? (o.error ? 5000 : 2600));
+}
+
+// ---- One scroll lock for everything that takes the screen (sheets, the drawer). The page keeps its place.
+let locks = 0, lockY = 0;
+export function lockScroll(): void {
+  if (locks++) return;
+  lockY = window.scrollY;
+  document.documentElement.classList.add('scroll-locked');
+}
+export function unlockScroll(): void {
+  if (!locks || --locks) return;
+  const root = document.documentElement;
+  root.classList.remove('scroll-locked');
+  if (Math.abs(window.scrollY - lockY) > 1) { const b = root.style.scrollBehavior; root.style.scrollBehavior = 'auto'; window.scrollTo(0, lockY); root.style.scrollBehavior = b; }
+}
+
+// ---- Every modal dialog: scroll lock, Back closes it, focus returns. Wraps showModal once, for every caller.
+interface Open { d: HTMLDialogElement; opener: HTMLElement | null; depth: number }
+const open: Open[] = [];
+let leaving = false;
+const byBack = new WeakSet<HTMLDialogElement>(), wired = new WeakSet<HTMLDialogElement>();
+function installModals(): void {
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & { __opus?: boolean };
+  if (proto.__opus) return;
+  proto.__opus = true;
+  const native = proto.showModal;
+  addEventListener('beforeunload', () => { leaving = true; });
+  addEventListener('pageshow', () => { leaving = false; });
+  const nativeClose = proto.close;
+  const closing = new WeakMap<HTMLDialogElement, () => void>();
+  // Closing plays the opening back (system.css .is-closing) when Motion is Fluid; the dialog really closes when it ends.
+  proto.close = function (this: HTMLDialogElement, rv?: string) {
+    if (!this.open || closing.has(this)) return;
+    if (!this.classList.contains('sheet') || document.documentElement.dataset.motion !== 'fluid' || this.style.transform) return nativeClose.call(this, rv);
+    this.classList.add('is-closing');
+    let t = 0;
+    const fin = () => { clearTimeout(t); this.removeEventListener('animationend', onEnd); closing.delete(this); this.classList.remove('is-closing'); nativeClose.call(this, rv); };
+    const onEnd = (e: AnimationEvent) => { if (e.target === this && !e.pseudoElement) fin(); };
+    this.addEventListener('animationend', onEnd);
+    t = window.setTimeout(fin, 360); // when no animation runs (hidden tab)
+    closing.set(this, () => { clearTimeout(t); this.removeEventListener('animationend', onEnd); this.classList.remove('is-closing'); closing.delete(this); });
+  };
+  proto.showModal = function (this: HTMLDialogElement) {
+    if (closing.has(this)) { closing.get(this)!(); return; } // opened again while it was leaving: it stays
+    if (this.open) return native.call(this);
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    native.call(this);
+    const depth = open.length + 1;
+    open.push({ d: this, opener, depth });
+    lockScroll();
+    try { history.pushState({ ...(history.state ?? {}), sheet: depth }, ''); } catch { /* sandboxed frame */ }
+    // Escape closes it the same animated way as the buttons.
+    if (!wired.has(this)) { wired.add(this); this.addEventListener('cancel', (e) => { if (document.documentElement.dataset.motion === 'fluid' && this.classList.contains('sheet')) { e.preventDefault(); this.close(); } }); }
+    this.addEventListener('close', () => {
+      const i = open.findIndex((o) => o.d === this);
+      if (i < 0) return;
+      const [rec] = open.splice(i, 1);
+      unlockScroll();
+      // Closed by a button, Escape or a swipe (not by Back): take its history entry away again, unless we are already leaving.
+      if (!byBack.has(this) && !leaving && history.state?.sheet === rec!.depth) history.back();
+      byBack.delete(this);
+      const back = rec!.opener;
+      if (back && back.isConnected && (document.activeElement === document.body || !document.activeElement)) back.focus({ preventScroll: true });
+    }, { once: true });
+  };
+  // The browser's Back button (or a swipe back) closes the top-most dialog first.
+  addEventListener('popstate', () => {
+    const top = open[open.length - 1];
+    if (!top) return;
+    if ((history.state?.sheet ?? 0) >= top.depth) return;
+    byBack.add(top.d); top.d.close();
+  });
 }
 
 export function openSheet(d: HTMLDialogElement | null): void {
@@ -31,6 +126,7 @@ export function openSheet(d: HTMLDialogElement | null): void {
 export function closeSheet(d: HTMLDialogElement | null): void { if (d?.open) d.close(); }
 
 export function initUi(): void {
+  installModals();
   (window as unknown as { opusToast: typeof toast }).opusToast = toast;
   // A message carried across a navigation: sessionStorage 'opus.toast' is shown once on the next page.
   try { const m = sessionStorage.getItem('opus.toast'); if (m) { sessionStorage.removeItem('opus.toast'); setTimeout(() => toast(m), 350); } } catch { /* private mode */ }

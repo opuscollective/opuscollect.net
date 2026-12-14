@@ -23,7 +23,7 @@ const { light = false } = Astro.props as { light?: boolean };
 
     <div class="ftr__legal">
       <span>© {year} {SITE.name} · {SITE.location}</span>
-      <ul class="ftr__social" role="list" aria-label="Social">{SOCIALS.map((s) => <li><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}</ul>
+      <ul class="ftr__social" role="list" aria-label="Social">{SOCIALS.map((s) => <li data-discord-only={s.label === 'Discord' ? '' : undefined}><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}</ul>
       <ul role="list">
         <li><a href="/legal/privacy">Privacy</a></li>
         <li><a href="/legal/terms">Terms</a></li>
