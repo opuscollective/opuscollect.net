@@ -69,3 +69,6 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Phones keep 44px fields and 16px text (no iOS zoom). */
 @media (max-width: 760px) { .input, .select { min-height: 44px; font-size: 16px; } .textarea { font-size: 16px; } }
+
+/* A pinned Save bar (.pe-actions, .st-actions, .hw__actions, .mb-actions, Demos' Save) must never hide the field being fixed: scrolling to a field or an error leaves room under it. */
+.field, .check, .form-status { scroll-margin-bottom: 120px; }
