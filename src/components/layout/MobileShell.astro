@@ -82,7 +82,7 @@ const ICONS: Record<string, string> = {
     <div class="mdr__top">
       <a class="mdr__me" href="/me">
         <span class="rail__face st-blank" data-rail-face></span>
-        <span class="mdr__who"><b data-rail-name>Your profile</b><small>View your profile</small></span>
+        <span class="mdr__who"><b data-rail-name>Your profile</b><small>Profile</small></span>
       </a>
       <button class="mtop__b mdr__x" type="button" aria-label="Close menu" data-drawer-close>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -108,17 +108,18 @@ const ICONS: Record<string, string> = {
         );
       })}
       {/* While Sessions has a tab, its invitations and requests are one quiet row here only when something is waiting. */}
-      {<ul role="list" class="mdr__wait"><li hidden><a href="/world?show=sessions" data-hdr-ses-link><svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS.wave} /><span>Session invites and requests</span><b class="mtop__n mdr__n" data-hdr-ses hidden></b></a></li></ul>}
+      {<ul role="list" class="mdr__wait"><li hidden><a href="/world?show=sessions" data-hdr-ses-link><svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS.wave} /><span>Session requests</span><b class="mtop__n mdr__n" data-hdr-ses hidden></b></a></li></ul>}
     </nav>
     <div class="mdr__foot">
       <div class="mdr__theme"><ThemeSwitch variant="segmented" /></div>
-      <p class="mdr__legal"><a href="/about">About</a><a href="/legal">Privacy and terms</a><button type="button" data-drawer-ask>Ask Opus</button></p>
+      <p class="mdr__legal"><a href="/about">About</a><a href="/legal">Privacy</a><button type="button" data-drawer-ask>Ask Opus</button></p>
       <button type="button" class="mdr__out" data-logout>Sign out</button>
     </div>
   </aside>
 </div>
 
 <script>
+  import { lockScroll, unlockScroll, pinnedClearance } from '@/scripts/ui';
   const root = document.documentElement;
   const phone = matchMedia('(max-width: 960px)');
   const drawer = document.querySelector<HTMLElement>('[data-drawer]');
@@ -136,7 +137,7 @@ const ICONS: Record<string, string> = {
       clearTimeout(timer);
       drawer.hidden = false;
       void panel.offsetWidth; // start the slide from its closed place
-      drawer.classList.add('is-open'); root.classList.add('mdr-open');
+      drawer.classList.add('is-open'); root.classList.add('mdr-open'); lockScroll();
       rest().forEach((el) => el?.setAttribute('inert', ''));
       opener?.setAttribute('aria-expanded', 'true');
       history.pushState({ ...(history.state ?? {}), mdr: 1 }, '');
@@ -144,11 +145,14 @@ const ICONS: Record<string, string> = {
     };
     const shut = (focus = true) => {
       if (!isOpen()) return;
-      drawer.classList.remove('is-open'); root.classList.remove('mdr-open');
+      drawer.classList.remove('is-open'); root.classList.remove('mdr-open'); unlockScroll();
       rest().forEach((el) => el?.removeAttribute('inert'));
       opener?.setAttribute('aria-expanded', 'false');
       clearTimeout(timer);
-      timer = window.setTimeout(() => { drawer.hidden = true; }, 260);
+      const done = () => { clearTimeout(timer); panel.removeEventListener('transitionend', onEnd); if (!drawer.classList.contains('is-open')) drawer.hidden = true; };
+      const onEnd = (ev: TransitionEvent) => { if (ev.target === panel && ev.propertyName === 'transform') done(); };
+      panel.addEventListener('transitionend', onEnd);
+      timer = window.setTimeout(done, 420); // fallback when no transition runs (reduced motion, hidden tab)
       if (focus) opener?.focus({ preventScroll: true });
     };
     const close = () => { if (!isOpen()) return; if (history.state?.mdr) history.back(); else shut(); };
@@ -239,23 +243,39 @@ const ICONS: Record<string, string> = {
   const coarse = matchMedia('(pointer: coarse)');
   const typing = () => { const a = document.activeElement as HTMLElement | null; return !!a && (a.isContentEditable || a.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]):not([type=color])')); };
   let kbTimer = 0;
+  // How much of the layout viewport the keyboard covers. Safari leaves the layout viewport alone and shrinks only the
+  // visual one, so a bar fixed to the bottom would sit behind the keys: the pinned Save bar is lifted by this much.
+  const kbInset = () => (vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0);
+  const setKb = () => root.style.setProperty('--kb', (root.classList.contains('kb-open') ? kbInset() : 0) + 'px');
   const kb = () => { clearTimeout(kbTimer); kbTimer = window.setTimeout(() => {
     const up = phone.matches && typing() && (coarse.matches || (!!vv && vv.height < window.innerHeight - 120));
-    root.classList.toggle('kb-open', up);
+    root.classList.toggle('kb-open', up); setKb();
   }, 60); };
-  addEventListener('focusin', kb); addEventListener('focusout', kb); vv?.addEventListener('resize', kb);
+  addEventListener('focusin', kb); addEventListener('focusout', kb);
+  vv?.addEventListener('resize', () => { kb(); setKb(); }); vv?.addEventListener('scroll', setKb);
 
-  // ---- Keyboard and switch users: a control that takes focus while it sits behind a bar is brought clear of it
-  // (a browser counts it as already on screen and would leave it there).
+  // ---- Keyboard, switch and touch users: a field or control that takes focus while it sits behind a bar (the top bar,
+  // the tab bar, a pinned Save bar) or behind the keyboard is brought clear of it. A browser counts it as already on
+  // screen and would leave it there. Measured from the bars as they are now, never a guessed height.
+  let lastFocus: HTMLElement | null = null;
+  const clear = () => {
+    const el = lastFocus;
+    if (!phone.matches || !el || !el.isConnected) return;
+    const r = el.getBoundingClientRect();
+    const top = document.querySelector<HTMLElement>('[data-mtop]')?.getBoundingClientRect();
+    const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const limit = Math.min(seen, window.innerHeight - pinnedClearance()) - 12;
+    if (r.bottom > limit && r.top > (top?.bottom ?? 0)) scrollBy(0, Math.min(r.bottom - limit, r.top - (top?.bottom ?? 0) - 12));
+    else if (top && top.height > 0 && r.top < top.bottom && r.bottom > top.top) scrollBy(0, r.top - top.bottom - 12);
+  };
   addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null;
-    if (!phone.matches || !el?.getBoundingClientRect || el.closest('[data-rail], [data-mtop], [data-drawer], .om')) return;
-    const rail = document.querySelector<HTMLElement>('[data-rail]')?.getBoundingClientRect();
-    const top = document.querySelector<HTMLElement>('[data-mtop]')?.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    if (rail && rail.height > 0 && r.bottom > rail.top && r.top < rail.bottom) scrollBy(0, r.bottom - rail.top + 16);
-    else if (top && top.height > 0 && r.top < top.bottom && r.bottom > top.top) scrollBy(0, r.top - top.bottom - 12);
+    if (!phone.matches || !el?.getBoundingClientRect || el.closest('[data-rail], [data-mtop], [data-drawer], .om, dialog')) return;
+    lastFocus = el;
+    clear();
+    if (typing()) setTimeout(clear, 320); // once the keyboard has risen
   });
+  vv?.addEventListener('resize', () => { if (typing()) clear(); });
 </script>
 
 <style is:global>
@@ -293,9 +313,8 @@ const ICONS: Record<string, string> = {
     .mdr.is-open .mdr__scrim { opacity: 1; }
     .mdr.is-open .mdr__panel { transform: none; }
     html[data-motion='off'] .mdr__panel, html[data-motion='off'] .mdr__scrim, html[data-motion='reduced'] .mdr__panel { transition-duration: .01s; }
-    html.mdr-open, html.mdr-open body { overflow: hidden; }
     .mdr__top { display: flex; align-items: center; gap: 4px; padding: 10px 6px 10px 16px; border-bottom: 1px solid var(--line-faint); }
-    .mdr__me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; color: var(--text); text-decoration: none; }
+    .mdr__me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--text); text-decoration: none; }
     .mdr__me .rail__face { flex: none; width: 48px; height: 48px; }
     .mdr__who { display: grid; min-width: 0; }
     .mdr__who b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
@@ -307,7 +326,7 @@ const ICONS: Record<string, string> = {
     .mdr__nav section { padding-top: 12px; }
     .mdr__nav h2 { margin: 0; padding: 0 8px 4px; }
     .mdr__nav ul { margin: 0; padding: 0; }
-    .mdr__nav a { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 8px; border-radius: var(--r-md); color: var(--text); font-size: 16px; font-weight: 500; text-decoration: none; }
+    .mdr__nav a { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 8px; border-radius: var(--r-md); color: var(--text); font-size: 16px; font-weight: 500; text-decoration: none; }
     .mdr__nav a:active { background: var(--nav-hover); }
     .mdr__nav a[aria-current] { background: color-mix(in srgb, var(--text) 7%, transparent); font-weight: 600; }
     .mdr__nav a:focus-visible, .mdr__me:focus-visible, .mdr__foot a:focus-visible, .mdr__foot button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
@@ -337,7 +356,7 @@ const ICONS: Record<string, string> = {
        Save bar stands on the tab bar instead of behind it. */
     html.is-signed-in { scroll-padding-top: calc(var(--hdr-h) + 8px); scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 16px); }
     html.is-signed-in .pe-actions, html.is-signed-in .mb-actions, html.is-signed-in .hw__actions, html.is-signed-in .st-actions { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); }
-    html.is-signed-in.kb-open .pe-actions, html.is-signed-in.kb-open .mb-actions, html.is-signed-in.kb-open .hw__actions, html.is-signed-in.kb-open .st-actions { bottom: 0; }
+    html.is-signed-in.kb-open .pe-actions, html.is-signed-in.kb-open .mb-actions, html.is-signed-in.kb-open .hw__actions, html.is-signed-in.kb-open .st-actions { bottom: var(--kb, 0px); }
     /* World's list ends above its floating Map button. */
     .is-signed-in .world[data-view='list'] .world__panel { padding-bottom: 76px; }
     /* One title, one way back: the bar already says Sessions, and its Back is the way out of a Demo. */
