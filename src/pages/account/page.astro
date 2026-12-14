@@ -175,7 +175,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
       </form>
     </div>
   </section>
-  <script type="application/json" id="page-data" set:html={JSON.stringify({ page, labels: sections, api: apiUrl, cities: page.cities, cityNames: Object.fromEntries(metroList.map((c) => [c.id, c.name])) })}></script>
+  <script type="application/json" id="page-data" set:html={JSON.stringify({ page, labels: sections, api: apiUrl, cities: page.cities, cityNames: Object.fromEntries(metroList.map((c) => [c.id, c.name])) }).replace(/</g, '\\u003c')}></script>
 </BaseLayout>
 
 <style>
