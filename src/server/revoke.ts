@@ -7,6 +7,7 @@
  */
 import type { SessionUser } from './session';
 import { HttpError, audit } from './util';
+import { isAdminEmail } from './access';
 
 const key = (userId: string) => `revoked:${userId}`;
 
@@ -29,7 +30,8 @@ export async function revokeMember(env: Env, admin: SessionUser, raw: unknown) {
   if (admin.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
   const u = await target(env, raw);
   if (u.id === admin.id) throw new HttpError(400, 'You can’t end your own access.');
-  if (u.role === 'admin') throw new HttpError(400, 'Remove them from the admin list in Cloudflare first.');
+  // Only a listed address is an admin; someone taken off ADMIN_EMAILS can be ended even before their role is synced.
+  if (u.role === 'admin' && isAdminEmail(env, u.email)) throw new HttpError(400, 'Remove them from the admin list in Cloudflare first.');
   await env.WAITLIST.put(key(u.id), JSON.stringify({ by: admin.id, at: Date.now() }));
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
   await audit(env.DB, admin.id, 'access.revoked', { member: u.id });

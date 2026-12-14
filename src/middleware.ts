@@ -2,6 +2,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { readSession } from './server/session';
 import { trackDaily } from './server/track';
 import { isRevoked } from './server/revoke';
+import { parseAdminEmails, roleChange } from './lib/admin-role';
 
 /**
  * Loads the signed-in member (if any) for server-rendered pages and API routes,
@@ -20,6 +21,14 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       ctx.cookies.delete('opus_session', { path: '/' });
       ctx.cookies.delete('opus_in', { path: '/' });
       ctx.locals.user = null;
+    }
+    // ADMIN_EMAILS is the one list of admins, checked on every request: an address taken off it stops being an admin
+    // here and in the database (chat moderation and moderator emails read the column), and a listed, confirmed one becomes one.
+    const u = ctx.locals.user;
+    const change = u ? roleChange(u.role, u.email, u.emailConfirmed, parseAdminEmails(env.ADMIN_EMAILS)) : null;
+    if (u && change) {
+      u.role = change;
+      await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(change, u.id).run().catch((e) => console.error('role sync', e));
     }
   }
 

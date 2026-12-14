@@ -10,6 +10,7 @@ import type { AstroCookies } from 'astro';
 import { hasTable } from './schema';
 import type { SessionUser } from './session';
 import { track } from './track';
+import { parseAdminEmails } from '@/lib/admin-role';
 import { HttpError, audit, now, str } from './util';
 
 /** Invitations a member can make themselves. 0 turns member invites off (admins are never limited). */
@@ -18,7 +19,7 @@ const COOKIE = 'opus_invite';
 const CODE = /^[a-z0-9]{6,16}$/;
 
 export const earlyAccess = (env: Env) => env.EARLY_ACCESS === '1';
-export const adminEmails = (env: Env) => (env.ADMIN_EMAILS ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+export const adminEmails = (env: Env) => parseAdminEmails(env.ADMIN_EMAILS);
 export const isAdminEmail = (env: Env, email: string) => adminEmails(env).includes(email.toLowerCase());
 
 function newCode() {
