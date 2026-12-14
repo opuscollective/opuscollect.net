@@ -72,7 +72,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         ))}</ul>
       ) : (
         <div class="state">
-          <h3>{cat ? 'Nobody offers ' + categoryLabel(cat).toLowerCase() + ' yet.' : 'No services yet.'}</h3>
+          <h2>{cat ? 'Nobody offers ' + categoryLabel(cat).toLowerCase() + ' yet.' : 'No services yet.'}</h2>
           <a class="btn-app" href="/services/mine">Offer a service</a>
         </div>
       ))}
@@ -87,7 +87,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         ))}</ul>
       ) : (
         <div class="state">
-          <h3>No paid opportunities{cat ? ' for ' + categoryLabel(cat).toLowerCase() : ''} right now.</h3>
+          <h2>No paid opportunities{cat ? ' for ' + categoryLabel(cat).toLowerCase() : ''} right now.</h2>
           <a class="btn-app" href="/opportunities/new">Post an opportunity</a>
         </div>
       ))}
@@ -115,7 +115,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         </Fragment>
       ) : (
         <div class="state">
-          <h3>No projects yet.</h3>
+          <h2>No projects yet.</h2>
                     <a class="btn-app" href="/services">Find a professional</a>
         </div>
       ))}

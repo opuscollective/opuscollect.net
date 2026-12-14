@@ -10,7 +10,7 @@ const { name = 'placeId', selected = null, required = false, placeholder = 'City
 const current = cityFor(selected);
 ---
 <div class="cf" data-cityfield data-required={required ? '' : undefined}>
-  <input class="input cf__text" type="text" data-cf-text role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={`${name}-cf-list`}
+  <input class="input cf__text" type="text" data-cf-text aria-label="City or ZIP code" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls={`${name}-cf-list`}
     autocomplete="off" autocapitalize="words" spellcheck="false" placeholder={placeholder} value={current?.label ?? ''} required={required} />
   <input type="hidden" name={name} data-cf-value value={current?.id ?? ''} />
   <ul class="cf__list" id={`${name}-cf-list`} role="listbox" data-cf-list hidden></ul>

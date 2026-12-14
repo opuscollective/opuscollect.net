@@ -4,6 +4,43 @@ Updated 2026-12-14. Everything here needs Bogo himself, because it is an account
 
 Where "Cloudflare variables" is written: Cloudflare dashboard, Workers & Pages, `opuscollect-net`, Settings, Variables and secrets. **Production** is the list for the live site. **Previews Base** is a separate list for preview links; a key saved only under Production is missing on previews. Save keys as type **Secret**.
 
+## Cloudflare configuration checklist (derived from the code, 2026-12-14)
+
+Every setting the Worker reads, found by searching the code for each `env.<NAME>` and from `wrangler.jsonc`. No value appears here and none should be pasted into a chat: enter each in Cloudflare, Workers & Pages, `opuscollect-net`, Settings, Variables and secrets. **Production** is the live list; **Previews Base** is the separate list preview links start from (a key saved only under Production is missing on previews). "Configured?" is "cannot be verified from here" unless the repository itself sets it.
+
+| Name | Type | Where it is needed | Where you get it | What depends on it | Configured? | Priority |
+|---|---|---|---|---|---|---|
+| `RESEND_API_KEY` | Secret | Production and Previews Base | resend.com, API Keys, Create, "Sending access" (after verifying the opuscollect.net domain there) | Sign-up confirmation codes, password reset, notification email. Without it nobody can join by email | cannot be verified from here | **Mandatory before Friday** |
+| `ADMIN_EMAILS` | Plain variable | Production and Previews Base | Your own address(es), comma separated | Admin role, invitations at `/account/access`, reports, ending access. Never in the repository | cannot be verified from here | **Mandatory before Friday** |
+| `EARLY_ACCESS` | Plain variable | Production and previews | Set to `1` | Accounts need an invitation | set in the repository (`wrangler.jsonc`, both) | Already set |
+| `SITE_ENV` | Plain variable | Production and previews | `production` / `preview` | Hides sample data, disables on-screen codes and payments on production | set in the repository | Already set |
+| `SHOW_SAMPLE_DATA` | Plain variable | Production and previews | `0` production, `1` previews | Labelled sample listings never reach production | set in the repository | Already set |
+| `EMAIL_FROM` | Plain variable | Production and previews | The sender line, `Opus Collective <hello@opuscollect.net>`; the domain must be verified in Resend | The From address on every email | set in the repository | Already set |
+| `SERVICES_LIVE` | Plain variable | Production | Set to `1` | Services listings and inquiries (no payment) | set in the repository (production only) | Already set |
+| `DISCORD_CLIENT_ID` | Plain variable | Production and Previews Base | discord.com/developers, your application, General Information | Continue with Discord, connecting Discord, session voice rooms. All Discord buttons stay hidden until all three Discord settings exist | cannot be verified from here | Recommended |
+| `DISCORD_CLIENT_SECRET` | Secret | Production and Previews Base | Same page, OAuth2, Client Secret | Same | cannot be verified from here | Recommended |
+| `DISCORD_BOT_TOKEN` | Secret | Production and Previews Base | Same application, Bot, Reset Token | Voice rooms, lobby, in-call tools, server events | cannot be verified from here | Recommended |
+| `DISCORD_VOICE_GUILD_ID` | Plain variable | Production | Discord, Server Settings, Widget, server id (Developer Mode on). The server id is also built in as the default, so this only overrides it | Live voice rooms shown as sessions | cannot be verified from here | Optional |
+| `DISCORD_SESSIONS_CATEGORY_ID` | Plain variable | Production | Right-click the "Sessions" category in Discord, Copy ID | Pins session channels under one category (otherwise one is found or made) | cannot be verified from here | Optional |
+| `DISCORD_LOBBY_CHANNEL_ID` | Plain variable | Production | Right-click the Lobby voice channel, Copy ID | Uses an existing Lobby (otherwise one is found or made) | cannot be verified from here | Optional |
+| `SPOTIFY_CLIENT_ID` | Plain variable | Production and Previews Base | developer.spotify.com, your app | Song search by Spotify, release details, Continue with Spotify | cannot be verified from here | Optional |
+| `SPOTIFY_CLIENT_SECRET` | Secret | Production and Previews Base | Same app, Settings | Same | cannot be verified from here | Optional |
+| `SPOTIFY_LOGIN` | Plain variable | Production (and a preview host you test on) | Set to `1` only after `<site>/api/connect/spotify/return` is a Redirect URI in the Spotify app | Continue with Spotify and linking an artist | cannot be verified from here | Optional |
+| `TURNSTILE_SITE_KEY` | Plain variable | Production | Cloudflare, Turnstile, add a widget for opuscollect.net | Bot check on sign-up; on only when both Turnstile settings exist | cannot be verified from here | Optional |
+| `TURNSTILE_SECRET_KEY` | Secret | Production | Same widget | Same | cannot be verified from here | Optional |
+| `PAY_MODE` | Plain variable | **Not on production. Never set it there.** Previews only if you want the labelled test payment page (`mock`) or Stripe test mode (`stripe`) | Your choice | Payments for Services. Unset means no payment: the two people arrange it themselves. Code also refuses any payment on production until you approve live payments in writing | Do not set on production | Leave unset |
+| `STRIPE_SECRET_KEY` | Secret | Previews only, and only a test key (`sk_test_...`) | dashboard.stripe.com in Test mode, Developers, API keys | Stripe test payments. A live key is refused in code | cannot be verified from here | Leave unset for now |
+| `STRIPE_WEBHOOK_SECRET` | Secret | Previews only | Stripe test mode, Developers, Webhooks, endpoint `<preview>/api/pay/webhook`, Signing secret | Stripe test messages | cannot be verified from here | Leave unset for now |
+| `PLATFORM_FEE_BPS`, `PLATFORM_MIN_FEE_CENTS` | Plain variable | Previews only | Proposal numbers (1000 = 10%, 300 = $3) | Test fee shown only to the provider inside a project | cannot be verified from here | Leave unset |
+| `DEV_CODES` | Plain variable | **Never on production**; local `.dev.vars` only | Set to `1` locally | Shows sign-in codes on screen | cannot be verified from here | Leave unset |
+| `MOCK_PAY_FAIL` | Plain variable | Local testing only | n/a | Makes the mock payment fail a step | cannot be verified from here | Leave unset |
+| `EXPORT_KEY` | Secret | Production, if you want the old waitlist export | Any long random string you make | `/api/waitlist-export?key=...` (old waitlist; 404 without it) | cannot be verified from here | Optional |
+| `EMAIL` (binding) | Cloudflare Email Service binding | Production | Cloudflare, Email Service, once the domain is onboarded | An alternative to Resend; either one is enough | cannot be verified from here | Optional (Resend is the plan) |
+
+Bindings that are in the repository and need nothing from you: D1 `DB` (`opus-db`, previews `opus-db-preview`), R2 `MEDIA` (`opus-media`, previews `opus-media-preview`), KV `WAITLIST`, the `CHAT` Durable Object, the asset binding, and the five-minute timer (production only).
+
+Also outside the Worker's variables: the custom domain (item 1 below), the Resend domain's DNS records, the Discord application's two OAuth2 redirect addresses, and the Spotify redirect address.
+
 ## Mandatory before Friday (staff make real accounts)
 
 ### 1. Point opuscollect.net at the Worker

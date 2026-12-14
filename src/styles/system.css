@@ -116,6 +116,9 @@ dialog::backdrop { background: var(--scrim); }
 .state__ic { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: var(--fill-2); color: var(--text); }
 .state__ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .state--center { align-items: center; text-align: center; }
+/* An empty or error state is a short message with one action: on a wide page it keeps a reading measure instead of a 1100px grey slab. */
+.state:not(.state--plain, .state--wide) { max-width: var(--w-page); }
+.state--center:not(.state--wide) { margin-inline: auto; }
 .state--plain { padding: 0; background: none; }
 .state--error, .px-state--error { box-shadow: inset 0 0 0 1px var(--danger-line); }
 .skel { border-radius: var(--r-sm); background: var(--fill-2); color: transparent !important; user-select: none; }

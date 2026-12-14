@@ -19,8 +19,8 @@ const type = preset && preset in GROUP_TYPES && preset !== 'label' ? preset : 'b
 ---
 <BaseLayout title="Create a group" description="A public page for your band, duo or collective." noindex assistant={false} messages={false}>
   <section class="app">
-    <div class="app__wrap" style="margin-inline:auto;max-width:560px">
-      <h1 class="cn__title">New group</h1>
+    <div class="app__wrap">
+      <h1 class="app__title">New group</h1>
       
       {!user.emailVerified ? (
         <div class="panel" style="margin-top:28px">
@@ -54,7 +54,6 @@ const type = preset && preset in GROUP_TYPES && preset !== 'label' ? preset : 'b
   if (form) bindForm(form, { url: '/api/clans', body: (f) => values(f), busyLabel: 'Creating…', onSuccess: (d) => { location.href = `${d.href}?setup=1`; } });
 </script>
 <style>
-  .cn__title { margin: 0; font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem); line-height: 1.05; letter-spacing: -0.045em; font-weight: var(--fw-display); }
   .cn__lead { margin: 14px 0 0; font-size: 17px; line-height: 1.5; color: var(--text-2); }
   .cn__types { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
   .cn__type { position: relative; }
