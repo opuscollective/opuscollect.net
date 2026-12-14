@@ -2,7 +2,7 @@
 // forgot / reset, deep links back after sign-in, open redirects, abandoned setup, derived addresses.
 // Needs journey.mjs to have run first (reads OUT/invite.txt for a live invitation and OUT/new.json).
 import fs from 'node:fs';
-import { chromium, BASE, OUT, check, shot, watch, uniq, failures, newCtx, resetLimits } from './lib.mjs';
+import { chromium, BASE, check, shot, watch, uniq, failures, newCtx, resetLimits } from './lib.mjs';
 resetLimits();
 const PW = 'correct horse battery';
 const b = await chromium.launch();

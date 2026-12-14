@@ -16,7 +16,7 @@ async function confirmCode(p) {
   const code = (await p.textContent('[data-cc-msg]')).match(/(\d{6})/)[1];
   await p.locator('.otp input').first().fill(code);
 }
-async function signUp(p, email, { door = false } = {}) {
+async function signUp(p, email) {
   await p.fill('[data-signup] input[name=email]', email);
   await p.fill('[data-signup] input[name=password]', PW);
   await p.check('[data-signup] input[name=agree]');
@@ -45,7 +45,6 @@ await ap.goto(BASE + '/sign-up?team=1');
 const indiv = await ap.getAttribute('a.au__opt:has-text("Individual")', 'href');
 check(/team=1/.test(indiv || ''), 'team door keeps team=1 through the choice', indiv);
 await ap.goto(BASE + '/sign-up?setup=individual&team=1');
-const adminEmail = ADMIN.replace('@', '+' + Date.now() % 1e6 + '@');
 // ADMIN_EMAILS matches the exact address, so use it when the account doesn't exist yet
 const r0 = await a.request.post(BASE + '/api/auth/login', { data: { email: ADMIN, password: PW }, headers: { origin: BASE } });
 if (r0.ok()) { check(true, 'admin already exists, signed in'); }
