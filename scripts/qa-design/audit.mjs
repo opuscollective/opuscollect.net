@@ -14,7 +14,8 @@ const widths = flag('widths', '320,375,390,430,768,1024,1280,1440,1920').split('
 const only = flag('only', '');
 const shots = flag('shots', '') ? flag('shots', '').split(',').map(Number) : [];
 const themes = flag('themes', 'dark').split(',');
-const out = '/tmp/design-audit';
+const out = flag('out', '/tmp/design-audit');
+const stateFile = flag('state', '/tmp/qa/owner.json');
 fs.mkdirSync(out, { recursive: true });
 
 const MEMBER = ['/discover', '/account/world', '/world', '/world?show=sessions', '/demos', '/demos/new', '/demos/qa-d-ar', '/sessions/new', '/sessions/requests',
@@ -43,7 +44,7 @@ const probe = () => {
     }
     return null;
   };
-  const res = { overflow: null, overflowEls: [], clipped: [], smallTargets: [], smallFonts: [], smallInputs: [], noSafeArea: [], title: document.title };
+  const res = { sizes: {}, weights: {}, overflow: null, overflowEls: [], clipped: [], smallTargets: [], smallFonts: [], smallInputs: [], noSafeArea: [], title: document.title };
   const se = document.scrollingElement;
   if (se.scrollWidth > vw) res.overflow = se.scrollWidth - vw;
   const all = [...document.body.querySelectorAll('*')];
@@ -79,6 +80,7 @@ const probe = () => {
     // font sizes: elements owning a direct non-empty text node
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 0);
     const fs = parseFloat(cs.fontSize);
+    if (own && inViewH(r)) { res.sizes[fs] = (res.sizes[fs] || 0) + 1; res.weights[cs.fontWeight] = (res.weights[cs.fontWeight] || 0) + 1; }
     if (own && fs < 12.99 && inViewH(r)) {
       const tabbar = (el.classList.contains('rail__l') && Math.round(fs) === 11) || el.classList.contains('wordmark') || !!el.closest('.wordmark'); // 11px tab-bar labels and the wordmark's own face are exempt
       if (!tabbar) add('smallFonts', sel(el) + fs, { el: sel(el), fs, t: el.textContent.trim().slice(0, 24) });
@@ -108,7 +110,7 @@ async function runWidth(browser, width) {
   const ctxs = {};
   for (const as of ['member', 'visitor']) {
     for (const theme of themes) {
-      const ctx = await browser.newContext({ viewport: { width, height: width <= 430 ? 844 : 900 }, deviceScaleFactor: 1, hasTouch: width <= 430, ...(as === 'member' ? { storageState: '/tmp/qa/owner.json' } : {}) });
+      const ctx = await browser.newContext({ viewport: { width, height: width <= 430 ? 844 : 900 }, deviceScaleFactor: 1, hasTouch: width <= 430, ...(as === 'member' ? { storageState: stateFile } : {}) });
       await ctx.addInitScript((t) => { try { localStorage.setItem('opus.theme', t); } catch {} }, theme);
       await ctx.route('**/api/guide', (r) => r.abort());
       ctxs[as + theme] = ctx;
@@ -153,5 +155,6 @@ const cls = ['overflow', 'overflowEls', 'clipped', 'smallTargets', 'smallFonts',
 const tot = {}, pages = {};
 for (const c of cls) { tot[c] = 0; pages[c] = new Set(); }
 for (const r of results) for (const c of cls) { const v = r[c]; const n = Array.isArray(v) ? v.length : v ? 1 : 0; if (n) { tot[c] += n; pages[c].add(r.route + '@' + r.width + r.theme); } }
-console.log(`label=${label} page-loads=${results.length}`);
+const sz = new Set(), wt = new Set(); for (const r of results) { for (const k of Object.keys(r.sizes || {})) sz.add(k); for (const k of Object.keys(r.weights || {})) wt.add(k); }
+console.log(`label=${label} page-loads=${results.length} distinct-font-sizes=${sz.size} distinct-weights=${wt.size} [${[...wt].sort().join(',')}]`);
 for (const c of cls) console.log(c.padEnd(14), 'items', String(tot[c]).padStart(5), ' page-loads affected', pages[c].size);

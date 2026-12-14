@@ -13,7 +13,7 @@ const y = new Date().getUTCFullYear();
 <div class="sr" data-since data-live={live ? '1' : undefined} data-min="1930" data-max={y}>
   <input type="hidden" name="since" value={since || ''} />
   <div class="sr__line">
-    <input class="input sr__year" id={id} data-since-input inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder={String(y - 5)} value={since ? String(since) : ''} autocomplete="off" aria-describedby={id + '-say'} />
+    <input class="input sr__year" id={id} aria-label="Year you started creating" data-since-input inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder={String(y - 5)} value={since ? String(since) : ''} autocomplete="off" aria-describedby={id + '-say'} />
     <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-since-clear hidden={!since}>Clear</button>
   </div>
   <small class="sr__say" id={id + '-say'} data-since-say role="status"></small>

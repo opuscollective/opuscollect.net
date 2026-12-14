@@ -56,6 +56,28 @@ const ogImage = new URL(image, SITE.url).href;
     <meta name="twitter:image" content={ogImage} />
     <meta name="theme-color" content="#0a0a0a" />
     <script is:inline>
+      /* Three scripts on every page ask for the same small answers at load (/api/messages/unread by the header, the rail and
+         Messages; /api/travel by World). One request answers all of them: a plain GET for these two addresses made again
+         within two seconds shares the first answer. Anything else, and every POST, goes straight through. */
+      (function () {
+        var f = window.fetch, hot = {}, share = /^\/api\/(messages\/unread|travel)$/;
+        if (!f) return;
+        window.fetch = function (input, init) {
+          try {
+            var u = typeof input === 'string' ? input : input && input.url;
+            var path = u && new URL(u, location.href).pathname;
+            var m = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+            if (m === 'GET' && path && share.test(path) && !(init && init.signal)) {
+              var h = hot[path];
+              if (!h || Date.now() - h.t > 2000) { h = hot[path] = { t: Date.now(), p: f.call(window, input, init) }; }
+              return h.p.then(function (r) { return r.clone(); });
+            }
+          } catch (e) {}
+          return f.call(window, input, init);
+        };
+      })();
+    </script>
+    <script is:inline>
       // Apply the saved theme before first paint (System, Light or Dark). See src/scripts/theme.ts.
       (function () {
         // Dark is the default for visitors who haven't chosen; a saved Light, Dark or System choice wins.

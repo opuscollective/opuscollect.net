@@ -58,7 +58,7 @@ if (user && data && connected.length === 0) {
     const me = await getMyProfile(Astro.locals.runtime.env.DB, user.id);
     const home = me ? PLACE_BY_ID.get(homeMetroOf(me.placeId) ?? '')?.name ?? '' : '';
     const known = new Set([...incoming, ...outgoing].map((c) => c.other.handle).filter(Boolean).map((h) => '/' + h));
-    const all = (await directory(Astro.locals.runtime.env, user.id)).listings.filter((l): l is MusicianListing => l.kind === 'musician' && l.href !== '/' + (me?.handle ?? '') && !known.has(l.href ?? ''));
+    const all = (await directory(Astro.locals.runtime.env, user.id)).listings.filter((l): l is MusicianListing => l.kind === 'musician' && l.id !== me?.id && l.href !== '/' + (me?.handle ?? '') && !known.has(l.href ?? ''));
     const rank = (l: MusicianListing) => (l.isSample ? 2 : 0) + (l.photo ? 0 : 1);
     const here = home ? all.filter((l) => (l.metro?.name ?? l.location.city) === home).sort((a, b) => rank(a) - rank(b)) : [];
     nearCity = here.length ? home : '';
@@ -152,7 +152,7 @@ if (user && data && connected.length === 0) {
                           <small>{c.other.specialty ?? 'Opus member'}</small>
                           {c.other.place && <small class="person__n">{c.other.place}</small>}</span>
                       </a>
-                      {c.other.handle && <button class="btn-app nwc__btn" type="button" data-message-handle={c.other.handle}>Message</button>}
+                      {c.other.handle && <button class="btn-app btn-app--ghost btn-app--sm nwc__btn" type="button" data-message-handle={c.other.handle}>Message</button>}
                       <button class="icon-btn nwc__more" type="button" data-sheet-open="nw-remove" data-remove-id={c.id} data-name={c.other.name} aria-label={`Remove ${c.other.name} from your network`}>
                         <svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18.5" cy="12" r="1" /></svg>
                       </button>
