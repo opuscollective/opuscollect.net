@@ -52,13 +52,12 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 <BaseLayout title="Open a session" noindex>
   <section class="app">
     <div class="osn">
-      <h1 class="app__title">{remote ? 'Start a session' : kind && more ? 'In-person session' : 'Open a session'}</h1>
-      {remote && ready && live && <p class="osn__lede">Name it and go live. People ask to join and you let them in.</p>}
+      <h1 class="app__title">{remote ? 'Start session' : kind && more ? 'In-person session' : 'Open session'}</h1>
       {kind && more && ready && live && <a class="osn__alt osn__back" href={remote ? '/sessions/new?kind=place' : '/sessions/new'}>{remote ? 'In person instead' : 'Remote instead'}</a>}
       {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
       : !live ? (
         <div class="panel" style="margin-top:24px">
-          <h2>Publish your profile first</h2>
+          <h2>Publish your profile to start</h2>
           <div class="row" style="margin-top:16px"><a class="btn-app" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>
         </div>
       ) : !kind ? (

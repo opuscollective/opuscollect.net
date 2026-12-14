@@ -42,10 +42,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 <BaseLayout title={r.title === 'Untitled' ? 'New release' : r.title} noindex assistant={false} messages={false}>
   <section class="app">
     <div class="pg pg--read">
-      <h1 class="pg-title" style="margin-bottom:12px">{r.title === 'Untitled' ? (r.released ? 'Add a past release' : 'New release') : r.title}</h1>
-      <p class="app__lead">{r.released
-        ? 'Add a release that’s already out, credit who worked on it, and publish it to your record.'
-        : 'Plan the release, line up the people on it, and publish it when it’s out. Everything stays private until you publish.'}</p>
+      <h1 class="pg-title">{r.title === 'Untitled' ? (r.released ? 'Add a past release' : 'New release') : r.title}</h1>
 
       <div class="notice" style="margin-top:20px">
         {r.status === 'published'
@@ -85,7 +82,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 
         <div class="panel">
           <h2>Sound</h2>
-          <p class="dim">The vibe of the release. Opus uses it to find people whose sound fits, and the moods carry over to everyone credited.</p>
+          <p class="dim">Used to match people whose sound fits.</p>
           <fieldset class="field" style="border:0;padding:0;margin:16px 0 0"><legend>Genres <span class="dim">(up to {LIMITS.genres})</span></legend>
             <div class="chips" data-chips="genres" data-max={LIMITS.genres}>{GENRES.map((g) => <label class="chip"><input type="checkbox" value={g} checked={r.genres.includes(g)} /><span>{g}</span></label>)}</div>
           </fieldset>
@@ -96,14 +93,14 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 
         <div class="panel">
           <h2>Tracks</h2>
-          <p class="dim">In order. A single can have one track or none.</p>
+          
           <div class="mb-tracks" data-tracks></div>
           <button type="button" class="btn-app btn-app--ghost" data-add-track>Add track</button>
         </div>
 
         <div class="panel">
           <h2>Where to listen</h2>
-          <p class="dim">{r.released ? 'Links to the release on streaming services.' : 'Add these on release day.'}</p>
+          <p class="dim">{r.released ? 'Streaming links.' : 'Add these on release day.'}</p>
           <div class="grid-2" style="margin-top:16px">
             {RELEASE_LINK_KEYS.map((k) => <label class="field"><span>{RELEASE_LINK_LABEL[k]}</span><input class="input" name={`link:${k}`} value={r.links[k] ?? ''} maxlength="500" placeholder={k === 'other' ? 'https://…' : ''} /></label>)}
           </div>
@@ -120,7 +117,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
       <!-- Credits -->
       <div class="panel" id="credits">
         <h2>Credits</h2>
-        <p class="dim">Search World to credit someone. They get a request, and the credit links to their profile once they confirm. For people who aren’t on Opus yet, type their name.</p>
+        <p class="dim">They confirm the credit. Not on Opus? Type their name.</p>
         {groups.map((g) => (
           <div class="mb-group" style="margin-top:18px">
             {(r.tracks.length > 0) && <h3>{g.label}</h3>}
@@ -149,7 +146,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
             <input class="input" name="name" maxlength="80" autocomplete="off" placeholder="Search World, or type a name" data-person />
             <div class="mb-picked" data-picked hidden><b data-picked-name></b><button type="button" class="mb-x" data-unpick aria-label="Choose someone else">×</button></div>
             <div class="mb-suggest" data-suggest role="listbox"></div>
-            <small data-person-hint>Pick someone from the list to link their profile. Anything else is added as a plain name.</small>
+            <small data-person-hint>Pick from the list to link a profile, or add a plain name.</small>
           </div>
           <label class="field" data-note-field hidden><span>Message with the request <span class="dim">(optional)</span></span><textarea class="textarea" name="note" maxlength="400" rows="2" placeholder="Thanks for the mix on this one."></textarea></label>
           <div data-status class="form-status"></div>
@@ -160,8 +157,8 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
       <!-- Find people -->
       <div class="panel" id="find">
         <h2>Find people for this song</h2>
-        <p class="dim">World members ranked by how well their sound fits this release: their genres, plus the moods of releases they’re confirmed on.</p>
-        {!hasVibe && <p class="notice notice--warn" style="margin-top:14px">Pick genres and moods under <b>Sound</b> and save. That’s what matching uses.</p>}
+        <p class="dim">Members whose sound fits this release.</p>
+        {!hasVibe && <p class="notice notice--warn" style="margin-top:14px">Pick genres and moods under <b>Sound</b> and save.</p>}
         <form class="form" data-find novalidate style="margin-top:18px">
           <div class="grid-2">
             <label class="field"><span>Who do you need?</span>
@@ -181,7 +178,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 
       <div class="panel">
         <h2>Delete release</h2>
-        <p class="dim">Removes the release, its tracks and every credit on it, including from other members’ profiles.</p>
+        <p class="dim">Removes it and every credit on it, including on other profiles.</p>
         <div class="row" style="margin-top:14px"><button type="button" class="btn-app btn-app--danger" data-delete>Delete release</button></div>
       </div>
     </div>

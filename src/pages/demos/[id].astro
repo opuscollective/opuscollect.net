@@ -48,18 +48,18 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
     <article class="pg dm dmp" data-demo={d.id} data-k={k ?? undefined}>
       <a class="dm__back" href={listener ? '/demos?tab=open' : '/demos'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Demos</a>
 
-      {removed && <p class="notice notice--error"><b>This demo was taken down by Opus.</b> Only you can see it. You can delete it from Details, or write to us if you think this is a mistake.</p>}
+      {removed && <p class="notice notice--error"><b>Opus took this demo down.</b> Only you can see it. Delete it from Details, or write to us if this is a mistake.</p>}
 
       <header class="dmp__head">
         <div class="dmp__id">
           <p class="dmp__state">
             {inside && <span class:list={['dmr__vis', `dmr__vis--${d.visibility}`]}>{AUDIENCE[d.audience].label}</span>}
             {work ? <span>Finished</span> : <span>Demo</span>}
-            <span>Updated {ago(d.updatedAt).toLowerCase()}</span>
+            <span>{ago(d.updatedAt)}</span>
           </p>
           <h1 class="pg-title dmp__title">{d.title}</h1>
-          <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} line={owner ? 'You' : 'Owner'} /></div>
-          {d.needs.length > 0 && !work && <p class="dmp__need"><b>Needs</b> {d.needs.map(needLabel).join(', ')}</p>}
+          {!owner && <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} size="sm" line={owner ? 'You' : ''} /></div>}
+          {d.needs.length > 0 && !work && <p class="dmp__chips" aria-label="Needs">{d.needs.map((n) => <span>{needLabel(n)}</span>)}</p>}
           {d.context && <p class="dmp__ctx">{d.context}</p>}
           {meta && <p class="dmp__meta">{meta}</p>}
           {work && <p class="dmp__done"><b>Released as</b> <a class="link" href={work.href}>{work.title}</a></p>}
@@ -67,11 +67,18 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
         {inside && !removed && (
           <div class="pg-acts dmp__acts">
             {owner && <button class="btn-app" type="button" data-up-open="version" data-sheet-open="sheet-up">New version</button>}
-            {collab && a.contribute && <button class="btn-app" type="button" data-up-open="contribution" data-sheet-open="sheet-up">Send a contribution</button>}
-            <a class="btn-app btn-app--ghost" href={`/sessions/new?demo=${d.id}`}>Start a session</a>
-            {owner && <button class="btn-app btn-app--ghost" type="button" data-up-open="file" data-sheet-open="sheet-up">Add a file</button>}
-            {cur?.canDownload && <a class="btn-app btn-app--ghost" href={cur.src + '?download=1'} download>Download</a>}
-            {owner && <button class="btn-app btn-app--ghost" type="button" data-sheet-open="sheet-settings">Details and privacy</button>}
+            {collab && a.contribute && <button class="btn-app" type="button" data-up-open="contribution" data-sheet-open="sheet-up">Send contribution</button>}
+            <a class="btn-app btn-app--ghost" href={`/sessions/new?demo=${d.id}`}>Start session</a>
+            {(owner || cur?.canDownload) && (
+              <details class="dmp__more">
+                <summary class="btn-app btn-app--ghost" aria-label="More actions"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary>
+                <div class="menu dmp__menu">
+                  {owner && <button class="menu__row" type="button" data-up-open="file" data-sheet-open="sheet-up">Add a file</button>}
+                  {cur?.canDownload && <a class="menu__row" href={cur.src + '?download=1'} download>Download</a>}
+                  {owner && <button class="menu__row" type="button" data-sheet-open="sheet-settings">Details and privacy</button>}
+                </div>
+              </details>
+            )}
           </div>
         )}
       </header>
@@ -112,7 +119,6 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
               <div class="state">
                 <span class="state__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></span>
                 <h3>{owner ? 'No audio yet' : 'Nothing to play yet'}</h3>
-                {owner && <p>Upload the first version and the waveform appears here.</p>}
                 {owner && !removed && <div class="state__acts"><button class="btn-app" type="button" data-up-open="version" data-sheet-open="sheet-up">Upload audio</button></div>}
               </div>
             )}
@@ -172,11 +178,11 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
               </ul>
             </section>
           )}
-          {owner && paidOn && <p class="dmp__hint">Would you rather pay a professional for part of this? <a class="link" href={'/opportunities/new?demo=' + d.id}>Post a paid opportunity</a>. Paid work is separate: collaborating here never means anyone owes payment.</p>}
+          {owner && paidOn && <p class="dmp__hint"><a class="link" href={'/opportunities/new?demo=' + d.id}>Post a paid opportunity</a> for part of this. Collaborating here is never paid by default.</p>}
 
           {inside && !removed && (
             <section class="dmp__sec o-7" id="notes">
-              <div class="sec-head"><h2>Notes</h2>{collaborators.length > 0 && <small>Shared with the people working on this</small>}</div>
+              <div class="sec-head"><h2>Notes</h2>{collaborators.length > 0 && <small>Shared with collaborators</small>}</div>
               {notes.length > 0 && (
                 <ul class="dmp__notes" role="list">
                   {notes.map((n) => (
@@ -188,7 +194,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
                   ))}
                 </ul>
               )}
-              <form class="dmp__note" data-note><textarea class="textarea" name="body" maxlength={DEMO_LIMITS.noteMax} rows="2" placeholder={collaborators.length ? 'Write to the people working on this.' : 'A note to yourself: what it needs, what to try next.'} required></textarea><button class="btn-app btn-app--ghost" type="submit">Add note</button></form>
+              <form class="dmp__note" data-note><textarea class="textarea" name="body" maxlength={DEMO_LIMITS.noteMax} rows="2" placeholder={collaborators.length ? 'Write to collaborators' : 'A note to yourself'} required></textarea><button class="btn-app btn-app--ghost" type="submit">Add note</button></form>
             </section>
           )}
         </div>
@@ -197,25 +203,25 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
           {/* The one thing a listener can do next, decided by who they are. */}
           {listener && !work && (
             <section class="dmp__sec o-1" data-ask>
-              <div class="sec-head"><h2>Work on this</h2></div>
               <div class="dmp__go">
                 {reqS?.status === 'accepted' ? (
-                  <div class="dmp__told"><p><b>{d.owner.name} said yes to a session.</b> Pick a time that suits you both, or start one now.</p><a class="btn-app" href={`/sessions/new?demo=${d.id}`}>Start a session</a></div>
+                  <div class="dmp__told"><p><b>{d.owner.name} said yes.</b> Pick a time, or start now.</p><a class="btn-app" href={`/sessions/new?demo=${d.id}`}>Start a session</a></div>
                 ) : reqS?.status === 'pending' ? (
-                  <div class="dmp__told"><p><b>You asked for a session.</b> {d.owner.name} will answer; you’ll get a notification.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqS.id })} data-done="Request withdrawn">Withdraw</button></div>
+                  <div class="dmp__told"><p><b>Session requested.</b> You’ll be notified.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqS.id })} data-done="Request withdrawn">Withdraw</button></div>
                 ) : null}
                 {reqC?.status === 'pending' && (
-                  <div class="dmp__told"><p><b>You asked to contribute.</b> If {d.owner.name} accepts, the files open up to you here.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqC.id })} data-done="Request withdrawn">Withdraw</button></div>
+                  <div class="dmp__told"><p><b>Contribution requested.</b> You’ll be notified.</p><button class="btn-app btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'withdraw', requestId: reqC.id })} data-done="Request withdrawn">Withdraw</button></div>
                 )}
                 {(!reqS || reqS.status === 'declined') && (!reqC || reqC.status === 'declined') && (
                   <>
-                    <button class="btn-app btn-app--lg btn-app--block" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Request a session</button>
-                    <button class="btn-app btn-app--lg btn-app--block btn-app--ghost" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Request to contribute</button>
-                    <p class="dmp__hint">A session is the two of you working on it live. Contributing is on your own time: if {d.owner.name.split(' ')[0]} accepts, you get the files, work in your own software and send your part back here.</p>
+                    <div class="dmp__ask2">
+                      <button class="btn-app" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Request session</button>
+                      <button class="btn-app btn-app--ghost" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Contribute</button>
+                    </div>
                   </>
                 )}
-                {(reqS?.status === 'pending' && !reqC) && <button class="dmp__alt" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Or request to contribute on your own time</button>}
-                {(reqC?.status === 'pending' && !reqS) && <button class="dmp__alt" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Or request a session</button>}
+                {(reqS?.status === 'pending' && !reqC) && <button class="dmp__alt" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Contribute instead</button>}
+                {(reqC?.status === 'pending' && !reqS) && <button class="dmp__alt" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Request a session instead</button>}
               </div>
             </section>
           )}
@@ -233,7 +239,7 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
                       <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-act={JSON.stringify({ action: 'decline', requestId: r.id })} data-done="Declined">Decline</button>
                       {r.by.handle && <a class="btn-app btn-app--sm btn-app--ghost" href={'/' + r.by.handle}>Profile</a>}
                     </div>
-                    <small class="dmp__hint">{r.kind === 'session' ? 'Accepting lets you two set up a session. It opens no files.' : 'Accepting lets them hear the project, download the files you allow and send a contribution.'}</small>
+                    <small class="dmp__hint">{r.kind === 'session' ? 'Opens no files.' : 'They can hear it, download what you allow and send files back.'}</small>
                   </li>
                 ))}
                 {toStart.map((r) => (
@@ -251,11 +257,11 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
 
           {inside && !removed && (
             <section class="dmp__sec o-6" id="access">
-              <div class="sec-head"><h2>Who can hear it</h2>{owner && <button type="button" data-sheet-open="sheet-settings">Change</button>}</div>
+              <div class="sec-head"><h2>Audience</h2>{owner && <button type="button" data-sheet-open="sheet-settings">Change</button>}</div>
               {owner ? (
                 <p class="dmp__acc"><b>{AUDIENCE[d.audience].label}</b><span>{AUDIENCE[d.audience].line}</span></p>
               ) : (
-                <p class="dmp__acc"><b>Your access</b><span>You can listen{a.download ? ' and download the files the owner allows' : ''}{a.contribute ? ', and send contributions' : ''}.</span></p>
+                <p class="dmp__acc"><b>Your access</b><span>Listen{a.download ? ', download' : ''}{a.contribute ? ', contribute' : ''}</span></p>
               )}
             </section>
           )}
@@ -280,13 +286,12 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
                   ))}
                 </ul>
               )}
-              {owner && collaborators.length === 0 && <p class="dmp__hint">Nobody else is on this demo yet.</p>}
               {owner && (
                 <div class="dmp__invite" data-invite>
-                  <label class="field"><span>Add someone you’re connected with</span><input class="input" type="search" data-invite-q placeholder="Search by name" autocomplete="off" /></label>
+                  <label class="field"><span>Add a connection</span><input class="input" type="search" data-invite-q placeholder="Search by name" autocomplete="off" /></label>
                   <ul class="dmp__found" data-invite-list role="list" hidden></ul>
                   <p class="field__error" data-invite-err role="alert" hidden></p>
-                  <p class="dmp__hint">They can listen to everything here. Downloading and contributing are separate and yours to switch off. {d.visibility === 'private' && 'Adding someone makes this demo Shared.'}</p>
+                  <p class="dmp__hint">They can listen. Download and contribute are separate switches.</p>
                 </div>
               )}
             </section>
@@ -321,8 +326,8 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
                 <select class="select input" name="kind" data-kinds-file={JSON.stringify(FILE_KINDS)} data-kinds-contribution={JSON.stringify(NEEDS)}></select>
               </label>
               <label class="field" data-up-label hidden><span>Name <small>Optional</small></span><input class="input" name="label" maxlength={DEMO_LIMITS.labelMax} placeholder="Verse 2 idea" /></label>
-              <label class="field"><span>Note <small>Optional</small></span><input class="input" name="note" maxlength="300" placeholder="What changed, or what to listen for." /></label>
-              <label class="check"><input type="checkbox" name="rights" /><span>This is mine, or I have the right to share it here.</span></label>
+              <label class="field"><span>Note <small>Optional</small></span><input class="input" name="note" maxlength="300" placeholder="What changed" /></label>
+              <label class="check"><input type="checkbox" name="rights" /><span>This is mine to share.</span></label>
               <p class="notice notice--error form-status" data-up-status role="alert"></p>
               <div class="dmn__bar" data-up-bar hidden><i data-up-fill></i></div>
             </div>
@@ -336,8 +341,8 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
           <form class="dmp__sf" data-ask-form>
             <div class="sheet__head"><h2 data-ask-title>Request a session</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
             <div class="sheet__body dmp__sb">
-              <label class="field"><span>Say what you hear for it <small>Optional</small></span><textarea class="textarea" name="note" maxlength="300" rows="4" placeholder="A verse, a hook, a mix idea."></textarea></label>
-              <p class="dmp__hint">Sending a request doesn’t start anything or open any files. {d.owner.name.split(' ')[0]} sees your profile and decides.</p>
+              <label class="field"><span>Note <small>Optional</small></span><textarea class="textarea" name="note" maxlength="300" rows="3" placeholder="What you hear for it"></textarea></label>
+              <p class="dmp__hint">Opens no files. {d.owner.name.split(' ')[0]} decides.</p>
             </div>
             <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app" type="submit">Send request</button></div>
           </form>
@@ -363,23 +368,23 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
                     <input class="input" readonly value={linkUrl} data-link-url aria-label="Private link" />
                     <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-link-copy>Copy</button>
                     <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-link-new>Make a new link</button>
-                    <small>Anyone with this link who is signed in to Opus can listen, and can pass it on. A new link stops the old one at once.</small>
+                    <small>Signed-in members with this link can listen and pass it on. A new link stops the old one.</small>
                   </div>
                 )}
-                {collaborators.length > 0 && <small>Only me closes it to the {collaborators.length === 1 ? 'person' : `${collaborators.length} people`} you added, straight away. They stay on the list for when you share it again.</small>}
+                {collaborators.length > 0 && <small>Only me closes it to people you added, at once.</small>}
               </fieldset>
               <fieldset class="field">
-                <legend>What does it need?</legend>
+                <legend>Needs</legend>
                 <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} checked={d.needs.includes(k)} /><span>{label}</span></label>)}</div>
               </fieldset>
-              <label class="field"><span>About it</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3">{d.context}</textarea></label>
+              <label class="field"><span>Note</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3">{d.context}</textarea></label>
               <div class="dmn__trio">
                 <label class="field"><span>BPM</span><input class="input" name="bpm" inputmode="numeric" maxlength="3" value={d.bpm ?? ''} /></label>
                 <label class="field"><span>Key</span><input class="input" name="musicKey" maxlength="16" value={d.musicKey} /></label>
                 <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" value={d.genre} /></label>
               </div>
               <p class="notice notice--error form-status" data-edit-status role="alert"></p>
-              <p class="dmp__hint">Anyone you let listen can record what they hear, and a file someone has downloaded can’t be taken back. Removing a person or going Private stops everything from that moment on.</p>
+              <p class="dmp__hint">Listeners can record what they hear, and a download can’t be taken back. Going Private or removing someone stops access at once.</p>
             </form>
 
             <div class="dmp__fin">
@@ -389,16 +394,16 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
               ) : myWorks.length ? (
                 <form class="row" data-work><select class="select input" name="workId" aria-label="Your works" required><option value="">Choose the released work</option>{myWorks.map((w) => <option value={w.id}>{w.title}</option>)}</select><button class="btn-app btn-app--ghost" type="submit">Link</button></form>
               ) : (
-                <p>When it’s released, <a class="link" href="/works/add">add it to your Works</a>, then link it here. The demo and its history stay.</p>
+                <p>Released? <a class="link" href="/works/add">Add it to Works</a>, then link it here.</p>
               )}
               {inRecord.length > 0 && (
-                <p class="dmp__hint">In the record: {inRecord.map((c) => `${c.by.name} (${needLabel(c.kind).toLowerCase() || 'contribution'})`).join(', ')}. Opus doesn’t add credits, splits or ownership for you. {work ? <>Add each person on <a class="link" href={`/works/${work.id}`}>the work</a>; they confirm their own credit.</> : 'Once it’s linked to a work, add each person there; they confirm their own credit.'}</p>
+                <p class="dmp__hint">In the record: {inRecord.map((c) => `${c.by.name} (${needLabel(c.kind).toLowerCase() || 'contribution'})`).join(', ')}. Opus adds no credits or splits: {work ? <>credit each person on <a class="link" href={`/works/${work.id}`}>the work</a>.</> : 'credit each person on the work once linked.'}</p>
               )}
             </div>
 
             <div class="dmp__danger">
               <h3>Delete this demo</h3>
-              <p>Removes the demo and every file in it, for you and for everyone you shared it with.</p>
+              <p>Removes it and every file, for everyone.</p>
               <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this demo?" data-confirm-text="The demo and every file in it are removed for good." data-confirm-yes="Delete demo">Delete demo</button>
             </div>
           </div>
@@ -416,6 +421,10 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
 </BaseLayout>
 
 <script>
+  document.querySelectorAll<HTMLDetailsElement>('.dmp__more').forEach((dt) => {
+    dt.addEventListener('click', (e) => { if ((e.target as Element).closest('.menu__row')) setTimeout(() => (dt.open = false), 0); });
+    document.addEventListener('click', (e) => { if (!dt.contains(e.target as Node)) dt.open = false; });
+  });
   import { carryOver, initPlayers } from '@/scripts/demo-player';
   import { measure, problemWith, sendFile } from '@/scripts/demo-upload';
   initPlayers();
@@ -558,9 +567,9 @@ const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted'
       const q = <T extends HTMLElement>(s: string) => up.querySelector<T>(s)!;
       let role: 'version' | 'file' | 'contribution' = 'version', busy = false;
       const WORDS = {
-        version: ['New version', 'The version you have now is kept. The new one becomes the current version.'],
-        file: ['Add a file', 'An instrumental, an acapella, a stem, a reference. Collaborators can download it unless you switch that off.'],
-        contribution: ['Send a contribution', 'Your part, bounced from your own software. It is added beside the owner’s files; nothing of theirs changes.'],
+        version: ['New version', 'The current version is kept.'],
+        file: ['Add a file', 'Collaborators can download it unless you switch that off.'],
+        contribution: ['Send a contribution', 'Added beside the owner’s files.'],
       } as const;
       root.querySelectorAll<HTMLElement>('[data-up-open]').forEach((b) => b.addEventListener('click', () => {
         role = b.dataset.upOpen as typeof role;

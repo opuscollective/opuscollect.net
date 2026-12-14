@@ -18,7 +18,7 @@ const p = await c.newPage(); const errs = watch(p, 'works');
 const title = 'Midnight Drive ' + Date.now().toString(36).slice(-4);
 
 await p.goto(BASE + '/works/mine'); await shot(p, 'mine-empty');
-check(await p.isVisible('text=Add your first work') || await p.isVisible('text=On your profile'), 'My Works shows a way to add');
+check(await p.isVisible('text=No works yet') || await p.isVisible('text=On your profile'), 'My Works shows a way to add');
 
 // Search with every catalogue unreachable
 await p.goto(BASE + '/works/add');

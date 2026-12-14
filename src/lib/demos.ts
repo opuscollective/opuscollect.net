@@ -67,10 +67,10 @@ export const VISIBILITY: Record<Visibility, { label: string; line: string }> = {
 /** What the owner picks (Bogo 2026-12-14): four audiences, plus the older "people you add" that a Demo with collaborators already has. */
 export type Audience = 'public' | 'connections' | 'link' | 'private' | 'people';
 export const AUDIENCE: Record<Audience, { label: string; line: string }> = {
-  public: { label: 'Public', line: 'Members can find it and listen.' },
-  connections: { label: 'Connections only', line: 'Your connections can listen.' },
-  link: { label: 'Private link', line: 'Only members with the link can listen.' },
-  private: { label: 'Only me', line: 'Nobody else.' },
+  public: { label: 'Public', line: 'Any member can find and hear it. No one downloads unless you allow it.' },
+  connections: { label: 'Connections only', line: 'Your connections can hear it. No downloads unless you allow it.' },
+  link: { label: 'Private link', line: 'Members with the link can hear it. No downloads unless you allow it.' },
+  private: { label: 'Only me', line: 'Only you.' },
   people: { label: 'People you add', line: 'You and the people you add.' },
 };
 /** The four a member can choose. */
