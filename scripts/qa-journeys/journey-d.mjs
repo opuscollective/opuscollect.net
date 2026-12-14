@@ -62,7 +62,9 @@ await SR('D7 other member finds the studio in World (Studios), opens card and pa
 const book = async (day, time, msg) => {
   await R.p.goto(BASE + '/studios/' + handle); await R.p.waitForTimeout(1500); await dismissHints(R.p);
   const prefilled = { name: await R.p.inputValue('input[name=name]'), email: await R.p.inputValue('input[name=email]') };
-  await R.p.locator('button', { hasText: new RegExp('^' + day) }).first().click(); await R.p.waitForTimeout(600);
+  // The wanted day can be closed by the studio's notice period late in the day before: take the next open day with that name then.
+  const days = R.p.locator('button:not([disabled])', { hasText: new RegExp('^' + day) });
+  await days.first().click(); await R.p.waitForTimeout(600);
   // The wanted slot may be inside the studio's notice period depending on when the check runs: take the first open one then.
   const want = R.p.locator('button', { hasText: time }).first();
   if (await want.count()) await want.click(); else await R.p.locator('button', { hasText: /^\d{1,2}:\d\d (AM|PM)$/ }).first().click();

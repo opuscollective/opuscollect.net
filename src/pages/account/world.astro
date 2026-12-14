@@ -55,7 +55,7 @@ const ICON: Record<string, string> = {
     <div class="pg hm">
       <header class="pg-head"><h1 class="pg-title hm__t">Home</h1></header>
 
-      <div class:list={['hm__cols', { 'hm__cols--solo': !profile }]}>
+      <div class:list={['hm__cols', { 'hm__cols--solo': !profile, 'hm__cols--quiet': !!profile && notes.length === 0 && !step }]}>
         <div class="hm__main">
           {/* The phone top bar's bell lands on #for-you. With nothing waiting, one quiet line, and only when someone came to look. */}
           {notes.length === 0 && <p class="hm__none" id="for-you">You’re all caught up.</p>}
@@ -105,37 +105,37 @@ const ICON: Record<string, string> = {
         <a class="hm-tile" href="/works/mine" style="--h: 196">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.works}></svg>
           <span class="hm-tile__t">Works</span>
-          <span class="hm-tile__s">Your releases, credits and résumé.</span>
+          <span class="hm-tile__s">Releases and credits.</span>
         </a>
         {svcOn && <a class="hm-tile" href="/services" style="--h: 168">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.services}></svg>
           <span class="hm-tile__t">Services</span>
-          <span class="hm-tile__s">Paid work, inquiries and your projects.</span>
+          <span class="hm-tile__s">Paid work and projects.</span>
         </a>}
         <a class="hm-tile" href="/business" style="--h: 14">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.studio}></svg>
           <span class="hm-tile__t">Studios</span>
-          <span class="hm-tile__s">Studios you list, bookings and requests.</span>
+          <span class="hm-tile__s">Listings and bookings.</span>
         </a>
         <a class="hm-tile" href="/clans/mine" style="--h: 216">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.groups}></svg>
           <span class="hm-tile__t">Groups</span>
-          <span class="hm-tile__s">The bands and crews you’re in, and their chat.</span>
+          <span class="hm-tile__s">Your bands and crews.</span>
         </a>
         <a class="hm-tile" href="/network" style="--h: 150">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.network}></svg>
           <span class="hm-tile__t">Network</span>
-          <span class="hm-tile__s">Your connections and who’s waiting to connect.</span>
+          <span class="hm-tile__s">Connections and requests.</span>
         </a>
         <a class="hm-tile" href="/world/cities" style="--h: 268">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.city}></svg>
           <span class="hm-tile__t">Cities</span>
-          <span class="hm-tile__s">The cities you follow and what’s happening there.</span>
+          <span class="hm-tile__s">Cities you follow.</span>
         </a>
         <a class="hm-tile" href="/account" style="--h: 34">
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.settings}></svg>
           <span class="hm-tile__t">Settings</span>
-          <span class="hm-tile__s">Account, password and appearance.</span>
+          <span class="hm-tile__s">Account and appearance.</span>
         </a>
         </div>
       </section>
@@ -158,6 +158,14 @@ const ICON: Record<string, string> = {
   html { scroll-behavior: smooth; }
   .hm__cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(32px, 5vw, 72px); align-items: start; }
   .hm__cols--solo { grid-template-columns: minmax(0, 1fr); }
+  /* Nothing waiting and no next step: the member's block takes the row, so there is no empty column beside it. */
+  .hm__cols--quiet { grid-template-columns: minmax(0, 1fr); }
+  .hm__cols--quiet .hm__main { display: contents; }
+  @media (min-width: 961px) {
+    .hm__cols--quiet .hm__side { position: static; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: center; gap: clamp(32px, 5vw, 72px); }
+    .hm__cols--quiet .hm__side .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hm__cols--quiet .hm__side .rows > li + li .rowi::before { top: 14px; bottom: 14px; left: 0; right: auto; width: 1px; height: auto; }
+  }
   .hm__main { min-width: 0; display: grid; gap: clamp(32px, 4vw, 48px); }
   .hm__main:empty { display: none; }
   .hm__sec { min-width: 0; }
