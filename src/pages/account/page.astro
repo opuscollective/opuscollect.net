@@ -257,7 +257,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__row { display: flex; flex-wrap: wrap; gap: 10px; }
   .pg__share { margin: 0; font-size: var(--fs-sub); color: var(--text-3); } .pg__share b { color: var(--text-2); font-weight: var(--fw-ui); word-break: break-all; }
   .pg__copy { border: 0; background: none; color: var(--text); text-decoration: underline; cursor: pointer; font: inherit; }
-  @media (max-width: 430px) { .so__chip, .so__x, .so__open, .pg__copy, .pg__mini { min-height: 44px; min-width: 44px; } .so__open, .pg__copy { display: inline-flex; align-items: center; } }
+  @media (max-width: 430px) { .so__chip, .so__x, .so__open, .pg__copy, :global(.pg__mini) { min-height: 44px; min-width: 44px; } .so__open, .pg__copy { display: inline-flex; align-items: center; } }
 </style>
 
 <script>
