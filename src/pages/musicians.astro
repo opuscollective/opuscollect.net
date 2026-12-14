@@ -1,8 +1,4 @@
 ---
-/** Musicians now live in World. The address still works and carries a search or a specialty across. */
-export const prerender = false;
-const u = new URL('/world', Astro.url.origin);
-u.searchParams.set('type', 'musician');
-for (const k of ['q', 'specialty', 'city']) { const v = Astro.url.searchParams.get(k); if (v) u.searchParams.set(k, v); }
-return Astro.redirect(u.pathname + u.search, 301);
+import WorldApp from '@/components/world/WorldApp.astro';
 ---
+<WorldApp kind="musician" title="Musicians" description="Independent artists, producers, engineers and songwriters on Opus." />

@@ -1,5 +1,5 @@
 ---
-/** Future is off (Bogo 2026-12-08). Its data stays; what it held for a member lives in My Events. */
+/** Future is off (Bogo 2026-12-08). Its data stays; what it held lives in Events (Our Future) and My Events (My Future). */
 export const prerender = false;
-return Astro.redirect('/events/mine', 302);
+return Astro.redirect(Astro.url.searchParams.get('tab') === 'our' ? '/events' : '/events/mine', 302);
 ---
