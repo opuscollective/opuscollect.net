@@ -125,7 +125,7 @@ export async function studioChecklist(db: D1Database, s: Studio, emailVerified: 
     { key: 'details', label: 'Studio name, type, city and a description (40+ characters)', done: !!(s.name && s.placeId && s.bio.trim().length >= 40), href: '/business/studio' },
     { key: 'photo', label: 'A main photo of the studio', done: !!s.photoKey, href: '/business/studio#photos' },
     { key: 'services', label: 'At least one service with a price', done: services.length > 0, href: '/business/services' },
-    { key: 'hours', label: 'Weekly hours for booking sessions', done: !needsHours || rules.length > 0, href: '/business/hours' },
+    { key: 'hours', label: 'Weekly hours for booking sessions', done: services.length > 0 && (!needsHours || rules.length > 0), href: '/business/hours' },
   ];
   return { steps, ready: steps.every((x) => x.done), services, rules };
 }

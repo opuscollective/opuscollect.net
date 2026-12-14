@@ -1,0 +1,6 @@
+---
+// /bookings has no page of its own: a member's bookings are at /account/bookings (the links in More and the drawer go there).
+// Someone who types the shorter address lands on the real list instead of a 404.
+export const prerender = false;
+return Astro.redirect('/account/bookings', 302);
+---
