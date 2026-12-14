@@ -15,6 +15,8 @@ export function toast(text: string, o: ToastOptions = {}): void {
   t.className = 'toast m-essential' + (o.error ? ' toast--error' : '');
   t.innerHTML = o.error ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
   t.append(document.createTextNode(text));
+  // The same words twice (a handler bound twice, a retry) are one toast, not a stack of two (QA-16).
+  for (const e of Array.from(stack.children)) if (e.textContent === text) e.remove();
   while (stack.children.length > 1) stack.firstElementChild?.remove();
   stack.append(t);
   const gone = () => { t.classList.add('is-out'); setTimeout(() => t.remove(), 180); };

@@ -302,6 +302,7 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
   .sg__src a { color: var(--text-2); }
   .sg__fix { margin-top: 32px; max-width: var(--w-form); }
   .sg__fix summary { cursor: pointer; font-size: var(--fs-sub); color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+  @media (max-width: 760px) { .sg__fix summary { display: flex; align-items: center; min-height: 44px; } }
   .sg__fix form { display: grid; gap: 14px; margin-top: 16px; }
   .sg__fix-k { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
   .sg__fix-row { display: flex; gap: 8px; }

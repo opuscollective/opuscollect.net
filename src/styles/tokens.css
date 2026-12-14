@@ -52,8 +52,8 @@
   --danger-soft: rgba(163, 54, 43, 0.07);
   --warn-line: rgba(150, 110, 30, 0.45);
 
-  --shadow-c: rgba(10, 10, 14, 0.14);
-  --shadow-pop: 0 18px 48px -12px rgba(10, 10, 14, 0.22), 0 0 0 1px var(--line);
+  --shadow-c: rgba(10, 10, 10, 0.14);
+  --shadow-pop: 0 18px 48px -12px rgba(10, 10, 10, 0.22), 0 0 0 1px var(--line);
   --paper-band: #ffffff;       /* "paper" editorial sections */
   --wordmark: #ededed;         /* oversized footer wordmark */
   --logo-filter: invert(1);    /* the logo file is white; shown charcoal on light */

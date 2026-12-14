@@ -9,7 +9,7 @@ import { consentProblem } from '@/lib/consent';
 import { hasTable } from './schema';
 import { HttpError, audit, now } from './util';
 
-export type ConsentVia = 'email' | 'discord';
+export type ConsentVia = 'email' | 'discord' | 'spotify';
 export const MIN_AGE = LEGAL.minAge;
 export const AGE_MESSAGE = `Opus is for people ${LEGAL.minAge} and older. Confirm you’re ${LEGAL.minAge} or older to continue.`;
 export const DISCORD_CONSENT_MESSAGE = `To join with Discord, first confirm you’re ${LEGAL.minAge} or older and accept the terms, then continue with Discord.`;

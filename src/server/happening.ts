@@ -35,7 +35,7 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
   const [parties, events, dir, people, mine] = await Promise.all([
     soft(listPublicParties(env, t), []),
     soft(listPublicEvents(env.DB, { placeId: city.id, limit: 12 }, t), []),
-    soft(directory(env), { listings: [], includesSample: false }),
+    soft(directory(env, userId), { listings: [], includesSample: false }),
     soft(env.DB.prepare(
       `SELECT p.id, (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = p.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key, p.handle, p.display_name, p.photo_key, p.primary_specialty, p.created_at FROM profiles p JOIN places pl ON pl.id = p.place_id
        WHERE p.kind = 'musician' AND p.status = 'published' ${listed} AND coalesce(pl.metro_id, pl.id) = ? AND coalesce(p.location_visibility, 'city') IN ('city', 'metro')
@@ -49,7 +49,9 @@ export async function happeningIn(env: Env, metroId: string, userId: string | nu
   const inCity = (l: { location: { city: string }; metro?: { name: string } }) => l.metro?.name === city.name || l.location.city === city.name || l.location.city === `${city.name} area`;
   const studios = dir.listings.filter((l): l is StudioListing => l.kind === 'studio' && inCity(l)).slice(0, 4)
     .map((s) => ({ href: s.href ?? `/studios/${s.slug}`, name: s.name, photo: s.cover ?? s.photo ?? null, line: [s.priceFrom ? `From ${s.priceFrom}` : null, s.services.slice(0, 2).join(', ') || null].filter(Boolean).join(' · '), isSample: !!s.isSample }));
-  const ppl = people.map((r) => ({ id: r.id, href: `/${r.handle}`, name: r.display_name, photo: mediaUrl(r.photo_key) ?? mediaUrl(r.art_key), specialty: SPECIALTIES[r.primary_specialty as keyof typeof SPECIALTIES]?.label ?? 'Opus member', isNew: t - r.created_at < NEW_MS, at: r.created_at }));
+  // Only people World lists to this viewer (confirmed, not revoked, not blocked either way).
+  const listedIds = new Set(dir.listings.map((l) => l.id));
+  const ppl = people.filter((r) => listedIds.has(r.id)).map((r) => ({ id: r.id, href: `/${r.handle}`, name: r.display_name, photo: mediaUrl(r.photo_key) ?? mediaUrl(r.art_key), specialty: SPECIALTIES[r.primary_specialty as keyof typeof SPECIALTIES]?.label ?? 'Opus member', isNew: t - r.created_at < NEW_MS, at: r.created_at }));
   return {
     city, slug: citySlug(city.name), items,
     mine: mine.filter((m) => m.role === 'invited' || m.role === 'hosting' || m.role === 'performing').slice(0, 4).map((m) => ({ href: m.event.href, title: m.event.title, when: m.event.when, role: ROLE_LABEL[m.role] })),
@@ -72,7 +74,7 @@ const MONTH_MS = 31 * 86_400_000;
 const SHOWS = new Set(['performance', 'open_mic', 'showcase']);
 /** What an event is, said plainly on its card: a show, or the kind of event. */
 const eventKind = (category: string, label: string): { kind: HapKind; tag: string } => (SHOWS.has(category) ? { kind: 'show', tag: category === 'performance' ? 'Show' : label } : { kind: 'event', tag: category === 'other' ? 'Event' : label });
-const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ kind: 'song', key: 'song:' + s.id, when: 'new', at: s.at, href: '/feedback/' + s.id, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
+const song = (s: FeedbackTrack, withCity: boolean): HapRow => ({ kind: 'song', key: 'song:' + s.id, when: 'new', at: s.at, href: s.by.handle ? '/' + s.by.handle : s.url, title: s.title, sub: [s.by.name, withCity ? s.by.city : ''].filter(Boolean).join(' · '), image: s.artwork || null, tag: 'Song' });
 export const session = (s: OpenSession, withCity: boolean): HapRow => ({ kind: 'session', host: s.host.name, city: s.city, taken: s.taken, spots: s.spots, remote: s.remote, need: s.lookingFor, count: `${s.taken} / ${s.spots}`, key: 'osession:' + s.id, when: 'up', at: s.startAt, href: s.href, title: s.title,
   sub: [s.studio || s.host.name, withCity ? s.city : ''].filter(Boolean).join(' · '), image: s.host.photo, round: true, tag: 'Session', live: s.startAt <= Date.now() });
 const order = (rows: HapRow[]) => [...rows.filter((r) => r.when === 'up').sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at), ...rows.filter((r) => r.when === 'new').sort((a, b) => b.at - a.at)];

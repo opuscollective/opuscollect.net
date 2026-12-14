@@ -29,10 +29,11 @@ if (user && !failed) {
   } catch (e) { console.error('events: my cities', e); }
 }
 const mineIds = new Set(mine.map((e) => e.id));
-const rest = events.filter((e) => !mineIds.has(e.id));
 // Returning members: what they're hosting, playing or saved, first.
 let next: MyEvent[] = [];
 if (user) { try { next = (await myEvents(Astro.locals.runtime.env.DB, user.id)).filter((m) => m.event.startAt >= Date.now() - 3 * 3600_000).slice(0, 3); } catch (e) { console.error('events: mine', e); } }
+const nextIds = new Set(next.map((m) => m.event.id));
+const rest = events.filter((e) => !mineIds.has(e.id) && !nextIds.has(e.id));
 // Events from connected Discord servers live here, not under Sessions (Bogo 2026-12-03: an event is not a session).
 let fromDiscord: HapRow[] = [];
 try { fromDiscord = await discordEvents(Astro.locals.runtime.env); } catch (e) { console.error('events: discord', e); }
@@ -125,7 +126,7 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
             <div class="state__acts"><a class="btn-app" href={createHref}>Create an event</a></div>
           </div>
         ) : rest.length === 0 ? (
-          <p class="ev-sub">Every upcoming event right now is in your cities.</p>
+          <p class="ev-sub">Everything coming up is already above.</p>
         ) : (
           <div class="ev-grid">
             {rest.map((e) => (

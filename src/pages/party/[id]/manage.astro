@@ -78,6 +78,7 @@ const share = new URL(p.href, Astro.url).href;
 </BaseLayout>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   import { bindForm, status, values } from '@/scripts/form';
   const root = document.querySelector<HTMLElement>('[data-party-manage]');
   if (root) {
@@ -104,7 +105,7 @@ const share = new URL(p.href, Astro.url).href;
       b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy link'), 2000);
     });
     root.querySelector('[data-cancel]')!.addEventListener('click', async () => {
-      if (!confirm('Cancel this party? The link stops working and the uploaded files are deleted.')) return;
+      if (!(await confirmSheet({ title: 'Cancel this party?', text: 'The link stops working and the uploaded files are deleted.', yes: 'Cancel party', no: 'Keep it' }))) return;
       const r = await fetch(`/api/parties/${id}`, { method: 'DELETE' });
       if (r.ok) location.href = '/works/mine'; else status(form, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Couldn’t cancel.');
     });
@@ -149,7 +150,7 @@ const share = new URL(p.href, Astro.url).href;
       }));
       row.querySelector('[data-remove-visual]')?.addEventListener('click', async () => { await fetch(`/api/parties/${id}/media/${tid}?kind=visual`, { method: 'DELETE' }); location.reload(); });
       row.querySelector('[data-remove-track]')?.addEventListener('click', async () => {
-        if (!confirm('Leave this track out of the party? It stays in your work.')) return;
+        if (!(await confirmSheet({ title: 'Leave this track out?', text: 'It stays in your work.', yes: 'Leave it out', no: 'Keep it' }))) return;
         await fetch(`/api/parties/${id}/media/${tid}`, { method: 'DELETE' }); location.reload();
       });
     });

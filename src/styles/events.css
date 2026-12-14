@@ -1,14 +1,14 @@
 /* Events: product page, detail pages and the event poster used when an event has no image. */
 .ev-poster { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 3 / 2; padding: clamp(16px, 3vw, 28px); overflow: hidden;
-  background: #111214; color: #f2efea; border-radius: var(--r-card); isolation: isolate; }
+  background: #111111; color: #f4f4f4; border-radius: var(--r-card); isolation: isolate; }
 .ev-poster::before { content: ''; position: absolute; inset: -20%; z-index: -1;
   background: radial-gradient(60% 50% at 78% 18%, rgba(41, 151, 255, 0.34), transparent 70%), radial-gradient(50% 60% at 10% 100%, rgba(169, 199, 236, 0.18), transparent 70%); }
-.ev-poster--img { background: #111214 center / cover no-repeat; }
+.ev-poster--img { background: #111111 center / cover no-repeat; }
 .ev-poster--img::before { background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.55)); inset: 0; }
-.ev-poster__cat { font-size: var(--fs-meta); font-weight: var(--fw-title); letter-spacing: 0.04em; text-transform: uppercase; color: rgba(242, 239, 234, 0.72); }
+.ev-poster__cat { font-size: var(--fs-meta); font-weight: var(--fw-title); letter-spacing: 0.04em; text-transform: uppercase; color: rgba(244, 244, 244, 0.72); }
 .ev-poster__date { display: flex; align-items: baseline; gap: 10px; }
 .ev-poster__day { font-size: clamp(44px, 7vw, 76px); font-weight: 600; line-height: 0.9; letter-spacing: -0.04em; }
-.ev-poster__mon { font-size: var(--fs-ui); color: rgba(242, 239, 234, 0.8); }
+.ev-poster__mon { font-size: var(--fs-ui); color: rgba(244, 244, 244, 0.8); }
 .ev-poster--sm .ev-poster__day { font-size: 40px; }
 
 .ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 28px 20px; margin-top: 24px; }

@@ -43,7 +43,7 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
             {mine.map((m) => (
               <div class="cl-aff__row" data-membership={m.clan.id}>
                 <a href={m.clan.href}>
-                  <span class="cl-aff__ph" style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}></span>
+                  <span class="cl-aff__ph" style={m.clan.photo ? `background-image:url(${m.clan.photo})` : ''}>{!m.clan.photo && <img src="/images/oc-logo.png" alt="" width="22" height="14" />}</span>
                   <span><b>{m.clan.name}</b><small>{[m.clan.typeLabel, m.roles.join(', '), m.isAdmin && 'Admin'].filter(Boolean).join(' · ')}</small></span>
                 </a>
                 <button type="button" class="cl-leave" data-leave>Leave group</button>

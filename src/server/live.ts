@@ -25,6 +25,11 @@ export const LIVE_PAGE = 30;
 const STALE_MS = 15 * 60_000;
 const FOUR_H = 14_400_000;
 
+/** Discord upkeep (syncing events and voice rooms, sweeping rooms) never holds a list up for long: past `ms` the
+ * list is drawn from what is already stored and the upkeep finishes (or is retried on a later look). */
+const DISCORD_WAIT_MS = 1500;
+const within = (p: Promise<unknown>, ms = DISCORD_WAIT_MS) => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
+
 let partiesOk: Promise<boolean> | null = null;
 const partiesReady = (db: D1Database) => (partiesOk ??= db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'parties'").first().then((r) => !!r).catch(() => false));
 
@@ -43,7 +48,7 @@ async function sources(db: D1Database) {
 let memo: { at: number; v: LiveSummary } | null = null;
 /** How many sessions are live in each city, and how many are worldwide. */
 export async function liveSummary(env: Env, t = now()): Promise<LiveSummary> {
-  await Promise.all([syncDiscord(env, t), syncVoice(env, t)]);
+  await within(Promise.all([syncDiscord(env, t), syncVoice(env, t)]));
   if (memo && t - memo.at < 15_000 && t >= memo.at) return memo.v;
   const db = env.DB, src = await sources(db);
   const count = async (sql: string | null) => {
@@ -135,7 +140,7 @@ const isRoom = (r: HapRow) => r.src !== 'discord' || r.voice != null;
 
 /** Discord server Events that are live or coming up, for the Events page. */
 export async function discordEvents(env: Env, t = now()): Promise<HapRow[]> {
-  await syncDiscord(env, t).catch(() => undefined);
+  await within(syncDiscord(env, t));
   return (await upcomingExternal(env, t, 40)).filter((r) => !isRoom(r)).map(({ metroId: _m, ...r }) => r);
 }
 
@@ -157,7 +162,7 @@ async function withFaces(env: Env, rows: HapRow[]): Promise<HapRow[]> {
   return rows.map((r) => (r.key.startsWith('osession:') && faces.has(r.key.slice(9)) ? { ...r, faces: faces.get(r.key.slice(9)) } : r));
 }
 export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {
-  await Promise.all([syncDiscord(env, t), syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]);
+  await within(Promise.all([syncDiscord(env, t), syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]));
   const [own, fed] = await Promise.all([listOpenSessions(env.DB, null, t, 40).catch(() => []), upcomingExternal(env, t, 40)]);
   const rows: HapRow[] = [...own.map((s) => ({ ...session(s, true), live: s.startAt <= t })), ...fed.filter(isRoom).map(({ metroId: _m, ...r }) => r)];
   return withFaces(env, rows.sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at).slice(0, 60));

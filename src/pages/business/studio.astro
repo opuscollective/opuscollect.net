@@ -59,11 +59,13 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
     </div>
 
     <div id="st-rules" role="tabpanel" aria-labelledby="st-tab-rules" data-pane="rules" hidden={step !== 'rules'}>
+    {s.studioType !== 'remote' && (
     <div class="panel">
       <h2>Private address</h2>
       <p class="dim">Only you can see this. It is never shown on your page or the map. You share it with a customer yourself once you accept their booking.</p>
       <label class="field"><span>Street address</span><textarea class="textarea" name="privateAddress" rows="2" maxlength="300">{s.privateAddress}</textarea></label>
     </div>
+    )}
 
     <div class="panel" style="margin-top:16px">
       <h2>Booking rules</h2>

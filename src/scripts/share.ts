@@ -3,5 +3,5 @@ export async function shareOrCopy(url: string, title = 'Opus'): Promise<'shared'
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ title, url }); return 'shared'; } catch (e) { if ((e as Error)?.name === 'AbortError') return 'none'; }
   }
-  try { await navigator.clipboard.writeText(url); return 'copied'; } catch { window.prompt('Copy this link', url); return 'none'; }
+  try { await navigator.clipboard.writeText(url); return 'copied'; } catch { const { askSheet } = await import('./confirm-sheet'); await askSheet({ title: 'Copy this link', label: 'Link', value: url, yes: 'Done', readonly: true }); return 'none'; }
 }

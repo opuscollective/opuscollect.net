@@ -124,7 +124,10 @@ const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includ
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const founder = p.distinction === 'founder';
 const look = pageStyle(page.accent, page.backdrop, p.distinction);
-const metros = await connectionMetros(db, ownerId);
+// A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
+// connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
+const signedOut = !me;
+const metros = signedOut ? [] : await connectionMetros(db, ownerId);
 // Travel: home is the profile city. "Now in" and marked cities are the member's own word; connection counts are real.
 const homeMetro = homeMetroOf(p.placeId);
 const showPlace = p.locationVisibility === 'city' || p.locationVisibility === 'metro';
@@ -186,11 +189,11 @@ const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
 // Songs the member posted for feedback lead their Feed (Bogo 2026-11-28: the profile is where songs get heard and talked about).
-const songs = p.status === 'published' || isOwner ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
+const songs = !signedOut && (p.status === 'published' || isOwner) ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
 // Rating needs a confirmed member with a live profile; the server checks again on every tap.
 const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(viewer.id).first().catch(() => null));
 // Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
-const posted: FeedItem[] = p.status === 'published' || isOwner ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
+const posted: FeedItem[] = !signedOut && (p.status === 'published' || isOwner) ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
 const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
 // What the owner could still add, kept in one closed list at the foot of their own view.
 const leadPicked = !!lead && leadIds.includes(lead.id);
@@ -276,7 +279,7 @@ const ld = p.status === 'published' && !asVisitor ? JSON.stringify({
 }).replace(/</g, '\\u003c') : '';
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
-<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
@@ -346,9 +349,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </>
           ) : !viewer ? (
             <>
-              <a class="btn-app" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Connect</a>
-              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle + '?connect=1')}>Message</a>
-              <button class="btn-app btn-app--ghost" type="button" data-share>Share</button>
+              {/* A visitor gets one way in; connecting and messaging are for members. */}
+              <a class="btn-app" href="/sign-up">Join Opus</a>
+              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
             </>
           ) : (
             <>
@@ -673,7 +676,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
       <footer class="op-ft">
-        <a href={viewer ? '/world' : '/sign-up'}>Be a part of the collective. <i aria-hidden="true">→</i></a>
+        {!viewer && <a href="/sign-up">Be a part of the collective. <i aria-hidden="true">→</i></a>}
         <small>opuscollect.net</small>
       </footer>
     </div>
@@ -1053,9 +1056,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .op-ft { flex-direction: column; }
   }
   @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i { transition: none !important; } }
+  @media (max-width: 430px) { .pf-bio__more, .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } .pf-bio__more { display: inline-flex; align-items: center; } summary[aria-label^="Opus Verified"] { display: inline-grid; place-items: center; min-width: var(--h-ctl); min-height: var(--h-ctl); margin: -10px; } }
 </style>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
   import { initPlayers } from '@/scripts/demo-player';
   if (document.querySelector('[data-player]')) initPlayers();
   import '@/scripts/feedback-vote.ts';
@@ -1190,7 +1195,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   const cstatus = document.querySelector<HTMLElement>('[data-conn-status]');
   document.querySelectorAll<HTMLButtonElement>('[data-conn-act]').forEach((b) => b.addEventListener('click', async () => {
     const act = b.dataset.connAct!;
-    if (act === 'remove' && !confirm('Remove this connection? You can connect again later.')) return;
+    if (act === 'remove') { (b.closest('dialog') as HTMLDialogElement | null)?.close(); document.querySelector('details.mp__more')?.removeAttribute('open'); }
+    if (act === 'remove' && !(await confirmSheet({ title: 'Remove this connection?', text: 'You can connect again later.', yes: 'Remove', no: 'Keep it' }))) return;
     b.disabled = true; if (cstatus) cstatus.textContent = '';
     const r = await fetch(`/api/connections/${b.dataset.connId}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: act }) });
     if (r.ok) { location.href = location.pathname; return; }
@@ -1201,7 +1207,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   document.querySelector<HTMLButtonElement>('[data-block]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const on = b.dataset.block === 'on';
-    if (on && !confirm('Block this member? They won’t be able to send you requests, and any connection between you is removed.')) return;
+    (b.closest('dialog') as HTMLDialogElement | null)?.close();
+    document.querySelector('details.mp__more')?.removeAttribute('open');
+    if (on && !(await confirmSheet({ title: 'Block this member?', text: 'They won’t be able to send you requests, and any connection between you is removed.', yes: 'Block', no: 'Cancel' }))) return;
     const handle = location.pathname.split('/').pop();
     const r = await fetch('/api/connections/block', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, on }) });
     if (r.ok) location.reload();

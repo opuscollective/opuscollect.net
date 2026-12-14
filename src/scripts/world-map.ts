@@ -314,9 +314,12 @@ export async function mountWorldMap(
         if (!far) taken.push(r);
       }
     };
-    let namesRaf = 0;
-    const queueNames = () => { if (!namesRaf) namesRaf = requestAnimationFrame(() => { namesRaf = 0; placeNames(); }); };
-    map.on('move', queueNames); map.on('idle', queueNames); queueNames();
+    // placeNames reads every marker's box (a forced layout), so while the map moves it runs at most every 150 ms
+    // instead of every frame; it always runs once the map comes to rest.
+    let namesRaf = 0, namesAt = 0;
+    const queueNames = () => { if (!namesRaf) namesRaf = requestAnimationFrame(() => { namesRaf = 0; namesAt = performance.now(); placeNames(); }); };
+    const moveNames = () => { if (performance.now() - namesAt > 150) queueNames(); };
+    map.on('move', moveNames); map.on('moveend', queueNames); map.on('idle', queueNames); queueNames();
     // The Earth from space, under the street map, handing over to it before the imagery could soften.
     map.addSource('earth', { type: 'canvas', canvas: earth.canvas, coordinates: EARTH_COORDS, animate: false });
     map.addLayer({ id: 'earth', type: 'raster', source: 'earth',
@@ -347,7 +350,8 @@ export async function mountWorldMap(
     'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, ['min', 0.6, ['+', 0.18, ['*', 0.045, ['get', 'level']]]], 10, ['min', 0.3, ['+', 0.09, ['*', 0.022, ['get', 'level']]]]],
     'circle-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 1, ['+', 6, ['get', 'level']], 5, ['+', 20, ['*', 3, ['get', 'level']]], 8, 56, 11, 96, 14, 180],
   } });
-  window.addEventListener('opus:theme', () => { if (map.getLayer('territory')) map.setPaintProperty('territory', 'circle-color', accent()); });
+  const onTerritoryTheme = () => { if (map.getLayer('territory')) map.setPaintProperty('territory', 'circle-color', accent()); };
+  window.addEventListener('opus:theme', onTerritoryTheme);
 
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
@@ -400,10 +404,18 @@ export async function mountWorldMap(
     return btn;
   }
 
+  // DOM markers are bounded: only what is on screen (with a margin), and never more than MAX_MARKERS at once.
+  // Clusters keep the count low down to street level; this guards a very dense city at the closest zoom.
+  const MAX_MARKERS = 300;
   function renderMarkers() {
     const next = new Map<string, maplibregl.Marker>();
+    const b = map.getBounds();
+    const padLng = (b.getEast() - b.getWest()) * 0.15, padLat = (b.getNorth() - b.getSouth()) * 0.15;
+    const near = (c: [number, number]) => level === 'country' || (c[0] >= b.getWest() - padLng && c[0] <= b.getEast() + padLng && c[1] >= b.getSouth() - padLat && c[1] <= b.getNorth() + padLat);
     for (const f of map.querySourceFeatures('listings')) {
+      if (next.size >= MAX_MARKERS) break;
       const p = f.properties as Record<string, unknown>;
+      if (!near((f.geometry as GeoJSON.Point).coordinates as [number, number])) continue;
       const key = p.cluster ? 'c' + p.cluster_id + ':' + p.n : p.agg ? String(p.agg) : String(p.id);
       if (next.has(key)) continue;
       // Right after a level change the source can still return the previous level's features for a frame.
@@ -597,6 +609,6 @@ export async function mountWorldMap(
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:theme', onTerritoryTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }

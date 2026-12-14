@@ -174,6 +174,41 @@ export async function initWorld(root: HTMLElement) {
   if (st0 === 'commercial' || st0 === 'home' || st0 === 'remote') f.studioType = st0;
   q.value = f.text;
 
+  // ---------- Back from a profile: the same place, not a new arrival ----------
+  // Leaving World (a profile, a studio, a session) saves where the member was: the map's camera and how far each list
+  // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
+  // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
+  const BACK_KEY = 'opus.world.back.v1';
+  type Snap = { href: string; at: number; camera: Camera | null; scroll: Record<string, number> };
+  const SCROLLERS: Record<string, () => Element | null> = {
+    panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
+    results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
+  };
+  const here = () => location.pathname + location.search;
+  const restore: Snap | null = (() => {
+    try {
+      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      if (nav?.type !== 'back_forward') return null;
+      const v = JSON.parse(sessionStorage.getItem(BACK_KEY) ?? 'null') as Snap | null;
+      return v && v.href === here() && Date.now() - v.at < 60 * 60_000 ? v : null;
+    } catch { return null; }
+  })();
+  addEventListener('pagehide', () => {
+    const scroll: Record<string, number> = {};
+    for (const [k, el] of Object.entries(SCROLLERS)) { const top = el()?.scrollTop ?? 0; if (top > 0) scroll[k] = Math.round(top); }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, scroll } satisfies Snap)); } catch { /* private mode */ }
+  });
+  /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
+  function restoreScroll() {
+    if (!restore || !Object.keys(restore.scroll).length) return;
+    let touched = false;
+    const mine = () => { touched = true; };
+    for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) addEventListener(ev, mine, { once: true, passive: true, capture: true });
+    const put = () => { if (touched) return; for (const [k, top] of Object.entries(restore.scroll)) { const el = SCROLLERS[k]?.(); if (el && Math.abs(el.scrollTop - top) > 1) el.scrollTop = top; } };
+    requestAnimationFrame(() => requestAnimationFrame(put));
+    setTimeout(put, 450); setTimeout(put, 1200);
+  }
+
   const KIND_PATH = { '': '/world', musician: '/musicians', studio: '/studios', organization: '/clans' } as const;
   function writeUrl() {
     const u = new URL(location.href);
@@ -301,7 +336,9 @@ export async function initWorld(root: HTMLElement) {
     if ((e.target as HTMLElement).closest('[data-collapse]') || collapsed || e.button !== 0) return;
     e.preventDefault(); rz.setPointerCapture(e.pointerId); root.classList.add('is-resizing');
     const left = root.getBoundingClientRect().left;
-    const move = (ev: PointerEvent) => { panelW = Math.round(ev.clientX - left); applyRz(false); map?.resize(); };
+    // One layout and one map resize per frame, however fast the pointer reports.
+    let moveFrame = 0;
+    const move = (ev: PointerEvent) => { panelW = Math.round(ev.clientX - left); if (!moveFrame) moveFrame = requestAnimationFrame(() => { moveFrame = 0; applyRz(false); map?.resize(); }); };
     const up = () => { rz.removeEventListener('pointermove', move); rz.removeEventListener('pointerup', up); rz.removeEventListener('pointercancel', up); root.classList.remove('is-resizing'); saveRz(); applyRz(); };
     rz.addEventListener('pointermove', move); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
   });
@@ -310,7 +347,9 @@ export async function initWorld(root: HTMLElement) {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); panelW = (panelW ?? panel.offsetWidth) + (e.key === 'ArrowRight' ? 24 : -24); saveRz(); applyRz(); }
     else if (e.key === 'Enter') { e.preventDefault(); collapsed = !collapsed; saveRz(); applyRz(); }
   });
-  addEventListener('resize', () => { if (panelW) applyRz(false); });
+  // applyRz measures the panel (a forced layout): once per frame at most while the window is being resized.
+  let rzWinFrame = 0;
+  addEventListener('resize', () => { if (panelW && !rzWinFrame) rzWinFrame = requestAnimationFrame(() => { rzWinFrame = 0; applyRz(false); }); });
 
   // ---------- Filters panel ----------
   const kind = () => f.kinds[0] ?? '';
@@ -353,7 +392,7 @@ export async function initWorld(root: HTMLElement) {
     reach = mi * MI; reachAt = at;
     if (frame) map?.frameRadius(at.lat, at.lng, reach);
   }
-  function clearReach() { const had = reach > 0; reach = 0; reachAt = null; radiusOpen = false; if (had && place && map) map.flyToCity(place.lat, place.lng); }
+  function clearReach() { const had = reach > 0; reach = 0; reachAt = null; radiusOpen = false; if (had && place && map) flyTo(place); }
   function syncRadius() {
     radiusEl.hidden = !radiusOpen;
     const rs = root.querySelector('[data-radius-state]'); if (rs) rs.textContent = reach ? `Within ${miles()} mi` : 'Off';
@@ -441,7 +480,15 @@ export async function initWorld(root: HTMLElement) {
   function changed() { syncControls(); renderChips(); render(true, true); renderMyCities(); }
 
   // ---------- Results ----------
-  const inArea = () => !!map && inView && map.getZoom() >= 4;
+  // While the camera is flying to a chosen city, the map's bounds are wherever the flight is (often the last city),
+  // so results follow the destination instead: everyone near it, as without a map. The map takes over when it lands.
+  let flying = 0;
+  const flyTo = (p: { lat: number; lng: number }) => {
+    if (!map) return;
+    const mine = ++flying;
+    void map.flyToCity(p.lat, p.lng).then(() => { if (flying === mine) { flying = 0; render(false); } });
+  };
+  const inArea = () => !!map && inView && !flying && map.getZoom() >= 4;
   const inReach = () => reach > 0 && !!reachAt;
   const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
     const r = Math.PI / 180;
@@ -450,7 +497,7 @@ export async function initWorld(root: HTMLElement) {
   const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => dist(a, b) * 6371;
   const metroOf = (l: Listing) => l.metro ?? { name: l.location.city.replace(/ area$/, ''), lat: l.location.lat, lng: l.location.lng };
   /** Without a map (List view), a searched city still narrows results: members within NEAR_KM of it. */
-  const nearPlace = () => !map && !!place;
+  const nearPlace = () => !!place && (!map || !!flying);
 
   function matching(): Listing[] { return ALL.filter((l) => matches(l, f)); }
   function visible(): Listing[] {
@@ -957,7 +1004,7 @@ export async function initWorld(root: HTMLElement) {
     place = p; inView = true; guideOff = false; reach = 0; reachAt = null; radiusOpen = false;
     // The sheet opens first, so the camera frames the city in the map that stays visible above it.
     if (openSheet && mobile.matches && view === 'map') setSheet('half');
-    if (map) { map.setPlace(p); map.flyToCity(p.lat, p.lng); revealAfterArrival(); }
+    if (map) { map.setPlace(p); flyTo(p); revealAfterArrival(); }
     else { camera = { center: [p.lng, p.lat], zoom: 10.2 }; flyOnBoot = true; }
     changed();
   }
@@ -1077,6 +1124,9 @@ export async function initWorld(root: HTMLElement) {
     previewId = id;
     placePreview();
     // A feature hint never sits on top of a profile: put away any that is showing (it comes back another time).
+    // Closed through the guide itself: only hiding the element left its Escape listener on the page, which then
+    // swallowed the Escape meant for this card (the card could not be closed from the keyboard while a hint was up).
+    (window as unknown as { opusGuide?: { close(): void } }).opusGuide?.close();
     document.querySelectorAll<HTMLElement>('.hint:not([hidden])').forEach((h) => { h.hidden = true; });
     if (push && !pushed) { history.pushState({ pv: id }, ''); pushed = true; }
     writeUrl();
@@ -1660,6 +1710,8 @@ export async function initWorld(root: HTMLElement) {
           const p = PLACES.find((x) => norm(x.name) === norm(qc0)) ?? townByName(qc0) ?? findCity(qc0);
           if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 2.9 }; arrive = true; params.delete('city'); syncControls(); renderChips(); }
         }
+        // Back from a profile: open exactly where the member left the map, with no flight in.
+        if (restore?.camera) { camera = restore.camera; arrive = false; flyOnBoot = false; }
         // From the homepage: open at exactly the view its camera stopped at, then move on from there.
         // This replaces any camera set while loading, so a city chosen meanwhile must still be flown to (flyOnBoot).
         const hand = handoff ? cameraFor(handoff, host, sheetActive() ? peekPx() : 0) : null;
@@ -1693,12 +1745,12 @@ export async function initWorld(root: HTMLElement) {
           prep.classList.add('is-out');
           setTimeout(() => prep.remove(), 600);
         }
-        if (arrive && place) { inView = true; if (hand || entering) root.dataset.entry = 'arrive'; if (hand) m.release(false); map.flyToCity(place.lat, place.lng); revealAfterArrival(); changed(); if (askedView !== 'map' && mobile.matches && view === 'map') setSheet('half'); }
+        if (arrive && place) { inView = true; if (hand || entering) root.dataset.entry = 'arrive'; if (hand) m.release(false); flyTo(place); revealAfterArrival(); changed(); if (askedView !== 'map' && mobile.matches && view === 'map') setSheet('half'); }
         else if (place && (flyOnBoot || !camera)) {
           // The visitor answered "Where are you connecting from?" while the map was still loading.
           flyOnBoot = false;
           if (hand && root.dataset.entry !== 'ask') m.release(false);
-          map.flyToCity(place.lat, place.lng); revealAfterArrival();
+          flyTo(place); revealAfterArrival();
         } else revealAfterArrival();
       } catch (err) {
         console.error('Map failed to load', err);
@@ -1752,11 +1804,12 @@ export async function initWorld(root: HTMLElement) {
       const p = PLACES.find((x) => norm(x.name) === norm(qc)) ?? townByName(qc) ?? findCity(qc);
       if (p) {
         place = { name: p.name, lat: p.lat, lng: p.lng };
-        if (view === 'list') { camera = { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }
+        if (view === 'list') { camera = restore?.camera ?? { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }
       }
     }
     syncControls(); renderChips();
     render();
+    restoreScroll();
     renderMyCities();
     // Everything that arrives on its own (New in <city>, People to meet, the Live bar, My Cities) waits for this, so
     // each block appears once, in its final place, instead of above the results and then below the city.

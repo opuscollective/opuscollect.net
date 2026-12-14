@@ -17,7 +17,7 @@ import {
   type Ask, type Plan, type Prefs, type Ranked, type Viewer,
 } from '@/lib/discover';
 import { listPublicDemos, type DemoCard } from './demos';
-import { publicMusicians, publicStudios } from './directory';
+import { hiddenOwners, publicMusicians, publicStudios } from './directory';
 import { DISCOVER_SOURCES, type DiscoverOffer } from './discover-sources';
 import { facesFor, listOpenSessions } from './open-sessions';
 import { mediaUrl } from './profiles';
@@ -84,7 +84,9 @@ const MAX = { demos: 9, people: 12, live: 6, upcoming: 5, works: 12, studios: 8,
 
 export async function discover(env: Env, user: SessionUser, t = now()): Promise<DiscoverPage> {
   const db = env.DB;
-  const [prefs, me, people, owners, conns, blocks, demoCards, sessions, works, studios, offers] = await Promise.all([
+  // Everyone this member blocked or who blocked them, and members whose access ended: never in any part of Discover.
+  const blocked = await safe('hidden', hiddenOwners(env, user.id), new Set<string>());
+  const [prefs, me, people, owners, conns, demoCards, sessions, works, studios, offers] = await Promise.all([
     getPrefs(env, user.id),
     safe('me', db.prepare(`SELECT p.id, p.status, p.primary_specialty,
         (SELECT group_concat(specialty) FROM profile_specialties s WHERE s.profile_id = p.id AND s.is_primary = 0) AS specialties,
@@ -92,19 +94,17 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
         (SELECT COALESCE(m.name, pl.name) FROM places pl LEFT JOIN places m ON m.id = pl.metro_id WHERE pl.id = p.place_id) AS city
       FROM profiles p WHERE p.owner_user_id = ? AND p.kind = 'musician'`).bind(user.id)
       .first<{ id: string; status: string; primary_specialty: string | null; specialties: string | null; genres: string | null; city: string | null }>(), null),
-    safe('people', publicMusicians(db), []),
+    safe('people', publicMusicians(db, undefined, blocked), []),
     safe('owners', db.prepare("SELECT id, handle, owner_user_id, created_at FROM profiles WHERE kind = 'musician' AND status = 'published'").all<{ id: string; handle: string; owner_user_id: string; created_at: number }>().then((r) => r.results), []),
     safe('connections', db.prepare("SELECT requester_id AS a, addressee_id AS b, status FROM connections WHERE status IN ('pending', 'accepted') LIMIT 20000").all<{ a: string; b: string; status: string }>().then((r) => r.results), []),
-    safe('blocks', db.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(user.id).all<{ a: string; b: string }>().then((r) => r.results), []),
     safe('demos', listPublicDemos(db, user, { notMine: true, max: 40 }), []),
     safe('sessions', listOpenSessions(db, null, t, 40), []),
     safe('works', listPublicWorks(db, { limit: 30 }).then((r) => r.works), []),
-    safe('studios', publicStudios(db), []),
+    safe('studios', publicStudios(db, undefined, blocked), []),
     Promise.all(DISCOVER_SOURCES.map((s) => safe('source ' + s.kind, s.list(env, user, 24), []))).then((lists) => lists.flat()),
   ]);
 
   const hidden = new Set(prefs.hidden);
-  const blocked = new Set(blocks.map((b) => (b.a === user.id ? b.b : b.a)));
   const connected = new Set<string>(), pending = new Set<string>();
   const friends = new Map<string, Set<string>>();
   for (const c of conns) {
@@ -139,7 +139,7 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
     });
   }
 
-  const demoItems: DemoItem[] = demoCards.filter((d) => d.current && !hidden.has('demo:' + d.id)).map((d) => ({
+  const demoItems: DemoItem[] = demoCards.filter((d) => d.current && !blocked.has(d.owner.userId) && !hidden.has('demo:' + d.id)).map((d) => ({
     key: 'demo:' + d.id, at: d.updatedAt, card: d, ownerId: d.owner.userId, ownerName: d.owner.name, ownerCity: cityOfUser.get(d.owner.userId) ?? '',
     needs: d.needs, needLabels: Object.fromEntries(d.needs.map((n) => [n, needLabel(n)])), genre: d.genre,
   }));

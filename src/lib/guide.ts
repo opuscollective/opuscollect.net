@@ -46,12 +46,15 @@ export const PER_DAY = 2;
 export const GAP_MS = 90_000;
 /** Wait this long after the page settles, so guidance never races the page's own arrival. */
 export const SETTLE_MS = 2200;
+import { PROFILE_LINK_PUBLIC } from './link-copy.ts';
+
 
 export const GUIDES: GuideItem[] = [
   {
     id: 'demos-private', version: 1, kind: 'hint', order: 10,
     anchor: '.rail__i[href="/demos"]',
-    notOn: ['/demos', '/start', '/sessions/'],
+    // Only on the two calm landing pages: anchored to the rail, the popover lies over the page's left edge, so it must never land on a list or a form (QA-11).
+    on: ['/account/world$', '/discover$'],
     title: 'A place for unfinished music',
     body: 'Keep a beat, a verse or a voice memo in Demos. It stays private until you choose who hears it.',
     go: { label: 'Open Demos', href: '/demos' },
@@ -67,7 +70,7 @@ export const GUIDES: GuideItem[] = [
     id: 'profile-share', version: 1, kind: 'hint', order: 30, afterDays: 1,
     anchor: '[data-guide="share-own"]',
     title: 'Your page has its own address',
-    body: 'Share it anywhere. People can see your work without an account.',
+    body: PROFILE_LINK_PUBLIC ? 'Share it anywhere. People can see your work without an account.' : 'Share it anywhere. Members can see it now, and it opens to everyone at launch.',
   },
 ];
 

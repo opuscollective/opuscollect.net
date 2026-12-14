@@ -7,6 +7,7 @@ import MobileShell from '@/components/layout/MobileShell.astro';
 import HappeningPop from '@/components/home/HappeningPop.astro';
 import { HAPPENING_ENABLED } from '@/lib/features';
 import { SITE } from '@/data/site';
+import { discordShown } from '@/server/discord-link';
 import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
 import ReportDialog from '@/components/ui/ReportDialog.astro';
@@ -24,28 +25,35 @@ interface Props {
   assistant?: boolean;
   /** Show Messages (Global Chat and private messages); on by default. */
   messages?: boolean;
+  /** The address people should share. Defaults to this page's own path without a trailing slash; false leaves it out (the 404 page). */
+  canonicalPath?: string | false;
 }
-const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true } = Astro.props;
+const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true, canonicalPath } = Astro.props;
+// Discord entry points exist only where Discord is configured (src/server/discord-link.ts).
+const discord = discordShown(Astro.locals as never);
 const fullTitle = title ? `${title} · ${SITE.product}` : `${SITE.product} · The professional network for independent music`;
-const canonical = new URL(Astro.url.pathname, SITE.url).href;
+const canonical = canonicalPath === false ? null : new URL(canonicalPath ?? (Astro.url.pathname.replace(/\/+$/, '') || '/'), SITE.url).href;
 const ogImage = new URL(image, SITE.url).href;
 ---
 <!doctype html>
-<html lang="en" data-theme="dark" data-theme-pref="dark">
+<html lang="en" data-theme="dark" data-theme-pref="dark" data-discord={discord ? '1' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {canonical && <link rel="canonical" href={canonical} />}
     {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {canonical && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
     <meta name="theme-color" content="#0a0a0a" />
     <script is:inline>
       // Apply the saved theme before first paint (System, Light or Dark). See src/scripts/theme.ts.
@@ -74,13 +82,33 @@ const ogImage = new URL(image, SITE.url).href;
         d.dataset.motion = m; d.dataset.motionPref = p;
       })();
     </script>
+    <script is:inline>
+      // Cross-document view transitions (global.css @view-transition) can be skipped by the browser (hidden tab, a second
+      // navigation, a slow first paint). A skipped transition rejects its ready / finished / updateCallbackDone promises and
+      // nothing awaits them, so navigations logged "Transition was aborted because of invalid state" as an uncaught error
+      // (QA-08). The page loads fine without the animation. Handle the transition's own promises where a script can reach
+      // them (pageswap, pagereveal), and where Chromium rejects them before any script can (pagereveal gets no transition),
+      // take only that exact rejection. Every other error and rejection still reaches the console.
+      (function () {
+        var aborted = function (err) { return !!err && err.name === 'InvalidStateError' && /ViewTransition|Transition was aborted/.test(String(err.message)); };
+        var quiet = function (e) {
+          var t = e.viewTransition;
+          if (!t) return;
+          ['ready', 'finished', 'updateCallbackDone'].forEach(function (k) {
+            if (t[k] && t[k].catch) t[k].catch(function (err) { if (!aborted(err)) console.error(err); });
+          });
+        };
+        addEventListener('pageswap', quiet); addEventListener('pagereveal', quiet);
+        addEventListener('unhandledrejection', function (e) { if (aborted(e.reason)) e.preventDefault(); });
+      })();
+    </script>
     <slot name="head" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <SiteHeader overlay={overlayHeader} />
-    <MobileShell title={title} />
-    <AppRail />
+    <SiteHeader overlay={overlayHeader} discord={discord} />
+    <MobileShell title={title} discord={discord} />
+    <AppRail discord={discord} />
     <main id="main"><slot /></main>
     {!hideFooter && <SiteFooter light={lightFooter} />}
     {assistant && <Assistant />}

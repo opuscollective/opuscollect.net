@@ -2,8 +2,8 @@
 import { HEADER_NAV, ACCOUNT, ACCOUNT_MENU, MEMBER_MORE, SITE } from '@/data/site';
 import Icon from '../ui/Icon.astro';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
-interface Props { overlay?: boolean }
-const { overlay = false } = Astro.props;
+interface Props { overlay?: boolean; discord?: boolean }
+const { overlay = false, discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 // Which pages light up each nav item.
 const SECTIONS: Record<string, string[]> = {
@@ -126,7 +126,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
           {/* Members on phones: the same More list as the desktop rail, never the marketing nav (the tab bar is the navigation). */}
           {MEMBER_MORE.map((l) => <li><a href={l.href}>{l.label}{'badge' in l && <b class="hdr__count" data-req-count hidden></b>}</a></li>)}
           <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests</a></li>
-          <li><a href="/account/discord">Discord</a></li>
+          {discord && <li><a href="/account/discord">Discord</a></li>}
           <li><button type="button" data-logout>Sign out</button></li>
         </ul>
         <a href={ACCOUNT.signIn.href} class="mmenu__signin" data-auth-out>{ACCOUNT.signIn.label}</a>
@@ -304,6 +304,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
     };
     pull();
     setInterval(pull, 60000);
+    window.addEventListener('opus:me-refresh', () => { void pull(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   }
 </script>
@@ -327,7 +328,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   .hdr.is-open { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* Three zones: logo | links | account. The equal outer columns keep the links centred on the viewport. */
   .hdr__inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 32px; height: var(--hdr-h); }
-  .hdr__brand { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; justify-self: start; grid-column: 1; }
+  .hdr__brand { display: inline-flex; align-items: center; min-height: 44px; gap: 12px; flex-shrink: 0; justify-self: start; grid-column: 1; }
   .hdr__nav { grid-column: 2; }
   .hdr__actions { grid-column: 3; justify-self: end; }
   .hdr__brand img { height: 22px; width: auto; }
@@ -335,7 +336,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   .tone-dark .hdr__brand { color: #fff; }
   .hdr__word { color: var(--text); }
   .tone-dark .hdr__word { color: #fff; }
-  @media (max-width: 420px) { .hdr__word { font-size: 12px; letter-spacing: 0.12em; } }
+  @media (max-width: 420px) { .hdr__word { font-size: 13px; letter-spacing: 0.12em; } }
 
   /* One row of ten words. Each item fills the bar's height; its panel hangs from it, joined by a bridge. */
   .hdr__nav { align-self: stretch; }
@@ -362,7 +363,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   .hdr__ico:hover { background: var(--nav-hover); color: var(--text); }
   .hdr__badge { position: absolute; top: 3px; right: 1px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }
   .hdr__badge[hidden] { display: none; }
-  @media (max-width: 999px) { .hdr__ico { width: 36px; height: 36px; } }
+  @media (max-width: 999px) { .hdr__ico { width: 44px; height: 44px; } }
   .hdr__count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
   .hdr__count[hidden] { display: none; }
 

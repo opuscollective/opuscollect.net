@@ -10,6 +10,7 @@
 .sv__cats { display: flex; gap: var(--s-2); margin-bottom: var(--s-5); overflow-x: auto; scrollbar-width: none; }
 .sv__cats::-webkit-scrollbar { display: none; }
 .sv__cats a { flex: none; display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+@media (max-width: 760px) { .sv__cats a { min-height: var(--h-ctl); } }
 .sv__cats a:hover { background: var(--fill-2); color: var(--text); }
 .sv__cats a[aria-current] { background: var(--text); color: var(--bg); }
 .sv__sec > h2 { font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; margin-bottom: var(--s-3); }

@@ -7,6 +7,7 @@
  * (or jumps when it is far off, e.g. on joining late).
  */
 import { esc } from '@/lib/html';
+import { confirmSheet } from './confirm-sheet';
 import { LOBBY_OPENS_MS, clock, clockOffset, correction, positionAt, settle, type PartyState } from '@/lib/party';
 
 interface Track { id: string; title: string; note: string; dur: number; visual: boolean }
@@ -259,9 +260,9 @@ export function initPartyRoom(root: HTMLElement) {
   }, 500);
 
   // ---------- host controls ----------
-  root.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((b) => b.addEventListener('click', () => {
+  root.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((b) => b.addEventListener('click', async () => {
     const a = b.dataset.cmd!;
-    if (a === 'end' && !confirm('End the party for everyone? It can’t be restarted.')) return;
+    if (a === 'end' && !(await confirmSheet({ title: 'End the party?', text: 'It ends for everyone and can’t be restarted.', yes: 'End party', no: 'Keep going' }))) return;
     if (a === 'next' && state && state.track + 2 > tracks.length) return;
     if (a === 'start' && !joined) unlock();
     say('');
@@ -319,7 +320,7 @@ export function initPartyRoom(root: HTMLElement) {
     while (log.querySelectorAll('.lp-msg').length > 200) log.querySelector('.lp-msg')!.remove();
     if (near) log.scrollTop = log.scrollHeight;
   }
-  log.addEventListener('click', (e) => {
+  log.addEventListener('click', async (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-act]');
     const row = (e.target as Element).closest<HTMLElement>('.lp-msg');
     if (!row) return;
@@ -327,7 +328,7 @@ export function initPartyRoom(root: HTMLElement) {
     const mid = row.dataset.mid;
     if (b.dataset.act === 'report') { send({ t: 'report', id: mid, reason: 'other' }); b.disabled = true; b.textContent = 'Reported'; }
     if (b.dataset.act === 'remove') send({ t: 'remove', id: mid });
-    if (b.dataset.act === 'kick' && confirm('Remove this person from the party? They won’t be able to come back in.')) send({ t: 'kick', id: mid });
+    if (b.dataset.act === 'kick' && await confirmSheet({ title: 'Remove this person?', text: 'They won’t be able to come back in.', yes: 'Remove' })) send({ t: 'kick', id: mid });
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();

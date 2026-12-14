@@ -108,7 +108,7 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
       )}
     </div>
   </section>
-  <script type="application/json" id="av-data" set:html={JSON.stringify(a)}></script>
+  <script type="application/json" id="av-data" set:html={JSON.stringify(a).replace(/</g, '\\u003c')}></script>
 </BaseLayout>
 
 <script>

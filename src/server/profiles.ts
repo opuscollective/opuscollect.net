@@ -5,11 +5,12 @@
 import { ensurePlace } from './places';
 import { hasInWorld } from './schema';
 import { SOCIALS, SOCIAL_KEYS, expandHandle, type SocialKey } from '@/data/socials';
-import { RESERVED } from '@/server/usernames';
+import { RESERVED, checkUsername } from '@/server/usernames';
 import { SPECIALTY_KEYS, type Specialty } from '@/data/specialties';
 import { GENRES } from '@/data/genres';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
+import { ImageFileError, stripJpeg, stripWebp } from '@/lib/image-strip';
 import type { SessionUser } from './session';
 import type { LocationVisibility } from '@/types/directory';
 
@@ -183,13 +184,21 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   }).filter((p) => p.url);
 
   // Handle: user-chosen or derived from the name; must be unique.
-  let handle = slugify(str(body.handle, 40)) || existing?.handle || slugify(displayName) || 'member';
-  if (handle.length < 3) handle = `${handle}-${randomId(3).toLowerCase()}`;
-  if (RESERVED.has(handle)) throw new HttpError(400, 'That profile address is reserved. Try another.', 'handle');
+  // A derived address (setup has no address field) never fails: a short, reserved or taken one gets a short tail.
+  // Only an address the member typed is refused, next to that field.
+  const typed = slugify(str(body.handle, 40));
+  const tail = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (n) => 'abcdefghijkmnpqrstuvwxyz23456789'[n % 32]).join('');
+  let handle = typed || existing?.handle || slugify(displayName) || 'member';
+  if (typed && typed !== existing?.handle) {
+    // The same rules as the availability check: shape, reserved names, taken, and addresses someone used before.
+    const a = await checkUsername(db, typed, existing?.id ?? null);
+    if (!a.ok) throw new HttpError(a.reason.includes('taken') ? 409 : 400, a.reason, 'handle');
+  }
+  if (!typed && !existing?.handle && (handle.length < 3 || RESERVED.has(handle))) handle = `${handle.slice(0, 24)}-${tail()}`;
   const taken = await db.prepare('SELECT owner_user_id FROM profiles WHERE handle = ?').bind(handle).first<{ owner_user_id: string }>();
   if (taken && taken.owner_user_id !== user.id) {
-    if (str(body.handle, 40)) throw new HttpError(409, 'That profile address is taken. Try another.', 'handle');
-    handle = `${handle}-${randomId(3).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    if (typed) throw new HttpError(409, 'That profile address is taken. Try another.', 'handle');
+    handle = `${handle.slice(0, 24)}-${tail()}`;
   }
 
   // A published profile must stay complete; check before writing anything.
@@ -264,51 +273,10 @@ export async function publishProfile(env: Env, user: SessionUser) {
 // ---------- photos ----------
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Removes metadata (including GPS location) from a JPEG by dropping APPn (except JFIF APP0) and COM segments. */
-export function stripJpegMetadata(buf: Uint8Array): Uint8Array {
-  if (buf[0] !== 0xff || buf[1] !== 0xd8) throw new HttpError(400, 'That file isn’t a valid JPEG.');
-  const out: Uint8Array[] = [buf.subarray(0, 2)];
-  let i = 2;
-  while (i + 4 <= buf.length) {
-    if (buf[i] !== 0xff) throw new HttpError(400, 'That image file is damaged.');
-    const marker = buf[i + 1]!;
-    if (marker === 0xda) { out.push(buf.subarray(i)); break; } // start of scan: rest is image data
-    const len = (buf[i + 2]! << 8) | buf[i + 3]!;
-    const seg = buf.subarray(i, i + 2 + len);
-    const isApp = marker >= 0xe1 && marker <= 0xef; // APP1..APP15 (EXIF, XMP, ICC...)
-    if (!isApp && marker !== 0xfe) out.push(seg);
-    i += 2 + len;
-  }
-  const total = out.reduce((n, a) => n + a.length, 0);
-  const res = new Uint8Array(total);
-  let o = 0; for (const a of out) { res.set(a, o); o += a.length; }
-  return res;
-}
-
-/** Removes EXIF and XMP chunks from a WebP (RIFF) file. */
-export function stripWebpMetadata(buf: Uint8Array): Uint8Array {
-  const tag = (o: number) => String.fromCharCode(buf[o]!, buf[o + 1]!, buf[o + 2]!, buf[o + 3]!);
-  if (tag(0) !== 'RIFF' || tag(8) !== 'WEBP') throw new HttpError(400, 'That file isn’t a valid WebP image.');
-  const parts: Uint8Array[] = [];
-  let i = 12;
-  while (i + 8 <= buf.length) {
-    const id = tag(i);
-    const size = buf[i + 4]! | (buf[i + 5]! << 8) | (buf[i + 6]! << 16) | (buf[i + 7]! << 24);
-    const end = i + 8 + size + (size & 1);
-    if (id === 'VP8X') {
-      const c = buf.slice(i, end); c[8] = c[8]! & ~0x0c; // clear EXIF and XMP flags
-      parts.push(c);
-    } else if (id !== 'EXIF' && id !== 'XMP ') parts.push(buf.subarray(i, end));
-    i = end;
-  }
-  const bodyLen = parts.reduce((n, a) => n + a.length, 0);
-  const res = new Uint8Array(12 + bodyLen);
-  res.set(buf.subarray(0, 12));
-  const size = 4 + bodyLen;
-  res[4] = size & 255; res[5] = (size >> 8) & 255; res[6] = (size >> 16) & 255; res[7] = (size >> 24) & 255;
-  let o = 12; for (const a of parts) { res.set(a, o); o += a.length; }
-  return res;
-}
+/** Metadata stripping lives in src/lib/image-strip.ts (pure, tested); a damaged file is a 400 here. */
+const asHttp = <T,>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof ImageFileError) throw new HttpError(400, e.message); throw e; } };
+export const stripJpegMetadata = (buf: Uint8Array) => asHttp(() => stripJpeg(buf));
+export const stripWebpMetadata = (buf: Uint8Array) => asHttp(() => stripWebp(buf));
 
 /** Any profile the user owns can take a photo and cover; defaults to their musician profile. */
 export interface ImageTarget { id: string; photoKey: string | null; coverKey: string | null; status: string }
