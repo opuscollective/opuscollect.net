@@ -11,7 +11,8 @@
  */
 import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
-import { tileHtml, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
+import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
+import { portraitRowHtml } from '@/lib/person';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
 import { score, AREA_KM } from '@/lib/territory';
 import { SCORE_ENABLED } from '@/lib/features';
@@ -134,6 +135,8 @@ export async function initWorld(root: HTMLElement) {
   const mobile = matchMedia('(max-width: 860px)');
   /** Fluid motion only when the Motion setting (or the device) allows it: Reduced and Off skip flourishes. */
   const reduceMotion = { get matches() { return motion() !== 'fluid'; } };
+  /** Phones and tablets (the phone shell, 960px and under) draw people as portraits; desktop keeps its tiles. */
+  const phone = matchMedia('(max-width: 960px)');
   installImageFallbacks(root);
   watchLive(() => decorate(root));
 
@@ -179,7 +182,7 @@ export async function initWorld(root: HTMLElement) {
   // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
   // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
   const BACK_KEY = 'opus.world.back.v1';
-  type Snap = { href: string; at: number; camera: Camera | null; scroll: Record<string, number> };
+  type Snap = { href: string; at: number; camera: Camera | null; scroll: Record<string, number>; rows?: Record<string, number> };
   const SCROLLERS: Record<string, () => Element | null> = {
     panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
     results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
@@ -196,15 +199,22 @@ export async function initWorld(root: HTMLElement) {
   addEventListener('pagehide', () => {
     const scroll: Record<string, number> = {};
     for (const [k, el] of Object.entries(SCROLLERS)) { const top = el()?.scrollTop ?? 0; if (top > 0) scroll[k] = Math.round(top); }
-    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, scroll } satisfies Snap)); } catch { /* private mode */ }
+    // Each row of portraits keeps its own horizontal place too (by its shelf, e.g. "spec-producer").
+    const rows: Record<string, number> = {};
+    root.querySelectorAll<HTMLElement>('.prow[data-prow]').forEach((r) => { if (r.scrollLeft > 0) rows[r.dataset.prow!] = Math.round(r.scrollLeft); });
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
   });
   /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
   function restoreScroll() {
-    if (!restore || !Object.keys(restore.scroll).length) return;
+    if (!restore || (!Object.keys(restore.scroll).length && !Object.keys(restore.rows ?? {}).length)) return;
     let touched = false;
     const mine = () => { touched = true; };
     for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) addEventListener(ev, mine, { once: true, passive: true, capture: true });
-    const put = () => { if (touched) return; for (const [k, top] of Object.entries(restore.scroll)) { const el = SCROLLERS[k]?.(); if (el && Math.abs(el.scrollTop - top) > 1) el.scrollTop = top; } };
+    const put = () => {
+      if (touched) return;
+      for (const [k, top] of Object.entries(restore.scroll)) { const el = SCROLLERS[k]?.(); if (el && Math.abs(el.scrollTop - top) > 1) el.scrollTop = top; }
+      for (const [k, left] of Object.entries(restore.rows ?? {})) { const el = root.querySelector<HTMLElement>(`.prow[data-prow="${CSS.escape(k)}"]`); if (el && Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left; }
+    };
     requestAnimationFrame(() => requestAnimationFrame(put));
     setTimeout(put, 450); setTimeout(put, 1200);
   }
@@ -286,6 +296,7 @@ export async function initWorld(root: HTMLElement) {
       const on = b.dataset.viewBtn === v;
       b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
     });
+    viewTab();
     syncMode();
     if (v === 'list') suspendMap(); else boot();
     if (mobile.matches) setSheet(v === 'list' ? 'full' : 'peek');
@@ -300,6 +311,17 @@ export async function initWorld(root: HTMLElement) {
       render(true, true);
     }
   }
+  /**
+   * The switch is one tab stop. On phones in List the checked option (List) is not drawn and only the round Map button
+   * shows, so that button takes the tab stop: the map is always reachable by keyboard (reported 2026-12-14).
+   */
+  function viewTab() {
+    const all = [...root.querySelectorAll<HTMLButtonElement>('[data-view-btn]')];
+    if (all.some((b) => b.tabIndex === 0 && b.offsetParent)) return;
+    const shown = all.find((b) => b.offsetParent);
+    if (shown) shown.tabIndex = 0;
+  }
+  matchMedia('(max-width: 960px)').addEventListener('change', () => { root.querySelectorAll<HTMLButtonElement>('[data-view-btn]').forEach((b) => (b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1)); viewTab(); });
   root.querySelectorAll<HTMLButtonElement>('[data-view-btn]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.viewBtn as View)));
   $('[data-views]').addEventListener('keydown', (e) => {
     const ev = e as KeyboardEvent;
@@ -563,12 +585,19 @@ export async function initWorld(root: HTMLElement) {
   function tilesHtml(ls: Listing[]): string {
     const parts = SECTIONS.map(([title, is]) => ({ title, items: ls.filter(is) })).filter((p) => p.items.length);
     results.classList.toggle('is-sectioned', parts.length > 1);
+    // Phones and tablets: people alone (a See all, the People tab) are a grid of portraits. Typed searches stay compact
+    // rows (Bogo 2026-12-14: rows where they are functional, search results while typing among them).
+    const portraits = phone.matches && !f.text && parts.length === 1 && parts[0].title === 'People';
+    results.classList.toggle('is-portraits', portraits);
+    if (portraits) return `<ul class="pgrid" role="list">${ls.map((l) => portraitTile(l)).join('')}</ul>`;
     // Studios alone: owners still see that they can add theirs (Bogo 2026-12-03: "people need to know they can").
     if (parts.length < 2) return (parts[0]?.title === 'Studios' ? '<p class="wp__sec wp__sec--solo"><a class="wp__sec-a" href="/business">List your studio</a></p>' : '') + ls.map((l) => tileHtml(l, 'grid')).join('');
     return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span>${p.title === 'Studios' ? '<a class="wp__sec-a" href="/business">List your studio</a>' : ''}</h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
   }
 
   let lastIds = '';
+  // Crossing the phone width redraws people in the other shape (portraits below it, tiles above).
+  phone.addEventListener('change', () => { guideSig = ''; lastIds = ''; render(false); });
   function render(updateMap = true, animate = false) {
     if (!loaded) return;
     empty.hidden = true;
@@ -704,10 +733,17 @@ export async function initWorld(root: HTMLElement) {
       const region = ed?.region ?? (known ? [known.city.region, known.city.countryName].filter(Boolean).join(', ') : '');
       guide.innerHTML = cityGuideHeader(g, { region, entry: ed, followId: known?.id })
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
-        + g.shelves.map((sh, i) => `<section class="wg__shelf" style="--i:${i}" aria-labelledby="wg-s${i}">
-  <div class="wg__shead"><h3 id="wg-s${i}">${esc(sh.title)}</h3>${sh.total > 2 ? `<button type="button" class="wg__all" data-shelf="${i}">See all ${sh.total}</button>` : ''}</div>
-  <div class="wg__rowwrap"><div class="wg__row" role="list" data-guide-row>${sh.items.map((l) => tileHtml(l, 'grid')).join('')}</div></div>
-</section>`).join('')
+        + g.shelves.map((sh, i) => {
+          // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14); "See all" only when more than fit.
+          const ptr = phone.matches && sh.filter.kind === 'musician';
+          const all = sh.total > 2 ? `<button type="button" class="wg__all" data-shelf="${i}"${ptr ? ` aria-label="See all ${sh.total} ${esc(sh.title)}"` : ''}>See all${ptr ? '' : ' ' + sh.total}</button>` : '';
+          const row = ptr ? portraitRowHtml(sh.items.map((l) => portraitTile(l)), { key: sh.key, label: sh.title })
+            : `<div class="wg__row" role="list" data-guide-row>${sh.items.map((l) => tileHtml(l, 'grid')).join('')}</div>`;
+          return `<section class="wg__shelf${ptr ? ' wg__shelf--ptr' : ''}" style="--i:${i}" aria-labelledby="wg-s${i}">
+  <div class="wg__shead"><h3 id="wg-s${i}">${esc(sh.title)}</h3>${all}</div>
+  <div class="wg__rowwrap">${row}</div>
+</section>`;
+        }).join('')
         + (g.total >= QUIET_MAX ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : quietHtml(g.name, g.total));
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
@@ -800,7 +836,7 @@ export async function initWorld(root: HTMLElement) {
   }
   guide.addEventListener('click', (e) => {
     const t = e.target as Element;
-    const tile = t.closest<HTMLElement>('.wt[data-id]');
+    const tile = t.closest<HTMLElement>('.wt[data-id], .ptr[data-id]');
     if (tile) { select(tile.dataset.id!, 'card'); return; }
     const all = t.closest<HTMLElement>('[data-shelf]');
     if (all) {
@@ -810,7 +846,8 @@ export async function initWorld(root: HTMLElement) {
       f.specialty = sh.filter.specialty ?? '';
       f.forHire = HIRE_ENABLED && !!sh.filter.hire;
       changed();
-      results.scrollIntoView?.({ block: 'start' });
+      // Phones: the collection opens under World's own search, so it can be searched straight away.
+      (phone.matches ? root.querySelector<HTMLElement>('.wp__search') ?? results : results).scrollIntoView?.({ block: 'start' });
       return;
     }
     if (t.closest('[data-guide-list]')) { guideOff = true; changed(); }
@@ -869,7 +906,7 @@ export async function initWorld(root: HTMLElement) {
     }, 120);
   }, { passive: true });
   track.addEventListener('click', (e) => {
-    const c = (e.target as Element).closest<HTMLElement>('.wt[data-id]');
+    const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]');
     if (c) select(c.dataset.id!, 'card');
   });
   function showCard(id: string) {
@@ -1007,10 +1044,10 @@ export async function initWorld(root: HTMLElement) {
   }
 
   // ---------- Selection and previews (card ↔ marker ↔ preview) ----------
-  const cardOf = (id: string) => results.querySelector<HTMLElement>(`.wt[data-id="${CSS.escape(id)}"]`);
+  const cardOf = (id: string) => results.querySelector<HTMLElement>(`:is(.wt, .ptr)[data-id="${CSS.escape(id)}"]`);
   function markActive(id: string | null) {
     active = id;
-    results.querySelectorAll('.wt.is-active').forEach((x) => x.classList.remove('is-active'));
+    results.querySelectorAll(':is(.wt, .ptr).is-active').forEach((x) => x.classList.remove('is-active'));
     if (id) cardOf(id)?.classList.add('is-active');
     track.querySelectorAll('.wt.is-active').forEach((x) => x.classList.remove('is-active'));
     if (id) track.querySelector(`.wt[data-id="${CSS.escape(id)}"]`)?.classList.add('is-active');
@@ -1026,12 +1063,13 @@ export async function initWorld(root: HTMLElement) {
     openPreview(id);
   }
   results.addEventListener('click', (e) => {
-    const c = (e.target as Element).closest<HTMLElement>('.wt[data-id]');
+    const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]');
     if (c) select(c.dataset.id!, 'card');
   });
   // Warm the profile while the finger is still down (and on a short mouse hover), so the card usually opens complete.
-  const warmFrom = (e: Event) => { const c = (e.target as Element).closest<HTMLElement>('.wt[data-id]'); if (c) warmPreview(c.dataset.id!); };
+  const warmFrom = (e: Event) => { const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]'); if (c) warmPreview(c.dataset.id!); };
   results.addEventListener('pointerdown', warmFrom);
+  guide.addEventListener('pointerdown', warmFrom);
   track.addEventListener('pointerdown', warmFrom);
   let hoverWarm = 0;
   results.addEventListener('pointerover', (e) => { clearTimeout(hoverWarm); if ((e as PointerEvent).pointerType === 'mouse') hoverWarm = window.setTimeout(() => warmFrom(e), 120); });

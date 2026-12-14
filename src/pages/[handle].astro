@@ -42,6 +42,7 @@ import { activityHidden } from '@/server/status';
 import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
 import '@/styles/app.css';
+import '@/styles/portraits.css';
 import '@/styles/clans.css';
 import '@/styles/music.css';
 import '@/styles/profile.css';
@@ -651,6 +652,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <ul class="pf-ppl" role="list">{workedWith.slice(0, 6).map((f) => (
                   <li><Person name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={[f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ')} /></li>
                 ))}{workedWith.length > 6 && <li class="is-n">and {workedWith.length - 6} more</li>}</ul>
+                <ul class="prow pf-pptr" role="list" aria-label="Works with">{workedWith.slice(0, 12).map((f) => (
+                  <Person portrait name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={f.role ? roleLabel(f.role) : null} />
+                ))}</ul>
               </section>
             )}
             {showCities && sec('cities') && (
@@ -890,6 +894,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
   /* People, groups, highlights, cities, services, coming up */
   .pf-ppl { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  /* Phones: the people they work with as one row of portraits (src/styles/portraits.css); wider screens keep the rows. */
+  .pf-pptr.prow { display: none; }
+  @media (max-width: 640px) { .pf-ppl { display: none; } .pf-pptr.prow { display: flex; margin-inline: calc(var(--page-x) * -1); } }
   .pf-ppl li { min-width: 0; } .pf-ppl .is-n { font-size: var(--fs-sub); color: var(--text-3); }
   .mp__groups { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .pf-ppl + .mp__groups { margin-top: 20px; }

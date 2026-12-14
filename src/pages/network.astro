@@ -8,6 +8,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import { facePic } from '@/lib/person';
+import { esc } from '@/lib/html';
+import Person from '@/components/ui/Person.astro';
 import { DEFAULT_INTRO } from '@/lib/connect';
 import { listConnections, type ConnItem } from '@/server/connections';
 import { getMyProfile, mediaUrl } from '@/server/profiles';
@@ -17,6 +19,7 @@ import { PLACE_BY_ID } from '@/data/places';
 import { SPECIALTIES } from '@/data/specialties';
 import type { MusicianListing } from '@/types/directory';
 import '@/styles/app.css';
+import '@/styles/portraits.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -110,20 +113,13 @@ if (user && data && connected.length === 0) {
               near.length > 0 ? (
                 <>
                   <div class="sec-head"><h2>{nearCity ? 'People in ' + nearCity : 'People on Opus'}</h2></div>
-                  <ul class="nw__grid" role="list">{near.map((l) => {
+                  <ul class="prow nw-ppl" role="list" data-prow="nw-people">{near.map((l) => {
                     const h = l.href ? l.href.replace(/^\//, '') : '';
-                    const city = l.metro?.name ?? l.location.city;
+                    const can = !l.isSample && !!l.href;
                     return (
-                      <li class="nwc" data-handle={!l.isSample && h ? h : undefined}>
-                        <a class="person person--stack person--xl" href={l.isSample || !l.href ? '/musicians?p=' + l.id : l.href}>
-                          <Fragment set:html={facePic(l.photo)} />
-                          <span class="person__t"><b>{l.name}{l.verification === 'verified' && <VerifiedBadge size={14} />}</b>
-                            <small>{SPECIALTIES[l.primarySpecialty]?.label}</small>
-                            {city && <small class="person__n">{city}</small>}</span>
-                        </a>
-                        {l.isSample && <span class="nw__sample">Sample</span>}
-                        {!l.isSample && l.href && <button class="btn-app btn-app--ghost nwc__btn" type="button" data-connect={h} data-name={l.name}>Connect</button>}
-                      </li>
+                      <Person portrait name={l.name} href={l.isSample || !l.href ? '/musicians?p=' + l.id : l.href} photo={l.photo ?? l.art ?? null}
+                        verified={!l.isSample && l.verification === 'verified'} sample={l.isSample} line={SPECIALTIES[l.primarySpecialty]?.label} note={nearCity ? null : l.metro?.name ?? l.location.city}
+                        extra={can ? '<button class="btn-app btn-app--ghost nw-ppl__btn" type="button" data-connect="' + esc(h) + '" data-name="' + esc(l.name) + '">Connect</button>' : ''} />
                     );
                   })}</ul>
                 </>
@@ -397,6 +393,15 @@ if (user && data && connected.length === 0) {
   @media (hover: none) { .nwc__more { opacity: 1; width: 44px; height: 44px; } }
   .nw__sample { padding: 1px 8px; border: 1px dashed var(--line-strong); border-radius: var(--r-xs); font-size: var(--fs-meta); color: var(--text-3); }
   .person__t b { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+
+  /* People to connect with: one row of portraits on phones (src/styles/portraits.css); the grid of circles on wide screens. */
+  .nw-ppl { margin-inline: calc(var(--page-x) * -1); }
+  .nw-ppl :global(.nw-ppl__btn.is-sent) { opacity: 1; color: var(--text-3); }
+  @media (min-width: 961px) {
+    .nw-ppl.prow { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 28px 20px; margin-inline: 0; padding: 0; overflow: visible; }
+    .nw-ppl > :global(.ptr) { width: auto; padding: 12px 8px 8px; }
+    .nw-ppl :global(.btn-app) { width: 100%; max-width: 168px; }
+  }
 
   /* Requests received: the first thing you see when someone is waiting. */
   .nw__reqs { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }

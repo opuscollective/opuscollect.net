@@ -48,6 +48,7 @@
 /* The row bleeds to the window edge but its first item starts on the page edge, like every other block. */
 .dv .dv-shelf { padding-inline: var(--page-x); }
 .dv-shelf > li { position: relative; min-width: 0; }
+.dv-shelf.dv-people.prow { margin-inline: calc(var(--page-x) * -1); }
 .sheet .dv-sec2 { margin-top: var(--s-5); }
 .sheet .dv-sec2 h3 { margin: 0 0 var(--s-2); font-size: var(--fs-body); font-weight: var(--fw-title); color: var(--text); }
 .sheet .dv-sec2 p { margin: 0; font-size: var(--fs-sub); line-height: 1.55; }
@@ -95,10 +96,8 @@
 .dv-lead__ctx { max-width: 60ch; margin: 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .dv-lead__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
 
-/* ── People: circles, the name under. */
-.dv-pp { width: 148px; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); text-align: center; padding-top: 2px; }
-.dv-pp .person { width: 100%; }
-.dv-pp .person--stack.person--xl { --person: 112px; }
+/* ── People: portraits (src/styles/portraits.css), the name under, the reason, Connect. */
+.dv-pp { padding-top: 2px; }
 .dv-pp .dv-x { position: absolute; top: -4px; right: -8px; margin: 0; }
 
 /* ── More unfinished music: compact, still playable in place. */
@@ -177,8 +176,6 @@
   .dv-room__in::after { content: 'Open'; display: inline-flex; align-items: center; height: var(--h-ctl-sm); padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-weight: var(--fw-ui); }
   .dv-up__a { grid-template-columns: 84px minmax(0, 1fr); }
   .dv-up__in { display: none; }
-  .dv-pp { width: 132px; }
-  .dv-pp .person--stack.person--xl { --person: 104px; }
   .dv-wk { width: 148px; }
 }
 

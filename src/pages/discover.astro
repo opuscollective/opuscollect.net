@@ -16,11 +16,13 @@ import { lookingLine } from '@/lib/discover';
 import { INTENTS } from '@/lib/intent';
 import { NEEDS_ANSWER } from '@/lib/notice';
 import { facePic } from '@/lib/person';
+import { esc } from '@/lib/html';
 import { discover, type DemoItem } from '@/server/discover';
 import { FIRST_RUN, emptyAction, getIntent, nextSteps, quickActions, type Action } from '@/server/next-steps';
 import { listNotifications } from '@/server/notify';
 import '@/styles/app.css';
 import '@/styles/demos.css';
+import '@/styles/portraits.css';
 import '@/styles/discover.css';
 export const prerender = false;
 
@@ -166,13 +168,12 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           {b === 'people' && (
             <section class="dv-sec" aria-labelledby="dv-people">
               <div class="sec-head"><h2 id="dv-people">People</h2><a href="/world">See all</a></div>
-              <ul class="shelf dv-shelf dv-people" role="list">
+              <ul class="prow dv-shelf dv-people" role="list" data-prow="dv-people">
                 {d.people.map(({ item: p, why }) => (
-                  <li class="dv-pp" data-item={p.key}>
-                    <Person name={p.name} href={p.href} photo={p.photo} line={p.specialtyLabel} note={why === 'Your city' ? p.city : why || p.city} size="xl" stack />
-                    {!d.draft && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect={p.handle}>Connect</button>}
-                    <button class="dv-x" type="button" data-hide={p.key} aria-label={'Hide ' + p.name} set:html={X} />
-                  </li>
+                  <Person portrait className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
+                    line={p.specialtyLabel} note={why === 'Your city' ? p.city : why || p.city}
+                    extra={(d.draft ? '' : '<button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect="' + esc(p.handle) + '">Connect</button>')
+                      + '<button class="dv-x" type="button" data-hide="' + esc(p.key) + '" aria-label="' + esc('Hide ' + p.name) + '">' + X + '</button>'} />
                 ))}
               </ul>
             </section>

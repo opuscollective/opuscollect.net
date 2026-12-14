@@ -1322,16 +1322,6 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .world[data-view='list'] .wg__row { padding-inline: var(--page-x); scroll-padding-inline: var(--page-x); gap: 12px; }
   .world[data-view='list'] .wg__row > .wt--person.wt--grid { flex-basis: clamp(132px, 38%, 172px); }
 
-  /* One or two people: a list, each row the whole width. */
-  .world[data-view='list'] .wg__row:has(> .wt--person):not(:has(> :nth-child(3))) { flex-direction: column; gap: 0; padding-top: 2px; }
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; column-gap: 14px; flex: none; width: 100%; padding: 9px 0; text-align: left; }
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid + .wt--person { border-top: 1px solid var(--line-faint); }
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__media { width: 56px; margin: 0; }
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__body { padding: 0; }
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__name,
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__meta { justify-content: flex-start; }
-  .world[data-view='list'] .wg__row:not(:has(> :nth-child(3))) > .wt--person.wt--grid .wt__where { display: none; }
-
   /* Events: one swipe row of cards. */
   .world[data-view='list'] .wg-ev { flex-direction: row; gap: 10px; padding: 10px var(--page-x) 2px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x); scrollbar-width: none; }
   .world[data-view='list'] .wg-ev::-webkit-scrollbar { display: none; }
@@ -1558,3 +1548,23 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .is-signed-in .world .wh, .world .wp__greet { display: none; }
 }
 @media (max-width: 960px) { .world .wcar .wt__hit { min-height: 44px; } }
+
+/* ==========================================================================
+   Portraits on phones and tablets (Bogo 2026-12-14: "visually immersive", the photography dominates). 960px and under:
+   every person shelf is one row of portraits (src/styles/portraits.css), whatever its size: one or two people sit at
+   the left edge, never a list. The heading carries the specialty, so the portrait is the circle and the name only.
+   "See all" opens the same people as a grid of portraits under World's own search. Desktop keeps its tiles.
+   ========================================================================== */
+@media (max-width: 960px) {
+  .world .wg__shelf--ptr { margin-top: 28px; }
+  .world .wg__shelf--ptr .wg__shead { margin: 0 0 12px; padding-inline: var(--page-x); align-items: center; }
+  .world .wg__shelf--ptr .wg__all { font-size: var(--fs-sub); color: var(--text-2); }
+  .world .wg__shelf--ptr .prow { --prow-x: var(--page-x); padding-bottom: 4px; }
+  .world .wp__results.is-portraits { display: block; padding: 8px var(--page-x) 24px; }
+  /* New in <city> and People to meet use the same rows (WorldHome.astro). */
+  .world .wh__on .prow { --prow-x: var(--page-x); margin-inline: -6px; }
+  .world .wh__on:has(.prow) .wh__label { margin-inline: calc(var(--page-x) - 6px); margin-bottom: 12px; font-size: 1.375rem; font-weight: var(--fw-title); letter-spacing: -0.025em; color: var(--text); }
+  .world .wh__on:has(.prow) .wh__label :is(a, button) { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-2); display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; }
+  .world .wh__on .ptr .pc__wave { margin-top: 8px; }
+  .world .ptr.is-active .ptr__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+}
