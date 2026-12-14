@@ -142,49 +142,70 @@ export const ACCOUNT_MENU = [
   { label: 'Account settings', href: '/account' },
 ];
 
-/** A member's "More": the one list behind the rail's More button on desktop and the top-bar menu on phones.
- *  Destinations that are real but not worth a place on the bar. Keep it short; ask Bogo before adding. */
+/** One icon set for the member's menus (the rail's More, the phone drawer, Settings): a 24px box, drawn with the same
+ *  1.75 stroke, round caps and joins as the rail's own icons. Paths only; the caller draws the svg. Reuse a name before drawing a new one. */
+export const NAV_ICONS: Record<string, string> = {
+  home: '<path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/>',
+  disc: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/>',
+  services: '<rect x="3.500" y="7.500" width="17" height="12" rx="2"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 13h17"/>',
+  studio: '<path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M10 21v-6h4v6"/>',
+  ticket: '<path d="M4 8.500a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.700a1.800 1.800 0 0 0 0 3.600v1.700a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.700a1.800 1.800 0 0 0 0-3.600z"/>',
+  pin: '<path d="M12 21s6.500-5.600 6.500-10.500a6.500 6.500 0 0 0-13 0C5.500 15.400 12 21 12 21z"/><circle cx="12" cy="10.500" r="2.300"/>',
+  group: '<circle cx="9" cy="9" r="3"/><circle cx="16.500" cy="10" r="2.500"/><path d="M3 19c.700-3 2.900-4.500 6-4.500s5.300 1.500 6 4.500M15.500 14.600c2.700 0 4.700 1.300 5.500 4"/>',
+  network: '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/>',
+  calendar: '<rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>',
+  user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.900-3.500 3.600-5.300 7-5.300s6.100 1.800 7 5.300"/>',
+  gear: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/>',
+  appearance: '<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17a8.500 8.500 0 0 0 0-17z"/>',
+  invite: '<circle cx="9.500" cy="8.500" r="3.500"/><path d="M3 20c.900-3.400 3.400-5.200 6.500-5.200s5.600 1.800 6.500 5.200M18.500 8v6M15.500 11h6"/>',
+  help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.600a2.400 2.400 0 1 1 3.500 2.100c-.800.500-1.200 1-1.200 1.900M12 16.700v.100"/>',
+  info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.700v.100"/>',
+  shield: '<path d="M12 3.500 5 6.200v5.300c0 4.300 2.800 7.600 7 9 4.200-1.400 7-4.700 7-9V6.200z"/>',
+  bell: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>',
+  presence: '<circle cx="12" cy="12" r="3"/><path d="M6.500 6.500a8 8 0 0 0 0 11M17.500 6.500a8 8 0 0 1 0 11"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+  out: '<path d="M10 4.500H6.500A1.500 1.500 0 0 0 5 6v12a1.500 1.500 0 0 0 1.500 1.500H10M15 8l4 4-4 4M9.500 12H19"/>',
+  back: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
+  go: '<path d="m9.500 5.500 6.500 6.500-6.500 6.500"/>',
+  wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
+};
+
+/** A member's "More": the one list behind the rail's More button on desktop (Bogo 2026-12-14: the menu was cluttered; it is
+ *  at most five rows and Sign out, drawn like Instagram's). Appearance opens a second view in the same panel (theme and
+ *  motion). Everything that used to be here lives where a member would look for it: Network is a tab, My Cities, Works,
+ *  Services, Studios and Events are Home tiles and Settings rows, About and Privacy are at the foot of Settings.
+ *  Keep it short; ask Bogo before adding. */
 export const MEMBER_MORE = [
-  { label: 'Connections', href: '/network', badge: 'req' },
-  { label: 'My Cities', href: '/world/cities' },
-  { label: 'Services', href: '/services', services: true },
-  { label: 'List your studio', href: '/business' },
-  { label: 'Your bookings', href: '/account/bookings' },
-  { label: 'Settings', href: '/account' },
-  { label: 'Invite someone', href: '/account/invite' },
-  { label: 'Help and feedback', href: '/account/help' },
-  { label: 'About', href: '/about' },
-  { label: 'Privacy and terms', href: '/legal' },
+  { label: 'Settings', href: '/account', icon: 'gear' },
+  { label: 'Appearance', href: '/account#st-look', icon: 'appearance', view: 'appearance' },
+  { label: 'Invite', href: '/account/invite', icon: 'invite' },
+  { label: 'Help', href: '/account/help', icon: 'help' },
 ] as const;
 
 /**
- * The phone menu (Bogo 2026-12-12): a drawer that slides in from the left of the top bar. It opens on the member's
- * own identity, then the secondary places in groups. Only what works today is listed; a future product (Marketplace,
- * Charts, Airplay, Venues) gets a row here, in its group or a new one, on the day it works, and never a tab.
- * A `when: 'discover'` row is drawn only while Discover is on (DISCOVER_ENABLED): Home, which then has no tab of its own.
+ * The phone menu (Bogo 2026-12-12; shortened 2026-12-14): a drawer from the left of the top bar. It opens on the member's
+ * own identity, then one short list of places at the More menu's generous pitch (no group headings), then quieter rows,
+ * then Sign out. Theme and motion are in Settings. A future product gets a row here on the day it works, never a tab.
+ * `when: 'discover'`: drawn only while Discover is on (Home then has no tab); `discord`: only where Discord is configured;
+ * `services`: hidden until the server reports Services as on.
  */
-export const MEMBER_DRAWER: { title: string; links: { label: string; href: string; icon: string; when?: 'discover'; badge?: 'req' | 'ses'; discord?: boolean; services?: boolean }[] }[] = [
-  { title: 'Yours', links: [
+type DrawerLink = { label: string; href: string; icon: string; when?: 'discover'; discord?: boolean; services?: boolean };
+export const MEMBER_DRAWER: { places: DrawerLink[]; quiet: DrawerLink[] } = {
+  places: [
     { label: 'Home', href: '/account/world', icon: 'home', when: 'discover' },
     { label: 'Works', href: '/works/mine', icon: 'disc' },
-    { label: 'Groups', href: '/clans/mine', icon: 'group' },
-    { label: 'Events', href: '/events', icon: 'ticket' },
     // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).
     { label: 'Services', href: '/services', icon: 'services', services: true },
-    { label: 'Cities', href: '/world/cities', icon: 'pin' },
-  ] },
-  { title: 'Studios', links: [
     { label: 'Studios', href: '/studios', icon: 'studio' },
-    { label: 'Business', href: '/business', icon: 'desk' },
-    { label: 'Bookings', href: '/account/bookings', icon: 'calendar' },
-  ] },
-  { title: 'Account', links: [
+    { label: 'Events', href: '/events', icon: 'ticket' },
     { label: 'Settings', href: '/account', icon: 'gear' },
+  ],
+  quiet: [
     { label: 'Discord', href: '/account/discord', icon: 'discord', discord: true },
     { label: 'Invite', href: '/account/invite', icon: 'invite' },
     { label: 'Help', href: '/account/help', icon: 'help' },
-  ] },
-];
+  ],
+};
 
 export const ACCOUNT = {
   signIn: { label: 'Sign In', href: '/sign-in' },

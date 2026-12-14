@@ -13,20 +13,19 @@ import OpusMark from '../ui/OpusMark.astro';
 import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
-import { MEMBER_MORE } from '@/data/site';
+import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
 interface Props { discord?: boolean }
 const { discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
 const at = {
   // Home holds everything that is the member's own: its tiles lead to these places, so Home stays lit there.
-  home: under('/account', '/events', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
+  home: under('/account', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
   world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   demos: under('/demos'),
   network: under('/network'),
   discover: under('/discover'),
   sessions: under('/sessions'),
-  events: under('/events'),
   future: under('/future'),
 };
 const cur = (on: boolean) => (on ? 'page' : undefined);
@@ -89,20 +88,33 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l" data-rail-dc-l>Connect Discord</span>
   </a>}
   <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b class="rail__b" data-hdr-more hidden></b></span>
+    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
     <span class="rail__l">More</span>
   </button>
 </nav>
 
-<div class="railm" id="rail-menu" data-rail-menu hidden>
-  <ul role="list">
-    {MEMBER_MORE.slice(0, 1).map((l) => <li><a href={l.href}>{l.label}<b class="railm__n" data-hdr-req hidden></b></a></li>)}
-    <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests<b class="railm__n" data-hdr-ses hidden></b></a></li>
-    {MEMBER_MORE.slice(1).map((l) => <li hidden={'services' in l ? true : undefined} data-svc-row={'services' in l ? '' : undefined}><a href={l.href}>{l.label}</a></li>)}
-    <li><button type="button" data-rail-ask>Ask Opus</button></li>
-  </ul>
-  <div class="railm__theme"><ThemeSwitch variant="segmented" /></div>
-  <button type="button" class="railm__out" data-logout>Sign out</button>
+<div class="railm" id="rail-menu" data-rail-menu role="group" aria-label="More" hidden>
+  <div class="railm__view" data-view="main">
+    <ul role="list">
+      {MEMBER_MORE.map((l) => (
+        <li>
+          {'view' in l
+            ? <button type="button" class="railm__row" data-rail-view={l.view} aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} /><span>{l.label}</span></button>
+            : <a class="railm__row" href={l.href}><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} /><span>{l.label}</span></a>}
+        </li>
+      ))}
+    </ul>
+    <div class="railm__end"><button type="button" class="railm__row railm__out" data-logout><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.out} /><span>Sign out</span></button></div>
+  </div>
+  {/* Appearance: the same panel, a second view (like Instagram's "Switch appearance"): theme and motion. */}
+  <div class="railm__view" data-view="appearance" role="group" aria-labelledby="railm-ap" hidden>
+    <div class="railm__head">
+      <button type="button" class="railm__back" aria-label="Back to More" data-rail-back><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.back} /></button>
+      <h2 id="railm-ap" tabindex="-1">Appearance</h2>
+    </div>
+    <div class="railm__theme"><ThemeSwitch variant="segmented" labels /></div>
+  </div>
+  <p class="sr-only" role="status" data-rail-live></p>
 </div>
 
 <script>
@@ -110,15 +122,34 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   const more = document.querySelector<HTMLButtonElement>('[data-rail-more]');
   const menu = document.querySelector<HTMLElement>('[data-rail-menu]');
   if (rail && more && menu) {
-    const set = (on: boolean) => { menu.hidden = !on; more.setAttribute('aria-expanded', String(on)); rail.classList.toggle('is-menu', on); };
-    more.addEventListener('click', (e) => { e.stopPropagation(); set(menu.hidden); });
+    const live = menu.querySelector<HTMLElement>('[data-rail-live]');
+    const views = [...menu.querySelectorAll<HTMLElement>('[data-view]')];
+    const show = (name: string, focus: 'first' | 'head' | 'row' | null) => {
+      views.forEach((v) => { v.hidden = v.dataset.view !== name; });
+      const v = views.find((x) => !x.hidden)!;
+      if (name === 'appearance') { if (live) live.textContent = 'Appearance'; if (focus) v.querySelector<HTMLElement>('h2')?.focus(); }
+      else { if (live) live.textContent = ''; if (focus === 'row') menu.querySelector<HTMLElement>('[data-rail-view]')?.focus(); else if (focus) v.querySelector<HTMLElement>('.railm__row')?.focus(); }
+    };
+    const set = (on: boolean, focusIn = false) => {
+      menu.hidden = !on; more.setAttribute('aria-expanded', String(on)); rail.classList.toggle('is-menu', on);
+      if (on) { show('main', focusIn ? 'first' : null); } else show('main', null);
+    };
+    more.addEventListener('click', (e) => { e.stopPropagation(); set(menu.hidden, menu.hidden && e.detail === 0); });
     document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) set(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { set(false); more.focus(); } });
-    // Ask Opus lives here now; the floating chip is gone for members.
-    const ask = menu.querySelector<HTMLButtonElement>('[data-rail-ask]')!;
-    const guide = document.querySelector<HTMLButtonElement>('[data-oa-launch]');
-    if (!guide) ask.closest('li')!.hidden = true;
-    ask.addEventListener('click', () => { set(false); guide?.click(); });
+    menu.querySelector('[data-rail-view]')?.addEventListener('click', () => show('appearance', 'head'));
+    menu.querySelector('[data-rail-back]')?.addEventListener('click', () => show('main', 'row'));
+    // Escape closes and returns focus to More. Arrow keys, Home and End move through what is on screen.
+    document.addEventListener('keydown', (e) => {
+      if (menu.hidden) return;
+      if (e.key === 'Escape') { set(false); more.focus(); return; }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || !menu.contains(document.activeElement)) return;
+      const items = [...menu.querySelectorAll<HTMLElement>('[data-view]:not([hidden]) :is(a, button)')].filter((n) => n.offsetParent !== null);
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+      items[next]!.focus();
+    });
     // Sessions is its own part of World (Bogo 2026-12-03): the left panel becomes Sessions, the map stays.
     // Already in World, it switches without leaving the page; World switches back.
     const ses = rail.querySelector<HTMLElement>('[data-rail-sessions]');
@@ -216,20 +247,28 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
     .rail__dc[data-on] .rail__ic::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 2.5%, var(--bg)); }
 
-    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
-    .railm ul { margin: 0; padding: 0; }
-    .railm a, .railm li > button, .railm__out { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-    .railm a:hover, .railm li > button:hover, .railm__out:hover { background: var(--surface-hover); }
-    .railm__theme { padding: 8px 6px; margin-top: 4px; border-top: 1px solid var(--line-faint); }
-    /* The theme and motion switches fit the menu: equal segments, never past its edge. */
-    .railm__theme .theme__stack { display: grid; gap: 6px; }
+    /* More (Bogo 2026-12-14): a rounded panel, a few rows, each a line icon and a label at an even 60px pitch, one divider before Sign out. */
+    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 16px; border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+    .railm__view[hidden] { display: none; }
+    .railm ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .railm__row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
+    .railm__row svg, .railm__back svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.750; stroke-linecap: round; stroke-linejoin: round; }
+    .railm__row:hover, .railm__back:hover { background: var(--surface-hover); }
+    .railm__row:focus-visible, .railm__back:focus-visible, .railm h2:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+    .railm__end { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-faint); }
+    .railm__head { display: flex; align-items: center; gap: 8px; min-height: 56px; margin: -4px 0 8px -4px; }
+    .railm__head h2 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-title); outline: 0; border-radius: var(--r-sm); }
+    .railm__back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
+    .railm__theme { padding: 0 4px 4px; }
+    /* The theme and motion switches fit the panel: equal segments, never past its edge. */
     .railm__theme .theme--seg { display: flex; width: 100%; min-width: 0; }
-    .railm__theme .theme--seg button { flex: 1 1 0; min-width: 0; padding-inline: 4px; gap: 4px; font-size: 12px; justify-content: center; white-space: nowrap; }
+    .railm__theme .theme--seg button { flex: 1 1 0; min-width: 0; padding-inline: 4px; gap: 4px; font-size: 13px; justify-content: center; white-space: nowrap; }
     .railm__theme .theme--seg svg { flex: none; }
-    .railm__out { border-top: 1px solid var(--line-faint); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--text-2); }
   }
   @media (min-width: 1280px) {
     html.is-signed-in { --rail-w: 244px; }
+    /* The panel stands on the rail's own width, so it never covers the page. */
+    .is-signed-in .railm:not([hidden]) { width: calc(var(--rail-w) - 12px); }
     .rail__l { display: inline; }
   }
 
