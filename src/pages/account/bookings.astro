@@ -18,13 +18,13 @@ const rows = await listMyBookings(Astro.locals.runtime.env.DB, user.id);
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Your bookings</h1>
-          <p class="pg-sub">Studio requests you’ve made while signed in. Requests made as a guest are in your email.</p>
+          
         </div>
       </header>
       {rows.length === 0 ? (
         <div class="state">
           <h2>No bookings yet</h2>
-          <p>When you ask a studio to book a session, the request and its answer show up here.</p>
+          
           <div class="state__acts"><a class="btn-app" href="/studios">Find a studio</a></div>
         </div>
       ) : (

@@ -40,7 +40,7 @@ const dollars = (c: number | null) => (c == null ? '' : String(c / 100));
             <label><input type="radio" name="priceKind" value="quote" checked={s?.priceKind === 'quote'} /><span>Quote only</span></label>
           </div>
         </fieldset>
-        <label class="field" data-price><span>Amount in US dollars</span><input class="input" name="price" inputmode="decimal" autocomplete="off" value={dollars(s?.priceCents ?? null)} /><small>From ${SERVICE_LIMITS.minCents / 100}. You confirm the final price in each proposal.</small></label>
+        <label class="field" data-price><span>Amount (USD)</span><input class="input" name="price" inputmode="decimal" autocomplete="off" value={dollars(s?.priceCents ?? null)} /><small>From ${SERVICE_LIMITS.minCents / 100}.</small></label>
         <label class="field"><span>What the client gets</span><textarea class="textarea" name="deliverables" maxlength="300" placeholder="Stereo mix as WAV and MP3, plus an instrumental.">{s?.deliverables ?? ''}</textarea></label>
         <fieldset class="field">
           <legend>How you work</legend>
@@ -51,11 +51,11 @@ const dollars = (c: number | null) => (c == null ? '' : String(c / 100));
           </div>
         </fieldset>
         <details class="sv-more" open={!!(s && (s.description || s.turnaroundDays || s.exampleWorkId || s.terms))}>
-          <summary class="link">More details (optional)</summary>
+          <summary class="link">More details</summary>
           <div class="sv-form">
             <label class="field"><span>About this service</span><textarea class="textarea" name="description" maxlength="600" placeholder="How you work, what you need from the client.">{s?.description ?? ''}</textarea></label>
             <div class="sv-two">
-              <label class="field"><span>Turnaround, in days</span><input class="input" name="turnaroundDays" inputmode="numeric" maxlength="3" value={s?.turnaroundDays ?? ''} /></label>
+              <label class="field"><span>Turnaround (days)</span><input class="input" name="turnaroundDays" inputmode="numeric" maxlength="3" value={s?.turnaroundDays ?? ''} /></label>
               <label class="field"><span>Revisions included</span><input class="input" name="revisions" inputmode="numeric" maxlength="2" value={s?.revisions ?? 1} /></label>
             </div>
             {works.length > 0 && (

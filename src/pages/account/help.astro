@@ -11,18 +11,18 @@ const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
     <div class="pg pg--read">
       <header class="pg-head">
         <div>
-          <h1 class="pg-title">Tell us what’s not right.</h1>
-          <p class="pg-sub">Something broken, missing or confusing? You’re among the first people on Opus, and what you say shapes it. It goes straight to the people building it.</p>
+          <h1 class="pg-title">Help and feedback</h1>
+          <p class="pg-sub">It goes straight to the people building Opus.</p>
         </div>
       </header>
       <form class="form" data-help novalidate>
         <fieldset class="hp__kinds">
-          <legend class="sec-head"><h2>What is it?</h2></legend>
+          
           <label class="chip"><input type="radio" name="kind" value="problem" checked /><span>A problem</span></label>
           <label class="chip"><input type="radio" name="kind" value="idea" /><span>An idea</span></label>
           <label class="chip"><input type="radio" name="kind" value="other" /><span>Something else</span></label>
         </fieldset>
-        <label class="field"><span>Tell us</span>
+        <label class="field"><span class="sr-only">Message</span>
           <textarea class="input" name="body" rows="6" maxlength="2000" required placeholder="What were you trying to do, and what happened?"></textarea>
         </label>
         <input type="hidden" name="page" value={from} />
@@ -37,7 +37,7 @@ const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
   import { bindForm } from '@/scripts/form';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
   const f = document.querySelector<HTMLFormElement>('[data-help]');
-  if (f) bindForm(f, { url: '/api/help', busyLabel: 'Sending…', onSuccess: () => { f.innerHTML = '<div class="state"><h2>Thank you.</h2><p>We read every one. If it needs an answer, we’ll message you on Opus.</p><div class="state__acts"><a class="btn-app" href="/account/world">Back to Home</a></div></div>'; window.opusToast?.('Sent. Thank you'); } });
+  if (f) bindForm(f, { url: '/api/help', busyLabel: 'Sending…', onSuccess: () => { f.innerHTML = '<div class="state"><h2>Thank you.</h2><div class="state__acts"><a class="btn-app" href="/account/world">Back to Home</a></div></div>'; window.opusToast?.('Sent. Thank you'); } });
 </script>
 <style>
   .hp__kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }

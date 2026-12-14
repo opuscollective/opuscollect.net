@@ -13,15 +13,15 @@ const price = s.priceCents ? (s.priceCents / 100).toFixed(s.priceCents % 100 ? 2
   <fieldset class="field" style="border:0;padding:0;margin:0">
     <legend>Type</legend>
     <div class="row" style="margin-top:6px">
-      <label class="check"><input type="radio" name="mode" value="session" checked={s.mode === 'session'} /><span>Session at the studio (books a time)</span></label>
-      <label class="check"><input type="radio" name="mode" value="remote" checked={s.mode === 'remote'} /><span>Remote project (no time slot)</span></label>
+      <label class="check"><input type="radio" name="mode" value="session" checked={s.mode === 'session'} /><span>Session at the studio</span></label>
+      <label class="check"><input type="radio" name="mode" value="remote" checked={s.mode === 'remote'} /><span>Remote project</span></label>
     </div>
   </fieldset>
 )}
 <div class="grid-2">
-  <label class="field"><span>Price (USD) *</span><input class="input" name="price" inputmode="decimal" required value={price} placeholder="85" /><small>The full price of one booking.</small></label>
+  <label class="field"><span>Price (USD) *</span><input class="input" name="price" inputmode="decimal" required value={price} placeholder="85" /></label>
   <label class="field" data-session-only><span>Session length</span><select class="select" name="durationMin">{DURATIONS.map((m) => <option value={m} selected={m === s.durationMin}>{len(m)}</option>)}</select></label>
-  <label class="field" data-session-only><span>Gap before next booking</span><select class="select" name="bufferMin">{BUFFERS.map((m) => <option value={m} selected={m === s.bufferMin}>{m ? len(m) : 'None'}</option>)}</select><small>Blocked on your calendar for setup or breakdown.</small></label>
+  <label class="field" data-session-only><span>Gap after</span><select class="select" name="bufferMin">{BUFFERS.map((m) => <option value={m} selected={m === s.bufferMin}>{m ? len(m) : 'None'}</option>)}</select></label>
 </div>
 <label class="field"><span>Description</span><textarea class="textarea" name="description" rows="2" maxlength="600" placeholder={s.mode === 'remote' ? 'What’s included and typical turnaround, e.g. 2 revisions, 5 working days.' : 'What’s included, e.g. engineer, 2 vocal mics.'}>{s.description}</textarea></label>
 <div data-status class="form-status"></div>

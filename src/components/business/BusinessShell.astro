@@ -73,6 +73,19 @@ const items = [
   </section>
 </BaseLayout>
 <script>
-  // On a phone the section tabs scroll sideways: bring the current one into view so none is cut off at the edge.
-  document.querySelector<HTMLElement>('.biz__tabs [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  // Phones: the section tabs are one swipe row. Bring the current tab fully into view, and drop the edge fade once the end is reached.
+  const row = document.querySelector<HTMLElement>('.biz__tabs');
+  const cur = row?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (row) {
+    const fit = () => {
+      if (cur) {
+        const pad = 16, r = cur.getBoundingClientRect(), b = row.getBoundingClientRect();
+        if (r.right > b.right - pad) row.scrollLeft += r.right - b.right + pad + 24;
+        else if (r.left < b.left) row.scrollLeft -= b.left - r.left + pad;
+      }
+      row.classList.toggle('is-end', row.scrollLeft + row.clientWidth >= row.scrollWidth - 4);
+    };
+    requestAnimationFrame(fit);
+    row.addEventListener('scroll', () => row.classList.toggle('is-end', row.scrollLeft + row.clientWidth >= row.scrollWidth - 4), { passive: true });
+  }
 </script>

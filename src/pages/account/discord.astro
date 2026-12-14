@@ -29,7 +29,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
       <header class="pg-head">
         <div>
           <h1 class="pg-title dsc__h"><i class="dc-mark" aria-hidden="true"></i>Discord</h1>
-          <p class="pg-sub">Take sessions into voice channels, and show your server’s events in World. Opus keeps your Discord name and nothing else. It can’t read messages.</p>
+          <p class="pg-sub">Opus keeps your Discord name only. It can’t read messages.</p>
         </div>
       </header>
 
@@ -42,11 +42,11 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
         <ul class="rows" role="list">
           <li class="rowi dsc__me">
             <span class="dsc__icon is-none" aria-hidden="true"><i class="dc-mark"></i></span>
-            <span class="rowi__t"><b>{me ? me.name : 'Your Discord'}</b><small>{me ? (justLinked ? 'Connected. Remote sessions are open to you.' : 'Connected to your Opus account') : meOn ? 'For remote sessions in the Opus Discord' : 'Opens here soon'}</small></span>
+            <span class="rowi__t"><b>{me ? me.name : 'Your Discord'}</b><small>{me ? (justLinked ? 'Connected' : 'Connected') : meOn ? 'For remote sessions in the Opus Discord' : 'Opens here soon'}</small></span>
             {me ? <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-dsc-unlink>Disconnect</button> : meOn && <a class="btn-app btn-app--sm dsc__go" href="/api/discord/link">Connect</a>}
           </li>
           {me && <li><label class="rowi dsc__auto">
-            <span class="rowi__t"><b>Sessions from the server</b><small>Join a voice channel in the Opus Discord and your session opens here</small></span>
+            <span class="rowi__t"><b>Sessions from the server</b><small>Join a voice channel and a session opens</small></span>
             <span class="sw"><input type="checkbox" data-dsc-auto checked={me.auto !== false} /><i aria-hidden="true"></i></span>
           </label></li>}
         </ul>
@@ -68,7 +68,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
           {servers.length < MAX_SERVERS && (
             <li class="rowi dsc__me">
               <span class="dsc__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
-              <span class="rowi__t"><b>{servers.length ? 'Another server' : 'Run a server?'}</b><small>{open ? 'Its Events show in World as live sessions' : 'Opens here soon'}</small></span>
+              <span class="rowi__t"><b>{servers.length ? 'Another server' : 'Run a server?'}</b><small>{open ? 'Its Events show in World' : 'Opens here soon'}</small></span>
               {open && <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-dsc-connect>Connect</button>}
             </li>
           )}
