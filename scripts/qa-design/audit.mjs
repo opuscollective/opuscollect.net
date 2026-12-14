@@ -20,7 +20,7 @@ fs.mkdirSync(out, { recursive: true });
 const MEMBER = ['/discover', '/account/world', '/world', '/world?show=sessions', '/demos', '/demos/new', '/demos/qa-d-ar', '/sessions/new', '/sessions/requests',
   '/network', '/network?messages=1', '/works', '/works/add', '/works/mine', '/works/explore', '/account', '/account/profile', '/account/page', '/account/photos',
   '/account/availability', '/account/discord', '/account/invite', '/account/help', '/account/bookings', '/account/connections', '/events', '/events/new', '/events/mine',
-  '/studios', '/business', '/business/services', '/bookings', '/services', '/services/mine', '/clans', '/clans/mine', '/clans/new', '/about',
+  '/studios', '/business', '/business/services', '/bookings', '/services', '/services/mine', '/services/new', '/opportunities/new', '/clans', '/clans/mine', '/clans/new', '/about',
   '/bogo-fixture', '/producer-test', '/new-test', '/r/qa-r-0002', '/world/cities'];
 const VISITOR = ['/', '/sign-in', '/sign-up', '/forgot-password', '/legal', '/legal/privacy', '/legal/terms', '/this-page-does-not-exist-404'];
 const routes = [...MEMBER.map((p) => ({ p, as: 'member' })), ...VISITOR.map((p) => ({ p, as: 'visitor' }))].filter((r) => r.p.includes(only));

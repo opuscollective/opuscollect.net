@@ -117,13 +117,23 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
                 <SinceRow since={since} />
               </div>
               <fieldset class="field"><legend>Additional specialties <span class="dim">(up to 6)</span></legend>
+                <div class="chipsel" data-chipsel>
+                  <div class="chipsel__on" data-chipsel-on></div>
+                  <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
                 <div class="chips" data-specialties>
                   {Object.entries(SPECIALTIES).map(([k, s]) => <label class="chip"><input type="checkbox" value={k} checked={p?.specialties.includes(k as never)} /><span>{s.label}</span></label>)}
                 </div>
+                  </details>
+                </div>
               </fieldset>
               <fieldset class="field"><legend>Genres <span class="dim">(up to 5)</span></legend>
+                <div class="chipsel" data-chipsel>
+                  <div class="chipsel__on" data-chipsel-on></div>
+                  <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
                 <div class="chips" data-genres>
                   {GENRES.map((g) => <label class="chip"><input type="checkbox" value={g} checked={p?.genres.includes(g)} /><span>{g}</span></label>)}
+                </div>
+                  </details>
                 </div>
               </fieldset>
             </div>
@@ -197,6 +207,13 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
 </BaseLayout>
 
 <style>
+  .chipsel__on { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  :global(.chipsel__pill) { min-height: var(--h-ctl); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+  .chipsel__d > summary { list-style: none; cursor: pointer; }
+  .chipsel__d > summary::-webkit-details-marker { display: none; }
+  .chipsel__d[open] > summary { margin-bottom: 12px; }
+  @media (min-width: 641px) { .chipsel__on, .chipsel__d > summary { display: none; } .chipsel__d > :global(.chips) { margin: 0; } }
+
   .pe-head, .pe-live { max-width: 1080px; }
   .pe-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
   .pe-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sub); color: var(--text-2); max-width: 46ch; }
@@ -338,6 +355,25 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
     };
     host.addEventListener('change', update); update();
   }
+  // Phones: the chosen chips come first, the whole list sits behind "Choose" (desktop keeps the list open and hides the mirror).
+  const desktop = matchMedia('(min-width: 641px)');
+  document.querySelectorAll<HTMLElement>('[data-chipsel]').forEach((box) => {
+    const on = box.querySelector<HTMLElement>('[data-chipsel-on]')!, d = box.querySelector<HTMLDetailsElement>('details')!, lbl = box.querySelector<HTMLElement>('[data-chipsel-lbl]')!;
+    const paint = () => {
+      const picked = Array.from(box.querySelectorAll<HTMLInputElement>('.chips input:checked'));
+      on.replaceChildren(...picked.map((i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'chipsel__pill';
+        b.textContent = (i.nextElementSibling?.textContent ?? i.value) + ' \u00d7'; b.setAttribute('aria-label', 'Remove ' + (i.nextElementSibling?.textContent ?? i.value));
+        b.addEventListener('click', () => { i.checked = false; i.dispatchEvent(new Event('change', { bubbles: true })); });
+        return b;
+      }));
+      on.hidden = !picked.length;
+      lbl.textContent = d.open ? 'Done' : picked.length ? 'Change' : 'Choose';
+    };
+    box.addEventListener('change', paint); d.addEventListener('toggle', paint);
+    const fit = () => { if (desktop.matches) d.open = true; paint(); };
+    desktop.addEventListener('change', fit); fit();
+  });
   capChips('[data-specialties]', 6);
   capChips('[data-genres]', 5);
   // The primary specialty can't also be an additional one.

@@ -171,7 +171,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
               <ul class="prow dv-shelf dv-people" role="list" data-prow="dv-people">
                 {d.people.map(({ item: p, why }) => (
                   <Person portrait className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
-                    line={p.specialtyLabel} note={why === 'Your city' ? p.city : why || p.city}
+                    line={why && why !== 'Your city' ? why : p.specialtyLabel}
                     extra={(d.draft ? '' : '<button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect="' + esc(p.handle) + '">Connect</button>')
                       + '<button class="dv-x" type="button" data-hide="' + esc(p.key) + '" aria-label="' + esc('Hide ' + p.name) + '">' + X + '</button>'} />
                 ))}

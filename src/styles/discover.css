@@ -103,7 +103,7 @@
 /* ── More unfinished music: compact, still playable in place. */
 .dv-dm, .dv-svc { width: min(320px, 82vw); display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-panel); background: var(--fill); }
 .dv-dm__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.dv-dm__t { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.dv-dm__t { display: block; min-height: var(--h-ctl); font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .dv-dm__t:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
 .dv-dm__need { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); margin: 0; font-size: var(--fs-sub); }
 .dv-dm .dv-why, .dv-svc .dv-why { margin-top: auto; }

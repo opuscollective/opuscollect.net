@@ -204,7 +204,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .so { margin-bottom: 18px; }
   .so__one { max-width: 420px; }
   .so__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-  .so__chip { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .so__chip { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; }
   .so__chip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .so__chip svg .f { fill: currentColor; stroke: none; }
   .so__chip:hover { color: var(--text); }
@@ -217,9 +217,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .so__f:focus-within { border-color: var(--text); }
   .so__pre { flex: none; color: var(--text-3); font-size: 15px; white-space: nowrap; }
   .so__row.is-link .so__pre { display: none; }
-  .so__f input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
+  .so__f input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
   .so__open { font-size: 13px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
-  .so__x { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font-size: 20px; line-height: 1; cursor: pointer; }
+  .so__x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font-size: 20px; line-height: 1; cursor: pointer; }
   .so__x:hover { color: var(--text); background: var(--surface-hover); }
   .so__hint { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs-meta); }
   .so__found { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -258,6 +258,13 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__row { display: flex; flex-wrap: wrap; gap: 10px; }
   .pg__share { margin: 0; font-size: var(--fs-sub); color: var(--text-3); } .pg__share b { color: var(--text-2); font-weight: var(--fw-ui); word-break: break-all; }
   .pg__copy { border: 0; background: none; color: var(--text); text-decoration: underline; cursor: pointer; font: inherit; }
+  @media (max-width: 430px) {
+    /* The username field keeps room to type: the Check link drops under it instead of beside it. */
+    .so__row { grid-template-columns: minmax(0, 1fr) auto; }
+    .so__open { grid-column: 1; grid-row: 2; justify-self: start; }
+    .so__x { grid-column: 2; grid-row: 1; }
+    .so__pre { min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-meta); }
+  }
   @media (max-width: 430px) { .so__chip, .so__x, .so__open, .pg__copy, :global(.pg__mini) { min-height: 44px; min-width: 44px; } .so__open, .pg__copy { display: inline-flex; align-items: center; } }
 </style>
 

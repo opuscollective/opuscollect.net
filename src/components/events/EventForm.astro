@@ -32,20 +32,24 @@ const startDay = event ? localDay(event.startAt, event.timezone) : '';
     <label class="field"><span>Date *</span><input class="input" type="date" name="date" required value={startDay} /></label>
     <label class="field"><span>Start time *</span><input class="input" type="time" name="time" required value={event ? localTime(event.startAt, event.timezone) : ''} /></label>
   </div>
-  <div class="evf__row">
-    <label class="field"><span>End time</span><input class="input" type="time" name="endTime" value={event?.endAt ? localTime(event.endAt, event.timezone) : ''} /><small>Optional. An earlier time means it runs past midnight.</small></label>
-    <label class="field"><span>End date</span><input class="input" type="date" name="endDate" value={endDay && endDay !== startDay ? endDay : ''} /><small>Only for events over more than one day.</small></label>
-  </div>
   <label class="field"><span>Time zone *</span>
     <select class="select" name="timezone" required data-tz={tz}>
       {zones.map((z) => <option value={z} selected={z === tz}>{z.replace(/_/g, ' ')}</option>)}
     </select>
-    <small>Everyone sees the date and time in this zone, so it reads the same wherever they are.</small>
   </label>
   <label class="field"><span>City *</span><PlaceSelect selected={event?.placeId ?? defaultPlace} required /></label>
   <label class="field"><span>Venue or location *</span><input class="input" name="venue" maxlength="120" required value={event?.venue ?? ''} placeholder="The Nick, 2nd floor" /><small>Shown publicly as you write it.</small></label>
-  <label class="field"><span>Description</span><textarea class="textarea" name="description" maxlength="4000" rows="6" placeholder="What’s happening, who it’s for, anything people should know.">{event?.description ?? ''}</textarea></label>
-  <label class="field"><span>Link for details or tickets</span><input class="input" name="link" maxlength="500" inputmode="url" value={event?.link ?? ''} placeholder="https://" /><small>Optional. Opus doesn’t sell tickets; people follow this link for that.</small></label>
+  <details class="sv-more evf__more" open={!!(event && (event.endAt || event.description || event.link))}>
+    <summary class="link">More options</summary>
+    <div class="evf__moreb">
+      <div class="evf__row">
+        <label class="field"><span>End time</span><input class="input" type="time" name="endTime" value={event?.endAt ? localTime(event.endAt, event.timezone) : ''} /><small>Optional. An earlier time means it runs past midnight.</small></label>
+        <label class="field"><span>End date</span><input class="input" type="date" name="endDate" value={endDay && endDay !== startDay ? endDay : ''} /><small>Only for events over more than one day.</small></label>
+      </div>
+      <label class="field"><span>Description</span><textarea class="textarea" name="description" maxlength="4000" rows="6" placeholder="What’s happening, who it’s for, anything people should know.">{event?.description ?? ''}</textarea></label>
+      <label class="field"><span>Link for details or tickets</span><input class="input" name="link" maxlength="500" inputmode="url" value={event?.link ?? ''} placeholder="https://" /><small>Optional. Opus doesn’t sell tickets; people follow this link for that.</small></label>
+    </div>
+  </details>
   <fieldset class="field evf__vis">
     <legend>Who can find it</legend>
     <label class="check"><input type="radio" name="visibility" value="public" checked={(event?.visibility ?? 'public') === 'public'} /><span><b>Public</b>: listed on Events for everyone.</span></label>
@@ -79,6 +83,7 @@ const startDay = event ? localDay(event.startAt, event.timezone) : '';
 <style>
   .evf { max-width: none; margin-top: 8px; }
   .evf__row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .evf__moreb { display: grid; gap: 14px; margin-top: 8px; }
   .evf__vis { border: 0; padding: 0; margin: 0; gap: 10px; }
   @media (max-width: 520px) { .evf__row { grid-template-columns: 1fr; } }
 </style>

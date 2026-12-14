@@ -10,6 +10,7 @@ import type { Listing } from '@/types/directory';
 import { madeWith, profileReleases } from './releases';
 import { RELEASE_KINDS } from '@/data/music';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
+import { sampleAllowed } from '@/lib/sample-data';
 import { hiddenOwners, publicClans, publicMusicians, publicStudios, withProof } from './directory';
 import { membershipsOf, roster } from './clans';
 import { money } from '@/lib/booking-time';
@@ -203,7 +204,7 @@ export async function worldDetail(env: Env, id: string, viewerId?: string | null
     return l ? { listing: l, detail: sampleDetail(l) } : null;
   }
   const hide = await hiddenOwners(env, viewerId);
-  const [m, s, c] = await Promise.all([publicMusicians(env.DB, id, hide), publicStudios(env.DB, id, hide), publicClans(env.DB, id).catch(() => [])]);
+  const [m, s, c] = await Promise.all([publicMusicians(env.DB, id, hide), publicStudios(env.DB, id, hide), publicClans(env.DB, id, sampleAllowed(env)).catch(() => [])]);
   if (m[0]) await withProof(env, m);
   const l: Listing | undefined = m[0] ?? s[0] ?? c[0];
   if (!l) return null;

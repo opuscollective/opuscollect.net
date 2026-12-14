@@ -26,7 +26,7 @@ const photos = await listGallery(db, profile.id).catch(() => []);
         <span class="ph__n" data-n>{photos.length} / {PHOTOS_MAX}</span>
       </div>
       <p class="ph__say" data-say role="status" aria-live="polite"></p>
-      <p class="ph__empty" data-empty hidden={photos.length > 0}>No photos yet. Add a few and they appear on your profile as a collage.</p>
+      <p class="ph__empty" data-empty hidden={photos.length > 0}>No photos yet.</p>
       <ul class="ph__grid" role="list" data-grid>{photos.map((x) => (
         <li data-id={x.id}><img src={x.url} alt="" loading="lazy" /><button type="button" data-rm aria-label="Remove photo">×</button></li>
       ))}</ul>
@@ -98,4 +98,5 @@ const photos = await listGallery(db, profile.id).catch(() => []);
   .ph__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph__grid button { position: absolute; top: 6px; right: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font: inherit; font-size: var(--fs-sub); cursor: pointer; }
   @media (max-width: 860px) { .ph__grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 480px) { .ph__grid { grid-template-columns: repeat(2, 1fr); } }
 </style>
