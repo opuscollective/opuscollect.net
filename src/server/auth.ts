@@ -270,6 +270,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
     ...(discord?.id ? [kv.delete('dc:d:' + discord.id)] : []),
     ...(calendar ? [kv.delete('cal:' + calendar)] : []),
   ].map((p) => p.catch(() => {})));
+  // Connected accounts (Spotify and the rest, src/server/connected.ts): their document and every key naming them.
+  await import('./connected').then((m) => m.forgetConnections(env, user.id)).catch(() => {});
   // Their start year in World's one shared index (page-config.ts, `since:v1`).
   try {
     const all = JSON.parse((await kv.get('since:v1')) ?? '{}') as Record<string, unknown>;

@@ -4,6 +4,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { readInvite } from '@/server/clans';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
+import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
 import '@/styles/app.css';
 export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
@@ -21,6 +22,7 @@ if (Astro.locals.user) return Astro.redirect(invite ? `/clans/invite/${invite}` 
   <AuthFrame>
     <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite}></div>
     {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
+    {!invite && <SpotifyContinue next={next === '/account' ? '' : next} under />}
   </AuthFrame>
 </BaseLayout>
 <script>

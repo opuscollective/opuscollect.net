@@ -5,6 +5,7 @@ import { turnstileOn } from '@/server/turnstile';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
+import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
 import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import '@/styles/app.css';
 export const prerender = false;
@@ -98,6 +99,7 @@ const OPTIONS = [
           <h1 class="au__t">Create your account.</h1>
           <p class="au__lead">{joining ? `You’ll join ${inviteClan!.name} as soon as your account is ready.` : goal === 'group' ? 'One account, one email. Next, you’ll set up your group.' : 'An email and a password, then a code we send you. After that it’s your photo, your name, what you do and where.'}</p>
 
+          {!joining && <SpotifyContinue next={after} terms />}
           {!joining && <DiscordContinue next={after} terms />}
           <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
             <label class="field"><span>Email</span>
