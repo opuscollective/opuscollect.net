@@ -6,8 +6,8 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
-import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
-import { demosReady, listMyDemos, listPublicDemos, type DemoCard } from '@/server/demos';
+import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, linkPlayerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
+import { demosReady, hasPostColumns, listMyDemos, listPublicDemos, listSaved, type DemoCard } from '@/server/demos';
 import '@/styles/app.css';
 import '@/styles/demos.css';
 export const prerender = false;
@@ -16,17 +16,21 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/demos')}`);
 const db = Astro.locals.runtime.env.DB;
 if (!(await demosReady(db))) return new Response(null, { status: 404 });
-const tab = Astro.url.searchParams.get('tab') === 'open' ? 'open' : 'yours';
+const postOn = await hasPostColumns(db);
+const q = Astro.url.searchParams.get('tab');
+const tab = q === 'open' ? 'open' : q === 'saved' && postOn ? 'saved' : 'yours';
 const need = NEEDS.find(([k]) => k === Astro.url.searchParams.get('need'))?.[0] ?? '';
 let failed = false;
 let my: Awaited<ReturnType<typeof listMyDemos>> | null = null;
 let open: DemoCard[] = [];
+let saved: DemoCard[] = [];
 try {
   if (tab === 'yours') my = await listMyDemos(db, user);
+  else if (tab === 'saved') saved = await listSaved(db, user);
   else open = await listPublicDemos(db, user, { need, notMine: true, max: 40 });
 } catch (e) { console.error('demos', e); failed = true; }
 const needsLine = (n: NeedKey[]) => n.map(needLabel).join(', ');
-const player = (d: DemoCard) => d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
+const player = (d: DemoCard) => d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
 const nothing = !!my && !my.mine.length && !my.shared.length && !my.asked.length;
 const asked = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Not this time' } as const;
 const yoursCount = my ? my.mine.length : 0;
@@ -43,6 +47,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
       <nav class="tabs" aria-label="Demos">
         <a class="tabs__tab" data-nav href="/demos" aria-current={tab === 'yours' ? 'page' : undefined}>Yours{tab === 'yours' && yoursCount > 0 && <span class="tabs__n">{yoursCount}</span>}</a>
         <a class="tabs__tab" data-nav href="/demos?tab=open" aria-current={tab === 'open' ? 'page' : undefined}>Open to collaborate</a>
+        {postOn && <a class="tabs__tab" data-nav href="/demos?tab=saved" aria-current={tab === 'saved' ? 'page' : undefined}>Saved</a>}
       </nav>
 
       <div data-view>
@@ -76,7 +81,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
                     </p>
                     {d.waiting > 0 && <a class="dmr__wait" href={d.href + '#waiting'}>{d.waiting} waiting on you</a>}
                   </div>
-                  {d.current ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
+                  {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
                   <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
                 </li>
               ))}
@@ -96,7 +101,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
                       <a class="dmr__name" href={d.href}>{d.title}</a>
                       <p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p>
                     </div>
-                    {d.current ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
+                    {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
                     <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
                   </li>
                 ))}
@@ -123,6 +128,28 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
           )}
           <p class="dm__use">{sizeLabel(my.usage.used)} of {sizeLabel(my.usage.max)} used</p>
         </>
+      ))}
+
+      {tab === 'saved' && !failed && (saved.length === 0 ? (
+        <div class="state dm__empty">
+          <span class="state__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg></span>
+          <h3>Nothing saved yet</h3>
+          <p>Only you see what you save.</p>
+          <div class="state__acts"><a class="btn-app btn-app--ghost" href="/demos?tab=open">Open to collaborate</a></div>
+        </div>
+      ) : (
+        <ul class="dml" role="list">
+          {saved.map((d) => (
+            <li class="dmr">
+              <div class="dmr__t">
+                <a class="dmr__name" href={d.href}>{d.title}</a>
+                <p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p>
+              </div>
+              {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
+              <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
+            </li>
+          ))}
+        </ul>
       ))}
 
       {tab === 'open' && !failed && (

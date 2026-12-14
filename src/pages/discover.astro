@@ -11,7 +11,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import Ask from '@/components/discover/Ask.astro';
-import { ago, needLabel, playerHtml } from '@/lib/demos';
+import { ago, needLabel, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { lookingLine } from '@/lib/discover';
 import { INTENTS } from '@/lib/intent';
 import { NEEDS_ANSWER } from '@/lib/notice';
@@ -51,7 +51,7 @@ const empty: { label: string; href: string } | null = !d?.plan.empty ? null : st
 const tuned = d ? lookingLine(d.prefs.looking) : '';
 const hi = d ? (d.me.first ? 'Hi, ' + d.me.first : d.me.profile ? 'Hi' : 'Welcome to Opus') : 'Discover';
 const needs = (x: DemoItem) => x.needs.map(needLabel).join(' · ');
-const player = (x: DemoItem, size: 'lg' | 'sm') => x.card.current ? playerHtml({ src: x.card.current.src, title: x.card.title, by: x.ownerName, ms: x.card.current.ms, peaks: x.card.current.peaks, size }) : '';
+const player = (x: DemoItem, size: 'lg' | 'sm') => x.card.link ? linkPlayerHtml({ url: x.card.link.url, provider: x.card.link.provider, name: x.card.link.name, title: x.card.title, size: 'sm' }) : x.card.current ? playerHtml({ src: x.card.current.src, title: x.card.title, by: x.ownerName, ms: x.card.current.ms, peaks: x.card.current.peaks, size }) : '';
 const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
 const startedAgo = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? 'Just started' : m < 60 ? m + 'm in' : Math.round(m / 60) + 'h in'; };
 const inLine = (taken: number, spots: number) => (taken ? taken + ' of ' + spots + ' in' : spots + (spots === 1 ? ' spot' : ' spots'));
@@ -156,6 +156,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
                 <p class="dv-lead__k">{d.lead.item.needs.length ? <><span class="dv-k">Needs</span>{' '}{needs(d.lead.item)}</> : <span class="dv-k">Demo</span>}</p>
                 <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
               </div>
+              {d.lead.item.card.art && <img class="dm-thumb" src={d.lead.item.card.art} alt="" width="56" height="56" loading="lazy" />}
               <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
               <Person name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} line={[d.lead.item.ownerCity, d.lead.item.genre, ago(d.lead.item.at)].filter(Boolean).join(' · ')} />
               {d.lead.item.card.context && <p class="dv-lead__ctx">{d.lead.item.card.context}</p>}
@@ -191,6 +192,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
                       <Person name={x.ownerName} href={x.card.owner.handle ? '/' + x.card.owner.handle : null} photo={x.card.owner.photo} size="sm" />
                       <button class="dv-x" type="button" data-hide={x.key} aria-label={'Hide ' + x.card.title} set:html={X} />
                     </div>
+                    {x.card.art && <img class="dm-thumb" src={x.card.art} alt="" width="56" height="56" loading="lazy" />}
                     <a class="dv-dm__t" href={x.card.href}>{x.card.title}</a>
                     {x.needs.length > 0 && <p class="dv-dm__need"><span class="dv-k">Needs</span>{needs(x)}</p>}
                     <Fragment set:html={player(x, 'sm')} />
