@@ -8,7 +8,7 @@ Status words: **Implemented** = the code is written and builds; **locally verifi
 
 | Piece | Where | Status |
 |---|---|---|
-| Provider registry and pure rules (sign in, connect or refuse; never merge by email; one account each way; leftover links don't block; plain messages) | `src/lib/connected.ts`, `tests/connected.test.ts` (17 tests) | Implemented, unit-tested |
+| Provider registry and pure rules (sign in, connect or refuse; never merge by email; one account each way; leftover links don't block; plain messages) | `src/lib/connected.ts`, `tests/connected.test.ts` (22 tests) | Implemented, unit-tested |
 | Storage in KV behind one module, `providerOn(env, id)` | `src/server/connected.ts` | Implemented, locally verified |
 | Continue with Spotify and Connect Spotify (Authorization Code + PKCE, no scopes) | `src/server/spotify-connect.ts`, `/api/connect/spotify/login`, `/return`, `/finish` | Implemented. Locally verified up to Spotify's answer (redirect, state, cookie, denied, stale, replayed and failed returns). The code exchange is tested with a stand-in `fetch` only |
 | A new person's email step (invitation and 18+ / terms like every sign-up; code confirmation) | `/sign-up/spotify` | Implemented, locally verified (account made, code confirmed, `/start` prefilled with the Spotify name) |
@@ -18,6 +18,9 @@ Status words: **Implemented** = the code is written and builds; **locally verifi
 | Find my releases on `/works/add` | `GET /api/connect/releases`, `src/server/spotify-catalog.ts` | Implemented, not verified (needs Spotify) |
 | Apple Music | registry entry only, never on | Defined and disabled (see section 5) |
 | Account deletion removes connections | `forgetConnections` in `deleteAccount` | Implemented |
+| Linked artist on the profile (2026-12-14): one quiet line in About (Spotify mark, artist name linking to Spotify with `rel="noopener nofollow"`, "Self-reported" or "Confirmed"); hidden when the member's social links already list the same artist page; no blue seal, no check | `artistLine` in `src/lib/connected.ts`, `[handle].astro` | Implemented, locally verified (seeded KV record, fake keys). World card not changed |
+| Admin confirmation by hand: "Confirm artist" / "Undo" beside the member on `/account/access`; admins only (403 otherwise); audited as `artist.confirmed` / `artist.unconfirmed`; a member changing or removing the artist page resets it | `setArtistConfirmed`, `POST /api/access { action: 'artist-confirm' / 'artist-unconfirm' }` | Implemented, locally verified |
+| Disconnect never strands a member: no own password and no other sign-in platform = refused (409) with "Set a password first"; applies to Spotify and Discord | `canDisconnect`, `assertCanDisconnect` | Implemented, unit-tested, Spotify path locally verified |
 
 KV keys: `ca:v1:u:<userId>` = the member's connections document (`{ v, links: { spotify: { id, name, at, image } }, artist }`); `ca:v1:x:<provider>:<externalId>` = userId; `ca:v1:st:<state>` = a round trip in progress (10 min); `ca:v1:pend:<ticket>` = a new account waiting for its email (15 min). Discord keeps its existing `dc:u:` / `dc:d:` keys and flows, and the registry reads them as they are. No data is migrated and no migration was written. Moving this to a table later only touches `src/server/connected.ts`.
 

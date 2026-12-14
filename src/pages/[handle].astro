@@ -41,6 +41,8 @@ import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityHidden } from '@/server/status';
 import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
+import { artistLine } from '@/lib/connected';
+import { readConnections } from '@/server/connected';
 import '@/styles/app.css';
 import '@/styles/clans.css';
 import '@/styles/music.css';
@@ -107,6 +109,8 @@ const workedWith = [...withMap.values()].sort((a, b) => b.n - a.n);
 const clans = await membershipsOf(db, ownerId).catch(() => []);
 const invites = isOwner ? await myInvites(db, ownerId).catch(() => []) : [];
 const links = Object.entries(p.links).filter(([, v]) => !!v);
+// Linked Spotify artist (self-reported until an admin confirms it by hand; never the Verified badge).
+const artistRow = artistLine((await readConnections(Astro.locals.runtime.env, ownerId).catch(() => null))?.artist, p.links.spotify);
 // Services: paid offers on this profile, for members only. The owner also sees paused ones.
 const offersOn = await servicesReady(Astro.locals.runtime.env);
 const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
@@ -438,7 +442,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
               ))}</dl>
             )}
-            {/* SLOT linked-artist: a future "linked artist" line goes here, after Affiliations in the facts above. Not built; draws nothing. */}
+            {artistRow && (
+              <p class="pf-artist">
+                <i class="sp-mark" aria-hidden="true"></i>
+                <a href={artistRow.href} target="_blank" rel="noopener nofollow">{artistRow.name}</a>
+                <small>{artistRow.state}</small>
+              </p>
+            )}
             {factsMore.length > 0 && (
               <dl class="pf-facts pf-facts--more" data-facts-more hidden>{factsMore.map((f) => (
                 <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
@@ -781,6 +791,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-facts { display: grid; margin: 0; }
   .pf-facts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); }
   .pf-facts > div:last-child { border-bottom: 1px solid var(--line-faint); }
+  .pf-artist { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--fs-sub); color: var(--text-2); min-width: 0; }
+  .pf-artist .sp-mark { color: var(--text-3); }
+  .pf-artist a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; } .pf-artist a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-artist small { flex: none; font-size: var(--fs-meta); color: var(--text-3); }
   .pf-facts dt { color: var(--text-3); }
   .pf-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .pf-facts a { color: inherit; text-decoration: none; } .pf-facts a:hover { text-decoration: underline; text-underline-offset: 3px; }

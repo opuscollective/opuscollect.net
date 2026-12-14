@@ -195,3 +195,38 @@ test('a new Spotify account is held, not connected, until its email is confirmed
   assert.match(fn(src('discord-link.ts'), 'linkUrl'), /emailConfirmed/);
   assert.match(fn(src('discord-link.ts'), 'completeLink'), /emailConfirmed/);
 });
+
+import { artistLine, withConfirmation, canDisconnect, readDoc as readDoc2, spotifyArtistUrl } from '../src/lib/connected.ts';
+const AID = '4Z8W4fKeB5YxbusRsdQVPb';
+const art = (o: object = {}) => ({ provider: 'spotify' as const, id: AID, name: 'Radiohead', image: null, at: 1, ...o });
+
+test('artistLine: one quiet line, Self-reported until confirmed, never a second time', () => {
+  assert.equal(artistLine(null), null);
+  assert.deepEqual(artistLine(art()), { name: 'Radiohead', href: spotifyArtistUrl(AID)!, state: 'Self-reported' });
+  assert.equal(artistLine(art({ confirmed: true }))!.state, 'Confirmed');
+  assert.equal(artistLine(art({ name: ' ' }))!.name, 'Spotify artist');
+  // The same artist page already among the member's social links: not shown twice (with or without scheme or country folder).
+  assert.equal(artistLine(art(), `https://open.spotify.com/artist/${AID}`), null);
+  assert.equal(artistLine(art(), `open.spotify.com/intl-de/artist/${AID}?si=x`.replace('?si=x', '')), null);
+  // A different Spotify link (a playlist, another artist) does not hide it.
+  assert.ok(artistLine(art(), 'https://open.spotify.com/artist/0000000000000000000000'));
+  assert.ok(artistLine(art(), 'https://open.spotify.com/playlist/abc'));
+});
+
+test('confirmation only flips `confirmed`; nothing without a linked artist; readDoc never trusts a loose value', () => {
+  const doc = readDoc2({ links: {}, artist: art({ confirmed: 'yes' }) });
+  assert.equal(doc.artist!.confirmed, false, 'only the boolean true counts');
+  assert.equal(withConfirmation({ v: 1, links: {} }, true), null);
+  const c = withConfirmation(doc, true)!;
+  assert.equal(c.artist!.confirmed, true);
+  assert.equal(c.artist!.id, AID);
+  assert.equal(withConfirmation(c, false)!.artist!.confirmed, false);
+});
+
+test('disconnecting never strands someone who has no password and no other way in', () => {
+  assert.deepEqual(canDisconnect({ provider: 'spotify', hasPassword: true, signInLinks: ['spotify'] }), { ok: true });
+  assert.equal(canDisconnect({ provider: 'spotify', hasPassword: false, signInLinks: ['spotify'] }).ok, false);
+  assert.equal(canDisconnect({ provider: 'discord', hasPassword: false, signInLinks: ['discord'] }).ok, false);
+  assert.deepEqual(canDisconnect({ provider: 'discord', hasPassword: false, signInLinks: ['discord', 'spotify'] }), { ok: true });
+  assert.deepEqual(canDisconnect({ provider: 'apple-music', hasPassword: false, signInLinks: [] }), { ok: true });
+});

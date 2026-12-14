@@ -96,7 +96,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
   });
   document.querySelector('[data-dsc-unlink]')?.addEventListener('click', async () => {
     const r = await fetch('/api/discord/link', { method: 'DELETE' }).catch(() => null);
-    if (r?.ok) location.replace('/account/discord'); else say('That didn’t work. Try again.');
+    if (r?.ok) location.replace('/account/discord'); else say(((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'That didn’t work. Try again.');
   });
   document.querySelector('[data-dsc-connect]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement; b.disabled = true; say('');

@@ -9,6 +9,7 @@ import { openNotes } from '@/server/help';
 import { funnel, returning } from '@/server/track';
 import { hasTable } from '@/server/schema';
 import { allMembers } from '@/server/revoke';
+import { linkedArtists } from '@/server/connected';
 import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
@@ -23,6 +24,7 @@ const events = await funnel(db, since);
 const back = await returning(db, since);
 const notes = await openNotes(db);
 const members = await allMembers(env);
+const artists = await linkedArtists(env);
 const origin = Astro.url.origin;
 const gated = earlyAccess(env);
 const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
@@ -85,9 +87,12 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         <ul class="ea__list" role="list">
           {members.map((m) => (
             <li>
-              <span class="ea__main"><b>{m.name ?? m.email}{m.admin ? ' · Admin' : ''}</b><small>{m.handle ? <a href={`/${m.handle}`}>@{m.handle}</a> : 'No profile yet'} · {m.email} · joined {day(m.joined)}{m.confirmed ? '' : ' · not confirmed'}</small></span>
+              <span class="ea__main"><b>{m.name ?? m.email}{m.admin ? ' · Admin' : ''}</b><small>{m.handle ? <a href={`/${m.handle}`}>@{m.handle}</a> : 'No profile yet'} · {m.email} · joined {day(m.joined)}{m.confirmed ? '' : ' · not confirmed'}{artists.get(m.id) ? ' · Spotify artist: ' + artists.get(m.id)!.name : ''}</small></span>
               <span class="ea__n">{m.revoked ? 'Access ended' : 'Has access'}</span>
               <span class="ea__acts">
+                {artists.get(m.id) && (
+                  <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-artist={m.id} data-confirmed={artists.get(m.id)!.confirmed ? '1' : '0'} title={'Spotify artist: ' + artists.get(m.id)!.name}>{artists.get(m.id)!.confirmed ? 'Artist confirmed · Undo' : 'Confirm artist'}</button>
+                )}
                 {!m.admin && m.id !== user.id && (m.revoked
                   ? <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-restore={m.id}>Restore</button>
                   : <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-end={m.id}>End access</button>)}
@@ -141,6 +146,12 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
     if (!r.ok) { delete b.dataset.busy; window.opusToast?.(d.error ?? 'Couldn’t end it.', { error: true }); return; }
     location.reload();
   }));
+  document.querySelectorAll<HTMLButtonElement>('[data-artist]').forEach((b) => b.addEventListener('click', async () => {
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: b.dataset.confirmed === '1' ? 'artist-unconfirm' : 'artist-confirm', member: b.dataset.artist });
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t change it.', { error: true }); return; }
+    location.reload();
+  }));
   document.querySelectorAll<HTMLButtonElement>('[data-member-restore]').forEach((b) => b.addEventListener('click', async () => {
     b.dataset.busy = '';
     const r = await post('/api/access', { action: 'restore-member', member: b.dataset.memberRestore });
@@ -161,7 +172,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   .ea__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
   .ea__main b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-ui); }
   .ea__main small, .ea__n { font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }
-  .ea__acts { display: flex; gap: 8px; }
+  .ea__acts { display: flex; flex-wrap: wrap; gap: 8px; }
   .ea__ev li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-ui); }
   .ea__ev b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
   .ea__notes li { padding: 14px 0; border-top: 1px solid var(--line-faint); }
