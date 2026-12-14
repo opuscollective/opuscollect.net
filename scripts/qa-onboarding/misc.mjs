@@ -1,16 +1,22 @@
 // A member's own invitations (/account/invite), and Future privacy: a planned release is in its owner's Future only.
 import fs from 'node:fs';
-import { chromium, BASE, OUT, check, shot, watch, failures, newCtx, resetLimits } from './lib.mjs';
+import { chromium, BASE, ADMIN, OUT, check, shot, watch, failures, newCtx, resetLimits } from './lib.mjs';
 resetLimits();
 const who = JSON.parse(fs.readFileSync(OUT + '/new.json'));
-const ADMIN = process.env.ADMIN || 'admin-qa@example.test', PW = 'correct horse battery';
+const PW = 'correct horse battery';
 const b = await chromium.launch();
 const login = async (ctx, email, password) => (await ctx.request.post(BASE + '/api/auth/login', { data: { email, password }, headers: { origin: BASE } })).status();
 const post = async (ctx, path, data) => { const r = await ctx.request.post(BASE + path, { data, headers: { origin: BASE } }); return { status: r.status(), ...(await r.json().catch(() => ({}))) }; };
 const c = await newCtx(b, process.env.PHONE === '1'); await login(c, who.email, who.password); const p = await c.newPage(); watch(p, 'misc');
 await p.goto(BASE + '/account/invite'); await shot(p, 'member-invite');
 const left0 = (await p.locator('main').innerText()).match(/(\d) of 3/)?.[1];
-if (await p.isVisible('[data-make]')) { await p.click('[data-make]'); await p.waitForTimeout(1500); /* with no clipboard (headless phone) the product shows its "Copy this link" sheet before reloading: press Done */ if (await p.locator('dialog.sheet[open]').count()) await p.locator('dialog.sheet[open] .sheet__foot button').last().click(); await p.waitForSelector('[data-copy]', { timeout: 10000 }).catch(() => {}); /* the page reloads after the share step; 1.2s was too short */ }
+if (await p.isVisible('[data-make]')) {
+  await p.click('[data-make]');
+  // Two real outcomes, whichever comes first: the "Copy this link" sheet (no clipboard, as on a headless phone) or the reloaded list.
+  await p.waitForFunction(() => document.querySelector('dialog.sheet[open]') || document.querySelector('[data-copy]'), null, { timeout: 10000 });
+  if (await p.locator('dialog.sheet[open]').count()) await p.locator('dialog.sheet[open] .sheet__foot button').last().click();
+  await p.waitForSelector('[data-copy]', { timeout: 10000 }).catch(() => {});
+}
 const t = await p.locator('main').innerText();
 check(/\/invite\//.test(t) || (await p.locator('[data-copy]').count()) > 0, 'member makes an invitation link', 'left before: ' + left0);
 // Future privacy

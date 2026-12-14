@@ -3,9 +3,10 @@
 // 2) a new person: /invite/<code> -> sign-up -> code -> /start (photo, name, role, city, year) -> live -> app
 // Usage: node scripts/qa-onboarding/journey.mjs   (needs wrangler dev on BASE with DEV_CODES=1, ADMIN_EMAILS=$ADMIN)
 import fs from 'node:fs';
-import { chromium, BASE, OUT, check, shot, watch, uniq, failures, newCtx, resetLimits } from './lib.mjs';
+import { chromium, BASE, ADMIN, OUT, check, shot, watch, uniq, failures, newCtx, resetLimits, sqlLocal } from './lib.mjs';
 resetLimits();
-const ADMIN = process.env.ADMIN || 'admin-qa@example.test';
+// The team door is walked fresh every run: the admin address (on ADMIN_EMAILS) is removed first (local database only).
+sqlLocal(`DELETE FROM users WHERE email = '${ADMIN}'`);
 const PHONE = process.env.PHONE === '1';
 const PW = 'correct horse battery';
 const PHOTO = process.env.PHOTO || '/tmp/qa-img/cover-01.jpg';
@@ -19,8 +20,7 @@ async function confirmCode(p) {
 async function signUp(p, email) {
   await p.fill('[data-signup] input[name=email]', email);
   await p.fill('[data-signup] input[name=password]', PW);
-  await p.check('[data-signup] input[name=agree]');
-  await p.check('[data-signup] input[name=adult]');
+  await p.check('[data-consent]');
   await p.click('[data-signup] button[type=submit]');
   await confirmCode(p);
 }
@@ -52,7 +52,8 @@ else { await signUp(ap, ADMIN); await setup(ap, 'Admin QA'); await ap.waitForURL
 await ap.goto(BASE + '/account/access'); await shot(ap, 'access');
 await ap.fill('[data-make] input[name=note], [data-make] input', 'Friday staff').catch(() => {});
 await ap.click('[data-make] button[type=submit]');
-await ap.waitForTimeout(1200);
+// Wait for the new link itself, not for a guessed time.
+await ap.waitForFunction(() => /\/invite\/[\w-]+/.test(document.body.innerText) || document.querySelector('[data-copy]'), null, { timeout: 10000 }).catch(() => {});
 const link = await ap.evaluate(() => document.body.innerText.match(/\/invite\/([\w-]+)/)?.[1] || [...document.querySelectorAll('[data-copy]')].map((x) => x.dataset.copy).pop()?.split('/invite/')[1]);
 check(!!link, 'admin made an invitation', link);
 fs.writeFileSync(OUT + '/invite.txt', link || '');
@@ -65,7 +66,7 @@ await p.click('text=Accept invitation');
 await p.waitForSelector('[data-signup]'); await shot(p, 'signup-form');
 // validation next to the field: empty submit
 await p.click('[data-signup] button[type=submit]');
-await p.waitForTimeout(400); await shot(p, 'signup-empty');
+await p.waitForSelector('[data-signup] .field__error, [data-signup] [data-status]:not(:empty)', { timeout: 5000 }); await shot(p, 'signup-empty');
 const emptyMsg = await p.locator('[data-signup]').innerText();
 check(/email/i.test(emptyMsg), 'empty sign-up says what is missing', emptyMsg.replace(/\s+/g, ' ').slice(0, 160));
 const email = uniq('new') + '@example.test';

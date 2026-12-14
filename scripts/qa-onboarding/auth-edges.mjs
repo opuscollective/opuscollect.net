@@ -2,11 +2,10 @@
 // forgot / reset, deep links back after sign-in, open redirects, abandoned setup, derived addresses.
 // Needs journey.mjs to have run first (reads OUT/invite.txt for a live invitation and OUT/new.json).
 import fs from 'node:fs';
-import { chromium, BASE, check, shot, watch, uniq, failures, newCtx, resetLimits } from './lib.mjs';
+import { chromium, BASE, ADMIN, check, shot, watch, uniq, failures, newCtx, resetLimits, until, resetLinkFor } from './lib.mjs';
 resetLimits();
 const PW = 'correct horse battery';
 const b = await chromium.launch();
-const ADMIN = process.env.ADMIN || 'admin-qa@example.test';
 const api = async (ctx, path, data) => { const r = await ctx.request.post(BASE + path, { data, headers: { origin: BASE } }); let j = {}; try { j = await r.json(); } catch {} return { status: r.status(), ...j }; };
 
 // A fresh invitation from the admin for each person here
@@ -19,7 +18,7 @@ const inv = async (uses = 1) => (await api(adm, '/api/access', { action: 'create
   const c = await newCtx(b); const p = await c.newPage(); watch(p, 'code');
   await p.goto(BASE + '/sign-up');
   await p.fill('[data-code] input[name=code]', 'nope1234'); await p.click('[data-code] button[type=submit]');
-  await p.waitForTimeout(800); await shot(p, 'code-wrong');
+  await p.waitForFunction(() => document.querySelector('[data-code] [data-status]')?.textContent?.trim() || document.querySelector('[data-code] .field__error')); await shot(p, 'code-wrong');
   const t = await p.locator('[data-code]').innerText();
   check(/invitation|code/i.test(t) && !/error|undefined|null/i.test(t.replace(/Invitation code/, '')), 'wrong invitation code is said plainly', t.replace(/\s+/g, ' '));
   const code = await inv();
@@ -29,13 +28,14 @@ const inv = async (uses = 1) => (await api(adm, '/api/access', { action: 'create
   // missing ticks
   await p.fill('[data-signup] input[name=email]', uniq('tick') + '@example.test');
   await p.fill('[data-signup] input[name=password]', PW);
-  await p.click('[data-signup] button[type=submit]'); await p.waitForTimeout(800); await shot(p, 'no-ticks');
+  await p.click('[data-signup] button[type=submit]'); await p.waitForSelector('.su__consent .field__error'); await shot(p, 'no-ticks');
   const t2 = await p.locator('[data-signup]').innerText();
   check(/agree|terms/i.test(t2) && /18/i.test(t2), 'no ticks: says what to tick', t2.replace(/\s+/g, ' ').slice(0, 300));
   // short password
-  await p.check('[data-signup] input[name=agree]'); await p.check('[data-signup] input[name=adult]');
+  await p.check('[data-consent]');
   await p.fill('[data-signup] input[name=password]', 'short');
-  await p.click('[data-signup] button[type=submit]'); await p.waitForTimeout(800);
+  await p.click('[data-signup] button[type=submit]');
+  await p.waitForFunction(() => /10 characters/.test(document.querySelector('[data-signup] .field__error, [data-signup] [data-status]')?.textContent || '') || [...document.querySelectorAll('[data-signup] .field__error')].some((e) => /10/.test(e.textContent || '')));
   const t3 = await p.locator('[data-signup]').innerText();
   check(/10 characters/i.test(t3), 'short password is said next to the field');
   // double submit: two fast clicks make one account and one code box
@@ -47,7 +47,7 @@ const inv = async (uses = 1) => (await api(adm, '/api/access', { action: 'create
   check(await p.isVisible('[data-su-code]'), 'code box shows after double click', (await p.locator('[data-signup] [data-status]').innerText().catch(() => '')));
   if (!(await p.isVisible('[data-su-code]'))) { await shot(p, 'dbl-fail'); process.exit(1); }
   // wrong code then right code
-  await p.locator('.otp input').first().fill('000000'); await p.waitForTimeout(900);
+  await p.locator('.otp input').first().fill('000000'); await p.waitForSelector('[data-cc-msg].is-bad');
   check(/didn|wrong|match|expired|check/i.test(await p.textContent('[data-cc-msg]')), 'wrong confirmation code is said plainly', await p.textContent('[data-cc-msg]'));
   await shot(p, 'code-wrong-otp');
   await c.close();
@@ -91,7 +91,8 @@ const person = { email: uniq('half') + '@example.test' };
   await p.click('label.chip:has-text("Vocalist")');
   await p.fill('[data-cf-text]', 'Atlanta'); await p.waitForSelector('[data-cf-list] li'); await p.locator('[data-cf-list] li').first().click();
   check(/Save for now/.test(await p.textContent('[data-go]')), 'no photo: button says Save for now');
-  await p.click('[data-go]'); await p.waitForLoadState('load'); await p.waitForTimeout(800);
+  // No photo and confirmed: the draft is saved and the member goes on to Edit profile (or an error appears beside a field).
+  await Promise.all([p.waitForURL(/\/account\/profile/, { timeout: 10000 }).catch(() => {}), p.click('[data-go]')]);
   await shot(p, 'after-draft');
   const err = await p.locator('[data-basics] .form-status, .field__error').allInnerTexts().catch(() => []);
   check(!/reserved/i.test(err.join(' ')), 'a reserved word as a name still saves', err.join(' | ') + ' @ ' + p.url());
@@ -107,7 +108,7 @@ const person = { email: uniq('half') + '@example.test' };
   check(/sign-in\?next=%2Fworks%2Fmine|sign-in\?next=\/works\/mine/.test(p.url()), 'deep link goes to sign-in with next', p.url());
   await p.click('[data-topw]').catch(() => {});
   await p.fill('[data-s3] input[name=email]', person.email); await p.fill('[data-s3] input[name=password]', 'wrong password!!');
-  await p.click('[data-s3] button[type=submit]'); await p.waitForTimeout(800);
+  await p.click('[data-s3] button[type=submit]'); await p.waitForFunction(() => document.querySelector('[data-msg3]')?.textContent?.trim());
   check(/match|wrong|incorrect/i.test(await p.locator('[data-msg3]').innerText()), 'wrong password said plainly', await p.locator('[data-msg3]').innerText());
   await p.fill('[data-s3] input[name=password]', PW); await p.click('[data-s3] button[type=submit]');
   await p.waitForURL(/works\/mine/, { timeout: 10000 }).catch(() => {});
@@ -127,27 +128,26 @@ const person = { email: uniq('half') + '@example.test' };
   const dev = (await p.textContent('[data-dev]').catch(() => '')) || '';
   const code6 = dev.match(/\d{6}/)?.[0];
   check(!!code6, 'emailed-code sign-in shows the preview code', dev);
-  if (code6) { await p.locator('[data-s2] .otp input').fill(code6); await p.waitForLoadState('load'); await p.waitForTimeout(1500); }
+  if (code6) { await p.locator('[data-s2] .otp input').fill(code6); await p.waitForURL((u) => !/sign-in/.test(u.pathname), { timeout: 10000 }).catch(() => {}); }
   check(!/sign-in/.test(p.url()), 'code sign-in lands in the app', p.url());
   await api(c, '/api/auth/logout', {});
   // forgot / reset
   await p.goto(BASE + '/forgot-password'); await p.fill('[data-forgot] input[name=email]', person.email);
-  await p.click('[data-forgot] button[type=submit]'); await p.waitForTimeout(1000);
+  await p.click('[data-forgot] button[type=submit]'); await p.waitForFunction(() => /on its way/i.test(document.querySelector('[data-forgot]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
   check(/on its way/i.test(await p.locator('[data-forgot]').innerText()), 'forgot says a link is on its way');
-  await p.waitForTimeout(800);
-  const log = fs.readFileSync(process.env.DEVLOG || '/tmp/wo-dev.log', 'utf8') // set DEVLOG to the wrangler dev log of THIS run;
-  const tok = [...log.matchAll(/reset-password\?token=([\w-]+)/g)].pop()?.[1];
+  const tok = await resetLinkFor(person.email);
   check(!!tok, 'reset link found in the dev log');
   if (tok) {
     await p.goto(BASE + '/reset-password?token=' + tok); await shot(p, 'reset');
     await p.fill('[data-reset] input[name=password]', PW + ' 2'); await p.click('[data-reset] button[type=submit]');
-    await p.waitForLoadState('load'); await p.waitForTimeout(1200);
+    await p.waitForURL((u) => !/reset-password|sign-in/.test(u.pathname), { timeout: 10000 }).catch(() => {});
     check(!/reset-password|sign-in/.test(p.url()), 'reset signs in', p.url());
     await api(c, '/api/auth/logout', {});
     const again = await api(await b.newContext(), '/api/auth/login', { email: person.email, password: PW + ' 2' });
     check(again.status === 200, 'new password works');
     await p.goto(BASE + '/reset-password?token=' + tok);
-    await p.fill('[data-reset] input[name=password]', PW + ' 3'); await p.click('[data-reset] button[type=submit]'); await p.waitForTimeout(1000);
+    await p.fill('[data-reset] input[name=password]', PW + ' 3'); await p.click('[data-reset] button[type=submit]');
+    await p.waitForFunction(() => /expired|used|invalid|no longer|new one/i.test(document.querySelector('[data-reset]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
     check(/expired|used|invalid|no longer|new one/i.test(await p.locator('[data-reset]').innerText()), 'used reset link is refused plainly', (await p.locator('[data-reset]').innerText()).replace(/\s+/g, ' '));
   }
 }

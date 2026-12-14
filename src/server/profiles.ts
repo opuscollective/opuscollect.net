@@ -219,6 +219,7 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   const openToCollab = 1; // Everyone on Opus is open to connect. The column is kept but no longer used.
   const showOnMap = body.showOnMap === false ? 0 : 1;
   const vis = toVisibility(body.locationVisibility, existing?.locationVisibility);
+  const build = (handle: string) => {
   const stmts: D1PreparedStatement[] = [];
   if (existing) {
     stmts.push(db.prepare(`UPDATE profiles SET handle=?, display_name=?, primary_specialty=?, bio=?, place_id=?, open_to_collab=?, show_on_map=?, location_visibility=?, links=?, credits=?,
@@ -236,7 +237,18 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   for (const s of additional) stmts.push(db.prepare('INSERT INTO profile_specialties (profile_id, specialty, is_primary) VALUES (?, ?, 0)').bind(id, s));
   stmts.push(db.prepare('DELETE FROM profile_genres WHERE profile_id = ?').bind(id));
   for (const g of genres) stmts.push(db.prepare('INSERT INTO profile_genres (profile_id, genre) VALUES (?, ?)').bind(id, g));
-  await db.batch(stmts);
+  return stmts;
+  };
+  // Two people can arrive at the same derived address in the same moment: the database's unique index decides, and
+  // the one who lost gets a short tail instead of an error. An address the member typed is refused next to the field.
+  for (let attempt = 0; ; attempt++) {
+    try { await db.batch(build(handle)); break; }
+    catch (e) {
+      if (!/UNIQUE/i.test(String((e as Error)?.message ?? e)) || !/handle/i.test(String((e as Error)?.message ?? e)) || attempt >= 2) throw e;
+      if (typed) throw new HttpError(409, 'That profile address is taken. Try another.', 'handle');
+      handle = `${handle.slice(0, 24)}-${tail()}`;
+    }
+  }
   if (typeof body.inWorld === 'boolean' && (await hasInWorld(db))) await db.prepare('UPDATE profiles SET in_world = ? WHERE id = ?').bind(body.inWorld ? 1 : 0, id).run();
 
   const saved = (await getMyProfile(db, user.id))!;

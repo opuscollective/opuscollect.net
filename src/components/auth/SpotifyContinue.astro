@@ -3,7 +3,7 @@
  * Continue with Spotify (Bogo 2026-12-14). One button beside Continue with Discord on /sign-in and /sign-up, drawn
  * only when Spotify sign-in is on (`providerOn(env, 'spotify')`: the app's keys plus SPOTIFY_LOGIN=1, set once the
  * return address is registered with Spotify). Spotify green only on this button and its mark.
- * On /sign-up the 18+ and terms tick is the one Discord's button already shows; when Discord is off it is drawn here.
+ * On /sign-up the 18+ and terms tick is the page's one box (`[data-consent]`, sign-up.astro), shared with Discord and the email form.
  * The server makes no account without it (src/server/spotify-connect.ts), and a new person still gives an email.
  */
 import { providerOn } from '@/server/connected';
@@ -20,19 +20,14 @@ const href = '/api/connect/spotify/login' + (next ? '?next=' + encodeURIComponen
   <div class:list={['spc', under && 'spc--under', alone && 'is-alone', !alone && !under && 'spc--first']}>
     {under && alone && <p class="spc__or" aria-hidden="true"><span>or</span></p>}
     <a class="spc__btn" data-spc-go={terms ? '' : undefined} href={href}><i class="sp-mark" aria-hidden="true"></i>Continue with Spotify</a>
-    {terms && alone && (
-      <label class="spc__check"><input type="checkbox" data-dcc-ok />
-        <span>I’m 18 or older and agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, <a class="link" href="/legal/content" target="_blank">Content Policy</a> and <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
-      </label>
-    )}
-    {terms && <p class="spc__need" data-spc-need role="alert" hidden>Tick the box first: Opus is for people 18 and older.</p>}
+    {terms && <p class="spc__need" data-spc-need role="alert" hidden>Tick the box above first: Opus is for people 18 and older.</p>}
     {!under && alone && <p class="spc__or" aria-hidden="true"><span>or</span></p>}
   </div>
 )}
 <script>
   // Same rule as Discord: without the tick, ok=1 is not added and the server makes no new account.
   document.querySelectorAll<HTMLAnchorElement>('[data-spc-go]').forEach((a) => {
-    const box = document.querySelector<HTMLInputElement>('[data-dcc-ok]'), need = a.parentElement?.querySelector<HTMLElement>('[data-spc-need]');
+    const box = document.querySelector<HTMLInputElement>('[data-consent]'), need = a.parentElement?.querySelector<HTMLElement>('[data-spc-need]');
     if (!box) return;
     box.addEventListener('change', () => { if (box.checked && need) need.hidden = true; });
     a.addEventListener('click', (e) => {
@@ -51,8 +46,6 @@ const href = '/api/connect/spotify/login' + (next ? '?next=' + encodeURIComponen
   .spc__btn:hover { filter: brightness(1.06); }
   .spc__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .spc__btn .sp-mark { font-size: 20px; }
-  .spc__check { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; min-height: 44px; font-size: var(--fs-sub); line-height: 1.4; color: var(--text-2); cursor: pointer; }
-  .spc__check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--text); }
   .spc__need { margin: 0; font-size: var(--fs-sub); color: var(--text); }
   .spc__or { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
   .spc--under .spc__or { margin: 0 0 6px; }

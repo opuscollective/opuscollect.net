@@ -6,7 +6,11 @@ import AuthFrame from '@/components/auth/AuthFrame.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
+import ConsentRow from '@/components/auth/ConsentRow.astro';
 import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
+import { passesGate } from '@/server/private-gate';
+import { providerOn } from '@/server/connected';
+import { linkOn } from '@/server/discord-link';
 import '@/styles/app.css';
 export const prerender = false;
 const raw = Astro.url.searchParams.get('next') ?? '';
@@ -20,6 +24,8 @@ const inviteToken = /^[\w-]{8,64}$/.test(Astro.url.searchParams.get('invite') ??
 const inviteClan = inviteToken ? await readInvite(Astro.locals.runtime.env.DB, inviteToken) : null;
 const joining = !!inviteClan && Astro.url.searchParams.get('join') === '1';
 const after = next || (goal ? GOALS[goal] : '/start');
+// An account that the gate does not let in yet confirms its email on /sign-in (sending it into the app would bounce back).
+if (Astro.locals.user && !(await passesGate(Astro.request, Astro.locals.runtime.env))) return Astro.redirect('/sign-in');
 if (Astro.locals.user) return Astro.redirect(inviteClan ? `/clans/invite/${inviteToken}` : next || (goal ? GOALS[goal] : '/account'));
 // Early access: without a good invitation on this device, the page asks for one instead of offering the form.
 // (An admin address can still create an account with no invitation: that check is in the Worker, by email.)
@@ -38,13 +44,17 @@ const OPTIONS = [
   { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' + door },
   { key: 'label', title: 'Label', line: 'Labels and organizations', href: '', soon: true },
 ];
+// One confirmation for every way in (Spotify, Discord, email); the server still needs both yeses (consent.ts).
+// With a Spotify or Discord button it stands above them, so it is read before any of them is pressed; otherwise under the password.
+const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
+
 ---
-<BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with musicians around the world." noindex assistant={false} messages={false}>
+<BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with musicians around the world." noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
       {gated && !adminDoor ? (
         <div class="su__gate">
           <h1 class="au__t">Opus is open by invitation.</h1>
-          <p class="au__lead">We’re starting with a small group of creatives. If someone sent you an invitation, open their link or type the code from it.</p>
+          <p class="au__lead">Open your invitation link, or type its code.</p>
           {note && <p class="au__err" role="status" style="margin-top:20px">{note}</p>}
           <form class="au__form" data-code novalidate>
             <label class="field"><span>Invitation code</span>
@@ -97,8 +107,8 @@ const OPTIONS = [
         <>
           <div data-su-account>
           <h1 class="au__t">Create your account.</h1>
-          <p class="au__lead">{joining ? `You’ll join ${inviteClan!.name} as soon as your account is ready.` : goal === 'group' ? 'One account, one email. Next, you’ll set up your group.' : 'An email and a password, then a code we send you. After that it’s your photo, your name, what you do and where.'}</p>
-
+          {joining && <p class="au__lead">{`You’ll join ${inviteClan!.name} once it’s ready.`}</p>}
+          {social && <ConsentRow />}
           {!joining && <SpotifyContinue next={after} terms />}
           {!joining && <DiscordContinue next={after} terms />}
           <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
@@ -107,28 +117,23 @@ const OPTIONS = [
             </label>
             <label class="field"><span>Password</span>
               <input class="input" name="password" type="password" autocomplete="new-password" required minlength="10" />
-              <small>At least 10 characters. A short phrase works well.</small>
+              <small>At least 10 characters.</small>
             </label>
-            <label class="check"><input type="checkbox" name="agree" required />
-              <span>I agree to the <a class="link" href="/legal/terms" target="_blank">Terms</a>, the <a class="link" href="/legal/content" target="_blank">Content Policy</a> and the <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span>
-            </label>
-            <label class="check"><input type="checkbox" name="adult" required />
-              <span>I’m 18 or older.</span>
-            </label>
+            {!social && <ConsentRow />}
             {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-theme="auto" data-size="flexible" data-action="signup"></div>}
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit">Create account</button>
-            <p class="au__fine">One account per person. You can change your artist name any time without making a new one.</p>
           </form>
           <p class="au__alt">Already a member? <a href={signInHref}>Sign in</a></p>
-          <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : adminDoor ? '/sign-up?team=1' : '/sign-up'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>
+          {!adminDoor && !joining && goal !== 'individual' && <p class="au__alt" style="margin-top:4px"><a href="/sign-up">Change what you’re setting up</a></p>}
+          {(adminDoor || joining) && <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up?team=1'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>}
           </div>
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>
             <h1 class="au__t" tabindex="-1" data-su-code-title>Check your email.</h1>
-            <p class="au__lead">We sent a six-digit code to <b data-su-email></b>. It confirms you’re a real person, and it’s the only thing between you and World.</p>
+            <p class="au__lead">Enter the code we sent to <b data-su-email></b>.</p>
             <ConfirmCode />
-            <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href={after} data-su-later>I’ll confirm later</a>. You can set up your profile, but you won’t appear in World until you do.</p>
+            <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href={after} data-su-later>Confirm later</a></p>
           </div>
         </>
       )}
@@ -144,12 +149,28 @@ const OPTIONS = [
   if (askForm) bindForm(askForm, { url: '/api/waitlist', body: (f) => ({ ...values(f), source: 'early-access' }), busyLabel: 'Sending…',
     onSuccess: () => { askForm.innerHTML = '<p class="notice" role="status">You’re on the list. We’ll email your invitation as places open.</p>'; } });
   const form = document.querySelector<HTMLFormElement>('[data-signup]');
+  const consentBox = document.querySelector<HTMLInputElement>('[data-consent]');
+  const consentRow = document.querySelector<HTMLElement>('[data-consent-row]');
+  // The server's answer when the box is not ticked lands beside the box, not under the button.
+  const consentSay = (text: string) => {
+    if (!consentRow) return;
+    consentRow.querySelector('.field__error')?.remove();
+    if (!text) return;
+    const p = document.createElement('p'); p.className = 'field__error'; p.setAttribute('role', 'alert'); p.textContent = text; consentRow.append(p);
+  };
+  consentBox?.addEventListener('change', () => { if (consentBox.checked) consentSay(''); });
   if (form) bindForm(form, {
     url: '/api/auth/register',
-    body: (f) => ({ ...values(f), turnstile: new FormData(f).get('cf-turnstile-response') ?? undefined, ...(form.dataset.invite ? { invite: form.dataset.invite, join: true } : {}) }),
+    body: (f) => ({ ...values(f), agree: consentBox?.checked === true, adult: consentBox?.checked === true, turnstile: new FormData(f).get('cf-turnstile-response') ?? undefined, ...(form.dataset.invite ? { invite: form.dataset.invite, join: true } : {}) }),
     busyLabel: 'Creating account…',
     // A failed attempt uses up the bot check; ask for a fresh one.
-    onError: () => { (window as unknown as { turnstile?: { reset(): void } }).turnstile?.reset(); },
+    onError: (d) => {
+      (window as unknown as { turnstile?: { reset(): void } }).turnstile?.reset();
+      if (d.field === 'agree' || d.field === 'adult') {
+        const box = form.querySelector<HTMLElement>('[data-status]'); if (box) { box.textContent = ''; box.className = 'form-status'; }
+        consentSay(String(d.error ?? 'Tick this to continue.')); consentBox?.focus();
+      }
+    },
     onSuccess: (d) => {
       try { localStorage.setItem('opus.signin.method', 'password'); } catch { /* fine */ }
       const next = (d.joined as { href?: string } | null)?.href || (form.dataset.invite ? `/clans/invite/${form.dataset.invite}` : form.dataset.next || '/start');
@@ -173,7 +194,4 @@ const OPTIONS = [
   .su__ask summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--text-3); }
   .su__ask[open] summary::after { content: '–'; }
   .su__ask summary:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-sm); }
-  [data-signup] .check { color: var(--text-2); font-size: var(--fs-sub); }
-  [data-signup] .check input { width: 20px; height: 20px; margin-top: 1px; }
-  [data-signup] .check a { color: var(--text); }
 </style>
