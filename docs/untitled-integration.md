@@ -1,0 +1,60 @@
+# Embedding [untitled] (untitled.stream) in Opus
+
+Researched 2026-12-14. Access dates below are all 2026-12-14.
+
+## Verdict
+
+**Works but undocumented: needs their written OK before we enable it.** Two secondary sources (a Musosoup guide and a Lnk.Bio guide) report that [untitled] has an "Embed Code" option for projects set to Public, so an official embed very likely exists. But we could not reach untitled.stream directly (the sandbox proxy blocks the host with 403, and the page fetcher returned a stored copy of the home page and failed on `/terms` and `/embed/...`). We therefore found no primary documentation, no verified URL or snippet format, and no response headers. The founder's `https://untitled.stream/embed/PROJECT_ID` is unconfirmed by any source. Do not ship until someone copies the real Embed Code from the app, headers are checked from a normal network, and [untitled] confirms in writing.
+
+## Findings
+
+| # | Question | Finding | Status | Source (accessed 2026-12-14) |
+|---|---|---|---|---|
+| 1 | Documented embed feature, snippet formats | Share, then Invite Only, then switch to Public "enables the Embed Code option"; Embed button opens a player preview with a code button to copy the full code. Snippet text not shown anywhere. oEmbed: not found. Single track vs whole project: not found (Lnk.Bio says "for the track"; Musosoup describes a project/release). | Reported by a secondary source (existence); Not found (snippet, oEmbed) | https://musosoup.com/blog/how-to-upload-a-single-ep-or-album-on-untitledstream-for-musosoup ; https://lnk.bio/linkin/embed-untitledstream-on-your-lnkbio-page |
+| 2 | Share URL formats; embed id relation | `/library/project/<id>`, `/library/track/<id>`, short links: not found in any source we could read. `/embed/PROJECT_ID`: Not found; direct fetch returned client_error. | Not found | https://untitled.stream/embed/PROJECT_ID (fetch failed) |
+| 3 | iframe playback on mobile/desktop, iOS, autoplay | Nothing published. | Not found | none |
+| 4 | Auth, privacy, revoke, expiry | Access modes seen: Invite Only and Public (embed only when Public). Store listing: "manage who has access to projects". Listener login, passwords, link-only mode, behaviour on revoke/delete, expiry: not found. Privacy policy says content may be public if you choose and can be copied by others. | Reported by a secondary source (Invite Only / Public); Verified from a primary source (privacy statement); rest Not found | https://musosoup.com/blog/how-to-upload-a-single-ep-or-album-on-untitledstream-for-musosoup ; https://untitled.stream/privacy (stored copy); https://play.google.com/store/apps/details?id=stream.untitled |
+| 5 | Customisation (size, theme, params) | Not found. Lnk.Bio and Musosoup mention a preview only. | Not found | as row 1 |
+| 6 | Host page needs (iframe attrs, `allow`, CSP) | Unknown. No headers could be fetched (X-Frame-Options, CSP frame-ancestors): fetching blocked by proxy / client_error. | Not found (headers not retrieved) | https://untitled.stream/embed/PROJECT_ID |
+| 7 | API, OAuth, partner programme, contact | No API or developer page found; home page (stored copy) mentions none. Support email listed on Google Play: contact@untitled.stream. Developer: "sin titulo, inc". | Verified from a primary source (contact, no API on home page); API absence otherwise Not found | https://untitled.stream/ ; https://play.google.com/store/apps/details?id=stream.untitled ; https://apps.apple.com/us/app/untitled/id6445854828?platform=mac |
+| 8 | Terms on embedding, framing, automated access | Terms page at https://untitled.stream/terms (linked from App Store) could not be read (client_error). Privacy policy: "our content may be integrated into web pages or other online services that are not associated with us." | Terms: Not found (unread). Privacy: Verified from a primary source (stored copy) | https://untitled.stream/privacy |
+| 9 | Comparison | See below. | | |
+
+### Comparison (context only)
+- SoundCloud: the HTML5 Widget is officially documented with an iframe on `https://w.soundcloud.com/player/?url=...` and `allow="autoplay"` (https://developers.soundcloud.com/docs/api/html5-widget, verified). oEmbed was not on that page; we did not verify it elsewhere.
+- Dropbox / Google Drive audio links: not researched in this pass; treat as Not found. Do not assume they embed.
+
+## Technical recipe
+
+Not supported by evidence yet, so nothing should be enabled. When [untitled] confirms, the parsing must be built from the **real** code copied out of the app, not guessed. Provisional shape only (marked unverified):
+
+- Accept only the exact host: `^https://untitled\.stream/embed/([A-Za-z0-9_-]{6,64})(?:\?[A-Za-z0-9=&_%.-]*)?$` (id charset and length are guesses; replace with the real ones).
+- Store only the parsed id; rebuild the URL on the server. Never accept raw iframe HTML from members.
+- Markup (provisional): `<iframe src="https://untitled.stream/embed/ID" title="Unfinished music from [untitled]" loading="lazy" allow="autoplay" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin" width="100%" height="..."></iframe>`. Drop `autoplay` unless they say it is needed; test whether `sandbox` breaks playback.
+- CSP: add `frame-src https://untitled.stream` to the page CSP (and only on Demo pages). Add `https://*.untitled.stream` only if the player loads from a subdomain.
+- Do not hide or crop their branding or controls; keep their player visible at the size they give.
+- Failure states to design: framing refused (X-Frame-Options / frame-ancestors), embed id 404 or deleted, project switched back to Invite Only or revoked, player loads but needs sign-in, network or CSP block, slow load. Each shows a plain line and a link "Open on [untitled]" instead of a blank box.
+- Rule inside Opus: an embedded [untitled] project is never treated as Opus-private audio; label it as hosted on [untitled] and tell the owner it is public there.
+
+## To test on a real phone (iPhone Safari and Android Chrome)
+- Player renders and sizes correctly inside our page, light and dark.
+- Tap to play works; audio continues when the screen locks or the app is backgrounded (or document that it does not).
+- Only one audio source plays at a time next to our own Demo player (we cannot pause theirs from outside).
+- Playing a second embed; scrolling past while playing; orientation change.
+- Behaviour when the owner flips the project to Invite Only or deletes it.
+- Whether a listener without an [untitled] account can play.
+
+## Draft message to [untitled] (founder to send; nothing has been sent)
+
+> To: contact@untitled.stream
+> Subject: Embedding your player on Opus (opuscollect.net)
+>
+> Hi, I'm Bogo, founder of Opus Collective (opuscollect.net), a collaboration platform for music creators. Our members often keep unfinished music on [untitled]. We would like to let a member paste their own public [untitled] Embed Code so people can listen to it inside their Opus profile, with your player, branding and controls fully visible. We do not download, proxy or rehost any audio.
+>
+> Could you confirm in writing: (1) that the Embed Code option is an officially supported feature and the exact URL format for a single track and a whole project; (2) that third-party sites may frame it; (3) any limits, parameters (size, theme) and known iOS or autoplay issues; (4) what listeners see if the owner makes the project private or deletes it; (5) whether you have an API or partner contact we should use instead; (6) anything in your Terms we should follow.
+>
+> Thank you,
+> Bogo
+
+## Open items
+Read https://untitled.stream/terms from an unrestricted network; copy a real Embed Code from a Public test project; record `curl -I` headers for it; get the reply above in writing.
