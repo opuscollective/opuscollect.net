@@ -1,8 +1,8 @@
 ---
 /**
  * The one frame for every focused visitor flow (sign-in, sign-up, invitation, reset, verify, 404): the form in one
- * comfortable centred column. With `aside` (the default) the Opus symbol stands above it and World's horizon rises
- * behind it; no statement, no points (Bogo 2026-12-15).
+ * comfortable centred column. With `aside` (the default) it is Glass and Horizon: the symbol, heading and form in one pane of glass with
+ * World's horizon behind it; no statement, no points (Bogo 2026-12-15). The signature of these screens only.
  * Styles live in src/styles/signin.css (imported here), so every screen draws the same title, lead and fields.
  */
 import OpusMark from '@/components/ui/OpusMark.astro';
@@ -11,10 +11,6 @@ import '@/styles/signin.css';
 interface Props { aside?: boolean; wide?: boolean; mark?: boolean }
 const { aside = true, wide = false, mark = true } = Astro.props;
 ---
-{aside && (
-  /* PREVIEW ONLY (Bogo 2026-12-15): ?glass=a|b picks the variation and is remembered for the visit. Remove with the pick. */
-  <script is:inline>try { var g = new URLSearchParams(location.search).get('glass') || sessionStorage.getItem('opus.glass'); if (g === 'a' || g === 'b') { sessionStorage.setItem('opus.glass', g); document.documentElement.dataset.glass = g; } } catch (e) {}</script>
-)}
 <section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world']}>
   {aside && (
     /* The first glimpse of World (Bogo 2026-12-15): decoration only. No controls, labels, members or map. */

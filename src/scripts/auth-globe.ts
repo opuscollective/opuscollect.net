@@ -46,9 +46,9 @@ void main(){
   }else{
     // In light: a pale silver sphere, land a tone darker than sea, cities as fine dark points on the shaded side.
     float shade=(1.-lit)*.12*amt;
-    float g=geo*(.085+.04*lit)*amt;
+    float g=geo*(.14+.06*lit)*amt;
     float rim=fres*(1.-lit)*.10*amt+pow(1.-z,4.)*rimk*.22;
-    float pts=city*(1.-smoothstep(-.05,.4,diff))*smoothstep(0.,.45,z)*.5*(.4+.6*amt);
+    float pts=city*(1.-smoothstep(-.05,.4,diff))*smoothstep(0.,.45,z)*.62*(.4+.6*amt);
     float ink=clamp(shade+g+rim+pts,0.,1.);
     gl_FragColor=vec4(vec3(.10,.10,.11)*ink*a,ink*a);
   }

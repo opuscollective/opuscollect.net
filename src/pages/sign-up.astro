@@ -53,8 +53,8 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
   <AuthFrame>
       {gated && !adminDoor ? (
         <div class="su__gate">
-          <h1 class="au__t">Opus is open by invitation.</h1>
-          <p class="au__lead">Open your invitation link, or type its code.</p>
+          <h1 class="au__t">Join Opus</h1>
+          <p class="au__lead">Enter your invitation code to get started.</p>
           {note && <p class="au__err" role="status" style="margin-top:20px">{note}</p>}
           <form class="au__form" data-code novalidate>
             <label class="field"><span>Invitation code</span>
