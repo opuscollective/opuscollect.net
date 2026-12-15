@@ -24,7 +24,7 @@ const text = (el: Element | null, s: string) => { if (el) el.textContent = s; };
 export function catalogue(root: HTMLElement) {
   const tl = new Timeline(), line = new Line(q(root, 'line')!), items = qa(root, 'it');
   const flat = () => shape.flat(1, line.fit().w - 1, line.h / 2);
-  const GATHER = 400, HOLD = 560, STEP = 85, LAND = 520, POP = 2500;
+  const ROLL = 300, PASS = 190, REST = 160, STEP = 45, LAND = 640, POP = 2500;
   function reset(): void {
     tl.clear(root); line.clear();
     root.dataset.state = 'idle';
@@ -85,33 +85,47 @@ export function catalogue(root: HTMLElement) {
       finish(); fadeIn(root);
       return;
     }
-    const pr = q(root, 'pile')!.getBoundingClientRect(), g = q(root, 'grid')!.getBoundingClientRect();
-    const px = pr.left + pr.width / 2, py = pr.top + pr.height / 2, gx = g.left + g.width / 2, gy = g.top + g.height / 2;
+    // A gallery, not a deck: the covers pass through the middle of the discography one at a time, the one in the
+    // centre large and its neighbours smaller and dimmer, then the row opens and each cover goes to its own place.
+    const g = q(root, 'grid')!.getBoundingClientRect(), gx = g.left + g.width / 2, gy = g.top + g.height / 2;
+    const first = items[0]!.querySelector<HTMLElement>('.sc-cat__art')!.getBoundingClientRect();
+    const size = Math.min(g.height * 0.62, g.width * 0.36), S = size / first.width;
+    const c0 = -1.4, c1 = added - 1, CAR = ROLL + added * PASS, OPEN = CAR + REST;
+    const centre = (t: number) => c0 + (c1 - c0) * (1 - Math.pow(1 - Math.min(1, Math.max(0, t / CAR)), 1.6));
+    const place = (cx: number, cy: number, d: number, o?: number) => {
+      const a = Math.abs(d), x = Math.sign(d) * size * (a <= 1 ? 0.9 * a : 0.9 + (a - 1) * 0.68);
+      return {
+        transform: 'translate(' + (gx - cx + x).toFixed(1) + 'px,' + (gy - cy).toFixed(1) + 'px) scale(' + (S * (1 - 0.26 * Math.min(a, 2))).toFixed(3) + ')',
+        opacity: o ?? +(a < 1 ? 1 - 0.4 * a : Math.max(0, 0.6 * (1 - (a - 1) / 0.75))).toFixed(3),
+      };
+    };
+    items.forEach((it) => anim(it.querySelector('.sc-cat__art'), [{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent', offset: OPEN / (OPEN + 320) }, {}], OPEN + 320, { ease: 'linear' }));
     items.slice(0, added).forEach((it, i) => {
       const art = it.querySelector<HTMLElement>('.sc-cat__art')!, img = art.querySelector('img')!, r = art.getBoundingClientRect();
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, k = i - (added - 1) / 2;
-      const spread = Math.min(9, (g.width - r.width) / Math.max(1, added) / 1.2);
-      const from = 'translate(' + (px - cx) + 'px,' + (py - cy) + 'px) scale(' + pr.width / r.width + ') rotate(-6deg)';
-      const deck = 'translate(' + (gx - cx + k * spread) + 'px,' + (gy - cy + Math.abs(k) * 2.5) + 'px) scale(1.08) rotate(' + k * 3.2 + 'deg)';
-      const deal = HOLD + i * STEP, total = deal + LAND, touch = deal + LAND * 0.42;
-      it.setAttribute('data-in', ''); it.style.zIndex = String(40 - i);
-      anim(img, [
-        { transform: from, opacity: 0, easing: EASE.arrive },
-        { opacity: 1, offset: (GATHER * 0.3) / total },
-        { transform: deck, opacity: 1, offset: GATHER / total, easing: 'linear' },
-        { transform: deck, opacity: 1, offset: deal / total, easing: settle(0.18) },
-        { transform: 'none', opacity: 1 },
-      ], total, { ease: 'linear' });
-      anim(it.querySelector('figcaption'), [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], touch + 260, { ease: 'linear' });
-      tl.at(touch, () => {
-        it.style.zIndex = '';
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, go = OPEN + i * STEP, total = go + LAND;
+      const frames: Keyframe[] = [];
+      for (let t = 0; t <= CAR; t += 40) frames.push({ ...place(cx, cy, i - centre(t)), offset: t / total, easing: 'linear' });
+      const end = i - c1, held = Math.max(end, -2.1), seen = place(cx, cy, end).opacity;
+      frames.push({ ...place(cx, cy, end), offset: CAR / total, easing: 'linear' });
+      frames.push({ ...place(cx, cy, held, seen), offset: CAR / total, easing: 'linear' }); // a cover already out of sight waits just behind the row
+      frames.push({ ...place(cx, cy, held, seen), offset: go / total, easing: settle(0.16) });
+      frames.push({ transform: 'none', opacity: 1 });
+      it.setAttribute('data-in', ''); it.style.zIndex = String(40 - Math.round(Math.abs(end)));
+      anim(img, frames, total, { ease: 'linear' });
+      anim(it.querySelector('figcaption'), [{ opacity: 0 }, { opacity: 0, offset: (go + LAND * 0.5) / (total + 200) }, { opacity: 1 }], total + 200, { ease: 'linear' });
+      let pass = 0;
+      while (pass < CAR && centre(pass) < i - 0.25) pass += 10;
+      tl.at(pass, () => { // it reaches the middle: counted
         text(q(root, 'count'), String(i + 1));
-        anim(art, [{ transform: 'scale(1)' }, { transform: 'scale(0.94)', offset: 0.35 }, { transform: 'scale(1)' }], 300, { ease: 'ease-out' });
         haptic('tick');
         void line.to(null, { ms: 240, b: (i + 1) / result.found });
       });
+      tl.at(go + LAND * 0.45, () => {
+        it.style.zIndex = '';
+        anim(art, [{ transform: 'scale(1)' }, { transform: 'scale(0.95)', offset: 0.35 }, { transform: 'scale(1)' }], 300, { ease: 'ease-out' });
+      });
     });
-    tl.at(HOLD + Math.max(0, added - 1) * STEP + LAND * 0.85, finish);
+    tl.at(OPEN + Math.max(0, added - 1) * STEP + LAND * 0.85, finish);
   }
   return { play, reset };
 }
@@ -222,11 +236,12 @@ export function demo(root: HTMLElement) {
     root.dataset.state = 'public';
     say('Demo published. Public.');
     if (mode() !== 'full') { haptic('success'); fadeIn(root); return; }
-    const bars = [...q(root, 'wave')!.querySelectorAll<HTMLElement>('i')], n = bars.length;
-    anim(root.querySelector('.sc-demo__flat'), [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], n * 9 + 300, { ease: 'linear' });
+    const bars = [...q(root, 'wave')!.querySelectorAll<HTMLElement>('i')].filter((el) => el.offsetParent), n = bars.length, RUN = 580;
+    anim(root.querySelector('.sc-demo__flat'), [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], RUN + 300, { ease: 'linear' });
     bars.forEach((el, i) => {
-      anim(el, [{ transform: 'scaleY(0.03)', opacity: 0.4 }, { opacity: 1, offset: 0.3 }, {}], 560, { delay: i * 9, ease: settle(0.4) });
-      anim(el, [{ opacity: 1 }, { opacity: 0.3, offset: 0.5 }, { opacity: 1 }], 380, { delay: n * 9 + 560 + i * 7, ease: 'ease-in-out' }); // light crosses it once
+      const at = (i / n) * RUN;
+      anim(el, [{ transform: 'scaleY(0.03)', opacity: 0.4 }, { opacity: 1, offset: 0.3 }, {}], 560, { delay: at, ease: settle(0.4) });
+      anim(el, [{ opacity: 1 }, { opacity: 0.3, offset: 0.5 }, { opacity: 1 }], 380, { delay: RUN + 560 + at * 0.8, ease: 'ease-in-out' }); // light crosses it once
     });
     anim(q(root, 'play'), [{ transform: 'scale(0.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 520, { delay: 420, ease: settle(0.35) });
     anim(root.querySelector('.sc-demo__aud .is-b'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 360, { delay: 520 });
