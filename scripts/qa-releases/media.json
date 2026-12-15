@@ -1,0 +1,18 @@
+[
+ [
+  "p/qa-p-bogo/photo.jpg",
+  "public/images/bogo-profile.jpg"
+ ],
+ [
+  "r/qa-r-scenic/cover.jpg",
+  "public/images/scenic-cover.jpg"
+ ],
+ [
+  "r/qa-r-night/cover.jpg",
+  "/tmp/qa-img/cover-03.jpg"
+ ],
+ [
+  "r/qa-r-long/cover.jpg",
+  "/tmp/qa-img/cover-07.jpg"
+ ]
+]

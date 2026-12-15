@@ -5,7 +5,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { GENRES } from '@/data/genres';
-import { CREDIT_ROLES, CREDIT_ROLE_KEYS, LIMITS, MOODS, RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
+import { CREDIT_GROUPS, CREDIT_GROUP_KEYS, CREDIT_ROLES, CREDIT_ROLE_KEYS, LIMITS, MOODS, RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
 import { getReleaseForOwner, missingForPublish, type Credit } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
 import { activePartyForRelease } from '@/server/parties';
@@ -135,11 +135,19 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
         <form class="form" data-credit-form novalidate style="margin-top:24px">
           <div class="grid-2">
             <label class="field"><span>Role</span>
-              <select class="select" name="role">{CREDIT_ROLE_KEYS.map((k) => <option value={k} selected={k === 'producer'}>{CREDIT_ROLES[k].label}</option>)}</select>
+              <select class="select" name="role">{CREDIT_GROUP_KEYS.map((g) => <optgroup label={CREDIT_GROUPS[g]}>{CREDIT_ROLE_KEYS.filter((k) => CREDIT_ROLES[k].group === g).map((k) => <option value={k} selected={k === 'producer'}>{CREDIT_ROLES[k].label}</option>)}</optgroup>)}</select>
             </label>
-            <label class="field"><span>On</span>
-              <select class="select" name="trackId"><option value="">The whole release</option>{r.tracks.map((t) => <option value={t.id}>{t.position}. {t.title}</option>)}</select>
-            </label>
+            <div class="field"><span>On</span>
+              {r.tracks.length < 2 ? <p class="mb-on__all">The whole release</p> : (
+                <details class="mb-on" data-on>
+                  <summary class="select" data-on-say>The whole release</summary>
+                  <div class="mb-on__list">
+                    <small>Tick the tracks this credit is for. None ticked means the whole release.</small>
+                    {r.tracks.map((t) => <label><input type="checkbox" name="track" value={t.id} /> {t.position}. {t.title}</label>)}
+                  </div>
+                </details>
+              )}
+            </div>
           </div>
           <div class="field mb-picker">
             <span>Person</span>
@@ -315,6 +323,12 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
   }));
 
   const cform = document.querySelector<HTMLFormElement>('[data-credit-form]')!;
+  // The tracks a credit is for: none ticked is the whole release, several ticked is one credit per track.
+  const onTracks = () => Array.from(cform.querySelectorAll<HTMLInputElement>('input[name="track"]:checked')).map((x) => x.value);
+  cform.querySelector('[data-on]')?.addEventListener('change', () => {
+    const n = onTracks().length;
+    cform.querySelector('[data-on-say]')!.textContent = n === 0 ? 'The whole release' : n === 1 ? '1 track' : n + ' tracks';
+  });
   const person = cform.querySelector<HTMLInputElement>('[data-person]')!;
   const suggest = cform.querySelector<HTMLElement>('[data-suggest]')!;
   const picked = cform.querySelector<HTMLElement>('[data-picked]')!;
@@ -353,7 +367,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     const btn = cform.querySelector<HTMLButtonElement>('button[type="submit"]');
     busy(btn, true, 'Adding…');
     try {
-      await post('/credits', { role: v.role, trackId: v.trackId, note: v.note, ...(pickedHandle ? { handle: pickedHandle } : { name: person.value }) });
+      await post('/credits', { role: v.role, tracks: onTracks(), note: v.note, ...(pickedHandle ? { handle: pickedHandle } : { name: person.value }) });
       location.hash = 'credits'; location.reload();
     } catch (err) { status(cform, (err as Error).message); busy(btn, false, 'Add credit'); }
   });
