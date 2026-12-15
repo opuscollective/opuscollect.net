@@ -20,7 +20,7 @@ if (ok && me) {
   else if (profile.status !== 'published') dest = { href: '/start', label: 'Go live in World' };
 }
 ---
-<BaseLayout title={ok ? 'Email confirmed' : 'Confirm your email'} noindex>
+<BaseLayout title={ok ? 'Email confirmed' : 'Confirm your email'} noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
     {ok ? (
       <>

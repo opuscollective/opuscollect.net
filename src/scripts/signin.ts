@@ -45,25 +45,26 @@ export function bindOtp(box: HTMLElement, onFull: () => void) {
 
 export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   const H = opts.page ? 'h1' : 'h2';
+  const title = opts.page ? 'Sign in to Opus' : 'Sign in';
+  const pwId = 'sm-pw-' + Math.random().toString(36).slice(2, 7);
   root.innerHTML = `
     <form class="sm__step" data-s1 novalidate>
-      <${H} class="sm__title">Sign in</${H}>
+      <${H} class="sm__title">${title}</${H}>
       <p class="sm__lead">We’ll email you a code. No password needed.</p>
       <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required /></label>
       <p class="sm__msg" data-msg role="alert" hidden></p>
       <button class="btn-app btn-app--lg btn-app--block" type="submit">Email me a code</button>
-      <p class="sm__alt"><button type="button" class="sm__link" data-topw>Use a password instead</button></p>
+      <p class="sm__alt sm__alt--switch"><button type="button" class="sm__link" data-topw>Use a password instead</button></p>
       <p class="sm__alt">New to Opus? <a href="${opts.signUpHref ?? '/sign-up'}">Create an account</a></p>
     </form>
     <form class="sm__step" data-s3 novalidate hidden>
-      <${H} class="sm__title">Sign in</${H}>
+      <${H} class="sm__title">${title}</${H}>
       <p class="sm__lead">Welcome back.</p>
       <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required /></label>
-      <label class="field" data-pwf><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required /></label>
+      <div class="field sm__pw" data-pwf><label for="${pwId}">Password</label><input class="input" id="${pwId}" name="password" type="password" autocomplete="current-password" required /><a href="/forgot-password">Forgot your password?</a></div>
       <p class="sm__msg" data-msg3 role="alert" hidden></p>
       <button class="btn-app btn-app--lg btn-app--block" type="submit">Sign in</button>
-      <p class="sm__alt"><a href="/forgot-password">Forgot your password?</a></p>
-      <p class="sm__alt"><button type="button" class="sm__link" data-tocode>Email me a code instead</button></p>
+      <p class="sm__alt sm__alt--switch"><button type="button" class="sm__link" data-tocode>Email me a code instead</button></p>
     </form>
     <form class="sm__step" data-s2 novalidate hidden>
       <${H} class="sm__title">Check your email</${H}>
