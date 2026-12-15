@@ -103,6 +103,7 @@ const rest = [
           <div class="sc-cat__status"><div class="sc-cat__line" data-mo="line"></div>
           <div class="sc-cat__words" data-mo="words"><b data-mo="say"></b><small data-mo="sub"></small><button class="btn-app btn-app--ghost btn-app--sm sc-cat__review">Review</button></div></div>
           <h3 class="sc-cat__h">Discography <span data-mo="count"></span></h3>
+          <div class="sc-cat__stage">
           <div class="sc-cat__grid" data-mo="grid">
             {covers.map((c) => (
               <figure class="sc-cat__it" data-mo="it">
@@ -110,6 +111,13 @@ const rest = [
                 <figcaption><b>{c.title}</b><small>{c.kind}</small></figcaption>
               </figure>
             ))}
+          </div>
+            <div class="sc-cat__pop" data-mo="pop" aria-hidden="true">
+              <div class="sc-cat__tile" data-mo="tile">
+                <svg viewBox="0 0 100 100"><circle class="ok-fill" cx="50" cy="50" r="44" /><circle class="ok-ring" cx="50" cy="50" r="44" pathLength="1" transform="rotate(-90 50 50)" /><path class="ok-check" d="M31 52 L44 65 L70 37" pathLength="1" /></svg>
+                <b data-mo="pop-say"></b><small data-mo="pop-sub"></small>
+              </div>
+            </div>
           </div>
         </div>
         <div class="sc__acts">
@@ -391,6 +399,14 @@ const rest = [
       .sc-cat__art img { will-change: transform; }
       .sc-cat__it figcaption { margin-top: 7px; } .sc-cat__it b, .sc-cat__it small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .sc-cat__it b { font-size: var(--fs-meta); font-weight: var(--fw-ui); } .sc-cat__it small { font-size: 0.75rem; color: var(--text-3); }
+      .sc-cat__stage { position: relative; }
+      .sc-cat__pop { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+      .sc-cat__tile { display: grid; justify-items: center; gap: 4px; width: min(100%, 300px); padding: 26px 22px 22px; border-radius: 28px; background: var(--ok-solid); box-shadow: var(--ok-shadow), inset 0 0 0 1px var(--ok-edge); text-align: center; will-change: transform; }
+      @supports ((-webkit-backdrop-filter: blur(2px)) or (backdrop-filter: blur(2px))) { .sc-cat__tile { background: var(--ok-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); } }
+      .sc-cat__tile svg { width: 84px; height: 84px; margin-bottom: 12px; overflow: visible; fill: none; stroke: var(--ok); stroke-linecap: round; stroke-linejoin: round; }
+      .sc-cat__tile .ok-fill { fill: var(--ok); stroke: none; opacity: 0.13; } .sc-cat__tile .ok-ring { stroke-width: 4; } .sc-cat__tile .ok-check { stroke-width: 5.5; }
+      .sc-cat__tile b { font-size: 1.25rem; font-weight: var(--fw-title); line-height: 1.2; letter-spacing: -0.012em; text-wrap: balance; }
+      .sc-cat__tile small { font-size: var(--fs-sub); color: var(--text-2); }
       .sc-sheen { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
       .sc-sheen i { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.42) 50%, transparent 65%); opacity: 0; }
 

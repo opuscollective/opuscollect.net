@@ -18,12 +18,13 @@ const qa = (root: Element, name: string) => [...root.querySelectorAll<HTMLElemen
 const text = (el: Element | null, s: string) => { if (el) el.textContent = s; };
 
 // ---- 1. Catalogue imported: the releases leave the source as one deck, fan open over the discography and are
-// dealt into their places one by one, each landing with weight while the count climbs. Then one wave of light
-// passes over the whole discography and the Line that measured the import closes into the check.
+// dealt into their places one by one, each landing with weight while the count climbs. Then a pane rises over the
+// discography with the large green check ("Your catalogue has been imported"), and as it leaves one wave of light
+// passes over the covers and the Line that measured the import closes into the small check that stays.
 export function catalogue(root: HTMLElement) {
   const tl = new Timeline(), line = new Line(q(root, 'line')!), items = qa(root, 'it');
   const flat = () => shape.flat(1, line.fit().w - 1, line.h / 2);
-  const GATHER = 400, HOLD = 560, STEP = 85, LAND = 520;
+  const GATHER = 400, HOLD = 560, STEP = 85, LAND = 520, POP = 2500;
   function reset(): void {
     tl.clear(root); line.clear();
     root.dataset.state = 'idle';
@@ -39,18 +40,41 @@ export function catalogue(root: HTMLElement) {
       text(q(root, 'say'), level === 'milestone' && sum.celebrate ? 'Your discography is on Opus.' : sum.text);
       text(q(root, 'sub'), level === 'milestone' && sum.celebrate ? sum.text : sum.detail);
       say(sum.detail ? sum.text + '. ' + sum.detail : sum.text);
-      anim(q(root, 'words'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 420, { delay: sum.celebrate ? 260 : 0 });
-      if (!sum.celebrate) { haptic('tick'); return; } // a partial import is stated, not celebrated
-      line.flag('track', false);
-      void line.to(() => shape.check(13, line.fit().h / 2, Math.min(24, line.h * 0.8)), { ms: 720, a: 0, b: 1 }).then(() => line.sheen(700));
-      haptic('success');
-      // One wave across the whole discography: each cover lifts as the light passes it.
-      const g = q(root, 'grid')!.getBoundingClientRect();
-      items.slice(0, added).forEach((it) => {
-        const art = it.querySelector<HTMLElement>('.sc-cat__art')!, r = art.getBoundingClientRect();
-        const delay = ((r.left - g.left) / g.width + ((r.top - g.top) / Math.max(1, g.height)) * 0.6) * 420;
-        anim(art, [{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.035)', offset: 0.4 }, { transform: 'none' }], 560, { delay, ease: 'ease-in-out' });
-        anim(it.querySelector('.sc-sheen i'), [{ transform: 'translateX(-130%)', opacity: 1 }, { transform: 'translateX(130%)', opacity: 1 }], 760, { delay, ease: EASE.inOut });
+      text(q(root, 'pop-say'), level === 'milestone' && sum.celebrate ? 'Your discography is on Opus' : 'Your catalogue has been imported');
+      text(q(root, 'pop-sub'), sum.text);
+      if (!sum.celebrate) { // a partial import is stated, not celebrated
+        anim(q(root, 'words'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 420);
+        haptic('tick');
+        return;
+      }
+      // The moment itself: a pane rises over the discography, the green ring closes, the check draws itself.
+      // It takes no taps and leaves by itself; the quiet line above the discography is what stays.
+      const UP = full ? POP : 0;
+      const pop = q(root, 'pop'), tile = q(root, 'tile'), grid = q(root, 'grid');
+      if (mode() === 'reduced') pop?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 2000 }); // no travel, the pane only fades
+      anim(pop, [{ opacity: 0 }, { opacity: 1, offset: 200 / POP }, { opacity: 1, offset: 1 - 320 / POP }, { opacity: 0 }], POP, { ease: 'linear' });
+      anim(tile, [{ transform: 'scale(0.86) translateY(14px)' }, { transform: 'none' }], 520, { ease: settle(0.26) });
+      anim(tile, [{ transform: 'none' }, { transform: 'scale(0.96)' }], 320, { delay: POP - 320, ease: EASE.leave });
+      anim(grid, [{ opacity: 1 }, { opacity: 0.32, offset: 260 / POP }, { opacity: 0.32, offset: 1 - 320 / POP }, { opacity: 1 }], POP, { ease: 'linear' });
+      anim(tile?.querySelector('.ok-fill'), [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 0.13, transform: 'none' }], 420, { delay: 160 });
+      anim(tile?.querySelector('.ok-ring'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.08 }, { strokeDasharray: '1 2', opacity: 1 }], 520, { delay: 180, ease: EASE.inOut });
+      anim(tile?.querySelector('.ok-check'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.1 }, { strokeDasharray: '1 2', opacity: 1 }], 300, { delay: 660 });
+      anim(tile?.querySelector('svg'), [{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.4 }, { transform: 'scale(1)' }], 460, { delay: 860, ease: 'ease-out' });
+      anim(tile?.querySelector('b'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 420, { delay: 520 });
+      anim(tile?.querySelector('small'), [{ opacity: 0 }, { opacity: 1 }], 400, { delay: 700 });
+      tl.at(full ? 860 : 0, () => haptic('success'));
+      anim(q(root, 'words'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 420, { delay: UP - 200 });
+      tl.at(Math.max(0, UP - 320), () => {
+        line.flag('track', false);
+        void line.to(() => shape.check(13, line.fit().h / 2, Math.min(24, line.h * 0.8)), { ms: 720, a: 0, b: 1 }).then(() => line.sheen(700));
+        // As the pane leaves, one wave across the whole discography: each cover lifts as the light passes it.
+        const g = grid!.getBoundingClientRect();
+        items.slice(0, added).forEach((it) => {
+          const art = it.querySelector<HTMLElement>('.sc-cat__art')!, r = art.getBoundingClientRect();
+          const delay = ((r.left - g.left) / g.width + ((r.top - g.top) / Math.max(1, g.height)) * 0.6) * 420;
+          anim(art, [{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.035)', offset: 0.4 }, { transform: 'none' }], 560, { delay, ease: 'ease-in-out' });
+          anim(it.querySelector('.sc-sheen i'), [{ transform: 'translateX(-130%)', opacity: 1 }, { transform: 'translateX(130%)', opacity: 1 }], 760, { delay, ease: EASE.inOut });
+        });
       });
     };
     line.set(flat, 0, 0).flag('track', true);
