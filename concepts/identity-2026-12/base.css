@@ -1,0 +1,38 @@
+/* Opus identity exploration, round 1. Concept pages only: nothing here is loaded by the app. */
+@font-face { font-family: 'Space Grotesk'; src: url('space-grotesk-500.woff2') format('woff2'); font-weight: 500; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --sans: system-ui, -apple-system, 'Inter', 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+  --serif: ui-serif, 'New York', 'Charter', 'Bitstream Charter', Georgia, serif;
+  --grot: 'Space Grotesk', var(--sans);
+  --bg: #ffffff; --ink: #0a0a0a; --ink2: #5a5a5a; --ink3: #8f8f8f; --line: #e4e4e4; --line2: #cfcfcf; --fill: #f4f4f4; --fill2: #ebebeb;
+  --live: #e5322d;
+  --rail: 0px;
+}
+html[data-theme='dark'] {
+  --bg: #0a0a0a; --ink: #f4f4f4; --ink2: #a3a3a3; --ink3: #6c6c6c; --line: #222222; --line2: #333333; --fill: #141414; --fill2: #1d1d1d;
+  color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+img { display: block; max-width: 100%; }
+.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.oc { display: inline-block; width: 34px; height: 22px; background: currentColor; -webkit-mask: url('img/oc-logo.png') center / contain no-repeat; mask: url('img/oc-logo.png') center / contain no-repeat; }
+.face { border-radius: 50%; object-fit: cover; aspect-ratio: 1; background: var(--fill2); flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) { .desk { display: none !important; } }
+@media (min-width: 961px) { .phone { display: none !important; } }
+
+/* Phone chrome shared by every direction (each restyles it lightly) */
+.top { position: sticky; top: 0; z-index: 20; height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: var(--bg); }
+.top .sp { flex: 1; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: 64px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--ink3); }
+.tabs a[aria-current] { color: var(--ink); }
+@media (max-width: 960px) { body { padding-bottom: 64px; } }
+
+/* The preview label: on every concept screen */
+.preview { position: fixed; z-index: 50; right: 12px; bottom: 12px; font: 500 10px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; background: var(--ink); color: var(--bg); opacity: .82; }
+@media (max-width: 960px) { .preview { bottom: 72px; right: 8px; } }
