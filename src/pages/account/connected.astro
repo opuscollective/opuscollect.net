@@ -39,10 +39,11 @@ const noPassword = (!!doc.links.spotify || !!discord) && !(await hasOwnPassword(
 // Sign in with Spotify: its own row, only where the sign-in is on, or to let an existing connection be removed.
 const spotifySignIn = providerOn(env, 'spotify') || !!doc.links.spotify || !!held;
 const discordOn = linkOn(env);
+const showSpotify = artistOn || !!artist, showDiscord = discordOn || !!discord;
+const showSpotifyRow = showSpotify, showDiscordRow = showDiscord;
 const profile = await env.DB.prepare("SELECT display_name AS name FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ name: string }>().catch(() => null);
-if (!artistOn && !discordOn && !spotifySignIn && !artist && !discord) return Astro.redirect('/account');
-const showSpotify = artistOn || !!artist;
-const showDiscord = discordOn || !!discord;
+if (!showSpotifyRow && !showDiscordRow && !spotifySignIn) return Astro.redirect('/account');
+
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const GO = '<path d="M9 6l6 6-6 6"/>';
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';

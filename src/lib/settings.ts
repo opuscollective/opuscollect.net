@@ -52,5 +52,4 @@ export const LEGACY_ANCHORS: Record<string, string> = {
   '#st-prefs': '/account/settings/privacy',
   '#st-look': '/account/settings/appearance',
   '#st-about': '/account/settings/about',
-  '#st-team': '/account/settings/admin',
 };

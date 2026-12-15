@@ -46,7 +46,8 @@ export const artistLinkOn = (env: Env) => spotifyOn(env);
 export async function connectable(env: Env, userId: string): Promise<boolean> {
   if (artistLinkOn(env) || linkOn(env) || providerOn(env, 'spotify')) return true;
   const { doc, discord } = await connections(env, userId);
-  return !!discord || !!doc.artist || Object.keys(doc.links).length > 0 || !!(await heldLink(env, userId));
+  // The same terms the page draws rows from (src/pages/account/connected.astro), so the row never leads to an empty page.
+  return !!discord || !!doc.artist || !!doc.links.spotify || !!(await heldLink(env, userId));
 }
 
 export async function readConnections(env: Env, userId: string): Promise<ConnectionsDoc> {
