@@ -288,7 +288,7 @@ const ld = p.status === 'published' && !asVisitor ? JSON.stringify({
 }).replace(/</g, '\\u003c') : '';
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
-<BaseLayout title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+<BaseLayout tabTitle="Opus Collective" title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {me && !ownerReal && p.status === 'published' && <RecentMark uid={me.id} kind="profile" href={'/' + p.handle} title={p.displayName} sub={roles[0] ?? ''} img={photo} handle={p.handle} />}
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
