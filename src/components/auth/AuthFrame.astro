@@ -42,6 +42,7 @@ const say = PRIVATE_EARLY_ACCESS ? 'The future is in the making.' : 'Where music
 
 <script>
     import { mountAuthGlobe } from '@/scripts/auth-globe';
+    import { sayOff } from '@/lib/auth-preview';
     const c = document.querySelector<HTMLCanvasElement>('[data-auth-globe]');
     if (c) {
       // Preview only, until Bogo picks a direction: ?auth=split | floating | glass | horizon, remembered for the visit.
@@ -50,6 +51,7 @@ const say = PRIVATE_EARLY_ACCESS ? 'The future is in the making.' : 'Where music
       try { if (v) sessionStorage.setItem('opus.auth.layout', v); else v = sessionStorage.getItem('opus.auth.layout') || ''; } catch { /* default */ }
       if (!['floating', 'glass', 'horizon'].includes(v)) v = 'split';
       frame.dataset.layout = v; c.dataset.layout = v;
+      if (sayOff()) frame.dataset.say = 'off';
       mountAuthGlobe(c);
     }
 </script>

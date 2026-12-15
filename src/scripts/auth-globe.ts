@@ -9,11 +9,11 @@
 const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
 const FRAG = `precision highp float;
 varying vec2 v;uniform sampler2D day;uniform sampler2D night;
-uniform float rot;uniform float light;uniform float amt;uniform float edge;uniform vec3 sun;uniform float rimk;uniform float tl;
+uniform float rot;uniform float light;uniform float amt;uniform float edge;uniform vec3 sun;uniform float rimk;uniform float tl;uniform vec4 box;
 const float PI=3.14159265;const float R=.86;
 float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 void main(){
-  vec2 p=v/R;float r=length(p);
+  vec2 p=(box.xy+v*box.zw)/R;float r=length(p);
   vec3 L=normalize(sun);
   if(r>1.){
     // A breath of atmosphere outside the limb, only on the side the light reaches.
@@ -91,7 +91,7 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = (n: string) => gl.getUniformLocation(prog, n);
-    const uRot = U('rot'), uLight = U('light'), uAmt = U('amt'), uEdge = U('edge'), uSun = U('sun'), uRim = U('rimk'), uTilt = U('tl');
+    const uRot = U('rot'), uLight = U('light'), uAmt = U('amt'), uEdge = U('edge'), uSun = U('sun'), uRim = U('rimk'), uTilt = U('tl'), uBox = U('box');
     imgs.forEach((img, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -111,12 +111,23 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
     let raf = 0, last = 0, seen = true;
 
     const draw = (t: number) => {
-      const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.min(1600, Math.round(canvas.clientWidth * dpr));
-      if (!w) return;
-      if (canvas.width !== w) { canvas.width = w; canvas.height = w; }
-      gl.viewport(0, 0, w, w);
+      // Only the part of the globe that is on screen is drawn: the canvas is that rectangle of the globe's square,
+      // so a planet several screens wide keeps a sharp limb and costs no more than the pixels it shows.
+      const host = canvas.parentElement!, frame = host.parentElement!;
+      const g = host.getBoundingClientRect(), f = frame.getBoundingClientRect();
+      if (!g.width) return;
+      const x0 = Math.max(g.left, f.left), x1 = Math.min(g.right, f.right), y0 = Math.max(g.top, f.top), y1 = Math.min(g.bottom, f.bottom);
+      const cw = Math.ceil(x1 - x0), ch = Math.ceil(y1 - y0);
+      if (cw <= 0 || ch <= 0) return;
+      const s = canvas.style;
+      s.left = x0 - g.left + 'px'; s.top = y0 - g.top + 'px'; s.width = cw + 'px'; s.height = ch + 'px';
+      const dpr = Math.min(devicePixelRatio || 1, 1.5) * Math.min(1, 2000 / (Math.max(cw, ch) * Math.min(devicePixelRatio || 1, 1.5)));
+      const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.uniform4f(uBox, ((x0 + cw / 2 - g.left) / g.width) * 2 - 1, 1 - ((y0 + ch / 2 - g.top) / g.height) * 2, cw / g.width, ch / g.height);
       const phone = matchMedia('(max-width: 959px)').matches;
-      gl.uniform1f(uEdge, 3 / w);
+      gl.uniform1f(uEdge, 3 / (g.width * dpr));
       gl.uniform1f(uLight, root.dataset.theme === 'light' ? 1 : 0);
       gl.uniform1f(uAmt, 1);
       const look = LOOKS[canvas.dataset.layout || 'split'] || LOOKS.split;

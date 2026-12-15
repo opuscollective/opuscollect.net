@@ -4,6 +4,7 @@
  * the Worker checks the code (/api/auth/login-verify).
  */
 import '@/styles/signin.css';
+import { sayOff } from '@/lib/auth-preview';
 import { EMAIL_SENDING } from '@/lib/features';
 
 /** How this person signed in last time on this device, so the form opens on it. Never the email or anything secret. */
@@ -45,10 +46,11 @@ export function bindOtp(box: HTMLElement, onFull: () => void) {
 
 export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   const H = opts.page ? 'h1' : 'h2';
+  const title = opts.page && sayOff() ? 'Sign in to Opus' : 'Sign in';
   const pwId = 'sm-pw-' + Math.random().toString(36).slice(2, 7);
   root.innerHTML = `
     <form class="sm__step" data-s1 novalidate>
-      <${H} class="sm__title">Sign in</${H}>
+      <${H} class="sm__title">${title}</${H}>
       <p class="sm__lead">We’ll email you a code. No password needed.</p>
       <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required /></label>
       <p class="sm__msg" data-msg role="alert" hidden></p>
@@ -57,7 +59,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
       <p class="sm__alt">New to Opus? <a href="${opts.signUpHref ?? '/sign-up'}">Create an account</a></p>
     </form>
     <form class="sm__step" data-s3 novalidate hidden>
-      <${H} class="sm__title">Sign in</${H}>
+      <${H} class="sm__title">${title}</${H}>
       <p class="sm__lead">Welcome back.</p>
       <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required /></label>
       <div class="field sm__pw" data-pwf><label for="${pwId}">Password</label><input class="input" id="${pwId}" name="password" type="password" autocomplete="current-password" required /><a href="/forgot-password">Forgot your password?</a></div>

@@ -192,6 +192,20 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   .au--world[data-layout="horizon"] .au__globe { top: calc(80svh - var(--hdr-h, 52px) - var(--g) * 0.07); }
 }
 
+/* Without the statement (preview, ?say=off): the mark grows and one heading carries the brand. */
+.au--world[data-say="off"] :is(.au__say, .au__brand span) { display: none; }
+.au--world[data-say="off"]:is([data-layout="floating"], [data-layout="glass"], [data-layout="horizon"]) .au__big { width: 104px; margin-bottom: 0; }
+.au--world[data-say="off"]:is([data-layout="floating"], [data-layout="glass"], [data-layout="horizon"]) :is(.sm__title, .au__t) { font-size: 2rem; letter-spacing: -0.03em; margin-bottom: 28px; }
+.au--world[data-say="off"]:is([data-layout="floating"], [data-layout="glass"], [data-layout="horizon"]) .au__brand svg { width: 76px; }
+@media (min-width: 960px) {
+  .au--world[data-say="off"][data-layout="horizon"] { padding-top: clamp(36px, 8.5svh, 104px); }
+  .au--world[data-say="off"][data-layout="horizon"] .au__grid { gap: 32px; }
+}
+@media (max-width: 959px) {
+  .au--world[data-layout="horizon"] .au__brand { padding: clamp(36px, 7svh, 64px) 0 24px; }
+  .au--world[data-say="off"][data-layout="horizon"] .au__brand { padding: clamp(44px, 9svh, 84px) 0 28px; }
+}
+
 /* Fields on these pages: an edge you can see before you touch them, and a clear answer to hover, focus and error. */
 .au .input, .sm .input, .sm-inline .input { border-color: var(--line-strong); background: color-mix(in srgb, var(--fill) 50%, var(--bg)); }
 @media (hover: hover) { .au .input:hover, .sm .input:hover { border-color: var(--text-3); background: color-mix(in srgb, var(--fill) 50%, var(--bg)); } }
