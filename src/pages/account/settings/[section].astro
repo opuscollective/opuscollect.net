@@ -1,0 +1,18 @@
+---
+/** One Settings category. A category this member is not shown (Administration for non-staff) does not exist for them. */
+import SettingsShell from '@/components/settings/SettingsShell.astro';
+import SettingsPanes from '@/components/settings/SettingsPanes.astro';
+import { SETTINGS, isSettingsKey, maySee } from '@/lib/settings';
+import { connectable } from '@/server/connected';
+export const prerender = false;
+const key = Astro.params.section;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(Astro.url.pathname));
+if (!isSettingsKey(key)) return new Response(null, { status: 404 });
+if (key === 'connected') return Astro.redirect('/account/connected', 301);
+if (!maySee(key, { admin: user.role === 'admin', connectable: key === 'admin' ? true : await connectable(Astro.locals.runtime.env, user.id).catch(() => true) })) return new Response(null, { status: 404 });
+const cat = SETTINGS.find((c) => c.key === key)!;
+---
+<SettingsShell section={key} title={cat.label}>
+  <SettingsPanes section={key} />
+</SettingsShell>

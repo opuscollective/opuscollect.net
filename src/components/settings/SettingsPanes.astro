@@ -1,0 +1,336 @@
+---
+/**
+ * What each Settings category holds (the frame is SettingsShell). Every control here is one that existed before the
+ * 2026-12-15 redesign, calling the same endpoint: nothing about what is saved, or who may save it, changed.
+ * Choices answer at once (a toast, and the control goes back if the save failed); only typed text has a Save.
+ */
+import ConfirmCode from '@/components/auth/ConfirmCode.astro';
+import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
+import { DISCORD_INVITE, NAV_ICONS } from '@/data/site';
+import { EMAIL_CONFIRM_REQUIRED } from '@/lib/features';
+import { integrationStatus } from '@/lib/integration-status';
+import { AUDIENCES } from '@/lib/session-room';
+import type { SettingsKey } from '@/lib/settings';
+import { hasOwnPassword } from '@/server/auth';
+import { discordShown } from '@/server/discord-link';
+import { noticeMailOn } from '@/server/notify';
+import { getMyProfile } from '@/server/profiles';
+import { NOTE_MAX, myStatus } from '@/server/status';
+
+interface Props { section: SettingsKey }
+const { section } = Astro.props;
+const user = Astro.locals.user!;
+const env = Astro.locals.runtime.env;
+const db = env.DB;
+const is = (k: SettingsKey) => section === k;
+const profile = is('profile') || is('privacy') ? await getMyProfile(db, user.id).catch(() => null) : null;
+const ownPassword = is('account') ? await hasOwnPassword(db, user.id) : true;
+const reset = Astro.url.searchParams.has('reset');
+const live = profile?.status === 'published';
+const status = is('privacy') ? await myStatus(env, user.id, live ? profile!.id : null).catch(() => null) : null;
+const audience = status ? ((status as { activity?: string }).activity ?? ((status as { showActivity?: boolean }).showActivity === false ? 'none' : 'all')) : 'all';
+const blocked = is('privacy')
+  ? (await db.prepare("SELECT p.handle, p.display_name AS name FROM blocks b JOIN profiles p ON p.owner_user_id = b.blocked_id AND p.kind = 'musician' WHERE b.blocker_id = ? ORDER BY b.created_at DESC LIMIT 200")
+      .bind(user.id).all<{ handle: string; name: string }>().catch(() => ({ results: [] as { handle: string; name: string }[] }))).results
+  : [];
+const mailOn = is('notifications') ? await noticeMailOn(env, user.id).catch(() => true) : true;
+const discordOn = discordShown(Astro.locals as never);
+const integrations = is('admin') && user.role === 'admin' ? integrationStatus(env) : [];
+const GO = '<path d="M9 6l6 6-6 6"/>';
+const X = '<path d="M6 6l12 12M18 6L6 18"/>';
+type Link = { label: string; href: string; icon: string; hint?: string; out?: boolean };
+const rows = (list: Link[]) => list;
+const profileRows = rows(profile ? [
+  { label: 'Edit profile', href: '/account/profile', icon: 'user', hint: live ? 'Name, photo, specialty, city, bio' : 'Draft: only you can see it' },
+  { label: 'Page and links', href: '/' + profile.handle + '?edit=1', icon: 'link', hint: 'Featured work, sections, links' },
+  { label: 'Photos', href: '/account/photos', icon: 'image' },
+  { label: 'Availability', href: '/account/availability', icon: 'calendar', hint: 'When people can request a session' },
+] : [{ label: 'Set up your profile', href: '/start', icon: 'user' }]);
+const supportRows = rows([
+  { label: 'Help and feedback', href: '/account/help', icon: 'help', hint: 'Goes to the people building Opus' },
+  ...(discordOn ? [{ label: 'Opus on Discord', href: DISCORD_INVITE, icon: 'network', hint: 'The community server', out: true }] : []),
+]);
+const aboutRows = rows([
+  { label: 'About Opus', href: '/about', icon: 'info' },
+  { label: 'Privacy', href: '/legal/privacy', icon: 'lock' },
+  { label: 'Terms', href: '/legal/terms', icon: 'shield' },
+  { label: 'Content policy', href: '/legal/content', icon: 'disc' },
+]);
+const adminRows = rows([
+  { label: 'Dashboard', href: '/account/access', icon: 'spark', hint: 'Numbers, invitations, members, feedback' },
+  { label: 'Moderation', href: '/account/moderation', icon: 'shield', hint: 'Reports waiting for a decision' },
+  ...(discordOn ? [{ label: 'Discord', href: '/account/discord', icon: 'network', hint: 'The bot’s permissions and the live connection' }] : []),
+]);
+---
+{is('account') && (
+  <>
+    {reset && <p class="notice notice--ok" role="status">Your password was changed. Other devices were signed out.</p>}
+    {!user.emailConfirmed && (
+      <section class="set__verify" data-verify-panel>
+        <h2>Confirm your email</h2>
+        <p>{EMAIL_CONFIRM_REQUIRED ? 'Enter the 6-digit code sent to ' + user.email + '.' : 'Confirm ' + user.email + ' so you can recover your account.'}</p>
+        <div class="set__cc"><ConfirmCode /></div>
+      </section>
+    )}
+    <div class="set__grpd">
+      <p class="rows-cap">Sign-in</p>
+      <ul class="rows" role="list">
+        <li class="rowi rowi--static"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.mail} /><span class="rowi__t"><b>Email</b></span><span class="rowi__v">{user.email}</span></li>
+        {ownPassword
+          ? <li><button class="rowi" type="button" data-sheet-open="st-pw"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.lock} /><span class="rowi__t"><b>Password</b></span><span class="rowi__v">Change</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></button></li>
+          : <li><button class="rowi" type="button" data-sheet-open="st-setpw"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.lock} /><span class="rowi__t"><b>Password</b><small>You joined with Discord or Spotify.</small></span><span class="rowi__v">Set one</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></button></li>}
+      </ul>
+    </div>
+    <div class="set__grpd">
+      <ul class="rows" role="list">
+        <li><a class="rowi" href="/account/invite"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.invite} /><span class="rowi__t"><b>Invite someone</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+      </ul>
+    </div>
+    <div class="set__grpd">
+      <ul class="rows" role="list">
+        <li><button class="rowi" type="button" data-logout><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.out} /><span class="rowi__t"><b>Sign out</b></span></button></li>
+        <li><button class="rowi rowi--danger" type="button" data-sheet-open="st-del"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.block} /><span class="rowi__t"><b>Delete account</b></span></button></li>
+      </ul>
+    </div>
+
+    <dialog class="sheet" id="st-pw" aria-labelledby="st-pw-h">
+      <div class="sheet__head"><h2 id="st-pw-h">Change password</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={X} /></button></div>
+      <form class="form" data-password novalidate>
+        <div class="sheet__body">
+          <label class="field"><span>Current password</span><input class="input" name="current" type="password" autocomplete="current-password" required /></label>
+          <label class="field" style="margin-top:14px"><span>New password</span><input class="input" name="password" type="password" autocomplete="new-password" required minlength="10" /><small>At least 10 characters.</small></label>
+          <div data-status class="form-status"></div>
+        </div>
+        <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app" type="submit">Update password</button></div>
+      </form>
+    </dialog>
+    {!ownPassword && (
+      <dialog class="sheet" id="st-setpw" aria-labelledby="st-setpw-h">
+        <div class="sheet__head"><h2 id="st-setpw-h">Set a password</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={X} /></button></div>
+        <div class="sheet__body">
+          <p>We’ll email a link to <b>{user.email}</b> to choose one. You’ll need a password to delete your account.</p>
+          <div data-setpw-status class="form-status"></div>
+        </div>
+        <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button><button class="btn-app" type="button" data-setpw data-email={user.email}>Email me the link</button></div>
+      </dialog>
+    )}
+    <dialog class="sheet" id="st-del" aria-labelledby="st-del-h">
+      <div class="sheet__head"><h2 id="st-del-h">Delete your account?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={X} /></button></div>
+      <form class="form" data-delete novalidate>
+        <div class="sheet__body">
+          <p>This permanently deletes your account, profile, photos and connections. It can’t be undone.</p>
+          {!ownPassword && <p class="notice" style="margin-top:14px">Your account has no password yet. <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-sheet-open="st-setpw">Set a password</button> first, then come back here.</p>}
+          <label class="field" style="margin-top:14px"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required /></label>
+          <label class="field" style="margin-top:14px"><span>Type DELETE to confirm</span><input class="input" name="confirm" type="text" autocomplete="off" required /></label>
+          <div data-status class="form-status"></div>
+        </div>
+        <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Keep my account</button><button class="btn-app btn-app--danger" type="submit">Delete my account</button></div>
+      </form>
+    </dialog>
+  </>
+)}
+
+{is('profile') && (
+  <>
+    <div class="set__grpd">
+      <ul class="rows" role="list">
+        {profileRows.map((r) => (
+          <li><a class="rowi" href={r.href}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[r.icon]} /><span class="rowi__t"><b>{r.label}</b>{r.hint && <small>{r.hint}</small>}</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+        ))}
+      </ul>
+    </div>
+    {profile && (
+      <div class="set__grpd">
+        <ul class="rows" role="list">
+          <li><a class="rowi" href={'/' + profile.handle}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.eye} /><span class="rowi__t"><b>View my page</b><small>opuscollect.net/{profile.handle}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+        </ul>
+      </div>
+    )}
+  </>
+)}
+
+{is('privacy') && (
+  <>
+    {status && (
+      <form class="set__grpd" data-status-form novalidate>
+        <p class="rows-cap">Presence</p>
+        <ul class="rows" role="list">
+          <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show when I’m online</b></span>
+            <span class="sw"><input type="checkbox" name="showOnline" checked={status.showOnline} /><i aria-hidden="true"></i></span></label></li>
+          <li class="rowi rowi--static set__stack"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.wave} /><span class="rowi__t"><b id="st-aud">Who sees when I’m in a Session</b><small>A private Session never shows its name or people.</small></span>
+            <div class="seg seg--block" role="radiogroup" aria-labelledby="st-aud">
+              {AUDIENCES.map((a) => <label><input type="radio" name="activity" value={a.key} checked={a.key === audience} /><span>{a.key === 'all' ? 'Everyone' : a.key === 'connections' ? 'Connections' : 'Nobody'}</span></label>)}
+            </div></li>
+          <li class="rowi rowi--static set__stack"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.info} /><span class="rowi__t"><b>Status note</b><small>On your picture for a day.</small></span>
+            <span class="set__line"><input class="input" type="text" name="note" value={status.note} maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" aria-label="Status note" /><button class="btn-app btn-app--ghost" type="submit">Save</button></span></li>
+        </ul>
+      </form>
+    )}
+    {profile && (
+      <div class="set__grpd">
+        <p class="rows-cap">Visibility</p>
+        <ul class="rows" role="list">
+          <li><a class="rowi" href="/account/profile#visibility"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.pin} /><span class="rowi__t"><b>World and location</b><small>Whether you’re in World, and how your city is shown</small></span><span class="rowi__v">{profile.inWorld ? 'In World' : 'Hidden'}</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+          <li><a class="rowi" href="/demos"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.wave} /><span class="rowi__t"><b>Who can hear your Demos</b><small>Set on each Demo</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+        </ul>
+      </div>
+    )}
+    <div class="set__grpd">
+      <p class="rows-cap">Blocked</p>
+      {blocked.length > 0 ? (
+        <ul class="rows" role="list" data-blocked>
+          {blocked.map((b) => (
+            <li class="rowi rowi--static"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.block} /><span class="rowi__t"><b>{b.name}</b><small>@{b.handle}</small></span><button class="btn-app btn-app--ghost btn-app--sm" type="button" data-unblock={b.handle} data-name={b.name}>Unblock</button></li>
+          ))}
+        </ul>
+      ) : (
+        <ul class="rows" role="list"><li class="rowi rowi--static"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.block} /><span class="rowi__t"><b>Nobody blocked</b><small>Block or report someone from “···” on their page.</small></span></li></ul>
+      )}
+    </div>
+  </>
+)}
+
+{is('notifications') && (
+  <>
+    <div class="set__grpd">
+      <p class="rows-cap">Email</p>
+      <ul class="rows" role="list">
+        <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.mail} /><span class="rowi__t"><b>When someone is waiting on you</b><small>Requests and invitations. Six a day at most.</small></span>
+          <span class="sw"><input type="checkbox" data-mail-on checked={mailOn} /><i aria-hidden="true"></i></span></label></li>
+      </ul>
+    </div>
+    <div class="set__grpd">
+      <p class="rows-cap">On Opus</p>
+      <ul class="rows" role="list">
+        <li><a class="rowi" href="/account/world#for-you"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.bell} /><span class="rowi__t"><b>Requests</b><small>Everything that needs you, on Home</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+      </ul>
+    </div>
+  </>
+)}
+
+{is('appearance') && (
+  <div class="set__grpd set__look">
+    <ul class="rows" role="list">
+      <li class="rowi rowi--static set__stack"><ThemeSwitch variant="segmented" labels /></li>
+    </ul>
+    <p class="rows-note">Saved on this device.</p>
+  </div>
+)}
+
+{is('support') && (
+  <div class="set__grpd">
+    <ul class="rows" role="list">
+      {supportRows.map((r) => (
+        <li><a class="rowi" href={r.href} target={r.out ? '_blank' : undefined} rel={r.out ? 'noopener' : undefined}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[r.icon]} /><span class="rowi__t"><b>{r.label}</b>{r.hint && <small>{r.hint}</small>}</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+      ))}
+      <li><button class="rowi" type="button" data-tips><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.spark} /><span class="rowi__t"><b>Show tips again</b></span></button></li>
+    </ul>
+  </div>
+)}
+
+{is('about') && (
+  <>
+    <div class="set__grpd">
+      <ul class="rows" role="list">
+        {aboutRows.map((r) => (
+          <li><a class="rowi" href={r.href}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[r.icon]} /><span class="rowi__t"><b>{r.label}</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+        ))}
+      </ul>
+    </div>
+    <p class="set__foot">Opus Collective · Private early access</p>
+  </>
+)}
+
+{is('admin') && user.role === 'admin' && (
+  <>
+    <div class="set__grpd">
+      <ul class="rows" role="list">
+        {adminRows.map((r) => (
+          <li><a class="rowi" href={r.href}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[r.icon]} /><span class="rowi__t"><b>{r.label}</b>{r.hint && <small>{r.hint}</small>}</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} /></a></li>
+        ))}
+      </ul>
+    </div>
+    <div class="set__grpd">
+      <p class="rows-cap">Integrations on this build</p>
+      <ul class="rows" role="list" data-integrations>
+        {integrations.map((i) => (
+          <li class="rowi rowi--static"><span class="rowi__t"><b>{i.name}</b><small>{i.on ? i.note : <>Missing <span class="set__mono">{i.missing.join(', ')}</span></>}</small></span><span class="rowi__v" data-on={i.on ? '' : undefined}>{i.on ? 'On' : 'Off'}</span></li>
+        ))}
+      </ul>
+      <p class="rows-note">Keys are saved in Cloudflare under the Worker’s Variables and secrets, as Secret. Production and previews keep separate sets.</p>
+    </div>
+  </>
+)}
+
+<script>
+  import { bindForm } from '@/scripts/form';
+  import { confirmSheet } from '@/scripts/confirm-sheet';
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; opusGuide?: { reset: () => Promise<void> | void } } }
+  const toast = (t: string, error = false) => window.opusToast?.(t, error ? { error: true } : undefined);
+  const send = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+
+  // ---- Account
+  const pw = document.querySelector<HTMLFormElement>('[data-password]');
+  if (pw) bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); pw.closest('dialog')?.close(); toast('Password updated. Other devices were signed out'); } });
+  // No password yet (joined with Discord or Spotify): the ordinary Forgot password mail, sent to their own address.
+  document.querySelector<HTMLButtonElement>('[data-setpw]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement, out = document.querySelector<HTMLElement>('[data-setpw-status]');
+    b.dataset.busy = ''; b.disabled = true;
+    const r = await send('/api/auth/forgot', { email: b.dataset.email });
+    delete b.dataset.busy;
+    if (r?.ok) { if (out) out.textContent = 'Sent. The link works for 1 hour. Check your spam folder if you don’t see it.'; }
+    else { b.disabled = false; const d = r ? await r.json().catch(() => null) as { error?: string } | null : null; if (out) out.textContent = d?.error ?? 'That didn’t work. Try again.'; }
+  });
+  const del = document.querySelector<HTMLFormElement>('[data-delete]');
+  if (del) bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { location.href = '/?deleted=1'; } });
+
+  // ---- Privacy & safety: presence (src/server/status.ts). A choice saves at once and goes back if the save failed.
+  const sf = document.querySelector<HTMLFormElement>('[data-status-form]');
+  if (sf) {
+    const note = sf.elements.namedItem('note') as HTMLInputElement, show = sf.elements.namedItem('showOnline') as HTMLInputElement;
+    const act = () => sf.querySelector<HTMLInputElement>('input[name="activity"]:checked')?.value ?? 'all';
+    let was = { showOnline: show.checked, activity: act(), note: note.value };
+    const save = async (said: string) => {
+      const next = { note: note.value, showOnline: show.checked, activity: act() };
+      const r = await send('/api/status', next);
+      if (r?.ok) { was = next; toast(said); return; }
+      show.checked = was.showOnline;
+      sf.querySelectorAll<HTMLInputElement>('input[name="activity"]').forEach((i) => { i.checked = i.value === was.activity; });
+      toast('Could not save. Try again.', true);
+    };
+    sf.addEventListener('submit', (e) => { e.preventDefault(); void save(note.value.trim() ? 'Status note saved' : 'Status note cleared'); });
+    show.addEventListener('change', () => void save(show.checked ? 'Shown as online' : 'Online hidden'));
+    sf.querySelectorAll<HTMLInputElement>('input[name="activity"]').forEach((i) => i.addEventListener('change', () => void save('Saved')));
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-unblock]').forEach((b) => b.addEventListener('click', async () => {
+    const name = b.dataset.name ?? 'this person';
+    if (!(await confirmSheet({ title: 'Unblock ' + name + '?', text: 'They’ll be able to find you, message you and ask to connect again.', yes: 'Unblock' }))) return;
+    b.dataset.busy = ''; b.disabled = true;
+    const r = await send('/api/connections/block', { handle: b.dataset.unblock, on: false });
+    if (r?.ok) { toast('Unblocked'); const li = b.closest('li')!, ul = li.parentElement!; li.remove(); if (!ul.childElementCount) location.reload(); }
+    else { delete b.dataset.busy; b.disabled = false; toast('Could not unblock. Try again.', true); }
+  }));
+
+  // ---- Notifications
+  const mo = document.querySelector<HTMLInputElement>('[data-mail-on]');
+  mo?.addEventListener('change', async () => {
+    const r = await send('/api/notifications', { action: 'mail', on: mo.checked });
+    if (r?.ok) toast(mo.checked ? 'Emails on' : 'Emails off'); else { toast('Could not save. Try again.', true); mo.checked = !mo.checked; }
+  });
+
+  // ---- Help & support
+  document.querySelector('[data-tips]')?.addEventListener('click', async () => { await window.opusGuide?.reset(); toast('Tips will show again'); });
+</script>
+
+<style>
+  /* Appearance: the two choices, each a full-width segmented control under its name. */
+  .set__look :global(.theme__stack) { flex: 1 1 100%; gap: 12px; padding-block: 4px; }
+  .set__look :global(.theme__cap) { font-size: var(--fs-body); font-weight: var(--fw-ui); color: var(--text); }
+  .set__look :global(.theme__cap:not(:first-child)) { margin-top: 14px; }
+  .set__look :global(.theme--seg) { display: flex; width: 100%; background: var(--fill-2); }
+  .set__look :global(.theme--seg button) { flex: 1 1 0; justify-content: center; min-height: var(--h-ctl-sm); font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+  .set__look :global(.theme--seg [aria-checked='true']) { box-shadow: var(--edge); }
+  @media (max-width: 960px) { .set__look :global(.theme--seg button) { min-height: var(--h-ctl); padding: 0 6px; } }
+  .rowi__v[data-on] { color: var(--text); }
+  .rows label.rowi { cursor: pointer; }
+</style>

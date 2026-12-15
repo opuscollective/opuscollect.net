@@ -218,11 +218,40 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .sw { position: relative; flex: none; display: inline-block; width: 52px; height: 32px; }
 .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .sw i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--line-strong); transition: background-color var(--m-hover) var(--m-ease); pointer-events: none; }
-.sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 3px var(--shadow-c); transition: transform var(--m-hover) var(--m-ease); }
+.sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 3px var(--shadow-c); transition: transform var(--m-control) var(--m-ease); }
 .sw input:checked + i { background: var(--text); }
 .sw input:checked + i::after { transform: translateX(20px); }
 .sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
 .sw input:disabled + i { opacity: 0.5; }
+
+/* Grouped list, the finer parts (Settings set the standard, 2026-12-15; use them wherever rows are grouped).
+   .rows-cap: a group's quiet name above it. .rows-note: the one line of help under it. .rowi--static: a row that is
+   read, not pressed. .rowi__v: the row's current value at its right edge. .rowi--danger: a destructive row. */
+.rows { box-shadow: var(--edge-top); }
+.rows-cap { margin: 0 0 8px; padding: 0 16px; font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-3); }
+.rows-note { margin: 8px 0 0; padding: 0 16px; max-width: 62ch; font-size: var(--fs-meta); line-height: 1.5; color: var(--text-3); }
+.rows-note a { color: var(--text-2); text-underline-offset: 3px; }
+.rowi--static { cursor: default; }
+.rowi__v { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); color: var(--text-2); }
+.rowi--danger .rowi__t b, .rowi--danger .rowi__ic { color: var(--danger); }
+.rowi:active:is(a, button) { background: var(--fill-2); }
+.rowi[data-busy] { opacity: 0.6; pointer-events: none; }
+/* A bare line icon in a row (the same 22px drawing as the rail and the drawer), instead of the tiled .rowi__ic. */
+svg.rowi__ic { width: 22px; height: 22px; border-radius: 0; background: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--text-2); }
+
+/* Segmented control: one choice of a few. <div class="seg" role="radiogroup"> holding <label><input type="radio"><span>
+   or <button role="radio" aria-checked>. The chosen segment is a raised silver-edged key; the rest are quiet. */
+.seg { display: inline-flex; max-width: 100%; padding: 3px; gap: 2px; border-radius: var(--r-pill); background: var(--fill-2); }
+.seg--block { display: flex; width: 100%; }
+.seg--block > * { flex: 1 1 0; }
+.seg > label { position: relative; display: flex; min-width: 0; }
+.seg > label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg > label > span, .seg > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; min-height: var(--h-ctl-sm); padding: 0 14px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); white-space: nowrap; cursor: pointer; transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease), box-shadow var(--m-control) var(--m-ease); }
+.seg > label > input:checked + span, .seg > button[aria-checked='true'] { background: var(--surface-raised); color: var(--text); box-shadow: var(--edge); }
+.seg > label > input:focus-visible + span, .seg > button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.seg > label > input:disabled + span { opacity: 0.5; }
+@media (hover: hover) { .seg > label:hover > input:not(:checked) + span, .seg > button:not([aria-checked='true']):hover { color: var(--text); } }
+@media (max-width: 960px) { .seg > label > span, .seg > button { min-height: var(--h-ctl); padding: 0 10px; } }
 
 /* Paid: the one mark that says money is involved. Plain words on an outline, never a colour, so it reads the same
    beside voluntary collaboration everywhere (profiles, Demos, Sessions, Discover). */

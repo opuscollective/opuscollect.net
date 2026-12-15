@@ -34,6 +34,7 @@ const listHref = user ? '/business' : '/sign-up?next=/business';
           
         </div>
         <div class="pg-acts">
+          {user && <a class="btn-app btn-app--ghost" href="/account/bookings">Your bookings</a>}
           <a class="btn-app btn-app--ghost" href="/world?kind=studio">See on the map</a>
           <a class="btn-app" href={listHref}>List your studio</a>
         </div>

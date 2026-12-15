@@ -39,6 +39,17 @@ export function providerOn(env: Env, id: ProviderId): boolean {
 /** The linked artist page needs only the app's catalogue token (no member sign-in), so it follows the catalogue keys. */
 export const artistLinkOn = (env: Env) => spotifyOn(env);
 
+/**
+ * Does Connected accounts have anything to show this member? A platform they could connect here, or one they already
+ * have (so it can always be removed, even where its keys are gone). False = the page and its Settings row are not drawn.
+ */
+export async function connectable(env: Env, userId: string): Promise<boolean> {
+  if (artistLinkOn(env) || linkOn(env) || providerOn(env, 'spotify')) return true;
+  const { doc, discord } = await connections(env, userId);
+  // The same terms the page draws rows from (src/pages/account/connected.astro), so the row never leads to an empty page.
+  return !!discord || !!doc.artist || !!doc.links.spotify || !!(await heldLink(env, userId));
+}
+
 export async function readConnections(env: Env, userId: string): Promise<ConnectionsDoc> {
   return readDoc(await env.WAITLIST.get(U(userId), 'json').catch(() => null));
 }

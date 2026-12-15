@@ -3,9 +3,8 @@
  * Invite someone to Opus (early access). A published member has a few invitations; each is a link that works once.
  * Admins make as many as they need on /account/access.
  */
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import SettingsShell from '@/components/settings/SettingsShell.astro';
 import { MEMBER_INVITES, earlyAccess, invitesLeft, myInvites } from '@/server/access';
-import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/invite');
@@ -16,19 +15,11 @@ const mine = await myInvites(env.DB, user.id);
 const gated = earlyAccess(env);
 const origin = Astro.url.origin;
 ---
-<BaseLayout title="Invite someone" noindex assistant={false} hideFooter>
-  <section class="app">
-    <div class="pg pg--read">
-      <header class="pg-head">
-        <div>
-          <h1 class="pg-title">Invite someone</h1>
-          <p class="pg-sub">{!gated ? 'Anyone can join Opus right now.' : `${left} of ${MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.`}</p>
-        </div>
-        <div class="pg-acts">
+<SettingsShell section="account" title="Invite someone" sub={!gated ? 'Anyone can join Opus right now.' : left + ' of ' + MEMBER_INVITES + ' invitations left. Each link works once and lasts two weeks.'} parent={{ label: 'Account', href: '/account/settings/account' }}>
+  <div class="pg-acts" slot="actions">
           {!gated ? <button class="btn-app" type="button" data-share-site data-url={origin}>Share Opus</button>
             : left > 0 ? <button class="btn-app" type="button" data-make>New invitation</button> : null}
         </div>
-      </header>
       {gated && (
         <>
           <div data-status class="form-status" role="status"></div>
@@ -52,9 +43,7 @@ const origin = Astro.url.origin;
           )}
         </>
       )}
-    </div>
-  </section>
-</BaseLayout>
+    </SettingsShell>
 <script>
   import { shareOrCopy } from '@/scripts/share';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }

@@ -25,11 +25,13 @@ const root = ROOTS[path];
 // The wordmark stands in the top bar on the page a member lands on: Home.
 const isHome = path === '/account/world';
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
-const parent = under('/demos') ? '/demos' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
+// Inside Settings, Back climbs one level: a category to the index, a page inside a category to that category's home.
+const inSettings = under('/account/settings') || ['/account/connected', '/account/help', '/account/invite'].some(under);
+const parent = inSettings ? '/account' : under('/account/discord') ? '/account/connected' : under('/demos') ? '/demos' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
   : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/account/world' : '/world';
 const label = root ?? title ?? 'Opus';
 // A drawer row is lit on its own page and the pages under it; Settings (`/account`) only on itself, since Home lives under it too.
-const here = (href: string) => { const h = href.split('?')[0]!; return h !== '/me' && !href.includes('?') && (path === h || (h !== '/account' && under(h))); };
+const here = (href: string) => { const h = href.split('?')[0]!; return h !== '/me' && !href.includes('?') && (path === h || (h !== '/account' && under(h)) || (h === '/account' && (inSettings || under('/account/discord')))); };
 
 const show = (l: { when?: string; discord?: boolean }) => (l.when !== 'discover' || DISCOVER_ENABLED) && (!l.discord || discord);
 const places = MEMBER_DRAWER.places.filter(show);

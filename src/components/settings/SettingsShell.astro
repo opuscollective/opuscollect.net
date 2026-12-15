@@ -1,0 +1,92 @@
+---
+/**
+ * The Settings frame (Bogo 2026-12-15). Desktop and tablet: the member's identity and the categories in a column that
+ * stays put, the chosen category beside it. Phones: `/account` is the index (identity, then the categories as grouped
+ * rows) and each category is its own page with the top bar's Back. One list of categories (src/lib/settings.ts), one
+ * frame, so a page added to Settings looks like the rest by being wrapped in this.
+ *
+ *   <SettingsShell section="privacy" title="Privacy & safety"> ...groups of .rows... </SettingsShell>
+ *   index          the phone index page: on phones the pane is not drawn at all, only the column.
+ *   parent         a page inside a category (Help's form, Discord's session settings): where its quiet way back leads.
+ *
+ * The page that uses it does the sign-in check (a component cannot redirect).
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import OpusMark from '@/components/ui/OpusMark.astro';
+import { NAV_ICONS } from '@/data/site';
+import { visibleSettings, type SettingsKey } from '@/lib/settings';
+import { connectable } from '@/server/connected';
+import { mediaUrl } from '@/server/profiles';
+import '@/styles/app.css';
+import '@/styles/settings.css';
+
+interface Props { section: SettingsKey; title: string; sub?: string; index?: boolean; parent?: { label: string; href: string } }
+const { section, title, sub, index = false, parent } = Astro.props;
+const user = Astro.locals.user!;
+const env = Astro.locals.runtime.env;
+const me = await env.DB
+  .prepare("SELECT handle, display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND kind = 'musician'")
+  .bind(user.id).first<{ handle: string; name: string; photo: string | null }>().catch(() => null);
+const cats = visibleSettings({ admin: user.role === 'admin', connectable: await connectable(env, user.id).catch(() => true) });
+const photo = mediaUrl(me?.photo ?? null);
+const GO = '<path d="M9 6l6 6-6 6"/>';
+---
+<BaseLayout title={index ? 'Settings' : title} noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class:list={['pg', 'set', { 'set--index': index }]} data-set={section}>
+      <aside class="set__side" aria-label="Settings">
+        {index ? <h1 class="set__name">Settings</h1> : <p class="set__name">Settings</p>}
+        <a class="set__me" href={me ? '/' + me.handle : '/start'}>
+          {photo
+            ? <span class="set__face" style={'background-image:url("' + photo + '")'} aria-hidden="true"></span>
+            : <span class="set__face st-blank" aria-hidden="true"><OpusMark size={22} /></span>}
+          <span class="set__who">
+            <b>{me?.name ?? 'Set up your profile'}</b>
+            <small>{me ? '@' + me.handle : user.email}</small>
+          </span>
+          <svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} />
+        </a>
+        <nav class="set__nav" aria-label="Settings categories">
+          {[1, 2, 3, 4].map((g) => {
+            const rows = cats.filter((c) => c.group === g);
+            return rows.length > 0 && (
+              <ul class="set__grp" role="list">
+                {rows.map((c) => (
+                  <li>
+                    <a class="set__cat" href={c.href} aria-current={!index && c.key === section ? 'page' : undefined} data-first={index && c.key === section ? '' : undefined}>
+                      <svg class="set__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[c.icon]} />
+                      <span class="set__ct"><b>{c.label}</b><small>{c.hint}</small></span>
+                      <svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true" set:html={GO} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            );
+          })}
+        </nav>
+      </aside>
+
+      <div class="set__pane" data-set-pane>
+        <header class="set__head">
+          {parent && <a class="set__up" href={parent.href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>{parent.label}</a>}
+          <div class="set__headrow">
+            <div>
+              {index ? <h2 class="pg-title set__title">{title}</h2> : <h1 class="pg-title set__title">{title}</h1>}
+              {sub && <p class="set__sub">{sub}</p>}
+            </div>
+            <slot name="actions" />
+          </div>
+        </header>
+        <slot />
+      </div>
+    </div>
+  </section>
+  <slot name="after" />
+</BaseLayout>
+
+<script>
+  // The old one-page Settings had anchors (`/account#st-look`); send them to the category that holds that part now.
+  import { LEGACY_ANCHORS } from '@/lib/settings';
+  const to = LEGACY_ANCHORS[location.hash];
+  if (to && location.pathname.replace(/\/$/, '') === '/account') location.replace(to);
+</script>
