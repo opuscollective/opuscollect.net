@@ -269,6 +269,28 @@ const hostFirst = s.host.name.split(' ')[0];
       document.querySelectorAll<HTMLElement>('.os__people [data-uid]').forEach((li) => li.toggleAttribute('data-in-call', inCall.has(li.dataset.uid!)));
     };
     void load(); setInterval(load, 10_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+    // Told the moment the call changes (the Discord listener, when it is awake): the socket carries no data, the
+    // page just asks again. Without it, or if it drops, the ten-second check above still runs.
+    if (call) {
+      let tries = 0, soon = 0;
+      const listen = () => {
+        if (tries++ > 6) return;
+        let up = 0;
+        let ws: WebSocket;
+        try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/sessions/socket?id=' + encodeURIComponent(sid ?? '')); } catch { return; }
+        const ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 30_000);
+        ws.addEventListener('open', () => { up = Date.now(); });
+        ws.addEventListener('message', (e) => { if (e.data !== 'v') return; clearTimeout(soon); soon = window.setTimeout(load, 300); });
+        // Ask again only after a pause that grows, and start the count over only once a connection has held a minute.
+        ws.addEventListener('close', (e) => {
+          clearInterval(ping);
+          if (e.code === 4000) return;
+          if (up && Date.now() - up > 60_000) tries = 0;
+          setTimeout(listen, 5_000 + Math.random() * 5_000 + 15_000 * tries);
+        });
+      };
+      listen();
+    }
     // The running time, kept current.
     const since = document.querySelector<HTMLElement>('[data-live-since]');
     if (since) setInterval(() => { since.textContent = liveFor(Number(since.dataset.liveSince), Date.now()); }, 30_000);

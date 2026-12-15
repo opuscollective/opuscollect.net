@@ -4,6 +4,7 @@
 // and answers the endpoints src/server/discord-link.ts uses, with Discord's status codes and error bodies.
 // Control API for the test script under /__ctl/: reset, bot-perms, voice, member, delete-channel, fail, state.
 import http from 'node:http';
+import { WebSocketServer } from 'ws';
 
 const PORT = Number(process.argv[2] || process.env.MOCK_DISCORD_PORT || 8793);
 export const GUILD = process.env.MOCK_GUILD || '800000000000000001';
@@ -155,18 +156,62 @@ async function ctl(path, body, res) {
   res.writeHead(404); res.end(); return 404;
 }
 
-http.createServer(async (req, res) => {
+// The Gateway (ws://127.0.0.1:<port>/gateway): Hello, Identify, READY, GUILD_CREATE with everyone in voice, heartbeat
+// acks, and a VOICE_STATE_UPDATE for every change to who is in voice, however it happened (control API or a bot move).
+// Control: /__ctl/gateway { close: <code> } drops every connection with that code; /__ctl/gateway {} reports counts.
+const GW = { clients: new Set(), identifies: 0, sent: {}, seq: 0, refuse: 0 };
+const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), bot: u === BOT } });
+const voiceOf = (u) => ({ guild_id: GUILD, user_id: u, channel_id: S.voice[u]?.channel_id ?? null, ...stateOf(u), member: memberOf(u) });
+const gwSend = (ws, o) => { try { ws.send(JSON.stringify(o)); } catch { /* gone */ } };
+function syncGateway() {
+  const now = Object.fromEntries(Object.keys(S.voice).map((u) => [u, JSON.stringify(voiceOf(u))]));
+  for (const u of new Set([...Object.keys(now), ...Object.keys(GW.sent)])) {
+    if (now[u] === GW.sent[u]) continue;
+    for (const ws of GW.clients) if (ws.identified) gwSend(ws, { op: 0, t: 'VOICE_STATE_UPDATE', s: ++GW.seq, d: voiceOf(u) });
+  }
+  GW.sent = now;
+}
+const wss = new WebSocketServer({ noServer: true });
+wss.on('connection', (ws) => {
+  GW.clients.add(ws);
+  gwSend(ws, { op: 10, d: { heartbeat_interval: 41250 } });
+  ws.on('message', (raw) => {
+    let m; try { m = JSON.parse(String(raw)); } catch { return; }
+    if (m.op === 1) return gwSend(ws, { op: 11 });
+    if (m.op === 2) {
+      GW.identifies++;
+      if (GW.refuse) return ws.close(GW.refuse, 'refused');
+      if (m.d?.token !== (process.env.MOCK_BOT_TOKEN || 'x')) return ws.close(4004, 'Authentication failed.');
+      if (m.d?.intents !== 129) return ws.close(4014, 'Disallowed intent(s).');
+      ws.identified = true;
+      gwSend(ws, { op: 0, t: 'READY', s: ++GW.seq, d: { v: 10, session_id: 'mock', guilds: [{ id: GUILD, unavailable: true }] } });
+      const us = Object.keys(S.voice);
+      gwSend(ws, { op: 0, t: 'GUILD_CREATE', s: ++GW.seq, d: { id: GUILD, voice_states: us.map((u) => ({ user_id: u, channel_id: S.voice[u].channel_id, ...stateOf(u) })), members: [memberOf(BOT), ...us.map(memberOf)] } });
+    }
+  });
+  ws.on('close', () => GW.clients.delete(ws));
+});
+
+const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   let path = u.pathname.replace(/^\/api(\/v\d+)?/, '');
   if (u.pathname.startsWith('/__ctl/')) { path = u.pathname; }
   let status = 0;
   try {
     const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readBody(req);
-    if (path.startsWith('/__ctl/')) { status = await ctl(path, body, res); }
+    if (path === '/__ctl/gateway') {
+      if ('refuse' in body) GW.refuse = Number(body.refuse) || 0;
+      if (body.close) for (const ws of [...GW.clients]) ws.close(Number(body.close), 'test');
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, clients: [...GW.clients].filter((w) => w.identified).length, identifies: GW.identifies })); status = 200;
+    }
+    else if (path.startsWith('/__ctl/')) { status = await ctl(path, body, res); }
     else if (S.fail === 'down') { /* hang past every timeout, then drop */ await new Promise((r) => setTimeout(r, 15_000)); res.destroy(); status = 0; }
     else if (S.fail === '429') { res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' }); res.end(JSON.stringify({ message: 'You are being rate limited.', retry_after: 1, global: false })); status = 429; }
     else if (S.fail === '500') { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: 'Internal Server Error' })); status = 500; }
     else status = await api(req.method, path, body, res);
   } catch (e) { try { res.writeHead(500); res.end(String(e)); } catch { /* */ } status = 500; }
+  syncGateway();
   log(req.method, u.pathname, status);
-}).listen(PORT, '127.0.0.1', () => console.log(`mock Discord on http://127.0.0.1:${PORT} (guild ${GUILD}, bot ${BOT})`));
+});
+server.on('upgrade', (req, sock, head) => { if (new URL(req.url, 'http://x').pathname === '/gateway') wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws)); else sock.destroy(); });
+server.listen(PORT, '127.0.0.1', () => console.log(`mock Discord on http://127.0.0.1:${PORT} (guild ${GUILD}, bot ${BOT})`));

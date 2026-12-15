@@ -7,6 +7,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
 import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
+import { gatewayStatus } from '@/server/gateway';
 import { BOT_NEEDS } from '@/lib/session-room';
 import '@/styles/app.css';
 export const prerender = false;
@@ -22,6 +23,11 @@ const meOn = linkOn(env);
 const me = meOn ? await myDiscord(env, user.id) : null;
 // Admins: what the Opus bot may do in the Opus Discord, asked from Discord now (the cause of a refused lock shows here).
 const bot = user.role === 'admin' && meOn ? await botCheck(env, true).catch(() => null) : undefined;
+// Admins: the live connection that tells Opus who is in a call the moment it changes. Asleep unless a Session is live.
+const gw = bot !== undefined ? await gatewayStatus(env) : null;
+const gwLine = !gw || gw.state === 'off' ? '' : gw.state === 'connected' ? 'Connected. ' + gw.inVoice + (gw.inVoice === 1 ? ' person' : ' people') + ' in voice on the server.'
+  : gw.state === 'connecting' ? 'Connecting to Discord.' : gw.state === 'failed' ? 'Not connected: ' + gw.reason + ' The call list is checked every ten seconds instead, and Opus asks Discord again within the hour.'
+  : 'Asleep. It wakes when a Session starts.';
 const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 const raw = Astro.url.searchParams.get('note');
 const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
@@ -89,6 +95,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
                 <li class="rowi"><span class="rowi__t"><b>{n.name}</b><small>Needed to {n.why}.</small></span><span class:list={['dsc__ok', { 'is-no': !ok }]}>{ok ? 'Allowed' : 'Missing'}</span></li>
               ); })}
             </ul>}
+          {gwLine && <p class="pg-sub dsc__fix" data-gw={gw?.state}><b>Live call list.</b> {gwLine}</p>}
           {bot?.inServer && !bot.ok && <p class="pg-sub dsc__fix">In Discord: Server Settings, Roles, the Opus bot’s role, then switch on what is missing.</p>}
         </section>
       )}

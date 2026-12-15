@@ -34,6 +34,7 @@ import { mediaUrl } from './profiles';
 import { limit } from './ratelimit';
 import { BOT_NEEDS, andList, botMissing, botPermissions, discordProblem, voiceFlags } from '@/lib/session-room';
 import type { SessionUser } from './session';
+import { gatewayOn, gatewayRoom, wantGateway } from './gateway';
 
 const API = 'https://discord.com/api/v10';
 const SNOWFLAKE = /^\d{5,25}$/;
@@ -271,7 +272,7 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-export interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean }
+export interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean; /** When the session starts: the listener is not kept awake for a room that is still days away. */ from?: number }
 /**
  * A voice channel for one session, and the invite into it. Null when Discord refuses (the caller falls back to the
  * server's ordinary invite), so opening a session never fails because of Discord.
@@ -291,7 +292,8 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
     const channel = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
     const until = roomUntil(s.startAt, s.endAt);
-    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: Math.max(now(), s.startAt) } satisfies Room), { metadata: { channel, until } });
+    await env.WAITLIST.put(`dc:room:${s.id}`, JSON.stringify({ channel, until, seen: Math.max(now(), s.startAt), from: s.startAt } satisfies Room), { metadata: { channel, until, from: s.startAt } });
+    if (s.startAt <= now() + 300_000) await wantGateway(env, guildId(env));
     const ir = await discordFetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) });
     const url = ir.ok ? inviteUrl(((await ir.json()) as { code?: string }).code) : null;
     if (!url) { console.error('discord invite', ir.status); await closeRoom(env, s.id); return null; }
@@ -348,7 +350,9 @@ async function roomState(env: Env, sessionId: string, channel: string): Promise<
 export async function sweepRooms(env: Env, t = now(), timer = false) {
   if (!linkOn(env) || (!timer && (await env.WAITLIST.get('dc:sweep')))) return;
   await env.WAITLIST.put('dc:sweep', '1', { expirationTtl: 120 });
-  const { keys } = await env.WAITLIST.list<{ channel?: string; until?: number }>({ prefix: 'dc:room:', limit: 200 });
+  const { keys } = await env.WAITLIST.list<{ channel?: string; until?: number; from?: number }>({ prefix: 'dc:room:', limit: 200 });
+  // A room is live: the listener stays connected until the next pass (it sleeps by itself when none is).
+  if (keys.some((k) => (k.metadata?.until ?? 0) >= t && (k.metadata?.from ?? Infinity) <= t + 300_000)) await wantGateway(env, guildId(env));
   let n = 0;
   for (const k of keys) {
     if (n >= 10) break;
@@ -444,7 +448,7 @@ export async function roomChannels(env: Env): Promise<Set<string>> {
  * name for changing a channel's permissions) and a role above the people it lets in is not required.
  */
 const CONNECT = 1n << 20n, VIEW = 1n << 10n;
-const putRoom = (env: Env, sessionId: string, room: Room) => env.WAITLIST.put(`dc:room:${sessionId}`, JSON.stringify(room), { metadata: { channel: room.channel, until: room.until, ...(room.locked ? { locked: 1 } : {}) } });
+const putRoom = (env: Env, sessionId: string, room: Room) => env.WAITLIST.put(`dc:room:${sessionId}`, JSON.stringify(room), { metadata: { channel: room.channel, until: room.until, ...(room.from ? { from: room.from } : {}), ...(room.locked ? { locked: 1 } : {}) } });
 const overwrite = (env: Env, channel: string, id: string, body: { type: 0 | 1; allow: string; deny: string }, reason: string) => discordFetch(`${API}/channels/${channel}/permissions/${id}`, {
   method: 'PUT', headers: { ...bot(env), 'x-audit-log-reason': reason }, signal: AbortSignal.timeout(5000), body: JSON.stringify(body),
 }).catch(() => null);
@@ -596,6 +600,7 @@ export async function admitToRoom(env: Env, sessionId: string, userId: string) {
  */
 export interface CallPeople { members: { userId: string; handle: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean }[]; others: string[]; /** When Discord was last asked. */ at: number }
 const CALL_MS = 8_000;
+const LIVE_MS = 250;
 const callMemo = new Map<string, { at: number; v: CallPeople }>();
 export async function callPeople(env: Env, sessionId: string): Promise<CallPeople | null> {
   if (!linkOn(env)) return null;
@@ -607,18 +612,32 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
   if (!ses || ses.status !== 'open' || ses.start_at > now() || (ses.end_at != null && ses.end_at <= now())) return null;
   const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 24").bind(sessionId).all<{ user_id: string }>();
   const inCall = new Map<string, { muted: boolean; deaf: boolean }>(), names = new Set<string>();
-  let unclear = false;
-  // Asked together, not one after another: a slow Discord costs one timeout, not one per person.
-  await Promise.all([ses.host_user_id, ...results.map((r) => r.user_id)].map(async (uid) => {
-    const d = await myDiscord(env, uid);
-    if (!d) return;
-    const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
-    // No answer, or "asked too fast": not the same as "not in the call". The last list stands.
-    if (!r || r.status === 429 || r.status >= 500) { unclear = true; return; }
-    if (!r.ok) return;
-    const v = (await r.json().catch(() => ({}))) as { channel_id?: string | null; mute?: boolean; self_mute?: boolean; deaf?: boolean; self_deaf?: boolean; suppress?: boolean };
-    if (String(v.channel_id ?? '') === room.channel) { inCall.set(uid, voiceFlags(v)); names.add(d.name.trim().toLowerCase()); }
-  }));
+  const ids = [ses.host_user_id, ...results.map((r) => r.user_id)];
+  // The listener (gateway.ts) already knows who is in the channel, to the second, including people who never
+  // connected Discord to Opus. With no picture from it (asleep, connecting, refused), Discord is asked directly.
+  const live = await gatewayRoom(env, guildId(env), room.channel);
+  let unclear = false, extra: string[] | null = null;
+  if (live) {
+    const byDiscord = new Map(live.map((p) => [p.id, p]));
+    await Promise.all(ids.map(async (uid) => {
+      const d = await myDiscord(env, uid);
+      const p = d ? byDiscord.get(d.id) : undefined;
+      if (p) { inCall.set(uid, { muted: p.muted, deaf: p.deaf }); byDiscord.delete(p.id); }
+    }));
+    extra = [...byDiscord.values()].map((p) => p.name || 'Someone on Discord').slice(0, 30);
+  } else {
+    // Asked together, not one after another: a slow Discord costs one timeout, not one per person.
+    await Promise.all(ids.map(async (uid) => {
+      const d = await myDiscord(env, uid);
+      if (!d) return;
+      const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
+      // No answer, or "asked too fast": not the same as "not in the call". The last list stands.
+      if (!r || r.status === 429 || r.status >= 500) { unclear = true; return; }
+      if (!r.ok) return;
+      const v = (await r.json().catch(() => ({}))) as { channel_id?: string | null; mute?: boolean; self_mute?: boolean; deaf?: boolean; self_deaf?: boolean; suppress?: boolean };
+      if (String(v.channel_id ?? '') === room.channel) { inCall.set(uid, voiceFlags(v)); names.add(d.name.trim().toLowerCase()); }
+    }));
+  }
   if (unclear && hit) { callMemo.set(sessionId, { at: now() - CALL_MS / 2, v: hit.v }); return hit.v; }
   const order = [...inCall.keys()].sort((a, b) => Number(b === ses.host_user_id) - Number(a === ses.host_user_id));
   const members: CallPeople['members'] = [];
@@ -626,8 +645,8 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
     const p = await env.DB.prepare("SELECT handle, display_name, photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(uid).first<{ handle: string; display_name: string; photo_key: string | null }>();
     if (p) members.push({ userId: uid, handle: p.handle, name: p.display_name, photo: mediaUrl(p.photo_key), host: uid === ses.host_user_id, ...inCall.get(uid)! });
   }
-  let others: string[] = [];
-  try {
+  let others: string[] = extra ?? [];
+  if (!extra) try {
     const wr = await discordFetch(`https://discord.com/api/guilds/${guildId(env)}/widget.json`, { signal: AbortSignal.timeout(4000) });
     const w = wr.ok ? ((await wr.json()) as { members?: { username?: string; channel_id?: string | null }[] }) : null;
     const seen = (w?.members ?? []).filter((m) => m && m.channel_id === room.channel).map((m) => String(m.username ?? '').trim().slice(0, 40)).filter(Boolean);
@@ -637,7 +656,8 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
     if (others.length > Math.max(0, seen.length - members.length)) others = others.slice(0, Math.max(0, seen.length - members.length));
   } catch { /* the certain list still shows */ }
   const v = { members, others, at: now() };
-  callMemo.set(sessionId, { at: now(), v });
+  // From the listener the answer is fresh for a second (pages are told when it changes); from Discord directly, eight.
+  callMemo.set(sessionId, { at: live ? now() - CALL_MS + LIVE_MS : now(), v });
   if (callMemo.size > 200) callMemo.clear();
   // Someone from the session is in the room: the sweep's "has anyone joined" follows at once, not at the next pass.
   if (members.length && !room.joined) await putRoom(env, sessionId, { ...room, joined: true, seen: now() }).catch(() => undefined);
@@ -780,4 +800,23 @@ export async function pullMe(env: Env, user: SessionUser, sessionId: string) {
     .bind(id, user.id).first<{ host_user_id: string; status: string; start_at: number; inside: number | null }>();
   if (!row || row.status !== 'open' || row.start_at > now() || (row.host_user_id !== user.id && !row.inside)) return { state: 'no' as const };
   return { state: await pullIntoRoom(env, id, user.id) };
+}
+
+/**
+ * A Session page asks for the listener's "the call changed" socket: the voice channel to listen to, or null (the
+ * caller answers 404, the same for no Session, no room, no listener and a Session this member may not see).
+ * Same rule as the page and `GET /api/sessions/<id>`: an invite-only Session exists only for its host, the people
+ * in it and the invited.
+ */
+export async function sessionChannelFor(env: Env, userId: string, sessionId: string): Promise<string | null> {
+  if (!linkOn(env) || !gatewayOn(env) || !sessionId || sessionId.length > 40) return null;
+  const t = now();
+  const row = await env.DB.prepare(`SELECT s.host_user_id, s.visibility, s.status, s.start_at, s.end_at,
+      (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?2 AND j.status = 'accepted') AS inside,
+      (SELECT 1 FROM open_session_invites i WHERE i.session_id = s.id AND i.user_id = ?2) AS invited FROM open_sessions s WHERE s.id = ?1`)
+    .bind(sessionId, userId).first<{ host_user_id: string; visibility: string | null; status: string; start_at: number; end_at: number | null; inside: number | null; invited: number | null }>().catch(() => null);
+  if (!row || row.status !== 'open' || row.start_at > t || (row.end_at ?? row.start_at + 4 * 3_600_000) <= t) return null;
+  if (row.visibility === 'invite' && row.host_user_id !== userId && !row.inside && !row.invited) return null;
+  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  return room && SNOWFLAKE.test(room.channel) ? room.channel : null;
 }

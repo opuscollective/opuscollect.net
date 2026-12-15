@@ -15,6 +15,7 @@ import { activeRestriction, type ChatIdentity, type ChatMessage } from './chat';
 import type * as CF from '@cloudflare/workers-types';
 import { PartyRoom } from './party-room';
 import { isRevoked } from './revoke';
+import { GatewayRoom } from './gateway-room';
 
 type WebSocket = CF.WebSocket;
 declare const WebSocketPair: typeof CF.WebSocketPair;
@@ -47,6 +48,10 @@ export class GlobalChat extends DurableObject<Env> {
     return pid ? (this.partyRoom = new PartyRoom(this.ctx, this.env, pid)) : null;
   }
 
+  /** The Discord listener reuses this class too: the instance named discord-gateway (src/server/gateway-room.ts). */
+  private gatewayRoom: GatewayRoom | null = null;
+  private gateway(): GatewayRoom { return (this.gatewayRoom ??= new GatewayRoom(this.ctx, this.env)); }
+
   constructor(ctx: CF.DurableObjectState, env: Env) {
     super(ctx, env);
     // Keep-alive pings are answered without waking the room.
@@ -55,6 +60,7 @@ export class GlobalChat extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/gw/')) return req.headers.get('x-opus-gateway') === '1' && this.ctx.id.name === 'discord-gateway' ? this.gateway().fetch(req) : new Response('Not found', { status: 404 });
     if (url.pathname.startsWith('/party/')) return this.party(req.headers.get('x-opus-party'))?.fetch(req) ?? new Response('Not found', { status: 404 });
     if (url.pathname === '/socket') return this.openSocket(req);
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
@@ -105,8 +111,9 @@ export class GlobalChat extends DurableObject<Env> {
     if (typeof raw !== 'string' || raw.length > 4000) return;
     let msg: { t?: string; body?: unknown; cid?: unknown };
     try { msg = JSON.parse(raw); } catch { return; }
-    const att = ws.deserializeAttachment() as (Attachment & { pid?: string }) | null;
-    if (!att) return;
+    const att = ws.deserializeAttachment() as (Attachment & { pid?: string; gw?: number }) | null;
+    // A Session page's socket on the Discord listener only listens; whatever it sends is ignored.
+    if (!att || att.gw) return;
     // A member whose access an admin ended (src/server/revoke.ts): the open socket closes on their next message.
     if (await isRevoked(this.env, att.uid)) { try { ws.close(4003, 'Access ended'); } catch { /* already closed */ } return; }
     if (att.pid) return this.party(att.pid)?.webSocketMessage(ws, raw);
@@ -127,6 +134,7 @@ export class GlobalChat extends DurableObject<Env> {
 
   /** Housekeeping: Global Chat keeps 90 days of history. */
   async alarm() {
+    if (await this.ctx.storage.get('gw')) return this.gateway().alarm();
     const party = this.party(await this.ctx.storage.get<string>('pid'));
     if (party) return party.alarm();
     await this.env.DB.prepare('DELETE FROM chat_messages WHERE created_at < ?').bind(Date.now() - RETENTION_MS).run();

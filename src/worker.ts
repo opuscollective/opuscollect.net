@@ -8,7 +8,8 @@ import { handle } from '@astrojs/cloudflare/handler';
 import { GlobalChat } from './server/chat-room';
 import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
-import { sweepRooms } from './server/discord-link';
+import { sessionChannelFor, sweepRooms } from './server/discord-link';
+import { gatewaySocket } from './server/gateway';
 import { useDiscordMock } from './server/discord';
 import { finish, privateGate } from './server/private-gate';
 import { isRevoked } from './server/revoke';
@@ -28,6 +29,7 @@ export function createExports(manifest: SSRManifest) {
         if (shut) return shut;
         if (url.pathname === '/api/chat/socket') return chatSocket(request, env, url);
         if (url.pathname === '/api/parties/socket') return partySocket(request, env, url);
+        if (url.pathname === '/api/sessions/socket') return sessionSocket(request, env, url);
         const res = await handle(manifest, app, request as never, env as never, ctx as never);
         return res.status === 101 ? res : finish(request, res as unknown as Response);
       },
@@ -70,4 +72,20 @@ async function partySocket(request: Request, env: Env, url: URL) {
   if (party.status === 'ended' || party.status === 'canceled') return new Response('The party has ended', { status: 410 });
   const headers = new Headers({ upgrade: 'websocket', 'x-opus-identity': encodeURIComponent(JSON.stringify(id)), 'x-opus-party': party.id });
   return partyRoom(env, party.id).fetch('https://room/party/socket', { headers });
+}
+
+/**
+ * A live Session page listens here for "the call changed" (src/server/gateway-room.ts). Members only, our own pages
+ * only, and only for a Session this member may see; the socket carries no data, the page then asks the API.
+ */
+async function sessionSocket(request: Request, env: Env, url: URL) {
+  if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+  const origin = request.headers.get('origin');
+  if (!origin || origin !== url.origin) return new Response('Cross-site request blocked', { status: 403 });
+  if (!env.CHAT) return new Response('Not found', { status: 404 });
+  const uid = await userIdFromRequest(env.DB, request);
+  if (!uid || await isRevoked(env, uid)) return new Response('Sign in first', { status: 401 });
+  const channel = await sessionChannelFor(env, uid, url.searchParams.get('id') ?? '');
+  if (!channel) return new Response('Not found', { status: 404 });
+  return gatewaySocket(env, channel);
 }
