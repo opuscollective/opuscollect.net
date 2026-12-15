@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PROVIDERS, provider, readDoc, refusal, liveOwner, returnPlan, finishPlan, spotifyIdentity, spotifyArtistId, safeNext,
-  pkceVerifier, pkceChallenge, parseArtistAlbums, spotifyWhoIs, releaseToWork, type Refusal,
+  pkceVerifier, pkceChallenge, parseArtistAlbums, parseArtistSearch, spotifyWhoIs, releaseToWork, type Refusal,
 } from '../src/lib/connected.ts';
 import { classify } from '../src/lib/private-access.ts';
 
@@ -229,4 +229,17 @@ test('disconnecting never strands someone who has no password and no other way i
   assert.equal(canDisconnect({ provider: 'discord', hasPassword: false, signInLinks: ['discord'] }).ok, false);
   assert.deepEqual(canDisconnect({ provider: 'discord', hasPassword: false, signInLinks: ['discord', 'spotify'] }), { ok: true });
   assert.deepEqual(canDisconnect({ provider: 'apple-music', hasPassword: false, signInLinks: [] }), { ok: true });
+});
+
+test('artist search keeps only real Spotify artist ids and Spotify-hosted pictures', () => {
+  const rows = parseArtistSearch({ artists: { items: [
+    { id: '4Z8W4fKeB5YxbusRsdQVPb', name: ' Radiohead ', images: [{ url: 'https://i.scdn.co/image/a', width: 640 }, { url: 'https://i.scdn.co/image/b', width: 320 }] },
+    { id: 'nope', name: 'Bad id' },
+    { id: '0OdUWJ0sBjDrqHygGUXeCF', name: 'No picture', images: [{ url: 'https://evil.example/x.jpg', width: 300 }] },
+    null,
+  ] } });
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0], { id: '4Z8W4fKeB5YxbusRsdQVPb', name: 'Radiohead', image: 'https://i.scdn.co/image/b', url: 'https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb' });
+  assert.equal(rows[1]!.image, null);
+  assert.deepEqual(parseArtistSearch(null), []);
 });

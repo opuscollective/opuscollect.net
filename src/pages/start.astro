@@ -17,6 +17,7 @@ import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
 import { MEMBER_LANDING } from '@/lib/features';
 import { getPageConfig } from '@/server/page-config';
+import { spotifyOn } from '@/server/works-lookup';
 import { PROFILE_LINK_NOTE } from '@/lib/link-copy';
 import '@/styles/app.css';
 export const prerender = false;
@@ -44,6 +45,8 @@ const here = canPublish ? (step === 3 ? 2 : 1) : step;
 const FIRST_NAME = (profile?.displayName ?? '').trim();
 const intents = INTENTS.filter((i) => !i.needs || demosLive);
 // "What do you want to do first?" is asked once: never again once answered or skipped (KV intent:<id>, next-steps.ts).
+// Spotify's catalogue keys present: the live screen offers the member's own releases in one step.
+const spotifyImport = live && spotifyOn(Astro.locals.runtime.env);
 const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + user.id).catch(() => null)) : false;
 ---
 <BaseLayout title="Set up Opus" noindex assistant={false} messages={false}>
@@ -127,6 +130,12 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
               </div>
             </div>
           </div>
+          {spotifyImport && (
+            <a class="st__sp" href="/works/spotify">
+              <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1ed760"/><path d="M6.6 9.3c3.5-1 7.6-.7 10.6 1.1M7.2 12.3c2.900-.800 6.200-.500 8.700 1M7.900 15.100c2.200-.600 4.600-.400 6.600.800" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <b>Bring in your releases</b><span aria-hidden="true">→</span>
+            </a>
+          )}
           {/* Why they came, in one tap (Bogo 2026-12-12), asked once: each answer goes straight to the place that serves it. */}
           {!asked && (
             <div class="st__why" data-why>
@@ -349,6 +358,11 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
   .st__why-t { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
   .st__why-l { margin: 0; padding: 0; list-style: none; border-radius: var(--r-lg); background: var(--fill); overflow: hidden; }
   .st__why-l li + li .st__why-i { border-top: 1px solid var(--line-faint); }
+  .st__sp { display: flex; align-items: center; gap: 14px; min-height: 64px; margin-top: 20px; padding: 12px 18px; border-radius: var(--r-lg); background: var(--fill); color: inherit; text-decoration: none; }
+  .st__sp b { flex: 1; font-size: var(--fs-body); font-weight: var(--fw-title); }
+  .st__sp > span { color: var(--text-3); }
+  .st__sp:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  @media (hover: hover) { .st__sp:hover { background: var(--fill-2); } }
   .st__why-i { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 18px; color: inherit; text-decoration: none; transition: background var(--dur, .15s) var(--ease, ease); }
   .st__why-i:hover { background: var(--fill-2); }
   .st__why-i b { display: block; font-size: var(--fs-body); font-weight: var(--fw-ui); }

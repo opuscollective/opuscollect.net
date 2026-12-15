@@ -1,0 +1,228 @@
+---
+/**
+ * Bring in your releases from Spotify (Bogo 2026-12-15: "ask them to connect their spotify that they use for their
+ * artist then auto pull the discography... so when they sign up their account is auto populated").
+ * Find your artist page by name (or paste its link), confirm it is you, and every album and single on it is added
+ * in one press. No Spotify sign-in: the page is read with the app's own token, so it works for every member (Spotify's
+ * Personal tier lets only five named people sign in, and signing in proves nothing about owning an artist page).
+ * The artist page is saved as the member's linked artist, self-reported. Each release goes through the ordinary
+ * quick-add (`/api/works/quick`, Primary Artist), so a work already on the profile is refreshed, never doubled.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getMyProfile } from '@/server/profiles';
+import { artistLinkOn, readConnections } from '@/server/connected';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/works/spotify');
+const env = Astro.locals.runtime.env;
+const profile = await getMyProfile(env.DB, user.id);
+if (!profile) return Astro.redirect('/start');
+if (!artistLinkOn(env)) return Astro.redirect('/works/add');
+const linked = (await readConnections(env, user.id).catch(() => null))?.artist ?? null;
+const live = profile.status === 'published';
+---
+<BaseLayout title="Your releases from Spotify" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg pg--read sp" data-sp data-me={profile.displayName} data-handle={profile.handle} data-live={live ? '1' : ''} data-linked={linked ? JSON.stringify({ id: linked.id, name: linked.name, image: linked.image }) : ''}>
+      <header class="pg-head">
+        <div><h1 class="pg-title">Your releases</h1></div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/works/add" data-skip>Search instead</a></div>
+      </header>
+
+      {/* 1. Which artist page is yours */}
+      <div data-step="find">
+        <label class="sp__search">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
+          <input class="sp__q" type="search" data-q value={profile.displayName} placeholder="Your artist name on Spotify" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Your artist name on Spotify, or a link to your artist page" />
+        </label>
+        <p class="sp__say" data-say role="status"></p>
+        <ul class="sp__artists" data-artists role="list"></ul>
+      </div>
+
+      {/* 2. Everything on it, already chosen */}
+      <div data-step="pick" hidden>
+        <div class="sp__who">
+          <span class="sp__face" data-who-pic></span>
+          <div class="sp__who-t"><b data-who-name></b><a data-who-link target="_blank" rel="noopener nofollow">On Spotify</a></div>
+          <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-change>Not you?</button>
+        </div>
+        <p class="sp__say" data-pick-say role="status"></p>
+        <ul class="sp__grid" data-grid role="list"></ul>
+        <div class="sp__bar" data-bar hidden>
+          <button type="button" class="btn-app btn-app--lg" data-add>Add releases</button>
+          <p class="sp__fine">Added as yours, self-reported. Remove any in My Works.</p>
+        </div>
+      </div>
+
+      {/* 3. Done */}
+      <div class="state" data-step="done" hidden>
+        <h3 data-done-t></h3>
+        <p data-done-s></p>
+        <div class="state__acts">
+          <a class="btn-app" href={live ? `/${profile.handle}` : '/works/mine'}>{live ? 'View your page' : 'My Works'}</a>
+          <a class="btn-app btn-app--ghost" href="/works/add">Add credits on other music</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-sp]');
+  if (root) {
+    interface Artist { id: string; name: string; image: string | null; url?: string }
+    interface Found { title: string; artist: string; kind: string; releaseDate: string; artwork: string; project?: boolean; links: Record<string, string | undefined> }
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    const toast = (m: string, error = false) => (window as unknown as { opusToast?: (m: string, o?: { error?: boolean }) => void }).opusToast?.(m, { error });
+    const q = $<HTMLInputElement>('[data-q]'), say = $('[data-say]'), artists = $('[data-artists]');
+    const grid = $('[data-grid]'), pickSay = $('[data-pick-say]'), bar = $('[data-bar]'), addBtn = $<HTMLButtonElement>('[data-add]');
+    const step = (name: string) => root.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => (s.hidden = s.dataset.step !== name));
+    const face = (a: Artist, cls: string) => { const f = el('span', cls); if (a.image) f.style.backgroundImage = 'url(' + JSON.stringify(a.image) + ')'; else f.classList.add('is-none'); return f; };
+    const KIND: Record<string, string> = { album: 'Album', ep: 'EP', single: 'Single' };
+
+    // ---- 1. find the artist page
+    let seq = 0;
+    const search = async () => {
+      const v = q.value.trim(); const mine = ++seq;
+      if (v.length < 2) { artists.replaceChildren(); say.textContent = ''; return; }
+      artists.replaceChildren(...Array.from({ length: 4 }, () => { const li = el('li', 'sp__artist'); li.append(el('span', 'sp__face skel'), el('span', 'skel sp__sk')); return li; }));
+      say.textContent = '';
+      try {
+        const res = await fetch('/api/connect/artists?q=' + encodeURIComponent(v), { credentials: 'same-origin' });
+        const d = (await res.json().catch(() => ({}))) as { artists?: Artist[]; error?: string };
+        if (mine !== seq) return;
+        if (!res.ok) throw new Error(d.error || 'Spotify didn’t answer.');
+        const list = d.artists ?? [];
+        artists.replaceChildren(...list.map((a) => {
+          const li = el('li');
+          const b = el('button', 'sp__artist'); b.type = 'button';
+          b.append(face(a, 'sp__face'), el('b', 'sp__name', a.name), el('span', 'sp__me', 'This is me'));
+          b.addEventListener('click', () => choose(a));
+          li.append(b); return li;
+        }));
+        say.textContent = list.length ? '' : 'No artist by that name. Try another spelling, or paste the link to your artist page.';
+      } catch (e) { if (mine !== seq) return; artists.replaceChildren(); say.textContent = (e as Error).message + ' Try again in a moment.'; }
+    };
+    let timer = 0;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(search, 350); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); void search(); } });
+
+    // ---- 2. its releases, all chosen
+    let found: Found[] = [];
+    const off = new Set<number>();
+    const count = () => found.length - off.size;
+    const label = () => { const n = count(); addBtn.textContent = n === 0 ? 'Choose a release' : 'Add ' + n + (n === 1 ? ' release' : ' releases'); addBtn.disabled = n === 0; };
+    const choose = async (a: Artist, save = true) => {
+      step('pick');
+      $('[data-who-pic]').replaceChildren(face(a, 'sp__face sp__face--sm'));
+      $('[data-who-name]').textContent = a.name;
+      $<HTMLAnchorElement>('[data-who-link]').href = 'https://open.spotify.com/artist/' + a.id;
+      bar.hidden = true; pickSay.textContent = '';
+      grid.replaceChildren(...Array.from({ length: 6 }, () => { const li = el('li', 'sp__rel'); li.append(el('span', 'sp__cover skel'), el('span', 'skel sp__sk')); return li; }));
+      try {
+        if (save) {
+          const r = await fetch('/api/connect', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'artist', link: 'https://open.spotify.com/artist/' + a.id }) });
+          if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'Spotify didn’t answer.');
+        }
+        const res = await fetch('/api/connect/releases', { credentials: 'same-origin' });
+        const d = (await res.json().catch(() => ({}))) as { releases?: Found[]; error?: string };
+        if (!res.ok) throw new Error(d.error || 'Spotify didn’t answer.');
+        found = d.releases ?? []; off.clear();
+        if (!found.length) { grid.replaceChildren(); pickSay.textContent = 'Spotify lists no albums or singles on this page.'; return; }
+        grid.replaceChildren(...found.map((w, i) => {
+          const li = el('li');
+          const b = el('button', 'sp__rel'); b.type = 'button'; b.setAttribute('aria-pressed', 'true'); b.dataset.i = String(i);
+          const art = el('span', 'sp__cover'); if (w.artwork) art.style.backgroundImage = 'url(' + JSON.stringify(w.artwork) + ')';
+          art.append(el('span', 'sp__tick'));
+          b.append(art, el('b', 'sp__title', w.title), el('span', 'sp__meta', [KIND[w.kind] ?? '', w.releaseDate.slice(0, 4)].filter(Boolean).join(' · ')));
+          b.addEventListener('click', () => { if (busy) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); if (on) off.delete(i); else off.add(i); label(); });
+          li.append(b); return li;
+        }));
+        bar.hidden = false; label();
+      } catch (e) { grid.replaceChildren(); pickSay.textContent = (e as Error).message + ' Try again in a moment.'; }
+    };
+    $('[data-change]').addEventListener('click', () => { if (busy) return; step('find'); q.focus(); if (!artists.children.length) void search(); });
+
+    // ---- 3. add them, one after another, each cover answering as it lands
+    let busy = false;
+    addBtn.addEventListener('click', async () => {
+      if (busy || !count()) return;
+      busy = true; addBtn.disabled = true; addBtn.dataset.busy = '';
+      let ok = 0, failed = 0; const total = count();
+      for (let i = 0; i < found.length; i++) {
+        if (off.has(i)) continue;
+        const b = grid.querySelector<HTMLElement>('[data-i="' + i + '"]')!;
+        b.dataset.state = 'busy';
+        addBtn.textContent = 'Adding ' + (ok + failed + 1) + ' of ' + total;
+        try {
+          const res = await fetch('/api/works/quick', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ work: found[i], role: 'primary-artist' }) });
+          if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || '');
+          b.dataset.state = 'done'; ok++;
+        } catch (e) {
+          b.dataset.state = 'failed'; failed++;
+          if (failed === 1 && (e as Error).message) toast((e as Error).message, true);
+        }
+      }
+      busy = false; delete addBtn.dataset.busy;
+      if (!ok) { label(); pickSay.textContent = 'Nothing was added. Try again in a moment.'; return; }
+      $('[data-done-t]').textContent = ok + (ok === 1 ? ' release is' : ' releases are') + (root.dataset.live ? ' on your profile' : ' saved');
+      $('[data-done-s]').textContent = failed ? failed + ' didn’t save. Add ' + (failed === 1 ? 'it' : 'them') + ' from search.' : root.dataset.live ? '' : 'They show once your profile is live.';
+      $('[data-done-s]').hidden = !$('[data-done-s]').textContent;
+      step('done');
+    });
+
+    // A member who already linked their page opens on its releases; everyone else on the search for their own name.
+    let linked: Artist | null = null;
+    try { linked = root.dataset.linked ? (JSON.parse(root.dataset.linked) as Artist) : null; } catch { /* search instead */ }
+    if (linked) void choose(linked, false); else void search();
+  }
+</script>
+
+<style is:global>
+  .sp__search { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); }
+  .sp__search:focus-within { outline: var(--focus-ring); outline-offset: 2px; }
+  .sp__q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-body); }
+  .sp__say { margin: 14px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .sp__say:empty { display: none; }
+  .sp__fine { margin: 0; font-size: var(--fs-meta); color: var(--text-2); }
+
+  .sp__artists { display: grid; gap: 2px; margin: 16px 0 0; padding: 0; list-style: none; }
+  .sp__artist { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 8px 10px; margin-inline: -10px; border: 0; border-radius: var(--r-lg); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  button.sp__artist:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  @media (hover: hover) { button.sp__artist:hover { background: var(--fill); } }
+  .sp__face { flex: none; width: 60px; height: 60px; border-radius: 50%; background: var(--fill-2) center / cover no-repeat; }
+  .sp__face.is-none { background-image: url('/images/oc-logo.png'); background-size: 26px; opacity: 0.6; }
+  .sp__face--sm { width: 48px; height: 48px; }
+  .sp__name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: var(--fw-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp__me { flex: none; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
+  .sp__sk { width: 40%; height: 14px; }
+
+  .sp__who { display: flex; align-items: center; gap: 14px; }
+  .sp__who-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .sp__who-t b { font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp__who-t a { font-size: var(--fs-sub); color: var(--text-2); }
+
+  .sp__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 24px 16px; margin: 24px 0 0; padding: 0; list-style: none; }
+  @media (max-width: 480px) { .sp__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; } }
+  .sp__rel { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .sp__rel:focus-visible { outline: none; }
+  .sp__rel:focus-visible .sp__cover { outline: var(--focus-ring); outline-offset: 3px; }
+  .sp__cover { position: relative; display: block; width: 100%; aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-card); background: var(--fill-2) center / cover no-repeat; transition: opacity var(--m-hover) var(--m-ease); }
+  .sp__title { font-size: var(--fs-sub); font-weight: var(--fw-title); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp__meta { font-size: var(--fs-meta); color: var(--text-2); }
+  .sp__tick { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+  .sp__tick::after { content: ''; position: absolute; left: 9px; top: 5px; width: 6px; height: 11px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .sp__rel[aria-pressed='false'] .sp__cover { opacity: 0.35; }
+  .sp__rel[aria-pressed='false'] .sp__tick { background: var(--bg); box-shadow: inset 0 0 0 2px var(--text-2); }
+  .sp__rel[aria-pressed='false'] .sp__tick::after { display: none; }
+  .sp__rel[aria-pressed='false'] .sp__title, .sp__rel[aria-pressed='false'] .sp__meta { color: var(--text-2); }
+  .sp__rel[data-state='busy'] .sp__cover { opacity: 0.6; }
+  .sp__rel[data-state='failed'] .sp__tick { background: var(--danger); }
+  .sp__rel[data-state='failed'] .sp__tick::after { left: 12px; top: 6px; width: 0; height: 9px; border-width: 0 2px 0 0; transform: none; }
+
+  .sp__bar { position: sticky; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 16px; margin-top: 28px; padding: 14px 0; background: var(--bg); }
+  @media (max-width: 640px) { .sp__bar { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; } }
+</style>
