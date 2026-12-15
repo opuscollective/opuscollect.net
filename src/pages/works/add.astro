@@ -166,13 +166,13 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       chip.disabled = true; chip.dataset.busy = '';
       try {
         const res = await fetch('/api/works/quick', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ work: w, role: r.k }) });
-        const d = (await res.json().catch(() => ({}))) as { error?: string; published?: boolean };
+        const d = (await res.json().catch(() => ({}))) as { error?: string; published?: boolean; refreshed?: string[] };
         if (!res.ok) throw new Error(d.error ?? 'That didn’t save. Try again.');
         chip.setAttribute('aria-pressed', 'true');
         const cur = done.get(keyOf(w)) ?? { w, roles: [] };
         cur.roles.push(r.label); done.set(keyOf(w), cur);
         pickSay.textContent = live || d.published ? 'On your profile. Add another role, or tap Done.' : 'Saved. It shows once your profile is live.';
-        toast(live || d.published ? `${w.title} is on your profile` : `${w.title} is saved`);
+        toast(d.refreshed?.length ? `${w.title} updated` + (d.refreshed.includes('cover') ? ' with its cover' : '') : live || d.published ? `${w.title} is on your profile` : `${w.title} is saved`);
         drawAdded(); draw();
       } catch (e) { chip.disabled = false; pickSay.textContent = (e as Error).message; toast((e as Error).message, true); }
       delete chip.dataset.busy;
