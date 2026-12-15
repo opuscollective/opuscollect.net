@@ -232,14 +232,14 @@ export async function myAsks(db: D1Database, userId: string, t = now()): Promise
 }
 
 /** Up to three pictures of the people accepted into each session (null = no photo yet), for the faces on a session row. One query for the whole list. */
-export async function facesFor(db: D1Database, ids: string[]): Promise<Map<string, (string | null)[]>> {
+export async function facesFor(db: D1Database, ids: string[], shown: (userId: string) => boolean = () => true): Promise<Map<string, (string | null)[]>> {
   const out = new Map<string, (string | null)[]>();
   const list = [...new Set(ids)].slice(0, 80);
   if (!list.length || !(await sessionsReady(db))) return out;
-  const { results } = await db.prepare(`SELECT j.session_id, p.photo_key FROM open_session_joins j
+  const { results } = await db.prepare(`SELECT j.session_id, j.user_id, p.photo_key FROM open_session_joins j
     JOIN profiles p ON p.owner_user_id = j.user_id AND p.kind = 'musician' AND p.status = 'published'
-    WHERE j.status = 'accepted' AND j.session_id IN (${list.map(() => '?').join(',')}) ORDER BY j.updated_at LIMIT 400`).bind(...list).all<{ session_id: string; photo_key: string | null }>();
-  for (const r of results) { const a = out.get(r.session_id) ?? out.set(r.session_id, []).get(r.session_id)!; if (a.length < 3) a.push(mediaUrl(r.photo_key)); }
+    WHERE j.status = 'accepted' AND j.session_id IN (${list.map(() => '?').join(',')}) ORDER BY j.updated_at LIMIT 400`).bind(...list).all<{ session_id: string; user_id: string; photo_key: string | null }>();
+  for (const r of results) { if (!shown(r.user_id)) continue; const a = out.get(r.session_id) ?? out.set(r.session_id, []).get(r.session_id)!; if (a.length < 3) a.push(mediaUrl(r.photo_key)); }
   return out;
 }
 

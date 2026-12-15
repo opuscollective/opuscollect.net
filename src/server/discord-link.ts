@@ -497,8 +497,16 @@ export async function roomLock(env: Env, sessionId: string): Promise<{ locked: b
   return room ? { locked: !!room.locked } : null;
 }
 /** Which sessions' rooms are locked right now, from one listing (for cards and presence). */
+let lockedMemo: { at: number; v: Set<string> } | null = null;
 export async function lockedRooms(env: Env): Promise<Set<string>> {
   if (!linkOn(env)) return new Set();
+  // A KV list is slow and counted: asked at most every 30 seconds per isolate; a lock change here clears it.
+  if (lockedMemo && now() - lockedMemo.at < 30_000) return lockedMemo.v;
+  const v = await listLocked(env);
+  lockedMemo = { at: now(), v };
+  return v;
+}
+async function listLocked(env: Env): Promise<Set<string>> {
   const { keys } = await env.WAITLIST.list<{ locked?: number }>({ prefix: 'dc:room:', limit: 200 }).catch(() => ({ keys: [] as { name: string; metadata?: { locked?: number } }[] }));
   return new Set(keys.filter((k) => k.metadata?.locked).map((k) => k.name.slice('dc:room:'.length)));
 }
@@ -514,7 +522,7 @@ export async function lockedRooms(env: Env): Promise<Set<string>> {
 export async function setRoomLock(env: Env, user: SessionUser, sessionId: string, on: boolean) {
   if (!linkOn(env)) throw new HttpError(503, 'Discord isn’t set up here yet.');
   const ses = await env.DB.prepare('SELECT host_user_id, status FROM open_sessions WHERE id = ?').bind(str(sessionId, 40)).first<{ host_user_id: string; status: string }>();
-  if (!ses || ses.host_user_id !== user.id) throw new HttpError(403, 'Only the host can do that.');
+  if (!ses || ses.host_user_id !== user.id) throw new HttpError(404, 'That session is not there.');
   const key = `dc:room:${sessionId}`;
   const room = await env.WAITLIST.get<Room>(key, 'json').catch(() => null);
   if (!room || ses.status !== 'open') throw new HttpError(400, 'This session has no room to lock.');
@@ -562,6 +570,7 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
   const pr = await overwrite(env, room.channel, guild, { type: 0, allow: String(allow), deny: String(deny) }, on ? 'Opus session locked' : 'Opus session unlocked');
   if (!pr || !(pr.ok || pr.status === 204)) await refuse(pr, 'everyone');
   await putRoom(env, sessionId, { ...room, locked: on, let: on ? let_ : [] });
+  lockedMemo = null;
   callMemo.delete(sessionId);
   await audit(env.DB, user.id, on ? 'open_session.lock' : 'open_session.unlock', { id: sessionId });
   return { ok: true as const, locked: on };
@@ -647,11 +656,12 @@ export async function discordGate(env: Env, userId: string): Promise<DiscordGate
   if (!linkOn(env)) return { on: false, linked: false, member: false, name: null };
   const d = await env.WAITLIST.get<MyDiscord & { mem?: number }>(`dc:u:${userId}`, 'json').catch(() => null);
   if (!d) return { on: true, linked: false, member: false, name: null };
-  if (d.mem && now() - d.mem < MEMBER_MS) return { on: true, linked: true, member: true, name: d.name };
+  // Membership is remembered under its own key: the gate never rewrites the link itself (a stale read must not bring a removed link back).
+  if (await env.WAITLIST.get(`dc:mem:${userId}`).catch(() => null) === d.id) return { on: true, linked: true, member: true, name: d.name };
   const r = await discordFetch(`${API}/guilds/${guildId(env)}/members/${d.id}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
   // Only Discord's clear "not a member of this server" counts as no.
-  if (r && r.status === 404) { if (d.mem) await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ ...d, mem: 0 })).catch(() => undefined); return { on: true, linked: true, member: false, name: d.name }; }
-  if (r?.ok) await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ ...d, mem: now() })).catch(() => undefined);
+  if (r && r.status === 404) return { on: true, linked: true, member: false, name: d.name };
+  if (r?.ok) await env.WAITLIST.put(`dc:mem:${userId}`, d.id, { expirationTtl: Math.max(60, Math.round(MEMBER_MS / 1000)) }).catch(() => undefined);
   return { on: true, linked: true, member: true, name: d.name };
 }
 /** Refuses with a 403 the pages understand (`field: 'discord'`) when a Discord-held session needs something of this member first. */
@@ -684,7 +694,7 @@ export async function revokeFromRoom(env: Env, sessionId: string, userId: string
 export async function removeFromCall(env: Env, user: SessionUser, sessionId: string, targetUserId: unknown) {
   if (!linkOn(env)) throw new HttpError(503, 'Discord isn’t set up here yet.');
   const ses = await env.DB.prepare('SELECT host_user_id FROM open_sessions WHERE id = ?').bind(str(sessionId, 40)).first<{ host_user_id: string }>();
-  if (!ses || ses.host_user_id !== user.id) throw new HttpError(403, 'Only the host can do that.');
+  if (!ses || ses.host_user_id !== user.id) throw new HttpError(404, 'That session is not there.');
   const target = str(targetUserId, 60);
   if (!target || target === user.id) throw new HttpError(400, 'Choose someone else in the call.');
   const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);

@@ -10,7 +10,7 @@ Thread "Fix Sessions and live presence". Bogo's briefs of 2026-12-15: the Sessio
 | Devices | Chromium emulation at 390 and 1440 | No real phone |
 | Data | Local D1 and KV, fixture members | No production data was read |
 
-`verify-live.mjs` (simulated Discord): 99 pass, 0 fail. `verify.mjs` (no Discord keys): 154 pass, 0 fail. Unit tests: 312 pass. Not exercised: the OAuth link hand-off through the mock, Discord fully down.
+`verify-live.mjs` (simulated Discord): 104 pass, 0 fail. `verify.mjs` (no Discord keys): 154 pass, 0 fail. Unit tests: 312 pass. Not exercised: the OAuth link hand-off through the mock, Discord fully down.
 
 ## The lock error
 
@@ -69,6 +69,12 @@ One instance of the existing Durable Object class holds an outbound connection t
 - Needs only the Guild Voice States intent (not a privileged one, no Discord approval) and a production deploy.
 
 Sources: Cloudflare Durable Objects pricing (developers.cloudflare.com/durable-objects/platform/pricing/), changelog 2026-06-19 "Outbound connections keep Durable Objects alive".
+
+## Independent review (2026-12-15, a separate reviewer given only the code)
+
+No critical or high findings. Fixed before release: a participant who chose Connections only or Nobody was still named and pictured in a Session's people lists to outsiders (now only people showing activity to everyone are drawn for someone outside the Session; counts stay); the locked-rooms lookup ran a storage list on busy pages (now at most every 30 seconds); the Discord gate could write a removed link back (membership now has its own key); the In Session block could show the previous account's Session after sign-out (cleared at sign-out); lock and remove-from-call answered a non-host 403 instead of 404.
+
+Open, known: the audience setting is stored in one shared document, so two saves in the same instant can drop one (rare; moving it to a table needs a migration); a setting change can take up to about a minute to show everywhere; a blocked member inside the same public Session still appears in its call list.
 
 ## Needs live Discord or Bogo
 

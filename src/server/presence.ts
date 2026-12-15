@@ -88,7 +88,7 @@ export async function marksFor(db: D1Database, all: Record<string, LiveMark>, vi
  * One member's live Session for their profile and World card, as `viewerId` may see it. Null when there is none.
  * The caller has already applied the member's own audience setting (`mayViewActivity` in status.ts).
  */
-export async function presenceOf(db: D1Database, userId: string, viewerId: string | null = null, t = now()): Promise<Presence | null> {
+export async function presenceOf(db: D1Database, userId: string, viewerId: string | null = null, t = now(), shown: (userId: string) => boolean = () => true): Promise<Presence | null> {
   if (!(await sessionsReady(db))) return null;
   const more = await invitesReady(db);
   const r = await db.prepare(`SELECT s.id, s.title, ${more ? 's.remote, s.visibility' : "0 AS remote, 'public' AS visibility"}, s.place_id, s.studio, s.spots, s.start_at, s.host_user_id,
@@ -104,9 +104,11 @@ export async function presenceOf(db: D1Database, userId: string, viewerId: strin
     if (seat !== 'host' && seat !== 'in' && seat !== 'invited')
       return { sessionId: '', href: '', title: '', remote: !!r.remote, city: '', studio: '', people: 0, spots: 0, startedAt: 0, faces: [], hosting: false, private: true, masked: true };
   }
-  const { results: faces } = await db.prepare(`SELECT p.display_name, p.photo_key FROM (
+  const { results: all } = await db.prepare(`SELECT x.user_id, p.display_name, p.photo_key FROM (
       SELECT ?1 AS user_id, 0 AS o UNION ALL SELECT user_id, 1 FROM open_session_joins WHERE session_id = ?2 AND status = 'accepted') x
-    JOIN profiles p ON p.owner_user_id = x.user_id AND p.kind = 'musician' AND p.status = 'published' ORDER BY x.o LIMIT 4`).bind(r.host_user_id, r.id).all<{ display_name: string; photo_key: string | null }>();
+    JOIN profiles p ON p.owner_user_id = x.user_id AND p.kind = 'musician' AND p.status = 'published' ORDER BY x.o LIMIT 12`).bind(r.host_user_id, r.id).all<{ user_id: string; display_name: string; photo_key: string | null }>();
+  // Other people in the Session are pictured only when their own setting shows their activity to everyone (or the viewer is the subject).
+  const faces = all.filter((f) => f.user_id === userId || viewerId === userId || shown(f.user_id)).slice(0, 4);
   return {
     sessionId: r.id, href: '/sessions/' + r.id, title: r.title, remote: !!r.remote, city: cityOf(r.place_id), studio: r.remote ? '' : r.studio,
     people: 1 + r.taken, spots: r.spots, startedAt: r.start_at,

@@ -21,6 +21,7 @@ import { getIntent } from './next-steps';
 import { hiddenOwners, publicMusicians, publicStudios } from './directory';
 import { DISCOVER_SOURCES, type DiscoverOffer } from './discover-sources';
 import { facesFor, listOpenSessions } from './open-sessions';
+import { activityOpen } from './status';
 import { mediaUrl } from './profiles';
 import { listPublicWorks } from './releases';
 import type { SessionUser } from './session';
@@ -162,7 +163,7 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
   }));
 
   const openSessions = sessions.filter((s) => !blocked.has(s.host.userId) && !hidden.has('session:' + s.id));
-  const faces = await safe('faces', facesFor(db, openSessions.map((s) => s.id)), new Map<string, (string | null)[]>());
+  const faces = await safe('faces', activityOpen(env).then((ok) => facesFor(db, openSessions.map((s) => s.id), ok)), new Map<string, (string | null)[]>());
   const sessionItems: SessionItem[] = openSessions.map((s) => ({
     key: 'session:' + s.id, at: s.startAt, href: s.href, title: s.title, hostId: s.host.userId, hostName: s.host.name, host: { name: s.host.name, handle: s.host.handle, photo: s.host.photo },
     city: s.city, remote: s.remote, lookingFor: s.lookingFor ?? '', live: s.startAt <= t, taken: s.taken, spots: s.spots, faces: faces.get(s.id) ?? [], when: s.when,

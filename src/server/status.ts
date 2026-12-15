@@ -88,6 +88,16 @@ export async function myStatus(env: Env, userId: string, profileId: string | nul
 export async function activityHidden(env: Env, userId: string): Promise<boolean> {
   return (await readDoc(env.WAITLIST)).quiet.includes(userId);
 }
+/**
+ * For lists of a Session's people shown to someone outside it (face piles, the call list, "In this Session"): only
+ * members whose setting is Everyone are drawn. Counts stay; nobody hidden is named or pictured. Most restrictive wins.
+ */
+export async function activityOpen(env: Env): Promise<(userId: string) => boolean> {
+  const d = await readDoc(env.WAITLIST).catch(() => null);
+  if (!d) return () => false;
+  const q = new Set(d.quiet), c = new Set(d.conn);
+  return (u) => !q.has(u) && !c.has(u);
+}
 /** May `viewerId` see that `ownerId` is in a Session? The member's own setting: everyone, connections only, nobody. */
 export async function mayViewActivity(env: Env, ownerId: string, viewerId: string | null): Promise<boolean> {
   if (!viewerId) return false;

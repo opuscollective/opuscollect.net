@@ -7,7 +7,7 @@
  * Everything is real rows. Nothing here is stored or counted.
  */
 import type { SessionUser } from './session';
-import { mayViewActivity } from './status';
+import { activityOpen, mayViewActivity } from './status';
 import { lockedRooms } from './discord-link';
 import { presenceOf, presenceLine, viewerSeat, type SeatRole } from './presence';
 import { listPublicDemos } from './demos';
@@ -45,7 +45,7 @@ export async function worldNow(env: Env, profileId: string, viewer: SessionUser)
   const [presence, demos, services] = await Promise.all([
     (async (): Promise<NowPresence | null> => {
       if (!(await mayViewActivity(env, owner, viewer.id))) return null;
-      const pr = await presenceOf(env.DB, owner, viewer.id);
+      const pr = await presenceOf(env.DB, owner, viewer.id, undefined, await activityOpen(env));
       if (!pr) return null;
       // A private Session, seen from outside: that it is happening, and nothing else.
       if (pr.masked) return { href: '', title: 'Private Session', line: '', startedAt: 0, faces: [], kicker: 'In Session', action: null };

@@ -17,6 +17,7 @@ import { facesFor, invitesReady, listOpenSessions, myAsks, myInvites, myRecentSe
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
+import { activityOpen } from './status';
 
 export interface LiveCity { id: string; name: string; slug: string; lat: number; lng: number; n: number }
 export interface LiveSummary { total: number; global: number; cities: LiveCity[] }
@@ -162,7 +163,7 @@ export async function myRecentRows(env: Env, userId: string, t = now()): Promise
 /** Adds the pictures of the people already in to Opus's own session rows. */
 async function withFaces(env: Env, rows: HapRow[]): Promise<HapRow[]> {
   const ids = rows.filter((r) => r.key.startsWith('osession:')).map((r) => r.key.slice(9));
-  const [faces, locked] = await Promise.all([facesFor(env.DB, ids).catch(() => new Map<string, (string | null)[]>()), ids.length ? lockedRooms(env).catch(() => new Set<string>()) : new Set<string>()]);
+  const [faces, locked] = await Promise.all([activityOpen(env).then((ok) => facesFor(env.DB, ids, ok)).catch(() => new Map<string, (string | null)[]>()), ids.length ? lockedRooms(env).catch(() => new Set<string>()) : new Set<string>()]);
   return rows.map((r) => (r.key.startsWith('osession:') ? { ...r, ...(faces.has(r.key.slice(9)) ? { faces: faces.get(r.key.slice(9)) } : {}), ...(locked.has(r.key.slice(9)) ? { locked: true } : {}) } : r));
 }
 export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {

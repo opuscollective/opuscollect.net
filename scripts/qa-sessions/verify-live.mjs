@@ -236,8 +236,9 @@ eq('9 ...with field discord', n1.j?.field, 'discord');
 const cp1 = await get(M, `/sessions/connect?next=/sessions/${SID}`);
 eq('9 connect page renders for them', cp1.s, 200);
 check('9 ...as step 1 "Connect Discord"', /<h1[^>]*>\s*Connect Discord/.test(cp1.t));
-// writer: linked but removed from the guild (membership never checked: rewrite the link without `mem`)
+// writer: linked but removed from the guild (forget the remembered membership, kept under its own key for ten minutes)
 linkMember('writer-test');
+try { wrangler(['kv', 'key', 'delete', '--local', '--binding', 'WAITLIST', 'dc:mem:' + UID('writer-test')]); } catch { /* never remembered */ }
 await ctl('member', { user: DC['writer-test'], in: false });
 sql([`DELETE FROM open_session_joins WHERE session_id = '${SID}' AND user_id = '${UID('writer-test')}'`]);
 const n2 = await act(W, SID, 'join');
@@ -267,6 +268,16 @@ check('10c the host still has their own active session', (await active(B))?.id =
 eq('10d reset to everyone: 200', (await post(B, '/api/status', { activity: 'all' })).s, 200);
 r10 = await waitMark(W, 'bogo-fixture', (m) => m?.s === SID);
 check('10d writer sees the mark again', r10?.m?.s === SID);
+// 10f: a participant who chose Nobody is not named or pictured to someone outside the Session (review finding 2026-12-15)
+eq('10f producer sets Nobody: 200', (await post(P, '/api/status', { activity: 'none' })).s, 200);
+{
+  const out = await get(W, `/api/sessions/${SID}`), pid = UID('producer-test');
+  check('10f outsider call list leaves the producer out', out.s === 200 && !(out.j?.members ?? []).some((m) => m.userId === pid), out.t.slice(0, 300));
+  check('10f outsider session page does not name the producer', !(await get(W, `/sessions/${SID}`)).t.includes('Pia Producer'));
+  const hostView = await get(B, `/sessions/${SID}`);
+  check('10f the host still sees the producer', hostView.t.includes('Pia Producer'));
+  eq('10f reset: 200', (await post(P, '/api/status', { activity: 'all' })).s, 200);
+}
 
 // ============ 11. remove a member ============
 console.log('\n--- 11. remove member ---');

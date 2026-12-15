@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { actOnSession } from '@/server/open-sessions';
 import { callPeople, pullMe, removeFromCall, roomLock, setRoomLock } from '@/server/discord-link';
 import { HttpError, fail, json, readJson } from '@/server/util';
+import { activityOpen } from '@/server/status';
 
 export const prerender = false;
 
@@ -36,6 +37,10 @@ export const GET: APIRoute = async ({ locals, params }) => {
     const state = row.status !== 'open' || (row.end_at ?? row.start_at + 4 * 3_600_000) <= t ? 'ended' : row.start_at > t ? 'soon' : 'live';
     const call = state === 'live' ? await callPeople(env, id).catch(() => null) : null;
     const lock = state === 'ended' ? null : await roomLock(env, id).catch(() => null);
-    return json({ state, locked: lock ? lock.locked : null, members: call?.members ?? [], others: call?.others ?? [] }, { headers: { 'cache-control': 'private, no-store' } });
+    // Someone outside the Session sees only the people whose own setting shows their activity to everyone (the host is named by the listing itself).
+    const insider = row.host_user_id === locals.user.id || !!row.inside;
+    const ok = insider ? () => true : await activityOpen(env);
+    const members = (call?.members ?? []).filter((m) => m.userId === row.host_user_id || ok(m.userId));
+    return json({ state, locked: lock ? lock.locked : null, members, others: insider ? call?.others ?? [] : [] }, { headers: { 'cache-control': 'private, no-store' } });
   } catch (e) { return fail(e); }
 };
