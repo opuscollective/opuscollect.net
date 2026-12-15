@@ -8,6 +8,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { CREDIT_ROLES, CREDIT_ROLE_KEYS } from '@/data/music';
 import { getMyProfile } from '@/server/profiles';
 import { artistLinkOn, readConnections } from '@/server/connected';
+import { spotifyOn } from '@/server/works-lookup';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -19,6 +20,8 @@ if (!profile) return Astro.redirect('/start');
 // What they most likely did comes first: the roles that match their Primary Specialty.
 // A linked Spotify artist page (Connected accounts) offers its releases to review and add, one tap each.
 const linkedArtist = artistLinkOn(env) ? (await readConnections(env, user.id).catch(() => null))?.artist ?? null : null;
+// Where to search (Bogo 2026-12-15: "they can choose the platform they want to search"). Spotify only when its keys are set.
+const sources = [{ k: 'all', label: 'All' }, ...(spotifyOn(env) ? [{ k: 'spotify', label: 'Spotify' }] : []), { k: 'apple', label: 'Apple Music' }, { k: 'deezer', label: 'Deezer' }];
 const mine = profile.primarySpecialty;
 const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
   .map((k) => ({ k, label: CREDIT_ROLES[k].label }));
@@ -36,6 +39,9 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       <div class="aw__search">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg>
         <input class="aw__q" type="search" data-q placeholder="Search a song or paste a link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search a song or paste a link" autofocus />
+      </div>
+      <div class="tabs aw__src" role="tablist" aria-label="Search in">
+        {sources.map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-src={x.k}>{x.label}</button>)}
       </div>
       <p class="aw__say" data-say role="status"></p>
 
@@ -185,7 +191,23 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       const [songs, albums] = await Promise.all([appleJson(appleSongSearch(v)), appleJson(appleSongSearch(v, 6, 'album'))]);
       return songs ? ([...parseItunesAlbums(albums), ...parseItunes(songs)] as Found[]) : null;
     };
+    // The member's pick of one catalogue: only that one is asked, and its name is said when it has nothing.
+    let source = 'all';
+    const only = async (v: string): Promise<{ list: Found[]; note: string }> => {
+      let list: Found[] | null = null; let spNote = '';
+      if (source === 'apple') {
+        if (!direct) { const a = await server(v, 'apple').catch(() => null); if (a?.ok && a.d.apple !== false) list = a.d.results ?? []; else direct = true; }
+        if (direct) list = await appleDirect(v);
+      } else {
+        const a = await server(v, source).catch(() => null);
+        if (a?.ok) { list = a.d.results ?? []; spNote = a.d.spotifyNote ?? ''; }
+        else if (a && a.status !== 502 && a.status < 500) throw new Error(a.d.error ?? 'Search is unavailable right now.');
+      }
+      if (!list) throw new Error(NAME[source] + ' can’t be reached right now.');
+      return { list: rankFound(list, v, me).slice(0, 18), note: ['Results from ' + NAME[source], spNote].filter(Boolean).join(' · ') };
+    };
     const songs = async (v: string): Promise<{ list: Found[]; note: string }> => {
+      if (source !== 'all') return only(v);
       let list: Found[] = []; let via: string[] = []; let spNote = '';
       // Whether any catalogue answered at all (even with nothing): "Nothing found" is only true when one did.
       let answered = false;
@@ -230,7 +252,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
         }
         say.textContent = found.length ? note : '';
         if (found.length) { draw(); if (link) list.querySelector<HTMLButtonElement>('.aw__cardbtn')?.click(); }
-        else { emptyText.textContent = link ? 'That link didn’t come up. Search the song’s name instead, or add it by hand.' : 'Try the artist’s name with the title, or paste a link to the song.'; view('empty'); }
+        else { emptyText.textContent = link ? 'That link didn’t come up. Search the song’s name instead, or add it by hand.' : source !== 'all' ? 'Not on ' + NAME[source] + '. Try All, or paste a link to the song.' : 'Try the artist’s name with the title, or paste a link to the song.'; view('empty'); }
       } catch (e) {
         if (mine !== seq) return;
         found = []; say.textContent = '';
@@ -244,6 +266,12 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     let timer = 0;
     q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 280); });
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); } });
+    const srcTabs = [...root.querySelectorAll<HTMLButtonElement>('[data-src]')];
+    srcTabs.forEach((b) => b.addEventListener('click', () => {
+      source = b.dataset.src!;
+      srcTabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      if (q.value.trim().length >= 2 && !/https?:\/\//i.test(q.value)) { last = 'search'; clearTimeout(timer); run(); }
+    }));
     // Find my releases: the linked artist page's albums and singles, as a list to review. Each is added only by a tap.
     let last: 'search' | 'mine' = 'search';
     const findMine = async () => {
@@ -277,6 +305,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
   .aw__q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 18px; }
   .aw__q::placeholder { color: var(--text-3); }
   .aw__q::-webkit-search-cancel-button { -webkit-appearance: none; }
+  .aw__src { max-width: 760px; margin: 14px 0 0; padding: 0 8px; }
   .aw__say { min-height: 20px; margin: 12px 8px 4px; font-size: var(--fs-sub); color: var(--text-3); }
   .aw__idle { padding: 4px 8px; }
   .aw__idle:not(:has(*)) { display: none; }
