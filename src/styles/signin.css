@@ -94,16 +94,37 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .sm[open], .sm[open]::backdrop { animation: none; } }
 
-/* ── The first glimpse of World (Bogo 2026-12-15): the planet rises from below and sign-in stands above its lit edge. ──
-   One centred stack: the symbol, one heading, the form. No statement on these screens (his pick the same day).
-   Decoration on its own layer, clipped to the frame (never the page). The CSS sphere is the static fallback and
-   what shows before the canvas is ready; the canvas (src/scripts/auth-globe.ts) fades in over it.
-   --rise is how much planet stands at the foot of the frame; the frame keeps that much clear, so a long form
-   pushes the horizon down instead of running over it. */
-.au--world { position: relative; isolation: isolate; overflow: hidden; overflow: clip; align-items: start; --g: max(236vw, 2100px); --rise: 29svh; padding-top: clamp(36px, 8.5svh, 104px); padding-bottom: calc(var(--rise) + 40px); }
-.au--world .au__grid { position: relative; z-index: 2; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 400px; }
-.au--world .au__main { max-width: none; margin: 0; justify-self: stretch; }
-.au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--g); aspect-ratio: 1; left: 50%; top: calc(100% - var(--rise) - var(--g) * 0.07); transform: translateX(-50%); }
+/* ── The first glimpse of World (Bogo 2026-12-15): Horizon's planet behind a pane of glass. ──
+   One centred pane holds the whole experience: the symbol, one heading, the form. No statement on these screens.
+   The planet is decoration on its own layer, clipped to the frame (never the page); its lit edge passes behind the
+   lower part of the pane and stays faintly readable through it. The CSS sphere is the static fallback and what
+   shows before the canvas is ready; the canvas (src/scripts/auth-globe.ts) fades in over it.
+   --horizon is where the planet's edge stands in the frame; --pane, --pane-blur and --pane-edge are the material.
+   PREVIEW: html[data-glass="b"] is the second variation (clearer glass, higher planet); one of the two goes. */
+.au--world {
+  position: relative; isolation: isolate; overflow: hidden; overflow: clip; align-items: center;
+  --g: max(190vw, 1900px); --horizon: 69%; padding: 32px var(--page-x) 56px;
+  --pane: linear-gradient(180deg, rgba(30, 31, 34, .66), rgba(12, 12, 14, .58)); --pane-blur: 22px;
+  --pane-edge: linear-gradient(165deg, rgba(236, 239, 245, .46), rgba(236, 239, 245, .07) 30%, rgba(236, 239, 245, .04) 68%, rgba(236, 239, 245, .22));
+  --pane-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 36px 80px -28px rgba(0, 0, 0, .85);
+  --pane-solid: rgba(18, 18, 20, .94);
+}
+[data-glass="b"] .au--world { --horizon: 58%; --pane: linear-gradient(180deg, rgba(30, 31, 34, .40), rgba(12, 12, 14, .30)); --pane-blur: 11px; }
+[data-theme="light"] .au--world {
+  --pane: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .58));
+  --pane-edge: linear-gradient(165deg, rgba(255, 255, 255, 1), rgba(120, 124, 132, .22) 32%, rgba(120, 124, 132, .14) 68%, rgba(255, 255, 255, .9));
+  --pane-shadow: 0 1px 2px rgba(20, 22, 28, .05), 0 32px 70px -30px rgba(20, 22, 28, .30);
+  --pane-solid: rgba(255, 255, 255, .95);
+}
+[data-theme="light"][data-glass="b"] .au--world { --pane: linear-gradient(180deg, rgba(255, 255, 255, .50), rgba(255, 255, 255, .32)); }
+.au--world .au__grid { position: relative; z-index: 2; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 440px; }
+.au--world .au__main { position: relative; max-width: none; margin: 0; justify-self: stretch; padding: 40px; border-radius: 28px; background: var(--pane-solid); box-shadow: var(--pane-shadow); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .au--world .au__main { background: var(--pane); -webkit-backdrop-filter: blur(var(--pane-blur)) saturate(1.15); backdrop-filter: blur(var(--pane-blur)) saturate(1.15); }
+}
+/* The silver edge: one hairline that catches light at two corners. */
+.au--world .au__main::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: var(--pane-edge); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--g); aspect-ratio: 1; left: 50%; top: calc(var(--horizon) - var(--g) * 0.07); transform: translateX(-50%); }
 .au__globe::before {
   content: ""; position: absolute; inset: 7%; border-radius: 50%;
   background: radial-gradient(circle at 50% 0%, rgba(222, 226, 232, .16), rgba(222, 226, 232, .04) 12%, transparent 24%);
@@ -115,19 +136,36 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .au__globe canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 2.4s ease; }
 .au__globe canvas.is-on { opacity: 1; }
 :is([data-motion="reduced"], [data-motion="off"], [data-motion="still"]) :is(.au__globe canvas, .au__globe::before) { transition: none; }
-.au__brand { display: flex; justify-content: center; width: max-content; margin: 0 auto 32px; color: var(--text); }
-.au__brand svg { display: block; width: 104px; height: auto; }
+.au__brand { display: flex; justify-content: center; width: max-content; margin: 0 auto 24px; color: var(--text); }
+.au__brand svg { display: block; width: 64px; height: auto; }
 .au__brand:focus-visible { outline: var(--focus-ring); outline-offset: 6px; border-radius: 6px; }
-.au--world :is(.sm__title, .au__t) { font-size: 2rem; letter-spacing: -0.03em; text-align: center; }
-.au--world .sm__title { margin-bottom: 12px; }
+.au--world :is(.sm__title, .au__t) { font-size: 1.75rem; font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; text-align: center; }
+.au--world .sm__title { margin-bottom: 16px; }
 .au--world :is(.sm__lead, .au__lead) { text-align: center; }
 .au--world .si :is([data-s1], [data-s3]) .sm__lead { display: none; }
-/* The planet is the foot of the page: no band of spare room under it (the assistant's phone allowance). */
+/* On glass, a field is a quieter pane of the same material, not a solid block. */
+.au--world .input { border-color: color-mix(in srgb, var(--text) 18%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
+@media (hover: hover) { .au--world .input:hover { border-color: color-mix(in srgb, var(--text) 34%, transparent); background: color-mix(in srgb, var(--text) 7%, transparent); } }
+.au--world .input:focus { border-color: var(--text); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+[data-theme="light"] .au--world .input { background: rgba(255, 255, 255, .62); }
+[data-theme="light"] .au--world .input:focus { background: rgba(255, 255, 255, .9); }
+.au--world .field > span, .au--world .sm__pw > label { font-size: var(--fs-meta); letter-spacing: .01em; color: var(--text-2); }
+.au--world .sm__pw > a { font-size: var(--fs-meta); }
+/* Continue with Discord here is a second, monochrome button: its own mark, none of its colour. */
+.au--world .dcc .dcc__btn { background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); color: var(--text); filter: none; transition: background var(--dur, .15s) var(--ease, ease), box-shadow var(--dur, .15s) var(--ease, ease); }
+.au--world .dcc .dcc__btn:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+@media (hover: hover) { .au--world .dcc .dcc__btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 34%, transparent); filter: none; } }
+.au--world .dcc__or::before, .au--world .dcc__or::after { background: color-mix(in srgb, var(--text) 14%, transparent); }
+/* The pane carries the symbol, so the bar above it is only the name and the theme: no second mark, no menu. */
 body:has(.au--world) { padding-bottom: 0; }
+body:has(.au--world) .hdr { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:not(.is-signed-in) body:has(.au--world) :is(.hdr__brand svg, .hdr__mine, .hdr__toggle) { display: none; }
 @media (max-width: 959px) {
-  .au--world { --g: 330vw; --rise: 20svh; padding-top: clamp(44px, 9svh, 84px); padding-bottom: calc(var(--rise) + 32px); }
-  .au__brand { margin-bottom: 28px; }
-  .au__brand svg { width: 76px; }
+  .au--world { --g: 300vw; --horizon: 72%; padding: 16px 16px 40px; }
+  [data-glass="b"] .au--world { --horizon: 60%; }
+  .au--world .au__main { padding: 32px 24px; border-radius: 24px; }
+  .au__brand svg { width: 56px; }
+  .au--world :is(.sm__title, .au__t) { font-size: 1.625rem; }
 }
 
 /* Fields on these pages: an edge you can see before you touch them, and a clear answer to hover, focus and error. */

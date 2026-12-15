@@ -11,6 +11,10 @@ import '@/styles/signin.css';
 interface Props { aside?: boolean; wide?: boolean; mark?: boolean }
 const { aside = true, wide = false, mark = true } = Astro.props;
 ---
+{aside && (
+  /* PREVIEW ONLY (Bogo 2026-12-15): ?glass=a|b picks the variation and is remembered for the visit. Remove with the pick. */
+  <script is:inline>try { var g = new URLSearchParams(location.search).get('glass') || sessionStorage.getItem('opus.glass'); if (g === 'a' || g === 'b') { sessionStorage.setItem('opus.glass', g); document.documentElement.dataset.glass = g; } } catch (e) {}</script>
+)}
 <section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world']}>
   {aside && (
     /* The first glimpse of World (Bogo 2026-12-15): decoration only. No controls, labels, members or map. */
@@ -19,7 +23,7 @@ const { aside = true, wide = false, mark = true } = Astro.props;
   <div class="au__grid">
     <div class="au__main">
       {mark && !aside && <a class="au__mark" href="/" aria-label="Opus Collective"><OpusMark size={40} /></a>}
-      {aside && <a class="au__brand" href="/" aria-label="Opus Collective"><OpusMark size={104} /></a>}
+      {aside && <a class="au__brand" href="/" aria-label="Opus Collective"><OpusMark size={64} /></a>}
       <slot />
     </div>
   </div>
