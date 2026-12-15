@@ -1,0 +1,143 @@
+/* Home (src/pages/account/world.astro). Only what is particular to Home; the frame, headings, buttons and portraits are
+   the shared pieces. Signatures kept from the identity work (Bogo 2026-12-14): the light comes from the chosen item's
+   own picture, silver is a material on the one play control, the network sits on one hairline at the foot. No colour
+   of Home's own. */
+.hj { position: relative; isolation: isolate; --jt: 80px; --jt-on: 104px; --silver: linear-gradient(145deg, #fafafa, #c9c9c9 45%, #f1f1f1 60%, #a9a9a9); }
+.hj-h { margin: 0 0 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
+
+/* The light: two still layers that cross-fade. Clipped to its own box; fades out downwards and to the sides. */
+.hj-amb { position: absolute; z-index: -1; inset: -48px 0 auto; height: 560px; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, #000 20%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-composite: intersect; }
+.hj-amb i { position: absolute; inset: 0; background: center / cover no-repeat; filter: blur(48px) saturate(1.3); transform: scale(1.35); opacity: 0; transition: opacity calc(var(--m-modal) * 2) ease; }
+.hj-amb i.is-on { opacity: 0.26; }
+[data-theme='dark'] .hj-amb i.is-on { opacity: 0.42; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .hj-amb i.is-on { opacity: 0.42; } }
+
+.hj-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 clamp(18px, 3vw, 28px); }
+.hj-hi { margin: 0; }
+.hj-find { flex: none; display: inline-flex; align-items: center; gap: 8px; height: var(--h-ctl); padding: 0 16px 0 14px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font-size: var(--fs-ui); text-decoration: none; }
+.hj-find:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .hj-find:hover { background: var(--fill-2); color: var(--text); } }
+
+/* Jump back in: one swipe row. A person keeps the circle, everything else its rounded square. */
+.hj-strip { display: flex; align-items: flex-start; gap: 12px; height: calc(var(--jt-on) + 58px); margin: 0 calc(var(--page-x, 20px) * -1); padding: 6px var(--page-x, 20px) 0; scroll-padding-inline: var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.hj-strip::-webkit-scrollbar { display: none; }
+.hj-t { flex: none; width: var(--jt); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; transition: width var(--m-card) var(--m-ease); -webkit-tap-highlight-color: transparent; }
+.hj-t__pic { display: grid; place-items: center; width: var(--jt); height: var(--jt); margin-bottom: 8px; border-radius: var(--r-card); background: var(--fill-2) center 25% / cover no-repeat; color: var(--text-2); overflow: hidden; transition: width var(--m-card) var(--m-ease), height var(--m-card) var(--m-ease), box-shadow var(--m-hover); }
+.hj-t__pic--none { box-shadow: inset 0 0 0 1px var(--line); }
+.hj-t__pic .person__pic { width: 100%; height: 100%; }
+.hj-t--round .hj-t__pic { border-radius: 50%; }
+.hj-t__t, .hj-t__d { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hj-t__t { font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
+.hj-t__d { font-size: var(--fs-meta); color: var(--text-3); }
+.hj-t.is-on { width: var(--jt-on); }
+.hj-t.is-on .hj-t__pic { width: var(--jt-on); height: var(--jt-on); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--text); }
+.hj-t.is-on .hj-t__t { color: var(--text); font-weight: var(--fw-title); }
+.hj-t.is-live .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+.hj-t.is-live .hj-t__d { color: var(--now); font-weight: var(--fw-title); }
+.hj-t:focus-visible { outline: none; }
+.hj-t:focus-visible .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+@media (hover: hover) { .hj-t:not(.is-on):hover .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-strong, var(--line)); } }
+
+/* What opens beneath the chosen tile. A quiet fill, no blur behind it. */
+.hj-panel { margin-top: 6px; }
+.hj-p { min-height: 168px; padding: 18px; border-radius: var(--r-panel); background: color-mix(in srgb, var(--fill) 82%, transparent); animation: hj-in var(--m-card) var(--m-ease); }
+@keyframes hj-in { from { opacity: 0; transform: translateY(6px); } }
+.hj-p__k { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-meta); color: var(--text-2); }
+.hj-p__k--live { color: var(--now); font-weight: var(--fw-title); }
+.hj-p__k--live i, .hj-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--now); }
+.hj-p__t { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
+.hj-p__d { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
+.hj-p__faces { margin-top: 12px; }
+.hj-p__play { margin-top: 14px; }
+.hj-p__play .dp__play { background: var(--silver); color: #111; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.25); }
+.hj-p__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.hj-p__x { margin-left: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+.hj-p__x:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .hj-p__x:hover { color: var(--text); } }
+
+/* Requests and Sessions: one at a time on phones, side by side from tablets up. */
+.hj-agenda, .hj-sec { margin-top: clamp(26px, 4vw, 40px); }
+.hj-seg { display: flex; gap: 4px; margin-bottom: 8px; padding: 4px; border-radius: var(--r-pill); background: var(--fill); }
+.hj-seg button { flex: 1; height: 36px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-title); cursor: pointer; }
+.hj-seg button span { margin-left: 6px; font-weight: var(--fw-copy); }
+.hj-seg button[aria-selected='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+.hj-seg button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.hj-agenda:not(.hj-agenda--one) .sec-head { display: none; }
+.hj-agenda[data-show='req']:not(.hj-agenda--one) [data-col='ses'], .hj-agenda[data-show='ses']:not(.hj-agenda--one) [data-col='req'] { display: none; }
+.hj-n { font-size: var(--fs-sub); color: var(--text-3); }
+.hj-rows { margin: 0; padding: 0; list-style: none; }
+.hj-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
+.hj-row + .hj-row { border-top: 1px solid var(--line-faint); }
+.hj-row__who { display: block; width: 44px; height: 44px; border-radius: 50%; }
+.hj-row__who .person__pic { display: block; width: 44px; height: 44px; border-radius: 50%; }
+.hj-row__who .person__pic:not(.st-blank) { background-position: center 25%; background-size: cover; }
+.hj-row.is-live .hj-row__who { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+.hj-row__txt { margin: 0; font-size: var(--fs-ui); line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+.hj-row__txt b { color: var(--text); font-weight: var(--fw-title); }
+.hj-row__txt small { margin-left: 6px; font-size: var(--fs-meta); color: var(--text-3); }
+.hj-row__txt small.hj-row__sub { display: block; margin: 1px 0 0; }
+.hj-row__note { display: block; color: var(--text-2); }
+.hj-live { display: inline-flex; align-items: center; gap: 5px; color: var(--now); font-weight: var(--fw-title); }
+.hj-none { margin: clamp(26px, 4vw, 40px) 0 0; color: var(--text-3); font-size: var(--fs-sub); }
+#for-you { scroll-margin-top: calc(var(--hdr-h, 56px) + 12px); }
+
+.hj-shelf.prow { margin-inline: calc(var(--page-x, 20px) * -1); }
+.hj-why { display: block; margin-top: 2px; font-size: var(--fs-meta); color: var(--text-3); text-align: center; }
+
+/* From Opus: the artwork whole on black (never cropped under a caption), the words beneath. */
+.hj-plates { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.hj-plates::-webkit-scrollbar { display: none; }
+.hj-plates > li { flex: none; width: 84%; scroll-snap-align: start; }
+.hj-plates--one > li { width: 100%; }
+.hj-plate { display: block; color: inherit; text-decoration: none; }
+.hj-plate__art { display: block; aspect-ratio: 16 / 9; border-radius: var(--r-card); background: #000 center / contain no-repeat; }
+.hj-plate__c { display: grid; gap: 1px; margin-top: 10px; }
+.hj-plate__c b { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+.hj-plate__c small { font-size: var(--fs-meta); color: var(--text-2); }
+.hj-plate--plain { padding: 18px; border-radius: var(--r-panel); background: var(--fill); }
+.hj-plate--plain .hj-plate__c { margin-top: 0; }
+.hj-plate:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-card); }
+
+/* My Opus: permanent doors, quiet pills. */
+.hj-mine { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hj-mi { display: inline-flex; align-items: center; gap: 8px; height: var(--h-ctl); padding: 0 16px 0 13px; border-radius: var(--r-pill); background: var(--fill); color: var(--text); font-size: var(--fs-ui); text-decoration: none; }
+.hj-mi b { font-weight: var(--fw-ui); }
+.hj-mi span { color: var(--text-3); font-size: var(--fs-meta); }
+.hj-mi svg { color: var(--text-2); }
+.hj-mi:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .hj-mi:hover { background: var(--fill-2); } }
+
+/* The Line: the member's city and their connections' cities, west to east, each with its own clock. */
+.hj-line { margin-top: clamp(36px, 5vw, 56px); }
+.hj-line__k { display: flex; justify-content: space-between; margin: 0 0 14px; font-size: var(--fs-meta); color: var(--text-3); }
+.hj-line__k a { color: inherit; text-decoration: none; }
+.hj-line__l { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.hj-line__l li { position: relative; display: grid; gap: 1px; min-width: 0; text-align: center; font-size: var(--fs-meta); color: var(--text-2); }
+.hj-line__l li::before { content: ''; position: absolute; left: 50%; top: -19px; width: 1px; height: 9px; background: var(--line-strong, var(--line)); }
+.hj-line__l li.is-me::before { top: -23px; width: 2px; height: 17px; margin-left: -0.5px; background: var(--text); }
+.hj-line__l b { font-weight: var(--fw-ui); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hj-line__l li.is-me b { color: var(--text); }
+.hj-line__l small { font-size: var(--fs-meta); color: var(--text-3); }
+.hj-line__l li:nth-child(n + 5) { display: none; }
+
+@media (max-width: 960px) {
+  .hj-find { display: none; } /* the phone top bar has Search */
+  .hj-hi { font-size: 1.75rem; }
+}
+@media (min-width: 700px) {
+  .hj { --jt: 104px; --jt-on: 140px; }
+  .hj-strip { gap: 16px; }
+  .hj-p { min-height: 0; padding: 22px 24px; max-width: 760px; }
+  .hj-seg { display: none; }
+  .hj-agenda:not(.hj-agenda--one) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+  .hj-agenda:not(.hj-agenda--one) .sec-head { display: flex; }
+  .hj-agenda[data-show]:not(.hj-agenda--one) [data-col] { display: block; }
+  .hj-agenda--one { max-width: 640px; }
+  .hj-plates { overflow: visible; }
+  .hj-plates > li { width: calc(50% - 6px); }
+  .hj-plates--one > li { width: min(100%, 560px); }
+  .hj-line__l li:nth-child(n + 5) { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) { .hj-p { animation: none; } }

@@ -1,4 +1,5 @@
 ---
+import RecentMark from '@/components/ui/RecentMark.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { STUDIO_TYPES, getPublicStudio, listServices, getRules, getClosedDays } from '@/server/business';
 import { openAt } from '@/server/status';
@@ -37,6 +38,7 @@ const source = Astro.url.searchParams.get('from') === 'world' ? 'directory' : 'l
 const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toLowerCase()}${place ? ` in ${place.name}` : ''}. Request a session on Opus.`;
 ---
 <BaseLayout title={studio.name} description={description} noindex={!live} image={studio.photoKey ? mediaUrl(studio.photoKey) ?? undefined : undefined}>
+  {viewer && viewer.id !== studio.ownerUserId && <RecentMark uid={viewer.id} kind="studio" href={'/studios/' + studio.handle} title={studio.name} img={studio.photoKey ? mediaUrl(studio.photoKey) : null} id={studio.id} />}
   <section class="app">
   <div class="pg sp2">
     <div class="sp2__hero" style={studio.coverKey || studio.photoKey ? `background-image:url(${mediaUrl(studio.coverKey ?? studio.photoKey)})` : ''}>

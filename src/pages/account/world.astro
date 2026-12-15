@@ -1,72 +1,164 @@
 ---
 /**
- * Home: the quiet "yours" page. For you (the one notification list; the phone bell lands on #for-you) only when it has
- * rows, the member block, then the tiles. Discover is the landing; Home is inward and never lists other people's
- * content. Mobile pass (Bogo 2026-12-14): no subtitle, no "Next" for a member with a profile (one compact first step for
- * a member without one), no "What brings you to Opus?" (asked once on /start, changed in Discover's Your interests),
- * and on phones the tiles are icon and name only.
+ * Home (Bogo 2026-12-14: "Home 1 Focus, incorporating Home 3's prioritization of actionable activity"; the landing
+ * after sign-in and the first phone tab). In order: Jump back in (the signature row: pick a place and it opens beneath
+ * with what you can do there, and its picture lights the page), Requests and Sessions (what needs you), For you,
+ * From Opus, My Opus, and the Line (the network by the clock). Data: src/server/home.ts, real rows only; a part with
+ * nothing in it is not drawn. Places opened on this device join the row in the browser (src/scripts/recent.ts).
+ * The phone bell lands on #for-you (Requests).
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { membershipsOf } from '@/server/clans';
-import { mediaUrl } from '@/server/profiles';
-import { listNotifications } from '@/server/notify';
-import { nextSteps } from '@/server/next-steps';
+import Person from '@/components/ui/Person.astro';
+import { homeData, type Jump } from '@/server/home';
 import { NEEDS_ANSWER } from '@/lib/notice';
 import { facePic } from '@/lib/person';
+import { AUDIENCE, audienceOf, playerHtml, linkPlayerHtml } from '@/lib/demos';
+import { esc } from '@/lib/html';
 import { servicesReady } from '@/server/services';
 import '@/styles/app.css';
+import '@/styles/demos.css';
+import '@/styles/portraits.css';
+import '@/styles/home.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/world');
 const env = Astro.locals.runtime.env;
-const db = env.DB;
-const one = async <T,>(q: string, ...b: unknown[]) => db.prepare(q).bind(...b).first<T>().catch(() => null);
+const [h, svcOn] = await Promise.all([homeData(env, user), servicesReady(env).catch(() => false)]);
 
-const profile = await one<{ handle: string; display_name: string; status: string; photo_key: string | null }>(
-  "SELECT handle, display_name, status, photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician'", user.id);
-const groups = await membershipsOf(db, user.id, false).catch(() => []);
-const state = (s: string) => (s === 'published' ? 'Public in World' : 'Draft, only you can see it');
-const photo = profile?.photo_key ? mediaUrl(profile.photo_key) : null;
-// What needs you: the one notification list (src/server/notify.ts). Unread first; answered or read ones leave after a week.
-const WEEK = 7 * 86_400_000;
-const notes = (await listNotifications(db, user.id, 40).catch(() => []))
-  .filter((x) => x.kind !== 'connection_request' || x.state === 'pending')
-  .filter((x) => x.unread || Date.now() - x.at < WEEK)
+const now = Date.now();
+const ago = (t: number) => { const m = Math.max(1, Math.round((now - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
+const notes = [...h.notes]
   .sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || Number(b.unread) - Number(a.unread) || b.at - a.at)
   .slice(0, 12);
-// A member with no profile keeps exactly one first step; everyone else's next things are Discover's quick actions.
-const step = profile ? null : (await nextSteps(env, user, 1).catch(() => null))?.steps[0] ?? null;
-// Paid work has a tile only where the server says Services is on (the same fact the phone drawer reads).
-const svcOn = await servicesReady(env).catch(() => false);
-const ago = (t: number) => { const m = Math.max(1, Math.round((Date.now() - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
-const ICON: Record<string, string> = {
-  works: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
-  studio: '<path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M10 21v-6h4v6"/>',
-  groups: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.6 6 5.5"/>',
-  network: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M6.5 7.5l4 3M17.5 7.5l-4 3M12 14.5V18"/>',
-  services: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 13h17"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.3-.9-2 3.4 2 1.500a7 7 0 0 0 0 2.6l-2 1.5 2 3.4 2.300-.9a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.3.9 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/>',
-  city: '<path d="M12 21s7-5.6 7-11a7 7 0 10-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+const waiting = notes.filter((x) => x.unread).length;
+// Sessions: the member's own first, then public ones other people opened; whatever is live leads.
+const agenda = [
+  ...h.mine.map((s) => ({ href: s.href, title: s.title, at: s.at, live: !!s.live, photo: s.image, line: [s.tag, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '),
+    act: s.live && (s.role === 'host' || s.role === 'going') ? 'Return' : s.role === 'invited' ? 'Answer' : 'Open', strong: !!s.live || s.role === 'invited', own: 1 })),
+  ...h.open.map((s) => ({ href: s.href, title: s.title, at: s.at, live: s.live, photo: s.host.photo, line: [s.hostName, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '), act: 'Open', strong: false, own: 0 })),
+].sort((a, b) => Number(b.live) - Number(a.live) || b.own - a.own || a.at - b.at).slice(0, 4);
+const sessions = agenda.length;
+const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
+const inLine = (taken?: number, spots?: number) => (spots ? (taken ?? 0) + ' of ' + spots + ' in' : '');
+const ROLE: Record<string, string> = { host: 'You are hosting', going: 'You’re in', invited: 'You’re invited', asked: 'You asked to join' };
+const GLYPH: Record<string, string> = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  person: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.800-3.600 3.500-5.500 7-5.500s6.200 1.900 7 5.500"/>',
+  wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
+  pin: '<path d="M12 21s7-5.600 7-11a7 7 0 1 0-14 0c0 5.400 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
 };
+const glyph = (k?: string) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (GLYPH[k ?? 'plus'] ?? '') + '</svg>';
+const player = (j: Jump) => { const x = j.demo!; return x.link ? linkPlayerHtml({ url: x.link.url, provider: x.link.provider, name: x.link.name, title: x.title, size: 'sm' }) : x.current ? playerHtml({ src: x.current.src, title: x.title, by: x.owner.name, ms: x.current.ms, peaks: x.current.peaks, size: 'sm' }) : ''; };
+const demoLine = (j: Jump) => { const x = j.demo!; return [x.mine ? 'Demo' : x.owner.name, x.current?.versionNo ? 'Version ' + x.current.versionNo : '', x.mine ? AUDIENCE[audienceOf(x.visibility, x.audience)].label : ''].filter(Boolean).join(' · '); };
+const starting = h.jump.length > 0 && h.jump[0]!.kind === 'start' && !!h.jump[0]!.step;
+const hello = h.me.first ? (starting ? 'Welcome to Opus, ' : 'Welcome back, ') + h.me.first : 'Welcome to Opus';
+const ICON: Record<string, string> = {
+  me: GLYPH.person!,
+  works: '<path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>',
+  studio: '<path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M10 21v-6h4v6"/>',
+  groups: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6M15 14.500c3 0 6 1.600 6 5.500"/>',
+  network: '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/>',
+  services: '<rect x="3.500" y="7.500" width="17" height="12" rx="2"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 13h17"/>',
+  city: GLYPH.pin!,
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
+};
+const mine: { k: string; t: string; href: string; n?: number }[] = [
+  { k: 'me', t: 'Profile', href: '/me' },
+  { k: 'works', t: 'Works', href: '/works/mine', n: h.counts.works },
+  { k: 'network', t: 'Network', href: '/network', n: h.counts.connections },
+  ...(svcOn ? [{ k: 'services', t: 'Services', href: '/services' }] : []),
+  { k: 'studio', t: 'Studios', href: '/business' },
+  { k: 'groups', t: 'Groups', href: '/clans/mine' },
+  { k: 'city', t: 'Cities', href: '/world/cities' },
+  { k: 'settings', t: 'Settings', href: '/account' },
+];
 ---
 <BaseLayout title="Home" noindex assistant={false} hideFooter>
   <section class="app">
-    <div class="pg hm">
-      <header class="pg-head"><h1 class="pg-title hm__t">Home</h1></header>
+    <div class="pg hj" data-home data-uid={user.id}>
+      <div class="hj-amb" aria-hidden="true" data-amb><i></i><i></i></div>
 
-      <div class:list={['hm__cols', { 'hm__cols--solo': !profile, 'hm__cols--quiet': !!profile && notes.length === 0 && !step }]}>
-        <div class="hm__main">
-          {/* The phone top bar's bell lands on #for-you. With nothing waiting, one quiet line, and only when someone came to look. */}
-          {notes.length === 0 && <p class="hm__none" id="for-you">You’re all caught up.</p>}
+      <header class="hj-head">
+        <h1 class="pg-title hj-hi">{hello}</h1>
+        <a class="hj-find" href="/discover?focus=search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
+          Search Opus
+        </a>
+      </header>
+
+      {h.jump.length > 0 && (
+        <section class="hj-jump" aria-labelledby="hj-jump-h" data-jump>
+          <h2 class="hj-h" id="hj-jump-h">{starting ? 'Start here' : 'Jump back in'}</h2>
+          <div class="hj-strip" role="tablist" aria-labelledby="hj-jump-h" data-strip>
+            {h.jump.map((j, i) => (
+              <button class:list={['hj-t', { 'hj-t--round': j.round, 'is-live': j.kind === 'live', 'is-on': i === 0 }]} type="button" role="tab" id={'hj-t' + i} aria-selected={i === 0 ? 'true' : 'false'} aria-controls={'hj-p' + i} tabindex={i === 0 ? 0 : -1} data-tile data-img={j.img ?? ''}>
+                <span class:list={['hj-t__pic', { 'hj-t__pic--none': !j.img }]} style={bg(j.img)}>{!j.img && <Fragment set:html={j.round ? '<span class="person__pic st-blank"></span>' : glyph(j.icon)} />}</span>
+                <span class="hj-t__t">{j.title}</span>
+                <span class="hj-t__d">{j.sub}</span>
+              </button>
+            ))}
+          </div>
+
+          <div class="hj-panel" data-panels>
+            {h.jump.map((j, i) => (
+              <article class="hj-p" role="tabpanel" id={'hj-p' + i} aria-labelledby={'hj-t' + i} hidden={i !== 0} data-panel>
+                {j.kind === 'live' && j.session && (<>
+                  <p class="hj-p__k hj-p__k--live"><i aria-hidden="true"></i>Live · started {ago(j.session.at)} ago</p>
+                  <h3 class="hj-p__t">{j.title}</h3>
+                  <p class="hj-p__d">{[ROLE[j.session.role ?? ''] ?? '', inLine(j.session.taken, j.session.spots), j.session.remote ? 'Remote' : j.session.city].filter(Boolean).join(' · ')}</p>
+                  {(j.session.faces?.length ?? 0) > 0 && <span class="faces hj-p__faces" aria-hidden="true" set:html={j.session.faces!.map((f) => facePic(f)).join('')} />}
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>Return to session</a>{j.session.role === 'host' && (j.session.asking ?? 0) > 0 && <a class="btn-app btn-app--ghost" href={j.href}>{j.session.asking} asking to join</a>}</div>
+                </>)}
+                {j.kind === 'session' && j.session && (<>
+                  <p class="hj-p__k"><time data-at={j.session.at}></time></p>
+                  <h3 class="hj-p__t">{j.title}</h3>
+                  <p class="hj-p__d">{[ROLE[j.session.role ?? ''] ?? '', j.session.host, j.session.remote ? 'Remote' : j.session.city, inLine(j.session.taken, j.session.spots)].filter(Boolean).join(' · ')}</p>
+                  {(j.session.faces?.length ?? 0) > 0 && <span class="faces hj-p__faces" aria-hidden="true" set:html={j.session.faces!.map((f) => facePic(f)).join('')} />}
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.session.role === 'invited' ? 'See invitation' : 'Open session'}</a></div>
+                </>)}
+                {j.kind === 'demo' && j.demo && (<>
+                  <h3 class="hj-p__t">{j.title}</h3>
+                  <p class="hj-p__d">{demoLine(j)}</p>
+                  <div class="hj-p__play" set:html={player(j)} />
+                  <div class="hj-p__acts">
+                    <a class="btn-app" href={j.href}>Open</a>
+                    {j.demo.mine && <a class="btn-app btn-app--ghost" href={'/sessions/new?demo=' + encodeURIComponent(j.demo.id)}>Start a session</a>}
+                    {j.demo.mine && ((j.demo as { waiting?: number }).waiting ?? 0) > 0 && <a class="btn-app btn-app--ghost" href={j.href}>{(j.demo as { waiting?: number }).waiting} waiting</a>}
+                  </div>
+                </>)}
+                {j.kind === 'city' && (<>
+                  <h3 class="hj-p__t">{j.title}</h3>
+                  <p class="hj-p__d">Your city in World</p>
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>Open in World</a><a class="btn-app btn-app--ghost" href="/world?show=sessions">Sessions</a><a class="btn-app btn-app--ghost" href="/studios">Studios</a></div>
+                </>)}
+                {j.kind === 'start' && (<>
+                  <h3 class="hj-p__t">{j.title}</h3>
+                  <p class="hj-p__d">{j.step?.line ?? j.line}</p>
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.step?.act ?? 'Upload demo'}</a>{!j.step && <a class="btn-app btn-app--ghost" href="/demos/new?source=link">Add a link</a>}</div>
+                </>)}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(notes.length > 0 || sessions > 0) ? (
+        <div class:list={['hj-agenda', { 'hj-agenda--one': !notes.length || !sessions }]} data-agenda data-show={notes.length ? 'req' : 'ses'}>
+          {notes.length > 0 && sessions > 0 && (
+            <div class="hj-seg" role="tablist" aria-label="What needs you">
+              <button type="button" role="tab" aria-selected="true" data-seg="req">Requests{waiting > 0 && <span>{waiting}</span>}</button>
+              <button type="button" role="tab" aria-selected="false" data-seg="ses">Sessions<span>{sessions}</span></button>
+            </div>
+          )}
           {notes.length > 0 && (
-            <section class="hm__sec" id="for-you" aria-labelledby="hm-you" data-notes>
-              <div class="sec-head"><h2 id="hm-you">For you</h2></div>
-              <ul class="hm__list" role="list">
+            <section class="hj-col" id="for-you" aria-labelledby="hj-req" data-col="req" data-notes>
+              <div class="sec-head"><h2 id="hj-req">Requests</h2>{waiting > 0 && <span class="hj-n">{waiting}</span>}</div>
+              <ul class="hj-rows" role="list">
                 {notes.map((x) => (
-                  <li class:list={['hm__row', { 'is-new': x.unread }]}>
-                    <a class="hm__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
-                    <p class="hm__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hm__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>
+                  <li class:list={['hj-row', { 'is-new': x.unread }]}>
+                    <a class="hj-row__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
+                    <p class="hj-row__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hj-row__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>
                     {x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
                       ? <button class="btn-app btn-app--sm" type="button" data-accept-conn={x.connectionId} data-note-row>Accept</button>
                       : x.act && <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>}
@@ -75,163 +167,78 @@ const ICON: Record<string, string> = {
               </ul>
             </section>
           )}
-
-          {step && (
-            <a class="hm__step" href={step.href}>
-              <b>{step.title}</b>
-              <span class="hm__go">{step.act}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
-            </a>
+          {sessions > 0 && (
+            <section class="hj-col" aria-labelledby="hj-ses" data-col="ses">
+              <div class="sec-head"><h2 id="hj-ses">Sessions</h2><a href="/world?show=sessions">All</a></div>
+              <ul class="hj-rows" role="list">
+                {agenda.map((s) => (
+                  <li class:list={['hj-row', { 'is-live': s.live }]}>
+                    <a class="hj-row__who" href={s.href} aria-hidden="true" tabindex="-1"><Fragment set:html={facePic(s.photo)} /></a>
+                    <p class="hj-row__txt"><b>{s.title}</b><small class="hj-row__sub">{s.live ? <span class="hj-live"><i aria-hidden="true"></i>Live</span> : <time data-at={s.at}></time>}{' · '}{s.line}</small></p>
+                    <a class:list={['btn-app btn-app--sm', { 'btn-app--ghost': !s.strong }]} href={s.href}>{s.act}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
+      ) : <p class="hj-none" id="for-you">You’re all caught up.</p>}
 
-        {profile && (
-          <aside class="hm__side" aria-label="You">
-            <div class="hm__me">
-              <span class="hm__av"><Fragment set:html={facePic(photo, profile.display_name)} /></span>
-              <div class="hm__who2"><b>{profile.display_name}</b><small>{state(profile.status)}</small><small>opuscollect.net/{profile.handle}</small></div>
-            </div>
-            <ul class="rows" role="list">
-              <li><a class="rowi" href="/me"><span class="rowi__t"><b>See my page</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              <li><a class="rowi" href="/account/page"><span class="rowi__t"><b>Customize</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-              <li><a class="rowi" href="/account/profile"><span class="rowi__t"><b>Edit profile</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
-            </ul>
-          </aside>
-        )}
-      </div>
+      {h.people.length > 0 && (
+        <section class="hj-sec" aria-labelledby="hj-fy">
+          <div class="sec-head"><h2 id="hj-fy">For you</h2><a href="/discover">Discover</a></div>
+          <ul class="prow hj-shelf" role="list" data-prow="hj-people">
+            {h.people.map(({ item: p, why }) => (
+              <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.specialtyLabel}
+                extra={why && why !== 'Your city' ? '<small class="hj-why">' + esc(why) + '</small>' : ''} />
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <section class="hm__sec hm__places" aria-labelledby="hm-yours">
-        <div class="sec-head"><h2 id="hm-yours">Yours</h2></div>
-        <div class="hm-grid">
-        <a class="hm-tile" href="/works/mine" style="--h: 196">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.works}></svg>
-          <span class="hm-tile__t">Works</span>
-          <span class="hm-tile__s">Releases and credits.</span>
-        </a>
-        {svcOn && <a class="hm-tile" href="/services" style="--h: 168">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.services}></svg>
-          <span class="hm-tile__t">Services</span>
-          <span class="hm-tile__s">Paid work and projects.</span>
-        </a>}
-        <a class="hm-tile" href="/business" style="--h: 14">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.studio}></svg>
-          <span class="hm-tile__t">Studios</span>
-          <span class="hm-tile__s">Listings and bookings.</span>
-        </a>
-        <a class="hm-tile" href="/clans/mine" style="--h: 216">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.groups}></svg>
-          <span class="hm-tile__t">Groups</span>
-          <span class="hm-tile__s">Your bands and crews.</span>
-        </a>
-        <a class="hm-tile" href="/network" style="--h: 150">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.network}></svg>
-          <span class="hm-tile__t">Network</span>
-          <span class="hm-tile__s">Connections and requests.</span>
-        </a>
-        <a class="hm-tile" href="/world/cities" style="--h: 268">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.city}></svg>
-          <span class="hm-tile__t">Cities</span>
-          <span class="hm-tile__s">Cities you follow.</span>
-        </a>
-        <a class="hm-tile" href="/account" style="--h: 34">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.settings}></svg>
-          <span class="hm-tile__t">Settings</span>
-          <span class="hm-tile__s">Account and appearance.</span>
-        </a>
-        </div>
+      {h.fromOpus.length > 0 && (
+        <section class="hj-sec" aria-labelledby="hj-fo">
+          <div class="sec-head"><h2 id="hj-fo">From Opus</h2><a href="/events">All</a></div>
+          <ul class:list={['hj-plates', { 'hj-plates--one': h.fromOpus.length === 1 }]} role="list">
+            {h.fromOpus.map((e) => (
+              <li>
+                <a class:list={['hj-plate', { 'hj-plate--plain': !e.image }]} href={e.href}>
+                  {e.image && <span class="hj-plate__art" style={bg(e.image)} role="img" aria-label={e.title}></span>}
+                  <span class="hj-plate__c"><small>{e.when}</small><b>{e.title}</b><small>{[e.categoryLabel, e.venue || e.place].filter(Boolean).join(' · ')}</small></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="hj-sec" aria-labelledby="hj-my">
+        <div class="sec-head"><h2 id="hj-my">My Opus</h2></div>
+        <ul class="hj-mine" role="list">
+          {mine.map((m) => (
+            <li><a class="hj-mi" href={m.href}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICON[m.k]} />
+              <b>{m.t}</b>{!!m.n && <span>{m.n}</span>}
+            </a></li>
+          ))}
+        </ul>
       </section>
+
+      {h.line.length > 1 && (
+        <section class="hj-line" aria-label="Your network, by the clock">
+          <p class="hj-line__k">Your network, by the clock<a href="/world">World</a></p>
+          <ol class="hj-line__l" role="list">
+            {h.line.map((c) => (
+              <li class:list={{ 'is-me': c.me }}><b>{c.city}</b><small><time data-tz={c.tz}></time></small></li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import "@/scripts/notice-accept";
-  // Opening Home is reading it: everything except what still waits for an answer is marked read after a moment.
-  const list = document.querySelector('[data-notes]');
-  if (list) setTimeout(() => { fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);
-  document.querySelectorAll<HTMLAnchorElement>('[data-note]').forEach((a) => a.addEventListener('click', () => {
-    fetch('/api/notifications', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read', id: a.dataset.note }) }).catch(() => {});
-  }));
+  import '@/scripts/notice-accept';
+  import '@/scripts/home';
 </script>
-
-<style>
-  #for-you { scroll-margin-top: calc(var(--hdr-h, 56px) + 12px); }
-  html { scroll-behavior: smooth; }
-  .hm__cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(32px, 5vw, 72px); align-items: start; }
-  .hm__cols--solo { grid-template-columns: minmax(0, 1fr); }
-  /* Nothing waiting and no next step: the member's block takes the row, so there is no empty column beside it. */
-  .hm__cols--quiet { grid-template-columns: minmax(0, 1fr); }
-  .hm__cols--quiet .hm__main { display: contents; }
-  @media (min-width: 961px) {
-    .hm__cols--quiet .hm__side { position: static; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: center; gap: clamp(32px, 5vw, 72px); }
-    .hm__cols--quiet .hm__side .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .hm__cols--quiet .hm__side .rows > li + li .rowi::before { top: 14px; bottom: 14px; left: 0; right: auto; width: 1px; height: auto; }
-  }
-  .hm__main { min-width: 0; display: grid; gap: clamp(32px, 4vw, 48px); }
-  .hm__main:empty { display: none; }
-  .hm__sec { min-width: 0; }
-  .hm__places { margin-top: clamp(40px, 6vw, 72px); }
-  .hm__side { display: grid; gap: 20px; position: sticky; top: 24px; }
-
-  .hm__none { display: none; margin: 0; color: var(--text-2); font-size: var(--fs-body); }
-  .hm__none:target { display: block; }
-
-  .hm__list { margin: 0; padding: 0; list-style: none; }
-  .hm__row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line-faint); }
-  .hm__row:first-child { border-top: 0; padding-top: 4px; }
-  .hm__who { display: block; width: 48px; height: 48px; border-radius: 50%; }
-  .hm__who :global(.person__pic) { --person: 48px; display: block; }
-  .hm__txt { margin: 0; font-size: var(--fs-body); line-height: 1.4; color: var(--text-2); }
-  .hm__txt b { font-weight: var(--fw-title); color: var(--text); }
-  .hm__txt small { margin-left: 8px; font-size: var(--fs-meta); color: var(--text-3); }
-  .hm__note { display: block; color: var(--text-3); font-size: var(--fs-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm__row.is-new .hm__txt { color: var(--text); }
-  .hm__row.is-new .hm__who { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
-
-  /* The one first step of a member with no profile: a line, not a card (the same shape as Discover's). */
-  .hm__step { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--h-ctl-lg); padding: var(--s-2) var(--s-4); border-radius: var(--r-panel); background: var(--fill); color: inherit; text-decoration: none; }
-  .hm__step b { min-width: 0; font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm__go { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); font-size: var(--fs-sub); }
-  .hm__step:hover { background: var(--fill-2); }
-  .hm__step:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-
-  .hm__me { display: flex; align-items: center; gap: 16px; }
-  .hm__av { flex: none; display: block; }
-  .hm__av :global(.person__pic) { --person: 88px; }
-  .hm__who2 { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .hm__who2 b { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
-  .hm__who2 small { font-size: var(--fs-sub); color: var(--text-3); overflow-wrap: anywhere; }
-
-  /* Destinations: vivid colour tiles, big labels. Colour is the one place Home is allowed it (Bogo 2026-12-03). */
-  .hm-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
-  .hm-tile { grid-column: span 4; position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 6px; min-height: 200px; padding: 24px; border-radius: var(--r-xl); overflow: hidden; color: #fff; text-decoration: none;
-    background: linear-gradient(150deg, hsl(var(--h) 72% 46%), hsl(calc(var(--h) + 32) 70% 30%)); transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease); }
-  /* Three across; a last tile left alone on its row takes the whole row, so there is never a gap (six tiles, or seven with Services). */
-  .hm-tile:last-child:nth-child(3n + 1) { grid-column: 1 / -1; min-height: 160px; }
-  .hm-tile:hover { transform: translateY(-3px); box-shadow: 0 24px 44px -24px rgba(0, 0, 0, .7); }
-  .hm-tile:active { transform: scale(0.985); }
-  .hm-tile:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-  .hm-tile > svg { width: 40px; height: 40px; margin-bottom: auto; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .hm-tile__t { margin-top: 20px; font-size: 1.625rem; font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.1; }
-  .hm-tile__s { font-size: var(--fs-sub); line-height: 1.4; color: rgba(255, 255, 255, .88); }
-
-  @media (max-width: 1000px) {
-    .hm__cols { grid-template-columns: minmax(0, 1fr); }
-    .hm__side { position: static; }
-    .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .hm-tile, .hm-tile:last-child:nth-child(3n + 1) { grid-column: auto; min-height: 200px; }
-    .hm-tile:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 160px; }
-  }
-  @media (max-width: 640px) {
-    .hm__row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; }
-    .hm__row .btn-app { min-height: var(--h-ctl); }
-    .hm__t { font-size: var(--fs-head); }
-    .hm__me { gap: 14px; }
-    .hm__av :global(.person__pic) { --person: 64px; }
-    /* Tiles: icon and name only, a compact grid, still in colour and well over 44px. */
-    .hm-grid { gap: 10px; }
-    .hm-tile, .hm-tile:last-child:nth-child(odd) { flex-direction: row; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: var(--r-lg); }
-    .hm-tile > svg { width: 24px; height: 24px; margin: 0; flex: none; }
-    .hm-tile__t { margin: 0; min-width: 0; font-size: var(--fs-ui); font-weight: var(--fw-title); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .hm-tile__s { display: none; }
-  }
-</style>

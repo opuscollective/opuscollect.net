@@ -5,6 +5,7 @@
  * The session's folder (Bogo 2026-11-29): the host and the people in it post words and pictures here, during and
  * after. They see all of it; everyone else sees only what an author also put on their own feed.
  */
+import RecentMark from '@/components/ui/RecentMark.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import FeedRow from '@/components/feed/FeedRow.astro';
@@ -55,6 +56,7 @@ const dcCall = s.remote && onDiscord(seat.address);
 const hostFirst = s.host.name.split(' ')[0];
 ---
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
+  {user && user.id !== s.host.userId && !s.past && s.status === 'open' && <RecentMark uid={user.id} kind="session" href={s.href} title={s.title} sub={s.host.name} img={s.host.photo} />}
   <section class="app">
     <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined}>
       <a class="os__back" href="/world?show=sessions"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Sessions</a>
