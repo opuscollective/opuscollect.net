@@ -21,7 +21,8 @@ if (!profile) return Astro.redirect('/start');
 // A linked Spotify artist page (Connected accounts) offers its releases to review and add, one tap each.
 const linkedArtist = artistLinkOn(env) ? (await readConnections(env, user.id).catch(() => null))?.artist ?? null : null;
 // Where to search (Bogo 2026-12-15: "they can choose the platform they want to search"). Spotify only when its keys are set.
-const sources = [{ k: 'all', label: 'All' }, ...(spotifyOn(env) ? [{ k: 'spotify', label: 'Spotify' }] : []), { k: 'apple', label: 'Apple Music' }, { k: 'deezer', label: 'Deezer' }];
+const sources = [{ k: 'all', label: 'All' }, ...(spotifyOn(env) ? [{ k: 'spotify', label: 'Spotify' }] : []), { k: 'apple', label: 'Apple Music' }, { k: 'deezer', label: 'Deezer' }, { k: 'soundcloud', label: 'SoundCloud' }];
+// SoundCloud has no free search (Bogo 2026-12-15: "okay links it is"): its tab asks for a pasted link, which the link lookup already reads.
 const mine = profile.primarySpecialty;
 const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
   .map((k) => ({ k, label: CREDIT_ROLES[k].label }));
@@ -95,6 +96,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     const idle = root.querySelector<HTMLElement>('[data-idle]')!;
     const emptyBox = root.querySelector<HTMLElement>('[data-empty]')!;
     const emptyText = root.querySelector<HTMLElement>('[data-empty-text]')!;
+    const emptyTitle = emptyBox.querySelector<HTMLElement>('h3')!;
     const failedBox = root.querySelector<HTMLElement>('[data-failed]')!;
     const failedText = root.querySelector<HTMLElement>('[data-failed-text]')!;
     const added = root.querySelector<HTMLElement>('[data-added]')!;
@@ -233,6 +235,9 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
       const mine = ++seq;
       if (v.length < 2) { found = []; draw(); say.textContent = ''; return; }
       const link = /https?:\/\//i.test(v);
+      // SoundCloud is by link only: typed words get one plain line, never a search that cannot answer.
+      if (source === 'soundcloud' && !link) { found = []; say.textContent = ''; emptyTitle.textContent = 'Paste a SoundCloud link'; emptyText.textContent = 'Copy the link to the song or tape on SoundCloud and paste it here. The title and cover fill in.'; view('empty'); return; }
+      emptyTitle.textContent = 'Nothing found';
       say.textContent = link ? 'Looking up that link…' : 'Searching…';
       skeletons();
       // A slow catalogue never leaves the page hanging without a way forward.
@@ -270,7 +275,10 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
     srcTabs.forEach((b) => b.addEventListener('click', () => {
       source = b.dataset.src!;
       srcTabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-      if (q.value.trim().length >= 2 && !/https?:\/\//i.test(q.value)) { last = 'search'; clearTimeout(timer); run(); }
+      q.placeholder = source === 'soundcloud' ? 'Paste a SoundCloud link' : 'Search a song or paste a link';
+      if (source === 'soundcloud' && q.value.trim().length < 2) { emptyTitle.textContent = 'Paste a SoundCloud link'; emptyText.textContent = 'Copy the link to the song or tape on SoundCloud and paste it here. The title and cover fill in.'; view('empty'); q.focus(); return; }
+      if (q.value.trim().length < 2) { found = []; draw(); }
+      if (q.value.trim().length >= 2) { last = 'search'; clearTimeout(timer); run(); }
     }));
     // Find my releases: the linked artist page's albums and singles, as a list to review. Each is added only by a tap.
     let last: 'search' | 'mine' = 'search';
