@@ -279,9 +279,9 @@ export type DemoSource = 'upload' | 'link';
  * the provider. When the provider allows embedding (none does yet), a slot that becomes a sandboxed frame only when
  * pressed (src/scripts/demo-player.ts). Only drawn for people `demoAccess` lets listen: the address is restricted.
  */
-export function linkPlayerHtml(p: { url: string; provider: string; name: string; title: string; embed?: string | null; size?: 'lg' | 'sm' }): string {
+export function linkPlayerHtml(p: { url: string; provider: string; name: string; title: string; embed?: string | null; height?: number; size?: 'lg' | 'sm' }): string {
   const ext = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
-  const slot = p.embed ? `<div class="dl__embed" data-embed="${esc(p.embed)}" data-title="${esc(p.title)}" hidden></div>` : '';
+  const slot = p.embed ? `<div class="dl__embed" data-embed="${esc(p.embed)}" data-title="${esc(p.title)}" data-from="${esc(p.name)}" style="--embed-h:${Math.min(Math.max(Math.round(p.height ?? 166), 80), 600)}px" hidden></div>` : '';
   return `<div class="dl${p.size ? ` dl--${p.size}` : ''}" data-link-player data-provider="${esc(p.provider)}">${p.embed
     ? `<button class="btn-app${p.size === 'sm' ? ' btn-app--sm' : ''}" type="button" data-embed-play>Play</button>` : ''}<a class="btn-app${p.size === 'sm' ? ' btn-app--sm' : ''}${p.embed ? ' btn-app--ghost' : ''} dl__go" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer nofollow">${ext}Listen on ${esc(p.name)}</a>${slot}</div>`;
 }

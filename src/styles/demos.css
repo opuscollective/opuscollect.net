@@ -391,7 +391,8 @@
 .dl--lg { padding: var(--s-5); border-radius: var(--r-panel); background: var(--fill); }
 .dl--lg .dl__go { min-height: var(--h-ctl-lg); }
 .dl__embed { flex-basis: 100%; }
-.dl__embed iframe { display: block; width: 100%; height: 166px; border: 0; border-radius: var(--r-md); }
+.dl__embed iframe { display: block; width: 100%; height: var(--embed-h, 166px); border: 0; border-radius: var(--r-md); background: var(--fill-2); color-scheme: normal; }
+.dl[data-open] [data-embed-play] { display: none; }
 .dm-thumb { flex: none; width: 56px; height: 56px; border-radius: var(--r-xs); object-fit: cover; background: var(--fill); }
 
 /* ── Add a demo: the source choice, the link field and the preview. ── */

@@ -1,0 +1,85 @@
+---
+/**
+ * Proof of concept, preview and local builds only (404 in production; opened without an account by `labOpen` in
+ * src/lib/private-access.ts): [untitled]'s own player framed inside an Opus page, from a pasted Embed Code or
+ * embed address. Nothing is saved and nothing is sent to Opus: the pasted text is reduced in the browser to a
+ * validated https://untitled.stream/embed/<id> address, and only that is framed. docs/untitled-integration.md.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { embedTrialOn } from '@/lib/integrations';
+import '@/styles/app.css';
+import '@/styles/demos.css';
+export const prerender = false;
+if (!embedTrialOn(Astro.locals.runtime.env.SITE_ENV)) return new Response(null, { status: 404 });
+// The public example Bogo pointed at (a third-party page frames this address).
+const example = 'https://untitled.stream/embed/Txz2gYoQBUpm';
+---
+<BaseLayout title="[untitled] player test" description="Preview only." noindex assistant={false} messages={false} hideFooter>
+  <section class="app">
+    <div class="pg pg--read ut">
+      <header class="pg-head"><h1 class="pg-title">[untitled] player test</h1></header>
+      <p class="ut__note">Preview only. Nothing here is saved.</p>
+      <form class="ut__form" data-ut novalidate>
+        <label class="field"><span>Embed Code or embed address</span>
+          <textarea class="textarea" name="code" rows="3" maxlength="4000" autocapitalize="off" spellcheck="false">{example}</textarea>
+        </label>
+        <p class="field__error" data-err role="alert" hidden></p>
+        <div class="ut__opts">
+          <label class="field"><span>Height</span>
+            <select class="input" name="h"><option value="166">166</option><option value="352" selected>352</option><option value="480">480</option></select>
+          </label>
+          <label class="ut__chk"><input type="checkbox" name="sandbox" checked /> Sandboxed frame</label>
+          <button class="btn-app" type="submit">Load player</button>
+        </div>
+      </form>
+      <p class="ut__src" data-src hidden></p>
+      <div class="dl dl--lg ut__stage" data-stage hidden>
+        <div class="dl__embed" data-slot></div>
+        <a class="btn-app btn-app--ghost btn-app--sm" data-open target="_blank" rel="noopener noreferrer nofollow">Open on [untitled]</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { parseDemoLink, embedSrcOf } from '@/lib/integrations';
+  const form = document.querySelector<HTMLFormElement>('[data-ut]');
+  if (form) {
+    const err = document.querySelector<HTMLElement>('[data-err]')!, out = document.querySelector<HTMLElement>('[data-src]')!;
+    const stage = document.querySelector<HTMLElement>('[data-stage]')!, slot = document.querySelector<HTMLElement>('[data-slot]')!;
+    const open = document.querySelector<HTMLAnchorElement>('[data-open]')!;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = new FormData(form);
+      const c = parseDemoLink(String(d.get('code') ?? ''), { trial: true });
+      const src = c.ok ? embedSrcOf(c.provider, c.url, true) : null;
+      if (!c.ok || !src) {
+        err.textContent = c.ok ? 'That is a link, not an embed address. It would open on ' + c.host + '.' : c.error;
+        err.hidden = false; stage.hidden = true; out.hidden = true; slot.replaceChildren();
+        return;
+      }
+      err.hidden = true;
+      const f = document.createElement('iframe');
+      f.src = src; f.title = '[untitled] player';
+      if (d.get('sandbox')) f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms');
+      f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      slot.style.setProperty('--embed-h', Number(d.get('h')) + 'px');
+      slot.replaceChildren(f);
+      open.href = src;
+      out.textContent = 'Framing ' + src; out.hidden = false; stage.hidden = false;
+    });
+  }
+</script>
+
+<style>
+  .ut { display: grid; gap: var(--s-4); }
+  .ut__note, .ut__src { margin: 0; color: var(--text-2); font-size: var(--fs-sub); overflow-wrap: anywhere; }
+  .ut__form { display: grid; gap: var(--s-3); }
+  .ut__opts { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-3); }
+  .ut__opts .field { width: 112px; }
+  .ut__chk { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--h-ctl); font-size: var(--fs-sub); }
+  .ut__opts .btn-app { margin-left: auto; }
+  .ut__stage { display: grid; gap: var(--s-3); justify-items: start; }
+  .ut__stage .dl__embed { width: 100%; }
+</style>

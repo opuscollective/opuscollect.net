@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INTEGRATIONS, canEmbed, integration, listenName, parseDemoLink, titleFromLink, withCap, LINK_MAX } from '../src/lib/integrations.ts';
+import { INTEGRATIONS, canEmbed, embedSrcOf, embedTrialOn, iframeSrc, integration, listenName, parseDemoLink, titleFromLink, withCap, LINK_MAX } from '../src/lib/integrations.ts';
 
 test('the registry says only what exists', () => {
   assert.deepEqual(withCap('signIn').map((p) => p.id).sort(), ['discord', 'spotify']);
@@ -43,4 +43,40 @@ test('listen name and a title from the address alone', () => {
   assert.equal(titleFromLink('https://untitled.stream/library/track/aB3dE5fG7h'), '');
   assert.equal(titleFromLink('https://example.com/123456'), '');
   assert.equal(titleFromLink('not a url'), '');
+});
+
+test('the [untitled] player is a trial: never in production, only its own embed address', () => {
+  const E = 'https://untitled.stream/embed/Txz2gYoQBUpm';
+  assert.equal(embedTrialOn('production'), false);
+  assert.equal(embedTrialOn(undefined), false);
+  assert.equal(embedTrialOn('preview'), true);
+  // Production: not drawn, and neither the embed address nor an Embed Code is accepted.
+  assert.equal(canEmbed('untitled'), false);
+  assert.equal(embedSrcOf('untitled', E), null);
+  assert.equal(parseDemoLink(E).ok, false);
+  assert.equal(parseDemoLink(`<iframe src="${E}"></iframe>`).ok, false);
+  // Trial: the address, or the code reduced to it; query, fragment and every other attribute are dropped.
+  assert.equal(canEmbed('untitled', true), true);
+  assert.equal(canEmbed('soundcloud', true), false);
+  assert.equal(embedSrcOf('untitled', E + '?autoplay=1#x', true), E);
+  const code = parseDemoLink(`<iframe src="${E}?a=1" allow="picture-in-picture" onload="alert(1)" allowfullscreen loading="lazy"></iframe><script>x</script>`, { trial: true });
+  assert.deepEqual(code, { ok: true, url: E, provider: 'untitled', host: 'untitled.stream' });
+  assert.deepEqual(parseDemoLink(E, { trial: true }), { ok: true, url: E, provider: 'untitled', host: 'untitled.stream' });
+  // A share link is never converted by guessing: it stays a link that opens on [untitled].
+  const share = parseDemoLink('https://untitled.stream/library/project/AbCd1234', { trial: true });
+  assert.equal(share.ok && embedSrcOf(share.provider, share.url, true), null);
+  // Anything that is not exactly their embed address is refused or left a link.
+  for (const bad of [
+    '<iframe src="https://evil.example/embed/Txz2gYoQBUpm"></iframe>',
+    '<iframe src="https://untitled.stream.evil.example/embed/Txz2gYoQBUpm"></iframe>',
+    '<iframe src="javascript:alert(1)"></iframe>',
+    '<iframe src="http://untitled.stream/embed/Txz2gYoQBUpm"></iframe>',
+    '<iframe src="https://untitled.stream/library/track/AbCd1234"></iframe>',
+    '<iframe srcdoc="<script>1</script>"></iframe>',
+    '<iframe src="https://user@untitled.stream/embed/Txz2gYoQBUpm"></iframe>',
+  ]) assert.equal(parseDemoLink(bad, { trial: true }).ok, false, bad);
+  for (const u of ['https://sub.untitled.stream/embed/Txz2gYoQBUpm', 'https://untitled.stream/embed/Txz2gYoQBUpm/extra', 'https://untitled.stream/embed/../x', 'https://untitled.stream/embed/short'])
+    assert.equal(embedSrcOf('untitled', u, true), null, u);
+  assert.equal(iframeSrc('<iframe width=1 src=\'https://a.example/x?a=1&amp;b=2\'>'), 'https://a.example/x?a=1&b=2');
+  assert.equal(iframeSrc('https://untitled.stream/embed/Txz2gYoQBUpm'), null);
 });

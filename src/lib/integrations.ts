@@ -27,9 +27,16 @@ export interface Integration {
   enabled: boolean;
   /**
    * The embed address for a link, when `caps.embed` is on. Built from the parsed link only (never fetched).
-   * No provider has one in this pass.
+   * Only an address that is already the provider's own embed address is used; a share link is never converted by guessing.
    */
   embedSrc?: (url: URL) => string | null;
+  /**
+   * A proof of concept: the player is drawn on preview and local builds only (`trial` below), never in production,
+   * whatever `caps.embed` says. See docs/untitled-integration.md.
+   */
+  embedTrial?: boolean;
+  /** The frame's height in px (the provider's player decides its own layout inside it). */
+  embedHeight?: number;
 }
 
 const OFF: Capabilities = { signIn: false, catalogue: false, linkDemo: false, embed: false };
@@ -42,7 +49,11 @@ export const INTEGRATIONS: readonly Integration[] = [
   // Continue with Discord and remote sessions in the Opus Discord.
   { id: 'discord', name: 'Discord', hosts: ['discord.com'], caps: { ...OFF, signIn: true }, enabled: true },
   // [untitled]: private links to unreleased music. Link only; embedding waits on their confirmation.
-  { id: 'untitled', name: '[untitled]', hosts: ['untitled.stream'], path: /^\/(?:library\/)?(?:track|project|playlist|album|t|p|s)\/[A-Za-z0-9_-]{4,}/, caps: { ...OFF, linkDemo: true }, enabled: true },
+  // Trial: on preview builds a pasted Embed Code (or its /embed/<id> address) is drawn as [untitled]'s own player.
+  {
+    id: 'untitled', name: '[untitled]', hosts: ['untitled.stream'], path: /^\/(?:library\/)?(?:track|project|playlist|album|t|p|s)\/[A-Za-z0-9_-]{4,}/, caps: { ...OFF, linkDemo: true }, enabled: true,
+    embedTrial: true, embedHeight: 352, embedSrc: (u) => untitledEmbed(u),
+  },
   { id: 'soundcloud', name: 'SoundCloud', hosts: ['soundcloud.com', 'on.soundcloud.com'], path: /^\/[^/]+\/[^/]+/, caps: { ...OFF, linkDemo: true }, enabled: true },
   // Anything else on https: shown as a plain link with the site's own name.
   { id: 'link', name: 'the web', hosts: [], caps: { ...OFF, linkDemo: true }, enabled: true },
@@ -50,8 +61,46 @@ export const INTEGRATIONS: readonly Integration[] = [
 
 export const integration = (id: unknown): Integration | null => INTEGRATIONS.find((p) => p.id === id && p.enabled) ?? null;
 export const withCap = (cap: keyof Capabilities) => INTEGRATIONS.filter((p) => p.enabled && p.caps[cap]);
-/** May this provider's player be drawn inside Opus? False for every provider in this pass. */
-export const canEmbed = (id: unknown) => !!integration(id)?.caps.embed;
+/**
+ * May this provider's player be drawn inside Opus? False for every provider in production. `trial` is true only on
+ * preview and local builds (`embedTrialOn`), where a provider marked `embedTrial` is drawn as a proof of concept.
+ */
+export const canEmbed = (id: unknown, trial = false) => { const p = integration(id); return !!p && (p.caps.embed || (trial && !!p.embedTrial)); };
+/** The one place that decides a trial is on: any build that is not production. */
+export const embedTrialOn = (siteEnv: unknown) => siteEnv === 'preview' || siteEnv === 'development';
+
+/**
+ * [untitled]'s embed address, exactly as seen in use on a third-party page (2026-12-15):
+ * https://untitled.stream/embed/<id>, the id 12 letters and digits there; 8 to 32 accepted. Query and fragment are dropped.
+ */
+const UNTITLED_EMBED = /^\/embed\/([A-Za-z0-9]{8,32})\/?$/;
+function untitledEmbed(u: URL): string | null {
+  if (u.protocol !== 'https:' || u.hostname.toLowerCase() !== 'untitled.stream' || u.port || u.username || u.password) return null;
+  const m = UNTITLED_EMBED.exec(u.pathname);
+  return m ? 'https://untitled.stream/embed/' + m[1] : null;
+}
+
+/**
+ * The address to frame for a stored link, or null (then the link opens on the provider). Rebuilt from the parsed
+ * address every time; nothing a member typed reaches the page as markup.
+ */
+export function embedSrcOf(provider: unknown, url: string, trial = false): string | null {
+  const p = integration(provider);
+  if (!p?.embedSrc || !canEmbed(p.id, trial)) return null;
+  try { return p.embedSrc(new URL(url)); } catch { return null; }
+}
+export const embedHeightOf = (provider: unknown) => integration(provider)?.embedHeight ?? 166;
+
+/**
+ * A pasted Embed Code: the address of its first iframe, and nothing else from it (attributes, scripts and styles are
+ * thrown away). Null when it is not an iframe snippet. The address still has to pass `parseDemoLink` like any link.
+ */
+export function iframeSrc(raw: string): string | null {
+  if (raw.length > 4000 || !/<iframe[\s>]/i.test(raw)) return null;
+  const m = /<iframe\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(raw);
+  const v = (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').replace(/&amp;/g, '&').trim();
+  return v || null;
+}
 
 const hostIs = (host: string, list: readonly string[]) => list.some((h) => host === h || host.endsWith('.' + h));
 
@@ -65,9 +114,16 @@ export type LinkCheck = { ok: true; url: string; provider: IntegrationId; host: 
  * user name or password), not too long, and when the host is a known provider, a path that is a track or project.
  * Returns the cleaned address (fragment dropped) and which provider it is.
  */
-export function parseDemoLink(raw: unknown): LinkCheck {
-  const s = typeof raw === 'string' ? raw.trim() : '';
+export function parseDemoLink(raw: unknown, opts: { trial?: boolean } = {}): LinkCheck {
+  let s = typeof raw === 'string' ? raw.trim() : '';
   if (!s) return { ok: false, error: 'Paste the link first.' };
+  // Trial builds: a pasted Embed Code is reduced to its address, which must then be a provider's own embed address.
+  let fromCode = false;
+  if (opts.trial && /<iframe[\s>]/i.test(s)) {
+    const src = iframeSrc(s);
+    if (!src) return { ok: false, error: 'That embed code has no player address in it.' };
+    s = src; fromCode = true;
+  }
   if (s.length > LINK_MAX) return { ok: false, error: 'That link is too long.' };
   if (/[\s<>"'`\\]/.test(s)) return { ok: false, error: 'That doesn’t look like a link.' };
   let u: URL;
@@ -81,12 +137,17 @@ export function parseDemoLink(raw: unknown): LinkCheck {
   u.hash = '';
   const known = INTEGRATIONS.find((p) => p.enabled && p.hosts.length && hostIs(host, p.hosts));
   if (known) {
+    // A provider's embed address, on a build where its player may be drawn: kept in its clean form.
+    const emb = canEmbed(known.id, !!opts.trial) && known.embedSrc ? known.embedSrc(u) : null;
+    if (emb) return { ok: true, url: emb, provider: known.id, host };
+    if (fromCode) return { ok: false, error: `That isn’t an embed code from ${known.name}.` };
     if (!known.caps.linkDemo) return { ok: false, error: `${known.name} links can’t be added as a demo. Upload the audio instead.` };
     if (known.path && !known.path.test(u.pathname) && !(known.id === 'soundcloud' && host === 'on.soundcloud.com' && u.pathname.length > 2)) {
       return { ok: false, error: `Use the link to the track on ${known.name}.` };
     }
     return { ok: true, url: u.toString(), provider: known.id, host };
   }
+  if (fromCode) return { ok: false, error: 'Embed codes from that site can’t be played here. Paste the link instead.' };
   if (!integration('link')) return { ok: false, error: 'Links aren’t accepted here yet.' };
   return { ok: true, url: u.toString(), provider: 'link', host };
 }

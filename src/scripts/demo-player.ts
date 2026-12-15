@@ -6,6 +6,7 @@
  * States on `data-state`: idle, loading, playing, paused, error. `--p` is how far it has played, `--b` how far it is loaded.
  */
 import { clock } from '@/lib/demos';
+import { embedSrcOf } from '@/lib/integrations';
 
 let audio: HTMLAudioElement | null = null;
 let active: HTMLElement | null = null;
@@ -76,19 +77,23 @@ function ensureAudio() {
 // ---------- provider embeds (off for every provider in this pass; see src/lib/integrations.ts) ----------
 /** The one third-party frame alive on the page, if any. Never more than one: a list never holds several players from outside. */
 let frame: HTMLIFrameElement | null = null;
-function closeFrame() { if (!frame) return; const slot = frame.parentElement; frame.remove(); frame = null; if (slot) slot.hidden = true; }
+function closeFrame() { if (!frame) return; const slot = frame.parentElement; frame.remove(); frame = null; if (slot) { slot.hidden = true; slot.closest('[data-link-player]')?.removeAttribute('data-open'); } }
 /** Pressing play on a link Demo whose provider allows embedding: stop Opus's player, then make the frame (and only then). */
 function openFrame(slot: HTMLElement) {
-  const src = slot.dataset.embed;
-  if (!src || !/^https:\/\//.test(src)) return;
+  // Only an address the registry itself would build is ever framed, whatever the markup says.
+  const src = slot.dataset.embed ? embedSrcOf(slot.closest<HTMLElement>('[data-link-player]')?.dataset.provider, slot.dataset.embed, true) : null;
+  if (!src) return;
   audio?.pause();
   closeFrame();
   const f = document.createElement('iframe');
-  f.src = src; f.title = (slot.dataset.title || 'Demo') + ' player'; f.loading = 'lazy';
-  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups');
-  f.setAttribute('allow', 'autoplay; encrypted-media');
-  f.referrerPolicy = 'no-referrer';
+  f.src = src; f.title = (slot.dataset.title || 'Demo') + ', played by ' + (slot.dataset.from || 'its host');
+  // The provider's own player, whole: its branding, controls and sign-in decide what plays. It can open its own
+  // site in a new tab, and nothing else: no access to this page, no navigating it away.
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms');
+  f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
   slot.replaceChildren(f); slot.hidden = false; frame = f;
+  slot.closest('[data-link-player]')?.setAttribute('data-open', '');
 }
 
 function start(el: HTMLElement, at?: number) {

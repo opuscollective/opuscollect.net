@@ -9,7 +9,7 @@
  * address exists, so nothing can be learned by guessing: pages go to sign-in, APIs get 401, media gets 404.
  */
 import { PRIVATE_EARLY_ACCESS, PUBLIC_PROFILE_LINKS } from '@/lib/features';
-import { classify, indexable, publicProfileRequest, safeNext } from '@/lib/private-access';
+import { classify, indexable, labOpen, publicProfileRequest, safeNext } from '@/lib/private-access';
 import { COOKIE, HINT } from './session';
 import { isRevoked } from './revoke';
 import { sha256 } from './util';
@@ -74,6 +74,8 @@ export async function privateGate(request: Request, env: Env): Promise<Response 
   const url = new URL(request.url);
   const kind = classify(url.pathname);
   if (kind === 'open') return null;
+  // Preview and local builds only: a listed test page (no member data) opens without an account.
+  if ((request.method === 'GET' || request.method === 'HEAD') && labOpen(url.pathname, env.SITE_ENV)) return null;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'x-robots-tag': NOINDEX } });
   if (await memberOf(request, env)) return null;
   if (await publicProfileOk(request, env, url)) return null;
