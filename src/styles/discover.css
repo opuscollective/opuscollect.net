@@ -183,3 +183,18 @@
 @media (max-width: 960px) { .dv-pp .btn-app, .dv-lead__foot .btn-app { min-height: var(--h-ctl); } }
 .dv-room.is-hidden, .dv-lead.is-hidden { padding: var(--s-2); background: none; box-shadow: none; }
 @media (max-width: 430px) { .dv-dm__t { display: inline-block; padding-block: 10px; } .dv-x--on { width: var(--h-ctl); height: var(--h-ctl); } }
+
+/* Desktop (audit 2026-12-14): the lead is one composition, the song's words on the left and the waveform and play control
+   on the right, instead of a 540px tower with the waveform four screens wide. The hide control stands in the corner. */
+@media (min-width: 961px) {
+  .dv-lead { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: clamp(32px, 4vw, 64px); row-gap: var(--s-3); align-content: center; align-items: start; }
+  .dv-lead > * { grid-column: 1; }
+  .dv-lead > .dp { grid-column: 2; grid-row: 1 / span 6; align-self: center; }
+  .dv-lead__top .dv-x { position: absolute; top: var(--s-3); right: var(--s-3); margin: 0; }
+  .dv-lead__foot { margin-top: var(--s-2); }
+}
+/* Demo cards on a wide screen share the row instead of leaving it half empty. */
+@media (min-width: 961px) {
+  .dv-shelf:has(> .dv-dm) { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 380px)); overflow: visible; }
+  .dv-shelf > .dv-dm, .dv-shelf > li > .dv-dm { width: auto; }
+}

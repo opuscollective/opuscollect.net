@@ -4,8 +4,8 @@
  * A strict two-column gallery: two equal columns, one gap, one card height, one radius.
  *   Collective (full width, directly below the hero)
  *   Studios  | Works
- *   Events   | Venues
  *   Airplay  | Charts
+ *   Venues (full width)
  *   Opus Verified (a slim strip on the same outer edges)
  * Every card shares one composition: a text zone (title, line, action, centered) above a visual zone whose visual is
  * centered on the card. Layout is Grid and Flexbox; nothing is placed by hand-tuned offsets.
@@ -96,35 +96,6 @@ const SEGS: [[number, number], [number, number]][] = [
       </div>
     </article>
 
-    <article class="tile tile--white tile--events" aria-labelledby="pt-events" data-reveal>
-      <div class="tile__text">
-        <h2 class="tile__name" id="pt-events">Events</h2>
-        <p class="tile__line">Make something happen.</p>
-        <div class="tile__actions"><a class="tile__btn tile__btn--go tile__link" href="/events">Explore Events</a></div>
-      </div>
-      <!-- Three date tiles: a sense of what's ahead, not real dates or events. -->
-      <div class="tile__media dates" aria-hidden="true">
-        <span class="date date--side date--a"><small>Fri</small><b>12</b></span>
-        <span class="date date--b"><small>Sat</small><b>13</b><i></i></span>
-        <span class="date date--side date--c"><small>Sun</small><b>14</b></span>
-      </div>
-    </article>
-
-    <article class="tile tile--dark tile--venues tone-dark" aria-labelledby="pt-venues" data-reveal style="--d:0.08s">
-      <span class="tile__soon">Coming soon</span>
-      <div class="tile__text">
-        <h2 class="tile__name" id="pt-venues">Venues</h2>
-        <p class="tile__line">Find the room that fits your sound. Venue pages are on the way.</p>
-        <div class="tile__actions"><a class="tile__btn tile__btn--go tile__link" href="/venues">Explore venues</a></div>
-      </div>
-      <!-- A drawn stage: one light, one floor, on the card's centerline. -->
-      <div class="tile__media stage" aria-hidden="true">
-        <span class="stage__beam"></span>
-        <span class="stage__spot"></span>
-        <span class="stage__floor"></span>
-      </div>
-    </article>
-
     <article class="tile tile--ink tile--airplay tone-dark" aria-labelledby="pt-airplay" data-reveal>
       <span class="tile__soon">Coming soon</span>
       <div class="tile__text">
@@ -150,6 +121,21 @@ const SEGS: [[number, number], [number, number]][] = [
         <ul class="cities" role="list" aria-label="Cities Charts will cover">
           {CITIES.map((c, i) => <li style={`--o:${OPACITY[i]};--i:${i}`}>{c}</li>)}
         </ul>
+      </div>
+    </article>
+
+    <article class="tile tile--dark tile--venues tone-dark" aria-labelledby="pt-venues" data-reveal style="--d:0.08s">
+      <span class="tile__soon">Coming soon</span>
+      <div class="tile__text">
+        <h2 class="tile__name" id="pt-venues">Venues</h2>
+        <p class="tile__line">Find the room that fits your sound. Venue pages are on the way.</p>
+        <div class="tile__actions"><a class="tile__btn tile__btn--go tile__link" href="/venues">Explore venues</a></div>
+      </div>
+      <!-- A drawn stage: one light, one floor, on the card's centerline. -->
+      <div class="tile__media stage" aria-hidden="true">
+        <span class="stage__beam"></span>
+        <span class="stage__spot"></span>
+        <span class="stage__floor"></span>
       </div>
     </article>
 
@@ -239,24 +225,6 @@ const SEGS: [[number, number], [number, number]][] = [
     .tile--works:hover .covers__c { transform: translateY(-4px); }
   }
 
-  /* Events: three date tiles, mirrored around the one in front. */
-  .date { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: none;
-    width: min(30cqw, 160px); aspect-ratio: 1; border-radius: var(--r-inner); background: #fff; color: #141416;
-    box-shadow: 0 1px 0 rgba(20, 16, 12, 0.04), 0 24px 50px -24px rgba(20, 16, 12, 0.35), 0 0 0 1px rgba(20, 16, 12, 0.06); transition: transform calc(var(--m-card) * 1.4) var(--m-ease); }
-  .date--b { z-index: 2; }
-  .date--side { width: min(24cqw, 128px); opacity: .72; }
-  .date--a { margin-right: max(-4cqw, -22px); transform: rotate(-5deg); }
-  .date--c { margin-left: max(-4cqw, -22px); transform: rotate(5deg); }
-  .date small { font-size: clamp(11px, 2.4cqw, 13px); letter-spacing: 0.1em; text-transform: uppercase; color: #8b867f; }
-  .date b { font-size: clamp(32px, 8cqw, 54px); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
-  .date--side b { font-size: clamp(26px, 6.4cqw, 42px); }
-  .date i { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: #0071e3; }
-  @media (hover: hover) {
-    .tile--events:hover .date--a { transform: translateX(-6px) rotate(-7deg); }
-    .tile--events:hover .date--c { transform: translateX(6px) rotate(7deg); }
-    .tile--events:hover .date--b { transform: translateY(-4px); }
-  }
-
   /* Venues: one light on an empty stage, on the same centerline as the words. On hover the light comes up. */
   .stage { flex-direction: column; justify-content: flex-end; margin-top: 0; }
   .stage__beam { flex: 1; width: min(64cqw, 420px); max-height: 300px;
@@ -299,6 +267,9 @@ const SEGS: [[number, number], [number, number]][] = [
   .web__nodes .web__mid { fill: rgba(244, 242, 238, 0.92); }
   .web__nodes .web__core { fill: #2997ff; }
   @media (hover: hover) { .tile--collective:hover .web__lines line { stroke: rgba(244, 242, 238, 0.26); } }
+
+  /* Venues: the last card, full width, so the gallery ends on a whole row. */
+  .tile--venues { grid-column: 1 / -1; --card-h: clamp(420px, 34vw, 520px); }
 
   /* Opus Verified: one slim line on the same outer edges, seal, statement and the way in. */
   .vstrip { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px 22px; padding: 26px 28px;

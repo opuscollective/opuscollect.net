@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { addNote, answerRequest, deleteDemo, deleteNote, inviteCollaborator, linkWork, removeCollaborator, requestDemo, setCollaborator, updateDemo, withdrawRequest } from '@/server/demos';
+import { addNote, answerRequest, deleteDemo, saveDemo, deleteNote, inviteCollaborator, linkWork, removeCollaborator, requestDemo, setCollaborator, updateDemo, withdrawRequest } from '@/server/demos';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
@@ -8,7 +8,7 @@ export const prerender = false;
  * POST { action, ... } on one Demo. Every action checks who is asking on the server.
  * request { kind: 'contribute' | 'session', note } · withdraw { requestId } · accept | decline { requestId } (owner)
  * invite { handle } · access { userId, canDownload?, canContribute? } · remove { userId } (owner) · leave
- * note { body, fileId?, k? } · request also takes k (the private-link token) · unnote { noteId } · work { workId | null } (owner)
+ * save { on, k? } (a member who may listen; private to them) · note { body, fileId?, k? } · request also takes k (the private-link token) · unnote { noteId } · work { workId | null } (owner)
  */
 export const POST: APIRoute = async ({ locals, params, request }) => {
   try {
@@ -26,13 +26,14 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
       case 'leave': return json(await removeCollaborator(env, user, id, null));
       case 'note': return json(await addNote(env, user, id, b.body, b.fileId, b.k));
       case 'unnote': return json(await deleteNote(env, user, id, b.noteId));
+      case 'save': return json(await saveDemo(env, user, id, b.on !== false, b.k));
       case 'work': return json(await linkWork(env, user, id, b.workId));
       default: throw new HttpError(400, 'Unknown action.');
     }
   } catch (e) { return fail(e); }
 };
 
-/** PATCH: the owner changes the title, context, needs, audience ('public' | 'connections' | 'link' | 'private'; the older visibility still works), { newLink: true } for a new private link, BPM, key or genre. */
+/** PATCH: the owner changes the title, context, needs, audience ('public' | 'connections' | 'link' | 'private'; the older visibility still works), { newLink: true } for a new private link, BPM, key or genre, and a link Demo's { link }. */
 export const PATCH: APIRoute = async ({ locals, params, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');

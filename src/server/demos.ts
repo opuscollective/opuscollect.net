@@ -14,7 +14,10 @@
  * Safe before migration 0031 reaches a database (`demosReady`).
  */
 import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
-  type Audience, type DemoAccess, type NeedKey, type Visibility } from '@/lib/demos';
+  demoPath, slugCandidates, slugOwns, slugWords, titleSlug, shortId, artSrc, ART_MAX_BYTES, SHORT_ID,
+  type Audience, type DemoAccess, type NeedKey, type Visibility, type DemoSource } from '@/lib/demos';
+import { parseDemoLink, listenName, canEmbed, integration } from '@/lib/integrations';
+import { ImageFileError, stripJpeg } from '@/lib/image-strip';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
@@ -41,6 +44,20 @@ export function hasAudienceColumns(db: D1Database): Promise<boolean> {
   return audCols;
 }
 
+let postCols: Promise<boolean> | null = null;
+/**
+ * Whether migration 0047 is here: demos.source / link_url / provider / artwork_key and the demo_saves table.
+ * Before it, Add link, details artwork and Save are simply not offered, and every Demo is an upload.
+ */
+export function hasPostColumns(db: D1Database): Promise<boolean> {
+  postCols ??= Promise.all([
+    db.prepare('PRAGMA table_info(demos)').all<{ name: string }>(),
+    db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'demo_saves'").first(),
+  ]).then(([c, t]) => !!t && ['source', 'link_url', 'provider', 'artwork_key'].every((n) => c.results.some((x) => x.name === n))).catch(() => false);
+  void postCols.then((ok) => { if (!ok) postCols = null; });
+  return postCols;
+}
+
 /** Same answer in the same time for any token of the same length; a wrong length is rejected at once (the length is not secret). */
 function sameToken(a: string, b: string): boolean {
   if (!a || a.length !== b.length) return false;
@@ -58,7 +75,12 @@ export interface DemoFile {
   ms: number; bytes: number; peaks: number[] | null; at: number; by: DemoPerson; mine: boolean; isCurrent: boolean;
   downloadable: boolean; canDownload: boolean; review: '' | 'new' | 'changes' | 'accepted'; reviewNote: string; src: string;
 }
+/** A link Demo's address and provider. Restricted metadata: only put where the viewer may listen. */
+export interface DemoLink { url: string; provider: string; name: string; embed: boolean }
 export interface DemoCard {
+  source: DemoSource; link: DemoLink | null;
+  /** The artwork through the Worker (same rule as the audio), or null. */
+  art: string | null;
   id: string; href: string; title: string; context: string; needs: NeedKey[]; visibility: Visibility; audience: Audience; bpm: number | null; musicKey: string; genre: string;
   owner: DemoPerson; mine: boolean; updatedAt: number; createdAt: number; finished: boolean;
   /** The current version, when this viewer may hear it. */
@@ -72,6 +94,7 @@ export interface DemoSessionRow { id: string; href: string; title: string; when:
 interface Row {
   id: string; owner_user_id: string; title: string; context: string; needs: string; visibility: Visibility; bpm: number | null; music_key: string; genre: string;
   audience?: string; link_token?: string | null;
+  source?: DemoSource | null; link_url?: string | null; provider?: string | null; artwork_key?: string | null;
   current_file_id: string | null; work_id: string | null; finished_at: number | null; status: 'pending' | 'active' | 'removed'; created_at: number; updated_at: number;
 }
 interface FileRow {
@@ -191,11 +214,33 @@ async function planAudience(db: D1Database, cur: { visibility: Visibility; audie
   return { visibility, audience, token, cols, was, want };
 }
 
-/** Makes the Demo; its first file is sent next (`uploadFile`), and it does not exist for anyone until that lands. Private unless asked otherwise. */
+/** A new id whose first SHORT_ID characters no other Demo has, so its permanent address is never ambiguous. */
+async function freshId(db: D1Database): Promise<string> {
+  for (let i = 0; i < 6; i++) {
+    const id = randomId(12), p = shortId(id);
+    const taken = await db.prepare('SELECT 1 AS x FROM demos WHERE id >= ? AND id < ? LIMIT 1').bind(p, p + '~').first();
+    if (!taken) return id;
+  }
+  throw new HttpError(503, 'Please try again.');
+}
+
+/**
+ * Makes the Demo. An upload's first file is sent next (`uploadFile`), and it does not exist for anyone until that lands.
+ * A link Demo (`source: 'link'`, migration 0047) is live at once: its address is checked here and never requested.
+ * Private unless asked otherwise.
+ */
 export async function createDemo(env: Env, user: SessionUser, body: Record<string, unknown>) {
   const db = env.DB;
   if (!(await demosReady(db))) throw new HttpError(503, 'Demos open here soon.');
   mustBeMember(user, 'adding a demo');
+  const isLink = body.source === 'link';
+  let link: { url: string; provider: string } | null = null;
+  if (isLink) {
+    if (!(await hasPostColumns(db))) throw new HttpError(409, 'Links aren’t available here yet. Upload the audio instead.');
+    const c = parseDemoLink(body.link);
+    if (!c.ok) throw new HttpError(400, c.error, 'link');
+    link = { url: c.url, provider: c.provider };
+  }
   const title = line(body.title, L.titleMax);
   if (!title) throw new HttpError(400, 'Give it a name.', 'title');
   const plan = await planAudience(db, null, { audience: body.audience, visibility: body.visibility === 'shared' ? 'private' : body.visibility });
@@ -203,11 +248,17 @@ export async function createDemo(env: Env, user: SessionUser, body: Record<strin
   if (visibility === 'public') await mustBePublished(db, user, 'making a demo public');
   await sweep(env, user.id);
   await limit(db, `demo-new:${user.id}`, L.demosPerDay, 86_400_000);
-  const id = randomId(12), t = now(), x = details(body);
-  await db.prepare(`INSERT INTO demos (id, owner_user_id, title, context, needs, visibility, bpm, music_key, genre, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
-    .bind(id, user.id, title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, t, t).run();
+  const id = await freshId(db), t = now(), x = details(body);
+  await db.prepare(`INSERT INTO demos (id, owner_user_id, title, context, needs, visibility, bpm, music_key, genre, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, user.id, title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, link ? 'active' : 'pending', t, t).run();
   if (plan.cols && plan.want !== 'private' && plan.want !== 'public') await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, id).run();
-  return { id, href: '/demos/' + id };
+  if (link) {
+    await db.prepare("UPDATE demos SET source = 'link', link_url = ?, provider = ? WHERE id = ?").bind(link.url, link.provider, id).run();
+    await track(env, user.id, 'demo_uploaded');
+    if (visibility === 'public') await track(env, user.id, 'demo_published');
+  } else if (await hasPostColumns(db)) await db.prepare("UPDATE demos SET source = 'upload' WHERE id = ?").bind(id).run();
+  const handle = await publishedHandle(db, user.id);
+  return { id, href: demoPath({ id, title, handle }, plan.want === 'link' ? plan.token : null), linkToken: plan.want === 'link' ? plan.token : null };
 }
 
 export async function updateDemo(env: Env, user: SessionUser, id: string, body: Record<string, unknown>) {
@@ -223,12 +274,20 @@ export async function updateDemo(env: Env, user: SessionUser, id: string, body: 
   await db.prepare('UPDATE demos SET title = ?, context = ?, needs = ?, visibility = ?, bpm = ?, music_key = ?, genre = ?, updated_at = ? WHERE id = ?')
     .bind(title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, now(), d.id).run();
   if (plan?.cols) await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, d.id).run();
+  // A link Demo's "Replace audio" is a new address on the same or another provider (checked, never requested).
+  if (body.link !== undefined && d.source === 'link') {
+    const c = parseDemoLink(body.link);
+    if (!c.ok) throw new HttpError(400, c.error, 'link');
+    await db.prepare('UPDATE demos SET link_url = ?, provider = ? WHERE id = ?').bind(c.url, c.provider, d.id).run();
+  }
   // No longer public: requests nobody answered are closed, so nothing lingers that the owner can no longer see a reason for.
   if (d.visibility === 'public' && visibility !== 'public') await db.prepare("UPDATE demo_requests SET status = 'declined', answered_at = ? WHERE demo_id = ? AND status = 'pending'").bind(now(), d.id).run();
   if (plan && plan.want !== plan.was) await audit(db, user.id, 'demo.visibility', { id: d.id, from: plan.was, to: plan.want });
   else if (plan && body.newLink === true) await audit(db, user.id, 'demo.link.new', { id: d.id });
   if (visibility === 'public' && d.visibility !== 'public') await track(env, user.id, 'demo_published');
-  return { ok: true, audience: plan ? plan.want : audienceOf(d.visibility, d.audience), linkToken: plan ? plan.token : null };
+  const token = plan ? plan.token : d.visibility === 'shared' && d.audience === 'link' ? d.link_token ?? null : null;
+  return { ok: true, audience: plan ? plan.want : audienceOf(d.visibility, d.audience), linkToken: plan ? plan.token : null,
+    href: demoPath({ id: d.id, title, handle: await publishedHandle(db, user.id) }, token) };
 }
 
 /** Deletes the Demo and every file in it, other people's contributions included. Cannot be undone. */
@@ -236,7 +295,9 @@ export async function deleteDemo(env: Env, user: SessionUser, id: string) {
   const { d, a } = await open(env.DB, id, user);
   if (a.role !== 'owner') throw notFound();
   const { results } = await env.DB.prepare('SELECT r2_key FROM demo_files WHERE demo_id = ?').bind(d.id).all<{ r2_key: string }>();
-  if (results.length) await env.MEDIA.delete(results.map((r) => r.r2_key));
+  const keys = [...results.map((r) => r.r2_key), ...(d.artwork_key ? [d.artwork_key] : [])];
+  if (keys.length) await env.MEDIA.delete(keys);
+  if (await hasPostColumns(env.DB)) await env.DB.prepare('DELETE FROM demo_saves WHERE demo_id = ?').bind(d.id).run();
   await env.DB.prepare('DELETE FROM demos WHERE id = ?').bind(d.id).run();
   await audit(env.DB, user.id, 'demo.delete', { id: d.id, files: results.length });
   return { ok: true };
@@ -246,7 +307,9 @@ export async function deleteDemo(env: Env, user: SessionUser, id: string) {
 export async function demoKeysOf(db: D1Database, userId: string): Promise<string[]> {
   if (!(await demosReady(db))) return [];
   const { results } = await db.prepare('SELECT f.r2_key FROM demo_files f JOIN demos d ON d.id = f.demo_id WHERE d.owner_user_id = ?1 OR f.user_id = ?1').bind(userId).all<{ r2_key: string }>();
-  return results.map((r) => r.r2_key);
+  const art = (await hasPostColumns(db))
+    ? (await db.prepare('SELECT artwork_key AS k FROM demos WHERE owner_user_id = ? AND artwork_key IS NOT NULL').bind(userId).all<{ k: string }>()).results.map((r) => r.k) : [];
+  return [...results.map((r) => r.r2_key), ...art];
 }
 
 // ---------- files ----------
@@ -265,6 +328,7 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
   const role = q.get('role') === 'contribution' ? 'contribution' : q.get('role') === 'file' ? 'file' : 'version';
   if (role === 'contribution' ? !(a.role === 'collab' && a.contribute) : a.role !== 'owner') throw new HttpError(403, role === 'contribution' ? 'You can’t add to this demo.' : 'Only the owner can do that.');
   if (d.status === 'pending' && role !== 'version') throw new HttpError(409, 'Add the demo itself first.');
+  if (d.source === 'link' && role === 'version') throw new HttpError(409, 'This demo is a link. Change the link instead.');
   if (request.headers.get('x-opus-rights') !== '1') throw new HttpError(400, 'Confirm that this is yours to share.');
   const mime = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
   const ext = DEMO_AUDIO[mime];
@@ -325,7 +389,7 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
     ]);
     if (role === 'contribution') { await tell(env, d.owner_user_id, 'demo_contribution', user.id, d); await track(env, user.id, 'demo_contribution'); }
   }
-  return { ok: true, fileId, href: '/demos/' + d.id };
+  return { ok: true, fileId, href: demoPath({ id: d.id, title: d.title, handle: await publishedHandle(db, d.owner_user_id) }, d.visibility === 'shared' && d.audience === 'link' && a.role === 'owner' ? d.link_token : null) };
 }
 
 async function fileOf(db: D1Database, d: Row, a: DemoAccess, user: SessionUser | null, fileId: string) {
@@ -618,8 +682,12 @@ function fileView(d: Row, a: DemoAccess, viewerId: string, f: FileRow & PRow, k?
 type CardRow = Row & PRow & { f_id: string | null; f_ms: number | null; f_peaks: string | null; f_no: number | null };
 const CARD = `SELECT d.*, ${P_COLS}, f.id AS f_id, f.duration_ms AS f_ms, f.peaks AS f_peaks, f.version_no AS f_no
   FROM demos d ${P_JOIN('d.owner_user_id')} LEFT JOIN demo_files f ON f.id = d.current_file_id AND f.status = 'active'`;
-const card = (r: CardRow, viewerId: string): DemoCard => ({
-  id: r.id, href: '/demos/' + r.id, title: r.title, context: r.context, needs: parseNeeds(r.needs), visibility: r.visibility, audience: audienceOf(r.visibility, r.audience), bpm: r.bpm, musicKey: r.music_key, genre: r.genre,
+/** Only for a viewer `demoAccess` lets listen: every caller of these has checked that. */
+const linkOf = (r: Pick<Row, 'source' | 'link_url' | 'provider'>): DemoLink | null =>
+  r.source === 'link' && r.link_url ? { url: r.link_url, provider: r.provider ?? 'link', name: listenName(r.provider, r.link_url), embed: canEmbed(r.provider) } : null;
+const card = (r: CardRow, viewerId: string, k?: string | null): DemoCard => ({
+  source: r.source === 'link' ? 'link' : 'upload', link: linkOf(r), art: artSrc(r.id, r.artwork_key, k),
+  id: r.id, href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), title: r.title, context: r.context, needs: parseNeeds(r.needs), visibility: r.visibility, audience: audienceOf(r.visibility, r.audience), bpm: r.bpm, musicKey: r.music_key, genre: r.genre,
   owner: person(r.owner_user_id, r), mine: r.owner_user_id === viewerId, updatedAt: r.updated_at, createdAt: r.created_at, finished: !!r.work_id,
   current: r.f_id ? { id: r.f_id, ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id), versionNo: r.f_no } : null,
 });
@@ -648,6 +716,8 @@ export interface ProfileDemo {
   /** The Worker's address for the current version, e.g. /api/demos/<id>/files/<fileId>. Nobody gets a token here: a private link is never listed. */
   src: string;
   downloadable: boolean; updatedAt: number;
+  /** The canonical address, the artwork (or null) and, for a link Demo, where it plays. */
+  href: string; art: string | null; link: DemoLink | null;
   collaborators: { handle: string; name: string; photo: string | null }[];
   finished: boolean;
 }
@@ -663,10 +733,12 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
   const isOwner = viewer.id === ownerUserId;
   if (!isOwner && (!viewer.emailVerified || (await isBlockedEitherWay(db, viewer.id, ownerUserId)))) return [];
   const cols = await hasAudienceColumns(db);
-  const { results } = await db.prepare(`SELECT d.*, f.duration_ms AS f_ms, f.peaks AS f_peaks, f.downloadable AS f_dl, f.id AS f_id
-      FROM demos d JOIN demo_files f ON f.id = d.current_file_id AND f.status = 'active'
-      WHERE d.owner_user_id = ? AND d.status = 'active' ORDER BY d.updated_at DESC LIMIT 60`)
-    .bind(ownerUserId).all<Row & { f_ms: number | null; f_peaks: string | null; f_dl: number; f_id: string }>();
+  const post = await hasPostColumns(db);
+  const { results } = await db.prepare(`SELECT d.*, f.duration_ms AS f_ms, f.peaks AS f_peaks, f.downloadable AS f_dl, f.id AS f_id,
+        (SELECT handle FROM profiles WHERE owner_user_id = d.owner_user_id AND kind = 'musician' AND status = 'published') AS p_handle
+      FROM demos d LEFT JOIN demo_files f ON f.id = d.current_file_id AND f.status = 'active'
+      WHERE d.owner_user_id = ? AND d.status = 'active' AND (f.id IS NOT NULL ${post ? "OR (d.source = 'link' AND d.link_url IS NOT NULL)" : ''}) ORDER BY d.updated_at DESC LIMIT 60`)
+    .bind(ownerUserId).all<Row & { f_ms: number | null; f_peaks: string | null; f_dl: number; f_id: string | null; p_handle: string | null }>();
   if (!results.length) return [];
   let mineAccess = new Map<string, { canDownload: boolean; canContribute: boolean }>();
   let connected = false;
@@ -703,7 +775,8 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
     const needs = parseNeeds(r.needs), finished = !!r.work_id;
     return {
       id: r.id, title: r.title, context: r.context, needs: needs.map(needLabel), seeking: needs.length > 0 && !finished,
-      audience: audienceOf(r.visibility, r.audience), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id),
+      audience: audienceOf(r.visibility, r.audience), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
+      href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), art: artSrc(r.id, r.artwork_key), link: linkOf(r),
       downloadable: isOwner ? !!r.f_dl : false, updatedAt: r.updated_at,
       collaborators: isOwner || mineAccess.has(r.id) ? people.get(r.id) ?? [] : [], finished,
     };
@@ -731,7 +804,8 @@ export async function listMyDemos(db: D1Database, user: SessionUser): Promise<{ 
   ]);
   return {
     mine: mine.results.map((r) => ({ ...card(r, user.id), waiting: r.waiting, files: r.files })),
-    shared: shared.results.map((r) => card(r, user.id)),
+    // demoAccess gives an unconfirmed account nothing, so its Shared list is empty too (no title, artwork or link address).
+    shared: user.emailVerified ? shared.results.map((r) => card(r, user.id)) : [],
     asked: asked.results.map((r) => ({ ...card(r, user.id), request: r.q_status, kind: r.q_kind })),
     usage: use,
   };
@@ -764,6 +838,9 @@ export interface DemoPage {
   linkToken: string | null;
   /** The token this viewer arrived with, when it opened the Demo for them. */
   k: string | null;
+  /** Migration 0047: links, artwork and Save exist here. */
+  postOn: boolean;
+  saved: boolean;
 }
 
 /** Everything one viewer may see of one Demo, or null (which the page turns into the site's 404). */
@@ -817,7 +894,9 @@ export async function getDemoPage(db: D1Database, id: string, user: SessionUser 
   const work = d.work_id ? await db.prepare("SELECT id, title, status FROM releases WHERE id = ?").bind(d.work_id).first<{ id: string; title: string; status: string }>() : null;
 
   return {
-    demo: { ...card(head, user.id), status: d.status, current: all.find((f) => f.isCurrent) ?? null },
+    demo: { ...card(head, user.id, a.role === 'listener' && d.audience === 'link' ? tokenIn(k) : null), status: d.status, current: all.find((f) => f.isCurrent) ?? null },
+    postOn: await hasPostColumns(db),
+    saved: a.role !== 'owner' && (await isSaved(db, user.id, d.id)),
     access: a,
     versions: all.filter((f) => f.role === 'version').sort((x, y) => (y.versionNo ?? 0) - (x.versionNo ?? 0)),
     files: all.filter((f) => f.role === 'file'),
@@ -837,4 +916,135 @@ export async function getDemoPage(db: D1Database, id: string, user: SessionUser 
 async function tell(env: Env, to: string, kind: string, actorId: string, d: Pick<Row, 'id' | 'title'>, mail = false) {
   if (to === actorId) return;
   await notify(env, to, kind, actorId, d.id, { title: d.title, href: '/demos/' + d.id }, { mail }).catch((e) => console.error('demo notify', e));
+}
+
+// ---------- artwork ----------
+
+/**
+ * The owner sets the square artwork: a JPEG the browser has already cropped, shrunk and re-encoded (which drops
+ * every tag, GPS included); the server strips metadata again and checks it is a JPEG. Private in R2 beside the audio.
+ */
+export async function uploadArt(env: Env, user: SessionUser, id: string, request: Request) {
+  const db = env.DB;
+  if (!(await hasPostColumns(db))) throw new HttpError(409, 'Artwork isn’t available here yet.');
+  const d = await own(db, id, user);
+  const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  if (type !== 'image/jpeg') throw new HttpError(415, 'Use a JPEG or PNG image.');
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared > ART_MAX_BYTES) throw new HttpError(413, 'That image is too large.');
+  const raw = new Uint8Array(await request.arrayBuffer());
+  if (!raw.length || raw.length > ART_MAX_BYTES) throw new HttpError(raw.length ? 413 : 400, raw.length ? 'That image is too large.' : 'That image looks empty.');
+  if (!(raw[0] === 0xff && raw[1] === 0xd8)) throw new HttpError(415, 'That doesn’t look like an image.');
+  let clean: Uint8Array;
+  try { clean = stripJpeg(raw); } catch (e) { if (e instanceof ImageFileError) throw new HttpError(400, 'That image couldn’t be read.'); throw e; }
+  await limit(db, `demo-art:${user.id}`, L.uploadsPerDay, 86_400_000);
+  const key = `demo/${d.id}/art-${randomId(9)}.jpg`;
+  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: 'image/jpeg' } });
+  await db.prepare('UPDATE demos SET artwork_key = ?, updated_at = ? WHERE id = ?').bind(key, now(), d.id).run();
+  if (d.artwork_key) await env.MEDIA.delete(d.artwork_key).catch(() => undefined);
+  return { ok: true, art: artSrc(d.id, key) };
+}
+
+export async function deleteArt(env: Env, user: SessionUser, id: string) {
+  if (!(await hasPostColumns(env.DB))) return { ok: true };
+  const d = await own(env.DB, id, user);
+  if (d.artwork_key) { await env.MEDIA.delete(d.artwork_key).catch(() => undefined); await env.DB.prepare('UPDATE demos SET artwork_key = NULL WHERE id = ?').bind(d.id).run(); }
+  return { ok: true };
+}
+
+/** The artwork, to whoever may listen (the same rule, read fresh on every request). Anyone else: the same 404 as no Demo. */
+export async function serveArt(env: Env, user: SessionUser | null, id: string, request: Request): Promise<Response> {
+  const deny = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  if (!user || !(await hasPostColumns(env.DB))) return deny();
+  const d = await getRow(env.DB, id);
+  if (!d || !d.artwork_key) return deny();
+  const a = await accessOf(env.DB, d, user, new URL(request.url).searchParams.get('k') ?? undefined);
+  if (!a.listen || (d.status === 'pending' && a.role !== 'owner')) return deny();
+  const obj = await env.MEDIA.get(d.artwork_key);
+  if (!obj) return deny();
+  return new Response(obj.body as unknown as ReadableStream, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
+}
+
+// ---------- save ----------
+
+/** Save a Demo the member may hear; private to them, never counted. A private-link save keeps the token they used. */
+export async function saveDemo(env: Env, user: SessionUser, id: string, on: boolean, k?: unknown) {
+  const db = env.DB;
+  if (!(await hasPostColumns(db))) throw new HttpError(409, 'Saving isn’t available here yet.');
+  if (!on) { await db.prepare('DELETE FROM demo_saves WHERE user_id = ? AND demo_id = ?').bind(user.id, str(id, 40)).run(); return { ok: true, saved: false }; }
+  const { d, a } = await open(db, id, user, tokenIn(k));
+  if (a.role === 'owner') throw new HttpError(400, 'This is your demo.');
+  if (!a.listen || d.status !== 'active') throw notFound();
+  const viaLink = d.visibility === 'shared' && d.audience === 'link' && a.role === 'listener';
+  await db.prepare('INSERT INTO demo_saves (user_id, demo_id, k, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, demo_id) DO UPDATE SET k = excluded.k')
+    .bind(user.id, d.id, viaLink ? tokenIn(k) : null, now()).run();
+  return { ok: true, saved: true };
+}
+
+export async function isSaved(db: D1Database, userId: string, demoId: string): Promise<boolean> {
+  if (!(await hasPostColumns(db))) return false;
+  return !!(await db.prepare('SELECT 1 AS x FROM demo_saves WHERE user_id = ? AND demo_id = ?').bind(userId, demoId).first());
+}
+
+/** The member's saved Demos that they may still hear. One they lost access to is left out silently (and its row stays harmless). */
+export async function listSaved(db: D1Database, user: SessionUser): Promise<DemoCard[]> {
+  if (!(await demosReady(db)) || !(await hasPostColumns(db))) return [];
+  const { results } = await db.prepare(`${CARD.replace('f.version_no AS f_no', 'f.version_no AS f_no, s.k AS s_k')} JOIN demo_saves s ON s.demo_id = d.id AND s.user_id = ?
+      WHERE d.status = 'active' ORDER BY s.created_at DESC LIMIT 100`).bind(user.id).all<CardRow & { s_k: string | null }>();
+  const out: DemoCard[] = [];
+  for (const r of results) {
+    const a = await accessOf(db, r, user, r.s_k ?? undefined);
+    if (!a.listen || a.role === 'owner') continue;
+    const k = a.role === 'listener' && r.audience === 'link' ? r.s_k : null;
+    const c = card(r, user.id, k);
+    if (k && c.current) c.current.src = fileSrc(r.id, c.current.id, k);
+    out.push({ ...c, href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }, k) });
+  }
+  return out;
+}
+
+// ---------- the permanent address ----------
+
+/**
+ * The Demo a /<handle>/demos/<slug> address names, by the short id at its end alone (the words and the handle are
+ * not trusted). Null when nothing matches, or when two old Demos share the short id and the words don't tell them
+ * apart. The caller still decides access; a null and a "not for you" must look the same.
+ */
+export async function resolveSlug(db: D1Database, slug: string): Promise<string | null> {
+  if (!(await demosReady(db))) return null;
+  const { exact, prefix } = slugCandidates(slug);
+  if (!exact.length && !prefix) return null;
+  const parts: string[] = [], vals: string[] = [];
+  if (exact.length) { parts.push(`id IN (${exact.map(() => '?').join(',')})`); vals.push(...exact); }
+  if (prefix) { parts.push('(id >= ? AND id < ?)'); vals.push(prefix, prefix + '~'); }
+  const { results } = await db.prepare(`SELECT id, title FROM demos WHERE ${parts.join(' OR ')} LIMIT 20`).bind(...vals).all<{ id: string; title: string }>();
+  const hits = results.filter((r) => slugOwns(slug, r.id));
+  if (hits.length === 1) return hits[0]!.id;
+  const byWords = hits.filter((r) => titleSlug(r.title) === slugWords(slug, r.id));
+  return byWords.length === 1 ? byWords[0]!.id : null;
+}
+
+/** The canonical path for a Demo this viewer may open (never call it for one they may not: it names the title). */
+export async function canonicalPath(db: D1Database, id: string, k?: string | null): Promise<string | null> {
+  const d = await getRow(db, id);
+  if (!d) return null;
+  const handle = await publishedHandle(db, d.owner_user_id);
+  if (!handle) return null;
+  // An old Demo whose short id another shares keeps its full id in the address, so the address stays unambiguous.
+  const p = shortId(d.id);
+  const many = d.id.length > SHORT_ID && ((await db.prepare('SELECT COUNT(*) AS n FROM (SELECT 1 FROM demos WHERE id >= ? AND id < ? LIMIT 2)').bind(p, p + '~').first<{ n: number }>())?.n ?? 0) > 1;
+  if (many) return null;
+  return demoPath({ id: d.id, title: d.title, handle }, k);
+}
+
+/**
+ * For a session request "About" a Demo: the Demo, when this member may hear it (and, with `ownerId`, it belongs to
+ * that member). Null otherwise; a reference never grants access to anything.
+ */
+export async function demoForRequest(db: D1Database, user: SessionUser, id: string, ownerId?: string): Promise<{ id: string; title: string; href: string } | null> {
+  const d = await getRow(db, id);
+  if (!d || d.status !== 'active' || (ownerId && d.owner_user_id !== ownerId)) return null;
+  const a = await accessOf(db, d, user);
+  if (!a.listen) return null;
+  return { id: d.id, title: d.title, href: demoPath({ id: d.id, title: d.title, handle: await publishedHandle(db, d.owner_user_id) }) };
 }

@@ -27,8 +27,10 @@ interface Props {
   messages?: boolean;
   /** The address people should share. Defaults to this page's own path without a trailing slash; false leaves it out (the 404 page). */
   canonicalPath?: string | false;
+  /** false leaves out every og: and twitter: tag (a page whose content must not travel in link previews, e.g. a Demo). */
+  social?: boolean;
 }
-const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true, canonicalPath } = Astro.props;
+const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true, canonicalPath, social = true } = Astro.props;
 // Discord entry points exist only where Discord is configured (src/server/discord-link.ts).
 const discord = discordShown(Astro.locals as never);
 const fullTitle = title ? `${title} · ${SITE.product}` : `${SITE.product} · The professional network for independent music`;
@@ -44,17 +46,41 @@ const ogImage = new URL(image, SITE.url).href;
     <meta name="description" content={description} />
     {canonical && <link rel="canonical" href={canonical} />}
     {noindex && <meta name="robots" content="noindex" />}
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content={SITE.name} />
-    <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
-    {canonical && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={ogImage} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={fullTitle} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogImage} />
+    {social && (<>
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content={SITE.name} />
+      <meta property="og:title" content={fullTitle} />
+      <meta property="og:description" content={description} />
+      {canonical && <meta property="og:url" content={canonical} />}
+      <meta property="og:image" content={ogImage} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={fullTitle} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={ogImage} />
+    </>)}
     <meta name="theme-color" content="#0a0a0a" />
+    <script is:inline>
+      /* Three scripts on every page ask for the same small answers at load (/api/messages/unread by the header, the rail and
+         Messages; /api/travel by World). One request answers all of them: a plain GET for these two addresses made again
+         within two seconds shares the first answer. Anything else, and every POST, goes straight through. */
+      (function () {
+        var f = window.fetch, hot = {}, share = /^\/api\/(messages\/unread|travel)$/;
+        if (!f) return;
+        window.fetch = function (input, init) {
+          try {
+            var u = typeof input === 'string' ? input : input && input.url;
+            var path = u && new URL(u, location.href).pathname;
+            var m = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+            if (m === 'GET' && path && share.test(path) && !(init && init.signal)) {
+              var h = hot[path];
+              if (!h || Date.now() - h.t > 2000) { h = hot[path] = { t: Date.now(), p: f.call(window, input, init) }; }
+              return h.p.then(function (r) { return r.clone(); });
+            }
+          } catch (e) {}
+          return f.call(window, input, init);
+        };
+      })();
+    </script>
     <script is:inline>
       // Apply the saved theme before first paint (System, Light or Dark). See src/scripts/theme.ts.
       (function () {

@@ -18,7 +18,7 @@ const photos = await listGallery(db, profile.id).catch(() => []);
 ---
 <BaseLayout title="Photos" noindex assistant={false}>
   <section class="app">
-    <div class="app__wrap ph" style="margin-inline:auto" data-ph data-max={PHOTOS_MAX}>
+    <div class="app__wrap app__wrap--wide ph" data-ph data-max={PHOTOS_MAX}>
       <a class="ph__back" href={`/${profile.handle}#photos`}>‹ {profile.displayName}</a>
       <h1 class="app__title">Photos</h1>
       <div class="ph__bar">
@@ -83,7 +83,7 @@ const photos = await listGallery(db, profile.id).catch(() => []);
 </script>
 
 <style is:global>
-  .ph { max-width: 1000px; }
+  .ph { max-width: var(--w-app, 1120px); }
   .ph__back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; font-size: var(--fs-sub); color: var(--text-3); text-decoration: none; }
   .ph__back:hover { color: var(--text); }
   .ph__bar { display: flex; align-items: center; gap: 14px; margin-top: 20px; }

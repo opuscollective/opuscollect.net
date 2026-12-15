@@ -17,6 +17,7 @@ import { limit } from './ratelimit';
 import { hasTable } from './schema';
 import { invitesReady, sessionsReady } from './open-sessions';
 import { mediaUrl } from './profiles';
+import { demoForRequest } from './demos';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, randomId, str } from './util';
 
@@ -44,13 +45,14 @@ async function expireStale(db: D1Database, t: number) {
   await db.prepare("UPDATE session_requests SET status = 'expired', updated_at = ?1 WHERE status = 'pending' AND (start_at <= ?1 OR (expires_at IS NOT NULL AND expires_at <= ?1))").bind(t).run();
 }
 
-async function checkRef(db: D1Database, kind: string, id: string, a: string, b: string): Promise<{ kind: '' | 'demo' | 'work'; id: string }> {
+async function checkRef(db: D1Database, kind: string, id: string, a: string, b: string, user?: SessionUser): Promise<{ kind: '' | 'demo' | 'work'; id: string; title?: string }> {
   if (!kind || !id) return { kind: '', id: '' };
   if (kind === 'demo') {
-    // The requester's own Demo, or a public one of the recipient's. Referencing it grants nobody access to it.
-    const ok = await db.prepare("SELECT 1 AS ok FROM demos WHERE id = ?1 AND status != 'removed' AND (owner_user_id = ?2 OR (owner_user_id = ?3 AND visibility = 'public'))").bind(id, a, b).first().catch(() => null);
-    if (!ok) throw new HttpError(400, 'That Demo can’t be attached.', 'ref');
-    return { kind: 'demo', id };
+    // The requester's own Demo, or one of the recipient's that the requester may hear (demoAccess). Referencing it grants nobody access to it.
+    const ok = await db.prepare("SELECT title FROM demos WHERE id = ?1 AND status != 'removed' AND (owner_user_id = ?2 OR (owner_user_id = ?3 AND visibility = 'public'))").bind(id, a, b).first<{ title: string }>().catch(() => null);
+    const theirs = !ok && user ? await demoForRequest(db, user, id, b).catch(() => null) : null;
+    if (!ok && !theirs) throw new HttpError(400, 'That Demo can’t be attached.', 'ref');
+    return { kind: 'demo', id, title: ok?.title ?? theirs?.title };
   }
   if (kind === 'work') {
     const ok = await db.prepare("SELECT 1 AS ok FROM releases WHERE id = ?1 AND status = 'published' AND owner_user_id IN (?2, ?3)").bind(id, a, b).first().catch(() => null);
@@ -90,7 +92,7 @@ export async function createRequest(env: Env, user: SessionUser, body: Record<st
     if (!free.some((d) => d.starts.includes(start))) throw new HttpError(409, 'That time is no longer free. Pick another.', 'start');
   }
   const details = str(body.details, 1000), location = str(body.location, 200);
-  const ref = await checkRef(db, str(body.refKind, 10), str(body.refId, 60), user.id, owner.id);
+  const ref = await checkRef(db, str(body.refKind, 10), str(body.refId, 60), user.id, owner.id, user);
   await limit(db, `sreq:${user.id}`, 20, 24 * 3_600_000);
   await limit(db, `sreq:${user.id}:${owner.id}`, 5, 24 * 3_600_000);
   const dup = await db.prepare("SELECT 1 AS ok FROM session_requests WHERE from_user_id = ? AND to_user_id = ? AND status = 'pending' AND start_at = ?").bind(user.id, owner.id, start).first();
@@ -100,7 +102,11 @@ export async function createRequest(env: Env, user: SessionUser, body: Record<st
   await db.prepare(`INSERT INTO session_requests (id, from_user_id, to_user_id, type, mode, start_at, minutes, timezone, place_id, location, details, ref_kind, ref_id, status, proposed_by, expires_at, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`)
     .bind(id, user.id, owner.id, type, mode, start, minutes, a.tz, placeId, location, details, ref.kind, ref.id, user.id, expiryFor(t, start), t, t).run();
-  await notify(env, owner.id, 'sreq_new', user.id, id, { title: typeLabel(type).toLowerCase() + ' session', href: '/sessions/requests' }, { mail: true });
+  // The title goes in the notification (and its email) only when the recipient may hear that Demo: their own, a
+  // public one, or one the requester shared with them. A requester's "Only me" Demo stays "a Demo", as in refView.
+  const seen = ref.kind === 'demo' ? await demoForRequest(db, { id: owner.id, emailVerified: true } as SessionUser, ref.id).catch(() => null) : null;
+  const about = seen ? ` about “${seen.title.slice(0, 60)}”` : '';
+  await notify(env, owner.id, 'sreq_new', user.id, id, { title: typeLabel(type).toLowerCase() + ' session' + about, href: '/sessions/requests' }, { mail: true });
   await audit(db, user.id, 'session_request.create', { id });
   return { id, status: 'pending' as const, href: '/sessions/requests' };
 }
@@ -192,6 +198,8 @@ export async function actOnRequest(env: Env, user: SessionUser, id: string, body
     db.prepare(`UPDATE open_sessions SET remote = ?3, visibility = 'invite' WHERE id = ?2 AND ${guard}`).bind(row.id, sid, row.mode === 'remote' ? 1 : 0),
     db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) SELECT ?2, ?3, 'accepted', ?4, ?4 WHERE ${guard}`).bind(row.id, sid, row.from_user_id, t),
   ];
+  // "About" a Demo: the invite-only Session carries it (the session page's "Working on"). Grants no file access.
+  if (row.ref_kind === 'demo' && row.ref_id) stmts.push(db.prepare(`INSERT OR IGNORE INTO demo_sessions (session_id, demo_id, created_at) SELECT ?2, ?3, ?4 WHERE ${guard} AND EXISTS (SELECT 1 FROM demos WHERE id = ?3)`).bind(row.id, sid, row.ref_id, t));
   for (const uid of [row.from_user_id, row.to_user_id]) for (const c of cells(row.start_at, row.minutes)) {
     stmts.push(db.prepare(`INSERT INTO session_holds (user_id, slot_start, request_id) SELECT ?3, ?4, ?1 WHERE ${guard}`).bind(row.id, sid, uid, c));
   }
@@ -261,8 +269,14 @@ async function refView(db: D1Database, r: Row, viewerId: string): Promise<Reques
   }
   const d = await db.prepare("SELECT title, owner_user_id, visibility FROM demos WHERE id = ? AND status != 'removed'").bind(r.ref_id).first<{ title: string; owner_user_id: string; visibility: string }>().catch(() => null);
   if (!d) return { kind: 'demo', id: r.ref_id, title: null, href: null };
-  const show = d.owner_user_id === viewerId || d.visibility === 'public';
-  return { kind: 'demo', id: r.ref_id, title: show ? d.title : null, href: show ? '/demos/' + r.ref_id : null };
+  if (d.owner_user_id !== viewerId && d.visibility !== 'public') {
+    // Someone who may hear it (a connection, a collaborator) still sees what it is about; anyone else sees "a Demo".
+    const v = await db.prepare('SELECT id, email_verified_at FROM users WHERE id = ?').bind(viewerId).first<{ id: string; email_verified_at: number | null }>().catch(() => null);
+    const got = v ? await demoForRequest(db, { id: v.id, emailVerified: !!v.email_verified_at } as SessionUser, r.ref_id).catch(() => null) : null;
+    return { kind: 'demo', id: r.ref_id, title: got?.title ?? null, href: got?.href ?? null };
+  }
+  const got = await demoForRequest(db, { id: viewerId, emailVerified: true } as SessionUser, r.ref_id).catch(() => null);
+  return { kind: 'demo', id: r.ref_id, title: d.title, href: got?.href ?? (d.owner_user_id === viewerId ? '/demos/' + r.ref_id : null) };
 }
 
 /** The member's accepted and pending requests, as Future items (src/server/future.ts). Title and time only; details stay in the request. */

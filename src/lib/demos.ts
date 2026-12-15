@@ -70,7 +70,7 @@ export const AUDIENCE: Record<Audience, { label: string; line: string }> = {
   public: { label: 'Public', line: 'Any member can find and hear it. No one downloads unless you allow it.' },
   connections: { label: 'Connections only', line: 'Your connections can hear it. No downloads unless you allow it.' },
   link: { label: 'Private link', line: 'Members with the link can hear it. No downloads unless you allow it.' },
-  private: { label: 'Only me', line: 'Only you.' },
+  private: { label: 'Only me', line: 'Only you can hear it.' },
   people: { label: 'People you add', line: 'You and the people you add.' },
 };
 /** The four a member can choose. */
@@ -212,3 +212,79 @@ export function ago(at: number, t = Date.now()): string {
   if (d < 31) return `${d}d ago`;
   return new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
+
+// ---------- the permanent address: /<handle>/demos/<title-words>-<short id> ----------
+
+/** The stable part of a Demo's address: the first 8 characters of its id (new ids are made unique on these, `createDemo`). */
+export const SHORT_ID = 8;
+export const shortId = (id: string) => id.slice(0, SHORT_ID);
+/** "Waiting On You (v2)" to "waiting-on-you-v2". Words only; at most 60 characters, never cut mid-word. */
+export function titleSlug(title: string): string {
+  const s = title.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (s.length <= 60) return s;
+  const cut = s.slice(0, 61);
+  return (cut.lastIndexOf('-') > 20 ? cut.slice(0, cut.lastIndexOf('-')) : s.slice(0, 60)).replace(/-+$/, '');
+}
+/** The last path part: "waiting-on-you-aB3_x9Qz". A title with no words is the short id alone. */
+export const demoSlug = (title: string, id: string) => { const w = titleSlug(title); return (w ? w + '-' : '') + shortId(id); };
+/** The canonical address. Without a published handle the Demo stays at /demos/<id>. `k` (private-link token) is carried. */
+export function demoPath(d: { id: string; title: string; handle: string | null | undefined }, k?: string | null): string {
+  const base = d.handle ? `/${d.handle}/demos/${demoSlug(d.title, d.id)}` : `/demos/${d.id}`;
+  return k ? base + '?k=' + encodeURIComponent(k) : base;
+}
+/**
+ * What a slug could name, read from its end: every tail that starts at a "-" boundary (or the whole slug) and is no
+ * longer than a short id. Ids may themselves contain "-" or "_", so the words before are never trusted; the server
+ * looks these up and keeps only a Demo whose short id is exactly that tail (`slugOwns`).
+ */
+export function slugCandidates(slug: string): { exact: string[]; prefix: string | null } {
+  const s = slug.slice(0, 200);
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) return { exact: [], prefix: null };
+  const exact: string[] = [];
+  let prefix: string | null = null;
+  for (let n = 1; n <= Math.min(SHORT_ID, s.length); n++) {
+    if (n < s.length && s[s.length - n - 1] !== '-') continue;
+    const tail = s.slice(-n);
+    if (n === SHORT_ID) prefix = tail; else exact.push(tail);
+  }
+  return { exact, prefix };
+}
+/** Does this slug end in this Demo's short id, on a boundary? */
+export function slugOwns(slug: string, id: string): boolean {
+  const t = shortId(id);
+  return slug.endsWith(t) && (slug.length === t.length || slug[slug.length - t.length - 1] === '-');
+}
+/** The words before the short id, to tell apart two old Demos that happen to share one. */
+export const slugWords = (slug: string, id: string) => slug.slice(0, Math.max(0, slug.length - shortId(id).length - 1));
+
+// ---------- link previews (off while Opus is private) ----------
+
+/** Link previews for Demo addresses. OFF: while the app is in private early access nothing about a Demo leaves it. */
+export const PUBLIC_DEMO_PREVIEWS = false;
+export interface DemoPreview { title: string; description: string; image: string | null; url: string }
+/**
+ * The one source of social metadata for a Demo page. Returns null unless the flag is on AND the Demo is public and
+ * live; private, connections-only, private-link and only-me Demos never yield anything (tests/demos.test.ts).
+ */
+export function demoPreviewMeta(d: { visibility: Visibility; status: string; title: string; ownerName: string; context: string; artwork: string | null; url: string }, on: boolean = PUBLIC_DEMO_PREVIEWS): DemoPreview | null {
+  if (!on || d.visibility !== 'public' || d.status !== 'active') return null;
+  return { title: `${d.title} · ${d.ownerName}`, description: d.context.slice(0, 160) || `A demo by ${d.ownerName} on Opus.`, image: d.artwork, url: d.url };
+}
+
+// ---------- link Demos ----------
+
+export type DemoSource = 'upload' | 'link';
+/**
+ * A Demo that lives on another service: its artwork (or nothing), and one "Listen on <provider>" button that opens
+ * the provider. When the provider allows embedding (none does yet), a slot that becomes a sandboxed frame only when
+ * pressed (src/scripts/demo-player.ts). Only drawn for people `demoAccess` lets listen: the address is restricted.
+ */
+export function linkPlayerHtml(p: { url: string; provider: string; name: string; title: string; embed?: string | null; size?: 'lg' | 'sm' }): string {
+  const ext = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  const slot = p.embed ? `<div class="dl__embed" data-embed="${esc(p.embed)}" data-title="${esc(p.title)}" hidden></div>` : '';
+  return `<div class="dl${p.size ? ` dl--${p.size}` : ''}" data-link-player data-provider="${esc(p.provider)}">${p.embed
+    ? `<button class="btn-app${p.size === 'sm' ? ' btn-app--sm' : ''}" type="button" data-embed-play>Play</button>` : ''}<a class="btn-app${p.size === 'sm' ? ' btn-app--sm' : ''}${p.embed ? ' btn-app--ghost' : ''} dl__go" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer nofollow">${ext}Listen on ${esc(p.name)}</a>${slot}</div>`;
+}
+/** The artwork's address through the Worker; the same access rule as the audio decides every request. */
+export const artSrc = (demoId: string, key: string | null | undefined, k?: string | null) => (key ? `/api/demos/${demoId}/art?v=${encodeURIComponent(key.split('/').pop()!.split('.')[0]!)}${k ? '&k=' + encodeURIComponent(k) : ''}` : null);
+export const ART_MAX_BYTES = 3 * 1024 * 1024;

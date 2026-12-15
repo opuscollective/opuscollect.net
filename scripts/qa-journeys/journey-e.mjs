@@ -27,9 +27,12 @@ await SO('E2 private things: add a private Demo and availability', async () => {
   const msg = await O.locator('[data-status]').first().innerText().catch(() => ''); const inView = await O.locator('[data-status]').first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 80; }).catch(() => false);
   console.log('   NOTE save with rights unticked: status text=' + JSON.stringify(msg) + ' visibleAboveSaveBar=' + inView);
   await O.locator('input[name=rights]').evaluate((e) => e.click());
-  await O.click('button[data-save]'); await O.waitForTimeout(5000); await shot(O, `E-${tag}-02b-demo-saved`);
-  expect(!/\/demos\/new/.test(O.url()), 'redirected after saving the demo; at ' + O.url() + ' text ' + (await text(O, 400)).slice(100, 300));
-  secret.demoId = O.url().split('/demos/')[1]?.split(/[?#]/)[0];
+  await O.click('button[data-save]'); await O.waitForTimeout(1200);
+  // Since the Demo post pass the form opens a preview first; nothing is saved until Publish / Save there.
+  const made = O.waitForResponse((r) => r.url().endsWith('/api/demos') && r.request().method() === 'POST', { timeout: 15000 }).then((r) => r.json()).catch(() => ({}));
+  await O.locator('[data-preview] [data-publish]').click();
+  secret.demoId = (await made).id; await O.waitForTimeout(5000); await shot(O, `E-${tag}-02b-demo-saved`);
+  expect(!!secret.demoId && !/\/demos\/new/.test(O.url()), 'redirected after saving the demo; at ' + O.url() + ' text ' + (await text(O, 400)).slice(100, 300));
   await O.goto(BASE + '/account/availability'); await O.waitForTimeout(1500);
   await O.locator('input[name=status][value=open]').check({ force: true }).catch(async () => { await O.locator('label.av__radio', { hasText: /Open to sessions/ }).click(); });
   await O.locator('label.chip', { has: O.locator('input[name=type]') }).first().click().catch(() => {});

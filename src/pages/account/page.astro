@@ -50,7 +50,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 ---
 <BaseLayout title="Customize your page" noindex assistant={false} messages={false}>
   <section class="app">
-    <div class="app__wrap pg" style="margin-inline:auto">
+    <div class="app__wrap pg pg--read">
       {clan && <p class="t-meta app__kicker">{clan.name}</p>}
       <h1 class="app__title">{clan ? 'Shape the group page.' : 'Customize your page'}</h1>
 
@@ -65,14 +65,14 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
               {record.map((r) => (
                 <li data-id={r.id}>
                   <label class="pg__ess-t"><input type="checkbox" checked={page.essentials.includes(r.id)} /> <b>{r.title}</b>{'releaseDate' in r && typeof r.releaseDate === 'string' && <small>{r.releaseDate.slice(0, 4)}</small>}</label>
-                  <input class="input" data-note maxlength="220" value={page.notes[r.id] ?? ''} placeholder="A line about it" />
+                  <input class="input" data-note aria-label={"A line about " + r.title} maxlength="220" value={page.notes[r.id] ?? ''} placeholder="A line about it" />
                 </li>
               ))}
             </ul>
           </fieldset>
         )}
         {(clan || !showcase) && (<label class="field"><span>Featured work</span>
-          <select class="input" name="featured">
+          <select class="input" name="featured" aria-label="Featured work">
             <option value="">{record.length ? 'My latest (automatic)' : 'Nothing yet. Add a work first'}</option>
             {record.map((r) => <option value={r.id} selected={page.featured === r.id}>{r.title}</option>)}
           </select>
@@ -95,7 +95,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
               ))}
             </div>
             {titles.length > 0 && <label class="field pg__title"><span>Title</span>
-              <select class="input" name="title">
+              <select class="input" name="title" aria-label="Title">
                 <option value="">No title</option>
                 {titles.map((t) => <option value={t.key} selected={(page.title || (distinction === 'founder' ? 'founder' : '')) === t.key}>{t.label} ({t.from})</option>)}
               </select>
@@ -141,7 +141,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
                     <label class="so__f">
                       <span class="sr-only">{x.label} {shape ? 'username' : 'link'}</span>
                       {shape && <span class="so__pre" data-so-pre aria-hidden="true">{shown}</span>}
-                      <input data-social={x.key} value={h ?? v} placeholder={shape ? 'username' : x.key === 'appleMusic' ? 'Type your artist name' : x.key === 'spotify' ? 'Paste your Spotify artist link' : x.placeholder} autocapitalize="off" autocomplete="off" spellcheck="false" />
+                      <input data-social={x.key} aria-label={x.label} value={h ?? v} placeholder={shape ? 'username' : x.key === 'appleMusic' ? 'Type your artist name' : x.key === 'spotify' ? 'Paste your Spotify artist link' : x.placeholder} autocapitalize="off" autocomplete="off" spellcheck="false" />
                       {shape?.suf && <span class="so__pre" data-so-pre aria-hidden="true">{shape.suf}</span>}
                     </label>
                     <a class="so__open" data-so-open target="_blank" rel="noopener" hidden>Check</a>
@@ -178,7 +178,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 </BaseLayout>
 
 <style>
-  .pg { max-width: 760px; }
+  .pg { max-width: var(--w-app, 1120px); }
   .pg__form { display: flex; flex-direction: column; gap: 20px; margin-top: 28px; }
   .pg__sec { border: 0; padding: clamp(18px, 3vw, 26px); margin: 0; border-radius: var(--r-panel); background: var(--fill); min-width: 0; }
   .pg__sec legend { float: left; width: 100%; margin-bottom: 14px; padding: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }

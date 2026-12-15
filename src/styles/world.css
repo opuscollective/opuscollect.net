@@ -302,7 +302,7 @@
 .pv__title h2 { font-size: 21px; font-weight: 500; letter-spacing: -0.025em; line-height: 1.15; color: var(--c-text); }
 .pv__title .vb { width: 20px; height: 20px; }
 .pv__roles { display: flex; flex-wrap: wrap; gap: 0 4px; font-size: 13px; color: var(--c-fg-faint); }
-.pv__roles span + span::before { content: '·'; margin-right: 4px; color: var(--c-fg-ghost); }
+.pv__roles span + span::before { content: '·'; margin: 0 4px; color: var(--c-fg-ghost); }
 .pv__roles .is-primary { color: var(--c-text); }
 .pv__head .wc__where { font-size: 13px; }
 .pv__price { display: flex; align-items: center; gap: 12px; }
@@ -1582,3 +1582,20 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .wsk__c { display: block; width: 100%; aspect-ratio: 1; }
   .wsk__n { display: block; width: 70%; height: 16px; margin: 14px auto 0; }
 }
+
+/* Desktop card identity (audit 2026-12-14): the same one line the phone card and the full profile use, "Primary Specialty · City",
+   with no counts and no tag chips above the actions. Specialties and genres live in About on the full profile. */
+@media (min-width: 961px) {
+  .pv--musician .pv__roles, .pv--musician .wc__where { display: inline; font-size: var(--fs-body); color: var(--text-2); }
+  .pv--musician .pv__head { display: block; }
+  .pv--musician .pv__title { display: flex; }
+  .pv--musician .pv__roles .is-primary { color: var(--text); }
+  .pv--musician .wc__where { font-size: var(--fs-body); }
+  .pv--musician .wc__where svg, .pv--musician .pv__cn, .pv--musician .pv__proof, .pv--musician .pv__head .pv__chips { display: none; }
+  .pv--musician .wc__where::before { content: '·'; margin: 0 .45em 0 -.1em; color: var(--text-3); }
+  .pv--musician .pv__head { text-align: center; }
+}
+
+/* Nothing under 13px except the tab-bar labels and photo credits (audit 2026-12-14). */
+.wm-place span, .wg__follow span, .wp__filterbtn span, .pc__wave span { font-size: var(--fs-meta); }
+.world .wg__credit, .world .wg__credit a, .wg__credit, .wg__credit a { font-size: 12px; }

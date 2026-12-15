@@ -307,7 +307,7 @@
 
 /* Phones and tablets: one column, the player on top, then what needs you, then the rest. */
 @media (max-width: 960px) {
-  .dmp__cols { display: flex; flex-direction: column; gap: clamp(28px, 6vw, 40px); }
+  .dmp__cols { display: flex; flex-direction: column; align-items: stretch; gap: clamp(28px, 6vw, 40px); }
   .dmp__main, .dmp__side { display: contents; }
   .o-0 { order: 0; } .o-1 { order: 1; } .o-2 { order: 2; } .o-3 { order: 3; } .o-4 { order: 4; } .o-5 { order: 5; } .o-6 { order: 6; } .o-7 { order: 7; } .o-9 { order: 9; }
   .dmp__acts { justify-content: flex-start; width: 100%; }
@@ -353,3 +353,68 @@
   .dmp__ctx { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-sub); }
   .dmp__by { margin-top: var(--s-3); }
 }
+
+/* ── Demo post (2026-12-14): artwork beside who and what, then the player. ── */
+.dpost { display: grid; grid-template-columns: clamp(220px, 24vw, 300px) minmax(0, 1fr); gap: var(--s-5) clamp(24px, 4vw, 48px); align-items: end; margin-bottom: var(--dm-gap); }
+.dpost--noart { grid-template-columns: minmax(0, 1fr); }
+.dpost__art { position: relative; aspect-ratio: 1; border-radius: var(--r-card); background: var(--fill); overflow: hidden; display: grid; place-items: center; }
+.dpost__art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dpost__art--wave svg { width: 82%; height: 46%; }
+.dpost__art--wave path { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dpost__mark { width: 30%; height: 30%; fill: none; stroke: var(--text-3); stroke-width: 1.6; stroke-linecap: round; }
+.dpost__id { min-width: 0; }
+.dpost__id .dmp__title { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dpost__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-5); }
+.dpost__acts > .btn-app svg { margin-right: 6px; }
+.dpost__save[aria-pressed='true'] svg { fill: currentColor; }
+.dpost__acts .dmp__menu { left: auto; right: 0; }
+.dpost .dmp__ctx { margin-top: var(--s-4); }
+.menu__row--danger { color: var(--danger); }
+.dpost__artrow { display: flex; align-items: center; gap: var(--s-3); }
+.dpost__thumb { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-xs); background: var(--fill); overflow: hidden; }
+.dpost__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.dpost__thumb svg { width: 28px; height: 28px; fill: none; stroke: var(--text-3); stroke-width: 1.6; stroke-linecap: round; }
+.dpost__artedit > span:first-child { display: block; margin-bottom: 8px; }
+@media (max-width: 760px) {
+  .dpost { grid-template-columns: 1fr; gap: var(--s-4); }
+  .dpost__art { width: min(100%, 360px); }
+  .dpost__acts { gap: var(--s-2); }
+  .dpost__acts > .btn-app:first-child:not(.btn-app--ghost) { flex: 1 1 100%; }
+  .dpost__acts > .btn-app--ghost { flex: 1 1 0; min-width: 0; }
+  .dpost__acts .dmp__more { flex: none; }
+  .dpost .dmp__ctx { -webkit-line-clamp: 4; font-size: var(--fs-body); }
+}
+
+/* A Demo on another service: one clear way to it. The embed slot stays empty until a provider allows it. */
+.dl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }
+.dl__go svg { margin-right: 6px; }
+.dl--lg { padding: var(--s-5); border-radius: var(--r-panel); background: var(--fill); }
+.dl--lg .dl__go { min-height: var(--h-ctl-lg); }
+.dl__embed { flex-basis: 100%; }
+.dl__embed iframe { display: block; width: 100%; height: 166px; border: 0; border-radius: var(--r-md); }
+.dm-thumb { flex: none; width: 56px; height: 56px; border-radius: var(--r-xs); object-fit: cover; background: var(--fill); }
+
+/* ── Add a demo: the source choice, the link field and the preview. ── */
+.dmn__src { display: flex; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--fill); }
+.dmn__src label { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--h-ctl); border-radius: var(--r-pill); font-size: var(--fs-ui); font-weight: var(--fw-ui); color: var(--text-2); cursor: pointer; }
+.dmn__src label:has(input:checked) { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.dmn__src input { position: absolute; opacity: 0; pointer-events: none; }
+.dmn__src label:has(input:focus-visible) { outline: var(--focus-ring); }
+.dmn__link { display: flex; flex-direction: column; gap: var(--s-3); padding: clamp(20px, 3vw, 32px); border-radius: var(--r-panel); background: var(--fill); }
+.dmn__link .input { background: var(--bg); }
+.dmn__note { margin: 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+.dmn__note b { color: var(--text); font-weight: var(--fw-ui); }
+.dmn__art { display: flex; align-items: center; gap: var(--s-3); }
+.dmn__acts { display: flex; flex-direction: column; gap: var(--s-2); }
+.dmprev { display: flex; flex-direction: column; gap: var(--s-5); }
+.dmprev__k { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
+.dmprev__acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.dmprev__acts .btn-app { flex: 1 1 auto; }
+.dmprev .dpost { margin-bottom: 0; }
+.dmprev__player { padding: var(--s-5); border-radius: var(--r-panel); background: var(--fill); }
+.dmprev__player .dp--lg .dp__wave { height: 96px; }
+@media (max-width: 900px) { .dmprev { padding-bottom: calc(var(--tabs-h, 64px) + env(safe-area-inset-bottom) + var(--s-6)); } }
+
+/* Saved: the same rows. */
+.dmr__by { font-size: var(--fs-sub); color: var(--text-3); }
+@media (max-width: 480px) { .dm-long { display: none; } }
