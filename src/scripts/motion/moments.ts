@@ -17,10 +17,13 @@ const q = <T extends HTMLElement = HTMLElement>(root: Element, name: string) => 
 const qa = (root: Element, name: string) => [...root.querySelectorAll<HTMLElement>('[data-mo="' + name + '"]')];
 const text = (el: Element | null, s: string) => { if (el) el.textContent = s; };
 
-// ---- 1. Catalogue imported: the real artwork leaves the source and lands in the discography, one by one.
+// ---- 1. Catalogue imported: the releases leave the source as one deck, fan open over the discography and are
+// dealt into their places one by one, each landing with weight while the count climbs. Then one wave of light
+// passes over the whole discography and the Line that measured the import closes into the check.
 export function catalogue(root: HTMLElement) {
   const tl = new Timeline(), line = new Line(q(root, 'line')!), items = qa(root, 'it');
   const flat = () => shape.flat(1, line.fit().w - 1, line.h / 2);
+  const GATHER = 400, HOLD = 560, STEP = 85, LAND = 520;
   function reset(): void {
     tl.clear(root); line.clear();
     root.dataset.state = 'idle';
@@ -30,20 +33,25 @@ export function catalogue(root: HTMLElement) {
   function play(result: ImportResult, level: Level): void {
     reset();
     const sum = importSummary(result), added = Math.min(items.length, result.added), full = mode() === 'full';
-    const pile = q(root, 'pile')!.getBoundingClientRect();
     const finish = () => {
       root.dataset.state = sum.tone;
       text(q(root, 'count'), String(added));
       text(q(root, 'say'), level === 'milestone' && sum.celebrate ? 'Your discography is on Opus.' : sum.text);
       text(q(root, 'sub'), level === 'milestone' && sum.celebrate ? sum.text : sum.detail);
       say(sum.detail ? sum.text + '. ' + sum.detail : sum.text);
-      anim(q(root, 'words'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 420);
+      anim(q(root, 'words'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 420, { delay: sum.celebrate ? 260 : 0 });
       if (!sum.celebrate) { haptic('tick'); return; } // a partial import is stated, not celebrated
-      // The Line that measured the import gathers into the check.
       line.flag('track', false);
       void line.to(() => shape.check(13, line.fit().h / 2, Math.min(24, line.h * 0.8)), { ms: 720, a: 0, b: 1 }).then(() => line.sheen(700));
       haptic('success');
-      if (level === 'milestone') items.forEach((it, i) => anim(it.querySelector('.sc-sheen i'), [{ transform: 'translateX(-130%)', opacity: 1 }, { transform: 'translateX(130%)', opacity: 1 }], 900, { delay: 500 + i * 70, ease: EASE.inOut }));
+      // One wave across the whole discography: each cover lifts as the light passes it.
+      const g = q(root, 'grid')!.getBoundingClientRect();
+      items.slice(0, added).forEach((it) => {
+        const art = it.querySelector<HTMLElement>('.sc-cat__art')!, r = art.getBoundingClientRect();
+        const delay = ((r.left - g.left) / g.width + ((r.top - g.top) / Math.max(1, g.height)) * 0.6) * 420;
+        anim(art, [{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.035)', offset: 0.4 }, { transform: 'none' }], 560, { delay, ease: 'ease-in-out' });
+        anim(it.querySelector('.sc-sheen i'), [{ transform: 'translateX(-130%)', opacity: 1 }, { transform: 'translateX(130%)', opacity: 1 }], 760, { delay, ease: EASE.inOut });
+      });
     };
     line.set(flat, 0, 0).flag('track', true);
     root.dataset.state = 'working';
@@ -53,41 +61,72 @@ export function catalogue(root: HTMLElement) {
       finish(); fadeIn(root);
       return;
     }
-    const step = 115;
+    const pr = q(root, 'pile')!.getBoundingClientRect(), g = q(root, 'grid')!.getBoundingClientRect();
+    const px = pr.left + pr.width / 2, py = pr.top + pr.height / 2, gx = g.left + g.width / 2, gy = g.top + g.height / 2;
     items.slice(0, added).forEach((it, i) => {
-      const art = it.querySelector<HTMLElement>('.sc-cat__art')!, r = art.getBoundingClientRect();
-      const dx = pile.left + pile.width / 2 - (r.left + r.width / 2), dy = pile.top + pile.height / 2 - (r.top + r.height / 2), s = pile.width / r.width;
-      tl.at(i * step, () => {
-        it.setAttribute('data-in', ''); it.style.zIndex = String(20 - i);
-        anim(art, [{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ') rotate(' + (i % 2 ? 5 : -6) + 'deg)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { transform: 'none', opacity: 1 }], 680, { ease: settle(0.22) });
-        anim(it.querySelector('figcaption'), [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 380 });
+      const art = it.querySelector<HTMLElement>('.sc-cat__art')!, img = art.querySelector('img')!, r = art.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, k = i - (added - 1) / 2;
+      const spread = Math.min(9, (g.width - r.width) / Math.max(1, added) / 1.2);
+      const from = 'translate(' + (px - cx) + 'px,' + (py - cy) + 'px) scale(' + pr.width / r.width + ') rotate(-6deg)';
+      const deck = 'translate(' + (gx - cx + k * spread) + 'px,' + (gy - cy + Math.abs(k) * 2.5) + 'px) scale(1.08) rotate(' + k * 3.2 + 'deg)';
+      const deal = HOLD + i * STEP, total = deal + LAND, touch = deal + LAND * 0.42;
+      it.setAttribute('data-in', ''); it.style.zIndex = String(40 - i);
+      anim(img, [
+        { transform: from, opacity: 0, easing: EASE.arrive },
+        { opacity: 1, offset: (GATHER * 0.3) / total },
+        { transform: deck, opacity: 1, offset: GATHER / total, easing: 'linear' },
+        { transform: deck, opacity: 1, offset: deal / total, easing: settle(0.18) },
+        { transform: 'none', opacity: 1 },
+      ], total, { ease: 'linear' });
+      anim(it.querySelector('figcaption'), [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], touch + 260, { ease: 'linear' });
+      tl.at(touch, () => {
+        it.style.zIndex = '';
+        text(q(root, 'count'), String(i + 1));
+        anim(art, [{ transform: 'scale(1)' }, { transform: 'scale(0.94)', offset: 0.35 }, { transform: 'scale(1)' }], 300, { ease: 'ease-out' });
+        haptic('tick');
+        void line.to(null, { ms: 240, b: (i + 1) / result.found });
       });
-      tl.at(i * step + 330, () => void line.to(null, { ms: 300, b: (i + 1) / result.found }));
     });
-    tl.at(Math.max(0, added - 1) * step + 720, finish);
+    tl.at(HOLD + Math.max(0, added - 1) * STEP + LAND * 0.85, finish);
   }
   return { play, reset };
 }
 
-// ---- 2. Profile completed: the ring around the portrait closes, light goes round once, the page is live.
+// ---- 2. Profile completed: the portrait is a coin. It turns over, the green ring circles the blank face and the
+// check draws itself; then it turns back to the portrait, its ring whole, and the profile is complete.
 export function profile(root: HTMLElement) {
   const tl = new Timeline();
+  const FLIP = 560, RING = 480, CHECK = 280, BACK = 1750, T = BACK + 620;
   function reset(): void { tl.clear(root); root.dataset.state = 'idle'; }
   function play(): void {
     reset();
     root.dataset.state = 'live';
-    say('Your page is live.');
+    say('Your profile is complete.');
     if (mode() !== 'full') { haptic('success'); fadeIn(root); return; }
-    const ring = root.querySelector('.sc-pro__ring .pr'), hi = root.querySelector('.sc-pro__ring .hi');
-    anim(ring, [{ strokeDasharray: '0.8 2', strokeWidth: 2.4 }, { strokeDasharray: '1 2', strokeWidth: 2.4, offset: 0.55 }, { strokeDasharray: '1 2', strokeWidth: 2.4, offset: 0.85 }, { strokeDasharray: '1 2' }], 1500, { ease: EASE.inOut });
-    anim(root.querySelector('.sc-pro__ring .tr'), [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], 1200);
-    anim(hi, [{ strokeDasharray: '0.14 3', strokeDashoffset: 0.14, opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { strokeDasharray: '0.14 3', strokeDashoffset: -1, opacity: 0 }], 1000, { delay: 760, ease: EASE.inOut });
-    anim(q(root, 'pic'), [{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.35 }, { transform: 'scale(1)' }], 700, { delay: 780, ease: 'ease-out' });
-    anim(root.querySelector('.sc-pro__glow'), [{ opacity: 0 }, { opacity: 0.85, offset: 0.4 }, {}], 1800, { delay: 700, ease: 'ease-out' });
+    const turn = (deg: number, lift = 1) => 'rotateY(' + deg + 'deg) scale(' + lift + ')';
+    anim(q(root, 'coin'), [
+      { transform: turn(0), easing: settle(0.24) },
+      { transform: turn(180), offset: FLIP / T, easing: 'linear' },
+      { transform: turn(180), offset: BACK / T, easing: settle(0.2) },
+      { transform: turn(360) },
+    ], T, { ease: 'linear' });
+    // The coin leaves the surface as it turns and comes down with weight: that landing is the "bang".
+    anim(q(root, 'pic'), [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.45 }, { transform: 'scale(0.95)', offset: 0.8 }, { transform: 'scale(1)' }], FLIP, { ease: 'ease-in-out' });
+    anim(q(root, 'hit'), [{ transform: 'scale(1)', opacity: 0.7 }, { transform: 'scale(1.5)', opacity: 0 }], 620, { delay: FLIP * 0.8, ease: 'ease-out' });
+    const face = root.querySelector('.sc-pro__face--back');
+    anim(face?.querySelector('.ok-ring'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.08 }, { strokeDasharray: '1 2', opacity: 1 }], RING, { delay: FLIP * 0.8, ease: EASE.inOut });
+    anim(face?.querySelector('.ok-check'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.1 }, { strokeDasharray: '1 2', opacity: 1 }], CHECK, { delay: FLIP * 0.8 + RING - 40, ease: EASE.arrive });
+    anim(face?.querySelector('svg'), [{ transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: 0.4 }, { transform: 'scale(1)' }], 420, { delay: FLIP * 0.8 + RING + CHECK - 120, ease: 'ease-out' });
+    tl.at(FLIP * 0.8, () => haptic('tick'));
+    tl.at(FLIP * 0.8 + RING + CHECK - 100, () => haptic('success'));
+    // While its back is turned the portrait's own ring closes, so it returns whole, with one pass of light.
+    anim(root.querySelector('.sc-pro__ring .pr'), [{ strokeDasharray: '0.8 2', strokeWidth: 2.4 }, { strokeDasharray: '0.8 2', strokeWidth: 2.4 }], FLIP * 0.5, { ease: 'linear' });
+    anim(root.querySelector('.sc-pro__ring .tr'), [{ opacity: 1 }, { opacity: 1 }], FLIP * 0.5, { ease: 'linear' });
+    anim(root.querySelector('.sc-pro__ring .hi'), [{ strokeDasharray: '0.14 3', strokeDashoffset: 0.14, opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { strokeDasharray: '0.14 3', strokeDashoffset: -1, opacity: 0 }], 900, { delay: BACK + 330, ease: EASE.inOut });
+    anim(root.querySelector('.sc-pro__glow'), [{ opacity: 0 }, { opacity: 0.85, offset: 0.4 }, {}], 1700, { delay: BACK + 200, ease: 'ease-out' });
     anim(q(root, 'steps'), [{ opacity: 1 }, { opacity: 0 }], 260, { hold: true });
-    anim(q(root, 'live'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 520, { delay: 980 });
-    anim(q(root, 'acts'), [{ opacity: 0 }, { opacity: 1 }], 400, { delay: 1350 });
-    tl.at(800, () => haptic('success'));
+    anim(q(root, 'live'), [{ opacity: 0, transform: 'translateY(10px) scale(0.94)' }, { opacity: 1, transform: 'none' }], 560, { delay: BACK + 380, ease: settle(0.22) });
+    anim(q(root, 'acts'), [{ opacity: 0 }, { opacity: 1 }], 400, { delay: BACK + 760 });
   }
   return { play, reset };
 }

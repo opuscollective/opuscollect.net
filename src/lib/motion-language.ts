@@ -29,7 +29,7 @@ export const MOMENTS = {
   'group-created': { level: 'completion', say: 'Group created', first: 'first-group' },
   'account-connected': { level: 'completion', say: 'Connected' },
   'booking-completed': { level: 'completion', say: 'Booking confirmed' },
-  'profile-completed': { level: 'milestone', say: 'Your page is live', first: 'profile-completed' },
+  'profile-completed': { level: 'milestone', say: 'Your profile is complete', first: 'profile-completed' },
   'joined-opus': { level: 'milestone', say: 'Welcome to Opus', first: 'joined-opus' },
 } as const satisfies Record<string, { level: Level; say: string; first?: string }>;
 export type Moment = keyof typeof MOMENTS;
