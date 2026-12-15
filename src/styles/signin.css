@@ -38,9 +38,6 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .au__opt b { display: block; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.015em; }
 .au__opt small { display: block; margin-top: 2px; font-size: var(--fs-sub); color: var(--text-2); }
 .au__go { margin-left: auto; color: var(--text-3); }
-.au__opt.is-soon { background: none; box-shadow: inset 0 0 0 1px var(--line-faint); }
-.au__opt.is-soon .au__ico, .au__opt.is-soon > span:nth-child(2) { opacity: .5; }
-.au__soon { margin-left: auto; font-size: var(--fs-meta); color: var(--text-3); }
 /* Six-digit code: six big cells over one real input (autofill, paste and the keyboard all keep working). */
 .otp { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 2vw, 10px); }
 .otp__c { display: grid; place-items: center; height: clamp(58px, 17vw, 72px); border-radius: var(--r-md); border: 1px solid transparent; background: var(--fill); font-size: clamp(1.75rem, 1.3rem + 2vw, 2.4rem); font-weight: var(--fw-title); font-variant-numeric: tabular-nums; color: var(--text); transition: border-color var(--dur, .15s) var(--ease, ease); }
@@ -148,7 +145,7 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .au--world .dcc + .au__form { margin-top: 0; }
 .au.au--world .input::placeholder { color: var(--text-3); }
 /* Everything that was a solid block on the page is a quieter pane of the glass here. */
-.au--world :is(.au__err, .au__ok, .sm__msg, .sm__dev, .otp__c, .au__opt:not(.is-soon), .dcc__note) { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
+.au--world :is(.au__err, .au__ok, .sm__msg, .sm__dev, .otp__c, .au__opt, .dcc__note) { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
 @media (hover: hover) { .au--world a.au__opt:hover { background-color: color-mix(in srgb, var(--text) 11%, transparent); } }
 .au--world .si :is([data-s1], [data-s3]) .sm__lead { display: none; }
 /* On glass, a field is a quieter pane of the same material, not a solid block. */
