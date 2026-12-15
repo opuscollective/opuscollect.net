@@ -11,6 +11,7 @@ import WorkCard from '@/components/works/WorkCard.astro';
 import { roleLabel } from '@/data/music';
 import { listMyReleases, myCreditRequests } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
+import { spotifyOn } from '@/server/works-lookup';
 import '@/styles/app.css';
 import '@/styles/music.css';
 import '@/styles/works.css';
@@ -79,7 +80,7 @@ const none = !failed && releases.length === 0;
         <div class="state wk-empty">
           <span class="state__ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg></span>
           <h3>No works yet</h3>
-          <div class="state__acts"><a class="btn-app" href="/works/add">Add a work</a><button class="btn-app btn-app--ghost" type="button" data-add-work>Add by hand</button></div>
+          <div class="state__acts"><a class="btn-app" href="/works/add">Add a work</a>{spotifyOn(Astro.locals.runtime.env) && <a class="btn-app btn-app--ghost" href="/works/spotify">From Spotify</a>}<button class="btn-app btn-app--ghost" type="button" data-add-work>Add by hand</button></div>
         </div>
       )}
 

@@ -48,7 +48,9 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
 
       <div data-stage>
         <div class="state state--plain aw__idle" data-idle>
-          {linkedArtist && <div class="state__acts"><button class="btn-app btn-app--ghost" type="button" data-mine>Find my releases</button></div>}
+          {linkedArtist
+            ? <div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/spotify">Add all my releases</a><button class="btn-app btn-app--ghost" type="button" data-mine>Find my releases</button></div>
+            : artistLinkOn(env) && <div class="state__acts"><a class="btn-app btn-app--ghost" href="/works/spotify">Bring in my releases from Spotify</a></div>}
         </div>
         <ul class="aw__grid" data-results role="list" hidden></ul>
         <div class="state" data-empty hidden>
