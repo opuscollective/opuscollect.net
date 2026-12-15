@@ -1,0 +1,357 @@
+---
+/**
+ * The audio player playground (Bogo 2026-12-15): an isolated page to play, scrub and compare the proposed Opus sound
+ * card: three compositions, three waveforms, the artwork's light, the publish moment and the sizes of the system.
+ * Not part of the product: nothing links here, it reads no member data, and production answers 404
+ * (src/lib/private-access.ts `labOpen` opens it on preview builds only).
+ * Audio is sample audio synthesised for this page (scripts/lab/make-sound-samples.py); its waveforms are measured
+ * from those files. Artwork is from Bogo's releases.
+ */
+import '@/styles/global.css';
+import '@/styles/motion.css';
+import '@/styles/sound.css';
+import scenic from '@/assets/lab/covers/scenic.jpg';
+import luciaism from '@/assets/lab/covers/luciaism.jpg';
+import grace from '@/assets/lab/covers/saving-grace.jpg';
+import know from '@/assets/lab/covers/know-me.jpg';
+import amazing from '@/assets/lab/covers/amazing.jpg';
+import aScenic from '@/assets/lab/audio/scenic.mp3?url';
+import aBright from '@/assets/lab/audio/bright.mp3?url';
+import aNight from '@/assets/lab/audio/night.mp3?url';
+import aDrive from '@/assets/lab/audio/drive.mp3?url';
+import aLow from '@/assets/lab/audio/low.mp3?url';
+import aSketch from '@/assets/lab/audio/sketch.mp3?url';
+import aLoop from '@/assets/lab/audio/loop.mp3?url';
+import measured from '@/assets/lab/audio/peaks.json';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV === 'production') return new Response(null, { status: 404, statusText: 'Not found' });
+
+const m = measured as Record<string, { duration: number; peaks: string }>;
+const sound = (id: string, key: string, src: string, title: string, art: string | null, meta: string[], more: Record<string, unknown> = {}) =>
+  ({ id, src, title, by: 'Bogo', art, duration: m[key]!.duration, peaks: m[key]!.peaks, meta, ...more });
+const sounds = [
+  sound('scenic', 'scenic', aScenic, 'Scenic', scenic.src, ['84 BPM', 'F major', 'Open to collaborate']),
+  sound('luciaism', 'bright', aBright, 'Luciaism', luciaism.src, ['118 BPM', 'A minor']),
+  sound('grace', 'night', aNight, 'Saving Grace', grace.src, ['Ambient']),
+  sound('know', 'low', aLow, 'Know Me', know.src, ['64 BPM', 'D minor']),
+  sound('amazing', 'drive', aDrive, 'Amazing', amazing.src, ['104 BPM']),
+  sound('none', 'sketch', aSketch, 'Untitled idea', null, ['72 BPM'], { note: 'Only you' }),
+  sound('loop', 'loop', aLoop, 'Drum loop 01', null, ['100 BPM', 'D minor', 'Loop'], { loop: true }),
+];
+const picks = sounds.slice(0, 6);
+const comps = [
+  { key: 'console', name: 'Console', line: 'An instrument. The waveform is its display.' },
+  { key: 'atmos', name: 'Atmosphere', line: 'The artwork leads and lights the whole card.' },
+  { key: 'line', name: 'The Line', line: 'One line, edge to edge, that opens where the sound is.' },
+];
+const waves = [
+  { key: 'precision', name: 'A · Precision', line: 'The thinnest crisp strokes; loudness is the brighter core' },
+  { key: 'continuous', name: 'B · Continuous', line: 'The envelope as two unbroken hairlines' },
+  { key: 'line', name: 'C · The Line', line: 'One stroke, never lifted' },
+];
+---
+<!doctype html>
+<html lang="en" data-theme="dark" data-motion="fluid">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Sound · Opus design preview</title>
+    <link rel="icon" href="/icons/icon-192.png" />
+    <script is:inline>
+      (function () { var d = document.documentElement; try { var t = localStorage.getItem('opus.lab.theme'); if (t) d.dataset.theme = t; } catch (e) {} if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.dataset.motion = 'reduced'; })();
+    </script>
+  </head>
+  <body class="plab">
+    <header class="plab-bar">
+      <div class="plab-bar__in">
+        <b class="plab-bar__name">Opus <span>Sound</span></b>
+        <div class="plab-bar__ctl">
+          <div class="seg" role="group" aria-label="Theme" data-ctl="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+          <div class="seg" role="group" aria-label="Glass" data-ctl="glass"><button data-v="smoked">Smoked</button><button data-v="frosted">Frosted</button></div>
+          <div class="seg" role="group" aria-label="Waveform" data-ctl="wave"><button data-v="paired">Paired</button><button data-v="precision">A</button><button data-v="continuous">B</button><button data-v="line">C</button></div>
+          <div class="seg" role="group" aria-label="Motion" data-ctl="motion"><button data-v="fluid">Fluid</button><button data-v="reduced">Reduced</button><button data-v="off">Off</button></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="plab-main">
+      <p class="plab-tag">Design preview · sample audio · not in the app</p>
+      <h1 class="plab-title">Sound.</h1>
+      <p class="plab-lede">One object for every sound on Opus. Press play, drag the waveform, change the cover.</p>
+
+      <div class="plab-covers" role="group" aria-label="Cover">
+        {picks.map((s) => (
+          <button data-pick={s.id} aria-label={s.title} aria-pressed="false">
+            {s.art ? <img src={s.art} alt="" /> : <i>No cover</i>}
+          </button>
+        ))}
+      </div>
+
+      <h2 class="plab-h">Three compositions</h2>
+      {comps.map((c, i) => (
+        <section class="plab-comp" aria-labelledby={'c-' + c.key}>
+          <p class="plab-cap"><b id={'c-' + c.key}>{i + 1} · {c.name}</b> {c.line}</p>
+          <article data-card data-follow data-comp={c.key} data-size="post"></article>
+        </section>
+      ))}
+
+      <h2 class="plab-h">Three waveforms</h2>
+      <p class="plab-p">The same recording, measured once, drawn three ways. Strokes are whole device pixels: half a point on this screen if it is a Retina display.</p>
+      <div class="plab-waves">
+        {waves.map((w) => (
+          <div class="plab-wave">
+            <p class="plab-cap"><b>{w.name}</b> {w.line}</p>
+            <article data-card data-follow data-fixed-wave data-size="track" data-wave={w.key}></article>
+          </div>
+        ))}
+      </div>
+      <div class="plab-row">
+        <div class="seg" role="group" aria-label="Density" data-ctl="gap"><button data-v="2">Fine</button><button data-v="1">Finest</button></div>
+        <label class="btn-app btn-app--ghost btn-app--sm plab-file">Try your own audio<input type="file" accept="audio/*" data-own hidden /></label>
+        <span class="plab-status" data-own-status role="status"></span>
+      </div>
+
+      <h2 class="plab-h">Publishing</h2>
+      <p class="plab-p">The artwork settles, its colours light the card, the waveform draws itself, then the check. Only after the request succeeds.</p>
+      <section class="plab-pub">
+        <article data-card data-pub-card data-comp="console" data-size="post"></article>
+        <div class="plab-row">
+          <button class="btn-app btn-app--sm" data-act="publish">Publish</button>
+          <button class="btn-app btn-app--ghost btn-app--sm" data-act="fail">Make it fail</button>
+          <button class="plab-reset" data-act="reset">Reset</button>
+          <span class="plab-status" data-pub-status role="status"></span>
+        </div>
+      </section>
+
+      <h2 class="plab-h">One system</h2>
+
+      <h3 class="plab-h3">Discover results</h3>
+      <div class="plab-stack">
+        {['luciaism', 'grace', 'none'].map((id) => <article data-card data-sound={id} data-size="row" data-wave="precision"></article>)}
+      </div>
+
+      <h3 class="plab-h3">Profile showcase</h3>
+      <div class="plab-list">
+        {['scenic', 'know', 'amazing', 'none'].map((id) => <article data-card data-sound={id} data-size="track" data-wave="line"></article>)}
+      </div>
+
+      <h3 class="plab-h3">Session playback</h3>
+      <div class="plab-ses">
+        <p class="plab-ses__h"><i></i> In Session · working on</p>
+        <article data-card data-sound="amazing" data-comp="line" data-size="post" data-wave="line"></article>
+      </div>
+
+      <h3 class="plab-h3">Messages</h3>
+      <div class="plab-chat">
+        <p class="plab-chat__them">Verse two is in. Tell me what you hear.</p>
+        <article data-card data-sound="know" data-size="bubble" data-wave="precision"></article>
+        <p class="plab-chat__me">On it.</p>
+      </div>
+
+      <h3 class="plab-h3">Loops, samples, instrumentals</h3>
+      <div class="plab-tiles">
+        {['loop', 'grace', 'luciaism'].map((id) => <article data-card data-sound={id} data-size="tile" data-wave="line"></article>)}
+      </div>
+
+      <h3 class="plab-h3">From another provider</h3>
+      <article data-card data-sound="credit" data-size="row" data-wave="precision"></article>
+      <p class="plab-p plab-p--small">Where a provider's audio plays, its credit stays on the card at every size. This row plays sample audio; the SoundCloud player itself is in its own preview.</p>
+
+      <h3 class="plab-h3">Everywhere</h3>
+      <p class="plab-p">Play anything: the mini-player holds it at the bottom of the screen and carries on to the next sound.</p>
+
+      <ul class="plab-notes">
+        <li><b>Keys</b> Space plays and pauses. Arrows move 5 seconds, with Shift 15. Home, End and 0 to 9 jump.</li>
+        <li><b>Real</b> Playback, scrubbing, the colours read from each cover, and every waveform (measured from the audio).</li>
+        <li><b>Sample</b> The audio itself, made for this page. Titles and covers are from Bogo's releases.</li>
+      </ul>
+    </main>
+
+    <article data-mini></article>
+    <script type="application/json" id="plab-data" set:html={JSON.stringify(sounds)}></script>
+
+    <script>
+      import { measurePeaks, unpackPeaks } from '@/lib/sound';
+      import { engine, mountMini, mountSound, type Sound, type SoundCard } from '@/scripts/sound/player';
+      import { hold, published } from '@/scripts/sound/publish';
+      import type { WaveStyle } from '@/scripts/sound/wave';
+
+      const root = document.documentElement;
+      const raw = JSON.parse(document.getElementById('plab-data')!.textContent!) as Array<Omit<Sound, 'peaks'> & { peaks: string }>;
+      const sounds = new Map<string, Sound>(raw.map((s) => [s.id, { ...s, peaks: unpackPeaks(s.peaks) }]));
+      const get = (id: string) => sounds.get(id)!;
+      sounds.set('credit', { ...get('luciaism'), id: 'credit', credit: { label: 'From SoundCloud' }, meta: [] });
+      sounds.set('pub', { ...get('scenic'), id: 'pub', meta: ['84 BPM', 'F major'], note: undefined });
+
+      const picks = raw.slice(0, 6).map((s) => s.id);
+      const queue = () => picks.map(get);
+      const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line' };
+      const state = { pick: 'scenic', wave: 'paired', glass: 'smoked', gap: 2 };
+
+      const cards: SoundCard[] = [];
+      document.querySelectorAll<HTMLElement>('[data-card]').forEach((host) => {
+        const follow = 'follow' in host.dataset, pub = 'pubCard' in host.dataset;
+        if (host.dataset.size !== 'track') host.dataset.glass = state.glass;
+        if (!host.dataset.wave) host.dataset.wave = PAIRED[host.dataset.comp ?? 'console'] ?? 'precision';
+        cards.push(mountSound(host, get(pub ? 'pub' : follow ? state.pick : host.dataset.sound!), follow ? queue : undefined));
+      });
+      const followers = cards.filter((c) => 'follow' in c.host.dataset);
+      const pubCard = cards.find((c) => 'pubCard' in c.host.dataset)!;
+      hold(pubCard);
+      mountMini(document.querySelector<HTMLElement>('[data-mini]')!);
+
+      // ---- The controls
+      const seg = (name: string, value: string, on: (v: string) => void) => {
+        const box = document.querySelector<HTMLElement>('[data-ctl="' + name + '"]');
+        if (!box) return;
+        const paint = (v: string) => box.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+        paint(value);
+        box.addEventListener('click', (ev) => { const b = (ev.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return; paint(b.dataset.v!); on(b.dataset.v!); });
+      };
+      seg('theme', root.dataset.theme || 'dark', (v) => {
+        root.dataset.theme = v;
+        try { localStorage.setItem('opus.lab.theme', v); } catch { /* not kept */ }
+        requestAnimationFrame(() => cards.forEach((c) => c.refresh()));
+      });
+      seg('glass', state.glass, (v) => {
+        state.glass = v;
+        cards.forEach((c) => { if (c.host.dataset.size !== 'track') { c.host.dataset.glass = v; c.refresh(); } });
+      });
+      seg('wave', state.wave, (v) => {
+        state.wave = v;
+        cards.forEach((c) => { if (c.host.dataset.size === 'post' && !('fixedWave' in c.host.dataset)) c.setWave(v === 'paired' ? PAIRED[c.host.dataset.comp!]! : (v as WaveStyle), state.gap); });
+      });
+      seg('motion', root.dataset.motion || 'fluid', (v) => { root.dataset.motion = v; });
+      seg('gap', '2', (v) => { state.gap = Number(v); cards.forEach((c) => c.setWave(c.host.dataset.wave as WaveStyle, state.gap)); });
+
+      const covers = document.querySelector<HTMLElement>('.plab-covers')!;
+      const paintPick = () => covers.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === state.pick)));
+      const pick = (id: string) => { state.pick = id; paintPick(); followers.forEach((c) => c.setSound(get(id), { reveal: true })); };
+      covers.addEventListener('click', (ev) => { const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-pick]'); if (b) pick(b.dataset.pick!); });
+      paintPick();
+
+      // ---- Your own audio: decoded and measured in this browser, never uploaded.
+      const ownStatus = document.querySelector<HTMLElement>('[data-own-status]')!;
+      let ownUrl = '';
+      document.querySelector<HTMLInputElement>('[data-own]')!.addEventListener('change', async (ev) => {
+        const file = (ev.target as HTMLInputElement).files?.[0];
+        if (!file) return;
+        ownStatus.textContent = 'Measuring…';
+        engine.forget('own');
+        if (ownUrl) URL.revokeObjectURL(ownUrl);
+        ownUrl = URL.createObjectURL(file);
+        const own: Sound = { id: 'own', src: ownUrl, title: file.name.replace(/\.[^.]+$/, ''), by: 'Your file', art: null, duration: 0, peaks: null, meta: [] };
+        try {
+          if (file.size > 80 * 1024 * 1024) throw new Error('large');
+          const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          const ctx = new Ctx(), t0 = performance.now();
+          const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+          void ctx.close();
+          const chans = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i));
+          own.peaks = measurePeaks(chans); own.duration = buf.duration;
+          ownStatus.textContent = 'Measured in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s. It stays on this device.';
+        } catch {
+          ownStatus.textContent = 'This browser could not read that file, so it shows a plain line. It still plays.';
+        }
+        sounds.set('own', own);
+        if (!picks.includes('own')) picks.push('own');
+        state.pick = 'own'; paintPick();
+        followers.forEach((c) => c.setSound(own, { reveal: true }));
+      });
+
+      // ---- Publishing: a stand-in request, then the moment. A failure plays nothing.
+      const pubStatus = document.querySelector<HTMLElement>('[data-pub-status]')!;
+      let pubTimer = 0;
+      const act = (name: string, fn: (b: HTMLButtonElement) => void) => document.querySelector<HTMLButtonElement>('[data-act="' + name + '"]')!.addEventListener('click', (ev) => fn(ev.currentTarget as HTMLButtonElement));
+      const request = (b: HTMLButtonElement, ok: boolean) => {
+        if (b.dataset.busy != null) return;
+        clearTimeout(pubTimer);
+        if (engine.current?.id === 'pub') engine.stop();
+        hold(pubCard); pubStatus.textContent = ''; pubStatus.removeAttribute('data-bad');
+        b.dataset.busy = '';
+        pubTimer = window.setTimeout(() => {
+          delete b.dataset.busy;
+          if (ok) published(pubCard);
+          else { pubStatus.textContent = 'Couldn’t publish. Check your connection and try again.'; pubStatus.dataset.bad = ''; }
+        }, 800);
+      };
+      act('publish', (b) => request(b, true));
+      act('fail', (b) => request(b, false));
+      act('reset', () => { clearTimeout(pubTimer); if (engine.current?.id === 'pub') engine.stop(); hold(pubCard); pubStatus.textContent = ''; });
+
+      // Space anywhere on the page (outside a control) plays and pauses what is loaded.
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== ' ' || ev.target !== document.body) return;
+        ev.preventDefault();
+        engine.toggle(engine.current ?? get(state.pick), queue);
+      });
+    </script>
+
+    <style is:global>
+      .plab { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+      .plab button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+      .plab img { display: block; }
+
+      .plab-bar { position: sticky; top: 0; z-index: 50; padding-top: env(safe-area-inset-top); background: var(--bg); border-bottom: 1px solid var(--line-faint); }
+      .plab-bar__in { display: flex; align-items: center; gap: 16px; max-width: 880px; margin: 0 auto; padding: 8px max(16px, env(safe-area-inset-left)) 8px max(16px, env(safe-area-inset-right)); }
+      .plab-bar__name { flex: none; font-size: var(--fs-sub); font-weight: var(--fw-title); letter-spacing: 0.01em; }
+      .plab-bar__name span { color: var(--text-3); font-weight: var(--fw-copy); }
+      .plab-bar__ctl { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+      .plab-bar__ctl::-webkit-scrollbar { display: none; }
+      .seg { flex: none; display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--fill); }
+      .seg button { min-height: 36px; padding: 0 13px; border: 0; border-radius: var(--r-pill); background: none; font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+      .seg button[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+      .seg button:focus-visible, .plab-covers button:focus-visible, .plab-reset:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+      .plab-main { max-width: 880px; margin: 0 auto; padding: 28px 16px calc(132px + env(safe-area-inset-bottom)); }
+      .plab-tag { margin: 0 0 20px; font-size: var(--fs-meta); color: var(--text-3); }
+      .plab-title { margin: 0; font-size: clamp(2.5rem, 11vw, 4rem); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1; }
+      .plab-lede { margin: 12px 0 24px; max-width: 34ch; font-size: 1.125rem; line-height: 1.4; color: var(--text-2); }
+      .plab-h { margin: 56px 0 10px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+      .plab-h3 { margin: 36px 0 12px; font-size: var(--fs-body); font-weight: var(--fw-title); }
+      .plab-p { margin: 0 0 18px; max-width: 56ch; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+      .plab-p--small { margin-top: 10px; font-size: var(--fs-meta); color: var(--text-3); }
+      .plab-cap { margin: 0 0 10px; font-size: var(--fs-meta); color: var(--text-3); }
+      .plab-cap b { margin-right: 6px; font-weight: var(--fw-title); color: var(--text); }
+      .plab-comp { margin: 0 0 30px; }
+      .plab-comp:first-of-type { margin-top: 18px; }
+
+      .plab-covers { position: sticky; top: calc(53px + env(safe-area-inset-top)); z-index: 40; display: flex; gap: 10px; margin: 0 -16px; padding: 10px 16px; overflow-x: auto; scrollbar-width: none; background: color-mix(in srgb, var(--bg) 92%, transparent); }
+      .plab-covers::-webkit-scrollbar { display: none; }
+      .plab-covers button { flex: none; position: relative; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 8px; background: var(--fill-2); overflow: hidden; cursor: pointer; opacity: 0.55; transition: opacity 160ms ease, transform 160ms ease; }
+      .plab-covers button[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+      .plab-covers img { width: 100%; height: 100%; object-fit: cover; }
+      .plab-covers i { display: grid; place-items: center; height: 100%; padding: 4px; font-style: normal; font-size: 0.6875rem; line-height: 1.15; color: var(--text-2); }
+
+      .plab-waves { display: grid; gap: 22px; margin-top: 8px; }
+      .plab-wave .snd[data-size='track'] .snd__wave { height: 76px; }
+      .plab-wave .snd[data-size='track'] .snd__body { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'play wave dur'; padding: 0; }
+      .plab-wave .snd[data-size='track'] .snd__id { display: none; }
+      .plab-wave .snd[data-size='track'] .snd__play { width: 44px; height: 44px; }
+      .plab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+      .plab-file { cursor: pointer; }
+      .plab-status { font-size: var(--fs-meta); color: var(--text-3); }
+      .plab-status[data-bad] { color: var(--now); }
+      .plab-reset { min-height: 36px; padding: 0 8px; border: 0; background: none; font-size: var(--fs-meta); color: var(--text-3); cursor: pointer; }
+
+      .plab-stack { display: grid; gap: 10px; }
+      .plab-list > .snd + .snd { border-top: 1px solid var(--line-faint); }
+      .plab-ses__h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-meta); color: var(--text-2); }
+      .plab-ses__h i { width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+      .plab-chat { display: grid; gap: 8px; max-width: 420px; }
+      .plab-chat > p { margin: 0; max-width: 80%; padding: 9px 13px; border-radius: 18px; font-size: var(--fs-ui); line-height: 1.35; }
+      .plab-chat__them { justify-self: start; background: var(--fill-2); }
+      .plab-chat__me { justify-self: end; background: var(--text); color: var(--bg); }
+      .plab-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; }
+      .plab-notes { margin: 48px 0 0; padding: 0; list-style: none; }
+      .plab-notes li { padding: 12px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+      .plab-notes b { display: inline-block; min-width: 64px; font-weight: var(--fw-title); color: var(--text); }
+
+      @media (max-width: 600px) { .plab-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .plab-tiles .snd:nth-child(3) { display: none; } }
+      @media (min-width: 900px) { .plab-main { padding-top: 48px; } }
+    </style>
+  </body>
+</html>
