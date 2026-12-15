@@ -17,7 +17,14 @@
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>'
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    works: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+    services: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>',
+    studios: '<path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/>',
+    groups: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 19c.5-3 2.7-4.5 5.5-4.5s5 1.500 5.500 4.500M13 14.800c.9-.2 1.900-.3 3-.3 2.800 0 5 1.500 5.500 4.500"/>',
+    cities: '<path d="M12 21s7-6.200 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
   };
   document.querySelectorAll('[data-ic]').forEach(function (el) {
     el.outerHTML = '<svg class="ic ' + (el.className || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[el.dataset.ic] + '</svg>';
