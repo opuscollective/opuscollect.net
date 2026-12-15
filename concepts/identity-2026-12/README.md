@@ -20,3 +20,7 @@ Bogo held all four directions and asked for function first. `r2/` has three Home
 written by `r2/build.py` from shared fragments (`python3 build.py` inside `r2/`), styled by `r2/v2.css`.
 Kept from round 1: the Line (now a quiet strip at the foot), silver on the play control, artwork light, black and white.
 No opus numbers. Serve the folder over http to see the OC mark (a CSS mask does not load from `file://`).
+
+## Round 3 (2026-12-15): interactive preview
+
+`preview/` is the approved direction (Home 1 Focus with Home 3's order of actionable items) and Discover as one interactive page: `index.html`, `app.css`, `app.js`, using `../base.css`, `../r2/v2.css` and `../img/`. Serve the concept folder over http (`python3 -m http.server`) and open `preview/index.html`; `#home` and `#discover` are the two screens. The bar at the top switches the account (active member, in a Session, no uploaded music, new member) and the theme. Everything in it is illustrative; nothing here is built into the app.
