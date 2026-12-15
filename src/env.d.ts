@@ -38,6 +38,8 @@ interface Env {
   DISCORD_SESSIONS_CATEGORY_ID?: string;
   /** The Lobby voice channel people wait in before the bot moves them into a session. */
   DISCORD_LOBBY_CHANNEL_ID?: string;
+  /** Local testing only: a loopback address of a stand-in for Discord's API (scripts/qa-sessions/mock-discord.mjs). Ignored unless it is http://127.0.0.1:<port> or localhost. */
+  DISCORD_API_MOCK?: string;
   /** "1" = accounts can only be created with an invitation (src/server/access.ts). */
   EARLY_ACCESS?: string;
   /** "1" shows confirmation and sign-in codes on screen when no email provider is set. Local only; never production. */

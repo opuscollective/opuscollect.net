@@ -16,18 +16,18 @@ export interface PersonView {
   /** A second, quieter line (real counts only). */
   note?: string | null;
 }
-export interface PersonOpts { size?: 'sm' | 'md' | 'lg' | 'xl'; stack?: boolean; className?: string; title?: string }
+export interface PersonOpts { size?: 'sm' | 'md' | 'lg' | 'xl'; stack?: boolean; className?: string; title?: string; /** Profile id: marks the person for live status (live-status.ts) and the picture as its face. */ pid?: string | null }
 
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 
 /** The circle alone. */
-export const facePic = (photo?: string | null, label = '') =>
-  `<span class="person__pic${photo ? '' : ' st-blank'}"${photo ? ` style="background-image:url(&quot;${esc(cssUrl(photo))}&quot;)"` : ''}${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}></span>`;
+export const facePic = (photo?: string | null, label = '', face = false) =>
+  `<span class="person__pic${photo ? '' : ' st-blank'}"${face ? ' data-face' : ''}${photo ? ` style="background-image:url(&quot;${esc(cssUrl(photo))}&quot;)"` : ''}${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}></span>`;
 
 export function personHtml(p: PersonView, o: PersonOpts = {}): string {
   const cls = ['person', o.size && o.size !== 'md' ? `person--${o.size}` : '', o.stack ? 'person--stack' : '', o.className ?? ''].filter(Boolean).join(' ');
-  const inner = facePic(p.photo) + `<span class="person__t"><b>${esc(p.name)}</b>${p.line ? `<small>${esc(p.line)}</small>` : ''}${p.note ? `<small class="person__n">${esc(p.note)}</small>` : ''}</span>`;
-  const title = o.title ? ` title="${esc(o.title)}"` : '';
+  const inner = facePic(p.photo, '', !!o.pid) + `<span class="person__t"><b>${esc(p.name)}</b>${p.line ? `<small>${esc(p.line)}</small>` : ''}${p.note ? `<small class="person__n">${esc(p.note)}</small>` : ''}</span>`;
+  const title = (o.title ? ` title="${esc(o.title)}"` : '') + (o.pid ? ` data-pid="${esc(o.pid)}"` : '');
   return p.href ? `<a class="${cls}" href="${esc(p.href)}"${title}>${inner}</a>` : `<span class="${cls}"${title}>${inner}</span>`;
 }
 

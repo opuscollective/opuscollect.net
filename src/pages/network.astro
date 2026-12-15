@@ -46,7 +46,7 @@ const ago = (t: number) => {
   return DATE.format(t);
 };
 const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
-const pic = (key: string | null) => facePic(key ? mediaUrl(key) : null);
+const pic = (key: string | null, face = false) => facePic(key ? mediaUrl(key) : null, '', face);
 const COUNT = { connections: connected.length, received: incoming.length, sent: outgoing.length };
 const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' };
 // Nobody connected yet: the page shows people to connect with instead of an empty state. Listings come from World's
@@ -117,7 +117,7 @@ if (user && data && connected.length === 0) {
                     const h = l.href ? l.href.replace(/^\//, '') : '';
                     const can = !l.isSample && !!l.href;
                     return (
-                      <Person portrait name={l.name} href={l.isSample || !l.href ? '/musicians?p=' + l.id : l.href} photo={l.photo ?? l.art ?? null}
+                      <Person portrait pid={!l.isSample && l.href ? l.id : undefined} name={l.name} href={l.isSample || !l.href ? '/musicians?p=' + l.id : l.href} photo={l.photo ?? l.art ?? null}
                         verified={!l.isSample && l.verification === 'verified'} sample={l.isSample} line={SPECIALTIES[l.primarySpecialty]?.label} note={nearCity ? null : l.metro?.name ?? l.location.city}
                         extra={can ? '<button class="btn-app btn-app--ghost nw-ppl__btn" type="button" data-connect="' + esc(h) + '" data-name="' + esc(l.name) + '">Connect</button>' : ''} />
                     );
@@ -145,13 +145,14 @@ if (user && data && connected.length === 0) {
                 )}
                 <ul class="nw__grid" role="list" data-list>
                   {connected.map((c) => (
-                    <li class="nwc" data-id={c.id} data-spec={c.other.specialtyKey ?? ''} data-text={`${c.other.name} ${sub(c)}`.toLowerCase()}>
+                    <li class="nwc" data-id={c.id} data-pid={c.other.pid ?? undefined} data-spec={c.other.specialtyKey ?? ''} data-text={`${c.other.name} ${sub(c)}`.toLowerCase()}>
                       <a class="person person--stack person--xl" href={c.other.handle ? `/${c.other.handle}` : undefined}>
-                        <Fragment set:html={pic(c.other.photoKey)} />
+                        <Fragment set:html={pic(c.other.photoKey, !!c.other.pid)} />
                         <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
                           <small>{c.other.specialty ?? 'Opus member'}</small>
                           {c.other.place && <small class="person__n">{c.other.place}</small>}</span>
                       </a>
+                      <a class="pres-line" data-presence-line hidden></a>
                       {c.other.handle && <button class="btn-app btn-app--ghost btn-app--sm nwc__btn" type="button" data-message-handle={c.other.handle}>Message</button>}
                       <button class="icon-btn nwc__more" type="button" data-sheet-open="nw-remove" data-remove-id={c.id} data-name={c.other.name} aria-label={`Remove ${c.other.name} from your network`}>
                         <svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18.5" cy="12" r="1" /></svg>
@@ -179,9 +180,9 @@ if (user && data && connected.length === 0) {
               <div class="state"><h2>No requests</h2></div>
             ) : (
               <ul class="nw__reqs" role="list">{incoming.map((c) => (
-                <li class="nwr" data-id={c.id} data-handle={c.other.handle ?? undefined} data-name={c.other.name}>
+                <li class="nwr" data-id={c.id} data-pid={c.other.pid ?? undefined} data-handle={c.other.handle ?? undefined} data-name={c.other.name}>
                   <a class="person person--lg" href={c.other.handle ? `/${c.other.handle}` : undefined}>
-                    <Fragment set:html={pic(c.other.photoKey)} />
+                    <Fragment set:html={pic(c.other.photoKey, !!c.other.pid)} />
                     <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={15} />}</b>
                       <small>{sub(c) || 'Opus member'}</small>
                       <small class="person__n"><time datetime={new Date(c.createdAt).toISOString()}>{ago(c.createdAt)}</time></small></span>
@@ -202,9 +203,9 @@ if (user && data && connected.length === 0) {
               <div class="state"><h2>Nothing pending</h2><div class="state__acts"><a class="btn-app" href="/musicians">Find people</a></div></div>
             ) : (
               <ul class="rows" role="list">{outgoing.map((c) => (
-                <li class="nws" data-id={c.id}>
+                <li class="nws" data-id={c.id} data-pid={c.other.pid ?? undefined}>
                   <a class="person" href={c.other.handle ? `/${c.other.handle}` : undefined}>
-                    <Fragment set:html={pic(c.other.photoKey)} />
+                    <Fragment set:html={pic(c.other.photoKey, !!c.other.pid)} />
                     <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
                       <small>{c.other.specialty ?? 'Opus member'}</small>
                       <small class="person__n">Sent {ago(c.createdAt)}</small></span>
@@ -228,6 +229,8 @@ if (user && data && connected.length === 0) {
 
 <script>
   import { dur } from '@/lib/motion';
+  import { watchLive } from '@/scripts/live-status';
+  watchLive();
   const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
   const root = document.querySelector<HTMLElement>('.nw');
   const intro = root?.dataset.intro ?? '';

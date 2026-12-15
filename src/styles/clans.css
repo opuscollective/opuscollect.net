@@ -135,6 +135,8 @@
 .cl-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 36px 24px; margin: 0; padding: 0; list-style: none; }
 .cl-roster li { display: flex; flex-direction: column; align-items: flex-start; }
 .cl-m { display: flex; flex-direction: column; gap: 4px; width: 100%; color: var(--text); }
+.cl-m__ph[data-face] { position: relative; }
+.cl-m__ph[data-face] > .st-live { border-radius: calc(var(--r-md) + 3px); } /* the roster picture is a rounded square: the ring follows it */
 .cl-m__ph { width: 100%; aspect-ratio: 1; margin-bottom: 10px; border-radius: var(--r-md); background: var(--surface) center / cover no-repeat; display: grid; place-items: center; font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem); font-weight: 500; letter-spacing: -0.03em; color: var(--text-3); transition: opacity var(--m-hover) var(--m-ease); }
 a.cl-m:hover .cl-m__ph { opacity: 0.88; }
 a.cl-m:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-md); }

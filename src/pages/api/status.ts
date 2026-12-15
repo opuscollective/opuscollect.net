@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { liveStatus, myStatus, saveStatus } from '@/server/status';
+import { marksFor } from '@/server/presence';
 import { getMyProfile } from '@/server/profiles';
 import { fail, json, readJson, HttpError } from '@/server/util';
 
@@ -16,7 +17,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const env = locals.runtime.env;
     const all = await liveStatus(env);
     // What members are creating is for members: a visitor never sees Session names or who is in them.
-    let live = locals.user ? all : { ...all, creating: {} };
+    // Cut down for this viewer: each member's own setting, then private Sessions told only as "in a private Session".
+    let live = { ...all, creating: locals.user ? await marksFor(env.DB, all.creating, locals.user.id) : {} };
     // Someone blocked either way never sees the other's Online dot, note or Session activity.
     if (locals.user) {
       const { results } = await env.DB.prepare(`SELECT p.id FROM blocks k JOIN profiles p
@@ -33,7 +35,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
   } catch (e) { return fail(e); }
 };
 
-/** POST { note?, showOnline?, showActivity? }: the member's own status. */
+/** POST { note?, showOnline?, showActivity?, activity?: 'all' | 'connections' | 'none' }: the member's own status. */
 export const POST: APIRoute = async ({ locals, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Sign in first.');

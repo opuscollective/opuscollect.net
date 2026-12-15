@@ -6,7 +6,8 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
-import { linkOn, myDiscord } from '@/server/discord-link';
+import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
+import { BOT_NEEDS } from '@/lib/session-room';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -19,6 +20,8 @@ const connected = Astro.url.searchParams.get('connected');
 // The member's own Discord (remote sessions happen in voice channels on the Opus Discord).
 const meOn = linkOn(env);
 const me = meOn ? await myDiscord(env, user.id) : null;
+// Admins: what the Opus bot may do in the Opus Discord, asked from Discord now (the cause of a refused lock shows here).
+const bot = user.role === 'admin' && meOn ? await botCheck(env, true).catch(() => null) : undefined;
 const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 const raw = Astro.url.searchParams.get('note');
 const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
@@ -75,9 +78,29 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
         </ul>
         <p class="notice notice--error dsc__msg" data-dsc-msg role="alert" hidden></p>
       </section>
+
+      {bot !== undefined && (
+        <section class="dsc__sec" aria-labelledby="dsc-bot">
+          <div class="sec-head"><h2 id="dsc-bot">Opus bot <small>Admins only</small></h2></div>
+          {bot === null ? <p class="notice">Discord couldn’t be asked just now. Reload to try again.</p>
+          : !bot.inServer ? <p class="notice notice--error">The Opus bot isn’t in the Opus Discord server (or its key was refused).</p>
+          : <ul class="rows" role="list">
+              {BOT_NEEDS.map((n) => { const ok = !bot.missing.some((m) => m.name === n.name); return (
+                <li class="rowi"><span class="rowi__t"><b>{n.name}</b><small>Needed to {n.why}.</small></span><span class:list={['dsc__ok', { 'is-no': !ok }]}>{ok ? 'Allowed' : 'Missing'}</span></li>
+              ); })}
+            </ul>}
+          {bot?.inServer && !bot.ok && <p class="pg-sub dsc__fix">In Discord: Server Settings, Roles, the Opus bot’s role, then switch on what is missing.</p>}
+        </section>
+      )}
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .dsc__ok { flex: none; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
+  .dsc__ok.is-no { color: var(--danger); }
+  .dsc__fix { margin-top: 12px; }
+</style>
 
 <script>
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }

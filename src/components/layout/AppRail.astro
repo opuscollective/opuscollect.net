@@ -14,6 +14,7 @@ import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
+import SessionDock from './SessionDock.astro';
 interface Props { discord?: boolean }
 const { discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
@@ -73,6 +74,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   {/* The member's own page is in the phone menu (the drawer opens on it) (SiteHeader), so the tab bar holds five places.
       */}
 
+  {/* In Session (Bogo 2026-12-15): while the member is in a live Session, above their own row; on phones a bar on the tab bar. */}
+  <SessionDock />
   <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
     <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
     <span class="rail__l" data-rail-name>Profile</span>

@@ -72,8 +72,19 @@ async function serverIcon(env: Env, guild: string): Promise<string | null> {
 let discordDownUntil = 0;
 const DOWN_MS = 60_000;
 export function discordDown(t = Date.now()) { return t < discordDownUntil; }
+/**
+ * Local testing only: with DISCORD_API_MOCK set to an address on this machine (http://127.0.0.1:<port>), every call
+ * goes to a stand-in for Discord (scripts/qa-sessions/mock-discord.mjs). Anything but a loopback address is ignored,
+ * so a deployed Worker can never be pointed away from Discord.
+ */
+let mockBase = '';
+export function useDiscordMock(env: { DISCORD_API_MOCK?: string }) {
+  const v = env.DISCORD_API_MOCK ?? '';
+  mockBase = /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/.test(v) ? v : '';
+}
 export async function discordFetch(url: string, init?: RequestInit, always = false): Promise<Response> {
   if (!always && discordDown()) throw new Error('discord unreachable (skipped)');
+  if (mockBase) url = url.replace(/^https:\/\/discord\.com\/api(\/v10)?/, mockBase);
   try { return await fetch(url, init); }
   catch (e) { discordDownUntil = Date.now() + DOWN_MS; throw e; }
 }

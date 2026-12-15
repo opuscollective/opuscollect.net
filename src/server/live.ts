@@ -8,15 +8,16 @@
  * indexed GROUP BY per source, a few hundred rows out at most, remembered for a few seconds), and the sessions
  * themselves are read a page at a time, only for the city someone opens. Real rows only.
  */
-import { sweepRooms } from './discord-link';
+import { lockedRooms, sweepRooms } from './discord-link';
 import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { session, type HapRow } from './happening';
 import { externalReady, syncDiscord, syncVoice } from './discord';
-import { facesFor, invitesReady, listOpenSessions, myAsks, myInvites, sessionsReady, mySessions } from './open-sessions';
+import { facesFor, invitesReady, listOpenSessions, myAsks, myInvites, myRecentSessions, sessionsReady, mySessions } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
+import { activityOpen } from './status';
 
 export interface LiveCity { id: string; name: string; slug: string; lat: number; lng: number; n: number }
 export interface LiveSummary { total: number; global: number; cities: LiveCity[] }
@@ -155,11 +156,15 @@ export async function mySessionRows(env: Env, userId: string, t = now()): Promis
   ];
   return withFaces(env, rows);
 }
+/** The member's Sessions that are over (last 30 days, newest first), for "Recent" under Sessions. */
+export async function myRecentRows(env: Env, userId: string, t = now()): Promise<HapRow[]> {
+  return (await myRecentSessions(env.DB, userId, t).catch(() => [])).map((s) => ({ ...session(s, true), live: false, mine: true, ended: true }));
+}
 /** Adds the pictures of the people already in to Opus's own session rows. */
 async function withFaces(env: Env, rows: HapRow[]): Promise<HapRow[]> {
   const ids = rows.filter((r) => r.key.startsWith('osession:')).map((r) => r.key.slice(9));
-  const faces = await facesFor(env.DB, ids).catch(() => new Map<string, (string | null)[]>());
-  return rows.map((r) => (r.key.startsWith('osession:') && faces.has(r.key.slice(9)) ? { ...r, faces: faces.get(r.key.slice(9)) } : r));
+  const [faces, locked] = await Promise.all([activityOpen(env).then((ok) => facesFor(env.DB, ids, ok)).catch(() => new Map<string, (string | null)[]>()), ids.length ? lockedRooms(env).catch(() => new Set<string>()) : new Set<string>()]);
+  return rows.map((r) => (r.key.startsWith('osession:') ? { ...r, ...(faces.has(r.key.slice(9)) ? { faces: faces.get(r.key.slice(9)) } : {}), ...(locked.has(r.key.slice(9)) ? { locked: true } : {}) } : r));
 }
 export async function sessionsFeed(env: Env, t = now()): Promise<HapRow[]> {
   await within(Promise.all([syncDiscord(env, t), syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]));

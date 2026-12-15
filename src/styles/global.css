@@ -232,3 +232,10 @@ html.is-signed-in .ftr { display: none; }
 
 /* Discord is drawn only where it is configured (discordShown sets html[data-discord]); a visitor's footer follows the same rule. */
 html:not([data-discord]) [data-discord-only] { display: none; }
+
+/* Live status on the shared Person circle (live-status.ts draws the dot and ring into [data-face]). */
+.person__pic[data-face], .ptr__pic[data-face] { position: relative; }
+/* The words of "In Session · <title>" under a name, filled by live-status.ts (hidden until someone is in a Session). */
+.pres-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--text-2); text-decoration: none; }
+.pres-line[hidden] { display: none; }
+.pres-line .live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--now); }

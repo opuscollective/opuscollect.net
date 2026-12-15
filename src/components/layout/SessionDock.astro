@@ -1,0 +1,190 @@
+---
+/**
+ * "In Session" (Bogo 2026-12-15): while a member is in a live Session, every page says so and takes them back.
+ * Desktop: a compact block in the rail, above the member's own row. Phones: a bar standing on the tab bar.
+ * It survives navigation, a refresh and reopening Opus because it is asked from the server each time
+ * (GET /api/sessions/active, the member's own, never cached); the last answer is kept on the device only so the next
+ * page can draw it at once. Minimized, it becomes one line (desktop) or a small pill (phones); never gone while the
+ * Session runs. Hiding activity from other people (Settings) does not hide this: it is the member's own control.
+ * Other parts of the page read the same answer from the `opus:active-session` event (the card at the top of Sessions).
+ */
+---
+<aside class="sdock" data-sdock hidden aria-label="Your Session">
+  <a class="sdock__main" data-sdock-open href="/world?show=sessions">
+    <span class="sdock__k"><i class="live-dot" aria-hidden="true"></i><b data-sdock-k>In Session</b><span data-sdock-time></span></span>
+    <span class="sdock__t" data-sdock-title></span>
+    <span class="sdock__m"><span class="sdock__faces" data-sdock-faces aria-hidden="true"></span><span data-sdock-n></span></span>
+  </a>
+  <div class="sdock__acts">
+    <a class="btn-app btn-app--sm sdock__ret" data-sdock-return href="/world?show=sessions">Return</a>
+    <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-sdock-leave>Leave</button>
+  </div>
+  <button class="sdock__min" type="button" data-sdock-min aria-expanded="true" aria-label="Minimize Session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+</aside>
+<script is:inline>
+  // Before paint: if this device knew of a live Session a moment ago, keep its place so nothing jumps when the answer lands.
+  try {
+    var s = JSON.parse(localStorage.getItem('opus.sdock') || 'null');
+    if (s && s.session && Date.now() - s.at < 6e5 && document.cookie.indexOf('opus_in=1') > -1) {
+      document.documentElement.classList.add('has-sdock');
+      if (localStorage.getItem('opus.sdock.min') === s.session.id) document.documentElement.classList.add('sdock-min');
+    }
+  } catch (e) {}
+</script>
+<script>
+  import { liveFor } from '@/lib/session-room';
+  import { confirmSheet } from '@/scripts/confirm-sheet';
+  interface Active {
+    id: string; href: string; title: string; role: 'host' | 'in'; host: { name: string; handle: string; photo: string | null }; startedAt: number; people: number; capacity: number;
+    faces: { name: string; photo: string | null }[]; private: boolean; remote: boolean; locked: boolean | null; waiting: number; demo: { title: string; href: string } | null;
+    joinUrl: string | null; appUrl: string | null; needs: 'connect' | 'server' | null;
+    call: { members: { userId: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean }[]; others: string[]; me: boolean } | null;
+  }
+  const dock = document.querySelector<HTMLElement>('[data-sdock]');
+  const root = document.documentElement;
+  const signedIn = () => document.cookie.split('; ').indexOf('opus_in=1') > -1;
+  if (dock && signedIn()) {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => dock.querySelector<T>(s)!;
+    const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
+    let cur: Active | null = null, timer = 0;
+    const minKey = 'opus.sdock.min';
+    const setMin = (on: boolean) => {
+      root.classList.toggle('sdock-min', on);
+      $('[data-sdock-min]').setAttribute('aria-expanded', String(!on)); $('[data-sdock-min]').setAttribute('aria-label', on ? 'Show Session' : 'Minimize Session');
+      try { if (on && cur) localStorage.setItem(minKey, cur.id); else localStorage.removeItem(minKey); } catch { /* private window */ }
+    };
+    const draw = (s: Active | null) => {
+      cur = s;
+      (window as unknown as { opusSession?: Active | null }).opusSession = s;
+      window.dispatchEvent(new CustomEvent('opus:active-session', { detail: s }));
+      dock.hidden = !s; root.classList.toggle('has-sdock', !!s);
+      // The member's own circle in the rail wears the live ring while they are in a Session.
+      document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => f.classList.toggle('is-live', !!s));
+      if (!s) { root.classList.remove('sdock-min'); return; }
+      const inCall = s.call ? s.call.members.length + s.call.others.length : null;
+      $('[data-sdock-k]').textContent = s.role === 'host' ? 'Hosting' : 'In Session';
+      $('[data-sdock-time]').textContent = liveFor(s.startedAt, Date.now());
+      $('[data-sdock-title]').textContent = s.title;
+      $('[data-sdock-n]').textContent = inCall === null ? `${s.people} ${s.people === 1 ? 'person' : 'people'}` : s.call!.me ? `${inCall} in the call` : inCall ? `${inCall} in the call · you’re not` : 'Nobody in the call yet';
+      const faces = (s.call?.members.length ? s.call.members : s.faces).slice(0, 3);
+      $('[data-sdock-faces]').replaceChildren(...faces.map((f) => { const i = document.createElement('i'); if (f.photo) i.style.backgroundImage = `url("${f.photo.replace(/"/g, '%22')}")`; else i.className = 'st-blank'; return i; }));
+      $<HTMLAnchorElement>('[data-sdock-open]').href = s.href; $<HTMLAnchorElement>('[data-sdock-open]').title = `${s.role === 'host' ? 'Hosting' : 'In Session'}: ${s.title}`;
+      const ret = $<HTMLAnchorElement>('[data-sdock-return]');
+      ret.href = s.href; ret.textContent = s.call && !s.call.me ? 'Join call' : 'Return';
+      $('[data-sdock-leave]').textContent = s.role === 'host' ? 'End' : 'Leave';
+      try { if (localStorage.getItem(minKey) === s.id) setMin(true); } catch { /* private window */ }
+    };
+    const load = async () => {
+      if (document.hidden || !signedIn()) return;
+      try {
+        const r = await fetch('/api/sessions/active', { credentials: 'same-origin' });
+        if (!r.ok) return;
+        const d = (await r.json()) as { session: Active | null };
+        draw(d.session);
+        try { localStorage.setItem('opus.sdock', JSON.stringify({ at: Date.now(), session: d.session })); } catch { /* private window */ }
+      } catch { /* offline: keep what is shown */ }
+      // In a Session: every 15 seconds. Otherwise once a minute, so a Session that starts or accepts them shows up by itself.
+      clearTimeout(timer); timer = window.setTimeout(load, cur ? 15_000 : 60_000);
+    };
+    try { const saved = JSON.parse(localStorage.getItem('opus.sdock') || 'null') as { at: number; session: Active | null } | null; if (saved?.session && Date.now() - saved.at < 600_000) draw(saved.session); } catch { /* nothing saved */ }
+    void load();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+    window.addEventListener('opus:session-changed', () => void load());
+    window.addEventListener('pageshow', (e) => { if (e.persisted) void load(); });
+    setInterval(() => { if (cur) $('[data-sdock-time]').textContent = liveFor(cur.startedAt, Date.now()); }, 30_000);
+    $('[data-sdock-min]').addEventListener('click', () => setMin(!root.classList.contains('sdock-min')));
+    // Minimized, the whole thing is one tap back to the Session; a tap on the pill itself never needs a second target.
+    $('[data-sdock-leave]').addEventListener('click', async (e) => {
+      const s = cur, b = e.currentTarget as HTMLButtonElement;
+      if (!s || b.hasAttribute('data-busy')) return;
+      const host = s.role === 'host';
+      if (!(await confirmSheet(host
+        ? { title: 'End this session?', text: 'The call ends for everyone and the session leaves Live now.', yes: 'End session', no: 'Not now', danger: true }
+        : { title: 'Leave this session?', text: 'You step out and your spot goes back.', yes: 'Leave session', no: 'Not now' }))) return;
+      b.setAttribute('data-busy', '');
+      try {
+        const r = await fetch('/api/sessions/' + s.id, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: host ? 'cancel' : 'leave' }) });
+        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+        draw(null); try { localStorage.removeItem('opus.sdock'); } catch { /* private window */ }
+        toast(host ? 'Session ended' : 'You left the session');
+        // On the Session's own page, or in Sessions, the page settles on the new state.
+        if (location.pathname === s.href || new URLSearchParams(location.search).get('show') === 'sessions') location.reload();
+      } catch (x) { toast((x as Error).message, true); }
+      b.removeAttribute('data-busy');
+    });
+  }
+</script>
+
+<style is:global>
+  .sdock[hidden] { display: none !important; }
+  .sdock { display: none; }
+  .live-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+  .sdock__k { display: flex; align-items: center; gap: 8px; font-size: var(--fs-meta); color: var(--text-2); }
+  .sdock__k b { color: var(--now); font-weight: var(--fw-title); }
+  .sdock__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sub); font-weight: var(--fw-title); color: var(--text); letter-spacing: -0.01em; }
+  .sdock__m { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sdock__faces { display: inline-flex; flex: none; }
+  .sdock__faces:empty { display: none; }
+  .sdock__faces i { width: 20px; height: 20px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; box-shadow: 0 0 0 2px var(--fill); }
+  .sdock__faces i + i { margin-left: -6px; }
+  .sdock__main { display: grid; gap: 3px; min-width: 0; color: inherit; text-decoration: none; border-radius: var(--r-sm); }
+  .sdock__main:focus-visible, .sdock__min:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .sdock__acts { display: flex; gap: 8px; }
+  .sdock__min { display: grid; place-items: center; border: 0; background: none; color: var(--text-2); cursor: pointer; border-radius: 50%; }
+  .sdock__min svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--m-hover) var(--m-ease); }
+  .sdock-min .sdock__min svg { transform: rotate(180deg); }
+  .rail__face.is-live { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+
+  /* Desktop: in the rail, above the member's own row. */
+  @media (min-width: 961px) {
+    .is-signed-in .sdock { position: relative; display: grid; gap: 10px; margin-top: auto; padding: 12px; border-radius: 12px; background: var(--fill); }
+    .sdock:not([hidden]) + .rail__me { margin-top: 6px; }
+    .sdock__acts .btn-app { flex: 1; min-width: 0; padding-inline: 8px; }
+    .sdock__min { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; }
+    .sdock__k { padding-right: 26px; }
+    @media (hover: hover) { .sdock__min:hover { color: var(--text); background: var(--fill-2); } }
+    /* Minimized: one line, still a way back. */
+    .sdock-min .sdock { gap: 0; padding: 10px 12px; }
+    .sdock-min .sdock__m, .sdock-min .sdock__acts, .sdock-min .sdock__k span { display: none; }
+    .sdock-min .sdock__k { display: none; }
+    .sdock-min .sdock__main { display: flex; align-items: center; gap: 8px; padding-right: 26px; }
+    .sdock-min .sdock__main::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+    .sdock-min .sdock__min { top: 50%; margin-top: -14px; }
+  }
+  /* The narrow rail (icons only): the live dot alone, one tap back to the Session. */
+  @media (min-width: 961px) and (max-width: 1279px) {
+    .is-signed-in .sdock { padding: 0; background: none; }
+    .sdock__t, .sdock__m, .sdock__acts, .sdock__min, .sdock__k b, .sdock__k span { display: none !important; }
+    .sdock__main, .sdock-min .sdock__main { display: grid; place-items: center; width: 48px; height: 44px; padding: 0; border-radius: 12px; }
+    .sdock-min .sdock__main::before { content: none; }
+    .sdock__k, .sdock-min .sdock__k { display: grid; place-items: center; padding: 0; }
+    .sdock__k .live-dot { width: 12px; height: 12px; box-shadow: 0 0 0 5px var(--now-soft); }
+    @media (hover: hover) { .sdock__main:hover { background: var(--nav-hover); } }
+  }
+  /* Phones and tablets: a bar standing on the tab bar. Everything pinned to the bottom stands on both. */
+  @media (max-width: 960px) {
+    html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 114px; }
+    html.is-signed-in.has-sdock .rail { height: calc(58px + env(safe-area-inset-bottom)); }
+    /* Sessions already opens on the active Session card: no second copy of it in the bar. */
+    html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 58px; }
+    html:has(.world[data-sessions]) .sdock { display: none !important; }
+    .is-signed-in .sdock { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+      background: var(--bg); border-top: 1px solid var(--line-faint); }
+    .sdock__main { flex: 1; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; min-height: 44px; }
+    .sdock__k { display: none; }
+    .sdock__t { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sub); }
+    .sdock__t::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+    .sdock__m { padding-left: 16px; }
+    .sdock__faces { display: none; }
+    .sdock__acts .btn-app--ghost { display: none; }
+    .sdock__ret { min-height: 36px; }
+    .sdock__min { flex: none; width: 44px; height: 44px; }
+    /* Minimized: a small pill at the right, above the tab bar. One tap opens the Session; the arrow brings the bar back. */
+    .sdock-min .sdock { left: auto; right: max(10px, env(safe-area-inset-right)); bottom: calc(100% + 10px); height: 40px; gap: 0; padding: 0 0 0 14px; border: 0; border-radius: var(--r-pill); background: var(--surface-raised, var(--bg)); box-shadow: var(--shadow-pop); }
+    .sdock-min .sdock__m, .sdock-min .sdock__acts { display: none; }
+    .sdock-min .sdock__main { min-height: 40px; max-width: 46vw; }
+    .sdock-min .sdock__min { width: 40px; height: 40px; }
+    .kb-open .sdock { display: none; }
+  }
+</style>

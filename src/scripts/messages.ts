@@ -10,7 +10,8 @@
  */
 
 import { motion } from '@/lib/motion';
-interface Author { handle: string; name: string; photo: string | null; city: string | null; verified: boolean }
+import { watchLive, decorate } from '@/scripts/live-status';
+interface Author { pid?: string; handle: string; name: string; photo: string | null; city: string | null; verified: boolean }
 interface GMsg { id: number; body: string; at: number; author: Author; pending?: boolean; cid?: string }
 interface DMsg { id: number; body: string; at: number; mine: boolean; pending?: boolean; cid?: string }
 interface Conv { id: string; with: Author; preview: string; at: number; fromMe: boolean; unread: boolean }
@@ -23,6 +24,7 @@ interface Me { signedIn: boolean; handle?: string | null; mod?: boolean; blocker
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 const launch = $<HTMLButtonElement>('[data-om-launch]');
 const panel = $('[data-om]');
+if (panel) watchLive(() => decorate(panel));
 if (launch && panel) init();
 
 function init() {
@@ -92,6 +94,12 @@ function init() {
     if (href) { (box as HTMLAnchorElement).href = href; box.setAttribute('aria-label', a.name); box.tabIndex = -1; }
     if (a.photo) { const img = el('img'); img.src = a.photo; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; box.append(img); }
     else box.classList.add('st-blank'); // the quiet Opus mark, never initials
+    return box;
+  }
+  /** A person's circle that live status can draw on (Online dot, red ring): private conversations only. */
+  function liveAvatar(a: Author) {
+    const box = avatar(a);
+    if (a.pid) { box.dataset.pid = a.pid; box.dataset.face = ''; }
     return box;
   }
   function nameEl(a: Author, cls = 'om-m__name') {
@@ -635,7 +643,7 @@ function init() {
       for (const c of convs) {
         const row = el('button', `om-row${c.unread ? ' is-unread' : ''}`);
         row.type = 'button';
-        row.append(avatar(c.with));
+        row.append(liveAvatar(c.with));
         const main = el('span', 'om-row__main');
         main.append(el('span', 'om-row__name', c.with.name), el('span', 'om-row__sub', (c.fromMe ? 'You: ' : '') + c.preview));
         const side = el('span', 'om-row__side', ago(c.at));
@@ -655,6 +663,7 @@ function init() {
       cf.append(st);
     }
     p.convos.replaceChildren(cf);
+    decorate(p.convos);
   }
   // Start a chat with anyone you're connected to.
   async function openFriends() {
@@ -735,7 +744,7 @@ function init() {
   }
   function renderWith(a: Author) {
     const box = document.createDocumentFragment();
-    box.append(avatar(a), nameEl(a, 'om__with-name'));
+    box.append(liveAvatar(a), nameEl(a, 'om__with-name'));
     const more = el('button', 'om__icon', '⋯'); more.type = 'button'; more.dataset.menuBtn = '';
     more.setAttribute('aria-label', `More for ${a.name}`); more.setAttribute('aria-haspopup', 'menu');
     more.addEventListener('click', (e) => {
@@ -757,6 +766,7 @@ function init() {
     });
     box.append(more);
     p.with.replaceChildren(box);
+    decorate(p.with);
   }
   const dSeen = new Set<string>();
   let dPaintedFor: string | null = null;

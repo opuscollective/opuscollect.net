@@ -279,6 +279,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   document.querySelectorAll<HTMLButtonElement>('[data-logout]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    try { for (const k of ['opus.sdock', 'opus.sdock.min', 'opus.rail.me']) localStorage.removeItem(k); } catch { /* private mode */ }
     location.href = '/';
   }));
 </script>
