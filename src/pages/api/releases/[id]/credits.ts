@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { addCredit, linkName, removeCredit } from '@/server/releases';
+import { addCredit, linkName, removeCredit, removeCredits } from '@/server/releases';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
@@ -16,7 +16,7 @@ export const POST: APIRoute = async ({ locals, request, params, url }) => {
     const body = await readJson<Record<string, unknown>>(request);
     const id = params.id ?? '';
     if (body.link && typeof body.link === 'object') return json(await linkName(locals.runtime.env, locals.user, id, body.link as Record<string, unknown>));
-    if (Array.isArray(body.remove)) { for (const c of body.remove.slice(0, 200)) await removeCredit(locals.runtime.env, locals.user, id, c).catch(() => undefined); return json({ ok: true }); }
+    if (Array.isArray(body.remove)) return json({ ok: true, ...(await removeCredits(locals.runtime.env, locals.user, id, body.remove)) });
     if (body.remove) { await removeCredit(locals.runtime.env, locals.user, id, body.remove); return json({ ok: true }); }
     return json(await addCredit(locals.runtime.env, locals.user, id, body, url.origin));
   } catch (e) { return fail(e); }

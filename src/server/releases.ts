@@ -405,6 +405,13 @@ export async function removeCover(env: Env, user: SessionUser, id: string) {
 
 export interface AddCreditInput { role?: unknown; roles?: unknown; trackId?: unknown; tracks?: unknown; handle?: unknown; name?: unknown; note?: unknown }
 
+/** D1 batches in pieces, so a large set of rows never meets a per-call statement limit. */
+async function batchAll(db: D1Database, stmts: D1PreparedStatement[], size = 40) {
+  const out: Awaited<ReturnType<D1Database['batch']>> = [];
+  for (let i = 0; i < stmts.length; i += size) out.push(...(await db.batch(stmts.slice(i, i + size))));
+  return out;
+}
+
 /** The roles asked for: `roles` (several at once) or the single `role`. Known keys only, no repeats. */
 const readRoles = (body: { role?: unknown; roles?: unknown }): CreditRole[] =>
   [...new Set((Array.isArray(body.roles) ? body.roles : [body.role]).filter(isCreditRole))].slice(0, 24);
@@ -440,7 +447,7 @@ export async function addCredit(env: Env, user: SessionUser, releaseId: string, 
   const t = now();
   const put = async (userId: string | null, name: string, status: CreditStatus, withNote: string) => {
     const ids: string[] = [];
-    const res = await db.batch(roles.flatMap((role) => scope.map((trackId) => {
+    const res = await batchAll(db, roles.flatMap((role) => scope.map((trackId) => {
       const id = randomId(); ids.push(id);
       return db.prepare('INSERT OR IGNORE INTO release_credits (id, release_id, track_id, role, user_id, name, status, note, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(id, row.id, trackId, role, userId, name, status, withNote, user.id, t, status === 'confirmed' ? t : null);
@@ -501,16 +508,25 @@ export async function linkName(env: Env, user: SessionUser, releaseId: string, b
   const target = await db.prepare("SELECT owner_user_id, display_name, status FROM profiles WHERE handle = ? AND kind = 'musician'").bind(str(body.handle, 40))
     .first<{ owner_user_id: string; display_name: string; status: string }>();
   if (!name || !target || target.status !== 'published') throw new HttpError(404, 'That member isn’t available.');
-  if (target.owner_user_id !== user.id && (await isBlockedEitherWay(db, user.id, target.owner_user_id))) throw new HttpError(403, 'You can’t credit this member.');
-  const { results: typed } = await db.prepare("SELECT id, track_id, role FROM release_credits WHERE release_id = ? AND user_id IS NULL AND lower(trim(name)) = ?").bind(row.id, name)
-    .all<{ id: string; track_id: string | null; role: string }>();
+  const self = target.owner_user_id === user.id;
+  if (!self) {
+    // The same rules as crediting a member directly: this is a request to them.
+    if (!user.emailVerified) throw new HttpError(403, 'Confirm your email before crediting other members.');
+    if (await isBlockedEitherWay(db, user.id, target.owner_user_id)) throw new HttpError(403, 'You can’t credit this member.');
+    const declined = await db.prepare("SELECT 1 FROM release_credits WHERE release_id = ? AND user_id = ? AND status = 'declined'").bind(row.id, target.owner_user_id).first();
+    if (declined) throw new HttpError(409, `${target.display_name} declined a credit on this release, so they won’t be asked again.`);
+    await limit(db, `credit-request:${user.id}`, 60, DAY);
+  }
+  const { results: typed } = await db.prepare("SELECT id, track_id, role, name FROM release_credits WHERE release_id = ? AND user_id IS NULL").bind(row.id)
+    .all<{ id: string; track_id: string | null; role: string; name: string }>().then((r) => ({ results: r.results.filter((c) => c.name.trim().replace(/\s+/g, ' ').toLowerCase() === name) }));
   if (!typed.length) throw new HttpError(404, 'That name isn’t credited here.');
   const { results: theirs } = await db.prepare('SELECT track_id, role FROM release_credits WHERE release_id = ? AND user_id = ?').bind(row.id, target.owner_user_id)
     .all<{ track_id: string | null; role: string }>();
   const has = new Set(theirs.map((c) => (c.track_id ?? '') + '|' + c.role));
   const t = now();
-  const self = target.owner_user_id === user.id;
-  await db.batch(typed.map((c) => has.has((c.track_id ?? '') + '|' + c.role)
+  // A name typed twice for the same role and track (older rows, different spacing) becomes one credit, not two.
+  const dup = (c: { track_id: string | null; role: string }) => { const k = (c.track_id ?? '') + '|' + c.role; if (has.has(k)) return true; has.add(k); return false; };
+  await batchAll(db, typed.map((c) => dup(c)
     ? db.prepare('DELETE FROM release_credits WHERE id = ?').bind(c.id)
     : db.prepare('UPDATE release_credits SET user_id = ?, name = ?, status = ?, responded_at = ? WHERE id = ?').bind(target.owner_user_id, target.display_name, self ? 'confirmed' : 'pending', self ? t : null, c.id)));
   await audit(db, user.id, 'credit.linked', { release: row.id, to: target.owner_user_id, n: typed.length });
@@ -529,7 +545,7 @@ export async function adoptTracks(env: Env, user: SessionUser, releaseId: string
   if (list.length < 2) throw new HttpError(400, 'There is no tracklist to bring in.');
   const t = now();
   await env.DB.batch([
-    ...list.map((title, i) => env.DB.prepare('INSERT INTO release_tracks (id, release_id, position, title, created_at) VALUES (?, ?, ?, ?, ?)').bind(randomId(), row.id, i + 1, title, t)),
+    ...list.map((title, i) => env.DB.prepare('INSERT INTO release_tracks (id, release_id, position, title, created_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM release_tracks WHERE release_id = ? AND position = ?)').bind(randomId(), row.id, i + 1, title, t, row.id, i + 1)),
     env.DB.prepare('UPDATE releases SET updated_at = ? WHERE id = ?').bind(t, row.id),
   ]);
   return { ok: true, tracks: list.length };
@@ -540,6 +556,15 @@ export async function removeCredit(env: Env, user: SessionUser, releaseId: strin
   const row = await ownRelease(env.DB, user, releaseId);
   const r = await env.DB.prepare('DELETE FROM release_credits WHERE id = ? AND release_id = ?').bind(str(creditId, 40), row.id).run();
   if (!r.meta.changes) throw new HttpError(404, 'That credit is already gone.');
+}
+
+/** The owner removes several credits at once. Ids that are not on this release are ignored; returns how many went. */
+export async function removeCredits(env: Env, user: SessionUser, releaseId: string, ids: unknown[]) {
+  const row = await ownRelease(env.DB, user, releaseId);
+  const list = [...new Set(ids.map((x) => str(x, 40)).filter(Boolean))].slice(0, 80);
+  if (!list.length) return { removed: 0 };
+  const r = await env.DB.prepare(`DELETE FROM release_credits WHERE release_id = ? AND id IN (${list.map(() => '?').join(',')})`).bind(row.id, ...list).run();
+  return { removed: r.meta.changes ?? 0 };
 }
 
 /** The credited member confirms, declines, or later removes themselves. */
@@ -738,9 +763,9 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
 
 /**
  * The same song as other members added it (Bogo 2026-12-07: each member adds a song to their own profile, so one song
- * can exist as several works). Returns the whole-release credits of every other published work with the same title
- * and artist, so the song's page can show everyone on it. Members keep their identity (their user id); a typed name
- * stays a typed name. The page gathers people by member, never by matching names (src/lib/credit-groups.ts).
+ * can exist as several works). Returns the members with a confirmed whole-release credit on every other published
+ * work with the same title and artist, so the song's page can show everyone on it. Another work's typed names are
+ * never brought over. The page gathers people by member, never by matching names (src/lib/credit-groups.ts).
  */
 export async function siblingCredits(db: D1Database, releaseId: string): Promise<Credit[]> {
   const base = await db.prepare(
@@ -748,14 +773,18 @@ export async function siblingCredits(db: D1Database, releaseId: string): Promise
     .bind(releaseId).first<{ title: string; artist: string | null }>();
   if (!base?.artist) return [];
   const { results } = await db.prepare(
-    `SELECT c.id, c.role, c.user_id, c.name, c.status, c.created_by, p.handle, p.display_name, p.photo_key
+    `SELECT c.id, c.role, c.user_id, c.name, c.status, c.created_by, r.owner_user_id AS owner, p.handle, p.display_name, p.photo_key
      FROM release_credits c JOIN releases r ON r.id = c.release_id
      LEFT JOIN profiles p ON p.owner_user_id = c.user_id AND p.kind = 'musician' AND p.status = 'published'
-     WHERE c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked') AND r.id <> ?1 AND r.status = 'published' AND lower(r.title) = lower(?2)
+     WHERE c.track_id IS NULL AND c.status = 'confirmed' AND c.user_id IS NOT NULL AND r.id <> ?1 AND r.status = 'published' AND lower(r.title) = lower(?2)
        AND EXISTS (SELECT 1 FROM release_credits a WHERE a.release_id = r.id AND a.role = 'primary-artist' AND a.track_id IS NULL AND lower(a.name) = ?3)
      ORDER BY c.created_at LIMIT 200`).bind(releaseId, base.title, base.artist)
-    .all<{ id: string; role: string; user_id: string | null; name: string; status: CreditStatus; created_by: string | null; handle: string | null; display_name: string | null; photo_key: string | null }>();
-  return results.map((c) => ({ id: c.id, trackId: null, role: c.role, name: (c.user_id ? c.display_name : null) ?? c.name, status: c.status, note: '', userId: c.user_id, createdBy: c.created_by, handle: c.handle, photoKey: c.photo_key }));
+    .all<{ id: string; role: string; user_id: string | null; name: string; status: CreditStatus; created_by: string | null; owner: string; handle: string | null; display_name: string | null; photo_key: string | null }>();
+  // Only members, never another work's typed names; and nothing from a work whose owner and this one's have blocked each other.
+  const mine = (await db.prepare('SELECT owner_user_id FROM releases WHERE id = ?').bind(releaseId).first<{ owner_user_id: string }>())?.owner_user_id ?? '';
+  const blocked = new Set<string>();
+  for (const o of new Set(results.map((c) => c.owner))) if (o !== mine && (await isBlockedEitherWay(db, mine, o))) blocked.add(o);
+  return results.filter((c) => !blocked.has(c.owner)).map((c) => ({ id: c.id, trackId: null, role: c.role, name: (c.user_id ? c.display_name : null) ?? c.name, status: c.status, note: '', userId: c.user_id, createdBy: c.created_by, handle: c.handle, photoKey: c.photo_key }));
 }
 
 // ---------- claim a credit from the song's page ----------
@@ -775,26 +804,40 @@ export async function claimCredit(env: Env, user: SessionUser, releaseId: string
   if (!r) throw new HttpError(404, 'That work isn’t on Opus.');
   const me = await myMusicianProfile(db, user.id);
   if (!me) throw new HttpError(403, 'Set up your Opus profile first, so the credit has a name.');
-  if (r.owner_user_id !== user.id && (await isBlockedEitherWay(db, user.id, r.owner_user_id))) throw new HttpError(404, 'That work isn’t on Opus.');
+  const isOwner = r.owner_user_id === user.id;
+  if (!isOwner && (await isBlockedEitherWay(db, user.id, r.owner_user_id))) throw new HttpError(404, 'That work isn’t on Opus.');
   if (body.remove === true) {
     // Taking a role back takes it back everywhere on this work. The owner's own artist credit stays: a work always has its artist.
     if (r.owner_user_id === user.id && roles.includes('primary-artist')) throw new HttpError(400, 'This is your work. Change its artist in the editor.');
-    await db.batch(roles.map((role) => db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ?').bind(r.id, user.id, role)));
+    // Only standing credits go. A request still waiting, or one this member declined, keeps its record (so they are not asked again).
+    await db.batch(roles.map((role) => db.prepare("DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND status = 'confirmed'").bind(r.id, user.id, role)));
     return { ok: true, on: false };
   }
+  if (!isOwner && (me.status !== 'published' || !user.emailVerified)) throw new HttpError(403, 'Publish your profile and confirm your email first.');
+  // The artist of someone else's work is named by its owner (and confirmed by the artist), never claimed.
+  if (!isOwner && roles.includes('primary-artist')) throw new HttpError(403, 'Ask the release’s owner to add you as an artist.');
   const scope = await readScope(db, r.id, body);
+  // An artist is credited on the whole release; this also keeps the owner's own artist credit from being replaced by track rows.
+  if (scope[0] && roles.includes('primary-artist')) throw new HttpError(400, 'An artist is credited on the whole release.');
   await limit(db, `credit-claim:${user.id}`, 60, DAY);
+  if (!isOwner) {
+    // One member can't fill someone else's release: at most 60 credit rows of their own on it.
+    const own = await db.prepare('SELECT COUNT(*) AS n FROM release_credits WHERE release_id = ? AND user_id = ?').bind(r.id, user.id).first<{ n: number }>();
+    if ((own?.n ?? 0) + roles.length * scope.length > 60) throw new HttpError(400, 'That is more credits than one person can add here. Choose fewer roles or tracks.');
+  }
   const n = await db.prepare('SELECT COUNT(*) AS n FROM release_credits WHERE release_id = ?').bind(r.id).first<{ n: number }>();
   if ((n?.n ?? 0) + roles.length * scope.length > LIMITS.credits) throw new HttpError(400, 'This work has as many credits as it can hold.');
   const t = now();
   const stmts = roles.flatMap((role) => [
     // The scope chosen now is the scope: a role moved from the whole release to two tracks (or back) leaves no stale rows.
     // Only rows this member added themselves are replaced; a credit someone else gave them and they confirmed stays as it is.
-    db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND created_by = ?').bind(r.id, user.id, role, user.id),
+    db.prepare("DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND created_by = ? AND status = 'confirmed'").bind(r.id, user.id, role, user.id),
+    // A request for exactly this role and place that was waiting (or that they once declined) is answered by this: it is theirs to say yes to.
+    ...scope.map((trackId) => db.prepare("UPDATE release_credits SET status = 'confirmed', responded_at = ? WHERE release_id = ? AND user_id = ? AND role = ? AND coalesce(track_id, '') = ? AND status IN ('pending', 'declined')").bind(t, r.id, user.id, role, trackId ?? '')),
     ...scope.map((trackId) => db.prepare("INSERT OR IGNORE INTO release_credits (id, release_id, track_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
       .bind(randomId(), r.id, trackId, role, user.id, me.display_name, user.id, t, t)),
   ]);
-  await db.batch(stmts);
+  await batchAll(db, stmts);
   await audit(db, user.id, 'credit.claimed', { release: r.id, roles: roles.join(','), tracks: scope[0] ? scope.length : 0 });
   return { ok: true, on: true };
 }

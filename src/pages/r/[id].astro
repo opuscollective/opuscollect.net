@@ -49,7 +49,8 @@ const people = byPerson([...shown, ...others], r.tracks);
 const roleGroups = byRole(people);
 const multiTrack = r.tracks.length > 1;
 const mine = viewer ? people.find((p) => p.userId === viewer.id) ?? null : null;
-const pairs = isOwner ? sameNamePairs(people) : [];
+// Only this release's own rows are ever offered for "Same person?": the owner can answer for nothing else.
+const pairs = isOwner ? sameNamePairs(byPerson(shown, r.tracks)) : [];
 const photoOf = (p: PersonCredits) => (p.photoKey ? mediaUrl(p.photoKey) : null);
 const hrefOf = (p: PersonCredits) => (p.handle ? '/' + p.handle : null);
 // What the viewer may take off: the owner any credit on this release, a member their own.
