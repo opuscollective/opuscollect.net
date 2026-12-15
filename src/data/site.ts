@@ -197,7 +197,6 @@ export const MEMBER_DRAWER: { places: DrawerLink[]; quiet: DrawerLink[] } = {
     // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).
     { label: 'Services', href: '/services', icon: 'services', services: true },
     { label: 'Studios', href: '/studios', icon: 'studio' },
-    { label: 'Events', href: '/events', icon: 'ticket' },
     { label: 'Settings', href: '/account', icon: 'gear' },
   ],
   quiet: [
