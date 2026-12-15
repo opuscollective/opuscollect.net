@@ -64,6 +64,22 @@ const mockState = async () => (await fetch(MOCK + '/__ctl/state', { method: 'POS
 const voice = (h, channel, extra = {}) => ctl('voice', { user: DC[h], channel, ...extra });
 const voiceChannels = (st) => st.channels.filter((c) => c.type === 2);
 
+// ---- the listener (Discord Gateway, simulated by the mock) ----
+const gwCtl = async (body = {}) => (await fetch(MOCK + '/__ctl/gateway', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+const { WebSocket: NodeWS } = createRequire(import.meta.url)('ws');
+/** Open the Session page's "the call changed" socket as this member. Resolves { status } when refused, else { ws, got: [] }. */
+async function listenAs(c, id, origin = BASE) {
+  const cookies = c ? (await c.storageState()).cookies.map((k) => k.name + '=' + k.value).join('; ') : '';
+  return new Promise((done) => {
+    const ws = new NodeWS(BASE.replace(/^http/, 'ws') + '/api/sessions/socket?id=' + encodeURIComponent(id), { headers: { origin, ...(cookies ? { cookie: cookies } : {}) } });
+    const got = [];
+    ws.on('message', (d) => got.push(String(d)));
+    ws.on('open', () => done({ ws, got }));
+    ws.on('unexpected-response', (_q, r) => done({ status: r.statusCode }));
+    ws.on('error', () => done({ status: 0 }));
+  });
+}
+
 // ---- http ----
 const text = async (r) => { try { return await r.text(); } catch { return ''; } };
 async function ctxFor(h) {
@@ -174,6 +190,60 @@ await voice('producer-test', null);
 rm = await until(async () => { const x = await room(B, SID); return x && !x.members.some((m) => m.userId === UID('producer-test')) ? x : null; });
 check('4 producer disappears from the call list within one refresh', !!rm && !rm.members.some((m) => m.userId === UID('producer-test')), JSON.stringify(rm?.members?.map((m) => m.handle)));
 eq('4 producer is still role in', (await active(P))?.role, 'in');
+
+// ============ 4b. the listener: the call list to the second, and the page is told ============
+console.log('\n--- 4b. listener (simulated Gateway) ---');
+{
+  const g0 = await until(async () => { await room(B, SID); const g = await gwCtl(); return g.clients >= 1 ? g : null; }, 150_000); // a refusal left by section 15 of an earlier run is held for two minutes
+  check('4b the listener is connected to the Gateway while a Session is live', (g0?.clients ?? 0) >= 1, JSON.stringify(g0));
+  await sleep(1500);
+  const sub = await listenAs(B, SID);
+  check('4b the host can open the Session socket', !!sub.ws, JSON.stringify(sub.status));
+  eq('4b a wrong origin is refused: 403', (await listenAs(B, SID, 'https://evil.example')).status, 403);
+  const anon = await listenAs(null, SID);
+  check('4b signed out is refused', !anon.ws && [401, 302, 303, 404].includes(anon.status), String(anon.status));
+  eq('4b an unknown Session is 404', (await listenAs(B, 'nope-nope')).status, 404);
+  let t0 = Date.now();
+  await voice('producer-test', CH);
+  const tick = await until(async () => (sub.got?.includes('v') ? Date.now() - t0 : null), 5_000, 50);
+  check('4b the page is told within a second of someone joining', tick != null && tick < 1500, String(tick));
+  check('4b the socket carries no data, only "v"', (sub.got ?? []).every((x) => x === 'v'), JSON.stringify(sub.got));
+  let rm2 = await until(async () => { const x = await room(B, SID); return x?.members?.length >= 2 ? x : null; }, 5_000, 200);
+  const dt = Date.now() - t0;
+  check('4b the call list has the producer within 3 s (was up to 18 s)', rm2?.members?.length === 2 && dt < 3000, dt + ' ms');
+  await voice('producer-test', CH, { self_mute: true });
+  rm2 = await until(async () => { const x = await room(B, SID); return x?.members?.find((m) => m.userId === UID('producer-test'))?.muted ? x : null; }, 4_000, 200);
+  check('4b mute shows within 4 s', !!rm2);
+  // someone who never connected Discord to Opus
+  const GUEST = '700000000000000044';
+  await ctl('member', { user: GUEST, in: true, name: 'Guest Gia' });
+  await ctl('voice', { user: GUEST, channel: CH });
+  rm2 = await until(async () => { const x = await room(B, SID); return x?.others?.includes('Guest Gia') ? x : null; }, 4_000, 200);
+  check('4b a guest with no Opus link is listed by their Discord name', !!rm2, JSON.stringify((await room(B, SID))?.others));
+  check('4b ...and not doubled among members', rm2?.members?.length === 2);
+  check('4b someone outside the Session is not shown Discord guests', ((await room(W, SID))?.others ?? []).length === 0);
+  // the bot itself in the channel is never a person
+  await ctl('voice', { user: '900000000000000099', channel: CH });
+  await sleep(1500);
+  check('4b a bot in the channel is not listed', !((await room(B, SID))?.others ?? []).some((n) => /^user099$/.test(n)), JSON.stringify((await room(B, SID))?.others));
+  await ctl('voice', { user: '900000000000000099', channel: null });
+  await ctl('voice', { user: GUEST, channel: null });
+  await voice('producer-test', null);
+  rm2 = await until(async () => { const x = await room(B, SID); return x && x.members.length === 1 && x.others.length === 0 ? x : null; }, 4_000, 200);
+  check('4b leaving shows within 4 s', !!rm2, JSON.stringify(await room(B, SID)));
+  // Discord drops the connection: the list is still right (asked directly), and the listener comes back by itself
+  const before = (await gwCtl()).identifies;
+  await gwCtl({ close: 4000 });
+  await voice('producer-test', CH);
+  rm2 = await until(async () => { const x = await room(B, SID); return x?.members?.length >= 2 ? x : null; }, 16_000);
+  check('4b with the connection dropped the list is still right (asked directly)', !!rm2);
+  const back = await until(async () => { const g = await gwCtl(); return g.clients >= 1 && g.identifies > before ? g : null; }, 60_000, 1000);
+  check('4b the listener reconnects by itself', !!back, JSON.stringify(await gwCtl()));
+  await voice('producer-test', null);
+  rm2 = await until(async () => { const x = await room(B, SID); return x && x.members.length === 1 ? x : null; }, 16_000);
+  check('4b after reconnecting the list follows again', !!rm2);
+  try { sub.ws?.close(); } catch { /* */ }
+}
 
 // ============ 5. lock ============
 console.log('\n--- 5. lock ---');
@@ -341,6 +411,7 @@ check('10e ...with empty s and t', r10?.m?.s === '' && r10?.m?.t === '', JSON.st
 check('10e the raw response contains neither the session id nor its title', !!r10 && !r10.r.t.includes(SECRET) && !r10.r.t.includes(SECRET_TITLE));
 eq('10e GET /api/sessions/<id> for the outsider says gone', (await room(W, SECRET)).state, 'gone');
 eq('10e the session page is 404 for the outsider', (await get(W, `/sessions/${SECRET}`)).s, 404);
+eq('10e the Session socket is 404 for the outsider', (await listenAs(W, SECRET)).status, 404);
 
 // ============ 14. non-Discord path ============
 console.log('\n--- 14. host\'s own link ---');
@@ -354,6 +425,40 @@ check('14 host active is this session', a14?.id === s14.j?.id, a14?.id);
 eq('14 locked is null', a14?.locked, null);
 eq('14 call is null', a14?.call, null);
 eq('14 member active role in', (await active(M))?.role, 'in');
+
+// ============ 15. Discord refuses the listener for good: nothing breaks ============
+console.log('\n--- 15. listener refused ---');
+{
+  const s15 = await startNow(B, 'QA refused');
+  made.push(s15.j?.id);
+  const ch15 = voiceChannels(await mockState()).find((c) => c.name.toLowerCase().includes('refused'))?.id;
+  await gwCtl({ refuse: 4014, close: 4000 });
+  await voice('bogo-fixture', ch15);
+  const r15 = await until(async () => { const x = await room(B, s15.j?.id); return x?.members?.length >= 1 ? x : null; }, 20_000);
+  check('15 with the listener refused (4014) the call list still works', !!r15, JSON.stringify(r15));
+  await sleep(35_000);
+  const i1 = (await gwCtl()).identifies; await sleep(30_000); const i2 = (await gwCtl()).identifies;
+  check('15 after a final refusal it stops knocking', i2 - i1 === 0 && (await gwCtl()).clients === 0, i1 + ' -> ' + i2);
+  await gwCtl({ refuse: 0 });
+  await act(B, s15.j?.id, 'cancel').catch(() => undefined);
+}
+
+// ============ 16. (SLEEP=1, about nine minutes) with no live Session the listener hangs up by itself ============
+if (process.env.SLEEP === '1') {
+  console.log('\n--- 16. listener goes back to sleep ---');
+  await sleep(125_000); // the refusal of section 15 is held for two minutes against the simulated Discord
+  const s16 = await startNow(B, 'QA sleep');
+  made.push(s16.j?.id);
+  const up = await until(async () => { await room(B, s16.j?.id); const g = await gwCtl(); return g.clients >= 1 ? g : null; }, 60_000, 1000);
+  check('16 connected while a Session is live', !!up, JSON.stringify(await gwCtl()));
+  await act(B, s16.j?.id, 'cancel').catch(() => undefined);
+  const t0 = Date.now(), i0 = (await gwCtl()).identifies;
+  const down = await until(async () => { const g = await gwCtl(); return g.clients === 0 ? g : null; }, 560_000, 5000);
+  check('16 hangs up within nine minutes of the last look', !!down, JSON.stringify(await gwCtl()));
+  console.log('     hung up after ' + Math.round((Date.now() - t0) / 1000) + ' s');
+  await sleep(40_000);
+  eq('16 and stays away (no new connection)', (await gwCtl()).identifies - i0, 0);
+}
 
 // ---- cleanup ----
 for (const id of made.filter(Boolean)) kvDel('dc:room:' + id);

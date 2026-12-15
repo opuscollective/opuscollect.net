@@ -1,0 +1,206 @@
+/**
+ * The Discord listener (Bogo 2026-12-15, "On demand, free"): one instance of the existing GlobalChat Durable Object
+ * class, named `discord-gateway`, holds an outbound connection to Discord's Gateway and keeps, in memory, who is in
+ * which voice channel of the Opus server. Nothing about anyone is written to storage.
+ *
+ * On demand: the Worker says "wanted until <time>" whenever a Session room is live (a room opens, the five-minute
+ * timer finds live rooms, someone looks at a live Session). Past that time the connection is closed and the object
+ * goes back to sleep, so it costs nothing while no Session is running. While wanted, an alarm every 25 seconds keeps
+ * the object awake, sends Discord's heartbeat and reconnects a dropped connection (always a fresh identify: Discord
+ * then sends the whole picture again, so nothing missed while away can be stale).
+ *
+ * Open Session pages hold a socket here (through the Worker, which checks the member may see that Session) and get
+ * a bare "v" when their channel's list changes; they then ask the ordinary API, where every privacy rule lives.
+ * Nothing private travels on that socket.
+ *
+ * Only reachable through the Worker. If Discord refuses for good (bad token, intents), it stops trying for an hour
+ * and the call list falls back to asking Discord every ten seconds, as before.
+ */
+import type * as CF from '@cloudflare/workers-types';
+import { applyVoice, backoff, gatewayUrl, inChannel, snapshot, FATAL_CLOSE, GATEWAY_URL, INTENTS, type RawVoice, type VoiceMap } from '@/lib/discord-gateway';
+
+declare const WebSocketPair: typeof CF.WebSocketPair;
+const TICK_MS = 25_000;
+/** Nobody can ask for more than this at once; whoever still needs it asks again. */
+const WANT_MAX_MS = 15 * 60_000;
+const FATAL_MS = 3_600_000;
+/** Discord allows 1,000 new connections a day and resets the bot's token past that. Opus stops far short of it. */
+const IDENTIFY_DAY = 150;
+/** A connection has to hold this long before earlier failures are forgiven (else a connect-then-drop loop retries every 2 s). */
+const STABLE_MS = 5 * 60_000;
+const SUBS_PER_CHANNEL = 200;
+const ID = /^\d{5,25}$/;
+type Out = { send(d: string): void; close(code?: number, reason?: string): void; addEventListener(t: string, f: (e: { data?: unknown; code?: number }) => void): void };
+
+export class GatewayRoom {
+  private ws: Out | null = null;
+  private seq: number | null = null;
+  private voice: VoiceMap = new Map();
+  private ready = false;
+  private hello = false;
+  private lastAck = 0;
+  private since = 0;
+  private fails = 0;
+  private retryAt = 0;
+  private fatal = '';
+  private fatalAt = 0;
+  private guild = '';
+  private tick = TICK_MS;
+  private ids = { day: '', n: 0 };
+  private loaded = false;
+
+  /**
+   * What must outlive a nap: with no connection open the object may be put to sleep between alarms, and a refusal or
+   * a growing wait that was only in memory would be forgotten (it would then knock on Discord every 25 seconds).
+   */
+  private async load() {
+    if (this.loaded) return;
+    this.loaded = true;
+    this.guild = (await this.ctx.storage.get<string>('gw:guild')) ?? '';
+    const f = await this.ctx.storage.get<{ fails: number; retryAt: number; fatal: string; fatalAt: number }>('gw:fail');
+    if (f) { this.fails = f.fails; this.retryAt = f.retryAt; this.fatal = f.fatal; this.fatalAt = f.fatalAt; }
+    this.ids = (await this.ctx.storage.get<{ day: string; n: number }>('gw:ids')) ?? this.ids;
+  }
+  private saveFail() { void this.ctx.storage.put('gw:fail', { fails: this.fails, retryAt: this.retryAt, fatal: this.fatal, fatalAt: this.fatalAt }); }
+  private clearFail() { if (this.fails || this.fatal || this.retryAt) { this.fails = 0; this.retryAt = 0; this.fatal = ''; this.fatalAt = 0; void this.ctx.storage.delete('gw:fail'); } }
+
+  constructor(private ctx: CF.DurableObjectState, private env: Env) {}
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url), t = Date.now();
+    await this.load();
+    if (url.pathname === '/gw/socket') return this.subscribe(req, url.searchParams.get('c') ?? '');
+    const want = Number(url.searchParams.get('want') ?? 0), guild = url.searchParams.get('g') ?? '';
+    if (want > t && ID.test(guild)) await this.want(Math.min(want, t + WANT_MAX_MS), guild);
+    if (url.pathname === '/gw/room') {
+      const c = url.searchParams.get('c') ?? '';
+      return Response.json({ ready: this.ready && !!this.ws, people: this.ready && ID.test(c) ? inChannel(this.voice, c) : [] });
+    }
+    if (url.pathname === '/gw/status') {
+      const until = (await this.ctx.storage.get<number>('gw:until')) ?? 0;
+      const state = this.fatal ? 'failed' : this.ready && this.ws ? 'connected' : until > t ? 'connecting' : 'asleep';
+      return Response.json({ state, reason: this.fatal, since: this.since, inVoice: this.ready ? this.voice.size : 0, until, fails: this.fails });
+    }
+    return Response.json({ ok: true });
+  }
+
+  private async want(until: number, guild: string) {
+    const cur = (await this.ctx.storage.get<number>('gw:until')) ?? 0;
+    if (guild !== this.guild) {
+      if (this.guild && this.ws) this.drop(1000);
+      this.guild = guild;
+      await this.ctx.storage.put('gw:guild', guild);
+    }
+    // Written at most once a minute: the wish is renewed by every look at a live Session.
+    if (until > cur + 60_000 || cur <= Date.now()) await this.ctx.storage.put({ gw: 1, 'gw:until': until });
+    this.step(Date.now(), Math.max(until, cur), false);
+    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + this.tick);
+  }
+
+  async alarm() {
+    await this.load();
+    const t = Date.now(), until = (await this.ctx.storage.get<number>('gw:until')) ?? 0;
+    if (this.step(t, until, true)) await this.ctx.storage.setAlarm(t + this.tick);
+  }
+
+  /** One beat of the clock. False = nothing is wanted any more: the connection is closed and no alarm follows. */
+  private step(t: number, until: number, beat: boolean): boolean {
+    if (until <= t || !this.guild) {
+      this.drop(1000); this.voice.clear(); if (!this.fatal) this.clearFail();
+      // No Session is live: the pages still listening are let go (they keep their ten-second check and may ask again).
+      for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() as { gw?: number } | null)?.gw) try { s.close(4001, 'Asleep'); } catch { /* gone */ }
+      return false;
+    }
+    // A final refusal is not asked again for an hour (two minutes against the simulated Discord, so the checks can be re-run).
+    if (this.fatal) { if (t - this.fatalAt < (gatewayUrl(this.env.DISCORD_API_MOCK) === GATEWAY_URL ? FATAL_MS : 120_000)) return true; this.clearFail(); }
+    // Discord answers every heartbeat. Two beats with no answer: the connection is dead even if it looks open.
+    if (this.ws && this.ready && this.fails && t - this.since > STABLE_MS) this.clearFail();
+    if (this.ws && t - this.lastAck > 3 * this.tick) { this.drop(4000); this.fails++; this.retryAt = t + backoff(this.fails); this.saveFail(); }
+    if (!this.ws) { if (t >= this.retryAt) this.connect(t); }
+    else if (beat && this.hello) this.beat();
+    return true;
+  }
+
+  private connect(t: number) {
+    // The day's allowance of new connections, counted where it survives a nap.
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (this.ids.day !== day) this.ids = { day, n: 0 };
+    if (this.ids.n >= IDENTIFY_DAY) { this.fatal = 'Too many reconnections today.'; this.fatalAt = t; this.saveFail(); console.error('gateway: daily connection allowance used'); return; }
+    this.ids.n++; void this.ctx.storage.put('gw:ids', this.ids);
+    let ws: Out;
+    try { ws = new (globalThis as unknown as { WebSocket: new (u: string) => Out }).WebSocket(gatewayUrl(this.env.DISCORD_API_MOCK)); }
+    catch (e) { console.error('gateway connect', e); this.fails++; this.retryAt = t + backoff(this.fails); this.saveFail(); return; }
+    this.ws = ws; this.hello = false; this.ready = false; this.seq = null; this.lastAck = t;
+    ws.addEventListener('message', (e) => { if (ws === this.ws) this.onMessage(ws, e.data); });
+    ws.addEventListener('close', (e) => this.onClose(ws, Number(e.code ?? 0)));
+    // An error is always followed by a close, which carries Discord's reason; acting on the error first would lose it.
+    // A connection that errors and never closes is caught by the missing heartbeat answers.
+    ws.addEventListener('error', () => undefined);
+  }
+
+  private onMessage(ws: Out, raw: unknown) {
+    if (typeof raw !== 'string') return;
+    let m: { op?: number; t?: string; s?: number | null; d?: unknown };
+    try { m = JSON.parse(raw); } catch { return; }
+    if (typeof m.s === 'number') this.seq = m.s;
+    const t = Date.now();
+    if (m.op === 10) {
+      this.hello = true; this.lastAck = t;
+      // Discord names its own heartbeat interval (about 41 s today); beat comfortably inside it, never slower than 25 s.
+      const hb = Number((m.d as { heartbeat_interval?: number } | undefined)?.heartbeat_interval ?? 0);
+      this.tick = hb >= 5_000 ? Math.min(TICK_MS, Math.floor(hb * 0.6)) : TICK_MS;
+      this.sendTo(ws, { op: 2, d: { token: this.env.DISCORD_BOT_TOKEN, intents: INTENTS, properties: { os: 'linux', browser: 'opus', device: 'opus' } } });
+      return;
+    }
+    if (m.op === 11) { this.lastAck = t; return; }
+    if (m.op === 1) { this.beat(); return; }
+    // "Reconnect" and "invalid session": start again from a fresh identify, a moment later as Discord asks.
+    if (m.op === 7 || m.op === 9) { this.drop(4000); this.fails++; this.retryAt = t + Math.max(3_000, backoff(this.fails)); this.saveFail(); return; }
+    if (m.op !== 0) return;
+    const d = (m.d ?? {}) as Record<string, unknown>;
+    if (m.t === 'GUILD_CREATE' && String(d.id ?? '') === this.guild) {
+      this.voice = snapshot(d as never); this.ready = true; this.since = t; this.lastAck = t;
+      if (this.fatal) this.clearFail();
+      this.notify(null);
+    } else if (m.t === 'VOICE_STATE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
+      if (this.ready) this.notify(applyVoice(this.voice, d as RawVoice));
+    } else if (m.t === 'GUILD_DELETE' && String(d.id ?? '') === this.guild) {
+      this.ready = false; this.voice.clear(); this.notify(null);
+    }
+  }
+
+  private onClose(ws: Out, code: number) {
+    if (ws !== this.ws) return;
+    this.ws = null; this.hello = false; this.ready = false;
+    const t = Date.now();
+    if (FATAL_CLOSE[code]) { this.fatal = FATAL_CLOSE[code]; this.fatalAt = t; console.error('gateway refused', code); }
+    else { this.fails++; this.retryAt = t + backoff(this.fails); }
+    this.saveFail();
+    this.notify(null);
+  }
+
+  private beat() { if (this.ws) this.sendTo(this.ws, { op: 1, d: this.seq }); }
+  private sendTo(ws: Out, o: unknown) { try { ws.send(JSON.stringify(o)); } catch { this.onClose(ws, 0); } }
+  private drop(code: number) {
+    const ws = this.ws;
+    this.ws = null; this.hello = false; this.ready = false;
+    if (ws) try { ws.close(code, 'bye'); } catch { /* already closed */ }
+  }
+
+  /** Tell the open Session pages of these channels (null = every page) that their list changed. No data: they ask the API. */
+  private notify(channels: string[] | null) {
+    const socks = channels ? channels.flatMap((c) => this.ctx.getWebSockets('c:' + c)) : this.ctx.getWebSockets();
+    for (const s of socks) try { s.send('v'); } catch { /* gone */ }
+  }
+
+  private subscribe(req: Request, channel: string): Response {
+    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+    if (!ID.test(channel)) return new Response('Not found', { status: 404 });
+    const mine = this.ctx.getWebSockets('c:' + channel);
+    for (const old of mine.slice(0, Math.max(0, mine.length - SUBS_PER_CHANNEL + 1))) try { old.close(4000, 'Too many'); } catch { /* gone */ }
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ['c:' + channel]);
+    pair[1].serializeAttachment({ gw: 1 });
+    return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+  }
+}

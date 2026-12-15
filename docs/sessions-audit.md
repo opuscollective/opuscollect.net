@@ -10,7 +10,7 @@ Thread "Fix Sessions and live presence". Bogo's briefs of 2026-12-15: the Sessio
 | Devices | Chromium emulation at 390 and 1440 | No real phone |
 | Data | Local D1 and KV, fixture members | No production data was read |
 
-`verify-live.mjs` (simulated Discord): 104 pass, 0 fail. `verify.mjs` (no Discord keys): 154 pass, 0 fail. Unit tests: 312 pass. Not exercised: the OAuth link hand-off through the mock, Discord fully down.
+`verify-live.mjs` (simulated Discord, REST and Gateway): 124 pass, 0 fail (127 with the go-to-sleep check). `verify.mjs` (no Discord keys): 154 pass, 0 fail. Unit tests: 324 pass. Not exercised: the OAuth link hand-off through the mock, Discord fully down.
 
 ## The lock error
 
@@ -55,20 +55,26 @@ Now: the bot's access is written first, each step reads Discord's answer, a miss
 ## What Discord can and cannot give
 
 - With the bot token over REST (what Opus uses): who of the **linked** members is in a channel, mute, deafen. Asked every 10 seconds while a Session page is open.
-- Not available without a live Gateway connection: instant join / leave / move events, and people in the call who never linked Discord (only names from the public widget).
+- Through the live Gateway connection (built, on demand, see below): instant join / leave / move events, and people in the call who never linked Discord, by their Discord name.
 - Not available at all on Workers: **speaking indicators** (needs the bot inside the voice call). Not built, not simulated.
 - Discord OAuth gives identity and server join only; it never reports voice activity.
 
-## Real-time proposal (not built; Bogo's decision)
+## Real-time call list (built 2026-12-15; Bogo chose "On demand, free")
 
-One instance of the existing Durable Object class holds an outbound connection to Discord's Gateway (voice-state events only). No new service, no new class.
+One instance of the existing Durable Object class (`discord-gateway`, code in `src/server/gateway-room.ts`, pure rules in `src/lib/discord-gateway.ts`) holds an outbound connection to Discord's Gateway. No new service, no new class, no migration, no new bot permission (the Guild Voice States intent is not a privileged one).
 
-- Cloudflare bills a Durable Object 0.128 GB for every second it is awake. Always on = about 11,060 GB-s a day, 85% of the free plan's 13,000 a day (shared with Global chat; over the limit, chat fails). On Workers Paid ($5 a month, 400,000 GB-s included) always-on fits.
-- **Recommended: on demand.** Awake only while at least one Session room is live, woken by Start session and the five-minute timer. A few hours of Sessions a day stays well inside the free plan. Cost: $0 now; move to $5 a month when Sessions run most of the day.
-- An outbound connection keeps the object awake for at most 15 minutes, so the existing timer must nudge it; a dropped connection resumes with Discord's resume protocol.
-- Needs only the Guild Voice States intent (not a privileged one, no Discord approval) and a production deploy.
+- **On demand.** The Worker tells it "wanted until" whenever a Session room is live: when a room opens, from the five-minute timer while a live room exists, and on each read of a call list (seven minutes each, fifteen at most). With nothing wanted it closes the connection and sets no alarm, so it costs nothing. While wanted an alarm every 25 seconds sends the heartbeat and reconnects.
+- **What it keeps**: who is in which voice channel of the Opus server, mute and deafen, in memory only. Nothing is written anywhere; a reconnect always starts fresh from Discord's own snapshot.
+- **The call list** (`callPeople`) reads it first: linked members by their Discord id, everyone else in the channel by their Discord name ("On Discord"), bots left out. No picture (asleep, connecting, refused) = the old path, asking Discord directly, so nothing depends on the listener.
+- **The Session page** opens a socket at `/api/sessions/socket?id=` (same origin, signed in, and only for a live Session this member may see; anything else is 403, 401 or 404). The socket carries one letter, "v", meaning "ask again"; the page then calls the ordinary API, where the privacy rules live. The 10-second poll stays as the fallback.
+- **Failure**: a dropped connection is retried after 2 s, doubling to 5 minutes. A final refusal from Discord (bad token, intents not allowed) is remembered in the object's storage and not retried for an hour; the admin line "Live call list" on `/account/discord` says Connected, Connecting, Asleep or why not.
+- **Switch**: `DISCORD_GATEWAY=0` turns it off without a code change.
+- **Cost** (Cloudflare bills 0.128 GB for every second the object is awake; free plan 13,000 GB-s a day, shared with Global chat): one hour of live Sessions is about 460 GB-s, so about 28 hours of awake time a day would be needed to pass the limit; in practice the ceiling is "a Session live around the clock" = 85% of the allowance. If Sessions run most of the day, move to Workers Paid ($5 a month, 400,000 GB-s included). Identify calls are limited by Discord to 1,000 a day; the backoff keeps a failing connection far under it.
+- **Simulated only**: the mock speaks the Gateway protocol (Hello, Identify, Ready, Guild Create, Voice State Update, heartbeats, close codes). Never run against real Discord. First real check: start a Session, open `/account/discord` (should read Connected), join and leave the call from a second account and watch the list change at once.
 
-Sources: Cloudflare Durable Objects pricing (developers.cloudflare.com/durable-objects/platform/pricing/), changelog 2026-06-19 "Outbound connections keep Durable Objects alive".
+- **Independent review of the listener** (2026-12-15, a separate reviewer given the diff): no critical or high findings; the object cannot be reached from outside, the socket route's checks hold, the token is never logged or sent to a browser, nothing about voice is stored. Fixed before release: the page reconnected with no pause (now 5 to 10 s plus a growing wait, counted afresh only after a minute connected); a connect-then-drop loop could spend Discord's daily connections (now at most 150 a day, kept in `gw:ids`, and failures are forgiven only after five stable minutes); rooms written before this release could keep it awake for a Session days ahead (they are skipped by the timer); a just-changed list could be answered from a one-second memory (now a quarter second); the listener's routes answer only on its own instance; Discord's own heartbeat interval is followed; listening pages are let go when it sleeps. Open, known: someone watching a public Session's page learns *that* the call changed (never who) even when the person who joined hides their activity; a very large server snapshot (over 1 MiB) would never load and the list would stay on the ten-second check.
+
+Sources: Cloudflare Durable Objects pricing (developers.cloudflare.com/durable-objects/platform/pricing/), changelog 2026-06-19 "Outbound connections keep Durable Objects alive", Discord Gateway documentation.
 
 ## Independent review (2026-12-15, a separate reviewer given only the code)
 
@@ -80,7 +86,7 @@ Open, known: the audience setting is stored in one shared document, so two saves
 
 1. Grant the bot Manage Roles and Move Members; check the list at `/account/discord`.
 2. One real pass: start, join from a second account, lock, try to join from a third, unlock, remove from call, end.
-3. Decide the real-time option above.
+3. Real-time list: confirm on real Discord that `/account/discord` reads Connected during a Session and the list changes at once.
 4. Real iPhone check of the Session bar over the tab bar.
 
 ## My choices, for Bogo to confirm
