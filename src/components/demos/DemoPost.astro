@@ -11,7 +11,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import RequestSession from '@/components/profile/RequestSession.astro';
 import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, AUDIENCE, AUDIENCE_CHOICES, ago, fileKindLabel, needLabel, playerHtml, linkPlayerHtml, sizeLabel, demoPreviewMeta } from '@/lib/demos';
-import { listenName } from '@/lib/integrations';
+import { listenName, embedSrcOf, embedHeightOf, embedDriven, embedTrialOn } from '@/lib/integrations';
 import type { DemoFile, DemoPage } from '@/server/demos';
 import { listMyReleases } from '@/server/releases';
 import { servicesReady } from '@/server/services';
@@ -146,7 +146,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
             )}
             {isLink && d.link ? (
               <div class="dmp__ver dmp__ver--link">
-                <Fragment set:html={linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, embed: null, size: 'lg' })} />
+                <Fragment set:html={linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, embed: embedSrcOf(d.link.provider, d.link.url, embedTrialOn(env.SITE_ENV)), height: embedHeightOf(d.link.provider), driven: embedDriven(d.link.provider), size: 'lg' })} />
               </div>
             ) : inside && versions.length > 0 ? versions.map((v) => (
               <div class="dmp__ver" id={'f-' + v.id} data-ver-panel={v.id} hidden={cur ? v.id !== cur.id : !v.isCurrent}>

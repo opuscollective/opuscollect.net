@@ -6,7 +6,25 @@ Researched 2026-12-14. Access dates below are all 2026-12-14.
 
 **Works but undocumented: needs their written OK before we enable it.** Two secondary sources (a Musosoup guide and a Lnk.Bio guide) report that [untitled] has an "Embed Code" option for projects set to Public, so an official embed very likely exists. But we could not reach untitled.stream directly (the sandbox proxy blocks the host with 403, and the page fetcher returned a stored copy of the home page and failed on `/terms` and `/embed/...`). We therefore found no primary documentation, no verified URL or snippet format, and no response headers. The founder's `https://untitled.stream/embed/PROJECT_ID` is unconfirmed by any source. Do not ship until someone copies the real Embed Code from the app, headers are checked from a normal network, and [untitled] confirms in writing.
 
-## Findings
+## Update 2026-12-15: proof of concept on a preview build
+
+Bogo asked for a working embedded player in an isolated preview. What was checked that day, in a real browser on his computer (not the sandbox):
+
+- **Verified:** a third-party site frames the player today. `https://gelatosounds.com/beats/taz-taylor-30-unfinished-beats` carries `<iframe src="https://untitled.stream/embed/Txz2gYoQBUpm" allow="picture-in-picture" allowfullscreen loading="lazy">` (read from the page's own DOM). So the format is `https://untitled.stream/embed/<id>`, the id there 12 letters and digits, with no sandbox and no parameters.
+- **Blocked, not refuted:** untitled.stream answers automated browsers with a Cloudflare "Verify you are human" page (HTTP 403), on the embed address opened directly, in both the built-in browser and Chrome driven by Claude. Claude does not complete human checks, so the player, its response headers (`X-Frame-Options`, `frame-ancestors`), `/terms`, and the app's Embed Code dialog were not read. A person's own browser normally passes this check silently; whether a listener ever sees it inside the frame is one of the things to watch.
+- **Still unknown:** whether a track has its own embed (the one public example is a project or folder of 30 beats), how a share link's id relates to the embed id, what a private or revoked project shows in the frame, and the Terms.
+
+What the preview build does (branch `claude/project-thread-bqb5w8`, nothing in production):
+
+- `embedTrial` on the [untitled] entry in `src/lib/integrations.ts`; `embedTrialOn(SITE_ENV)` is true on preview and local builds only, so `canEmbed('untitled')` stays false in production and the production link rules are unchanged (`tests/integrations.test.ts`).
+- **Add link** accepts a pasted Embed Code or the embed address on a preview. `iframeSrc` takes the first iframe's `src` and throws the rest away; `parseDemoLink` then keeps it only if it is exactly `https://untitled.stream/embed/<id>` (https, that host, no subdomain, port, user name, query or fragment). The stored value is that clean address, never markup.
+- **Share links are not converted.** There is no verified rule, so a share link stays "Listen on [untitled]". If [untitled] documents one, add it to `untitledEmbed`.
+- The Demo post draws Play; pressing it stops Opus's own player and makes the frame (nothing is requested from [untitled] before the press). The frame is their player, whole: `sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"`, `allow="autoplay; encrypted-media; picture-in-picture"`, 352px high. "Listen on [untitled]" stays beside it. The post's own address and Share stay on Opus; Opus never fetches, proxies or stores their audio, and who may hear it is decided by [untitled] inside the frame.
+- `/lab/untitled-embed`: a test page, open without an account on preview builds only (`labOpen` in `src/lib/private-access.ts`; 404 in production). Paste a code, pick a height, switch the sandbox off to compare, and watch what their player does on a desktop and a phone.
+
+Before this could go to production: Bogo's own test of a track and a project (public, then switched to Invite Only), a read of their Terms, and their written OK (the draft email below).
+
+## Findings (2026-12-14)
 
 | # | Question | Finding | Status | Source (accessed 2026-12-14) |
 |---|---|---|---|---|
@@ -58,3 +76,9 @@ Not supported by evidence yet, so nothing should be enabled. When [untitled] con
 
 ## Open items
 Read https://untitled.stream/terms from an unrestricted network; copy a real Embed Code from a Public test project; record `curl -I` headers for it; get the reply above in writing.
+
+## Update 2026-12-15 (evening): verified blocker, and SoundCloud instead
+
+- Bogo's test in his own desktop Chrome: `https://untitled.stream/embed/Txz2gYoQBUpm` shows a player in its own tab and plays on gelatosounds.com, and shows Chrome's broken-frame icon on the Opus preview with the sandbox on and off. Opus sends no header that blocks frames. Conclusion: [untitled] allows only approved sites to frame its player. Their response headers could not be read by Claude (human check). Bogo's decision: drop the [untitled] embed; it stays a link. Only their written OK reopens it (email draft above).
+- SoundCloud: Opus's own player drives SoundCloud's widget out of sight (details in CLAUDE.md). Sources read 2026-12-15: Widget API (developers.soundcloud.com/docs/api/html5-widget), attribution (…/docs/api/buttons-logos: credit the uploader, SoundCloud's logo, link to the track), API terms (…/docs/api/terms-of-use: section 5 no storing, section 8 attribution, section 3 no playback experience combining SoundCloud content with other services unless licensed, section 6 no ads around content). Open before production: section 3, the official logo, a real iPhone test.
+- Share sheet: Web Share Target works for an installed web app on Android (Chrome); Safari on iPhone does not support it (WebKit bug 194593), so Opus appears in the iPhone share sheet only as a native app. Not built.

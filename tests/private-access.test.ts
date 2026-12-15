@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, indexable, safeNext } from '../src/lib/private-access.ts';
+import { classify, indexable, safeNext, labOpen } from '../src/lib/private-access.ts';
 
 test('the entrance, joining and legal pages are open', () => {
   for (const p of ['/', '/sign-in', '/sign-up', '/sign-up/', '/forgot-password', '/reset-password', '/verify-email', '/invite/AB12CD34', '/legal', '/legal/privacy', '/legal/terms', '/robots.txt', '/sitemap.xml', '/_astro/x.js', '/images/earth/earth-night-2048.webp', '/images/og/entrance.png', '/calendar/abcdefghijklmnopqrstuv.ics'])
@@ -86,4 +86,13 @@ test('sign-in next: a profile-shaped address is recognised without saying whethe
   assert.equal(isProfileNext('/some-member?connect=1'), true);
   for (const n of ['/account', '/world', '/world?x=1', '/some-member/links', '/r/1', '/account/profile', '/'])
     assert.equal(isProfileNext(n), false, n);
+});
+
+test('a test page opens without an account on preview builds only', () => {
+  assert.equal(classify('/lab/untitled-embed'), 'page');
+  assert.equal(labOpen('/lab/untitled-embed', 'production'), false);
+  assert.equal(labOpen('/lab/untitled-embed', undefined), false);
+  assert.equal(labOpen('/lab/untitled-embed', 'preview'), true);
+  assert.equal(labOpen('/lab/untitled-embed/', 'preview'), true);
+  for (const p of ['/lab', '/lab/other', '/lab/untitled-embed/../../account', '/api/lab/untitled-embed', '/demos']) assert.equal(labOpen(p, 'preview'), false, p);
 });

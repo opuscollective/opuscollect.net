@@ -48,22 +48,26 @@
 .dp__retry:hover { background: var(--line); }
 .dp[data-state='error'] .dp__bars, .dp[data-state='error'] .dp__line { opacity: 0.35; }
 
-/* Large: the hero. The waveform runs full width; the controls and the time sit under it. */
-.dp--lg { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'wave wave' 'play time' 'err err'; gap: var(--s-4) var(--s-4); }
-.dp--lg .dp__wave { grid-area: wave; height: clamp(104px, 16vw, 168px); margin-bottom: 8px; }
-.dp--lg .dp__play { grid-area: play; width: 72px; height: 72px; }
-.dp--lg .dp__play svg { width: 30px; height: 30px; }
-.dp--lg .dp__time { grid-area: time; font-size: var(--fs-head); font-weight: var(--fw-ui); letter-spacing: -0.02em; }
+/* Large: the lead player (Bogo 2026-12-15: "sleek"; the motion playground's Demo player is the reference). One quiet
+   row: a 48px silver play control, fine evenly spaced strokes at a fixed 56px, the time at the end. */
+.dp { --silver: linear-gradient(145deg, #fafafa, #c9c9c9 45%, #f1f1f1 60%, #a9a9a9); }
+.dp--lg { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'play wave time' 'err err err'; gap: var(--s-3) var(--s-4); }
+.dp--lg .dp__wave { grid-area: wave; height: 56px; }
+.dp--lg .dp__play { grid-area: play; width: 48px; height: 48px; background: var(--silver); color: #111; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.25); }
+.dp--lg .dp__play svg { width: 20px; height: 20px; }
+.dp--lg .dp__time { grid-area: time; font-size: var(--fs-sub); }
 .dp--lg .dp__err { grid-area: err; }
-.dp--lg .dp__bars path { stroke-width: 3; }
-.dp--lg .dp__buf { display: block; }
+.dp--lg .dp__bars path { stroke-width: 2; }
+.dp--lg .dp__head { top: 4px; bottom: 4px; width: 1.5px; }
+@media (max-width: 640px) {
+  .dp--lg { grid-template-areas: 'play wave' '. time' 'err err'; grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
+  .dp--lg .dp__time { justify-self: end; font-size: var(--fs-meta); }
+}
 /* Small: in rows and lists. */
 .dp--sm .dp__play { width: 40px; height: 40px; }
 .dp--sm .dp__play svg { width: 16px; height: 16px; }
 .dp--sm .dp__wave { height: 44px; }
 @media (max-width: 640px) {
-  .dp--lg .dp__wave { height: 112px; }
-  .dp--lg .dp__play { width: 64px; height: 64px; }
   .dp--sm .dp__play { width: var(--h-ctl); height: var(--h-ctl); }
 }
 
@@ -391,7 +395,8 @@
 .dl--lg { padding: var(--s-5); border-radius: var(--r-panel); background: var(--fill); }
 .dl--lg .dl__go { min-height: var(--h-ctl-lg); }
 .dl__embed { flex-basis: 100%; }
-.dl__embed iframe { display: block; width: 100%; height: 166px; border: 0; border-radius: var(--r-md); }
+.dl__embed iframe { display: block; width: 100%; height: var(--embed-h, 166px); border: 0; border-radius: var(--r-md); background: var(--fill-2); color-scheme: normal; }
+.dl[data-open] [data-embed-play] { display: none; }
 .dm-thumb { flex: none; width: 56px; height: 56px; border-radius: var(--r-xs); object-fit: cover; background: var(--fill); }
 
 /* ── Add a demo: the source choice, the link field and the preview. ── */
@@ -412,9 +417,17 @@
 .dmprev__acts .btn-app { flex: 1 1 auto; }
 .dmprev .dpost { margin-bottom: 0; }
 .dmprev__player { padding: var(--s-5); border-radius: var(--r-panel); background: var(--fill); }
-.dmprev__player .dp--lg .dp__wave { height: 96px; }
 @media (max-width: 900px) { .dmprev { padding-bottom: calc(var(--tabs-h, 64px) + env(safe-area-inset-bottom) + var(--s-6)); } }
 
 /* Saved: the same rows. */
 .dmr__by { font-size: var(--fs-sub); color: var(--text-3); }
 @media (max-width: 480px) { .dm-long { display: none; } }
+
+/* A provider's player driven by Opus's own (SoundCloud): the credit is always visible, the provider's frame is kept
+   out of sight (rendered, so it can play) and shown whole only when the browser wants the first tap inside it. */
+.dp__from { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-meta); color: var(--text-3); text-decoration: none; min-height: 24px; }
+.dp__from:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.dp__frame { grid-column: 1 / -1; position: relative; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.dp__frame iframe { display: block; width: 320px; height: 166px; border: 0; }
+.dp[data-reveal] .dp__frame { width: 100%; height: 166px; opacity: 1; pointer-events: auto; border-radius: var(--r-md); }
+.dp[data-reveal] .dp__frame iframe { width: 100%; }

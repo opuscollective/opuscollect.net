@@ -16,7 +16,7 @@
 import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
   demoPath, slugCandidates, slugOwns, slugWords, titleSlug, shortId, artSrc, ART_MAX_BYTES, SHORT_ID,
   type Audience, type DemoAccess, type NeedKey, type Visibility, type DemoSource } from '@/lib/demos';
-import { parseDemoLink, listenName, canEmbed, integration } from '@/lib/integrations';
+import { parseDemoLink, listenName, canEmbed, embedTrialOn, integration } from '@/lib/integrations';
 import { ImageFileError, stripJpeg } from '@/lib/image-strip';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
@@ -237,7 +237,7 @@ export async function createDemo(env: Env, user: SessionUser, body: Record<strin
   let link: { url: string; provider: string } | null = null;
   if (isLink) {
     if (!(await hasPostColumns(db))) throw new HttpError(409, 'Links aren’t available here yet. Upload the audio instead.');
-    const c = parseDemoLink(body.link);
+    const c = parseDemoLink(body.link, { trial: embedTrialOn(env.SITE_ENV) });
     if (!c.ok) throw new HttpError(400, c.error, 'link');
     link = { url: c.url, provider: c.provider };
   }
@@ -276,7 +276,7 @@ export async function updateDemo(env: Env, user: SessionUser, id: string, body: 
   if (plan?.cols) await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, d.id).run();
   // A link Demo's "Replace audio" is a new address on the same or another provider (checked, never requested).
   if (body.link !== undefined && d.source === 'link') {
-    const c = parseDemoLink(body.link);
+    const c = parseDemoLink(body.link, { trial: embedTrialOn(env.SITE_ENV) });
     if (!c.ok) throw new HttpError(400, c.error, 'link');
     await db.prepare('UPDATE demos SET link_url = ?, provider = ? WHERE id = ?').bind(c.url, c.provider, d.id).run();
   }

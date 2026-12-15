@@ -28,6 +28,14 @@ const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', 
 
 import { RESERVED, USERNAME_RE } from '../server/usernames.ts';
 
+/**
+ * Test pages that are open without signing in on preview and local builds only, never in production: they hold no
+ * member data and exist so a proof of concept can be opened on a real phone. Each page also answers 404 in production.
+ */
+const LAB_OPEN = new Set(['/lab/untitled-embed']);
+export const labOpen = (rawPath: string, siteEnv: unknown): boolean =>
+  (siteEnv === 'preview' || siteEnv === 'development') && LAB_OPEN.has(normalisePath(rawPath));
+
 export type Gate = 'open' | 'page' | 'api' | 'media';
 
 /** Normalise a path the way the router will see it: decoded once, no duplicate or trailing slash. */

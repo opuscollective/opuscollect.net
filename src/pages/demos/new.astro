@@ -7,7 +7,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { ACCEPT, AUDIENCE, AUDIENCE_CHOICES, DEMO_LIMITS, NEEDS, sizeLabel } from '@/lib/demos';
-import { withCap } from '@/lib/integrations';
+import { withCap, embedTrialOn } from '@/lib/integrations';
 import { demosReady, hasAudienceColumns, hasPostColumns, usage } from '@/server/demos';
 import { mediaUrl } from '@/server/profiles';
 import '@/styles/app.css';
@@ -23,6 +23,8 @@ const [audienceOn, postOn, use, me] = await Promise.all([
   db.prepare("SELECT display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND kind = 'musician' ORDER BY status = 'published' DESC LIMIT 1").bind(user.id).first<{ name: string; photo: string | null }>(),
 ]);
 const full = use.used >= use.max;
+// Preview builds only: a pasted [untitled] Embed Code plays inside the post (docs/untitled-integration.md).
+const trial = embedTrialOn(Astro.locals.runtime.env.SITE_ENV);
 const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
 const linkHosts = withCap('linkDemo').filter((p) => p.hosts.length).map((p) => p.name).join(', ');
 const audiences = AUDIENCE_CHOICES.filter((v) => audienceOn || (v !== 'connections' && v !== 'link'));
@@ -61,9 +63,9 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
           </label>
           {postOn && (
             <div class="dmn__link" data-src-panel="link" hidden>
-              <label class="field"><span>Link</span><input class="input" name="link" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://untitled.stream/…" /></label>
+              <label class="field"><span>Link</span><input class="input" name="link" type={trial ? 'text' : 'url'} inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength={trial ? 4000 : 500} placeholder="https://untitled.stream/…" data-trial={trial ? '' : undefined} /></label>
               <p class="field__error" data-link-err role="alert" hidden></p>
-              <p class="dmn__note" data-link-note>{linkHosts} or any https link.</p>
+              <p class="dmn__note" data-link-note>{linkHosts} or any https link.{trial ? ' Preview: paste an [untitled] Embed Code to play it here.' : ''}</p>
             </div>
           )}
           <div class="dmn__err" data-file-err role="alert" hidden>
@@ -150,7 +152,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
   import { initPlayers, pauseAll } from '@/scripts/demo-player';
   import { prepareImage } from '@/scripts/image';
   import { AUDIENCE, clock, needLabel, parsePeaks, playerHtml, linkPlayerHtml, sizeLabel, wavePath, type Audience } from '@/lib/demos';
-  import { parseDemoLink, listenName, titleFromLink } from '@/lib/integrations';
+  import { parseDemoLink, listenName, titleFromLink, embedSrcOf, embedHeightOf, embedDriven } from '@/lib/integrations';
   initPlayers();
 
   const form = document.querySelector<HTMLFormElement>('[data-new]');
@@ -219,16 +221,18 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
     // The link: checked as it is typed (the same rule the server applies); the name comes from its own words.
     const linkErr = form.querySelector<HTMLElement>('[data-link-err]'), linkNote = form.querySelector<HTMLElement>('[data-link-note]');
     const linkHint = linkNote?.textContent ?? '';
+    const trial = !!linkIn?.hasAttribute('data-trial');
     const checkLink = (strict: boolean) => {
       if (!linkIn || !linkErr || !linkNote) return null;
       const v = linkIn.value.trim();
       if (!v) { linkErr.hidden = true; linkNote.textContent = linkHint; return null; }
-      const c = parseDemoLink(v);
+      const c = parseDemoLink(v, { trial });
       if (!c.ok) { if (strict) { linkErr.textContent = c.error; linkErr.hidden = false; } return null; }
       linkErr.hidden = true;
       linkNote.innerHTML = '';
       const b = document.createElement('b'); b.textContent = listenName(c.provider, c.url);
-      linkNote.append('This link will open on ', b, '. Upload the audio to play it inside Opus.');
+      if (embedSrcOf(c.provider, c.url, trial)) linkNote.append('Plays here with ', b, '’s own player. Who can hear it is decided on ', b.cloneNode(true), '.');
+      else linkNote.append('This link will open on ', b, '. Upload the audio to play it inside Opus.');
       setTitle(titleFromLink(c.url));
       return c;
     };
@@ -298,8 +302,9 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
         P('[data-p-player]').innerHTML = playerHtml({ src: blobUrl, title: title.value.trim(), ms: m!.ms, peaks, size: 'lg' });
         P('[data-p-linknote]').hidden = true;
       } else {
-        P('[data-p-player]').innerHTML = linkPlayerHtml({ url: link!.url, provider: link!.provider, name: listenName(link!.provider, link!.url), title: title.value.trim(), size: 'lg' });
-        P('[data-p-linknote]').textContent = 'This link will open on ' + listenName(link!.provider, link!.url) + '. Upload the audio to play it inside Opus.';
+        const emb = embedSrcOf(link!.provider, link!.url, !!linkIn?.hasAttribute('data-trial'));
+        P('[data-p-player]').innerHTML = linkPlayerHtml({ url: link!.url, provider: link!.provider, name: listenName(link!.provider, link!.url), title: title.value.trim(), embed: emb, height: embedHeightOf(link!.provider), driven: embedDriven(link!.provider), size: 'lg' });
+        P('[data-p-linknote]').textContent = emb ? 'Plays here with ' + listenName(link!.provider, link!.url) + '’s own player.' : 'This link will open on ' + listenName(link!.provider, link!.url) + '. Upload the audio to play it inside Opus.';
         P('[data-p-linknote]').hidden = false;
       }
       const aud = audience();
