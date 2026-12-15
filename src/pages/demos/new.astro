@@ -152,7 +152,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
   import { initPlayers, pauseAll } from '@/scripts/demo-player';
   import { prepareImage } from '@/scripts/image';
   import { AUDIENCE, clock, needLabel, parsePeaks, playerHtml, linkPlayerHtml, sizeLabel, wavePath, type Audience } from '@/lib/demos';
-  import { parseDemoLink, listenName, titleFromLink, embedSrcOf, embedHeightOf } from '@/lib/integrations';
+  import { parseDemoLink, listenName, titleFromLink, embedSrcOf, embedHeightOf, embedDriven } from '@/lib/integrations';
   initPlayers();
 
   const form = document.querySelector<HTMLFormElement>('[data-new]');
@@ -303,7 +303,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
         P('[data-p-linknote]').hidden = true;
       } else {
         const emb = embedSrcOf(link!.provider, link!.url, !!linkIn?.hasAttribute('data-trial'));
-        P('[data-p-player]').innerHTML = linkPlayerHtml({ url: link!.url, provider: link!.provider, name: listenName(link!.provider, link!.url), title: title.value.trim(), embed: emb, height: embedHeightOf(link!.provider), size: 'lg' });
+        P('[data-p-player]').innerHTML = linkPlayerHtml({ url: link!.url, provider: link!.provider, name: listenName(link!.provider, link!.url), title: title.value.trim(), embed: emb, height: embedHeightOf(link!.provider), driven: embedDriven(link!.provider), size: 'lg' });
         P('[data-p-linknote]').textContent = emb ? 'Plays here with ' + listenName(link!.provider, link!.url) + '’s own player.' : 'This link will open on ' + listenName(link!.provider, link!.url) + '. Upload the audio to play it inside Opus.';
         P('[data-p-linknote]').hidden = false;
       }

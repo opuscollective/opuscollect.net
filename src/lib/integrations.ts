@@ -35,6 +35,10 @@ export interface Integration {
    * whatever `caps.embed` says. See docs/untitled-integration.md.
    */
   embedTrial?: boolean;
+  /** The embed address itself is what gets stored as the link (a provider with no convertible share link). */
+  embedIsLink?: boolean;
+  /** The provider's player is kept out of sight and driven by Opus's own player through the provider's documented messages. */
+  embedDriven?: boolean;
   /** The frame's height in px (the provider's player decides its own layout inside it). */
   embedHeight?: number;
 }
@@ -52,9 +56,14 @@ export const INTEGRATIONS: readonly Integration[] = [
   // Trial: on preview builds a pasted Embed Code (or its /embed/<id> address) is drawn as [untitled]'s own player.
   {
     id: 'untitled', name: '[untitled]', hosts: ['untitled.stream'], path: /^\/(?:library\/)?(?:track|project|playlist|album|t|p|s)\/[A-Za-z0-9_-]{4,}/, caps: { ...OFF, linkDemo: true }, enabled: true,
-    embedTrial: true, embedHeight: 352, embedSrc: (u) => untitledEmbed(u),
+    embedTrial: true, embedHeight: 352, embedIsLink: true, embedSrc: (u) => untitledEmbed(u),
   },
-  { id: 'soundcloud', name: 'SoundCloud', hosts: ['soundcloud.com', 'on.soundcloud.com'], path: /^\/[^/]+\/[^/]+/, caps: { ...OFF, linkDemo: true }, enabled: true },
+  // SoundCloud: its documented widget (w.soundcloud.com/player) plays a track or set from its ordinary link.
+  // Trial: drawn on preview builds only until Bogo approves it for production (then `caps.embed`).
+  {
+    id: 'soundcloud', name: 'SoundCloud', hosts: ['soundcloud.com', 'on.soundcloud.com'], path: /^\/[^/]+\/[^/]+/, caps: { ...OFF, linkDemo: true }, enabled: true,
+    embedTrial: true, embedHeight: 166, embedDriven: true, embedSrc: (u) => soundcloudEmbed(u),
+  },
   // Anything else on https: shown as a plain link with the site's own name.
   { id: 'link', name: 'the web', hosts: [], caps: { ...OFF, linkDemo: true }, enabled: true },
 ];
@@ -81,6 +90,27 @@ function untitledEmbed(u: URL): string | null {
 }
 
 /**
+ * SoundCloud's documented widget for a track or set, built from its ordinary link (a private track's `s-` secret part
+ * is kept, so who can hear it stays SoundCloud's decision). Short links (on.soundcloud.com) are not converted: the
+ * widget does not take them. Also accepts a widget address this function built, so the page can re-check it.
+ */
+const SC_PATH = /^\/[A-Za-z0-9_-]{1,80}\/(?:sets\/)?[A-Za-z0-9_-]{1,160}(?:\/s-[A-Za-z0-9]{4,40})?\/?$/;
+const SC_NOT_TRACK = /^\/(?:you|discover|stream|search|upload|charts|pages|settings|messages|notifications|people|tags|terms-of-use|jobs|imprint)\//;
+function soundcloudEmbed(u: URL, inner = false): string | null {
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase();
+  if (host === 'w.soundcloud.com' && !inner) {
+    if (u.pathname !== '/player/' && u.pathname !== '/player') return null;
+    try { return soundcloudEmbed(new URL(u.searchParams.get('url') ?? ''), true); } catch { return null; }
+  }
+  if (host !== 'soundcloud.com' && host !== 'www.soundcloud.com' && host !== 'm.soundcloud.com') return null;
+  if (!SC_PATH.test(u.pathname) || SC_NOT_TRACK.test(u.pathname)) return null;
+  const link = 'https://soundcloud.com' + u.pathname.replace(/\/$/, '');
+  return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(link)
+    + '&auto_play=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false&color=%23111111';
+}
+
+/**
  * The address to frame for a stored link, or null (then the link opens on the provider). Rebuilt from the parsed
  * address every time; nothing a member typed reaches the page as markup.
  */
@@ -89,6 +119,8 @@ export function embedSrcOf(provider: unknown, url: string, trial = false): strin
   if (!p?.embedSrc || !canEmbed(p.id, trial)) return null;
   try { return p.embedSrc(new URL(url)); } catch { return null; }
 }
+/** Is this provider's player driven by Opus's own play button and waveform (with a visible credit and link)? */
+export const embedDriven = (provider: unknown) => !!integration(provider)?.embedDriven;
 export const embedHeightOf = (provider: unknown) => integration(provider)?.embedHeight ?? 166;
 
 /**
@@ -138,7 +170,7 @@ export function parseDemoLink(raw: unknown, opts: { trial?: boolean } = {}): Lin
   const known = INTEGRATIONS.find((p) => p.enabled && p.hosts.length && hostIs(host, p.hosts));
   if (known) {
     // A provider's embed address, on a build where its player may be drawn: kept in its clean form.
-    const emb = canEmbed(known.id, !!opts.trial) && known.embedSrc ? known.embedSrc(u) : null;
+    const emb = known.embedIsLink && canEmbed(known.id, !!opts.trial) && known.embedSrc ? known.embedSrc(u) : null;
     if (emb) return { ok: true, url: emb, provider: known.id, host };
     if (fromCode) return { ok: false, error: `That isn’t an embed code from ${known.name}.` };
     if (!known.caps.linkDemo) return { ok: false, error: `${known.name} links can’t be added as a demo. Upload the audio instead.` };

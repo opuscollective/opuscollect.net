@@ -12,15 +12,15 @@ import '@/styles/demos.css';
 export const prerender = false;
 if (!embedTrialOn(Astro.locals.runtime.env.SITE_ENV)) return new Response(null, { status: 404 });
 // The public example Bogo pointed at (a third-party page frames this address).
-const example = 'https://untitled.stream/embed/Txz2gYoQBUpm';
+const example = 'https://soundcloud.com/forss/flickermood';
 ---
-<BaseLayout title="[untitled] player test" description="Preview only." noindex assistant={false} messages={false} hideFooter>
+<BaseLayout title="Player test" description="Preview only." noindex assistant={false} messages={false} hideFooter>
   <section class="app">
     <div class="pg pg--read ut">
-      <header class="pg-head"><h1 class="pg-title">[untitled] player test</h1></header>
+      <header class="pg-head"><h1 class="pg-title">Player test</h1></header>
       <p class="ut__note">Preview only. Nothing here is saved.</p>
       <form class="ut__form" data-ut novalidate>
-        <label class="field"><span>Embed Code or embed address</span>
+        <label class="field"><span>SoundCloud link, or an [untitled] Embed Code</span>
           <textarea class="textarea" name="code" rows="3" maxlength="4000" autocapitalize="off" spellcheck="false">{example}</textarea>
         </label>
         <p class="field__error" data-err role="alert" hidden></p>
@@ -33,16 +33,20 @@ const example = 'https://untitled.stream/embed/Txz2gYoQBUpm';
         </div>
       </form>
       <p class="ut__src" data-src hidden></p>
+      <div class="ut__own" data-own hidden></div>
       <div class="dl dl--lg ut__stage" data-stage hidden>
         <div class="dl__embed" data-slot></div>
-        <a class="btn-app btn-app--ghost btn-app--sm" data-open target="_blank" rel="noopener noreferrer nofollow">Open on [untitled]</a>
+        <a class="btn-app btn-app--ghost btn-app--sm" data-open target="_blank" rel="noopener noreferrer nofollow">Open the link</a>
       </div>
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import { parseDemoLink, embedSrcOf } from '@/lib/integrations';
+  import { parseDemoLink, embedSrcOf, embedDriven, listenName } from '@/lib/integrations';
+  import { linkPlayerHtml } from '@/lib/demos';
+  import { initPlayers } from '@/scripts/demo-player';
+  initPlayers();
   const form = document.querySelector<HTMLFormElement>('[data-ut]');
   if (form) {
     const err = document.querySelector<HTMLElement>('[data-err]')!, out = document.querySelector<HTMLElement>('[data-src]')!;
@@ -59,8 +63,17 @@ const example = 'https://untitled.stream/embed/Txz2gYoQBUpm';
         return;
       }
       err.hidden = true;
+      const own = document.querySelector<HTMLElement>('[data-own]')!;
+      if (embedDriven(c.provider)) {
+        // Opus's own player driving the provider's, as a Demo post would draw it.
+        own.innerHTML = linkPlayerHtml({ url: c.url, provider: c.provider, name: listenName(c.provider, c.url), title: 'Test', embed: src, driven: true, size: 'lg' });
+        own.hidden = false; stage.hidden = true; slot.replaceChildren();
+        out.textContent = 'Driving ' + src; out.hidden = false;
+        return;
+      }
+      own.hidden = true; own.replaceChildren();
       const f = document.createElement('iframe');
-      f.src = src; f.title = '[untitled] player';
+      f.src = src; f.title = 'Player';
       if (d.get('sandbox')) f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms');
       f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
       f.referrerPolicy = 'strict-origin-when-cross-origin';

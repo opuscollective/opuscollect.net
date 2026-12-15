@@ -57,7 +57,6 @@ test('the [untitled] player is a trial: never in production, only its own embed 
   assert.equal(parseDemoLink(`<iframe src="${E}"></iframe>`).ok, false);
   // Trial: the address, or the code reduced to it; query, fragment and every other attribute are dropped.
   assert.equal(canEmbed('untitled', true), true);
-  assert.equal(canEmbed('soundcloud', true), false);
   assert.equal(embedSrcOf('untitled', E + '?autoplay=1#x', true), E);
   const code = parseDemoLink(`<iframe src="${E}?a=1" allow="picture-in-picture" onload="alert(1)" allowfullscreen loading="lazy"></iframe><script>x</script>`, { trial: true });
   assert.deepEqual(code, { ok: true, url: E, provider: 'untitled', host: 'untitled.stream' });
@@ -79,4 +78,27 @@ test('the [untitled] player is a trial: never in production, only its own embed 
     assert.equal(embedSrcOf('untitled', u, true), null, u);
   assert.equal(iframeSrc('<iframe width=1 src=\'https://a.example/x?a=1&amp;b=2\'>'), 'https://a.example/x?a=1&b=2');
   assert.equal(iframeSrc('https://untitled.stream/embed/Txz2gYoQBUpm'), null);
+});
+
+test('SoundCloud is driven by Opus\u2019s player on trial builds: the widget address comes only from a track link', async () => {
+  const { embedDriven } = await import('../src/lib/integrations.ts');
+  const L = 'https://soundcloud.com/someone/late-night-idea';
+  assert.equal(embedSrcOf('soundcloud', L), null);
+  assert.equal(canEmbed('soundcloud'), false);
+  assert.equal(embedDriven('soundcloud'), true);
+  assert.equal(embedDriven('untitled'), false);
+  const src = embedSrcOf('soundcloud', L + '?si=abc&utm_source=x', true)!;
+  assert.ok(src.startsWith('https://w.soundcloud.com/player/?url=' + encodeURIComponent(L) + '&'));
+  // The page re-checks the address it was given: the widget address maps to itself.
+  assert.equal(embedSrcOf('soundcloud', src, true), src);
+  // A private track keeps its secret part; a set is a set.
+  assert.ok(embedSrcOf('soundcloud', L + '/s-AbCd123', true)!.includes(encodeURIComponent(L + '/s-AbCd123')));
+  assert.ok(embedSrcOf('soundcloud', 'https://m.soundcloud.com/someone/sets/ideas', true)!.includes(encodeURIComponent('https://soundcloud.com/someone/sets/ideas')));
+  // The stored link stays the track link, never the widget address.
+  const kept = parseDemoLink(L, { trial: true });
+  assert.ok(kept.ok && kept.url === L && kept.provider === 'soundcloud');
+  for (const u of ['https://on.soundcloud.com/abc123', 'https://soundcloud.com/someone', 'https://soundcloud.com/you/library', 'https://soundcloud.com/a/b/c/d',
+    'https://soundcloud.com.evil.example/a/b', 'http://soundcloud.com/a/b', 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fevil.example%2Fa%2Fb',
+    'https://w.soundcloud.com/player/?url=https%3A%2F%2Fw.soundcloud.com%2Fplayer%2F%3Furl%3Dx', 'https://w.soundcloud.com/other/?url=' + encodeURIComponent(L)])
+    assert.equal(embedSrcOf('soundcloud', u, true), null, u);
 });

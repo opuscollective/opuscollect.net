@@ -76,3 +76,9 @@ Not supported by evidence yet, so nothing should be enabled. When [untitled] con
 
 ## Open items
 Read https://untitled.stream/terms from an unrestricted network; copy a real Embed Code from a Public test project; record `curl -I` headers for it; get the reply above in writing.
+
+## Update 2026-12-15 (evening): verified blocker, and SoundCloud instead
+
+- Bogo's test in his own desktop Chrome: `https://untitled.stream/embed/Txz2gYoQBUpm` shows a player in its own tab and plays on gelatosounds.com, and shows Chrome's broken-frame icon on the Opus preview with the sandbox on and off. Opus sends no header that blocks frames. Conclusion: [untitled] allows only approved sites to frame its player. Their response headers could not be read by Claude (human check). Bogo's decision: drop the [untitled] embed; it stays a link. Only their written OK reopens it (email draft above).
+- SoundCloud: Opus's own player drives SoundCloud's widget out of sight (details in CLAUDE.md). Sources read 2026-12-15: Widget API (developers.soundcloud.com/docs/api/html5-widget), attribution (…/docs/api/buttons-logos: credit the uploader, SoundCloud's logo, link to the track), API terms (…/docs/api/terms-of-use: section 5 no storing, section 8 attribution, section 3 no playback experience combining SoundCloud content with other services unless licensed, section 6 no ads around content). Open before production: section 3, the official logo, a real iPhone test.
+- Share sheet: Web Share Target works for an installed web app on Android (Chrome); Safari on iPhone does not support it (WebKit bug 194593), so Opus appears in the iPhone share sheet only as a native app. Not built.

@@ -419,3 +419,12 @@
 /* Saved: the same rows. */
 .dmr__by { font-size: var(--fs-sub); color: var(--text-3); }
 @media (max-width: 480px) { .dm-long { display: none; } }
+
+/* A provider's player driven by Opus's own (SoundCloud): the credit is always visible, the provider's frame is kept
+   out of sight (rendered, so it can play) and shown whole only when the browser wants the first tap inside it. */
+.dp__from { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-meta); color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+.dp__from:hover { color: var(--text); }
+.dp__frame { grid-column: 1 / -1; position: relative; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.dp__frame iframe { display: block; width: 320px; height: 166px; border: 0; }
+.dp[data-reveal] .dp__frame { width: 100%; height: 166px; opacity: 1; pointer-events: auto; border-radius: var(--r-md); }
+.dp[data-reveal] .dp__frame iframe { width: 100%; }

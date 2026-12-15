@@ -187,18 +187,24 @@ export function wavePath(peaks: number[]): string {
   return d;
 }
 
-export interface PlayerView { src: string; title: string; by?: string; ms: number; peaks: number[] | null; size?: 'lg' | 'sm'; label?: string }
+export interface PlayerView {
+  src: string; title: string; by?: string; ms: number; peaks: number[] | null; size?: 'lg' | 'sm'; label?: string;
+  /** A provider's player address: Opus's player then drives that player, out of sight, and shows `from` as the credit. */
+  widget?: string; provider?: string; from?: { name: string; url: string };
+}
 /** One player. `src` is the Worker's authorised address for the file; the script in src/scripts/demo-player.ts drives it. */
 export function playerHtml(p: PlayerView): string {
   const w = p.peaks ? p.peaks.length * 3 : 0;
   const svg = (cls: string) => p.peaks
     ? `<svg class="dp__bars ${cls}" viewBox="0 0 ${w} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${wavePath(p.peaks)}"/></svg>`
     : `<span class="dp__line ${cls}" aria-hidden="true"></span>`;
-  return `<div class="dp${p.size ? ` dp--${p.size}` : ''}${p.peaks ? '' : ' dp--flat'}" data-player data-state="idle" data-src="${esc(p.src)}" data-title="${esc(p.title)}" data-by="${esc(p.by ?? '')}" data-ms="${p.ms}">
+  return `<div class="dp${p.size ? ` dp--${p.size}` : ''}${p.peaks ? '' : ' dp--flat'}" data-player data-state="idle" data-src="${esc(p.src)}"${p.widget ? ` data-widget="${esc(p.widget)}" data-provider="${esc(p.provider ?? '')}"` : ''} data-title="${esc(p.title)}" data-by="${esc(p.by ?? '')}" data-ms="${p.ms}">
   <button class="dp__play" type="button" data-play aria-label="Play ${esc(p.label ?? p.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dp__i-play" d="M8 5.500v13l11-6.500z"/><path class="dp__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg><i class="dp__spin" aria-hidden="true"></i></button>
   <div class="dp__wave" data-seek role="slider" tabindex="0" aria-label="Position in ${esc(p.label ?? p.title)}" aria-valuemin="0" aria-valuemax="${Math.round(p.ms / 1000)}" aria-valuenow="0" aria-valuetext="0:00 of ${clock(p.ms)}">${svg('')}<span class="dp__buf" aria-hidden="true"></span><span class="dp__on" data-on>${svg('dp__bars--on')}</span><span class="dp__head" aria-hidden="true"></span><span class="dp__hover" aria-hidden="true"></span></div>
-  <span class="dp__time"><b data-cur>0:00</b><span data-tot> / ${clock(p.ms)}</span></span>
-  <div class="dp__err" data-err role="alert" hidden><span data-err-t></span><button class="dp__retry" type="button" data-retry>Try again</button></div>
+  <span class="dp__time"><b data-cur>0:00</b><span data-tot>${p.widget && !p.ms ? '' : ' / ' + clock(p.ms)}</span></span>
+  <div class="dp__err" data-err role="alert" hidden><span data-err-t></span><button class="dp__retry" type="button" data-retry>Try again</button></div>${p.widget && p.from ? `
+  <a class="dp__from" href="${esc(p.from.url)}" target="_blank" rel="noopener noreferrer nofollow" data-from-link>From ${esc(p.from.name)}<span data-from-by></span></a>
+  <div class="dp__frame" data-frame></div>` : ''}
 </div>`;
 }
 
@@ -279,7 +285,8 @@ export type DemoSource = 'upload' | 'link';
  * the provider. When the provider allows embedding (none does yet), a slot that becomes a sandboxed frame only when
  * pressed (src/scripts/demo-player.ts). Only drawn for people `demoAccess` lets listen: the address is restricted.
  */
-export function linkPlayerHtml(p: { url: string; provider: string; name: string; title: string; embed?: string | null; height?: number; size?: 'lg' | 'sm' }): string {
+export function linkPlayerHtml(p: { url: string; provider: string; name: string; title: string; embed?: string | null; height?: number; size?: 'lg' | 'sm'; driven?: boolean }): string {
+  if (p.embed && p.driven) return playerHtml({ src: '', title: p.title, ms: 0, peaks: null, size: p.size, widget: p.embed, provider: p.provider, from: { name: p.name, url: p.url } });
   const ext = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
   const slot = p.embed ? `<div class="dl__embed" data-embed="${esc(p.embed)}" data-title="${esc(p.title)}" data-from="${esc(p.name)}" style="--embed-h:${Math.min(Math.max(Math.round(p.height ?? 166), 80), 600)}px" hidden></div>` : '';
   return `<div class="dl${p.size ? ` dl--${p.size}` : ''}" data-link-player data-provider="${esc(p.provider)}">${p.embed
