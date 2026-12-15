@@ -44,12 +44,12 @@ const say = PRIVATE_EARLY_ACCESS ? 'The future is in the making.' : 'Where music
     import { mountAuthGlobe } from '@/scripts/auth-globe';
     const c = document.querySelector<HTMLCanvasElement>('[data-auth-globe]');
     if (c) {
-      // Preview only, until Bogo picks one: ?globe=subtle or ?globe=cinematic, remembered for the visit.
-      const box = c.parentElement!;
-      let v = new URLSearchParams(location.search).get('globe') || '';
-      try { if (v) sessionStorage.setItem('opus.auth.globe', v); else v = sessionStorage.getItem('opus.auth.globe') || ''; } catch { /* default */ }
-      v = v === 'subtle' ? 'subtle' : 'cinematic';
-      box.dataset.variant = v; c.dataset.variant = v;
+      // Preview only, until Bogo picks a direction: ?auth=split | floating | glass | horizon, remembered for the visit.
+      const frame = c.closest<HTMLElement>('.au')!;
+      let v = new URLSearchParams(location.search).get('auth') || '';
+      try { if (v) sessionStorage.setItem('opus.auth.layout', v); else v = sessionStorage.getItem('opus.auth.layout') || ''; } catch { /* default */ }
+      if (!['floating', 'glass', 'horizon'].includes(v)) v = 'split';
+      frame.dataset.layout = v; c.dataset.layout = v;
       mountAuthGlobe(c);
     }
 </script>
