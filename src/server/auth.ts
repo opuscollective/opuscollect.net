@@ -302,7 +302,7 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   const discord = await kv.get<{ id?: string }>('dc:u:' + user.id, 'json').catch(() => null);
   const calendar = await kv.get('calu:' + user.id).catch(() => null);
   await Promise.all([
-    ...['intent:', 'mailoff:', 'discover:', 'avail:v1:', 'guide:', 'dc:u:', 'calu:', 'confirm:'].map((p) => kv.delete(p + user.id)),
+    ...['intent:', 'relstep:', 'mailoff:', 'discover:', 'avail:v1:', 'guide:', 'dc:u:', 'calu:', 'confirm:'].map((p) => kv.delete(p + user.id)),
     kv.delete('login:' + user.email.toLowerCase()),
     ...owned.filter((id): id is string => !!id).map((id) => kv.delete('page:' + id)),
     ...(discord?.id ? [kv.delete('dc:d:' + discord.id)] : []),

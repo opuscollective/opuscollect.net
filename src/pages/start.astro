@@ -2,7 +2,9 @@
 /**
  * Quick setup after joining, in one screen: photo, name, what you do and where. Saving it publishes the profile
  * (a photo is the only thing that can hold it back), so a new member is in World within the two-minute rule.
- * Then: "Your page is live", with the next things to do. Adding a first work is offered there, never required.
+ * Then the Releases step (Bogo 2026-12-15: "importing your discography should be a step that HAS to happen... they have
+ * the option to do it later but it should be a step"): /works/spotify?from=start, once, with "Do it later".
+ * Then: "Your page is live", with the next things to do.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { SPECIALTIES } from '@/data/specialties';
@@ -10,14 +12,13 @@ import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import SinceRow from '@/components/profile/SinceRow.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
-import { arrivedName } from '@/server/connected';
+import { arrivedName, artistLinkOn, readConnections } from '@/server/connected';
 import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
 import { MEMBER_LANDING } from '@/lib/features';
 import { getPageConfig } from '@/server/page-config';
-import { spotifyOn } from '@/server/works-lookup';
 import { PROFILE_LINK_NOTE } from '@/lib/link-copy';
 import '@/styles/app.css';
 export const prerender = false;
@@ -39,14 +40,28 @@ const stillMissing = profile && !live ? missingForPublish(profile, true) : [];
 const step = live ? 3 : !profile ? 1 : !canPublish ? 2 : stillMissing.length ? 1 : 2;
 const since = profile ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, profile.id).catch(() => null))?.since ?? 0 : 0;
 
+// The Releases step: asked once after the page goes live, while Spotify's catalogue is on. KV relstep:<userId> is
+// 'done' or 'later'; a member who already linked their artist page has been through it.
+const env = Astro.locals.runtime.env;
+const relOn = artistLinkOn(env);
+const relAnswer = Astro.url.searchParams.get('releases');
+if (live && relOn && (relAnswer === 'later' || relAnswer === 'done')) {
+  await env.WAITLIST.put('relstep:' + user.id, relAnswer).catch(() => {});
+  return Astro.redirect('/start');
+}
+const relState = live && relOn
+  ? ((await env.WAITLIST.get('relstep:' + user.id).catch(() => 'later')) ?? ((await readConnections(env, user.id).catch(() => null))?.artist ? 'done' : null))
+  : null;
+if (live && relOn && !relState) return Astro.redirect('/works/spotify?from=start');
+
 // Only the steps this person will actually take: someone whose email is already confirmed never sees "Confirm".
-const STEPS = canPublish ? ['You', 'Live'] : ['You', 'Confirm', 'Live'];
-const here = canPublish ? (step === 3 ? 2 : 1) : step;
+const STEPS = [...(canPublish ? ['You'] : ['You', 'Confirm']), ...(relOn ? ['Releases'] : []), 'Live'];
+const here = canPublish ? 1 : step;
 const FIRST_NAME = (profile?.displayName ?? '').trim();
 const intents = INTENTS.filter((i) => !i.needs || demosLive);
 // "What do you want to do first?" is asked once: never again once answered or skipped (KV intent:<id>, next-steps.ts).
-// Spotify's catalogue keys present: the live screen offers the member's own releases in one step.
-const spotifyImport = live && spotifyOn(Astro.locals.runtime.env);
+// Chose "Do it later" on the Releases step: the live screen keeps the door.
+const spotifyImport = relState === 'later';
 const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + user.id).catch(() => null)) : false;
 ---
 <BaseLayout title="Set up Opus" noindex assistant={false} messages={false}>
