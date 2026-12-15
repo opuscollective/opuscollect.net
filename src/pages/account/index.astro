@@ -8,7 +8,6 @@ import { NAV_ICONS } from '@/data/site';
 import { servicesReady } from '@/server/services';
 export const prerender = false;
 import { discordShown } from '@/server/discord-link';
-import { providerOn } from '@/server/connected';
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account');
 const db = Astro.locals.runtime.env.DB;
@@ -26,7 +25,6 @@ const mailOn = await noticeMailOn(Astro.locals.runtime.env, user.id).catch(() =>
 const isAdmin = user.role === 'admin';
 // The Discord row is drawn only where Discord is configured (a connect button that goes nowhere is never shown).
 const discordOn = discordShown(Astro.locals as never);
-const connectOn = discordOn || providerOn(Astro.locals.runtime.env, 'spotify');
 // Joined with Discord or Spotify: no password of their own until they set one through the emailed reset link.
 import { hasOwnPassword } from '@/server/auth';
 const ownPassword = await hasOwnPassword(db, user.id);
@@ -91,7 +89,7 @@ const about: Row[] = [
               ) : (
                 <li><a class="rowi" href="/start"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.user} /><span class="rowi__t"><b>Set up your profile</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               )}
-              {connectOn && <li><a class="rowi" href="/account/connected"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.link} /><span class="rowi__t"><b>Connected accounts</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>}
+              <li><a class="rowi" href="/account/connected"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.link} /><span class="rowi__t"><b>Connected accounts</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               {ownPassword
                 ? <li><button class="rowi" type="button" data-sheet-open="st-pw"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.shield} /><span class="rowi__t"><b>Change password</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
                 : <li><button class="rowi" type="button" data-sheet-open="st-setpw"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.shield} /><span class="rowi__t"><b>Set a password</b><small>You joined with Discord or Spotify.</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>}

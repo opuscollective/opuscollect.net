@@ -22,13 +22,25 @@ if (!profile) return Astro.redirect('/start');
 if (!artistLinkOn(env)) return Astro.redirect('/works/add');
 const linked = (await readConnections(env, user.id).catch(() => null))?.artist ?? null;
 const live = profile.status === 'published';
+// Reached as the Releases step of setup (/start sends a new member here once): the step row, "Do it later", and
+// both ways out go back to /start, which remembers the answer and shows "Your page is live".
+const setup = live && Astro.url.searchParams.get('from') === 'start';
 ---
 <BaseLayout title="Your releases from Spotify" noindex assistant={false} messages={false}>
   <section class="app">
     <div class="pg pg--read sp" data-sp data-me={profile.displayName} data-handle={profile.handle} data-live={live ? '1' : ''} data-linked={linked ? JSON.stringify({ id: linked.id, name: linked.name, image: linked.image }) : ''}>
+      {setup && (
+        <ol class="sp__steps" aria-label="Setup steps">
+          <li class="is-done"><span>✓</span>You</li>
+          <li class="is-now" aria-current="step"><span>2</span>Releases</li>
+          <li><span>3</span>Live</li>
+        </ol>
+      )}
       <header class="pg-head">
-        <div><h1 class="pg-title">Your releases</h1></div>
-        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/works/add" data-skip>Search instead</a></div>
+        <div><h1 class="pg-title">{setup ? 'Bring in your releases' : 'Your releases'}</h1></div>
+        <div class="pg-acts">{setup
+          ? <a class="btn-app btn-app--ghost" href="/start?releases=later" data-skip>Do it later</a>
+          : <a class="btn-app btn-app--ghost" href="/works/add" data-skip>Search instead</a>}</div>
       </header>
 
       {/* 1. Which artist page is yours */}
@@ -60,10 +72,10 @@ const live = profile.status === 'published';
       <div class="state" data-step="done" hidden>
         <h3 data-done-t></h3>
         <p data-done-s></p>
-        <div class="state__acts">
+        {setup ? <div class="state__acts"><a class="btn-app btn-app--lg" href="/start?releases=done">Continue</a></div> : <div class="state__acts">
           <a class="btn-app" href={live ? `/${profile.handle}` : '/works/mine'}>{live ? 'View your page' : 'My Works'}</a>
           <a class="btn-app btn-app--ghost" href="/works/add">Add credits on other music</a>
-        </div>
+        </div>}
       </div>
     </div>
   </section>
@@ -182,6 +194,14 @@ const live = profile.status === 'published';
 </script>
 
 <style is:global>
+  /* The setup step row, as on /start. Setup is a focused flow: on phones the tab bar steps aside. */
+  @media (max-width: 960px) { html:has(.sp__steps) .rail { display: none !important; } html:has(.sp__steps) { --tabs-h: 0px; } }
+  .sp__steps { display: flex; gap: 8px 22px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: var(--fs-sub); color: var(--text-3); }
+  .sp__steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
+  .sp__steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: var(--fs-meta); }
+  .sp__steps .is-now { color: var(--text); font-weight: var(--fw-ui); }
+  .sp__steps .is-now span { background: var(--text); color: var(--bg); }
+  .sp__steps .is-done span { background: var(--fill-2); color: var(--text); }
   .sp__search { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); }
   .sp__search:focus-within { outline: var(--focus-ring); outline-offset: 2px; }
   .sp__q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-body); }
