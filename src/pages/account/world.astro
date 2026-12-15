@@ -46,9 +46,41 @@ const ICON: Record<string, string> = {
   groups: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.6 6 5.5"/>',
   network: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M6.5 7.5l4 3M17.5 7.5l-4 3M12 14.5V18"/>',
   services: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 13h17"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.3-.9-2 3.4 2 1.500a7 7 0 0 0 0 2.6l-2 1.5 2 3.4 2.300-.9a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.3.9 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/>',
   city: '<path d="M12 21s7-5.6 7-11a7 7 0 10-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
 };
+// The drawn motif behind each destination (viewBox 0 0 240 160, anchored right): what the place is, as line work.
+const rings = (cx: number, cy: number, from: number, to: number, step: number) => {
+  let out = '';
+  for (let r = from; r <= to; r += step) out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"/>';
+  return out;
+};
+const ART: Record<string, string> = {
+  // A record: grooves around a label.
+  works: rings(196, 24, 14, 26, 12) + rings(196, 24, 44, 164, 8),
+  // An agreement: two sheets, lines of terms, a signature.
+  services: '<rect x="118" y="26" width="92" height="124" rx="6" transform="rotate(8 164 88)"/><rect x="104" y="34" width="92" height="124" rx="6"/><path d="M118 56h64M118 72h64M118 88h44M118 104h56"/><path d="M118 136c8-12 14-12 18 0s10 8 16-2 10-6 12 2h18"/>',
+  // A console: faders at their levels.
+  studio: [0, 1, 2, 3, 4, 5, 6].map((i) => { const x = 84 + i * 24; const y = [78, 46, 96, 60, 34, 84, 54][i]; return '<path d="M' + x + ' 14v132"/><rect x="' + (x - 7) + '" y="' + y + '" width="14" height="22" rx="3"/>'; }).join(''),
+  // People are circles: a group is circles that overlap.
+  groups: '<circle cx="128" cy="92" r="40"/><circle cx="176" cy="70" r="40"/><circle cx="204" cy="112" r="40"/><circle cx="152" cy="134" r="40"/>',
+  // Connections: people joined by lines.
+  network: '<path d="M96 42l52 36 58-44M148 78l-34 62M148 78l66 40M114 140l100-22M206 34l8 84"/><circle cx="96" cy="42" r="7"/><circle cx="148" cy="78" r="11"/><circle cx="206" cy="34" r="8"/><circle cx="114" cy="140" r="8"/><circle cx="214" cy="118" r="7"/>',
+  // The globe: meridians and parallels.
+  city: '<circle cx="180" cy="96" r="96"/><ellipse cx="180" cy="96" rx="64" ry="96"/><ellipse cx="180" cy="96" rx="30" ry="96"/><path d="M180 0v192M84 96h192M97 48h166M97 144h166"/>',
+};
+type Tile = { key: string; href: string; t: string; s: string; icon: string; hue: number; pos: string };
+const tiles: Tile[] = [
+  { key: 'works', href: '/works/mine', t: 'Works', s: 'Releases and credits', icon: 'works', hue: 38, pos: '50% 40%' },
+  ...(svcOn ? [{ key: 'services', href: '/services', t: 'Services', s: 'Paid work', icon: 'services', hue: 158, pos: '50% 62%' }] : []),
+  { key: 'studios', href: '/business', t: 'Studios', s: 'Listings and bookings', icon: 'studio', hue: 12, pos: '50% 38%' },
+  { key: 'groups', href: '/clans/mine', t: 'Groups', s: 'Bands and crews', icon: 'groups', hue: 288, pos: '50% 30%' },
+  { key: 'network', href: '/network', t: 'Network', s: 'Connections', icon: 'network', hue: 196, pos: '50% 35%' },
+  { key: 'cities', href: '/world/cities', t: 'Cities', s: 'Places you follow', icon: 'city', hue: 222, pos: '50% 60%' },
+];
+// Three directions under review (Bogo 2026-12-14): ?look=mono | photo | tone. The two not chosen are removed with this line.
+const LOOKS = ['mono', 'photo', 'tone'];
+const asked = Astro.url.searchParams.get('look') ?? '';
+const look = LOOKS.includes(asked) ? asked : 'tone';
 ---
 <BaseLayout title="Home" noindex assistant={false} hideFooter>
   <section class="app">
@@ -101,42 +133,17 @@ const ICON: Record<string, string> = {
 
       <section class="hm__sec hm__places" aria-labelledby="hm-yours">
         <div class="sec-head"><h2 id="hm-yours">Yours</h2></div>
-        <div class="hm-grid">
-        <a class="hm-tile" href="/works/mine" style="--h: 196">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.works}></svg>
-          <span class="hm-tile__t">Works</span>
-          <span class="hm-tile__s">Releases and credits.</span>
-        </a>
-        {svcOn && <a class="hm-tile" href="/services" style="--h: 168">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.services}></svg>
-          <span class="hm-tile__t">Services</span>
-          <span class="hm-tile__s">Paid work and projects.</span>
-        </a>}
-        <a class="hm-tile" href="/business" style="--h: 14">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.studio}></svg>
-          <span class="hm-tile__t">Studios</span>
-          <span class="hm-tile__s">Listings and bookings.</span>
-        </a>
-        <a class="hm-tile" href="/clans/mine" style="--h: 216">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.groups}></svg>
-          <span class="hm-tile__t">Groups</span>
-          <span class="hm-tile__s">Your bands and crews.</span>
-        </a>
-        <a class="hm-tile" href="/network" style="--h: 150">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.network}></svg>
-          <span class="hm-tile__t">Network</span>
-          <span class="hm-tile__s">Connections and requests.</span>
-        </a>
-        <a class="hm-tile" href="/world/cities" style="--h: 268">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.city}></svg>
-          <span class="hm-tile__t">Cities</span>
-          <span class="hm-tile__s">Cities you follow.</span>
-        </a>
-        <a class="hm-tile" href="/account" style="--h: 34">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICON.settings}></svg>
-          <span class="hm-tile__t">Settings</span>
-          <span class="hm-tile__s">Account and appearance.</span>
-        </a>
+        <div class="hm-grid" data-look={look} data-n={tiles.length}>
+          {tiles.map((x) => (
+            <a class="hm-tile" href={x.href} data-tile={x.key} style={'--h: ' + x.hue}>
+              {look === 'photo'
+                ? <img class="hm-tile__ph" src={'/images/home/' + x.key + '.jpg'} alt="" loading="lazy" decoding="async" style={'object-position: ' + x.pos} />
+                : <svg class="hm-tile__art" viewBox="0 0 240 160" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" set:html={ART[x.icon]}></svg>}
+              {look !== 'photo' && <svg class="hm-tile__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ICON[x.icon]}></svg>}
+              <span class="hm-tile__t">{x.t}</span>
+              <span class="hm-tile__s">{x.s}</span>
+            </a>
+          ))}
         </div>
       </section>
     </div>
@@ -201,25 +208,56 @@ const ICON: Record<string, string> = {
   .hm__who2 b { font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
   .hm__who2 small { font-size: var(--fs-sub); color: var(--text-3); overflow-wrap: anywhere; }
 
-  /* Destinations: vivid colour tiles, big labels. Colour is the one place Home is allowed it (Bogo 2026-12-03). */
-  .hm-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
-  .hm-tile { grid-column: span 4; position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 6px; min-height: 200px; padding: 24px; border-radius: var(--r-xl); overflow: hidden; color: #fff; text-decoration: none;
-    background: linear-gradient(150deg, hsl(var(--h) 72% 46%), hsl(calc(var(--h) + 32) 70% 30%)); transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-card) var(--m-ease); }
-  /* Three across; a last tile left alone on its row takes the whole row, so there is never a gap (six tiles, or seven with Services). */
-  .hm-tile:last-child:nth-child(3n + 1) { grid-column: 1 / -1; min-height: 160px; }
-  .hm-tile:hover { transform: translateY(-3px); box-shadow: 0 24px 44px -24px rgba(0, 0, 0, .7); }
+  /* Destinations. One card, three looks under review (data-look); every look shares size, type and spacing. */
+  .hm-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+  .hm-tile { grid-column: span 2; position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 176px; padding: 20px; border-radius: var(--r-panel, 16px); overflow: hidden; color: var(--text); text-decoration: none; background: var(--fill);
+    transition: transform var(--m-card) var(--m-ease), background-color var(--m-card) var(--m-ease); }
+  /* Five places (Services off): two wide, then three. */
+  .hm-grid[data-n='5'] .hm-tile:nth-child(-n + 2) { grid-column: span 3; }
   .hm-tile:active { transform: scale(0.985); }
   .hm-tile:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-  .hm-tile > svg { width: 40px; height: 40px; margin-bottom: auto; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .hm-tile__t { margin-top: 20px; font-size: 1.625rem; font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.1; }
-  .hm-tile__s { font-size: var(--fs-sub); line-height: 1.4; color: rgba(255, 255, 255, .88); }
+  .hm-tile__ic { position: absolute; top: 20px; left: 20px; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-tile__art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .hm-tile__art :global(*) { vector-effect: non-scaling-stroke; }
+  .hm-tile__ph { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover; }
+  .hm-tile__t { font-size: 1.25rem; font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.15; }
+  .hm-tile__s { font-size: var(--fs-meta); line-height: 1.4; color: var(--text-2); }
+
+  /* 1. Monochrome: the page's own fill, the motif as quiet line work. */
+  [data-look='mono'] .hm-tile__art { opacity: .16; -webkit-mask-image: linear-gradient(100deg, transparent 22%, #000 70%); mask-image: linear-gradient(100deg, transparent 22%, #000 70%); }
+  [data-look='mono'] .hm-tile__ic { color: var(--text-2); }
+  @media (hover: hover) {
+    [data-look='mono'] .hm-tile:hover { background: var(--fill-2); }
+    [data-look='mono'] .hm-tile:hover .hm-tile__art { opacity: .3; }
+    [data-look='photo'] .hm-tile:hover .hm-tile__ph { transform: scale(1.04); }
+    [data-look='tone'] .hm-tile:hover { transform: translateY(-2px); }
+    [data-look='tone'] .hm-tile:hover .hm-tile__art { opacity: .34; }
+  }
+  .hm-tile__art, .hm-tile__ph { transition: opacity var(--m-card) var(--m-ease), transform .5s var(--m-ease); }
+
+  /* 2. Photography: one graded picture per place, lit from above, type on the shadow. Same in both themes. */
+  [data-look='photo'] .hm-tile { min-height: 200px; color: #fff; background: #0d0d0d; }
+  [data-look='photo'] .hm-tile__ph { filter: saturate(.5) contrast(1.06) brightness(.82); }
+  [data-look='photo'] .hm-tile::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(to top, rgba(0, 0, 0, .82), rgba(0, 0, 0, .28) 46%, rgba(0, 0, 0, .06) 72%), radial-gradient(120% 90% at 50% 0%, transparent 55%, rgba(0, 0, 0, .35)); }
+  [data-look='photo'] .hm-tile__s { color: rgba(255, 255, 255, .74); }
+
+  /* 3. Contextual colour: one deep, desaturated tone per place, a soft light from the top left, grain, the motif in the tone's own tint. */
+  [data-look='tone'] .hm-tile { color: hsl(var(--h) 30% 92%);
+    background: radial-gradient(120% 140% at 0% 0%, hsl(var(--h) 30% 27%), hsl(var(--h) 34% 13%) 62%, hsl(var(--h) 36% 9%)); }
+  [data-look='tone'] .hm-tile::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .5; mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  [data-look='tone'] .hm-tile__art { z-index: -2; color: hsl(var(--h) 46% 72%); opacity: .22; -webkit-mask-image: linear-gradient(100deg, transparent 18%, #000 72%); mask-image: linear-gradient(100deg, transparent 18%, #000 72%); }
+  [data-look='tone'] .hm-tile__ic { color: hsl(var(--h) 44% 78%); }
+  [data-look='tone'] .hm-tile__s { color: hsl(var(--h) 24% 76%); }
 
   @media (max-width: 1000px) {
     .hm__cols { grid-template-columns: minmax(0, 1fr); }
     .hm__side { position: static; }
-    .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .hm-tile, .hm-tile:last-child:nth-child(3n + 1) { grid-column: auto; min-height: 200px; }
-    .hm-tile:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 160px; }
+    .hm-grid { gap: 12px; }
+    .hm-tile { min-height: 148px; padding: 16px; }
+    [data-look='photo'] .hm-tile { min-height: 164px; }
+    .hm-tile__ic { top: 16px; left: 16px; }
   }
   @media (max-width: 640px) {
     .hm__row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; }
@@ -227,11 +265,13 @@ const ICON: Record<string, string> = {
     .hm__t { font-size: var(--fs-head); }
     .hm__me { gap: 14px; }
     .hm__av :global(.person__pic) { --person: 64px; }
-    /* Tiles: icon and name only, a compact grid, still in colour and well over 44px. */
-    .hm-grid { gap: 10px; }
-    .hm-tile, .hm-tile:last-child:nth-child(odd) { flex-direction: row; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: var(--r-lg); }
-    .hm-tile > svg { width: 24px; height: 24px; margin: 0; flex: none; }
-    .hm-tile__t { margin: 0; min-width: 0; font-size: var(--fs-ui); font-weight: var(--fw-title); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Tiles: two across, the name alone, the picture or motif still carrying the place. */
+    .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .hm-tile, .hm-grid[data-n='5'] .hm-tile:nth-child(-n + 2) { grid-column: auto; min-height: 96px; padding: 14px; border-radius: var(--r-lg); }
+    [data-look='photo'] .hm-tile { min-height: 112px; }
+    .hm-grid[data-n='5'] .hm-tile:last-child { grid-column: 1 / -1; }
+    .hm-tile__ic { top: 14px; left: 14px; width: 20px; height: 20px; }
+    .hm-tile__t { font-size: var(--fs-body); letter-spacing: -0.01em; }
     .hm-tile__s { display: none; }
   }
 </style>
