@@ -65,8 +65,8 @@ export async function savePrefs(env: Env, user: SessionUser, body: Record<string
 
 // ---- What the page draws ---------------------------------------------------------------------------------------------
 interface Face { name: string; handle: string | null; photo: string | null }
-export interface DemoItem { key: string; at: number; card: DemoCard; ownerId: string; ownerName: string; ownerCity: string; needs: string[]; needLabels: Record<string, string>; genre: string }
-export interface PersonItem { key: string; at: number; userId: string; name: string; handle: string; href: string; photo: string | null; specialty: string; specialtyLabel: string; genres: string[]; city: string; mutual: number; verified: boolean }
+export interface DemoItem { key: string; at: number; card: DemoCard; ownerId: string; /** The owner's profile id (live status), when they have a published profile. */ ownerPid?: string; ownerName: string; ownerCity: string; needs: string[]; needLabels: Record<string, string>; genre: string }
+export interface PersonItem { key: string; at: number; userId: string; /** Profile id (live status). */ pid: string; name: string; handle: string; href: string; photo: string | null; specialty: string; specialtyLabel: string; genres: string[]; city: string; mutual: number; verified: boolean }
 export interface SessionItem { key: string; at: number; href: string; title: string; hostId: string; hostName: string; host: Face; city: string; remote: boolean; lookingFor: string; live: boolean; taken: number; spots: number; faces: (string | null)[]; when: string }
 export interface WorkItem { key: string; at: number; href: string; title: string; artist: string; cover: string | null; ownerId: string; ownerName: string; ownerHref: string; year: string }
 export interface StudioItem { key: string; at: number; href: string; name: string; city: string; photo: string | null; line: string }
@@ -140,6 +140,7 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
 
   const ownerOf = new Map(owners.map((o) => [o.id, o]));
   const userByHandle = new Map(owners.map((o) => [o.handle, o.owner_user_id]));
+  const pidOfUser = new Map(owners.map((o) => [o.owner_user_id, o.id]));
   const personItems: PersonItem[] = [];
   const cityOfUser = new Map<string, string>();
   for (const m of people) {
@@ -149,14 +150,14 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
     cityOfUser.set(o.owner_user_id, city);
     if (blocked.has(o.owner_user_id) || hidden.has('person:' + m.id)) continue;
     personItems.push({
-      key: 'person:' + m.id, at: o.created_at, userId: o.owner_user_id, name: m.name, handle: m.slug, href: m.href ?? '/' + m.slug, photo: m.photo ?? m.art ?? null,
+      key: 'person:' + m.id, at: o.created_at, userId: o.owner_user_id, pid: m.id, name: m.name, handle: m.slug, href: m.href ?? '/' + m.slug, photo: m.photo ?? m.art ?? null,
       specialty: m.primarySpecialty, specialtyLabel: SPECIALTIES[m.primarySpecialty]?.label ?? '', genres: m.genres, city,
       mutual: [...(friends.get(o.owner_user_id) ?? [])].filter((u) => connected.has(u)).length, verified: m.verification === 'verified',
     });
   }
 
   const demoItems: DemoItem[] = demoCards.filter((d) => d.current && !blocked.has(d.owner.userId) && !hidden.has('demo:' + d.id)).map((d) => ({
-    key: 'demo:' + d.id, at: d.updatedAt, card: d, ownerId: d.owner.userId, ownerName: d.owner.name, ownerCity: cityOfUser.get(d.owner.userId) ?? '',
+    key: 'demo:' + d.id, at: d.updatedAt, card: d, ownerId: d.owner.userId, ownerPid: pidOfUser.get(d.owner.userId), ownerName: d.owner.name, ownerCity: cityOfUser.get(d.owner.userId) ?? '',
     needs: d.needs, needLabels: Object.fromEntries(d.needs.map((n) => [n, needLabel(n)])), genre: d.genre,
   }));
 

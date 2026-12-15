@@ -6,9 +6,10 @@
  */
 import { personHtml, portraitHtml, type PersonOpts, type PersonView } from '@/lib/person';
 interface Props extends PersonView, PersonOpts { portrait?: boolean; verified?: boolean; sample?: boolean; attrs?: string; extra?: string }
-const { name, href, photo, line, note, size, stack, className, title, portrait, verified, sample, attrs, extra } = Astro.props;
+const { name, href, photo, line, note, size, stack, className, title, portrait, verified, sample, attrs: attrsIn, extra, pid } = Astro.props;
+const attrs = pid ? (attrsIn ? attrsIn + ' ' : '') + 'data-pid="' + pid.replace(/[^\w-]/g, '') + '"' : attrsIn;
 const html = portrait
   ? portraitHtml({ name, href, photo, line, note, verified, sample }, { attrs, extra, className })
-  : personHtml({ name, href, photo, line, note }, { size, stack, className, title });
+  : personHtml({ name, href, photo, line, note }, { size, stack, className, title, pid });
 ---
 <Fragment set:html={html} />

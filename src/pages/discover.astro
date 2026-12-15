@@ -158,7 +158,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
               </div>
               {d.lead.item.card.art && <img class="dm-thumb" src={d.lead.item.card.art} alt="" width="56" height="56" loading="lazy" />}
               <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
-              <Person name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} line={[d.lead.item.ownerCity, d.lead.item.genre, ago(d.lead.item.at)].filter(Boolean).join(' · ')} />
+              <Person pid={d.lead.item.ownerPid} name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} line={[d.lead.item.ownerCity, d.lead.item.genre, ago(d.lead.item.at)].filter(Boolean).join(' · ')} />
               {d.lead.item.card.context && <p class="dv-lead__ctx">{d.lead.item.card.context}</p>}
               <Fragment set:html={player(d.lead.item, 'lg')} />
               <div class="dv-lead__foot">
@@ -173,7 +173,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
               <div class="sec-head"><h2 id="dv-people">People</h2><a href="/world">See all</a></div>
               <ul class="prow dv-shelf dv-people" role="list" data-prow="dv-people">
                 {d.people.map(({ item: p, why }) => (
-                  <Person portrait className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
+                  <Person portrait pid={p.pid} className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
                     line={why && why !== 'Your city' ? why : p.specialtyLabel}
                     extra={(d.draft ? '' : '<button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect="' + esc(p.handle) + '">Connect</button>')
                       + '<button class="dv-x" type="button" data-hide="' + esc(p.key) + '" aria-label="' + esc('Hide ' + p.name) + '">' + X + '</button>'} />
@@ -189,7 +189,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
                 {d.demos.map(({ item: x, why }) => (
                   <li class="dv-dm" data-item={x.key}>
                     <div class="dv-dm__top">
-                      <Person name={x.ownerName} href={x.card.owner.handle ? '/' + x.card.owner.handle : null} photo={x.card.owner.photo} size="sm" />
+                      <Person name={x.ownerName} href={x.card.owner.handle ? '/' + x.card.owner.handle : null} photo={x.card.owner.photo} size="sm" pid={x.ownerPid} />
                       <button class="dv-x" type="button" data-hide={x.key} aria-label={'Hide ' + x.card.title} set:html={X} />
                     </div>
                     {x.card.art && <img class="dm-thumb" src={x.card.art} alt="" width="56" height="56" loading="lazy" />}
@@ -332,6 +332,8 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 
 <script>
   import "@/scripts/notice-accept";
+  import { watchLive } from '@/scripts/live-status';
+  watchLive();
   import { initPlayers } from '@/scripts/demo-player';
   initPlayers();
 

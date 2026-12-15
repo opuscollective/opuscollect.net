@@ -217,16 +217,16 @@ export function overlapHtml(o: OverlapView): string {
 }
 
 /**
- * Opus Presence and the creative's current work, drawn into the card's slots. `presence` is a live public Session
- * (never a private one); Demos play the current version only, through the same authorised player as the Demo page.
+ * Opus Presence and the creative's current work, drawn into the card's slots. `presence` is the member's live Session as this
+ * viewer may see it (a private one from outside is only "Private Session"); Demos play the current version only, through the same authorised player as the Demo page.
  */
 export function nowParts(n: WorldNow): { now: string; demos: string; svc: string } {
   const p = n.presence;
   const now = p ? `<div class="pvp" role="status">
-  <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>Creating now</p>
-  <a class="pvp__t" href="${esc(p.href)}">${esc(p.title)}</a>
-  <div class="pvp__row">${facesHtml(p.faces, 4)}<span class="pvp__l">${esc(p.line)}</span></div>
-  <a class="btn-app btn-app--sm${p.action.quiet ? ' btn-app--ghost' : ''} pvp__go" href="${esc(p.action.href)}">${esc(p.action.label)}</a>
+  <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>${esc(p.kicker)}</p>
+  ${p.href ? `<a class="pvp__t" href="${esc(p.href)}">${esc(p.title)}</a>` : `<p class="pvp__t">${esc(p.title)}</p>`}
+  ${p.faces.length || p.line ? `<div class="pvp__row">${facesHtml(p.faces, 4)}<span class="pvp__l">${esc(p.line)}</span></div>` : ''}
+  ${p.action ? `<a class="btn-app btn-app--sm${p.action.quiet ? ' btn-app--ghost' : ''} pvp__go" href="${esc(p.action.href)}">${esc(p.action.label)}</a>` : ''}
 </div>` : '';
   const demos = n.demos.length ? section('Working on', `<ul class="pv__demos" role="list">${n.demos.map((d) => `<li>
     <a class="pv__dt" href="${esc(d.href)}"><b>${esc(d.title)}</b><small>${esc(d.needs)}</small></a>

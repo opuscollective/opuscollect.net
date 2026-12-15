@@ -2,20 +2,18 @@
 /**
  * A public studio session. Anyone sees what, when, the city, the studio's name, the host and who is going.
  * Members ask to join; the host accepts or declines. The address shows only to the host and accepted people.
- * The session's folder (Bogo 2026-11-29): the host and the people in it post words and pictures here, during and
- * after. They see all of it; everyone else sees only what an author also put on their own feed.
+ * A Session is a room where people meet and make music (Bogo 2026-12-15): there is no posting or feed here any more
+ * (the old posts stay in the database, `posts.session_id`, and are not drawn). The page says the state, who is in the
+ * Session, and who Discord says is in the call right now, which is a separate, verified fact.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
-import FeedRow from '@/components/feed/FeedRow.astro';
-import Composer from '@/components/feed/Composer.astro';
 import { getSession, seatFor, studioOf, invitesReady } from '@/server/open-sessions';
-import { postsReady, sessionPosts } from '@/server/posts';
-import { admitToRoom, linkOn, myDiscord, roomAppLink, roomLock } from '@/server/discord-link';
+import { admitToRoom, botCheck, discordGate, linkOn, roomAppLink, roomLock } from '@/server/discord-link';
 import { DISCORD_INVITE } from '@/data/site';
 import { demoOfSession } from '@/server/demos';
+import { liveFor } from '@/lib/session-room';
 import '@/styles/app.css';
-import '@/styles/feedback.css';
 import '@/styles/sessions.css';
 export const prerender = false;
 
@@ -31,7 +29,10 @@ if (s.inviteOnly && !seat.role) return new Response(null, { status: 404 });
 const studio = await studioOf(db, s).catch(() => null);
 // A session held in the Opus Discord: the first time, a member connects their Discord, then goes straight in.
 const env = Astro.locals.runtime.env;
-const needsDiscord = !!user && !!seat.address && s.remote && linkOn(env) && !(await myDiscord(env, user.id));
+// Checked with Discord on the server: connected, and still in the Opus server (Bogo 2026-12-15).
+const gate = !!user && s.remote && linkOn(env) && s.status === 'open' && !s.past ? await discordGate(env, user.id).catch(() => null) : null;
+const needsDiscord = !!gate && gate.on && (!gate.linked || !gate.member);
+const connectHref = '/sessions/connect?next=' + encodeURIComponent(s.href);
 // The host is told when Discord didn't make the session its own voice channel and the button is only the server's invite.
 const noRoom = seat.role === 'host' && s.remote && linkOn(env) && seat.address === DISCORD_INVITE;
 // Members already in the Opus server (connecting Discord adds them) go straight to the channel in the Discord app.
@@ -39,16 +40,14 @@ const appLink = !!user && !!seat.address && s.remote && !needsDiscord && !noRoom
 const liveNow = s.status === 'open' && !s.past && s.startAt <= Date.now();
 // The host can lock the call (only people in the session can connect) and unlock it. Someone accepted after it was
 // locked is let in when they open this page.
-const lock = s.remote && s.status === 'open' && !s.past && (seat.role === 'host' || seat.role === 'accepted') ? await roomLock(env, s.id).catch(() => null) : null;
+const lock = s.remote && s.status === 'open' && !s.past && user ? await roomLock(env, s.id).catch(() => null) : null;
+// The host is told before pressing Lock when the bot can't do it (asked from Discord; remembered a minute).
+const lockBlocked = seat.role === 'host' && lock ? ((await botCheck(env).catch(() => null))?.missing.find((m) => m.name === 'Manage Roles') ? 'Locking needs the Opus bot to have Manage Roles in the Opus Discord.' : '') : '';
 if (lock?.locked && user && seat.role === 'accepted') await admitToRoom(env, s.id, user.id).catch(() => undefined);
 const canInvite = seat.role === 'host' && (await invitesReady(db));
 const open = s.status === 'open' && !s.past;
-const posting = await postsReady(db);
 const demo = await demoOfSession(db, s.id, user ?? null).catch(() => null);
-const folder = posting ? await sessionPosts(db, s.id, user?.id ?? null).catch(() => ({ posts: [], member: false })) : { posts: [], member: false };
-const canPost = folder.member && s.status !== 'canceled' && !!user?.emailVerified;
-const mins = Math.max(0, Math.round((Date.now() - s.startAt) / 60_000));
-const started = mins < 2 ? 'Just started' : mins < 60 ? `Started ${mins}m ago` : `Started ${Math.round(mins / 60)}h ago`;
+const started = liveFor(s.startAt, Date.now());
 const closed = s.status === 'canceled' ? 'Canceled' : s.past ? 'Ended' : '';
 const inside = seat.role === 'host' || seat.role === 'accepted';
 const dcCall = s.remote && onDiscord(seat.address);
@@ -61,7 +60,7 @@ const hostFirst = s.host.name.split(' ')[0];
       <div class="os__grid">
       <div class="os__main">
         <p class="os__state">
-          {liveNow ? <><span class="live-word"><i aria-hidden="true"></i>Live</span><span>{started}</span></> : closed ? <span class="os__closed">{closed}</span> : <span>{s.when}</span>}
+          {liveNow ? <><span class="live-word"><i aria-hidden="true"></i>Live</span><span data-live-since={s.startAt}>{started}</span><span class="os__tag os__tag--in">{s.inviteOnly ? 'Private' : lock?.locked ? 'Locked' : 'Open'}</span></> : closed ? <span class="os__closed">{closed}</span> : <span>{s.when}</span>}
         </p>
         <h1 class="os__title">{s.title}</h1>
         {demo && <p class="os__need"><span class="label">Working on</span><a class="link" href={demo.href}>{demo.title}</a></p>}
@@ -71,7 +70,7 @@ const hostFirst = s.host.name.split(' ')[0];
         {!closed && (
           <div class="os__go">
             {inside && dcCall && (needsDiscord
-              ? <a class="btn-app btn-app--lg btn-app--block" href={'/api/discord/link?next=' + encodeURIComponent(s.href)}><i class="dc-mark" aria-hidden="true"></i>Connect Discord to join</a>
+              ? <a class="btn-app btn-app--lg btn-app--block" href={connectHref}><i class="dc-mark" aria-hidden="true"></i>{gate?.linked ? 'Join Opus Collective to enter' : 'Connect Discord to join'}</a>
               : <a class="btn-app btn-app--lg btn-app--block os__dc" href={seat.address} data-app={appLink ?? undefined} data-live={liveNow ? '' : undefined} target="_blank" rel="noopener noreferrer nofollow"><i class="dc-mark" aria-hidden="true"></i>{liveNow ? 'Join the call' : 'Open the call room'}</a>)}
             {inside && dcCall && noRoom && <p class="os__hint">No room was made, so this opens the Opus Collective server.</p>}
             {inside && seat.address && !dcCall && (s.remote && /^https:\/\/\S+$/.test(seat.address)
@@ -83,7 +82,9 @@ const hostFirst = s.host.name.split(' ')[0];
             </>}
             {seat.role === null && (user
               ? (s.left > 0
-                ? <><button class="btn-app btn-app--lg btn-app--block" type="button" data-act="join">Ask to join</button></>
+                ? (lock?.locked
+                  ? <p class="os__lead"><b>This room is locked.</b> {hostFirst} isn’t taking requests right now.</p>
+                  : <><button class="btn-app btn-app--lg btn-app--block" type="button" data-act="join">Ask to join</button></>)
                 : <p class="os__lead"><b>Every spot is taken.</b> <a class="link" href="/world?show=sessions">See other sessions</a></p>)
               : <><a class="btn-app btn-app--lg btn-app--block" href={'/sign-in?next=' + encodeURIComponent(s.href)}>Sign in to join</a></>)}
             {seat.role === 'requested' && <>
@@ -96,32 +97,28 @@ const hostFirst = s.host.name.split(' ')[0];
         )}
         {closed && <p class="os__lead os__lead--closed">{s.status === 'canceled' ? 'Canceled.' : 'Ended.'} <a class="link" href="/world?show=sessions">See what’s live</a></p>}
 
-        {/* Who is here: people are circles. The host first, then everyone the host let in. */}
+        {/* Who Discord says is in the call right now (Bogo 2026-12-15). Asked again every ten seconds while the page is
+            open; nothing is assumed. Members are their Opus circle; anyone else in the channel is named as Discord names them. */}
+        {user && liveNow && s.remote && dcCall && (
+          <section class="os__sec os__call" data-call data-host={seat.role === 'host' ? '' : undefined} aria-labelledby="os-call">
+            <h2 id="os-call">In the call <small data-call-n></small></h2>
+            <ul role="list" class="os__circles" data-call-list></ul>
+            <p class="os__hint os__hint--left" data-call-none>Nobody is in the call yet.</p>
+          </section>
+        )}
+
+        {/* Who is in the Session: the host first, then everyone the host let in. Being in the Session is not the same as being in the call. */}
         <section class="os__sec os__people" aria-labelledby="os-people">
-          <h2 id="os-people">Who is here <small>{s.taken + 1} {s.taken ? 'people' : 'person'}{open && !s.inviteOnly ? (s.left > 0 ? ` · ${s.left} ${s.left === 1 ? 'spot' : 'spots'} open` : ' · Full') : ''}</small>{lock?.locked && <span class="os__tag">Locked</span>}</h2>
+          <h2 id="os-people">{liveNow ? 'In this Session' : 'Who is coming'} <small>{s.taken + 1} of {s.spots + 1}{open && !s.inviteOnly && s.left <= 0 ? ' · Full' : ''}</small></h2>
           <ul role="list" class="os__circles">
-            <li><Person name={s.host.name} href={'/' + s.host.handle} photo={s.host.photo} line="Host" size="lg" stack /></li>
+            <li data-uid={s.host.userId}><Person name={s.host.name} href={'/' + s.host.handle} photo={s.host.photo} line="Host" size="lg" stack /></li>
             {seat.going.map((p) => (
-              <li><Person name={p.name} href={'/' + p.handle} photo={p.photo} line={p.userId === user?.id ? 'You' : null} size="lg" stack /></li>
+              <li data-uid={p.userId}><Person name={p.name} href={'/' + p.handle} photo={p.photo} line={p.userId === user?.id ? 'You' : null} size="lg" stack />
+                {seat.role === 'host' && open && <button class="os__rm" type="button" data-sheet-open="os-sheet" data-confirm-act="remove" data-confirm-user={p.userId} data-confirm-title={'Remove ' + p.name.split(' ')[0] + '?'} data-confirm-text="They leave the Session and the call, and their spot opens up." data-confirm-go="Remove">Remove</button>}
+              </li>
             ))}
           </ul>
         </section>
-
-        {/* Who is in the call right now (Bogo 2026-12-04). Filled by the page, refreshed while it is open; not drawn when empty. */}
-        {user && liveNow && s.remote && dcCall && (
-          <section class="os__sec os__call os__rows" data-call data-host={seat.role === 'host' ? '' : undefined} hidden>
-            <h2>In the call</h2>
-            <ul role="list" data-call-list></ul>
-          </section>
-        )}
-
-        {(canPost || folder.posts.length > 0) && (
-          <section class="os__sec os__folder" id="posts">
-            <h2>Posts and pictures</h2>
-            {canPost && <Composer sessionId={s.id} placeholder="Post to this session" />}
-            {folder.posts.length > 0 && <ul class="fb__rows" role="list">{folder.posts.map((post) => <FeedRow item={{ kind: 'post', at: post.at, post, via: null, viaMine: false }} can={!!user} folder />)}</ul>}
-          </section>
-        )}
       </div>
 
       <aside class="os__side">
@@ -130,7 +127,8 @@ const hostFirst = s.host.name.split(' ')[0];
           <dl class="os__facts">
             <div><dt>When</dt><dd>{s.when}</dd></div>
             <div><dt>Where</dt><dd>{studio ? <a class="link" href={'/studios/' + studio.handle}>{studio.name}, {s.city}</a> : s.remote ? 'Remote' + (s.city ? ' · ' + s.city : '') : [s.studio, s.city].filter(Boolean).join(' · ')}</dd></div>
-            <div><dt>Open to</dt><dd>{s.inviteOnly ? 'Invited people only' : 'Anyone can ask'}</dd></div>
+            <div><dt>Open to</dt><dd>{s.inviteOnly ? 'Invited people only' : lock?.locked ? 'Locked: no new requests' : 'Anyone can ask'}</dd></div>
+            {demo && <div><dt>Working on</dt><dd><a class="link" href={demo.href}>{demo.title}</a></dd></div>}
           </dl>
           {s.note && <p class="os__note">{s.note}</p>}
         </section>
@@ -163,9 +161,10 @@ const hostFirst = s.host.name.split(' ')[0];
         )}
         {open && seat.role === 'host' && lock && (
           <section class="os__sec" aria-labelledby="os-lock">
-            <h2 id="os-lock">The call</h2>
-            <p class="os__hint os__hint--left">{lock.locked ? 'Locked: only people in the session can connect.' : 'Open: anyone with the link can connect.'}</p>
-            <button class="btn-app btn-app--ghost" type="button" data-act={lock.locked ? 'unlock' : 'lock'}>{lock.locked ? 'Unlock call' : 'Lock call'}</button>
+            <h2 id="os-lock">The room</h2>
+            <p class="os__hint os__hint--left">{lock.locked ? 'Locked. Only people in this Session can connect, and nobody new can ask to join.' : 'Open. People can ask to join.'}</p>
+            <button class="btn-app btn-app--ghost" type="button" data-act={lock.locked ? 'unlock' : 'lock'} disabled={!!lockBlocked && !lock.locked}>{lock.locked ? 'Unlock room' : 'Lock room'}</button>
+            {lockBlocked && <p class="os__hint os__hint--left os__warn">{lockBlocked}</p>}
           </section>
         )}
 
@@ -191,7 +190,7 @@ const hostFirst = s.host.name.split(' ')[0];
 
 <script>
   import { personHtml } from '@/lib/person';
-  import '@/scripts/posts.ts';
+  import { liveFor } from '@/lib/session-room';
   // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
   const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
   // The Lobby: after Join, anyone from this session who is waiting in the Lobby is moved into the call by the bot.
@@ -226,25 +225,48 @@ const hostFirst = s.host.name.split(' ')[0];
       if (any?.dataset.app) any.click(); else if (any && /^https:\/\/discord\.(gg|com)\//.test(any.href)) location.href = any.href;
     }
   }
-  // In the call: Opus members as their circle (their profile; the host can take someone out), anyone else by Discord name.
+  // In the call: what Discord says, asked again every ten seconds. Opus members as their circle (muted and deafened
+  // shown as Discord reports them; the host can take someone out), anyone else by their Discord name. The page also
+  // follows the Session itself: when it ends, or the room is locked or unlocked by the host, it settles on the new state.
+  const article = document.querySelector<HTMLElement>('[data-session]');
   const call = document.querySelector<HTMLElement>('[data-call]');
-  if (call) {
-    const list = call.querySelector<HTMLElement>('[data-call-list]')!, sid = document.querySelector<HTMLElement>('[data-session]')!.dataset.session;
-    const el = (t: string, c: string, x = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; return e; };
+  if (article?.hasAttribute('data-live')) {
+    const sid = article.dataset.session, list = call?.querySelector<HTMLElement>('[data-call-list]'), none = call?.querySelector<HTMLElement>('[data-call-none]'), count = call?.querySelector<HTMLElement>('[data-call-n]');
+    const ICON = { muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9v2a3 3 0 0 0 5 2.200M15 10V6a3 3 0 0 0-5.700-1.300M5 11a7 7 0 0 0 11 5.700M19 11a7 7 0 0 1-.600 2.800M12 18v3M4 4l16 16"/></svg>', deaf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 13.500-5.800M20 12v6a2 2 0 0 1-2 2h-1v-5M4 14h3v6H6a2 2 0 0 1-2-2zM4 4l16 16"/></svg>' };
+    let lockWas: boolean | null = null, sig = '';
     const load = async () => {
       if (document.hidden) return;
-      const d = (await (await fetch('/api/sessions/' + sid, { credentials: 'same-origin' })).json().catch(() => ({}))) as { members?: { userId: string; handle: string; name: string; photo: string | null; host: boolean }[]; others?: string[] };
+      const r = await fetch('/api/sessions/' + sid, { credentials: 'same-origin' }).catch(() => null);
+      if (!r?.ok) return;
+      const d = (await r.json().catch(() => ({}))) as { state?: string; locked?: boolean | null; members?: { userId: string; handle: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean }[]; others?: string[] };
+      if (d.state === 'ended' || d.state === 'gone') { location.reload(); return; }
+      if (lockWas !== null && d.locked != null && d.locked !== lockWas && !document.querySelector('dialog[open]')) { location.reload(); return; }
+      if (d.locked != null) lockWas = d.locked;
+      if (!call || !list) return;
+      const members = d.members ?? [], others = d.others ?? [];
+      const next = JSON.stringify([members, others]);
+      if (next === sig) return;
+      sig = next;
       const kids: HTMLElement[] = [];
-      const row = (html: string) => { const li = el('li', ''); li.innerHTML = html; return li; };
-      for (const m of d.members ?? []) {
-        const li = row(personHtml({ name: m.name, href: '/' + m.handle, photo: m.photo, line: m.host ? 'Host' : null }));
-        if (call.hasAttribute('data-host') && !m.host) { const b = el('button', 'btn-app btn-app--sm btn-app--ghost', 'Remove from call') as HTMLButtonElement; b.type = 'button'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; const w = el('span', 'os__btns'); w.append(b); li.append(w); }
+      for (const m of members) {
+        const li = document.createElement('li'); li.className = 'os__in';
+        li.innerHTML = personHtml({ name: m.name, href: '/' + m.handle, photo: m.photo, line: m.host ? 'Host' : null }, { size: 'lg', stack: true });
+        if (m.muted || m.deaf) { const b = document.createElement('span'); b.className = 'os__mic'; b.innerHTML = (m.deaf ? ICON.deaf : ICON.muted) + '<span class="sr-only">' + (m.deaf ? 'Deafened' : 'Muted') + '</span>'; b.title = m.deaf ? 'Deafened' : 'Muted'; li.append(b); }
+        if (call.hasAttribute('data-host') && !m.host) { const b = document.createElement('button'); b.className = 'os__rm'; b.type = 'button'; b.textContent = 'Remove from call'; b.dataset.act = 'remove-from-call'; b.dataset.user = m.userId; li.append(b); }
         kids.push(li);
       }
-      for (const n of d.others ?? []) kids.push(row(personHtml({ name: n, line: 'On Discord' })));
-      list.replaceChildren(...kids); call.hidden = !kids.length;
+      for (const n of others) { const li = document.createElement('li'); li.innerHTML = personHtml({ name: n, line: 'On Discord' }, { size: 'lg', stack: true }); kids.push(li); }
+      list.replaceChildren(...kids);
+      if (none) none.hidden = kids.length > 0;
+      if (count) count.textContent = kids.length ? String(kids.length) : '';
+      // In the Session list, the people who are in the call right now carry the live ring.
+      const inCall = new Set(members.map((m) => m.userId));
+      document.querySelectorAll<HTMLElement>('.os__people [data-uid]').forEach((li) => li.toggleAttribute('data-in-call', inCall.has(li.dataset.uid!)));
     };
-    void load(); setInterval(load, 20_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+    void load(); setInterval(load, 10_000); document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+    // The running time, kept current.
+    const since = document.querySelector<HTMLElement>('[data-live-since]');
+    if (since) setInterval(() => { since.textContent = liveFor(Number(since.dataset.liveSince), Date.now()); }, 30_000);
   }
   // The host tags more people in: type a name, tap, they are invited.
   const inv = document.querySelector<HTMLElement>('[data-invite]');
@@ -275,17 +297,20 @@ const hostFirst = s.host.name.split(' ')[0];
       if (!o) return;
       sheet.querySelector('[data-sheet-title]')!.textContent = o.dataset.confirmTitle ?? 'Are you sure?';
       sheet.querySelector('[data-sheet-text]')!.textContent = o.dataset.confirmText ?? '';
-      go.textContent = o.dataset.confirmGo ?? 'Confirm'; go.dataset.act = o.dataset.confirmAct;
+      go.textContent = o.dataset.confirmGo ?? 'Confirm'; go.dataset.act = o.dataset.confirmAct; if (o.dataset.confirmUser) go.dataset.user = o.dataset.confirmUser; else delete go.dataset.user;
     });
-    const said: Record<string, string> = { join: 'Asked to join. You will see the answer here.', leave: 'Done.', accept: 'Let in.', decline: 'Declined.', cancel: 'Session closed.', lock: 'Call locked.', unlock: 'Call unlocked.', invite: 'Invited.', uninvite: 'Invite removed.', 'accept-invite': 'You are in.', 'decline-invite': 'Declined.' };
+    const said: Record<string, string> = { join: 'Asked to join. You will see the answer here.', leave: 'Done.', accept: 'Let in.', decline: 'Declined.', cancel: 'Session closed.', lock: 'Room locked.', unlock: 'Room unlocked.', remove: 'Removed.', 'remove-from-call': 'Removed from the call.', invite: 'Invited.', uninvite: 'Invite removed.', 'accept-invite': 'You are in.', 'decline-invite': 'Declined.' };
     root.addEventListener('click', async (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
       if (!b || b.hasAttribute('data-busy')) return;
       b.setAttribute('data-busy', ''); if (msg) msg.textContent = '';
       try {
         const r = await fetch('/api/sessions/' + root.dataset.session, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, userId: b.dataset.user }) });
-        const d = await r.json().catch(() => ({})) as { error?: string };
+        const d = await r.json().catch(() => ({})) as { error?: string; field?: string };
+        // A Session in the Opus Discord needs Discord connected first: go and do that, then come back here.
+        if (!r.ok && d.field === 'discord') { location.href = '/sessions/connect?next=' + encodeURIComponent(location.pathname); return; }
         if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+        window.dispatchEvent(new Event('opus:session-changed'));
         // Accepting an invite to a session that is already running goes straight into the call.
         if (b.dataset.act === 'accept-invite' && root.hasAttribute('data-live')) { location.href = location.pathname + '?call=1'; return; }
         // The host's answer shows at once: the row leaves, the toast says it, and the page settles on the new state.
@@ -344,14 +369,21 @@ const hostFirst = s.host.name.split(' ')[0];
   .os__circles { display: flex; flex-wrap: wrap; gap: 18px 14px; }
   .os__circles li { width: 96px; min-width: 0; }
   .os__circles .person { width: 100%; }
-  [data-live] .os__circles li:first-child .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
   .os__rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 12px 0; border-top: 1px solid var(--line-faint); }
   .os__rows li:first-child { border-top: 0; }
   .os__rows .os__find li { border-top: 0; padding: 6px 0; }
   .os__btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .os__find { margin-bottom: 8px; } .os__find ul:empty { display: none; }
   .os__find li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .os__folder .pn { margin-top: 4px; }
+  .os__tag--in { margin-left: 0; }
+  .os__warn { margin-top: 10px; color: var(--text-2); }
+  .os__circles li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; }
+  .os__rm { min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-2); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+  .os__rm:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  @media (hover: hover) { .os__rm:hover { color: var(--text); } }
+  .os__in .person__pic, .os__people [data-in-call] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+  .os__mic { position: absolute; top: 0; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-raised, var(--bg)); box-shadow: 0 0 0 2px var(--bg); color: var(--text-2); }
+  .os__mic svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
   .os__manage { display: grid; gap: 10px; margin-top: clamp(40px, 6vw, 64px); padding-top: 24px; border-top: 1px solid var(--line-faint); }
   .os__manage .btn-app { min-height: 48px; }
   .os__report { margin: 24px 0 0; }

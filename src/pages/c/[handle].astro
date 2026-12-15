@@ -126,11 +126,11 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         <ul class="cl-roster" role="list">
           {active.map((m) => {
             const inner = <>
-              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
+              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} data-face={m.pid ? '' : undefined} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
               <span class="cl-m__name">{m.name}</span>{m.roles.length > 0 && <span class="cl-m__roles">{m.roles.join(', ')}</span>}
             </>;
             return (
-              <li>
+              <li data-pid={m.pid ?? undefined}>
                 {m.handle && m.profilePublished ? <a class="cl-m" href={`/${m.handle}`}>{inner}</a> : <div class="cl-m">{inner}</div>}
                 {m.userId && outside.get(m.userId) && (
                   <span class="cl-m__out" aria-label={`${m.name} on Opus`}>
@@ -289,6 +289,8 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
 
 <script>
   import { askSheet } from '@/scripts/confirm-sheet';
+  import { watchLive } from '@/scripts/live-status';
+  watchLive();
   // A confirmation is a sheet, never a browser dialog.
   const ask = (text: string, ok: string) => new Promise<boolean>((resolve) => {
     const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', 'Confirm');

@@ -119,7 +119,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
               {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
               {dcOn && !dcMine
                 ? <div data-dc>
-                    <a class="osn__dc" href={'/api/discord/link?next=' + encodeURIComponent('/sessions/new?kind=remote')}><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord</span></a>
+                    <a class="osn__dc" href={'/sessions/connect?next=' + encodeURIComponent('/sessions/new?kind=remote')}><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord</span></a>
                   </div>
                 : <div class="osn__dcon" data-dc>
                     <i class="dc-mark" aria-hidden="true"></i>
@@ -305,6 +305,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
       try {
         const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string; moved?: boolean };
+        // Sessions in the Opus Discord need Discord connected and the Opus server joined: do that, then come back.
+        if (!r.ok && d.field === 'discord') { location.href = '/sessions/connect?next=' + encodeURIComponent('/sessions/new?kind=remote'); return; }
         if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
         // A session started now puts the host straight into the call: its page opens the Discord app on the voice channel.
         location.href = d.href + (remote && startNow() && !ownLink() && !d.moved ? '?call=1' : '');

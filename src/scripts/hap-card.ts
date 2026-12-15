@@ -73,13 +73,15 @@ export function sesCard(r: HapRow, now = Date.now(), end = tonightEnd()) {
   if (r.need) body.append(el('span', 'sx__need', 'Looking for ' + r.need));
   const foot = el('span', 'sx__foot');
   if (r.role) foot.append(el('span', 'sx__role' + (r.role === 'invited' ? ' is-on' : ''), r.role === 'host' ? 'Hosting' : r.role === 'going' ? 'You’re in' : r.role === 'invited' ? 'Invited' : 'Asked'));
+  if (r.priv) foot.append(el('span', 'sx__role', 'Private')); else if (r.locked) foot.append(el('span', 'sx__role', 'Locked'));
   if (r.faces?.length) foot.append(faceStack(r.faces));
   if (dc && r.voice) foot.append(el('span', 'sx__in', `${r.voice} in voice`));
   else if (r.spots) foot.append(el('span', 'sx__in', r.taken ? `${r.taken} of ${r.spots} in` : `${r.spots} ${r.spots === 1 ? 'spot' : 'spots'}`));
   if (r.asking) foot.append(el('span', 'sx__ask', `${r.asking} asking`));
   if (foot.childElementCount) body.append(foot);
   const when = el('span', 'sx__when');
-  if (r.live) { const l = el('span', 'sx__live'); l.append(el('i', ''), document.createTextNode('Live')); when.append(l, el('small', '', dc ? 'Discord' : since(r.at, now).replace('Started ', ''))); }
+  if (r.ended) when.append(el('b', '', 'Ended'), el('small', '', dayNum.format(r.at)));
+  else if (r.live) { const l = el('span', 'sx__live'); l.append(el('i', ''), document.createTextNode('Live')); when.append(l, el('small', '', dc ? 'Discord' : since(r.at, now).replace('Started ', ''))); }
   else when.append(el('b', '', r.at <= end ? 'Today' : r.at <= end + DAY ? 'Tomorrow' : dayName.format(r.at)), el('small', '', r.at <= end + DAY ? clock(r.at) : dayNum.format(r.at) + ' · ' + clock(r.at)));
   if (dc) { li.classList.add('is-discord'); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', `${r.title}, on Discord`); }
   a.append(pic, body, when); li.append(a); return li;

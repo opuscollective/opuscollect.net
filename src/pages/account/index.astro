@@ -20,6 +20,7 @@ const pending = await db
   .prepare("SELECT COUNT(*) AS n FROM connections WHERE addressee_id = ? AND status = 'pending'")
   .bind(user.id).first<{ n: number }>().catch(() => null);
 import { NOTE_MAX } from '@/server/status';
+import { AUDIENCES } from '@/lib/session-room';
 import { noticeMailOn } from '@/server/notify';
 const mailOn = await noticeMailOn(Astro.locals.runtime.env, user.id).catch(() => true);
 const isAdmin = user.role === 'admin';
@@ -120,8 +121,8 @@ const about: Row[] = [
                   <input class="input st__note" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" aria-label="Status note" /></label></li>
                 <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show when I’m online</b></span>
                   <span class="sw"><input type="checkbox" name="showOnline" /><i aria-hidden="true"></i></span></label></li>
-                <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show what I’m creating</b><small>Public Sessions only.</small></span>
-                  <span class="sw"><input type="checkbox" name="showActivity" /><i aria-hidden="true"></i></span></label></li>
+                <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show when I’m in a Session</b><small>A private Session never shows its name or people.</small></span>
+                  <select class="input st__aud" name="activity" aria-label="Who can see when I’m in a Session">{AUDIENCES.map((a) => <option value={a.key}>{a.label}</option>)}</select></label></li>
               </ul>
               <div class="st__save"><button class="btn-app" type="submit">Save note</button><span class="dim" data-status-msg role="status"></span></div>
             </form>
@@ -215,14 +216,14 @@ const about: Row[] = [
   // Status: the member's note and their Online switch (src/server/status.ts).
   const st = document.querySelector<HTMLElement>('[data-status-form]'), sf = document.querySelector<HTMLFormElement>('[data-status-form]');
   if (st && sf) {
-    const note = sf.elements.namedItem('note') as HTMLInputElement, show = sf.elements.namedItem('showOnline') as HTMLInputElement, act = sf.elements.namedItem('showActivity') as HTMLInputElement, msg = sf.querySelector<HTMLElement>('[data-status-msg]')!;
-    fetch('/api/status?me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: { me?: { note: string; showOnline: boolean; showActivity?: boolean } } | null) => {
+    const note = sf.elements.namedItem('note') as HTMLInputElement, show = sf.elements.namedItem('showOnline') as HTMLInputElement, act = sf.elements.namedItem('activity') as HTMLSelectElement, msg = sf.querySelector<HTMLElement>('[data-status-msg]')!;
+    fetch('/api/status?me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: { me?: { note: string; showOnline: boolean; showActivity?: boolean; activity?: string } } | null) => {
       if (!d?.me) return;
-      note.value = d.me.note; show.checked = d.me.showOnline; act.checked = d.me.showActivity !== false; st.hidden = false;
+      note.value = d.me.note; show.checked = d.me.showOnline; act.value = d.me.activity ?? (d.me.showActivity === false ? 'none' : 'all'); st.hidden = false;
     }).catch(() => {});
     sf.addEventListener('submit', async (e) => {
       e.preventDefault(); msg.textContent = '';
-      const r = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: note.value, showOnline: show.checked, showActivity: act.checked }) }).catch(() => null);
+      const r = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note: note.value, showOnline: show.checked, activity: act.value }) }).catch(() => null);
       if (r?.ok) window.opusToast?.('Status saved'); else window.opusToast?.('Could not save. Try again.', { error: true });
     });
     show.addEventListener('change', () => sf.requestSubmit());
@@ -274,6 +275,7 @@ const about: Row[] = [
   .st__foot { margin-top: 0; }
   .st__field { flex-wrap: wrap; cursor: default; }
   .st__note { flex: 1 1 100%; background: var(--fill-2); }
+  .st__aud { flex: none; width: auto; max-width: 52%; background: var(--fill-2); }
   .st__save { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
   .st__theme { flex-wrap: wrap; cursor: default; row-gap: 12px; }
   .st__theme :global(.theme__stack) { flex: 1 1 100%; justify-items: stretch; padding-left: 40px; }

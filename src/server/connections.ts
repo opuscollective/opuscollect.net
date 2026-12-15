@@ -140,27 +140,27 @@ export async function block(env: Env, user: SessionUser, handle: unknown, on: bo
 
 export interface ConnItem {
   id: string; status: ConnStatus; message: string; createdAt: number; respondedAt: number | null; direction: 'in' | 'out';
-  other: { handle: string | null; name: string; specialty: string | null; specialtyKey: string | null; place: string; photoKey: string | null; verified: boolean };
+  other: { pid: string | null; handle: string | null; name: string; specialty: string | null; specialtyKey: string | null; place: string; photoKey: string | null; verified: boolean };
 }
 
 export async function listConnections(db: D1Database, userId: string) {
   const rows = await db.prepare(`
     SELECT c.id, c.status, c.message, c.created_at, c.responded_at, c.requester_id,
-           p.handle, p.display_name, p.primary_specialty, p.place_id, p.location_visibility, p.photo_key, p.verification, p.status AS pstatus
+           p.id AS pid, p.handle, p.display_name, p.primary_specialty, p.place_id, p.location_visibility, p.photo_key, p.verification, p.status AS pstatus
     FROM connections c
     LEFT JOIN profiles p ON p.owner_user_id = (CASE WHEN c.requester_id = ?1 THEN c.addressee_id ELSE c.requester_id END) AND p.kind = 'musician'
     WHERE (c.requester_id = ?1 OR c.addressee_id = ?1) AND c.status IN ('pending', 'accepted')
       AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.blocker_id = ?1 AND k.blocked_id = (CASE WHEN c.requester_id = ?1 THEN c.addressee_id ELSE c.requester_id END))
     ORDER BY COALESCE(c.responded_at, c.created_at) DESC LIMIT 1000`)
     .bind(userId)
-    .all<{ id: string; status: ConnStatus; message: string; created_at: number; responded_at: number | null; requester_id: string; handle: string | null; display_name: string | null; primary_specialty: string | null; place_id: string | null; location_visibility: 'city' | 'metro' | 'region' | 'hidden' | null; photo_key: string | null; verification: string | null; pstatus: string | null }>();
+    .all<{ id: string; status: ConnStatus; message: string; created_at: number; responded_at: number | null; requester_id: string; pid: string | null; handle: string | null; display_name: string | null; primary_specialty: string | null; place_id: string | null; location_visibility: 'city' | 'metro' | 'region' | 'hidden' | null; photo_key: string | null; verification: string | null; pstatus: string | null }>();
   const items: ConnItem[] = rows.results.map((r) => {
     const live = r.pstatus === 'published';
     return {
       id: r.id, status: r.status, message: r.message, createdAt: r.created_at, respondedAt: r.responded_at, direction: r.requester_id === userId ? 'out' : 'in',
       // Only public profile facts, honouring the member's location choice. Never email.
       other: {
-        handle: live ? r.handle : null, name: r.display_name ?? 'Opus member',
+        pid: live ? r.pid : null, handle: live ? r.handle : null, name: r.display_name ?? 'Opus member',
         specialty: r.primary_specialty ? SPECIALTIES[r.primary_specialty as Specialty]?.label ?? null : null, specialtyKey: r.primary_specialty,
         place: live ? visibleLabel(r.place_id, r.location_visibility ?? 'city') : '', photoKey: live ? r.photo_key : null, verified: live && r.verification === 'verified',
       },

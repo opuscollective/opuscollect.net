@@ -7,7 +7,8 @@
  * Everything is real rows. Nothing here is stored or counted.
  */
 import type { SessionUser } from './session';
-import { activityHidden } from './status';
+import { mayViewActivity } from './status';
+import { lockedRooms } from './discord-link';
 import { presenceOf, presenceLine, viewerSeat, type SeatRole } from './presence';
 import { listPublicDemos } from './demos';
 import { DEMOS_ENABLED, needLabel } from '@/lib/demos';
@@ -17,8 +18,10 @@ import { isBlockedEitherWay } from './connections';
 
 export interface NowPresence {
   href: string; title: string; line: string; startedAt: number; faces: { name: string; photo: string | null }[];
-  /** The viewer's one action: Open (host / in), Asked, Invited (join from the page), Request to join, or Full. */
-  action: { label: string; href: string; quiet?: boolean };
+  /** "In Session" or "Hosting". */
+  kicker: string;
+  /** The viewer's one action: Open (host / in), Asked, Invited (join from the page), Request to join, or Full. Null for a private Session seen from outside. */
+  action: { label: string; href: string; quiet?: boolean } | null;
 }
 export interface NowDemo { id: string; href: string; title: string; needs: string; current: { src: string; ms: number; peaks: number[] | null } | null }
 export interface NowService { id: string; href: string; title: string; price: string }
@@ -41,11 +44,15 @@ export async function worldNow(env: Env, profileId: string, viewer: SessionUser)
 
   const [presence, demos, services] = await Promise.all([
     (async (): Promise<NowPresence | null> => {
-      if (!self && (await activityHidden(env, owner))) return null;
-      const pr = await presenceOf(env.DB, owner);
+      if (!(await mayViewActivity(env, owner, viewer.id))) return null;
+      const pr = await presenceOf(env.DB, owner, viewer.id);
       if (!pr) return null;
-      const role = self ? 'host' : await viewerSeat(env.DB, pr.sessionId, viewer.id);
-      return { href: pr.href, title: pr.title, line: presenceLine(pr), startedAt: pr.startedAt, faces: pr.faces, action: actionFor(role, pr.href, pr.people - 1 >= pr.spots, self) };
+      // A private Session, seen from outside: that it is happening, and nothing else.
+      if (pr.masked) return { href: '', title: 'Private Session', line: '', startedAt: 0, faces: [], kicker: 'In Session', action: null };
+      const role = self ? (pr.hosting ? 'host' : 'in') : await viewerSeat(env.DB, pr.sessionId, viewer.id);
+      const locked = !pr.private && (await lockedRooms(env).catch(() => new Set<string>())).has(pr.sessionId);
+      const action = locked && role === null ? { label: 'Room is locked', href: pr.href, quiet: true } : actionFor(role, pr.href, pr.people - 1 >= pr.spots, self);
+      return { href: pr.href, title: pr.title, line: presenceLine(pr) + (pr.private ? ' · Private' : locked ? ' · Locked' : ''), startedAt: pr.startedAt, faces: pr.faces, kicker: pr.hosting ? 'Hosting' : 'In Session', action };
     })().catch(() => null),
     DEMOS_ENABLED ? listPublicDemos(env.DB, viewer, { ownerId: owner, max: 3 }).catch(() => []) : Promise.resolve([]),
     listProfileServices(env, profileId, false, viewer.id).catch(() => []),

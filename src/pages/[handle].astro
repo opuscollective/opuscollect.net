@@ -38,7 +38,8 @@ import { AVAIL_STATUS, typeLabel } from '@/lib/availability';
 import RequestSession from '@/components/profile/RequestSession.astro';
 import ProfileEditor from '@/components/profile/ProfileEditor.astro';
 import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
-import { activityHidden } from '@/server/status';
+import { mayViewActivity } from '@/server/status';
+import { lockedRooms } from '@/server/discord-link';
 import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
 import { artistLine } from '@/lib/connected';
@@ -94,11 +95,13 @@ const sharedNames = shared.mutuals.slice(0, 2).map((x) => x.name.split(' ')[0]!)
 // The member's record: releases they put out, plus releases where they confirmed a credit.
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
-const live = viewer && p.status === 'published' && (isOwner || (!(await activityHidden(Astro.locals.runtime.env, ownerId).catch(() => true)) && !(await isBlockedEitherWay(db, viewer.id, ownerId).catch(() => true))))
-  ? await presenceOf(db, ownerId).catch(() => null) : null;
-const liveSeat = live && viewer && !isOwner ? await viewerSeat(db, live.sessionId, viewer.id).catch(() => null) : 'host';
-const liveAct = !live ? null : liveSeat === 'host' || liveSeat === 'in' ? { label: 'Open session', quiet: false } : liveSeat === 'asked' ? { label: 'Asked to join', quiet: true }
-  : liveSeat === 'invited' ? { label: 'You’re invited', quiet: false } : live.people - 1 >= live.spots ? { label: 'Session is full', quiet: true } : { label: 'Request to join', quiet: false };
+const live = viewer && p.status === 'published' && (isOwner || ((await mayViewActivity(Astro.locals.runtime.env, ownerId, viewer.id).catch(() => false)) && !(await isBlockedEitherWay(db, viewer.id, ownerId).catch(() => true))))
+  ? await presenceOf(db, ownerId, viewer.id).catch(() => null) : null;
+const liveSeat = live && !live.masked && viewer && !isOwner ? await viewerSeat(db, live.sessionId, viewer.id).catch(() => null) : 'host';
+const liveLocked = !!live && !live.masked && !live.private && (await lockedRooms(Astro.locals.runtime.env).catch(() => new Set<string>())).has(live.sessionId);
+// A private Session seen from outside has no action: only that it is happening.
+const liveAct = !live || live.masked ? null : liveSeat === 'host' || liveSeat === 'in' ? { label: 'Open session', quiet: false } : liveSeat === 'asked' ? { label: 'Asked to join', quiet: true }
+  : liveSeat === 'invited' ? { label: 'You’re invited', quiet: false } : liveLocked ? { label: 'Room is locked', quiet: true } : live.people - 1 >= live.spots ? { label: 'Session is full', quiet: true } : { label: 'Request to join', quiet: false };
 const record = await profileReleases(db, ownerId);
 const made = await madeWith(db, record.map((x) => x.id), ownerId);
 // Everyone with a confirmed credit on a work of theirs, once each: who they've actually made work with.
@@ -269,7 +272,7 @@ const hid = (k: string) => page.hide.includes(k);
 const sideHas = (shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || showAbout || offers.length > 0 || (!!availShown && sec('availability'));
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
-const hasMain = (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!(live && liveAct) || !!featDemo || !!featCredit;
+const hasMain = (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit;
 const BIO_CLAMP = 320;
 // A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
@@ -464,12 +467,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         )}
 
         <div class="pf-main">
-          {live && liveAct && (
+          {live && (
             <div class="pvp pf-live" role="status">
-              <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>Creating now</p>
-              <a class="pvp__t" href={live.href}>{live.title}</a>
-              <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}</span></div>
-              <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>
+              <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>{live.hosting ? 'Hosting' : 'In Session'}</p>
+              {live.masked ? <p class="pvp__t">Private Session</p> : <a class="pvp__t" href={live.href}>{live.title}</a>}
+              {!live.masked && <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}{live.private ? ' · Private' : liveLocked ? ' · Locked' : ''}</span></div>}
+              {liveAct && <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>}
             </div>
           )}
 

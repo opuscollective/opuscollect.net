@@ -4,10 +4,13 @@
  * any element with `data-sid="<studio id>"` gets its `[data-hours]` filled. Facts come from GET /api/status
  * (src/server/status.ts), asked again every two minutes while the page is visible, which is also what keeps the
  * signed-in viewer themselves showing as online. Nothing is drawn for offline, no note, or no hours.
- * Creating now (Opus Presence): a member in a live public Session gets `data-creating` and a red ring on their
- * circle, named for screen readers and on hover. Members only; the server sends nothing for visitors or hidden members.
+ * In Session (Opus Presence): a member in a live Session gets `data-creating` and a red ring on their circle, named
+ * for screen readers and on hover ("In Session · <name>", "Hosting · <name>", "In a private Session"). An element
+ * with `data-presence-line` inside the card is filled with the same words. Members only; the server sends only what
+ * this viewer may see (src/server/presence.ts `marksFor`).
  */
-interface Live { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating?: Record<string, { s: string; t: string; n: number; r: 0 | 1 }> }
+import { presenceLabel, type SessionMark } from '@/lib/session-room';
+interface Live { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating?: Record<string, SessionMark> }
 let live: Live | null = null, at = 0, started = false;
 const subs = new Set<() => void>();
 
@@ -30,10 +33,12 @@ export function decorate(root: ParentNode = document) {
     el.toggleAttribute('data-creating', !!c);
     let ring = face.querySelector<HTMLElement>(':scope > .st-live');
     if (c) {
-      const label = `Creating now: ${c.t}`;
+      const label = presenceLabel(c) + (c.k ? ' · Locked' : '');
+      // A slot for the words, where a card has one ("In Session · Late Night Recording" under the name).
+      el.querySelectorAll<HTMLElement>('[data-presence-line]').forEach((n) => { n.hidden = false; n.replaceChildren(Object.assign(document.createElement('i'), { className: 'live-dot' }), document.createTextNode(label)); if (n instanceof HTMLAnchorElement) { if (c.s) n.href = '/sessions/' + c.s; else n.removeAttribute('href'); } });
       if (!ring) { ring = document.createElement('i'); ring.className = 'st-live'; const sr = document.createElement('span'); sr.className = 'sr-only'; ring.append(sr); face.append(ring); }
       if (ring.title !== label) { ring.title = label; ring.firstElementChild!.textContent = label; }
-    } else ring?.remove();
+    } else { ring?.remove(); el.querySelectorAll<HTMLElement>('[data-presence-line]').forEach((n) => { n.hidden = true; }); }
     const text = live!.notes[id] ?? '';
     let note = face.querySelector<HTMLElement>(':scope > .st-note');
     if (text) { if (!note) { note = document.createElement('span'); note.className = 'st-note'; face.append(note); } if (note.textContent !== text) note.textContent = text; }

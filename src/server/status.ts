@@ -13,22 +13,24 @@
  * landing together could drop one; that is the moment to move it to a table (ask Bogo first: a migration).
  */
 import { partsIn } from '../lib/booking-time.ts';
-import type { PresenceMark } from './presence.ts';
+import type { LiveMark } from './presence.ts';
+import { isAudience, maySeeActivity, type Audience } from '../lib/session-room.ts';
 
 export const NOTE_MAX = 40;
 const NOTE_TTL = 24 * 60 * 60 * 1000;
 const ONLINE_MS = 5 * 60 * 1000;
 const KEY = 'status:v1';
 
-interface Doc { off: string[]; quiet: string[]; notes: Record<string, { t: string; at: number }> }
-export interface LiveStatus { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating: Record<string, PresenceMark> }
+/** `quiet` = Session activity shown to nobody; `conn` = to connections only; in neither = everyone on Opus. */
+interface Doc { off: string[]; quiet: string[]; conn: string[]; notes: Record<string, { t: string; at: number }> }
+export interface LiveStatus { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; /** Before it is cut down for a viewer (presence.ts `marksFor`): never sent as it is. */ creating: Record<string, LiveMark> }
 
 async function readDoc(kv: KVNamespace | undefined): Promise<Doc> {
   try {
     const o = JSON.parse((await kv?.get(KEY)) ?? '{}') as Partial<Doc>;
     const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-    return { off: ids(o.off), quiet: ids(o.quiet), notes: o.notes && typeof o.notes === 'object' ? o.notes : {} };
-  } catch { return { off: [], quiet: [], notes: {} }; }
+    return { off: ids(o.off), quiet: ids(o.quiet), conn: ids(o.conn), notes: o.notes && typeof o.notes === 'object' ? o.notes : {} };
+  } catch { return { off: [], quiet: [], conn: [], notes: {} }; }
 }
 const fresh = (n: { t: string; at: number } | undefined, t: number) => (n && typeof n.t === 'string' && t - n.at < NOTE_TTL ? n.t : '');
 
@@ -58,7 +60,9 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
       .bind(new Date(t - 86_400_000).toISOString().slice(0, 10), new Date(t + 86_400_000).toISOString().slice(0, 10)).all<{ id: string; day: string }>().catch(() => ({ results: [] })),
   ]);
   const off = new Set(doc.off);
-  const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, new Set(doc.quiet), t)).catch(() => ({}));
+  const quiet = new Set(doc.quiet), conn = new Set(doc.conn);
+  const locked = await import('./discord-link.ts').then((m) => m.lockedRooms(env)).catch(() => new Set<string>());
+  const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, (u) => audienceOf_(quiet, conn, u), locked, t)).catch(() => ({}));
   const notes: Record<string, string> = {};
   for (const [id, n] of Object.entries(doc.notes)) { const text = fresh(n, t); if (text) notes[id] = text; }
   const byStudio = new Map<string, { tz: string; rules: { weekday: number; start_min: number; end_min: number }[] }>();
@@ -70,8 +74,10 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
   return v;
 }
 
+const audienceOf_ = (quiet: Set<string>, conn: Set<string>, u: string): Audience => (quiet.has(u) ? 'none' : conn.has(u) ? 'connections' : 'all');
+const audience = (doc: Doc, userId: string): Audience => (doc.quiet.includes(userId) ? 'none' : doc.conn.includes(userId) ? 'connections' : 'all');
 const mine = (doc: Doc, userId: string, profileId: string | null, t: number) =>
-  ({ note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId), showActivity: !doc.quiet.includes(userId) });
+  ({ note: profileId ? fresh(doc.notes[profileId], t) : '', showOnline: !doc.off.includes(userId), showActivity: !doc.quiet.includes(userId), activity: audience(doc, userId) });
 
 /** The member's own settings: their note (if still fresh), whether they show as online, whether their Session activity shows. */
 export async function myStatus(env: Env, userId: string, profileId: string | null, t = Date.now()) {
@@ -82,12 +88,25 @@ export async function myStatus(env: Env, userId: string, profileId: string | nul
 export async function activityHidden(env: Env, userId: string): Promise<boolean> {
   return (await readDoc(env.WAITLIST)).quiet.includes(userId);
 }
+/** May `viewerId` see that `ownerId` is in a Session? The member's own setting: everyone, connections only, nobody. */
+export async function mayViewActivity(env: Env, ownerId: string, viewerId: string | null): Promise<boolean> {
+  if (!viewerId) return false;
+  if (viewerId === ownerId) return true;
+  const aud = audience(await readDoc(env.WAITLIST), ownerId);
+  if (aud !== 'connections') return aud === 'all';
+  const c = await env.DB.prepare("SELECT 1 FROM connections WHERE status = 'accepted' AND ((requester_id = ?1 AND addressee_id = ?2) OR (requester_id = ?2 AND addressee_id = ?1))").bind(ownerId, viewerId).first().catch(() => null);
+  return maySeeActivity(aud, false, !!c);
+}
 
 /** Save the member's note and/or their online switch. Old notes are swept out on every save. */
-export async function saveStatus(env: Env, userId: string, profileId: string | null, body: { note?: unknown; showOnline?: unknown; showActivity?: unknown }, t = Date.now()) {
+export async function saveStatus(env: Env, userId: string, profileId: string | null, body: { note?: unknown; showOnline?: unknown; showActivity?: unknown; activity?: unknown }, t = Date.now()) {
   const doc = await readDoc(env.WAITLIST);
   if (typeof body.showOnline === 'boolean') doc.off = body.showOnline ? doc.off.filter((u) => u !== userId) : [...new Set([...doc.off, userId])];
   if (typeof body.showActivity === 'boolean') doc.quiet = body.showActivity ? doc.quiet.filter((u) => u !== userId) : [...new Set([...doc.quiet, userId])];
+  if (isAudience(body.activity)) {
+    doc.quiet = doc.quiet.filter((u) => u !== userId); doc.conn = doc.conn.filter((u) => u !== userId);
+    if (body.activity === 'none') doc.quiet.push(userId); else if (body.activity === 'connections') doc.conn.push(userId);
+  }
   if (typeof body.note === 'string' && profileId) {
     const text = body.note.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
     if (text) doc.notes[profileId] = { t: text, at: t }; else delete doc.notes[profileId];

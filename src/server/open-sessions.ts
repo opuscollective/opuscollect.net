@@ -21,7 +21,7 @@ import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
-import { adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom } from './discord-link';
+import { admitToRoom, adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, roomLock } from './discord-link';
 import { isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { tzForPlace } from '@/lib/place-tz';
@@ -137,7 +137,8 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const inDiscord = remote && str(body.address, 200) === DISCORD_INVITE && linkOn(env);
   // Without Discord set up, the Opus invite is never a session's address: the host brings their own link.
   if (remote && !inDiscord && str(body.address, 200) === DISCORD_INVITE) throw new HttpError(400, 'Add the link to your call.', 'link');
-  if (inDiscord && !(await myDiscord(env, user.id))) throw new HttpError(403, 'Connect your Discord first.', 'discord');
+  // Sessions held in the Opus Discord need the host's Discord connected and the host in the Opus server (checked with Discord).
+  if (inDiscord) await requireDiscord(env, user.id);
   // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
   if (rightNow && more) {
     const { results: running } = await env.DB.prepare("SELECT id FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND remote = 1 AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 5").bind(user.id, t).all<{ id: string }>();
@@ -301,7 +302,23 @@ async function settleSession(env: Env, sessionId: string, hostId: string, t: num
   await notify(env, other, 'sreq_canceled', hostId, req.id, { title: typeLabel(req.type).toLowerCase() + ' session', href: '/sessions/requests' });
 }
 
-/** join | leave (the asker), accept | decline (the host, with `userId`), cancel (the host). */
+/** Is this Session held in the Opus Discord (a room there, entered with a connected Discord)? */
+async function heldInDiscord(env: Env, sessionId: string, remote: boolean): Promise<boolean> {
+  if (!remote || !linkOn(env)) return false;
+  const a = (await env.DB.prepare('SELECT address FROM open_sessions WHERE id = ?').bind(sessionId).first<{ address: string }>())?.address ?? '';
+  return /^https:\/\/(discord\.gg|(www\.)?discord\.com)\//.test(a);
+}
+
+/** Sessions of this member that are over, newest first: the "Recent" list under Sessions. Canceled ones are left out. */
+export async function myRecentSessions(db: D1Database, userId: string, t = now(), max = 5): Promise<OpenSession[]> {
+  if (!(await sessionsReady(db))) return [];
+  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND s.start_at <= ?2 AND COALESCE(s.end_at, s.start_at + 14400000) < ?2 AND s.start_at > ?2 - 30 * 86400000
+      AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))
+    ORDER BY COALESCE(s.end_at, s.start_at + 14400000) DESC LIMIT ?3`).bind(userId, t, max).all<Row>();
+  return results.map((r) => view(r, t));
+}
+
+/** join | leave (the asker), accept | decline | remove (the host, with `userId`), cancel (the host). */
 export async function actOnSession(env: Env, user: SessionUser, id: string, action: unknown, target: unknown) {
   const db = env.DB;
   const s = await getSession(db, id);
@@ -343,10 +360,14 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (!r.meta.changes) throw new HttpError(404, 'That invite is gone.');
     await settleNotice(db, user.id, 'session_invite', s.id);
     if (action === 'accept-invite') {
+      // A Session held in the Opus Discord: Discord connected and in the Opus server first. The invite is kept.
+      if (await heldInDiscord(env, s.id, s.remote)) await requireDiscord(env, user.id).catch(async (e) => { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw e; });
       if (s.left <= 0) { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw new HttpError(409, 'Every spot is taken.'); }
       await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'accepted', ?, ?) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = excluded.updated_at`).bind(s.id, user.id, t, t).run();
       await notify(env, s.host.userId, 'session_joined', user.id, s.id, { title: s.title });
       await track(env, user.id, 'session_joined');
+      // A locked room lets them in at once (the host chose them).
+      await admitToRoom(env, s.id, user.id).catch(() => undefined);
     }
     return { ok: true };
   }
@@ -354,6 +375,11 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (isHost) throw new HttpError(400, 'You’re hosting this one.');
     if (s.inviteOnly) throw new HttpError(403, 'This session is invite only.');
     await member(db, user);
+    if (s.left <= 0) throw new HttpError(409, 'Every spot is taken.');
+    const held = await heldInDiscord(env, s.id, s.remote);
+    // A locked room takes no new requests until the host unlocks it.
+    if (held && (await roomLock(env, s.id).catch(() => null))?.locked) throw new HttpError(409, 'This room is locked. The host isn’t taking requests right now.');
+    if (held) await requireDiscord(env, user.id);
     const blocked = await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, s.host.userId).first();
     if (blocked) throw new HttpError(403, 'This session isn’t available.');
     // Asking again after a decline isn't offered; the host has answered.
@@ -362,8 +388,21 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     return { ok: true };
   }
   if (action === 'leave') {
+    if (isHost) throw new HttpError(400, 'You’re hosting this one. End the session instead.');
+    await revokeFromRoom(env, s.id, user.id).catch(() => undefined);
     await db.prepare('DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status IN (\'requested\', \'accepted\')').bind(s.id, user.id).run();
     await settleNotice(db, s.host.userId, 'session_request', s.id, user.id);
+    return { ok: true };
+  }
+  if (action === 'remove') {
+    // The host takes someone out of the Session: their spot goes back, and their way into the room with it.
+    if (!isHost) throw new HttpError(403, 'Only the host can do that.');
+    const who = str(target, 60);
+    if (!who || who === user.id) throw new HttpError(400, 'Choose someone in the session.');
+    const r = await db.prepare("DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).run();
+    if (!r.meta.changes) throw new HttpError(404, 'They aren’t in this session.');
+    await revokeFromRoom(env, s.id, who).catch(() => undefined);
+    await audit(db, user.id, 'open_session.remove', { id: s.id });
     return { ok: true };
   }
   if (action === 'accept' || action === 'decline') {
@@ -374,7 +413,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (!r.meta.changes) throw new HttpError(404, 'That request is gone.');
     await settleNotice(db, user.id, 'session_request', s.id, who);
     await notify(env, who, action === 'accept' ? 'session_accepted' : 'session_declined', user.id, s.id, { title: s.title }, { mail: action === 'accept' });
-    if (action === 'accept') await track(env, who, 'session_joined');
+    if (action === 'accept') { await track(env, who, 'session_joined'); await admitToRoom(env, s.id, who).catch(() => undefined); }
     return { ok: true };
   }
   throw new HttpError(400, 'Unknown action.');

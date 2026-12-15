@@ -142,7 +142,8 @@ export async function createPost(env: Env, user: SessionUser, body: Record<strin
   const pics = Math.max(0, Math.min(POSTS.picsMax, Number(body.pics) | 0));
   if (!words && !pics) throw new HttpError(400, 'Write something or add a picture.', 'body');
   const sessionId = str(body.sessionId, 40) || null;
-  if (sessionId && !(await inSession(db, sessionId, user.id))) throw new HttpError(403, 'Only people in this session can post to it.');
+  // Sessions are rooms, not feeds (Bogo 2026-12-15): nothing new is posted into one. Posts made before stay in the table.
+  if (sessionId) throw new HttpError(410, 'Sessions no longer take posts.');
   await limit(db, `post:${user.id}`, 30, 86_400_000);
   const id = randomId();
   await db.prepare('INSERT INTO posts (id, user_id, body, session_id, on_feed, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')

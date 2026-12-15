@@ -48,6 +48,8 @@ export interface Clan {
 export interface RosterEntry {
   id: string; name: string; roles: string[]; status: MemberStatus; isAdmin: boolean; isOwner: boolean;
   userId: string | null; handle: string | null; photo: string | null; profilePublished: boolean;
+  /** Profile id of a published member (live status); null otherwise. */
+  pid: string | null;
 }
 
 interface ClanRow {
@@ -105,13 +107,13 @@ export async function clansIAdmin(db: D1Database, userId: string): Promise<Clan[
 // ---------- roster ----------
 interface MemberRow {
   id: string; display_name: string; roles: string; status: MemberStatus; is_admin: number; user_id: string | null;
-  handle: string | null; pname: string | null; photo_key: string | null; pstatus: string | null;
+  handle: string | null; pname: string | null; photo_key: string | null; pstatus: string | null; pid: string | null;
 }
 
 /** Public: active members only. withPrivate (admins): every spot, including open, invited and past ones. */
 export async function roster(db: D1Database, clan: Pick<Clan, 'id' | 'ownerUserId'>, withPrivate = false): Promise<RosterEntry[]> {
   const { results } = await db.prepare(`SELECT c.id, c.display_name, c.roles, c.status, c.is_admin, c.user_id,
-      p.handle, p.display_name AS pname, p.photo_key, p.status AS pstatus
+      p.handle, p.display_name AS pname, p.photo_key, p.status AS pstatus, p.id AS pid
     FROM clan_members c LEFT JOIN profiles p ON p.owner_user_id = c.user_id AND p.kind = 'musician'
     WHERE c.clan_id = ? ${withPrivate ? '' : "AND c.status = 'active'"}
     ORDER BY CASE c.status WHEN 'active' THEN 0 WHEN 'invited' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, c.sort, c.created_at`)
@@ -124,7 +126,7 @@ export async function roster(db: D1Database, clan: Pick<Clan, 'id' | 'ownerUserI
     return {
       id: r.id, name, roles: parse<string[]>(r.roles, []), status: r.status, isAdmin: (!!r.user_id && admins.has(r.user_id)) || r.user_id === clan.ownerUserId,
       isOwner: r.user_id === clan.ownerUserId, userId: withPrivate ? r.user_id : null,
-      handle: published || withPrivate ? r.handle : null, photo: published || withPrivate ? mediaUrl(r.photo_key) : null, profilePublished: published,
+      handle: published || withPrivate ? r.handle : null, photo: published || withPrivate ? mediaUrl(r.photo_key) : null, profilePublished: published, pid: published ? r.pid : null,
     };
   });
 }

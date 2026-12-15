@@ -9,6 +9,7 @@ import { GlobalChat } from './server/chat-room';
 import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
 import { sweepRooms } from './server/discord-link';
+import { useDiscordMock } from './server/discord';
 import { finish, privateGate } from './server/private-gate';
 import { isRevoked } from './server/revoke';
 
@@ -20,6 +21,7 @@ export function createExports(manifest: SSRManifest) {
     default: {
       async fetch(request: Request, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
         const url = new URL(request.url);
+        useDiscordMock(env);
         // Private early access: nothing but the entrance, joining and legal pages is served to someone who isn't a
         // signed-in member, static pages included (src/server/private-gate.ts). Runs before everything else.
         const shut = await privateGate(request, env);
@@ -31,6 +33,7 @@ export function createExports(manifest: SSRManifest) {
       },
       /** The timer (Bogo's OK 2026-12-03): every five minutes, empty and finished session rooms are cleared without anyone looking at Sessions. */
       async scheduled(_event: unknown, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
+        useDiscordMock(env);
         ctx.waitUntil(sweepRooms(env, Date.now(), true).catch((e) => console.error('sweep', e)));
       },
     },
