@@ -4,7 +4,6 @@
  * the Worker checks the code (/api/auth/login-verify).
  */
 import '@/styles/signin.css';
-import { sayOff } from '@/lib/auth-preview';
 import { EMAIL_SENDING } from '@/lib/features';
 
 /** How this person signed in last time on this device, so the form opens on it. Never the email or anything secret. */
@@ -46,7 +45,7 @@ export function bindOtp(box: HTMLElement, onFull: () => void) {
 
 export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   const H = opts.page ? 'h1' : 'h2';
-  const title = opts.page && sayOff() ? 'Sign in to Opus' : 'Sign in';
+  const title = opts.page ? 'Sign in to Opus' : 'Sign in';
   const pwId = 'sm-pw-' + Math.random().toString(36).slice(2, 7);
   root.innerHTML = `
     <form class="sm__step" data-s1 novalidate>

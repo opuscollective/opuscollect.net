@@ -1,16 +1,15 @@
 ---
 /**
  * The one frame for every focused visitor flow (sign-in, sign-up, invitation, reset, verify, 404): the form in one
- * comfortable column, and on desktop one honest line about what Opus is on the other side. No numbers, no quotes.
+ * comfortable centred column. With `aside` (the default) the Opus symbol stands above it and World's horizon rises
+ * behind it; no statement, no points (Bogo 2026-12-15).
  * Styles live in src/styles/signin.css (imported here), so every screen draws the same title, lead and fields.
  */
 import OpusMark from '@/components/ui/OpusMark.astro';
-import { PRIVATE_EARLY_ACCESS } from '@/lib/features';
 import '@/styles/app.css';
 import '@/styles/signin.css';
 interface Props { aside?: boolean; wide?: boolean; mark?: boolean }
 const { aside = true, wide = false, mark = true } = Astro.props;
-const say = PRIVATE_EARLY_ACCESS ? 'The future is in the making.' : 'Where music gets made together.';
 ---
 <section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world']}>
   {aside && (
@@ -20,38 +19,14 @@ const say = PRIVATE_EARLY_ACCESS ? 'The future is in the making.' : 'Where music
   <div class="au__grid">
     <div class="au__main">
       {mark && !aside && <a class="au__mark" href="/" aria-label="Opus Collective"><OpusMark size={40} /></a>}
-      {aside && (
-        /* Phones and tablets: the compact branded header the cropped globe stands behind. */
-        <a class="au__brand" href="/" aria-label="Opus Collective"><OpusMark size={36} /><span>{say}</span></a>
-      )}
+      {aside && <a class="au__brand" href="/" aria-label="Opus Collective"><OpusMark size={104} /></a>}
       <slot />
     </div>
-    {aside && (
-      <aside class="au__side" aria-label="About Opus">
-        <OpusMark size={72} class="au__big" />
-        <p class="au__say">{say}</p>
-        {!PRIVATE_EARLY_ACCESS && <ul class="au__pts" role="list">
-          <li><b>People, by city.</b> Real creatives on a map of the world, each with a page of their own work.</li>
-          <li><b>Demos.</b> Share unfinished music with only the people you choose.</li>
-          <li><b>Sessions and studios.</b> Make something together, remotely or in the same room.</li>
-        </ul>}
-      </aside>
-    )}
   </div>
 </section>
 
 <script>
     import { mountAuthGlobe } from '@/scripts/auth-globe';
-    import { sayOff } from '@/lib/auth-preview';
     const c = document.querySelector<HTMLCanvasElement>('[data-auth-globe]');
-    if (c) {
-      // Preview only, until Bogo picks a direction: ?auth=split | floating | glass | horizon, remembered for the visit.
-      const frame = c.closest<HTMLElement>('.au')!;
-      let v = new URLSearchParams(location.search).get('auth') || '';
-      try { if (v) sessionStorage.setItem('opus.auth.layout', v); else v = sessionStorage.getItem('opus.auth.layout') || ''; } catch { /* default */ }
-      if (!['floating', 'glass', 'horizon'].includes(v)) v = 'split';
-      frame.dataset.layout = v; c.dataset.layout = v;
-      if (sayOff()) frame.dataset.say = 'off';
-      mountAuthGlobe(c);
-    }
+    if (c) mountAuthGlobe(c);
 </script>

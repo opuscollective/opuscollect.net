@@ -1,7 +1,7 @@
 /**
  * The decorative globe behind the sign-in family of pages (AuthFrame.astro): the same Earth as World and the
  * entrance, in black and white. One small WebGL shader, no three.js or globe.gl. Two public NASA layers the site
- * already ships (surface and city lights, both 2K), fetched only after the page is idle, so the form is never
+ * already ships (surface at 2K, city lights at 2K on phones and 4K on desktop), fetched only after the page is idle, so the form is never
  * waiting on it. It asks the server nothing about anyone: two static images and no API.
  * Without WebGL, or with data saving on, the CSS sphere under the canvas is the whole picture. With motion reduced
  * or off the globe is drawn once and stays still. Paused while the tab is hidden; about 30 frames a second.
@@ -55,17 +55,11 @@ void main(){
 }`;
 
 /**
- * How each composition is lit: [sun x, y, z, limb light] for desktop then phone, per theme, with the globe's tilt
- * and the longitude it opens on. Dark: where the sun reaches is silver, the rest is city lights. Light: ink on white,
- * so the shaded side is the one that shows.
+ * How the horizon is lit: [sun x, y, z, limb light] per theme, the globe's tilt and the longitude it opens on.
+ * Dark: the sun stands behind the planet's top edge, so the limb is silver and the face is city lights.
+ * Light: ink on white, so the shaded side is the one that shows.
  */
-type Look = { tilt: number; base: number; dark: number[][]; light: number[][] };
-const LOOKS: Record<string, Look> = {
-  split: { tilt: 0.36, base: -1.35, dark: [[-0.6, 0.66, -0.12, 0.5], [-0.35, -0.55, 0.75, 0.3]], light: [[-0.7, 0.3, 0.45, 0.7], [0.55, 0.62, 0.3, 0.5]] },
-  floating: { tilt: 0.5, base: -1.5, dark: [[0.62, 0.62, -0.22, 0], [0.5, 0.7, -0.2, 0]], light: [[-0.5, -0.5, 0.55, 0], [-0.4, -0.6, 0.55, 0]] },
-  glass: { tilt: 0.36, base: -1.2, dark: [[-0.66, 0.62, -0.05, 0.6], [-0.6, 0.66, -0.05, 0.6]], light: [[0.5, -0.55, 0.5, 0.8], [0.5, -0.55, 0.5, 0.8]] },
-  horizon: { tilt: -0.55, base: -1.25, dark: [[0, 0.9, -0.32, 0.9], [0, 0.9, -0.32, 0.9]], light: [[0, -0.7, 0.6, 0.9], [0, -0.7, 0.6, 0.9]] },
-};
+const LOOK = { tilt: -0.55, base: -1.25, dark: [0, 0.9, -0.32, 0.9], light: [0, -0.7, 0.6, 0.9] };
 
 const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 300));
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -74,7 +68,7 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
   const root = document.documentElement;
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conn?.saveData) return;
-  const start = () => idle(() => void run());
+  const start = () => idle(() => void run().catch(() => { /* decoration only: the CSS sphere stays */ }));
   if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
 
   async function run() {
@@ -105,10 +99,11 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
     gl.uniform1i(U('day'), 0); gl.uniform1i(U('night'), 1);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const still = root.dataset.motion === 'still';
+    // Motion setting: anything but Fluid (Reduced, Off, or the entrance's own 'still') draws once and holds.
+    const still = !!root.dataset.motion && root.dataset.motion !== 'fluid';
     const t0 = performance.now();
     const TURN = 480_000; // one turn in eight minutes
-    let raf = 0, last = 0, seen = true;
+    let raf = 0, last = 0, seen = true, placed = '';
 
     const draw = (t: number) => {
       // Only the part of the globe that is on screen is drawn: the canvas is that rectangle of the globe's square,
@@ -119,22 +114,20 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
       const x0 = Math.max(g.left, f.left), x1 = Math.min(g.right, f.right), y0 = Math.max(g.top, f.top), y1 = Math.min(g.bottom, f.bottom);
       const cw = Math.ceil(x1 - x0), ch = Math.ceil(y1 - y0);
       if (cw <= 0 || ch <= 0) return;
-      const s = canvas.style;
-      s.left = x0 - g.left + 'px'; s.top = y0 - g.top + 'px'; s.width = cw + 'px'; s.height = ch + 'px';
+      const key = [Math.round(x0 - g.left), Math.round(y0 - g.top), cw, ch].join(' ');
+      if (key !== placed) { placed = key; const s = canvas.style; s.left = x0 - g.left + 'px'; s.top = y0 - g.top + 'px'; s.width = cw + 'px'; s.height = ch + 'px'; }
       const dpr = Math.min(devicePixelRatio || 1, 1.5) * Math.min(1, 2000 / (Math.max(cw, ch) * Math.min(devicePixelRatio || 1, 1.5)));
       const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       gl.uniform4f(uBox, ((x0 + cw / 2 - g.left) / g.width) * 2 - 1, 1 - ((y0 + ch / 2 - g.top) / g.height) * 2, cw / g.width, ch / g.height);
-      const phone = matchMedia('(max-width: 959px)').matches;
+      const lightTheme = root.dataset.theme === 'light';
       gl.uniform1f(uEdge, 3 / (g.width * dpr));
-      gl.uniform1f(uLight, root.dataset.theme === 'light' ? 1 : 0);
+      gl.uniform1f(uLight, lightTheme ? 1 : 0);
       gl.uniform1f(uAmt, 1);
-      const look = LOOKS[canvas.dataset.layout || 'split'] || LOOKS.split;
-      const k = look[root.dataset.theme === 'light' ? 'light' : 'dark'][phone ? 1 : 0];
-      gl.uniform3f(uSun, k[0], k[1], k[2]); gl.uniform1f(uRim, k[3]); gl.uniform1f(uTilt, look.tilt);
-      const base = look.base;
-      gl.uniform1f(uRot, base + (still ? 0 : ((t - t0) / TURN) * Math.PI * 2));
+      const k = lightTheme ? LOOK.light : LOOK.dark;
+      gl.uniform3f(uSun, k[0], k[1], k[2]); gl.uniform1f(uRim, k[3]); gl.uniform1f(uTilt, LOOK.tilt);
+      gl.uniform1f(uRot, LOOK.base + (still ? 0 : ((t - t0) / TURN) * Math.PI * 2));
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
@@ -143,12 +136,15 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
 
     draw(t0);
     canvas.classList.add('is-on');
+    // A lost context leaves a blank canvas: stop and hand the picture back to the CSS sphere.
+    canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); seen = false; canvas.classList.remove('is-on'); });
     play();
     let rz = 0;
     addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => draw(performance.now()), 120); });
+    // A form that grows (an error, another step) moves the horizon: draw the new part of the planet.
+    if ('ResizeObserver' in window) new ResizeObserver(() => { clearTimeout(rz); rz = window.setTimeout(() => draw(performance.now()), 60); }).observe(canvas.parentElement!.parentElement!);
     document.addEventListener('visibilitychange', play);
-    new IntersectionObserver((e) => { seen = e[0].isIntersecting; play(); }).observe(canvas);
+    new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; play(); }).observe(canvas);
     new MutationObserver(() => draw(performance.now())).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    new MutationObserver(() => draw(performance.now())).observe(canvas, { attributes: true, attributeFilter: ['data-layout'] });
   }
 }
