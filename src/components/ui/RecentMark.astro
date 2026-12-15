@@ -1,0 +1,11 @@
+---
+/**
+ * Marks a page as somewhere worth coming back to, for Home's "Jump back in" (src/scripts/recent.ts files it in this
+ * browser only; the server keeps no record). Drawn only for a signed-in member, and never for their own things (Home
+ * already has those from the server).
+ */
+interface Props { uid?: string | null; kind: 'profile' | 'studio' | 'demo' | 'session'; href: string; title: string; sub?: string; img?: string | null; id?: string; handle?: string }
+const { uid, kind, href, title, sub = '', img = null, id, handle } = Astro.props;
+const json = uid ? JSON.stringify({ uid, kind, href, title, sub, img: img && img.startsWith('/') ? img : null, id, handle }).replace(/</g, '\\u003c') : '';
+---
+{uid && <script type="application/json" id="opus-recent" is:inline set:html={json} />}

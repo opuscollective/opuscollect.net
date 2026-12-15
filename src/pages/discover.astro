@@ -1,7 +1,9 @@
 ---
 /**
- * Discover: the one landing for members (MEMBER_LANDING). What needs you, what you can do, then what is happening on
- * Opus that is relevant to you, regardless of place (World is who and what is where). A finite page, not a feed to
+ * Discover (Bogo 2026-12-14: "Home is personalized. Discover is exploratory. World is geographical."): intentional
+ * search and curated exploration. A prominent search over everything Discover may show this member, with a scope and
+ * that scope's filters (src/lib/discover-search.ts, GET /api/search), then what is happening on Opus that is relevant to
+ * you, regardless of place. What needs you and what is yours moved to Home (the landing). A finite page, not a feed to
  * scroll forever: a few blocks, each drawn the way its content deserves, then a short honest end.
  * Mobile pass (Bogo 2026-12-14, "too text-heavy, instructional"): a compact greeting, For you only when something
  * waits, one row of quick actions, the blocks with short headings, the next step only while a first-run step remains,
@@ -13,13 +15,12 @@ import Person from '@/components/ui/Person.astro';
 import Ask from '@/components/discover/Ask.astro';
 import { ago, needLabel, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { lookingLine } from '@/lib/discover';
+import { SCOPES } from '@/lib/discover-search';
 import { INTENTS } from '@/lib/intent';
-import { NEEDS_ANSWER } from '@/lib/notice';
 import { facePic } from '@/lib/person';
 import { esc } from '@/lib/html';
 import { discover, type DemoItem } from '@/server/discover';
 import { FIRST_RUN, emptyAction, getIntent, nextSteps, quickActions, type Action } from '@/server/next-steps';
-import { listNotifications } from '@/server/notify';
 import '@/styles/app.css';
 import '@/styles/demos.css';
 import '@/styles/portraits.css';
@@ -31,84 +32,59 @@ if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/discove
 const env = Astro.locals.runtime.env;
 let failed = false;
 let d: Awaited<ReturnType<typeof discover>> | null = null;
-const [dr, stepR, acts, notesR, intent] = await Promise.all([
+const [dr, stepR, acts, intent] = await Promise.all([
   discover(env, user).catch((e) => { console.error('discover', e); failed = true; return null; }),
   nextSteps(env, user, 1).catch(() => null),
   quickActions(env, user).catch(() => [] as Action[]),
-  listNotifications(env.DB, user.id, 20).catch(() => []),
   getIntent(env, user.id).catch(() => null),
 ]);
 d = dr;
 // The next step, only while a first-run step remains (finish profile, confirm email, go live). Everything else is a quick action.
 const step = stepR?.steps.find((s) => FIRST_RUN.has(s.key)) ?? null;
-// For you: what waits for an answer or is unread, at most three. The full list is Home's (the bell lands there).
-const waiting = notesR.filter((x) => (x.kind !== 'connection_request' || x.state === 'pending') && x.unread)
-  .sort((a, b) => Number(NEEDS_ANSWER.has(b.kind)) - Number(NEEDS_ANSWER.has(a.kind)) || b.at - a.at);
-const notes = waiting.slice(0, 3);
 // An empty Discover gets ONE action from the member's state; a first-run step, when there is one, is that action.
 const empty: { label: string; href: string } | null = !d?.plan.empty ? null : step ? { label: step.title, href: step.href } : await emptyAction(env, user).catch(() => null);
 
 const tuned = d ? lookingLine(d.prefs.looking) : '';
-const hi = d ? (d.me.first ? 'Hi, ' + d.me.first : d.me.profile ? 'Hi' : 'Welcome to Opus') : 'Discover';
 const needs = (x: DemoItem) => x.needs.map(needLabel).join(' · ');
 const player = (x: DemoItem, size: 'lg' | 'sm') => x.card.link ? linkPlayerHtml({ url: x.card.link.url, provider: x.card.link.provider, name: x.card.link.name, title: x.card.title, size: 'sm' }) : x.card.current ? playerHtml({ src: x.card.current.src, title: x.card.title, by: x.ownerName, ms: x.card.current.ms, peaks: x.card.current.peaks, size }) : '';
 const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
 const startedAgo = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? 'Just started' : m < 60 ? m + 'm in' : Math.round(m / 60) + 'h in'; };
 const inLine = (taken: number, spots: number) => (taken ? taken + ' of ' + spots + ' in' : spots + (spots === 1 ? ' spot' : ' spots'));
-const since = (t: number) => { const m = Math.max(1, Math.round((Date.now() - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
 const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const GO = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const ICON: Record<string, string> = {
-  demo: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>',
-  session: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>',
-  work: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
-  invite: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5 1.6 0 3 .5 4.1 1.4M18 14v6M15 17h6"/>',
-};
-const icon = (k: string) => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[k] ?? '') + '</svg>';
 const blocks = d?.plan.blocks ?? [];
+// New on Opus (by join date, nothing else): one newcomer leads at size, the rest are rows. One newcomer alone is still shown.
+const newFeat = d?.newcomers[0] ?? null, newRest = d?.newcomers.slice(1, 5) ?? [];
+const fresh = new Set((d?.newcomers ?? []).slice(0, 5).map((p) => p.key));
+const people = (d?.people ?? []).filter((r) => !fresh.has(r.item.key));
+const joined = (at: number) => { const days = Math.floor((Date.now() - at) / 86_400_000); return days < 1 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? days + ' days ago' : days < 14 ? 'last week' : Math.floor(days / 7) + ' weeks ago'; };
+const scopes = SCOPES.filter((sc) => sc.key !== 'services' || (d?.all.offers.length ?? 0) > 0);
 const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'demo'));
 ---
 <BaseLayout title="Discover" description="What’s happening on Opus." noindex assistant={false} hideFooter>
   <section class="app">
     <div class="pg dv" data-discover>
       <header class="dv-head">
-        <h1 class="dv-hi">{hi}</h1>
+        <h1 class="pg-title dv-title">Discover</h1>
         {d && <button class="icon-btn dv__tune" type="button" data-sheet-open="dv-interests" aria-haspopup="dialog" aria-label={d.ask ? 'Your interests (worth a look)' : 'Your interests'} title="Your interests">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
           {d.ask && <i class="dv__dot" aria-hidden="true" data-nudge></i>}
         </button>}
       </header>
 
-      {step && !empty && (
-        <a class="dv-next" href={step.href}>
-          <b>{step.title}</b>
-          <span class="dv-next__go">{step.act}<Fragment set:html={GO} /></span>
-        </a>
-      )}
-
-      {notes.length > 0 && (
-        <section class="dv-fy" aria-labelledby="dv-fy">
-          <div class="sec-head"><h2 id="dv-fy">For you</h2>{waiting.length > notes.length && <a href="/account/world#for-you">See all</a>}</div>
-          <ul class="dv-fy__list" role="list">
-            {notes.map((x) => (
-              <li class="dv-fy__row">
-                <a class="dv-fy__who" href={x.who.handle ? '/' + x.who.handle : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
-                <p class="dv-fy__txt"><b>{x.who.name}</b> {x.line}<small>{since(x.at)}</small></p>
-                {x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
-                  ? <button class="btn-app btn-app--sm" type="button" data-accept-conn={x.connectionId} data-note-row>Accept</button>
-                  : x.act && <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !NEEDS_ANSWER.has(x.kind) }} href={x.href} data-note={x.id}>{x.act}</a>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {acts.length > 0 && (
-        <nav class="dv-qa" aria-label="Quick actions">
-          <ul class="shelf dv-shelf dv-qa__row" role="list">
-            {acts.map((a) => <li><a class="dv-qa__a" href={a.href}><Fragment set:html={icon(a.key)} />{a.label}</a></li>)}
-          </ul>
-        </nav>
+      {/* Search: one field over everything Discover may show this member, a scope, then the filters that scope has. */}
+      {d && (
+        <search class="dv-find" data-find>
+          <label class="dv-find__f">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
+            <input type="search" name="q" placeholder="Search creatives, demos, sessions, studios" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-q />
+          </label>
+          <div class="dv-find__scopes" role="group" aria-label="Search in">
+            {scopes.map((sc, i) => <button type="button" class="dv-chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={sc.key}>{sc.label}</button>)}
+          </div>
+          <div class="dv-find__filters" role="group" aria-label="Filters" data-filters hidden></div>
+          <div class="dv-find__out" data-out hidden></div>
+        </search>
       )}
 
       {failed && <div class="state state--error"><h3>Discover couldn’t load.</h3><a class="btn-app btn-app--ghost" href="/discover">Try again</a></div>}
@@ -121,6 +97,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         </section>
       )}
 
+      <div data-feed>
       {d && blocks.map((b) => (
         <>
 
@@ -168,11 +145,28 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
             </article>
           )}
 
-          {b === 'people' && (
+          {b === 'people' && newFeat && (
+            <section class="dv-sec" aria-labelledby="dv-new">
+              <div class="sec-head"><h2 id="dv-new">New on Opus</h2></div>
+              <div class:list={['dv-new', { 'dv-new--one': newRest.length === 0 }]}>
+                <a class="dv-new__feat" href={newFeat.href}>
+                  <span class:list={['dv-new__ph', { 'st-blank': !newFeat.photo }]} style={bg(newFeat.photo)} role="img" aria-label={newFeat.name}></span>
+                  <span class="dv-new__c"><small>Joined {joined(newFeat.at)}</small><b>{newFeat.name}</b><small>{[newFeat.specialtyLabel, newFeat.city].filter(Boolean).join(' · ')}</small></span>
+                </a>
+                {newRest.length > 0 && (
+                  <ul class="dv-new__rows" role="list">
+                    {newRest.map((p) => <li><Person name={p.name} href={p.href} photo={p.photo} line={[p.specialtyLabel, p.city].filter(Boolean).join(' · ')} note={'Joined ' + joined(p.at)} /></li>)}
+                  </ul>
+                )}
+              </div>
+            </section>
+          )}
+
+          {b === 'people' && people.length > 0 && (
             <section class="dv-sec" aria-labelledby="dv-people">
-              <div class="sec-head"><h2 id="dv-people">People</h2><a href="/world">See all</a></div>
+              <div class="sec-head"><h2 id="dv-people">Creatives</h2><a href="/world">See all</a></div>
               <ul class="prow dv-shelf dv-people" role="list" data-prow="dv-people">
-                {d.people.map(({ item: p, why }) => (
+                {people.map(({ item: p, why }) => (
                   <Person portrait className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
                     line={why && why !== 'Your city' ? why : p.specialtyLabel}
                     extra={(d.draft ? '' : '<button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect="' + esc(p.handle) + '">Connect</button>')
@@ -300,6 +294,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       ))}
       {/* The end. Discover is finite on purpose: one quiet line, no second set of doors (the quick actions are at the top). */}
       {d && !d.plan.empty && <p class="dv-end">{d.plan.thin ? 'That’s everything for now.' : 'You’re caught up.'}</p>}
+      </div>
     </div>
   </section>
 
@@ -331,9 +326,63 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 </BaseLayout>
 
 <script>
-  import "@/scripts/notice-accept";
   import { initPlayers } from '@/scripts/demo-player';
   initPlayers();
+
+  // ---- Search. One request per pause in typing; the newest answer wins. Nothing typed and "All" = the page itself.
+  {
+    const find = document.querySelector<HTMLElement>('[data-find]');
+    if (find) {
+      type Hit = { key: string; type: string; title: string; sub: string; href: string; img: string | null; round: boolean; live?: boolean; paid?: boolean; verified?: boolean; tags: string[] };
+      type Res = { hits: Hit[]; filters: string[]; total: number };
+      const q = find.querySelector<HTMLInputElement>('[data-q]')!, out = find.querySelector<HTMLElement>('[data-out]')!, filters = find.querySelector<HTMLElement>('[data-filters]')!;
+      const feed = document.querySelector<HTMLElement>('[data-feed]');
+      const esc = (t: string) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+      const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+      const TYPE: Record<string, string> = { people: 'Creative', demos: 'Demo', sessions: 'Session', studios: 'Studio', services: 'Paid', works: 'Release' };
+      let scope = 'all', on = new Set<string>(), last: Res | null = null, turn = 0, timer = 0;
+      const row = (h: Hit) => '<li><a class="dv-hit' + (h.live ? ' is-live' : '') + '" href="' + esc(h.href) + '">'
+        + '<span class="dv-hit__pic' + (h.round ? ' dv-hit__pic--round' : '') + (h.img ? '' : ' st-blank') + '"' + (h.img ? ' style="background-image:url(&quot;' + esc(cssUrl(h.img)) + '&quot;)"' : '') + '></span>'
+        + '<span class="dv-hit__b"><b>' + esc(h.title) + '</b><small>' + esc(h.sub) + '</small></span>'
+        + '<span class="dv-hit__k' + (h.live ? ' dv-hit__k--live' : '') + '">' + (h.live ? 'Live' : scope === 'all' || h.paid ? TYPE[h.type] ?? '' : '') + '</span></a></li>';
+      const draw = () => {
+        if (!last) return;
+        const hits = last.hits.filter((h) => [...on].every((t) => h.tags.includes(t)));
+        filters.hidden = !last.filters.length;
+        filters.innerHTML = last.filters.map((t) => '<button type="button" class="dv-chip dv-chip--f" aria-pressed="' + on.has(t) + '" data-filter="' + esc(t) + '">' + esc(t) + '</button>').join('');
+        out.innerHTML = hits.length
+          ? '<ul class="dv-hits" role="list">' + hits.map(row).join('') + '</ul>' + (last.total > last.hits.length && !on.size ? '<p class="dv-find__more">Showing the first ' + last.hits.length + ' of ' + last.total + '. Keep typing to narrow it.</p>' : '')
+          : '<p class="dv-find__none">' + (q.value.trim() ? 'Nothing on Discover matches “' + esc(q.value.trim()) + '” right now.' : 'Nothing here yet.') + '</p>';
+      };
+      const run = async () => {
+        const term = q.value.trim(), idle = !term && scope === 'all';
+        out.hidden = idle; if (feed) feed.hidden = !idle;
+        if (idle) { filters.hidden = true; last = null; return; }
+        const mine = ++turn;
+        out.setAttribute('aria-busy', 'true');
+        try {
+          const r = await fetch('/api/search?scope=' + encodeURIComponent(scope) + '&q=' + encodeURIComponent(term), { credentials: 'same-origin' });
+          if (mine !== turn) return;
+          if (!r.ok) throw new Error();
+          last = (await r.json()) as Res; on = new Set([...on].filter((t) => last!.filters.includes(t)));
+          draw();
+        } catch { if (mine === turn) { filters.hidden = true; out.innerHTML = '<p class="dv-find__none">Search didn’t load. <button class="link dv-linkbtn" type="button" data-retry>Try again</button></p>'; } }
+        finally { if (mine === turn) out.removeAttribute('aria-busy'); }
+      };
+      q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 320); });
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); q.blur(); } else if (e.key === 'Escape' && q.value) { q.value = ''; run(); } });
+      find.addEventListener('click', (e) => {
+        const t = e.target as HTMLElement;
+        const s = t.closest<HTMLElement>('[data-scope]'), f = t.closest<HTMLElement>('[data-filter]');
+        if (s) { scope = s.dataset.scope!; on.clear(); find.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-pressed', String(b === s))); run(); }
+        else if (f) { const k = f.dataset.filter!; on.has(k) ? on.delete(k) : on.add(k); draw(); Array.from(filters.querySelectorAll<HTMLElement>('[data-filter]')).find((x) => x.dataset.filter === k)?.focus(); }
+        else if (t.closest('[data-retry]')) run();
+      });
+      if (new URLSearchParams(location.search).get('focus') === 'search') q.focus({ preventScroll: true });
+      // The phone top bar's Search, when already here: the field itself.
+      document.querySelector('[data-mtop-search]')?.addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0 }); q.focus(); });
+    }
+  }
 
   const post = async (url: string, body: unknown) => {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });

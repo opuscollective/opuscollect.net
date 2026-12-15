@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · Atmospheric · Home (design preview)</title>
+<link rel="stylesheet" href="base.css">
+<style>
+/* B — Atmospheric. Home is a film still of the member's own world. Photographs carry everything; type whispers. */
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .22; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.rail { position: fixed; z-index: 30; inset: 0 auto 0 0; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 28px 0; color: #fff; mix-blend-mode: difference; }
+.rail .oc { margin-bottom: 22px; }
+.rail a { opacity: .55; } .rail a[aria-current] { opacity: 1; }
+.rail .sp { flex: 1; }
+.top { position: absolute; left: 0; right: 0; background: none; color: #fff; }
+
+.hero { position: relative; height: 620px; overflow: hidden; background: #0c0c0d; color: #f4f4f4; }
+.hero img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,8,9,.35) 0%, rgba(8,8,9,0) 28%, rgba(8,8,9,.2) 55%, rgba(8,8,9,.92) 100%); }
+.hero .in { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: 20px; }
+.eyebrow { font-size: 13px; letter-spacing: .02em; opacity: .8; }
+h1 { font-family: var(--serif); font-weight: 400; font-size: 64px; line-height: .95; letter-spacing: -.02em; margin: 6px 0 4px; }
+.hero .sub { font-size: 15px; opacity: .8; }
+.now { margin-top: 22px; display: grid; grid-template-columns: 56px 1fr 44px; gap: 14px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(20,20,22,.55); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+.now img { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
+.now .t { font-size: 16px; font-weight: 600; } .now .d { font-size: 13px; opacity: .7; }
+.now .wv { display: none; }
+.now .pl { width: 44px; height: 44px; border-radius: 50%; background: #f4f4f4; color: #0a0a0a; display: grid; place-items: center; }
+main { padding: 34px 0 40px; }
+h2 { font-family: var(--serif); font-weight: 400; font-size: 26px; letter-spacing: -.01em; margin: 0 20px 14px; }
+.shelf { display: flex; gap: 12px; overflow: hidden; padding: 0 20px; margin-bottom: 40px; }
+.plate { position: relative; flex: none; width: 236px; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; color: #f4f4f4; background: #111; }
+.plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.plate::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.82) 100%); }
+.plate .c { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: 14px; }
+.plate .t { font-size: 18px; font-weight: 600; } .plate .d { font-size: 13px; opacity: .8; margin-bottom: 12px; }
+.pill { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; background: #f4f4f4; color: #0a0a0a; font-size: 14px; font-weight: 600; }
+.pill.q { background: rgba(255,255,255,.16); color: #f4f4f4; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.wide { position: relative; margin: 0 20px 12px; border-radius: 6px; overflow: hidden; aspect-ratio: 16 / 10; color: #f4f4f4; background: #111; }
+.wide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wide::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.8) 100%); }
+.wide .c { position: absolute; z-index: 2; left: 18px; right: 18px; bottom: 16px; }
+.wide .k { font-size: 13px; opacity: .8; } .wide .t { font-family: var(--serif); font-size: 26px; line-height: 1.1; margin-top: 2px; }
+.pair { display: grid; margin-bottom: 36px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0 20px; font-size: 15px; color: var(--ink2); }
+@media (min-width: 961px) {
+  .hero { height: 760px; margin-left: 0; }
+  .hero img.bg { width: 58%; left: auto; right: 0; object-position: 50% 12%; }
+  .hero::after { background: linear-gradient(90deg, #0c0c0d 40%, rgba(12,12,13,.86) 50%, rgba(12,12,13,0) 72%), linear-gradient(180deg, rgba(12,12,13,0) 60%, rgba(12,12,13,.85) 100%); }
+  .hero .in { left: 140px; right: 64px; bottom: 56px; }
+  h1 { font-size: 148px; margin: 10px 0 10px -6px; }
+  .hero .sub { font-size: 18px; }
+  .now { margin-top: 56px; grid-template-columns: 72px 260px 1fr 60px 52px; gap: 20px; padding: 14px 18px 14px 14px; border-radius: 20px; }
+  .now img { width: 72px; height: 72px; }
+  .now .wv { display: block; height: 40px; width: 100%; } .now .wv .on { fill: #f4f4f4; } .now .wv .off { fill: rgba(244,244,244,.3); }
+  .now .tm { font-size: 14px; opacity: .7; text-align: right; }
+  .now .pl { width: 52px; height: 52px; }
+  main { margin-left: 76px; padding: 72px 64px 80px; }
+  h2 { font-size: 36px; margin: 0 0 22px; }
+  .shelf { padding: 0; gap: 16px; margin-bottom: 72px; }
+  .plate { width: calc((100% - 32px) / 3); max-width: 400px; aspect-ratio: 4 / 4.4; }
+  .plate .c { left: 20px; right: 20px; bottom: 20px; } .plate .t { font-size: 22px; } .plate .d { font-size: 15px; }
+  .pair { grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 64px; }
+  .wide { margin: 0; aspect-ratio: 16 / 9.5; } .wide .t { font-size: 34px; } .wide .c { left: 24px; bottom: 22px; }
+  .tools { padding: 0; font-size: 16px; }
+}
+@media (max-width: 960px) { .now .tm { display: none; } }
+</style></head>
+<body>
+<nav class="rail desk">
+  <span class="oc"></span>
+  <a aria-current="page"><i data-ic="home"></i></a><a><i data-ic="discover"></i></a><a><i data-ic="world"></i></a><a><i data-ic="demos"></i></a><a><i data-ic="sessions"></i></a><a><i data-ic="messages"></i></a>
+  <span class="sp"></span><a><i data-ic="more"></i></a>
+</nav>
+<section class="hero">
+  <header class="top phone"><i data-ic="menu"></i><span class="sp"></span><i data-ic="search"></i><i data-ic="bell"></i><i data-ic="messages"></i></header>
+  <img class="bg" src="img/bogo-lookaway.jpg" alt="">
+  <div class="grain"></div>
+  <div class="in">
+    <div class="eyebrow">Tuesday evening in Birmingham</div>
+    <h1>Bogo</h1>
+    <div class="sub">Recording Artist</div>
+    <div class="now">
+      <img src="img/scenic-cover.jpg" alt="">
+      <div><div class="t">Scenic II</div><div class="d">Pick up where you left off · Version 3</div></div>
+      <svg class="wv" data-wave="bars" data-n="110" data-seed="11" data-played="0.34"></svg>
+      <div class="tm num">0:55 / 2:41</div>
+      <button class="pl" aria-label="Play"><i data-ic="play"></i></button>
+    </div>
+  </div>
+</section>
+<main>
+  <h2>Waiting on you</h2>
+  <div class="shelf">
+    <div class="plate"><img src="img/vocalist.jpg" alt=""><div class="grain"></div><div class="c"><div class="t">Noa Calder</div><div class="d">Vocalist in Atlanta wants to connect</div><span class="pill">Accept</span></div></div>
+    <div class="plate"><img src="img/producer.jpg" alt=""><div class="grain"></div><div class="c"><div class="t">Dre Halston</div><div class="d">Asked for a session, Thursday 7:00 PM</div><span class="pill">Answer</span></div></div>
+    <div class="plate"><img src="img/recording-artist.jpg" alt=""><div class="grain"></div><div class="c"><div class="t">Imani Cole</div><div class="d">Sent a contribution to Scenic II</div><span class="pill">Listen</span></div></div>
+  </div>
+  <div class="pair">
+    <div class="wide"><img src="img/scenic-room.jpg" alt="" style="object-position:50% 62%"><div class="grain"></div><div class="c"><div class="k">Thursday, 7:00 PM · Remote</div><div class="t">Session with Dre Halston</div></div></div>
+    <div class="wide"><img src="img/skyline-1920.jpg" alt=""><div class="grain"></div><div class="c"><div class="k">World</div><div class="t">Birmingham tonight</div></div></div>
+  </div>
+  <div class="tools"><a>Works</a><a>Services</a><a>Studios</a><a>Groups</a><a>Network</a><a>Cities</a></div>
+</main>
+<nav class="tabs phone"><a><i data-ic="discover"></i>Discover</a><a><i data-ic="world"></i>World</a><a><i data-ic="demos"></i>Demos</a><a><i data-ic="sessions"></i>Sessions</a><a><i data-ic="network"></i>Network</a></nav>
+<div class="preview">Design preview · illustrative content</div>
+<script src="shared.js"></script>
+</body></html>

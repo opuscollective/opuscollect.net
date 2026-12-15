@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · Timeless · Home (design preview)</title>
+<link rel="stylesheet" href="base.css">
+<style>
+/* A — Timeless. The page is an index. Type and hairlines only; one weight contrast; nothing boxed. */
+.rail { position: fixed; inset: 0 auto 0 0; width: 208px; padding: 40px 0 32px 40px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--line); }
+.rail .oc { margin-bottom: 44px; }
+.rail a { font-size: 15px; color: var(--ink3); padding: 5px 0; }
+.rail a[aria-current] { color: var(--ink); font-weight: 600; }
+.rail .sp { flex: 1; }
+main { padding: 20px 20px 40px; }
+.meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+h1 { font-size: 64px; line-height: .92; letter-spacing: -.045em; font-weight: 700; margin: 28px 0 8px; }
+.sub { font-size: 16px; color: var(--ink2); margin-bottom: 36px; }
+section { display: grid; grid-template-columns: 1fr; border-top: 1px solid var(--ink); padding: 14px 0 34px; }
+.lab { display: flex; gap: 14px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.lab .n { color: var(--ink3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .t { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+.row .d { font-size: 14px; color: var(--ink2); grid-column: 1; }
+.row .act { grid-row: 1 / span 2; grid-column: 2; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--ink); padding-bottom: 1px; }
+.row .wv { display: none; }
+.row .time { display: none; }
+.who { display: flex; align-items: center; gap: 10px; }
+.who .face { width: 28px; }
+.idx { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.idx a { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.idx a span { font-size: 14px; font-weight: 400; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.top { border-bottom: 1px solid var(--line); }
+@media (min-width: 961px) {
+  main { margin-left: 208px; padding: 40px 64px 80px; max-width: 1232px; }
+  h1 { font-size: 168px; margin: 44px 0 4px -8px; }
+  .sub { font-size: 20px; margin-bottom: 72px; }
+  section { grid-template-columns: 3fr 9fr; padding: 16px 0 56px; }
+  .row { grid-template-columns: 4fr 3fr 60px 110px; padding: 16px 0; }
+  .row .t { font-size: 28px; }
+  .row .d { grid-column: 1; }
+  .row .wv { display: block; grid-row: 1 / span 2; grid-column: 2; height: 28px; width: 100%; color: var(--ink); }
+  .row .time { display: block; grid-row: 1 / span 2; grid-column: 3; font-size: 14px; color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums; }
+  .row .act { grid-column: 4; justify-self: end; }
+  .row.p { grid-template-columns: 7fr 60px 110px; } .row.p .time { grid-column: 2; } .row.p .act { grid-column: 3; }
+  .idx { grid-template-columns: repeat(3, 1fr); gap: 0 40px; }
+  .idx a { font-size: 28px; padding: 16px 0; }
+}
+</style></head>
+<body>
+<nav class="rail desk">
+  <span class="oc"></span>
+  <a aria-current="page">Home</a><a>Discover</a><a>World</a><a>Demos</a><a>Sessions</a><a>Messages</a>
+  <span class="sp"></span><a>Bogo</a><a>More</a>
+</nav>
+<header class="top phone"><i data-ic="menu"></i><span class="sp"></span><i data-ic="search"></i><i data-ic="bell"></i><i data-ic="messages"></i></header>
+<main>
+  <div class="meta"><span>Tuesday 15 December</span><span>Birmingham, Alabama</span></div>
+  <h1>Bogo</h1>
+  <p class="sub">Recording Artist</p>
+
+  <section>
+    <div class="lab"><span class="n">01</span>Continue</div>
+    <div>
+      <div class="row"><div class="t">Scenic II</div><div class="d">Demo · Version 3 · Only you</div><svg class="wv" data-wave="line" data-n="90" data-seed="11"></svg><div class="time">2:41</div><a class="act">Open</a></div>
+      <div class="row"><div class="t">Untitled 12.09</div><div class="d">Demo · Version 1 · Connections</div><svg class="wv" data-wave="line" data-n="90" data-seed="29"></svg><div class="time">1:12</div><a class="act">Open</a></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="lab"><span class="n">02</span>Waiting on you</div>
+    <div>
+      <div class="row p"><div class="t who"><img class="face" src="img/vocalist.jpg" alt="">Noa Calder</div><div class="d">Vocalist, Atlanta · wants to connect</div><div class="time">2h</div><a class="act">Accept</a></div>
+      <div class="row p"><div class="t who"><img class="face" src="img/producer.jpg" alt="">Dre Halston</div><div class="d">Producer, London · asked for a session, Thursday 7:00 PM</div><div class="time">5h</div><a class="act">Answer</a></div>
+      <div class="row p"><div class="t who"><img class="face" src="img/recording-artist.jpg" alt="">Imani Cole</div><div class="d">Songwriter, Lagos · sent a contribution to Scenic II</div><div class="time">1d</div><a class="act">Listen</a></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="lab"><span class="n">03</span>Next</div>
+    <div>
+      <div class="row p"><div class="t">Thursday 17 December, 7:00 PM</div><div class="d">Session with Dre Halston · Remote · Working on Scenic II</div><div class="time"></div><a class="act">Open</a></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="lab"><span class="n">04</span>Yours</div>
+    <div class="idx">
+      <a>Works <span>12</span></a><a>Services <span>2</span></a><a>Studios <span>0</span></a>
+      <a>Groups <span>1</span></a><a>Network <span>48</span></a><a>Cities <span>3</span></a>
+    </div>
+  </section>
+</main>
+<nav class="tabs phone"><a><i data-ic="discover"></i>Discover</a><a><i data-ic="world"></i>World</a><a><i data-ic="demos"></i>Demos</a><a><i data-ic="sessions"></i>Sessions</a><a><i data-ic="network"></i>Network</a></nav>
+<div class="preview">Design preview · illustrative content</div>
+<script src="shared.js"></script>
+</body></html>
