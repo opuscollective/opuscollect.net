@@ -1,0 +1,95 @@
+/* Profile exploration: tokens, the member shell and the shared pieces. Concept pages only.
+   Values mirror the app (tokens.css / system.css) so a direction can be carried over without translation. */
+@font-face { font-family: 'Space Grotesk'; src: url('space-grotesk-500.woff2') format('woff2'); font-weight: 500; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --sans: system-ui, -apple-system, 'Segoe UI', 'Inter', sans-serif;
+  --grot: 'Space Grotesk', var(--sans);
+  --bg: #ffffff; --text: #0a0a0a; --text-2: #55555a; --text-3: #8a8a8f; --line: #e3e3e3; --line-faint: #eeeeee; --fill: #f4f4f4; --fill-2: #eaeaea;
+  --now: #e5322d;            /* Live, and only Live */
+  --verified: #2f7cf6;       /* Verified, and only Verified */
+  --gold: #a47a1e;           /* Founder, and only Founder */
+  --silver: linear-gradient(145deg, #fdfdfd, #c9c9cd 46%, #f1f1f3 60%, #a9a9ae);
+  --r-xs: 4px; --r-sm: 6px; --r-card: 10px; --r-lg: 14px; --r-panel: 16px; --r-xl: 20px; --r-pill: 999px;
+  --h-ctl-sm: 36px; --h-ctl: 44px;
+  --fw-copy: 400; --fw-ui: 500; --fw-title: 600; --fw-display: 700;
+  --fs-meta: 13px; --fs-sub: 14px; --fs-body: 16px; --fs-head: 24px;
+  --rail-w: 232px; --sw-h: 0px;
+}
+html[data-theme='dark'] { --bg: #0a0a0a; --text: #f4f4f4; --text-2: #a6a6aa; --text-3: #707074; --line: #232323; --line-faint: #1a1a1a; --fill: #141414; --fill-2: #1e1e1e; --gold: #d8b25a; color-scheme: dark; }
+html[data-bar] { --sw-h: 44px; }
+html, body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+body { padding-top: var(--sw-h); overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+img { display: block; max-width: 100%; }
+h1, h2, h3 { font-weight: var(--fw-title); line-height: 1.15; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.oc { display: inline-block; width: 30px; height: 20px; background: currentColor; -webkit-mask: url('img/oc-logo.png') center / contain no-repeat; mask: url('img/oc-logo.png') center / contain no-repeat; flex: none; }
+.face { border-radius: 50%; object-fit: cover; aspect-ratio: 1; background: var(--fill-2); flex: none; }
+.blank { display: grid; place-items: center; background: var(--fill-2); color: var(--text-3); }
+.blank .oc { width: 44%; height: 44%; }
+.num { font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) { .desk { display: none !important; } }
+@media (min-width: 961px) { .phone { display: none !important; } }
+
+/* Badges: unchanged from the app */
+.vf { width: .62em; height: .62em; flex: none; }
+.fd { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--grot); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.fd .oc { width: 17px; height: 11px; }
+.ex { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 5px; border-radius: 4px; border: 1px dashed var(--text-3); font: 500 9px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+
+/* The one button (.btn-app in the app) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--h-ctl); padding: 0 18px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: 15px; font-weight: 600; white-space: nowrap; border: 1px solid var(--text); }
+.btn--ghost { background: transparent; color: var(--text); border-color: var(--line); }
+html[data-theme='dark'] .btn--ghost { border-color: #3a3a3a; }
+.btn--sm { height: var(--h-ctl-sm); padding: 0 14px; font-size: 14px; }
+.btn--icon { width: var(--h-ctl); padding: 0; }
+.btn--icon.btn--sm { width: var(--h-ctl-sm); }
+.btn .ic { width: 18px; height: 18px; }
+
+/* Desktop rail and phone chrome (the app's shell, simplified) */
+.rail { position: fixed; z-index: 30; inset: var(--sw-h) auto 0 0; width: var(--rail-w); padding: 24px 14px 16px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); border-right: 1px solid var(--line-faint); }
+.rail .brand { gap: 10px; padding: 0 10px 22px; height: auto; }
+.rail .wordmark { font: 500 11px/1 var(--grot); letter-spacing: .16em; color: var(--text); }
+.rail a { display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 10px; border-radius: 10px; font-size: 15px; font-weight: 500; color: var(--text-2); }
+.rail a[aria-current] { color: var(--text); background: var(--fill); }
+.rail .sp { flex: 1; }
+.rail__me { width: 26px; height: 26px; }
+@media (min-width: 961px) { .pf { margin-left: var(--rail-w); } }
+@media (min-width: 961px) and (max-width: 1279px) { :root { --rail-w: 72px; } .rail a span, .rail .wordmark { display: none; } .rail a { justify-content: center; padding: 0; } }
+.top { position: sticky; top: var(--sw-h); z-index: 25; height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 14px; background: var(--bg); }
+.top .sp { flex: 1; } .top a { display: grid; place-items: center; width: 36px; height: 44px; }
+.top__t { font-size: 16px; font-weight: 600; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; height: 64px; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line-faint); }
+.tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--text-3); }
+@media (max-width: 960px) { body { padding-bottom: 64px; } }
+
+/* Preview switcher and label (not part of any design) */
+.sw { position: fixed; z-index: 60; inset: 0 0 auto 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #1b1b1f; color: #e8e8ea; font-size: 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.sw b { font-weight: 600; margin-right: 4px; }
+.sw__seg { display: inline-flex; border: 1px solid #3a3a40; border-radius: 8px; overflow: hidden; flex: none; }
+.sw__seg a, .sw__one { padding: 5px 9px; color: #a8a8ae; } .sw__seg a[aria-current] { background: #e8e8ea; color: #111; }
+.sw__one { border: 1px solid #3a3a40; border-radius: 8px; flex: none; }
+.preview { position: fixed; z-index: 50; right: 12px; bottom: 12px; font: 500 10px/1 ui-monospace, 'SF Mono', monospace; letter-spacing: .05em; text-transform: uppercase; padding: 6px 8px; border-radius: 4px; background: var(--text); color: var(--bg); opacity: .8; pointer-events: none; }
+@media (max-width: 960px) { .preview { bottom: 72px; right: 8px; } }
+
+/* The owner's Customize sheet (dialog.sheet in the app: centred on desktop, from the bottom on phones) */
+.cz { position: fixed; z-index: 55; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
+.cz__in { width: min(440px, 100%); max-height: 86vh; overflow: auto; padding: 22px 22px 26px; border-radius: var(--r-xl); background: var(--bg); border: 1px solid var(--line); }
+@media (max-width: 960px) { .cz { place-items: end center; } .cz__in { border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 78vh; padding-bottom: 34px; } }
+.cz__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .cz__head h2 { font-size: 22px; }
+.cz h3 { font-size: 15px; margin: 20px 0 8px; }
+.cz__note { font-size: 13px; color: var(--text-2); margin-bottom: 10px; }
+.cz__opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cz__opt { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: var(--fill); font-size: 13px; font-weight: 500; }
+.cz__opt[aria-current] { box-shadow: inset 0 0 0 2px var(--text); }
+.cz__sw { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; flex: none; }
+.cz__photos { display: flex; gap: 8px; } .cz__photos img, .cz__add { width: 56px; height: 72px; border-radius: 6px; object-fit: cover; object-position: 50% 20%; }
+.cz__photos img[aria-current] { outline: 2px solid var(--text); outline-offset: 2px; } .cz__add { display: grid; place-items: center; background: var(--fill); color: var(--text-2); }
+.cz__row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--fill); } .cz__row span { flex: 1; display: grid; } .cz__row small { font-size: 12px; color: var(--text-2); }
+.cz__order { list-style: none; border-radius: 12px; background: var(--fill); padding: 0 12px; }
+.cz__order li { display: flex; align-items: center; gap: 12px; height: 44px; font-size: 15px; } .cz__order li + li { border-top: 1px solid var(--line-faint); }
+.cz__grip { width: 14px; height: 8px; border-top: 2px solid var(--text-3); border-bottom: 2px solid var(--text-3); }
+.cz__tog { margin-left: auto; width: 38px; height: 22px; border-radius: 11px; background: var(--text); position: relative; } .cz__tog::after { content: ''; position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
