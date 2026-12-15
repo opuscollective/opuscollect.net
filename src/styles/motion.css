@@ -1,0 +1,80 @@
+/* The Opus motion language (proposal, 2026-12-15): tokens and the shared pieces. Rules: src/lib/motion-language.ts.
+   Loaded only by the motion playground (/lab/motion) until Bogo approves the rollout; then it joins global.css.
+   These sit beside the --m-* tokens in tokens.css and follow the same Motion setting through --m-scale. */
+
+:root {
+  /* Three levels (src/lib/motion-language.ts). A micro answer is felt, a completion is watched, a milestone is remembered. */
+  --m-micro: calc(180ms * var(--m-scale, 1));
+  --m-complete: calc(900ms * var(--m-scale, 1));
+  --m-milestone: calc(2200ms * var(--m-scale, 1));
+  /* The Line: how long it takes to draw, to become another shape, and for light to cross it. */
+  --m-line-draw: calc(460ms * var(--m-scale, 1));
+  --m-line-morph: calc(760ms * var(--m-scale, 1));
+  --m-line-sheen: calc(900ms * var(--m-scale, 1));
+  /* Easing: arrive (things landing), leave (things going), and the subtle spring (about 5% over). */
+  --m-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --m-leave: cubic-bezier(0.4, 0, 1, 1);
+  --m-settle: linear(0, 0.065, 0.214, 0.398, 0.582, 0.744, 0.873, 0.966, 1.026, 1.058, 1.07, 1.068, 1.057, 1.043, 1.029, 1.017, 1.008, 1.002, 0.999, 0.998, 0.998, 0.999, 1);
+
+  /* The Line's material. Graphite with a pale glint on white; silver with a white glint on black. */
+  --ln-w: 1.5px;
+  --ln-ink: #1d1e20;
+  --ln-hi: #b4bac3;
+  --ln-halo: rgba(0, 0, 0, 0.05);
+  --ln-track: rgba(0, 0, 0, 0.13);
+  --silver: linear-gradient(145deg, #fafafa, #c9c9c9 45%, #f1f1f1 60%, #a9a9a9);
+
+  /* Confirmed. Green means "it happened" and nothing else; it is not sage (available) and not a brand colour. */
+  --ok: #1e9e57;
+  --ok-soft: rgba(30, 158, 87, 0.12);
+  --ok-glass: rgba(255, 255, 255, 0.74);
+  --ok-solid: #ffffff;
+  --ok-edge: rgba(0, 0, 0, 0.08);
+  --ok-shadow: 0 18px 50px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+html[data-theme='dark'] {
+  --ln-ink: #d3d7dd;
+  --ln-hi: #ffffff;
+  --ln-halo: rgba(255, 255, 255, 0.06);
+  --ln-track: rgba(255, 255, 255, 0.16);
+  --ok: #38d27e;
+  --ok-soft: rgba(56, 210, 126, 0.14);
+  --ok-glass: rgba(34, 34, 36, 0.66);
+  --ok-solid: #1c1c1e;
+  --ok-edge: rgba(255, 255, 255, 0.13);
+  --ok-shadow: 0 18px 60px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* ---- The Line: one stroke that becomes a check, a waveform, an arc, a ring (src/scripts/motion/line.ts). */
+.ln { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --ln-c: var(--ln-ink); }
+.ln path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ln__halo { stroke: var(--ln-halo); stroke-width: calc(var(--ln-w) * 4.5); }
+.ln__track { stroke: var(--ln-track); stroke-width: var(--ln-w); opacity: 0; transition: opacity var(--m-card) var(--m-ease); }
+.ln[data-track] .ln__track { opacity: 1; }
+.ln__ink { stroke: var(--ln-c); stroke-width: var(--ln-w); transition: stroke var(--m-line-draw) var(--m-ease), stroke-width var(--m-line-draw) var(--m-ease); }
+.ln__hi { stroke: var(--ln-hi); stroke-width: var(--ln-w); opacity: 0; }
+.ln[data-open] .ln__ink { opacity: 0.6; }
+.ln[data-now] { --ln-c: var(--now); --ln-w: 2.5px; }
+.ln[data-ok] { --ln-c: var(--ok); }
+
+/* ---- The universal confirmation (src/scripts/motion/confirm.ts): centred, glass, never in the way. */
+.oc-confirm { position: fixed; inset: 0; z-index: 2147483000; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: visible; display: grid; place-items: center; pointer-events: none; color: var(--text); }
+.oc-confirm:not([data-on]) { display: none; }
+.oc-confirm__tile { display: grid; justify-items: center; gap: 12px; min-width: 164px; max-width: min(80vw, 300px); padding: 24px 26px 20px; border-radius: 26px; background: var(--ok-solid); box-shadow: var(--ok-shadow), inset 0 0 0 1px var(--ok-edge); text-align: center; will-change: transform, opacity; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .oc-confirm__tile { background: var(--ok-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+}
+.oc-confirm__mark { width: 56px; height: 56px; overflow: visible; --c: var(--ok); }
+.oc-confirm[data-tone='silver'] .oc-confirm__mark { --c: var(--ln-ink); }
+.oc-confirm__mark * { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.oc-confirm__mark .oc-confirm__fill { fill: var(--c); stroke: none; opacity: 0.13; }
+.oc-confirm__text { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-title); line-height: 1.25; letter-spacing: -0.005em; text-wrap: balance; }
+.oc-confirm__sub { margin: -8px 0 0; font-size: var(--fs-meta); color: var(--text-2); }
+.oc-confirm__sub:empty { display: none; }
+
+/* ---- The inline answer for routine actions: the pressed button says it, with a small drawn tick. */
+.oc-tick { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-done] { pointer-events: none; }
+
+/* Read out, never seen. */
+.oc-say { position: fixed; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
