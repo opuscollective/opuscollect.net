@@ -8,7 +8,7 @@
  * and is where it was when the dialog closes, the browser's Back button closes it, and focus returns to the control
  * that opened it (`installModals`). The same scroll lock serves the navigation drawer (`lockScroll`).
  */
-import { noteRecent } from './recent';
+import { clearRecent, noteRecent } from './recent';
 export interface ToastOptions { error?: boolean; ms?: number }
 
 let stack: HTMLElement | null = null;
@@ -129,6 +129,8 @@ export function closeSheet(d: HTMLDialogElement | null): void { if (d?.open) d.c
 export function initUi(): void {
   installModals();
   noteRecent();
+  // Signing out (any Sign out control) clears Home's "Jump back in" places kept on this device. Capture: before the sign-out handler navigates.
+  document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-logout]')) clearRecent(); }, true);
   (window as unknown as { opusToast: typeof toast }).opusToast = toast;
   // A message carried across a navigation: sessionStorage 'opus.toast' is shown once on the next page.
   try { const m = sessionStorage.getItem('opus.toast'); if (m) { sessionStorage.removeItem('opus.toast'); setTimeout(() => toast(m), 350); } } catch { /* private mode */ }

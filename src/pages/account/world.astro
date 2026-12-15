@@ -135,7 +135,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
                 {j.kind === 'start' && (<>
                   <h3 class="hj-p__t">{j.title}</h3>
                   <p class="hj-p__d">{j.step?.line ?? j.line}</p>
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.step?.act ?? 'Upload demo'}</a>{!j.step && <a class="btn-app btn-app--ghost" href="/demos/new?source=link">Add a link</a>}</div>
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.step?.act ?? 'Upload demo'}</a></div>
                 </>)}
               </article>
             ))}
@@ -146,9 +146,9 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
       {(notes.length > 0 || sessions > 0) ? (
         <div class:list={['hj-agenda', { 'hj-agenda--one': !notes.length || !sessions }]} data-agenda data-show={notes.length ? 'req' : 'ses'}>
           {notes.length > 0 && sessions > 0 && (
-            <div class="hj-seg" role="tablist" aria-label="What needs you">
-              <button type="button" role="tab" aria-selected="true" data-seg="req">Requests{waiting > 0 && <span>{waiting}</span>}</button>
-              <button type="button" role="tab" aria-selected="false" data-seg="ses">Sessions<span>{sessions}</span></button>
+            <div class="hj-seg" role="group" aria-label="What needs you">
+              <button type="button" aria-pressed="true" data-seg="req">Requests{waiting > 0 && <span>{waiting}</span>}</button>
+              <button type="button" aria-pressed="false" data-seg="ses">Sessions<span>{sessions}</span></button>
             </div>
           )}
           {notes.length > 0 && (
@@ -183,6 +183,8 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
           )}
         </div>
       ) : <p class="hj-none" id="for-you">You’re all caught up.</p>}
+      {/* The bell always has somewhere to land: with sessions but nothing waiting, the same quiet line. */}
+      {notes.length === 0 && sessions > 0 && <p class="hj-none hj-none--bell" id="for-you">No requests waiting.</p>}
 
       {h.people.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-fy">

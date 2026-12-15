@@ -73,7 +73,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       </header>
 
       {/* Search: one field over everything Discover may show this member, a scope, then the filters that scope has. */}
-      {d && !d.plan.empty && (
+      {d && (
         <search class="dv-find" data-find>
           <label class="dv-find__f">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
@@ -83,7 +83,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
             {scopes.map((sc, i) => <button type="button" class="dv-chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={sc.key}>{sc.label}</button>)}
           </div>
           <div class="dv-find__filters" role="group" aria-label="Filters" data-filters hidden></div>
-          <div class="dv-find__out" data-out hidden aria-live="polite"></div>
+          <div class="dv-find__out" data-out hidden></div>
         </search>
       )}
 
@@ -352,7 +352,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         filters.innerHTML = last.filters.map((t) => '<button type="button" class="dv-chip dv-chip--f" aria-pressed="' + on.has(t) + '" data-filter="' + esc(t) + '">' + esc(t) + '</button>').join('');
         out.innerHTML = hits.length
           ? '<ul class="dv-hits" role="list">' + hits.map(row).join('') + '</ul>' + (last.total > last.hits.length && !on.size ? '<p class="dv-find__more">Showing the first ' + last.hits.length + ' of ' + last.total + '. Keep typing to narrow it.</p>' : '')
-          : '<p class="dv-find__none">' + (q.value.trim() ? 'Nothing on Opus matches “' + esc(q.value.trim()) + '” yet.' : 'Nothing here yet.') + '</p>';
+          : '<p class="dv-find__none">' + (q.value.trim() ? 'Nothing on Discover matches “' + esc(q.value.trim()) + '” right now.' : 'Nothing here yet.') + '</p>';
       };
       const run = async () => {
         const term = q.value.trim(), idle = !term && scope === 'all';
@@ -369,13 +369,13 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         } catch { if (mine === turn) { filters.hidden = true; out.innerHTML = '<p class="dv-find__none">Search didn’t load. <button class="link dv-linkbtn" type="button" data-retry>Try again</button></p>'; } }
         finally { if (mine === turn) out.removeAttribute('aria-busy'); }
       };
-      q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 180); });
+      q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 320); });
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); q.blur(); } else if (e.key === 'Escape' && q.value) { q.value = ''; run(); } });
       find.addEventListener('click', (e) => {
         const t = e.target as HTMLElement;
         const s = t.closest<HTMLElement>('[data-scope]'), f = t.closest<HTMLElement>('[data-filter]');
         if (s) { scope = s.dataset.scope!; on.clear(); find.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-pressed', String(b === s))); run(); }
-        else if (f) { const k = f.dataset.filter!; on.has(k) ? on.delete(k) : on.add(k); draw(); }
+        else if (f) { const k = f.dataset.filter!; on.has(k) ? on.delete(k) : on.add(k); draw(); Array.from(filters.querySelectorAll<HTMLElement>('[data-filter]')).find((x) => x.dataset.filter === k)?.focus(); }
         else if (t.closest('[data-retry]')) run();
       });
       if (new URLSearchParams(location.search).get('focus') === 'search') q.focus({ preventScroll: true });

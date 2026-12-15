@@ -4,6 +4,8 @@
  * src/server/discover.ts, so blocks, visibility and confirmed-members rules are already applied) and returns plain rows.
  * Every typed word must be found. Filters are facts the rows carry (a city, a need, live or remote), offered only when
  * some result has them. Nothing about a search is stored or logged anywhere.
+ * Its reach is Discover's own: recent public Demos, open sessions, published people and studios, recent releases and
+ * listed services. It is not an archive search, and the page's wording says "on Discover", never "on Opus".
  */
 import type { DiscoverPage } from '@/server/discover';
 
@@ -44,10 +46,12 @@ export function searchDiscover(all: DiscoverPage['all'], city: string, qRaw: str
   if (want('works')) for (const w of all.works) rows.push({ key: w.key, type: 'works', title: w.title, sub: [w.artist, w.year].filter(Boolean).join(' · '), href: w.href, img: w.cover, round: false,
     tags: [], hay: fold([w.title, w.artist, w.ownerName, w.year].join(' ')), rank: w.at });
 
-  const found = rows.filter((r) => words.every((w) => r.hay.includes(w)));
-  // A match in the name comes before a match elsewhere; then what is live, then the newest.
+  // Each kind is ordered by its own measure (newest, live first); kinds keep the order above, so unlike numbers are never compared.
+  const order: Record<string, number> = { people: 0, demos: 1, sessions: 2, studios: 3, services: 4, works: 5 };
+  const found = rows.filter((r) => words.every((w) => r.hay.includes(w))).sort((a, b) => order[a.type]! - order[b.type]! || b.rank - a.rank);
+  // Then a match in the name comes before a match elsewhere, and what is live before the rest (a stable sort keeps the rest).
   const lead = (r: { title: string }) => (words.length && words.every((w) => fold(r.title).includes(w)) ? 1 : 0);
-  found.sort((a, b) => lead(b) - lead(a) || b.rank - a.rank);
+  found.sort((a, b) => lead(b) - lead(a) || Number(!!b.live) - Number(!!a.live));
   const hits = found.slice(0, max).map(({ hay: _h, rank: _r, ...h }) => h);
   // Filters make sense inside one kind of thing: offered once a scope is chosen, most common first.
   const count = new Map<string, number>();

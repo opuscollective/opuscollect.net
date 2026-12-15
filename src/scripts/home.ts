@@ -84,7 +84,7 @@ if (root) {
   const agenda = root.querySelector<HTMLElement>('[data-agenda]');
   agenda?.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((b) => b.addEventListener('click', () => {
     agenda.dataset.show = b.dataset.seg!;
-    agenda.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((o) => o.setAttribute('aria-selected', String(o === b)));
+    agenda.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
   }));
 
   // Times in the viewer's own clock; the Line's cities in theirs.
@@ -95,11 +95,23 @@ if (root) {
   if (clocks.length) { tick(); setInterval(() => { if (!document.hidden) tick(); }, 30_000); }
 
   // Opening Home is reading it: everything except what still waits for an answer is marked read after a moment.
-  if (root.querySelector('[data-notes]')) setTimeout(() => { fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);
+  // Home is the landing now, so "seen" waits until the list itself has been on screen for a moment.
+  const list = root.querySelector<HTMLElement>('[data-notes]');
+  if (list && 'IntersectionObserver' in window) {
+    let timer = 0;
+    const io = new IntersectionObserver(([en]) => {
+      clearTimeout(timer);
+      if (en?.isIntersecting) timer = window.setTimeout(() => { io.disconnect(); fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);
+    }, { threshold: 0.5 });
+    io.observe(list);
+  }
   root.querySelectorAll<HTMLAnchorElement>('[data-note]').forEach((a) => a.addEventListener('click', () => {
     fetch('/api/notifications', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read', id: a.dataset.note }) }).catch(() => {});
   }));
   // The bell on phones lands on #for-you: show Requests when it is the hidden half.
-  if (location.hash === '#for-you' && agenda?.querySelector('[data-col="req"]')) agenda.dataset.show = 'req';
+  const showReq = () => { if (agenda?.querySelector('[data-col="req"]')) { agenda.dataset.show = 'req'; agenda.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.seg === 'req'))); } };
+  if (location.hash === '#for-you') showReq();
+  // Capture, so Requests is the visible half before the top bar's own handler scrolls to it.
+  document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-mtop-bell]')) showReq(); }, true);
 }
 export {};

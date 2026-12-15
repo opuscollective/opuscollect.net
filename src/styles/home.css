@@ -62,7 +62,7 @@
 .hj-seg { display: flex; gap: 4px; margin-bottom: 8px; padding: 4px; border-radius: var(--r-pill); background: var(--fill); }
 .hj-seg button { flex: 1; height: 36px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-title); cursor: pointer; }
 .hj-seg button span { margin-left: 6px; font-weight: var(--fw-copy); }
-.hj-seg button[aria-selected='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+.hj-seg button[aria-pressed='true'] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
 .hj-seg button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .hj-agenda:not(.hj-agenda--one) .sec-head { display: none; }
 .hj-agenda[data-show='req']:not(.hj-agenda--one) [data-col='ses'], .hj-agenda[data-show='ses']:not(.hj-agenda--one) [data-col='req'] { display: none; }
@@ -81,6 +81,8 @@
 .hj-row__note { display: block; color: var(--text-2); }
 .hj-live { display: inline-flex; align-items: center; gap: 5px; color: var(--now); font-weight: var(--fw-title); }
 .hj-none { margin: clamp(26px, 4vw, 40px) 0 0; color: var(--text-3); font-size: var(--fs-sub); }
+/* Drawn only when the bell brought the member here. */
+.hj-none--bell:not(:target) { display: none; }
 #for-you { scroll-margin-top: calc(var(--hdr-h, 56px) + 12px); }
 
 .hj-shelf.prow { margin-inline: calc(var(--page-x, 20px) * -1); }

@@ -16,7 +16,7 @@ import { CITIES, citySlug } from '@/data/cities';
 import { guideFor, photoSrc } from '@/data/city-guides';
 import { tzForPlace } from '@/lib/place-tz';
 import { mediaUrl } from './profiles';
-import { listMyDemos, type DemoCard } from './demos';
+import { demosReady, listMyDemos, type DemoCard } from './demos';
 import { mySessionRows } from './live';
 import { listPublicEvents, type EventView } from './events';
 import { discover, type PersonItem, type SessionItem } from './discover';
@@ -63,7 +63,7 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
     soft(db.prepare(`SELECT p.place_id FROM connections c
         JOIN profiles p ON p.owner_user_id = (CASE WHEN c.requester_id = ?1 THEN c.addressee_id ELSE c.requester_id END) AND p.kind = 'musician'
         WHERE (c.requester_id = ?1 OR c.addressee_id = ?1) AND c.status = 'accepted' AND p.status = 'published'
-          AND COALESCE(p.location_visibility, 'city') <> 'hidden' AND p.place_id IS NOT NULL
+          AND COALESCE(p.location_visibility, 'city') IN ('city', 'metro') AND p.place_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = p.owner_user_id) OR (k.blocker_id = p.owner_user_id AND k.blocked_id = ?1))
         LIMIT 1000`).bind(user.id).all<{ place_id: string }>().then((r) => r.results), [] as { place_id: string }[]),
     soft(db.prepare("SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ? AND status = 'published'").bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0), 0),
@@ -71,18 +71,22 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
   const connCount = await soft(db.prepare("SELECT COUNT(*) AS n FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'").bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0), 0);
 
   // ---- Jump back in ----
+  // A Demo that was taken down stays in the owner's list on the Demos page, but is not somewhere to jump back to.
+  const removed = new Set(demos.mine.length ? (await soft(db.prepare("SELECT id FROM demos WHERE owner_user_id = ? AND status = 'removed'").bind(user.id).all<{ id: string }>().then((r) => r.results), [])).map((r) => r.id) : []);
   const jump: Jump[] = [];
   const mine = [...sessions].sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at);
   const seated = (r: HapRow) => r.role === 'host' || r.role === 'going';
   for (const s of mine.filter((r) => r.live && seated(r)).slice(0, 1)) jump.push({ key: s.key, kind: 'live', title: s.title, sub: 'Live now', href: s.href, img: s.image, round: true, session: s });
-  const own = demos.mine.filter((x) => !x.finished).slice(0, 3);
+  const own = demos.mine.filter((x) => !x.finished && !removed.has(x.id)).slice(0, 3);
   for (const x of own) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: 'Demo', href: x.href, img: x.art, icon: 'wave', demo: x });
   for (const s of mine.filter((r) => !r.live).slice(0, 2)) jump.push({ key: s.key, kind: 'session', title: s.title, sub: s.role === 'invited' ? 'Invited' : 'Session', href: s.href, img: s.image, round: true, session: s });
   for (const x of demos.shared.filter((x) => !x.finished).slice(0, 2)) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: x.owner.name, href: x.href, img: x.art, icon: 'wave', demo: x });
   // Someone starting out: their real first steps lead (finish the profile, confirm the email), then the first Demo.
   const first = (steps?.steps ?? []).filter((s) => ['profile', 'email', 'live', 'photo'].includes(s.key)).slice(0, 1);
   for (const s of first) jump.unshift({ key: 'start:' + s.key, kind: 'start', title: s.title, sub: 'Start here', href: s.href, img: null, icon: 'person', step: s });
-  if (!demos.mine.length && !demos.shared.length) jump.splice(first.length + jump.filter((j) => j.kind === 'live').length, 0, { key: 'start:demo', kind: 'start', title: 'Upload demo', sub: 'Demo', href: '/demos/new', img: null, icon: 'plus', line: 'Only you can hear it until you choose otherwise.' });
+  // The first Demo, offered only to someone who can upload one now (the same gates the upload form has).
+  const canDemo = !!profile && user.emailConfirmed && (await soft(demosReady(db), false));
+  if (canDemo && !demos.mine.length && !demos.shared.length) jump.splice(first.length + jump.filter((j) => j.kind === 'live').length, 0, { key: 'start:demo', kind: 'start', title: 'Upload demo', sub: 'Demo', href: '/demos/new', img: null, icon: 'plus', line: 'Only you can hear it until you choose otherwise.' });
   const place = profile?.place_id ? PLACE_BY_ID.get(profile.place_id) : undefined;
   const metro = place ? PLACE_BY_ID.get(place.metroId) ?? place : undefined;
   if (metro) {
@@ -113,7 +117,8 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
     const m = PLACE_BY_ID.get(p.metroId) ?? p; const tz = tzForPlace(m); if (!tz) return;
     const c = cities.get(m.id); if (c) { c.n += me ? 0 : 1; c.me = c.me || me; } else cities.set(m.id, { city: m.name, tz, n: me ? 0 : 1, me, off: offset(tz) });
   };
-  if (profile && (profile.location_visibility ?? 'city') !== 'hidden') add(profile.place_id, true);
+  // Only where a member shows their city (or metro) anywhere else: "region" and "hidden" never name a city here either.
+  if (profile && ['city', 'metro'].includes(profile.location_visibility ?? 'city')) add(profile.place_id, true);
   for (const c of conn) add(c.place_id, false);
   const all = [...cities.values()];
   const line = all.some((c) => !c.me) ? all.sort((a, b) => Number(b.me) - Number(a.me) || b.n - a.n).slice(0, 6).sort((a, b) => a.off - b.off).map(({ off: _o, ...x }) => x) : [];
