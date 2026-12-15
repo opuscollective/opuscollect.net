@@ -6,10 +6,12 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { accessSummary, allInvites, earlyAccess } from '@/server/access';
 import { openNotes } from '@/server/help';
-import { funnel, returning } from '@/server/track';
+import { funnel } from '@/server/track';
 import { hasTable } from '@/server/schema';
 import { allMembers } from '@/server/revoke';
 import { linkedArtists } from '@/server/connected';
+import { insights } from '@/server/insights';
+import { ago, barHeights, share, weekNote } from '@/lib/insights';
 import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
@@ -21,13 +23,34 @@ const sum = await accessSummary(db);
 const invites = await allInvites(db);
 const since = Date.now() - 7 * 86_400_000;
 const events = await funnel(db, since);
-const back = await returning(db, since);
 const notes = await openNotes(db);
 const members = await allMembers(env);
 const artists = await linkedArtists(env);
+const ins = await insights(db);
+const bars = barHeights(ins.signups);
+const nowMs = Date.now();
+const topCity = Math.max(1, ...ins.cities.map((c) => c.n));
+const topSpec = Math.max(1, ...ins.specialties.map((c) => c.n));
+const people = (n: number) => n + (n === 1 ? ' member' : ' members');
+// What is waiting on someone, only when there is something.
+const waiting = [
+  ins.waiting.reports && { n: ins.waiting.reports, t: ins.waiting.reports === 1 ? 'open report' : 'open reports', href: '/account/moderation' },
+  ins.waiting.feedback && { n: ins.waiting.feedback, t: ins.waiting.feedback === 1 ? 'note from a member' : 'notes from members', href: '#ea-told' },
+  ins.waiting.errors && { n: ins.waiting.errors, t: ins.waiting.errors === 1 ? 'browser error' : 'browser errors', href: '#ea-told' },
+  ins.waiting.unconfirmed && { n: ins.waiting.unconfirmed, t: 'not confirmed yet', href: '#ea-members' },
+  ins.waiting.noProfile && { n: ins.waiting.noProfile, t: 'confirmed, no live profile', href: '#ea-members' },
+  ins.waiting.requests && { n: ins.waiting.requests, t: ins.waiting.requests === 1 ? 'connection request unanswered' : 'connection requests unanswered', href: '' },
+].filter(Boolean) as { n: number; t: string; href: string }[];
 const origin = Astro.url.origin;
 const gated = earlyAccess(env);
 const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
+const DID: Record<string, string> = {
+  account_created: 'created an account', email_confirmed: 'confirmed their email', profile_published: 'published a profile', work_added: 'added a work',
+  connection_sent: 'asked to connect', connection_accepted: 'accepted a connection', message_sent: 'sent a message', session_started: 'started a session',
+  session_asked: 'asked to join a session', session_joined: 'got into a session', studio_listed: 'listed a studio', booking_requested: 'asked to book a studio',
+  demo_uploaded: 'uploaded a Demo', demo_published: 'made a Demo public', demo_request: 'asked to work on a Demo', demo_contribution: 'sent a contribution',
+  invite_made: 'invited someone', report_made: 'reported something', feedback_sent: 'told us something',
+};
 const LABEL: Record<string, string> = {
   account_created: 'Created an account', email_confirmed: 'Confirmed their email', profile_published: 'Published a profile', work_added: 'Added a work',
   connection_sent: 'Asked to connect', connection_accepted: 'Accepted a connection', message_sent: 'Sent a message', session_started: 'Started a session',
@@ -43,7 +66,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Early access</h1>
-          <p class="pg-sub">Who has joined, invitations, what members are doing and what they told us. Every number is a real count.</p>
+          <p class="pg-sub">Who has joined, how far they got and what they are doing. Every number is a real count.</p>
         </div>
         <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation{sum.openReports ? ` (${sum.openReports} open)` : ''}</a></div>
       </header>
@@ -54,10 +77,91 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         <li><b>{sum.accounts}</b><small>Accounts</small></li>
         <li><b>{sum.confirmed}</b><small>Confirmed</small></li>
         <li><b>{sum.published}</b><small>Live profiles</small></li>
-        <li><b>{sum.studios}</b><small>Studios</small></li>
+        <li><b>{ins.active.today}</b><small>Opened Opus today</small></li>
+      </ul>
+      {waiting.length > 0 && (
+        <ul class="ea__wait" role="list" aria-label="Waiting">
+          {waiting.map((w) => <li>{w.href ? <a href={w.href}><b>{w.n}</b> {w.t}</a> : <span><b>{w.n}</b> {w.t}</span>}</li>)}
+        </ul>
+      )}
+
+      <div class="ea__two">
+        <section aria-labelledby="ea-su">
+          <div class="sec-head ea__h"><h2 id="ea-su">Sign-ups</h2></div>
+          <p class="ea__lead">{ins.signupsWeek} in the last 7 days, {ins.signupsPrevWeek} in the 7 before.</p>
+          <ol class="ea__chart" role="list" aria-label="New accounts a day, last 14 days, Central Time">
+            {ins.signups.map((d, i) => (
+              <li title={d.weekday + ' ' + d.label + ': ' + d.n} class:list={{ 'is-today': i === ins.signups.length - 1 }}>
+                <span class="ea__num">{d.n || ''}</span>
+                <span class="ea__bar" style={'height:' + bars[i] + '%'} data-empty={d.n === 0 ? '' : undefined}></span>
+                <span class="ea__day"><span class="sr-only">{d.label}: {d.n}</span><span aria-hidden="true">{i % 2 === 1 || i === ins.signups.length - 1 ? d.label.replace(/^\w+ /, '') : ''}</span></span>
+              </li>
+            ))}
+          </ol>
+          <p class="ea__cap">{ins.signups[0]?.label} to today. Days are Central Time.</p>
+        </section>
+        <section aria-labelledby="ea-fn">
+          <div class="sec-head ea__h"><h2 id="ea-fn">Onboarding</h2></div>
+          <p class="ea__lead">Everyone so far, as things stand now.</p>
+          <ol class="ea__fn" role="list">
+            {ins.funnel.map((f) => (
+              <li>
+                <span class="ea__fnl">{f.label}</span>
+                <b>{f.n}</b>
+                <span class="ea__pct">{f.ofFirst}%</span>
+                <span class="ea__track" aria-hidden="true"><i style={'width:' + f.ofFirst + '%'}></i></span>
+              </li>
+            ))}
+          </ol>
+          <p class="ea__cap">Percent of all accounts.</p>
+        </section>
+      </div>
+
+      <div class="sec-head ea__h"><h2>Activity</h2></div>
+      <ul class="ea__stats" role="list">
+        {ins.activity.map((a) => <li><b>{a.total}</b><small>{a.label}</small><em>{weekNote(a.week)}</em></li>)}
       </ul>
 
+      <div class="ea__two">
+        <section aria-labelledby="ea-act">
+          <div class="sec-head ea__h"><h2 id="ea-act">Members, last 7 days</h2></div>
+          <p class="ea__lead">{people(ins.active.week)} opened Opus; {ins.active.returning} on two or more days. {ins.active.month} in the last 30 days.</p>
+          <ul class="ea__ev" role="list">
+            {events.filter((e) => e.name !== 'came_back' && (e.people > 0 || ['account_created', 'profile_published', 'connection_sent', 'session_started'].includes(e.name))).map((e) => <li><span>{LABEL[e.name] ?? e.name}</span><b>{e.people}</b></li>)}
+          </ul>
+          <p class="ea__cap">People, counted once each.</p>
+        </section>
+        <section aria-labelledby="ea-rc">
+          <div class="sec-head ea__h"><h2 id="ea-rc">Latest</h2></div>
+          {ins.recent.length === 0 ? <div class="state"><h3>Nothing yet</h3><p>What members do shows here as it happens.</p></div> : (
+            <ul class="ea__ev ea__ev--rc" role="list">
+              {ins.recent.map((r) => <li><span>{r.handle ? <a href={'/' + r.handle}>{r.who}</a> : r.who ?? 'Someone without a profile'} {DID[r.name] ?? r.name}</span><small>{ago(r.at, nowMs)}</small></li>)}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {(ins.cities.length > 0 || ins.specialties.length > 0) && (
+        <div class="ea__two">
+          <section aria-labelledby="ea-ct">
+            <div class="sec-head ea__h"><h2 id="ea-ct">Cities</h2></div>
+            <p class="ea__lead">Live profiles in {ins.cityCount} {ins.cityCount === 1 ? 'city' : 'cities'}.</p>
+            <ol class="ea__rank" role="list">
+              {ins.cities.map((c) => <li><span>{c.label}</span><b>{c.n}</b><span class="ea__track" aria-hidden="true"><i style={'width:' + share(c.n, topCity) + '%'}></i></span></li>)}
+            </ol>
+          </section>
+          <section aria-labelledby="ea-sp">
+            <div class="sec-head ea__h"><h2 id="ea-sp">Specialties</h2></div>
+            <p class="ea__lead">Live profiles by Primary Specialty.</p>
+            <ol class="ea__rank" role="list">
+              {ins.specialties.map((c) => <li><span>{c.label}</span><b>{c.n}</b><span class="ea__track" aria-hidden="true"><i style={'width:' + share(c.n, topSpec) + '%'}></i></span></li>)}
+            </ol>
+          </section>
+        </div>
+      )}
+
       <div class="sec-head ea__h"><h2>Invitations</h2></div>
+      {ins.invites.links > 0 && <p class="ea__lead ea__lead--gap">{ins.invites.used} of {ins.invites.places} places used across {ins.invites.links} {ins.invites.links === 1 ? 'link' : 'links'}; {ins.invites.live} still open. {people(ins.invites.joinedByInvite)} joined by invitation.</p>}
       <form class="ea__make" data-make>
         <label class="field"><span>Who it’s for</span><input class="input" name="note" maxlength="80" placeholder="Atlanta producers, Dec 14" /></label>
         <label class="field"><span>People</span><input class="input" name="uses" type="number" min="1" max="500" value="1" inputmode="numeric" /></label>
@@ -81,7 +185,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
       )}
 
 
-      <div class="sec-head ea__h"><h2>Members</h2></div>
+      <div class="sec-head ea__h" id="ea-members"><h2>Members</h2></div>
       <p class="ea__lead">Ending someone’s access signs them out everywhere at once and keeps them out. Their account and work stay; you can restore them.</p>
       {members.length === 0 ? <div class="state"><h3>Nobody yet</h3><p>People appear here as they join with an invitation.</p></div> : (
         <ul class="ea__list" role="list">
@@ -102,13 +206,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         </ul>
       )}
 
-      <div class="sec-head ea__h"><h2>What members did, last 7 days</h2></div>
-      <p class="ea__lead">People, counted once each. {back} {back === 1 ? 'member' : 'members'} came back on a second day.</p>
-      <ul class="ea__ev" role="list">
-        {events.filter((e) => e.people > 0 || ['account_created', 'profile_published', 'connection_sent', 'session_started'].includes(e.name)).map((e) => <li><span>{LABEL[e.name] ?? e.name}</span><b>{e.people}</b></li>)}
-      </ul>
-
-      <div class="sec-head ea__h"><h2>What members told us</h2></div>
+      <div class="sec-head ea__h" id="ea-told"><h2>What members told us</h2></div>
       {notes.length === 0 ? <div class="state"><h3>Nothing waiting</h3><p>Notes, ideas and browser errors members send from Help and feedback show up here.</p></div> : (
         <ul class="ea__notes" role="list">
           {notes.map((n) => (
@@ -161,10 +259,38 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((b) => b.addEventListener('click', async () => { await post('/api/help', { close: b.dataset.close }); b.closest('li')?.remove(); }));
 </script>
 <style>
-  .ea__facts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
+  .ea__facts { display: grid; grid-template-columns: max-content max-content repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
   .ea__facts li { padding: 14px 16px; }
-  .ea__facts b { display: block; font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .ea__facts b { display: block; white-space: nowrap; font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; }
   .ea__facts small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__wait { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .ea__wait a, .ea__wait span { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); color: var(--text-2); text-decoration: none; }
+  .ea__wait b { color: var(--text); font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
+  @media (hover: hover) { .ea__wait a:hover { background: var(--fill-2); color: var(--text); } }
+  .ea__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(32px, 5vw, 64px); align-items: start; }
+  .ea__cap { margin: 10px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__lead--gap { margin-bottom: 16px; }
+  .ea__chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 196px; margin: 18px 0 0; padding: 0; list-style: none; }
+  .ea__chart li { display: grid; grid-template-rows: 18px minmax(0, 1fr) 18px; justify-items: center; align-items: end; gap: 4px; min-width: 0; }
+  .ea__num { font-size: var(--fs-meta); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; line-height: 1; }
+  .ea__bar { width: 100%; max-width: 28px; min-height: 2px; border-radius: var(--r-xs) var(--r-xs) 1px 1px; background: var(--text); }
+  .ea__bar[data-empty] { background: var(--line-strong, var(--fill-2)); }
+  .ea__day { font-size: var(--fs-meta); color: var(--text-3); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ea__chart .is-today .ea__day { color: var(--text); }
+  .ea__fn, .ea__rank { margin: 12px 0 0; padding: 0; list-style: none; }
+  .ea__fn li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 6px 12px; align-items: baseline; padding: 11px 0; font-size: var(--fs-ui); }
+  .ea__rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; padding: 11px 0; font-size: var(--fs-ui); }
+  .ea__fn b, .ea__rank b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
+  .ea__pct { font-size: var(--fs-meta); color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+  .ea__track { grid-column: 1 / -1; height: 4px; border-radius: var(--r-pill); background: var(--fill-2); overflow: hidden; }
+  .ea__track i { display: block; height: 100%; border-radius: inherit; background: var(--text); }
+  .ea__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
+  .ea__stats li { display: grid; padding: 14px 16px; }
+  .ea__stats b { font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .ea__stats small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__stats em { min-height: 1.3em; font-style: normal; font-size: var(--fs-meta); color: var(--text-2); }
+  .ea__ev--rc small { flex: none; font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
+  .ea__ev--rc a { font-weight: var(--fw-ui); }
   .ea__lead { margin: -4px 0 0; font-size: var(--fs-body); color: var(--text-2); }
   .ea__h { margin: clamp(36px, 5vw, 56px) 0 14px; }
   .ea__make { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px auto; gap: 12px; align-items: end; }
@@ -179,7 +305,10 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   .ea__meta { margin: 0; font-size: var(--fs-meta); color: var(--text-3); }
   .ea__body { margin: 6px 0 10px; font-size: var(--fs-ui); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media (max-width: 720px) {
-    .ea__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ea__facts, .ea__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ea__two { grid-template-columns: 1fr; }
+    .ea__facts b { white-space: normal; }
+    .ea__chart { gap: 3px; height: 168px; }
     .ea__make { grid-template-columns: 1fr 1fr; } .ea__make .field:first-child, .ea__make .btn-app { grid-column: 1 / -1; }
     .ea__list li { grid-template-columns: 1fr; gap: 6px; }
   }
