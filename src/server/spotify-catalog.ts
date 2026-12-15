@@ -6,7 +6,7 @@
  *  - Get Artist's Albums: albums and singles for "Find my releases" on /works/add, a review list the member adds from.
  * Everything here fails quietly (null / []): Spotify being slow or refusing never breaks a page.
  */
-import { SPOTIFY_ID, parseArtistAlbums, type ArtistRelease } from '@/lib/connected';
+import { SPOTIFY_ID, parseArtistAlbums, parseArtistSearch, type ArtistHit, type ArtistRelease } from '@/lib/connected';
 import { spotifyOn, spotifyToken } from './works-lookup';
 
 const API = 'https://api.spotify.com/v1';
@@ -46,4 +46,12 @@ export async function artistReleases(env: Env, id: string): Promise<ArtistReleas
   }
   const seen = new Set<string>();
   return out.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Artist pages by name, for a member finding their own. `null` = Spotify did not answer. */
+export async function searchSpotifyArtists(env: Env, q: string): Promise<ArtistHit[] | null> {
+  const term = q.replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (term.length < 2) return [];
+  const d = await get(env, `/search?type=artist&limit=8&q=${encodeURIComponent(term)}`);
+  return d ? parseArtistSearch(d) : null;
 }

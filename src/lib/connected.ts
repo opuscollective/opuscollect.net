@@ -212,6 +212,22 @@ export function parseArtistAlbums(raw: unknown): ArtistRelease[] {
   return out;
 }
 
+/** Artists from Spotify's search (type=artist), for "Find your artist page": name, picture and the page's address. */
+export interface ArtistHit { id: string; name: string; image: string | null; url: string }
+export function parseArtistSearch(raw: unknown): ArtistHit[] {
+  const items = (raw as { artists?: { items?: unknown[] } } | null)?.artists?.items;
+  if (!Array.isArray(items)) return [];
+  const out: ArtistHit[] = [];
+  for (const it of items) {
+    const a = it as { id?: unknown; name?: unknown; images?: { url?: unknown; width?: unknown }[] } | null;
+    if (typeof a?.id !== 'string' || !SPOTIFY_ID.test(a.id) || typeof a.name !== 'string' || !a.name.trim()) continue;
+    const imgs = Array.isArray(a.images) ? a.images.filter((i) => typeof i?.url === 'string' && /^https:\/\/i\.scdn\.co\//.test(i.url as string)) : [];
+    const pick = imgs.find((i) => Number(i.width) <= 320 && Number(i.width) >= 160) ?? imgs[0];
+    out.push({ id: a.id, name: a.name.trim().slice(0, 120), image: pick ? String(pick.url) : null, url: `https://open.spotify.com/artist/${a.id}` });
+  }
+  return out;
+}
+
 /**
  * Spotify's code traded for who the person is: the token request (PKCE: the verifier, never a client secret), then
  * Get Current User's Profile. `fetchFn` is passed in so tests can stand in for Spotify. The token never leaves this

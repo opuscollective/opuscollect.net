@@ -604,6 +604,43 @@ async function sameWork(db: D1Database, userId: string, title: string, artist: s
   )) ?? null;
 }
 
+/** Copies a catalogue's cover into R2 for a work. Returns the key, or null when there was no usable artwork. */
+async function keepArtwork(env: Env, id: string, url: string): Promise<string | null> {
+  if (!url) return null;
+  try {
+    const { fetchArtwork } = await import('./works-lookup');
+    const { body: img, type } = await fetchArtwork(url);
+    if (type === 'image/png') throw new Error('png');
+    const key = `r/${id}/cover-${randomId(12)}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
+    await env.MEDIA.put(key, img, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined);
+    await env.DB.prepare('UPDATE releases SET cover_key = ? WHERE id = ?').bind(key, id).run();
+    return key;
+  } catch { return null; /* no artwork: the tile draws its own face */ }
+}
+
+/**
+ * A work the member already has, found again in a catalogue (Bogo 2026-12-15: "I readded scenic and it didnt update"):
+ * what the work is missing is filled from what the catalogue showed. A cover when it has none, the date when it has
+ * none, and the listen links it doesn't have yet. Nothing the member set is replaced.
+ */
+async function refreshFromCatalogue(env: Env, id: string, w: Record<string, unknown>): Promise<string[]> {
+  const row = await env.DB.prepare('SELECT cover_key, release_date, links FROM releases WHERE id = ?').bind(id).first<{ cover_key: string | null; release_date: string | null; links: string }>();
+  if (!row) return [];
+  const did: string[] = [];
+  if (!row.cover_key && (await keepArtwork(env, id, str(w.artwork, 400)))) did.push('cover');
+  const have = parse<Record<string, string>>(row.links, {});
+  const links = { ...readLinks(w.links), ...have };
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(w.releaseDate, 10)) && !row.release_date ? str(w.releaseDate, 10) : null;
+  const moreLinks = Object.keys(links).length > Object.keys(have).length;
+  if (moreLinks) did.push('links');
+  if (date) did.push('date');
+  if (moreLinks) await env.WAITLIST.delete(`rmeta:v1:${id}`).catch(() => undefined); // release details are read again with the new links
+  if (moreLinks || date) await env.DB.prepare('UPDATE releases SET links = ?, release_date = coalesce(?, release_date), released = CASE WHEN ? IS NOT NULL THEN 1 ELSE released END, updated_at = ? WHERE id = ?')
+    .bind(JSON.stringify(links), date, date, now(), id).run();
+  else if (did.length) await env.DB.prepare('UPDATE releases SET updated_at = ? WHERE id = ?').bind(now(), id).run();
+  return did;
+}
+
 export async function quickCredit(env: Env, user: SessionUser, body: QuickCreditInput) {
   const db = env.DB;
   const w = (body.work && typeof body.work === 'object' ? body.work : {}) as Record<string, unknown>;
@@ -619,19 +656,13 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
     const has = await db.prepare('SELECT 1 FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL').bind(same.id, user.id, role).first();
     if (!has) await db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
       .bind(randomId(), same.id, role, user.id, me.display_name, user.id, t, t).run();
-    return { id: same.id, existing: true, published: true };
+    const refreshed = await refreshFromCatalogue(env, same.id, w);
+    return { id: same.id, existing: true, published: true, refreshed };
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(str(w.releaseDate, 10)) ? str(w.releaseDate, 10) : '';
   const { id } = await createRelease(env, user, { quick: true, skipSame: true, past: !!date, title, kind: w.kind, role, artist: role === 'primary-artist' ? '' : artist || 'Unknown artist', releaseDate: date, links: w.links });
   // The artwork the search showed, kept on Opus so the profile never depends on another site's image.
-  try {
-    const { fetchArtwork } = await import('./works-lookup');
-    const { body: img, type } = await fetchArtwork(str(w.artwork, 400));
-    if (type === 'image/png') throw new Error('png');
-    const key = `r/${id}/cover-${randomId(12)}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
-    await env.MEDIA.put(key, img, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined);
-    await db.prepare('UPDATE releases SET cover_key = ? WHERE id = ?').bind(key, id).run();
-  } catch { /* no artwork: the tile draws its own face */ }
+  await keepArtwork(env, id, str(w.artwork, 400));
   let published = false;
   if (me.status === 'published') { try { await setReleaseStatus(env, user, id, true); published = true; } catch { /* stays a draft in My Works */ } }
   return { id, existing: false, published };

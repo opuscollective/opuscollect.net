@@ -11,6 +11,7 @@ import WorkCard from '@/components/works/WorkCard.astro';
 import { roleLabel } from '@/data/music';
 import { listMyReleases, myCreditRequests } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
+import { spotifyOn } from '@/server/works-lookup';
 import '@/styles/app.css';
 import '@/styles/music.css';
 import '@/styles/works.css';
@@ -79,7 +80,7 @@ const none = !failed && releases.length === 0;
         <div class="state wk-empty">
           <span class="state__ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg></span>
           <h3>No works yet</h3>
-          <div class="state__acts"><a class="btn-app" href="/works/add">Add a work</a><button class="btn-app btn-app--ghost" type="button" data-add-work>Add by hand</button></div>
+          <div class="state__acts"><a class="btn-app" href="/works/add">Add a work</a>{spotifyOn(Astro.locals.runtime.env) && <a class="btn-app btn-app--ghost" href="/works/spotify">From Spotify</a>}<button class="btn-app btn-app--ghost" type="button" data-add-work>Add by hand</button></div>
         </div>
       )}
 
@@ -87,7 +88,7 @@ const none = !failed && releases.length === 0;
         <section class="wk-sec" aria-labelledby="mw-out">
           <div class="sec-head"><h2 id="mw-out">On your profile <span>{out.length}</span></h2><button type="button" data-add-work>Add by hand</button></div>
           <ul class="wk-grid" role="list">{out.map((r) => (
-            <li><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `${r.pending} waiting` : undefined} statusTone="wait" /></li>
+            <li class="mw-item" data-work={r.id} data-title={r.title}><button type="button" class="icon-btn mw-more" data-more aria-label={'More for ' + r.title}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `${r.pending} waiting` : undefined} statusTone="wait" /></li>
           ))}</ul>
         </section>
       )}
@@ -96,7 +97,7 @@ const none = !failed && releases.length === 0;
         <section class="wk-sec" aria-labelledby="mw-drafts">
           <div class="sec-head"><h2 id="mw-drafts">Drafts <span>{building.length}</span></h2></div>
           <ul class="wk-grid" role="list">{building.map((r) => (
-            <li><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `Draft · ${r.pending} waiting` : 'Draft'} statusTone="draft" /></li>
+            <li class="mw-item" data-work={r.id} data-title={r.title}><button type="button" class="icon-btn mw-more" data-more aria-label={'More for ' + r.title}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `Draft · ${r.pending} waiting` : 'Draft'} statusTone="draft" /></li>
           ))}</ul>
         </section>
       )}
@@ -106,10 +107,40 @@ const none = !failed && releases.length === 0;
       )}
     </div>
   </section>
+  <dialog class="sheet" id="mw-sheet" aria-labelledby="mw-sheet-t">
+    <div class="sheet__head"><h2 id="mw-sheet-t" data-mw-title></h2></div>
+    <div class="sheet__body mw-rows">
+      <a class="menu__row" data-mw-edit href="/works/mine">Edit details</a>
+      <a class="menu__row" data-mw-page href="/works/mine">Open its page</a>
+      <button type="button" class="menu__row mw-del" data-mw-delete>Delete work</button>
+    </div>
+  </dialog>
   <AddWork profile={profile ?? null} />
 </BaseLayout>
 
 <script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
+  const sheet = document.querySelector<HTMLDialogElement>('#mw-sheet')!;
+  let cur: HTMLElement | null = null;
+  document.querySelectorAll<HTMLButtonElement>('[data-more]').forEach((b) => b.addEventListener('click', () => {
+    cur = b.closest<HTMLElement>('[data-work]')!;
+    sheet.querySelector('[data-mw-title]')!.textContent = cur.dataset.title ?? '';
+    sheet.querySelector<HTMLAnchorElement>('[data-mw-edit]')!.href = '/works/' + cur.dataset.work;
+    sheet.querySelector<HTMLAnchorElement>('[data-mw-page]')!.href = '/r/' + cur.dataset.work;
+    sheet.showModal();
+  }));
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+  sheet.querySelector('[data-mw-delete]')!.addEventListener('click', async () => {
+    const li = cur; if (!li) return;
+    sheet.close();
+    if (!(await confirmSheet({ title: 'Delete ' + (li.dataset.title ?? 'this work') + '?', text: 'It leaves your profile for good, with every credit on it.', yes: 'Delete work' }))) return;
+    const toast = (window as unknown as { opusToast?: (m: string, o?: { error?: boolean }) => void }).opusToast;
+    try {
+      const r = await fetch('/api/releases/' + li.dataset.work, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'delete' }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'That didn’t delete. Try again.');
+      location.reload();
+    } catch (err) { toast?.((err as Error).message, { error: true }); }
+  });
   document.querySelectorAll<HTMLButtonElement>('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
     const li = b.closest<HTMLElement>('[data-credit]')!;
     const err = li.querySelector<HTMLElement>('[data-answer-err]')!;
@@ -122,6 +153,12 @@ const none = !failed && releases.length === 0;
 </script>
 
 <style>
+  .mw-item { position: relative; }
+  .mw-more { position: absolute; z-index: 1; top: 8px; right: 8px; background: var(--bg); box-shadow: 0 0 0 1px var(--line-faint); }
+  .mw-more svg { fill: currentColor; stroke: none; }
+  .mw-rows { display: grid; gap: 2px; padding-top: 0; }
+  .mw-rows .menu__row { width: auto; margin: 0 -12px; text-decoration: none; }
+  .mw-del { color: var(--danger); }
   .mw-err { margin: 6px 0 0; font-size: var(--fs-meta); color: var(--danger); }
   .mw-err:empty { display: none; }
 </style>

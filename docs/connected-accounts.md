@@ -62,6 +62,8 @@ Not built (proposal): showing the linked artist on the profile as a quiet "Liste
 
 With a linked artist id, **Find my releases** on `/works/add` asks Get Artist's Albums with the app token (albums and singles; up to 30; Spotify's own art and links). The results appear as the same cards as search. Each one is added only when the member taps it and then taps what they did on it, through the existing quick-add path. **No release is credited automatically.** Credits stay Self-reported, as today. If Spotify doesn't answer, the page says so and offers Try again or search. Get Artist and Get Artist's Albums are still on the Personal tier ([migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide)). Release details (©, ℗, UPC, label) keep coming from `release-meta.ts`.
 
+**2026-12-15, bulk import** (`/works/spotify`, Bogo's ask): the member finds their artist page by name (`GET /api/connect/artists`, Search with type=artist, app token), confirms it, and adds every chosen release in one press as Primary Artist, self-reported. Offered right after setup. Not run against Spotify from the sandbox.
+
 Next steps worth doing (not built): mark releases already on the profile; a "new release" note when the artist page gains one, checked only when the member opens Works (no timer); streaming links to the artist page on the profile.
 
 ## 5. Apple Music (MusicKit)
