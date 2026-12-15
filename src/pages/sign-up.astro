@@ -42,7 +42,6 @@ const door = adminDoor ? '&team=1' : '';
 const OPTIONS = [
   { key: 'individual', title: 'Individual', line: 'Artists and professionals', href: '/sign-up?setup=individual' + door },
   { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' + door },
-  { key: 'label', title: 'Label', line: 'Labels and organizations', href: '', soon: true },
 ];
 // One confirmation for every way in (Spotify, Discord, email); the server still needs both yeses (consent.ts).
 // With a Spotify or Discord button it stands above them, so it is read before any of them is pressed; otherwise under the password.
@@ -88,15 +87,14 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
                   <span class="au__ico" aria-hidden="true">
                     {o.key === 'individual' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="15" r="7.5"/><path d="M9 42c0-8.3 6.7-14 15-14s15 5.7 15 14"/></svg>}
                     {o.key === 'group' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="16" r="6.5"/><circle cx="32" cy="18" r="5.5"/><path d="M4 41c0-7.5 5.8-12.5 13-12.5S30 33.500 30 41"/><path d="M30.500 29c6.500-.6 13.500 3.500 13.500 11.500"/></svg>}
-                    {o.key === 'label' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 43V9.500L30 5v38"/><path d="M30 18l8 3v22"/><path d="M5 43h38"/><path d="M16 15h8M16 21h8M16 27h8M16 33h8" /></svg>}
                   </span>
                   <span><b>{o.title}</b><small>{o.line}</small></span>
-                  {o.soon ? <span class="au__soon">Coming soon</span> : <span class="au__go" aria-hidden="true">→</span>}
+                  <span class="au__go" aria-hidden="true">→</span>
                 </>
               );
               return (
                 <li>
-                  {o.soon ? <div class="au__opt is-soon" aria-disabled="true">{inner}</div> : <a class="au__opt" href={o.href}>{inner}</a>}
+                  <a class="au__opt" href={o.href}>{inner}</a>
                 </li>
               );
             })}
