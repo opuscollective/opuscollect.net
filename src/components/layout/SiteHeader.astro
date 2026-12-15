@@ -73,7 +73,8 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
 
     <div class="hdr__actions">
       <ThemeSwitch variant="icon" />
-      <a href={ACCOUNT.signIn.href} class="hdr__signin" data-auth-out>{ACCOUNT.signIn.label}</a>
+      {/* Not on the sign-in page itself: a link to where you already are. */}
+      {Astro.url.pathname.replace(/\/$/, '') !== '/sign-in' && <a href={ACCOUNT.signIn.href} class="hdr__signin" data-auth-out>{ACCOUNT.signIn.label}</a>}
       {!PRIVATE_EARLY_ACCESS && <a href={ACCOUNT.join.href} class="hdr__join" data-auth-out>{ACCOUNT.join.label}</a>}
 
       {/* Phones: the member's own page is the round picture here (the tab bar holds Home, World, Demos, Sessions, Messages). */}
