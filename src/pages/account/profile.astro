@@ -145,7 +145,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
           <div class="panel">
             <div class="form">
               <label class="field"><span>Public location</span>
-                <select class="select" name="locationVisibility">
+                <select class="select" name="locationVisibility" id="visibility">
                   <option value="city" selected={!p || p.locationVisibility === 'city' || p.locationVisibility === 'metro' || p.locationVisibility === 'region'}>Show my city</option>
                   <option value="hidden" selected={p?.locationVisibility === 'hidden'}>Don’t show my city (not on the map)</option>
                 </select>

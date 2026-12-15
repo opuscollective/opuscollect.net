@@ -165,6 +165,14 @@ export const NAV_ICONS: Record<string, string> = {
   presence: '<circle cx="12" cy="12" r="3"/><path d="M6.500 6.500a8 8 0 0 0 0 11M17.500 6.500a8 8 0 0 1 0 11"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
   out: '<path d="M10 4.500H6.500A1.500 1.500 0 0 0 5 6v12a1.500 1.500 0 0 0 1.500 1.500H10M15 8l4 4-4 4M9.500 12H19"/>',
+  idcard: '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><circle cx="9" cy="11" r="2"/><path d="M6 15.500c.500-1.500 1.600-2.300 3-2.300s2.500.800 3 2.300M14.500 10h3.500M14.500 13.500h3.500"/>',
+  key: '<circle cx="8.500" cy="14.500" r="3.500"/><path d="m11.200 12 7.300-7.300M15.500 7.500l2.500 2.500M13 10l1.800 1.800"/>',
+  lock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/>',
+  mail: '<rect x="3.500" y="6" width="17" height="12.500" rx="2"/><path d="m4.500 8 7.500 5.500L19.500 8"/>',
+  eye: '<path d="M2.800 12S6 6 12 6s9.200 6 9.200 6S18 18 12 18 2.800 12 2.800 12z"/><circle cx="12" cy="12" r="2.700"/>',
+  block: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
+  image: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.600"/><path d="m4.500 17 5-4.500 3.500 3 2.500-2 4 3.500"/>',
+  spark: '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M6.500 6.500l2.500 2.500M15 15l2.500 2.500M17.500 6.500 15 9M9 15l-2.500 2.500"/>',
   back: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   go: '<path d="m9.500 5.500 6.500 6.500-6.500 6.500"/>',
   wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
@@ -173,11 +181,12 @@ export const NAV_ICONS: Record<string, string> = {
 /** A member's "More": the one list behind the rail's More button on desktop (Bogo 2026-12-14: the menu was cluttered; it is
  *  at most five rows and Sign out, drawn like Instagram's). Appearance opens a second view in the same panel (theme and
  *  motion). Everything that used to be here lives where a member would look for it: Network is a tab, My Cities, Works,
- *  Services, Studios and Events are Home tiles and Settings rows, About and Privacy are at the foot of Settings.
+ *  Services and Studios are Home tiles and drawer rows (they are places, not settings: Settings no longer lists them,
+ *  2026-12-15), About and Privacy are in Settings, About. Events has no navigation entry; its pages remain.
  *  Keep it short; ask Bogo before adding. */
 export const MEMBER_MORE = [
   { label: 'Settings', href: '/account', icon: 'gear' },
-  { label: 'Appearance', href: '/account#st-look', icon: 'appearance', view: 'appearance' },
+  { label: 'Appearance', href: '/account/settings/appearance', icon: 'appearance', view: 'appearance' },
   { label: 'Invite', href: '/account/invite', icon: 'invite' },
   { label: 'Help', href: '/account/help', icon: 'help' },
 ] as const;

@@ -4,12 +4,11 @@
  * One button: Discord's own screen asks which server, and its events then show in World as live sessions,
  * marked Remote. Few words, one action. Rules live in src/server/discord.ts.
  */
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import SettingsShell from '@/components/settings/SettingsShell.astro';
 import { discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
 import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
 import { gatewayStatus } from '@/server/gateway';
 import { BOT_NEEDS } from '@/lib/session-room';
-import '@/styles/app.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -32,15 +31,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 const raw = Astro.url.searchParams.get('note');
 const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
 ---
-<BaseLayout title="Discord" noindex assistant={false}>
-  <section class="app">
-    <div class="pg pg--read dsc">
-      <header class="pg-head">
-        <div>
-          <h1 class="pg-title dsc__h"><i class="dc-mark" aria-hidden="true"></i>Discord</h1>
-          <p class="pg-sub">Opus keeps your Discord name only. It can’t read messages.</p>
-        </div>
-      </header>
+<SettingsShell section="connected" title="Discord" sub={'Opus keeps your Discord name only. It can’t read messages.'} parent={{ label: 'Connected accounts', href: '/account/connected' }}>
 
       {connected && <p class="notice notice--ok dsc__note" role="status">{connected} is connected.</p>}
       {note && <p class="notice dsc__note" role="alert">{note}</p>}
@@ -99,9 +90,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
           {bot?.inServer && !bot.ok && <p class="pg-sub dsc__fix">In Discord: Server Settings, Roles, the Opus bot’s role, then switch on what is missing.</p>}
         </section>
       )}
-    </div>
-  </section>
-</BaseLayout>
+    </SettingsShell>
 
 <style>
   .dsc__ok { flex: none; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }

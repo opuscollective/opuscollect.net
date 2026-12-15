@@ -53,6 +53,9 @@
   --warn-line: rgba(150, 110, 30, 0.45);
 
   --shadow-c: rgba(10, 10, 10, 0.14);
+  --silver: #9a9a9a;           /* the one restrained accent: a selected marker, a control's edge. Neutral, never tinted. */
+  --edge: inset 0 0 0 1px rgba(10, 10, 10, 0.06), 0 1px 2px rgba(10, 10, 10, 0.06);   /* a raised control standing on a fill: selected segment, switch thumb */
+  --edge-top: inset 0 1px 0 rgba(255, 255, 255, 0.9);   /* the light a grouped surface catches on its top edge */
   --shadow-pop: 0 18px 48px -12px rgba(10, 10, 10, 0.22), 0 0 0 1px var(--line);
   --paper-band: #ffffff;       /* "paper" editorial sections */
   --wordmark: #ededed;         /* oversized footer wordmark */
@@ -120,6 +123,9 @@
   --warn-line: rgba(214, 180, 110, 0.4);
 
   --shadow-c: rgba(0, 0, 0, 0.5);
+  --silver: #c8c8c8;
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --edge-top: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
   --paper-band: #ffffff;
   --wordmark: #111111;
@@ -151,6 +157,7 @@
     --accent: #a9c7ec; --accent-strong: #d6e4f5; --accent-soft: rgba(169, 199, 236, 0.14); --accent-line: rgba(169, 199, 236, 0.4); --on-accent: #0a1220;
     --live: #9fcaa9; --live-soft: rgba(159, 202, 169, 0.14); --now: #ff5a4f; --now-soft: rgba(255, 90, 79, 0.26);
     --danger: #e58a7f; --danger-line: rgba(229, 138, 127, 0.4); --danger-soft: rgba(229, 138, 127, 0.08); --warn-line: rgba(214, 180, 110, 0.4);
+    --silver: #c8c8c8; --edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.5); --edge-top: inset 0 1px 0 rgba(255, 255, 255, 0.045);
     --shadow-c: rgba(0, 0, 0, 0.5); --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
     --paper-band: #ffffff; --wordmark: #111111; --logo-filter: none;
     --map-bg: #0a0a0a; --map-water: #05080d; --map-land: #101010; --map-park: #0d1311; --map-border: rgba(214, 224, 240, 0.22);

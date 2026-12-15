@@ -1,0 +1,94 @@
+/* Settings (Bogo 2026-12-15): a category column and a content pane on desktop and tablet; an index and subpages on
+   phones. Only what is particular to Settings lives here; rows, switches, segments, sheets and buttons are the shared
+   ones in system.css. No glass and no globe here: the precision of the sign-in family, on plain matte surfaces. */
+.set { --set-side: 296px; display: grid; grid-template-columns: var(--set-side) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
+
+/* ---- The column ---- */
+.set__side { position: sticky; top: 24px; min-width: 0; display: grid; gap: 20px; }
+.set__name { margin: 0; padding: 0 12px; font-size: var(--fs-head); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.1; }
+.set__me { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px; border-radius: var(--r-panel); background: var(--fill); box-shadow: var(--edge-top); color: var(--text); text-decoration: none; transition: background-color var(--m-hover) var(--m-ease); }
+.set__face { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--fill-2) center 25% / cover no-repeat; box-shadow: 0 0 0 1px var(--line-faint); }
+.set__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.set__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+.set__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sub); color: var(--text-2); }
+.set__nav { display: grid; gap: 14px; }
+.set__grp { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.set__grp + .set__grp { padding-top: 14px; border-top: 1px solid var(--line-faint); }
+.set__cat { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--h-ctl); padding: 0 12px; border-radius: var(--r-md); color: var(--text-2); text-decoration: none; transition: background-color var(--m-hover) var(--m-ease), color var(--m-hover) var(--m-ease); }
+.set__ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.set__ct { flex: 1; min-width: 0; display: grid; }
+.set__ct b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-ui); letter-spacing: -0.005em; }
+.set__ct small { display: none; }
+.set__cat .rowi__go, .set__me .rowi__go { display: none; }
+.set__cat:active, .set__me:active { background: var(--fill-2); }
+.set__cat:focus-visible, .set__me:focus-visible, .set__up:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) {
+  .set__cat:hover { background: var(--fill); color: var(--text); }
+  .set__me:hover { background: var(--fill-2); }
+}
+/* The chosen category: a filled key with one silver mark on its leading edge. */
+.set__cat[aria-current='page'] { background: var(--fill); color: var(--text); box-shadow: var(--edge-top); }
+.set__cat[aria-current='page'] b { font-weight: var(--fw-title); }
+.set__cat[aria-current='page']::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: var(--silver); }
+
+/* ---- The pane ---- */
+.set__pane { min-width: 0; max-width: 680px; display: grid; gap: clamp(24px, 3vw, 32px); view-transition-name: set-pane; }
+.set__head { display: grid; gap: 10px; }
+.set__headrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.set__title { font-size: clamp(1.75rem, 1.5rem + 1vw, 2.125rem); }
+.set__sub { margin: 8px 0 0; max-width: 56ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.set__up { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-height: 32px; margin-left: -6px; padding: 0 8px 0 2px; border-radius: var(--r-sm); color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+.set__up svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .set__up:hover { color: var(--text); } }
+.set__grpd { min-width: 0; }
+.set__pane .rowi { min-height: 60px; }
+.set__pane .notice { margin: 0; }
+/* A control that needs the row's full width sits under the label (the note field, a segmented choice). */
+.set__stack { flex-wrap: wrap; row-gap: 12px; padding-block: 14px; }
+.set__stack > .seg, .set__stack > .input, .set__stack > .set__line { flex: 1 1 100%; }
+.set__stack > .seg, .set__stack > .set__line { margin-left: 36px; width: calc(100% - 36px); flex-basis: calc(100% - 36px); }
+.set__line { display: flex; gap: 8px; }
+.set__line .input { flex: 1; min-width: 0; background: var(--fill-2); }
+.set__verify { padding: 20px; border-radius: var(--r-panel); background: var(--fill); box-shadow: var(--edge-top); }
+.set__verify h2 { margin: 0 0 6px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+.set__verify p { margin: 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.5; }
+.set__cc { margin-top: 16px; max-width: 360px; }
+.set__foot { margin: 0; padding: 0 16px; font-size: var(--fs-meta); color: var(--text-3); }
+.set__mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-meta); }
+
+/* Only the pane changes between categories: the column holds still while the pane cross-fades. */
+::view-transition-old(set-pane) { animation: set-out var(--m-page-out, 120ms) var(--m-ease-in) both; }
+::view-transition-new(set-pane) { animation: set-in var(--m-page, 220ms) var(--m-ease) both; }
+@keyframes set-out { to { opacity: 0; } }
+@keyframes set-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---- Tablet: the column narrows, nothing else changes ---- */
+@media (max-width: 1180px) { .set { --set-side: 248px; gap: 32px; } }
+
+/* ---- Phones: an index, then a page per category ---- */
+@media (max-width: 960px) {
+  .set { display: block; }
+  .set__side { position: static; gap: 16px; }
+  .set:not(.set--index) .set__side { display: none; }
+  .set--index .set__pane { display: none; }
+  .set__name { padding: 0; font-size: var(--fs-title); letter-spacing: -0.035em; line-height: 1.04; }
+  .set__me { min-height: 80px; padding: 14px 16px; }
+  .set__face { width: 52px; height: 52px; }
+  .set__me .rowi__go, .set__cat .rowi__go { display: block; }
+  .set__nav { gap: 16px; }
+  .set__grp { gap: 0; border-radius: var(--r-panel); background: var(--fill); box-shadow: var(--edge-top); overflow: hidden; }
+  .set__grp + .set__grp { padding-top: 0; border-top: 0; }
+  .set__cat { min-height: 60px; gap: 14px; padding: 8px 16px; border-radius: 0; color: var(--text); }
+  .set__cat .set__ic { color: var(--text-2); }
+  .set__grp > li + li .set__cat::after { content: ''; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--line-faint); }
+  .set__ct b { font-size: var(--fs-body); }
+  .set__ct small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sub); color: var(--text-2); }
+  .set__pane { max-width: none; view-transition-name: none; }
+  .set__up { display: none; }   /* the top bar's Back is the one way back on a phone */
+  .set__stack > .seg, .set__stack > .set__line { margin-left: 0; width: 100%; flex-basis: 100%; }
+}
+@media (min-width: 961px) {
+  .set__cat[data-first] { background: var(--fill); color: var(--text); box-shadow: var(--edge-top); }
+  .set__cat[data-first] b { font-weight: var(--fw-title); }
+  .set__cat[data-first]::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: var(--silver); }
+}

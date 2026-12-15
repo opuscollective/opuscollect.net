@@ -1,20 +1,11 @@
 ---
 /** Tell Opus something: a problem, an idea, anything. One box. Read by the people building Opus (admins on /account/access). */
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import '@/styles/app.css';
+import SettingsShell from '@/components/settings/SettingsShell.astro';
 export const prerender = false;
 if (!Astro.locals.user) return Astro.redirect('/sign-in?next=/account/help');
 const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
 ---
-<BaseLayout title="Tell us" noindex assistant={false} hideFooter>
-  <section class="app">
-    <div class="pg pg--read">
-      <header class="pg-head">
-        <div>
-          <h1 class="pg-title">Help and feedback</h1>
-          <p class="pg-sub">It goes straight to the people building Opus.</p>
-        </div>
-      </header>
+<SettingsShell section="support" title="Help and feedback" sub={'It goes straight to the people building Opus.'} parent={{ label: 'Help & support', href: '/account/settings/support' }}>
       <form class="form" data-help novalidate>
         <fieldset class="hp__kinds">
           
@@ -30,9 +21,7 @@ const from = (Astro.url.searchParams.get('from') ?? '').slice(0, 200);
         <div><button class="btn-app btn-app--lg" type="submit">Send</button></div>
       </form>
       <p class="hp__fine">To report a person or something they posted, use <b>Report</b> on their page. For copyright, see the <a class="link" href="/legal/content">Content Policy</a>.</p>
-    </div>
-  </section>
-</BaseLayout>
+    </SettingsShell>
 <script>
   import { bindForm } from '@/scripts/form';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
