@@ -174,7 +174,7 @@ console.log('\n--- Ask, approve, decline, withdraw, leave ---');
 console.log('\n--- Presence while live ---');
 {
   const prof = await get(W, '/bogo-fixture');
-  check('host profile shows Creating now', prof.t.includes('Creating now') && prof.t.includes('QA Live One'));
+  check('host profile shows the live Session ("Hosting", renamed from Creating now)', prof.t.includes('pvp__k') && prof.t.includes('Hosting') && prof.t.includes('QA Live One'));
   const metro = q1(`SELECT coalesce(pl.metro_id, pl.id) AS m FROM open_sessions s JOIN places pl ON pl.id = s.place_id WHERE s.id = '${S1}'`)?.m;
   const rows = JSON.parse((await get(W, `/api/live?in=${metro}`)).t).rows;
   check('live session is on the map list for its city', rows.some((r) => r.href === `/sessions/${S1}`), `metro ${metro}`);

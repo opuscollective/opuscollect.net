@@ -166,6 +166,9 @@
   @media (max-width: 960px) {
     html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 114px; }
     html.is-signed-in.has-sdock .rail { height: calc(58px + env(safe-area-inset-bottom)); }
+    /* Sessions already opens on the active Session card: no second copy of it in the bar. */
+    html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 58px; }
+    html:has(.world[data-sessions]) .sdock { display: none !important; }
     .is-signed-in .sdock { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
       background: var(--bg); border-top: 1px solid var(--line-faint); }
     .sdock__main { flex: 1; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; min-height: 44px; }

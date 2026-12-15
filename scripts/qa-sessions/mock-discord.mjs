@@ -1,0 +1,172 @@
+// A SIMULATED Discord for local QA (never real Discord, never production). No dependencies.
+// Run: node scripts/qa-sessions/mock-discord.mjs [port=8793]   (the Worker's .dev.vars: DISCORD_API_MOCK=http://127.0.0.1:<port>)
+// It keeps Discord-like state in memory (guild, roles, channels with permission overwrites, invites, members, voice states)
+// and answers the endpoints src/server/discord-link.ts uses, with Discord's status codes and error bodies.
+// Control API for the test script under /__ctl/: reset, bot-perms, voice, member, delete-channel, fail, state.
+import http from 'node:http';
+
+const PORT = Number(process.argv[2] || process.env.MOCK_DISCORD_PORT || 8793);
+export const GUILD = process.env.MOCK_GUILD || '800000000000000001';
+export const BOT = '900000000000000099';
+const BOT_ROLE = '800000000000000777';
+const CONNECT = 1n << 20n, MANAGE_ROLES = 1n << 28n, MOVE = 1n << 24n, ADMIN = 1n << 3n;
+const ALL_BOT = String((1n << 10n) | (1n << 20n) | (1n << 4n) | (1n << 0n) | MANAGE_ROLES | MOVE);
+
+let S;
+let nextId = 810000000000000000n;
+const newId = () => String(nextId++);
+function fresh() {
+  S = {
+    roles: [{ id: GUILD, name: '@everyone', permissions: String((1n << 10n) | (1n << 20n)) }, { id: BOT_ROLE, name: 'Opus', permissions: ALL_BOT }],
+    botRoles: [BOT_ROLE], members: new Set([BOT]), channels: [], invites: [], voice: {}, fail: null, usernames: {},
+  };
+}
+fresh();
+
+const log = (m, p, s) => console.log(`${new Date().toISOString().slice(11, 19)} ${m} ${p} -> ${s}`);
+const botPerms = () => {
+  let p = 0n;
+  for (const r of S.roles) if (r.id === GUILD || S.botRoles.includes(r.id)) p |= BigInt(r.permissions);
+  return p & ADMIN ? ~0n : p;
+};
+const err = (code, message) => ({ code, message });
+const chan = (id) => S.channels.find((c) => c.id === id);
+const canConnect = (c, user) => {
+  const ev = c.permission_overwrites.find((o) => o.id === GUILD);
+  const me = c.permission_overwrites.find((o) => o.id === user);
+  if (me && (BigInt(me.allow) & CONNECT)) return true;
+  if (me && (BigInt(me.deny) & CONNECT)) return false;
+  return !(ev && (BigInt(ev.deny) & CONNECT));
+};
+const stateOf = (u) => {
+  const v = S.voice[u];
+  return v ? { guild_id: GUILD, channel_id: v.channel_id, user_id: u, mute: !!v.mute, deaf: !!v.deaf, self_mute: !!v.self_mute, self_deaf: !!v.self_deaf, suppress: false } : null;
+};
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const t = Buffer.concat(chunks).toString();
+  if (!t) return {};
+  try { return JSON.parse(t); } catch { return Object.fromEntries(new URLSearchParams(t)); }
+}
+
+async function api(method, path, body, res) {
+  const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); return status; };
+  let m;
+  if (method === 'GET' && path === '/users/@me') return send(200, { id: BOT, username: 'Opus', bot: true });
+  if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: null });
+  if (method === 'POST' && path === '/oauth2/token') return send(200, { access_token: 'mock-token', token_type: 'Bearer' });
+  if ((m = path.match(/^\/guilds\/(\d+)(\/.*)?$/))) {
+    if (m[1] !== GUILD) return send(404, err(10004, 'Unknown Guild'));
+    const rest = m[2] || '';
+    if (rest === '' && method === 'GET') return send(200, { id: GUILD, name: 'Opus Collective (mock)' });
+    if (rest === '/channels' && method === 'GET') return send(200, S.channels);
+    if (rest === '/channels' && method === 'POST') {
+      const type = Number(body.type ?? 0);
+      if (type === 4 || type === 2) {
+        if (!(botPerms() & (1n << 4n))) return send(403, err(50013, 'Missing Permissions'));
+        const c = { id: newId(), type, name: String(body.name || 'channel'), parent_id: body.parent_id ?? null, user_limit: Number(body.user_limit ?? 0), position: Number(body.position ?? 0), permission_overwrites: [] };
+        S.channels.push(c);
+        return send(201, c);
+      }
+      return send(400, err(50035, 'Invalid Form Body'));
+    }
+    if (rest === '/roles' && method === 'GET') return send(200, S.roles);
+    if (rest === '/widget.json' && method === 'GET') {
+      const members = Object.entries(S.voice).map(([u, v], i) => ({ id: String(i), username: S.usernames[u] || 'user' + u.slice(-3), channel_id: v.channel_id }));
+      return send(200, { id: GUILD, name: 'Opus Collective (mock)', members });
+    }
+    if ((m = rest.match(/^\/voice-states\/(\d+)$/)) && method === 'GET') {
+      const v = stateOf(m[1]);
+      return v ? send(200, v) : send(404, err(10065, 'Unknown Voice State'));
+    }
+    if ((m = rest.match(/^\/members\/(\d+)$/))) {
+      const u = m[1];
+      if (method === 'GET') {
+        if (u === BOT) return send(200, { user: { id: BOT }, roles: S.botRoles });
+        return S.members.has(u) ? send(200, { user: { id: u }, roles: [] }) : send(404, err(10007, 'Unknown Member'));
+      }
+      if (method === 'PUT') { const had = S.members.has(u); S.members.add(u); return had ? send(204) : send(201, { user: { id: u }, roles: [] }); }
+      if (method === 'PATCH') {
+        if (!(botPerms() & MOVE)) return send(403, err(50013, 'Missing Permissions'));
+        if (!S.members.has(u)) return send(404, err(10007, 'Unknown Member'));
+        const to = body.channel_id ?? null;
+        if (to === null) { delete S.voice[u]; return send(200, { user: { id: u } }); }
+        if (!S.voice[u]) return send(400, err(40032, 'Target user is not connected to voice.'));
+        if (!chan(to)) return send(404, err(10003, 'Unknown Channel'));
+        S.voice[u].channel_id = to; // a bot move succeeds even into a locked room, as in Discord
+        return send(200, { user: { id: u } });
+      }
+    }
+  }
+  if ((m = path.match(/^\/channels\/(\d+)(\/.*)?$/))) {
+    const c = chan(m[1]), rest = m[2] || '';
+    if (!c) return send(404, err(10003, 'Unknown Channel'));
+    if (rest === '' && method === 'GET') return send(200, c);
+    if (rest === '' && method === 'DELETE') {
+      if (!(botPerms() & (1n << 4n))) return send(403, err(50013, 'Missing Permissions'));
+      S.channels = S.channels.filter((x) => x.id !== c.id);
+      for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === c.id) delete S.voice[u];
+      return send(200, c);
+    }
+    if (rest === '/invites' && method === 'POST') {
+      const code = Math.random().toString(36).slice(2, 10).padEnd(8, 'x');
+      S.invites.push({ code, channel_id: c.id });
+      return send(200, { code, channel: { id: c.id } });
+    }
+    if ((m = rest.match(/^\/permissions\/(\d+)$/))) {
+      if (method === 'PUT') {
+        const b = botPerms();
+        if (!(b & MANAGE_ROLES)) return send(403, err(50013, 'Missing Permissions'));
+        const o = { id: m[1], type: Number(body.type ?? 0), allow: String(body.allow ?? '0'), deny: String(body.deny ?? '0') };
+        const i = c.permission_overwrites.findIndex((x) => x.id === o.id);
+        if (i >= 0) c.permission_overwrites[i] = o; else c.permission_overwrites.push(o);
+        return send(204);
+      }
+      if (method === 'DELETE') {
+        if (!(botPerms() & MANAGE_ROLES)) return send(403, err(50013, 'Missing Permissions'));
+        c.permission_overwrites = c.permission_overwrites.filter((x) => x.id !== m[1]);
+        return send(204);
+      }
+    }
+  }
+  return send(404, err(0, '404: Not Found'));
+}
+
+async function ctl(path, body, res) {
+  const ok = (o = {}) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, ...o })); return 200; };
+  if (path === '/__ctl/reset') { fresh(); return ok(); }
+  if (path === '/__ctl/bot-perms') { S.roles.find((r) => r.id === BOT_ROLE).permissions = String(body.permissions); return ok(); }
+  if (path === '/__ctl/member') { if (body.in) S.members.add(String(body.user)); else { S.members.delete(String(body.user)); delete S.voice[String(body.user)]; } if (body.name) S.usernames[String(body.user)] = body.name; return ok(); }
+  if (path === '/__ctl/name') { S.usernames[String(body.user)] = String(body.name); return ok(); }
+  if (path === '/__ctl/voice') {
+    const u = String(body.user);
+    if (body.channel == null) { delete S.voice[u]; return ok(); }
+    const c = chan(String(body.channel));
+    if (!c) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'unknown-channel' })); return 200; }
+    if (!S.voice[u] && !canConnect(c, u)) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'locked' })); return 200; }
+    S.voice[u] = { ...(S.voice[u] || {}), channel_id: c.id, ...(body.self_mute !== undefined ? { self_mute: !!body.self_mute } : {}), ...(body.self_deaf !== undefined ? { self_deaf: !!body.self_deaf } : {}) };
+    return ok();
+  }
+  if (path === '/__ctl/delete-channel') { S.channels = S.channels.filter((c) => c.id !== String(body.id)); for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === String(body.id)) delete S.voice[u]; return ok(); }
+  if (path === '/__ctl/fail') { S.fail = body.mode || null; return ok({ mode: S.fail }); }
+  if (path === '/__ctl/state') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ...S, members: [...S.members], fail: S.fail })); return 200; }
+  res.writeHead(404); res.end(); return 404;
+}
+
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  let path = u.pathname.replace(/^\/api(\/v\d+)?/, '');
+  if (u.pathname.startsWith('/__ctl/')) { path = u.pathname; }
+  let status = 0;
+  try {
+    const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readBody(req);
+    if (path.startsWith('/__ctl/')) { status = await ctl(path, body, res); }
+    else if (S.fail === 'down') { /* hang past every timeout, then drop */ await new Promise((r) => setTimeout(r, 15_000)); res.destroy(); status = 0; }
+    else if (S.fail === '429') { res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' }); res.end(JSON.stringify({ message: 'You are being rate limited.', retry_after: 1, global: false })); status = 429; }
+    else if (S.fail === '500') { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: 'Internal Server Error' })); status = 500; }
+    else status = await api(req.method, path, body, res);
+  } catch (e) { try { res.writeHead(500); res.end(String(e)); } catch { /* */ } status = 500; }
+  log(req.method, u.pathname, status);
+}).listen(PORT, '127.0.0.1', () => console.log(`mock Discord on http://127.0.0.1:${PORT} (guild ${GUILD}, bot ${BOT})`));
