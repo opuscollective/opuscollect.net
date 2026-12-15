@@ -66,7 +66,8 @@ export async function searchSongs(q: string, src = 'all', env?: Env): Promise<So
     return { results: parseDeezer(await r.json().catch(() => null)), via: ['deezer'], apple: false };
   }
   const ask = (entity: string, limit: number) => fetch(`https://itunes.apple.com/search?media=music&entity=${entity}&limit=${limit}&term=${encodeURIComponent(term)}`, { headers: UA, signal: AbortSignal.timeout(7000), cf: { cacheTtl: 3600, cacheEverything: true } } as RequestInit).catch(() => null);
-  const [sp, r, al] = await Promise.all([env ? spotifySongs(env, term) : { results: [], why: '' }, src === 'spotify' ? null : ask('song', 15), src === 'spotify' ? null : ask('album', 6)]);
+  // `src: 'apple'` is the member's own pick of Apple Music alone: Spotify is not asked.
+  const [sp, r, al] = await Promise.all([env && src !== 'apple' ? spotifySongs(env, term) : { results: [], why: '' }, src === 'spotify' ? null : ask('song', 15), src === 'spotify' ? null : ask('album', 6)]);
   const note = env?.SITE_ENV === 'preview' && sp.why ? sp.why : undefined;
   const apple = r?.ok ? [...(al?.ok ? parseItunesAlbums(await al.json().catch(() => null)) : []), ...parseItunes(await r.json().catch(() => null))] : [];
   if (src !== 'spotify' && !r?.ok) {
