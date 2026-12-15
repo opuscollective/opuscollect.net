@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opus Home and Discover preview</title>
+<meta name="claude:search" content="An interactive design preview of the Home and Discover screens of Opus, a platform for music creatives. Pick a recent place in the Jump back in strip to see its actions and the page's lighting change, switch between four sample accounts and light or dark, and try the Discover search. Monochrome app prototype with a side rail on desktop and a tab bar on phones.">
+<link rel="stylesheet" href="../base.css"><link rel="stylesheet" href="../r2/v2.css"><link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="pv-bar"><span class="pv-l">Design preview · illustrative content</span><span class="sp"></span>
+  <label>Account <select id="acct"><option value="populated">Active member</option><option value="session">In a Session</option><option value="nomusic">No uploaded music</option><option value="new">New member</option></select></label>
+  <button id="theme" aria-label="Switch light or dark"><i data-ic="sun"></i></button></div>
+
+<nav class="rail desk">
+  <div class="brand"><span class="oc"></span><span class="wordmark">Opus Collective</span></div>
+  <a href="#home" data-nav="home"><i data-ic="home"></i>Home</a>
+  <a href="#discover" data-nav="discover"><i data-ic="discover"></i>Discover</a>
+  <a data-nav="world"><i data-ic="world"></i>World</a>
+  <a data-nav="demos"><i data-ic="demos"></i>Demos</a>
+  <a data-nav="sessions"><i data-ic="sessions"></i>Sessions</a>
+  <a data-nav="messages"><i data-ic="messages"></i>Messages<span class="n">2</span></a>
+  <a data-nav="network"><i data-ic="network"></i>Network</a>
+  <span class="sp"></span>
+  <div id="rail-ses" class="rail-ses" hidden></div>
+  <a class="me"><img class="face" src="../img/bogo-profile.jpg" style="object-position:50% 22%" alt="">Bogo</a>
+  <a><i data-ic="more"></i>More</a>
+</nav>
+
+<header class="top phone"><i data-ic="menu"></i><span class="ttl">Home</span><span class="sp"></span><i data-ic="search"></i><span class="dot"><i data-ic="bell"></i></span><i data-ic="messages"></i></header>
+<main id="view"></main>
+<div id="sesbar" class="sesbar" hidden></div>
+<nav class="tabs phone">
+  <a href="#home" data-nav="home"><i data-ic="home"></i>Home</a>
+  <a href="#discover" data-nav="discover"><i data-ic="discover"></i>Discover</a>
+  <a data-nav="world"><i data-ic="world"></i>World</a>
+  <a data-nav="demos"><i data-ic="demos"></i>Demos</a>
+  <a data-nav="sessions"><i data-ic="sessions"></i>Sessions</a>
+</nav>
+<script src="app.js"></script>
+</body></html>

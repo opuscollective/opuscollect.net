@@ -37,7 +37,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l rail__word wordmark">Opus Collective</span>
   </a>
 
-  <a title="Home" class:list={['rail__i', { 'rail__i--deskon': at.network, rail__desk: DISCOVER_ENABLED }]} href="/account/world" aria-current={cur(at.home && !at.network)}>
+  <a title="Home" class="rail__i" href="/account/world" aria-current={cur(at.home)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/></svg><b class="rail__b" data-hdr-home hidden></b></span>
     <span class="rail__l">Home</span>
   </a>
@@ -69,12 +69,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
     <span class="rail__l">Messages</span>
   </a>
-  {/* Phones (Bogo 2026-12-12): Network is the fifth tab, the member's people (connections, requests, who to meet). Messages is
-      the inbox icon in the phone top bar (MobileShell.astro); on desktop it stays on the rail and Network stays under Home. */}
-  <a title="Network" class="rail__i rail__phone" href="/network" aria-current={cur(at.network)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/></svg></span>
-    <span class="rail__l">Network</span>
-  </a>
+  {/* Phone tabs (Bogo 2026-12-14): Home, Discover, World, Demos, Sessions. Network left the bar; it is in the drawer,
+      on Home (My Opus) and on profiles. Messages is the inbox icon in the phone top bar (MobileShell.astro). */}
   {/* The member's own page is in the phone menu (the drawer opens on it) (SiteHeader), so the tab bar holds five places.
       */}
 

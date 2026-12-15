@@ -92,6 +92,10 @@ export interface DiscoverPage {
   opportunities: Ranked<OfferItem>[];
   /** True when the member has no published profile yet: people cannot be suggested to someone nobody can see back. */
   draft: boolean;
+  /** Everything this member may be shown, unranked: what search looks through (src/lib/discover-search.ts). */
+  all: { people: PersonItem[]; demos: DemoItem[]; sessions: SessionItem[]; works: WorkItem[]; studios: StudioItem[]; offers: OfferItem[] };
+  /** New on Opus: published members who joined in the last 30 days, newest first. By join date, nothing else. */
+  newcomers: PersonItem[];
   /** The member's own first name and whether they have a profile and a photo, for the greeting and the one empty-state action. */
   me: { first: string; profile: boolean; photo: boolean };
 }
@@ -203,6 +207,8 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
     options: LOOKING.filter((l) => l.needs !== 'offers' || hasOffers).map((l) => ({ key: l.key, label: l.label, on: prefs.looking.includes(l.key) })),
     plan: plan(counts, prefs.looking),
     me: { first: (me?.display_name ?? '').trim().split(/\s+/)[0] ?? '', profile: !!me, photo: !!me?.photo_key },
+    all: { people: personItems.filter((p) => p.userId !== user.id), demos: demoItems, sessions: sessionItems, works: workItems, studios: studioItems, offers: offerItems },
+    newcomers: personItems.filter((p) => p.userId !== user.id && t - p.at < 30 * 86_400_000).sort((a, b) => b.at - a.at).slice(0, 6),
     ...out,
   };
 }

@@ -59,8 +59,12 @@ export const FEED_ENABLED = false;
  * gives Home its tab back and lands members in World again.
  */
 export const DISCOVER_ENABLED = true;
-/** Where a signed-in member lands (`/`, after signing in). */
-export const MEMBER_LANDING = DISCOVER_ENABLED ? '/discover' : '/world';
+/**
+ * Where a signed-in member lands (`/`, after signing in with no destination of their own). Bogo 2026-12-14: Home is the
+ * landing and the first phone tab (Home, Discover, World, Demos, Sessions); a sign-in that came from a shared link keeps
+ * its `next` destination. Supersedes "Home gives up its tab" above.
+ */
+export const MEMBER_LANDING = '/account/world';
 
 /**
  * PRIVATE EARLY ACCESS (Bogo 2026-12-13: "Publicly discoverable. Privately accessible."). The one switch that

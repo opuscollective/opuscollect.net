@@ -1,0 +1,108 @@
+/* Round 2: shared language for the Home and Discover compositions.
+   Kept from round 1: the Line, silver, artwork light, black and white, confident type. No opus numbers. */
+:root { --silver: linear-gradient(145deg, #2a2a2a 0%, #6a6a6a 38%, #151515 58%, #444 100%); --on-silver: #fff; --pad: 16px; --railw: 0px; }
+html[data-theme='dark'] { --silver: linear-gradient(145deg, #fbfbfb 0%, #b4b4b4 36%, #f2f2f2 56%, #868686 100%); --on-silver: #0a0a0a; }
+.wordmark { font-family: var(--grot); font-weight: 500; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+
+/* Navigation: always labelled */
+.rail { position: fixed; z-index: 30; inset: 0 auto 0 0; width: 232px; padding: 26px 16px 18px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); border-right: 1px solid var(--line); }
+.rail .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 26px; }
+.rail .brand .oc { width: 30px; height: 20px; }
+.rail a { position: relative; display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 10px; border-radius: 10px; font-size: 15px; font-weight: 500; color: var(--ink2); }
+.rail a[aria-current] { color: var(--ink); font-weight: 600; background: var(--fill); }
+.rail a[aria-current]::before { content: ''; position: absolute; left: -16px; top: 50%; width: 10px; border-top: 1px solid var(--ink); }
+.rail a .n { margin-left: auto; font-size: 12px; font-weight: 600; min-width: 20px; height: 20px; border-radius: 10px; background: var(--ink); color: var(--bg); display: grid; place-items: center; padding: 0 6px; }
+.rail .sp { flex: 1; }
+.rail .me .face { width: 28px; margin: 0 -3px; }
+.bar { display: none; }
+.top .ttl { font-size: 17px; font-weight: 600; }
+.top { border-bottom: 1px solid var(--line); gap: 16px; padding: 0 var(--pad); }
+.dot { position: relative; } .dot::after { content: ''; position: absolute; right: -2px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+main { padding: 0 0 28px; position: relative; isolation: isolate; }
+
+/* Type */
+.h1 { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
+.sec { display: flex; align-items: baseline; justify-content: space-between; margin: 26px var(--pad) 10px; }
+.sec h2 { font-size: 19px; font-weight: 600; letter-spacing: -.015em; }
+.sec a { font-size: 14px; color: var(--ink2); }
+.t { font-size: 15px; font-weight: 600; line-height: 1.25; } .d { font-size: 13px; color: var(--ink2); line-height: 1.3; }
+.why { font-size: 12px; color: var(--ink3); }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--live); }
+.live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
+.ring { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--live); }
+
+/* Controls */
+.btn { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line2); white-space: nowrap; }
+.btn.f { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.disc { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--silver); color: var(--on-silver); display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+.disc .ic { width: 18px; height: 18px; margin-left: 2px; }
+.wv .on { fill: var(--ink); } .wv .off { fill: var(--ink3); opacity: .5; }
+
+/* The compact player: the waveform kept, but small. It sits on a short piece of the Line. */
+.player { position: relative; display: grid; grid-template-columns: 44px 1fr 40px; gap: 12px; align-items: center; }
+.player img { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+.player .wv { display: block; width: 100%; height: 22px; margin-top: 5px; }
+
+/* Rows and lists */
+.rows { margin: 0 var(--pad); }
+.row { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .face, .row .sq { width: 44px; height: 44px; } .sq { border-radius: 4px; object-fit: cover; background: var(--fill2); }
+.faces { display: flex; } .faces .face { width: 24px; box-shadow: 0 0 0 2px var(--bg); margin-left: -7px; } .faces .face:first-child { margin-left: 0; }
+.date { width: 44px; height: 44px; border-radius: 10px; background: var(--fill); display: grid; place-items: center; text-align: center; font-size: 10px; font-weight: 600; line-height: 1.1; color: var(--ink2); }
+.date b { display: block; font-size: 17px; color: var(--ink); }
+
+/* Shelves */
+.shelf { display: flex; gap: 12px; overflow: hidden; padding: 4px var(--pad); }
+.person { flex: none; width: 104px; text-align: center; } .person .face { width: 104px; margin-bottom: 8px; } .person .t { font-size: 14px; }
+.cover { flex: none; width: 132px; } .cover img { width: 132px; height: 132px; border-radius: 6px; object-fit: cover; margin-bottom: 8px; }
+.chips { display: flex; gap: 8px; overflow: hidden; padding: 0 var(--pad); }
+.chip { flex: none; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--fill); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+.chip .face, .chip .sq { width: 24px; height: 24px; margin-left: -8px; }
+
+/* Places: permanent access, compact */
+.places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 var(--pad); }
+.place { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--fill); font-size: 14px; font-weight: 600; }
+.place .ic { width: 20px; height: 20px; color: var(--ink2); } .place span { font-size: 12px; font-weight: 400; color: var(--ink2); }
+
+/* Editorial plates */
+.plate { position: relative; display: block; border-radius: 12px; overflow: hidden; color: #f4f4f4; background: #0c0c0c; }
+.plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.plate::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.86) 100%); }
+.plate .c { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 14px; }
+.plate .k { font-size: 12px; opacity: .8; } .plate .pt { font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 2px 0; } .plate .pd { font-size: 13px; opacity: .8; }
+
+/* Opus's own programme artwork carries its own lettering: shown whole, caption beneath */
+.plate.ev img { object-fit: contain; height: calc(100% - 84px); padding: 0 8%; }
+.plate.ev::after { display: none; }
+
+/* The Line at the foot: your network by the clock */
+.wl { margin-top: 34px; color: var(--ink2); }
+.wl .cap { margin: 0 var(--pad); font-size: 13px; display: flex; justify-content: space-between; }
+.wl .track { position: relative; height: 74px; }
+.wl .track::before { content: ''; position: absolute; left: 0; right: 0; top: 22px; border-top: 1px solid var(--ink3); }
+.wl .night { position: absolute; top: 22px; height: 4px; left: 58%; right: 0; background: repeating-linear-gradient(90deg, var(--ink3) 0 1px, transparent 1px 5px); }
+.tick { position: absolute; top: 14px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; white-space: nowrap; font-size: 12px; }
+.tick::before { content: ''; height: 17px; border-left: 1px solid var(--ink3); margin-bottom: 6px; }
+.tick.you::before { border-left: 2px solid var(--ink); } .tick.you b { color: var(--ink); }
+.tick b { font-weight: 600; } .tick span { font-variant-numeric: tabular-nums; color: var(--ink3); }
+@media (max-width: 960px) { .tick.x { display: none; } .tabs a { font-weight: 500; } }
+
+/* Artwork light: a soft wash taken from the artwork in focus. Never a decorative gradient. */
+.glow { position: absolute; z-index: -1; pointer-events: none; background: center / cover no-repeat; filter: blur(80px) saturate(1.2); opacity: .22; }
+html[data-theme='dark'] .glow { opacity: .42; }
+
+@media (min-width: 961px) {
+  :root { --pad: 40px; --railw: 232px; }
+  body { margin-left: 232px; }
+  .bar { display: flex; align-items: center; gap: 18px; height: 68px; padding: 0 var(--pad); }
+  .bar .find { flex: 1; max-width: 420px; height: 40px; border-radius: 999px; background: var(--fill); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 14px; color: var(--ink3); }
+  .bar .find .ic { width: 18px; height: 18px; } .bar .sp { flex: 1; } .bar > .ic, .bar > .dot { color: var(--ink2); }
+  .h1 { font-size: 40px; }
+  .sec { margin-top: 36px; } .sec h2 { font-size: 22px; }
+  .person { width: 128px; } .person .face { width: 128px; }
+  .cover { width: 168px; } .cover img { width: 168px; height: 168px; }
+  .places { grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .wl { margin-top: 56px; } .wl .track { height: 84px; }
+}

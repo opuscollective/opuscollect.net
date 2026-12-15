@@ -6,6 +6,7 @@
  * below. What the viewer sees and can do is decided on the server by their role (owner, collaborator, listener);
  * the routes give anyone else the site's 404, the same as for a Demo that does not exist.
  */
+import RecentMark from '@/components/ui/RecentMark.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import RequestSession from '@/components/profile/RequestSession.astro';
@@ -62,6 +63,7 @@ const preview = demoPreviewMeta({ visibility: d.visibility, status: d.status, ti
 const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
 ---
 <BaseLayout title={d.title} description={preview?.description ?? 'A demo on Opus.'} image={preview?.image ?? undefined} social={!!preview} noindex>
+  {!owner && !collab && !removed && !k && d.visibility === 'public' && <RecentMark uid={user.id} kind="demo" href={path.split('?')[0]!} title={d.title} sub={d.owner.name} img={d.art} />}
   <section class="app">
     <article class="pg dm dmp" data-demo={d.id} data-k={k ?? undefined} data-path={path}>
       <a class="dm__back" href={listener ? '/demos?tab=open' : '/demos'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Demos</a>
