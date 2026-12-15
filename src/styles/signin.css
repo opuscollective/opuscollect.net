@@ -146,27 +146,27 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .au--world .au__lead { margin-top: 8px; }
 .au--world .au__form, .au--world .au__opts, .au--world .au__acts { margin-top: 32px; }
 .au--world .dcc + .au__form { margin-top: 0; }
-.au--world .input::placeholder { color: var(--text-3); }
+.au.au--world .input::placeholder { color: var(--text-3); }
 /* Everything that was a solid block on the page is a quieter pane of the glass here. */
 .au--world :is(.au__err, .au__ok, .sm__msg, .sm__dev, .otp__c, .au__opt:not(.is-soon), .dcc__note) { background-color: color-mix(in srgb, var(--text) 7%, transparent); }
 @media (hover: hover) { .au--world a.au__opt:hover { background-color: color-mix(in srgb, var(--text) 11%, transparent); } }
 .au--world .si :is([data-s1], [data-s3]) .sm__lead { display: none; }
 /* On glass, a field is a quieter pane of the same material, not a solid block. */
-.au--world .input { border-color: color-mix(in srgb, var(--text) 18%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
-@media (hover: hover) { .au--world .input:hover { border-color: color-mix(in srgb, var(--text) 34%, transparent); background: color-mix(in srgb, var(--text) 7%, transparent); } }
-.au--world .input:focus { border-color: var(--text); background: color-mix(in srgb, var(--bg) 55%, transparent); }
-[data-theme="light"] .au--world .input { background: rgba(255, 255, 255, .62); }
-[data-theme="light"] .au--world .input:focus { background: rgba(255, 255, 255, .9); }
+.au.au--world .input { border-color: color-mix(in srgb, var(--text) 18%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
+@media (hover: hover) { .au.au--world .input:hover { border-color: color-mix(in srgb, var(--text) 34%, transparent); background: color-mix(in srgb, var(--text) 7%, transparent); } }
+.au.au--world .input:focus { border-color: var(--text); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+[data-theme="light"] .au.au--world .input { background: rgba(255, 255, 255, .62); }
+[data-theme="light"] .au.au--world .input:focus { background: rgba(255, 255, 255, .9); }
 .au--world .field > span, .au--world .sm__pw > label { font-size: var(--fs-meta); letter-spacing: .01em; color: var(--text-2); }
 .au--world .sm__pw > a { font-size: var(--fs-meta); }
 /* Continue with Discord here is a second, monochrome button: its own mark, none of its colour. */
-.au--world .dcc .dcc__btn { background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); color: var(--text); filter: none; transition: background var(--dur, .15s) var(--ease, ease), box-shadow var(--dur, .15s) var(--ease, ease); }
-.au--world .dcc .dcc__btn:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+.au--world .dcc .dcc__btn { background: rgba(128, 128, 128, .12); background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .4); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); color: var(--text); filter: none; transition: background var(--dur, .15s) var(--ease, ease), box-shadow var(--dur, .15s) var(--ease, ease); }
+.au--world .dcc .dcc__btn:focus-visible { outline: var(--focus-ring); outline-offset: 3px; filter: none; }
 @media (hover: hover) { .au--world .dcc .dcc__btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 34%, transparent); filter: none; } }
 .au--world .dcc__or::before, .au--world .dcc__or::after { background: color-mix(in srgb, var(--text) 14%, transparent); }
 /* The pane carries the symbol, so the bar above it is only the name and the theme: no second mark, no menu. */
 body:has(.au--world) { padding-bottom: 0; }
-body:has(.au--world) .hdr { background: none; border-color: transparent; margin-bottom: -1px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body:has(.au--world) .hdr { position: relative; background: none; border-color: transparent; margin-bottom: -1px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html:not(.is-signed-in) body:has(.au--world) :is(.hdr__brand svg, .hdr__mine, .hdr__toggle) { display: none; }
 @media (max-width: 959px) {
   .au--world { --g: 300vw; --horizon: 60%; padding: 16px 16px 40px; }
