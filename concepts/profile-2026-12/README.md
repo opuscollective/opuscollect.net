@@ -50,3 +50,5 @@ A direction is `x.html` + `x.css` + `x.js`; `x.js` builds one HTML string from `
    phones, no `backdrop-filter`, no horizontal overflow, colour only from artwork, photographs and the three marks.
    No follower counts, plays, scores or rankings.
 10. Dark is the default and light is designed with equal care. Check 1440, 1280, 768, 390 and 320.
+
+`index.html` lists the three. Boards (one per direction): `/mnt/project-files/profile-signature-2026-12-15/`.

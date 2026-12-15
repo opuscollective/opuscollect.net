@@ -1,7 +1,11 @@
 // Profile exploration: what every direction shares (state from the address, the app shell, icons, badges, waveform,
 // the tab list and the owner's Customize sheet). Concept pages only: nothing here is loaded by the app.
 window.OP = (function () {
-  var q = new URLSearchParams(location.search);
+  // The address carries the switches. Where a host drops the query string (a sandboxed preview frame), the last
+  // choice is kept for the tab instead, and a switch reloads the page.
+  var KEY = 'op.profile.q', kept = '';
+  try { kept = sessionStorage.getItem(KEY) || ''; } catch (e) { kept = (window.name || '').indexOf('op:') === 0 ? window.name.slice(3) : ''; }
+  var q = new URLSearchParams(location.search.length > 1 ? location.search : kept);
   var state = {
     theme: q.get('t') === 'light' ? 'light' : 'dark',            // dark is Opus's default
     view: q.get('v') === 'owner' ? 'owner' : 'visitor',
@@ -19,7 +23,7 @@ window.OP = (function () {
   if (!state.live) P.live = null;
 
   function href(change) {
-    var n = new URLSearchParams(location.search);
+    var n = new URLSearchParams(q.toString());
     Object.keys(change).forEach(function (k) { if (change[k] === null) n.delete(k); else n.set(k, change[k]); });
     return location.pathname + '?' + n.toString();
   }
@@ -112,7 +116,7 @@ window.OP = (function () {
       '<span class="sp"></span><a href="#"' + (owner ? ' aria-current="page"' : '') + '>' + pic(me.p, 'face rail__me', '') + '<span>' + esc(me.n) + '</span></a><a href="#">' + ic('menu') + '<span>More</span></a></nav>';
     var top = '<header class="top phone"><a href="#" aria-label="Back">' + ic('back') + '</a><span class="top__t"></span><span class="sp"></span><a href="#" aria-label="Share">' + ic('share') + '</a><a href="#" aria-label="More">' + ic('more') + '</a></header>';
     var bar = '<nav class="tabbar phone" aria-label="Opus">' + [['home', 'Home'], ['discover', 'Discover'], ['world', 'World'], ['demos', 'Demos'], ['sessions', 'Sessions']].map(function (r) { return '<a href="#">' + ic(r[0]) + '<span>' + r[1] + '</span></a>'; }).join('') + '</nav>';
-    var sw = !state.bar ? '' : '<div class="sw" role="group" aria-label="Preview switches"><b>' + esc(name) + '</b>' +
+    var sw = !state.bar ? '' : '<div class="sw" role="group" aria-label="Preview switches"><a class="sw__one" href="index.html">All three</a><b>' + esc(name) + '</b>' +
       seg('t', [['dark', 'Dark'], ['light', 'Light']], state.theme) + seg('v', [['visitor', 'Visitor'], ['owner', 'Owner']], state.view) +
       seg('who', [['bogo', 'Bogo'], ['limited', 'Limited profile']], state.who) +
       (state.who === 'bogo' ? seg('d', [['full', 'With examples'], ['real', 'As it is today']], state.data) + seg('live', [['0', 'Offline'], ['1', 'In a Session']], state.live ? '1' : '0') : '') +
@@ -120,7 +124,14 @@ window.OP = (function () {
     document.body.insertAdjacentHTML('afterbegin', sw + rail + top + '<main class="pf" id="pf">' + html + '</main>' + bar + (owner && state.sheet === 'customize' ? customize() : '') +
       '<div class="preview">Design preview' + (P.example ? ' · example member, invented' : state.data === 'full' ? ' · items tagged Example are invented' : ' · his profile as it is') + '</div>');
     if (state.bar) root.dataset.bar = '1';
-    document.body.addEventListener('click', function (e) { var a = e.target.closest('a[href="#"]'); if (a) e.preventDefault(); });
+    document.body.addEventListener('click', function (e) {
+      var a = e.target.closest('a'); if (!a) return; var h = a.getAttribute('href') || '';
+      if (h === '#') { e.preventDefault(); return; }
+      var i = h.indexOf('?'); if (i < 0 || h.slice(0, i) !== location.pathname) return;
+      e.preventDefault(); var qs = h.slice(i + 1);
+      try { sessionStorage.setItem(KEY, qs); } catch (err) { window.name = 'op:' + qs; }
+      if (location.protocol === 'http:' && location.hostname === 'localhost') location.href = h; else location.reload();
+    });
   }
   function seg(key, opts, cur) {
     return '<span class="sw__seg">' + opts.map(function (o) { var c = {}; c[key] = o[0]; return '<a href="' + href(c) + '"' + (o[0] === cur ? ' aria-current="true"' : '') + '>' + o[1] + '</a>'; }).join('') + '</span>';
