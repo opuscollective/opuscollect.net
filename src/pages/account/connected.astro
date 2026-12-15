@@ -27,6 +27,8 @@ const raw = Astro.url.searchParams.get('note');
 const note = raw ? raw.slice(0, 200) : '';
 const ok = Astro.url.searchParams.get('spotify') === 'connected' ? 'Spotify is connected.' : Astro.url.searchParams.get('discord') === 'connected' ? 'Discord is connected.' : '';
 const artist = doc.artist ?? null;
+// Only a plain Spotify picture address ever goes into the inline style.
+const artistImage = artist?.image && /^https:\/\/i\.scdn\.co\/[\w/.-]+$/.test(artist.image) ? artist.image : null;
 // Joined with Spotify and not yet confirmed their email: it connects when they do (src/server/connected.ts holdLink).
 const held = !doc.links.spotify && !user.emailConfirmed ? await heldLink(env, user.id) : null;
 // No password of their own (joined with Discord or Spotify): disconnecting never locks them out, because a code sent
@@ -55,7 +57,7 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
       <ul class="rows" role="list" data-ca-list>
         <li class="rowi ca__row" data-provider="spotify">
           {artist
-            ? <span class="ca__face" style={artist.image ? 'background-image:url("' + artist.image + '")' : undefined} aria-hidden="true"></span>
+            ? <span class="ca__face" style={artistImage ? 'background-image:url("' + artistImage + '")' : undefined} aria-hidden="true"></span>
             : <span class="ca__ic ca__ic--spotify" aria-hidden="true"><i class="sp-mark"></i></span>}
           <span class="rowi__t"><b>Spotify</b><small>{artist ? (artist.name || 'Your artist page') + ' · ' + (artist.confirmed ? 'Confirmed by Opus' : 'Self-reported') : artistOn ? 'Your artist page and releases' : 'Not available yet'}</small></span>
           {artist ? (

@@ -133,7 +133,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         </section>
         <section aria-labelledby="ea-rc">
           <div class="sec-head ea__h"><h2 id="ea-rc">Latest</h2></div>
-          {ins.recent.length === 0 ? <div class="state"><h3>Nothing yet</h3><p>What members do shows here as it happens.</p></div> : (
+          {ins.recent.length === 0 ? <div class="state"><h3>Nothing yet</h3><p>People joining, profiles going live and new works show here.</p></div> : (
             <ul class="ea__ev ea__ev--rc" role="list">
               {ins.recent.map((r) => <li><span>{r.handle ? <a href={'/' + r.handle}>{r.who}</a> : r.who ?? 'Someone without a profile'} {DID[r.name] ?? r.name}</span><small>{ago(r.at, nowMs)}</small></li>)}
             </ul>

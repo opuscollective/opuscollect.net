@@ -2,6 +2,7 @@
  * The admin dashboard's numbers (/account/access; Bogo 2026-12-15: "a little more in depth").
  * Every value is a COUNT read from Opus's own tables at the moment the page is opened: nothing is estimated,
  * sampled or kept. No message text, no file, no private Demo or invite-only Session is read: only how many there are.
+ * The one list of names (Latest) holds public steps only.
  * A table that is not in this database yet counts as 0 (each query stands alone, so one missing table changes one number).
  * Arithmetic and labels are pure, in src/lib/insights.ts.
  */
@@ -38,11 +39,11 @@ export async function insights(db: D1Database): Promise<Insights> {
   const weekAgo = t - 7 * DAY, twoWeeksAgo = t - 14 * DAY, monthAgo = t - 30 * DAY;
   const events = await hasTable(db, 'product_events');
 
-  const [perDay, signupsWeek, signupsPrevWeek] = await Promise.all([
-    all<{ day: number; n: number }>('SELECT CAST((created_at + ?1) / 86400000 AS INTEGER) AS day, COUNT(*) AS n FROM users WHERE created_at >= ?2 GROUP BY day', off, (today - SIGNUP_DAYS + 1) * DAY - off),
-    n('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', weekAgo),
-    n('SELECT COUNT(*) AS n FROM users WHERE created_at >= ? AND created_at < ?', twoWeeksAgo, weekAgo),
-  ]);
+  const perDay = await all<{ day: number; n: number }>('SELECT CAST((created_at + ?1) / 86400000 AS INTEGER) AS day, COUNT(*) AS n FROM users WHERE created_at >= ?2 GROUP BY day', off, (today - SIGNUP_DAYS + 1) * DAY - off);
+  const signups = daySeries(perDay, today, SIGNUP_DAYS);
+  // The two weeks in words are the same calendar days as the bars, so the sentence and the chart always agree.
+  const sum = (d: DayCount[]) => d.reduce((a, x) => a + x.n, 0);
+  const signupsWeek = sum(signups.slice(-7)), signupsPrevWeek = sum(signups.slice(-14, -7));
 
   // Onboarding, counted as the state of things now (not from the event log, which only began with early access).
   const [accounts, confirmed, live, made, connected] = await Promise.all([
@@ -79,7 +80,8 @@ export async function insights(db: D1Database): Promise<Insights> {
   // Members who opened Opus: `came_back` is written once per member per day (track.ts), so these are people, not visits.
   const opened = (since: number) => (events ? n("SELECT COUNT(DISTINCT user_id) AS n FROM product_events WHERE name = 'came_back' AND at >= ?", since) : Promise.resolve(0));
   const [aToday, aWeek, aMonth, returning] = await Promise.all([
-    opened(today * DAY - off), opened(weekAgo), opened(monthAgo),
+    // Today is read from sign-in sessions (last seen), because `came_back` is kept once per UTC day, not per home day.
+    n('SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE last_seen_at >= ?', today * DAY - off), opened(weekAgo), opened(monthAgo),
     events ? n("SELECT COUNT(*) AS n FROM (SELECT user_id FROM product_events WHERE name = 'came_back' AND at >= ? GROUP BY user_id HAVING COUNT(*) >= 2)", weekAgo) : Promise.resolve(0),
   ]);
 
@@ -120,14 +122,16 @@ export async function insights(db: D1Database): Promise<Insights> {
     n("SELECT COUNT(*) AS n FROM connections WHERE status = 'pending'"),
   ]);
 
-  // The latest things members did, by name. The event log holds a name, a member and a time, nothing else.
+  // The latest things members did, by name: only things that are public by nature (joining, a live profile, a work,
+  // a Demo made public, a studio listed). Private Demos, Sessions, messages and requests are never named here; they
+  // appear on this page only as totals.
   const recent = events ? await all<Recent>(`SELECT e.name, e.at,
       (SELECT display_name FROM profiles p WHERE p.owner_user_id = e.user_id AND p.kind = 'musician') AS who,
       (SELECT handle FROM profiles p WHERE p.owner_user_id = e.user_id AND p.kind = 'musician') AS handle
-    FROM product_events e WHERE e.name <> 'came_back' ORDER BY e.at DESC, e.id DESC LIMIT 12`) : [];
+    FROM product_events e WHERE e.name IN ('account_created', 'email_confirmed', 'profile_published', 'work_added', 'demo_published', 'studio_listed') ORDER BY e.at DESC, e.id DESC LIMIT 12`) : [];
 
   return {
-    signups: daySeries(perDay, today, SIGNUP_DAYS), signupsWeek, signupsPrevWeek,
+    signups, signupsWeek, signupsPrevWeek,
     funnel, activity,
     active: { today: aToday, week: aWeek, month: aMonth, returning },
     cities: cityAll.slice(0, 8), cityCount: cityAll.filter((c) => c.label !== 'Somewhere else').length,
