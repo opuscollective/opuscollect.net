@@ -8,11 +8,13 @@
  * listed services. It is not an archive search, and the page's wording says "on Discover", never "on Opus".
  */
 import type { DiscoverPage } from '@/server/discover';
+import { SPECIALTIES, type Specialty } from '../data/specialties.ts';
+import { instrumentLabel, kindLabel, moodLabel, parseSoundQuery, sameKey, type QueryChip, type SoundContext, type SoundFacts } from './sounds.ts';
 
 export const SCOPES = [
   { key: 'all', label: 'All' },
-  { key: 'people', label: 'Creatives' },
-  { key: 'demos', label: 'Demos' },
+  { key: 'people', label: 'People' },
+  { key: 'demos', label: 'Sounds' },
   { key: 'sessions', label: 'Sessions' },
   { key: 'studios', label: 'Studios' },
   { key: 'services', label: 'Services' },
@@ -22,28 +24,67 @@ export type Scope = (typeof SCOPES)[number]['key'];
 export const isScope = (v: unknown): v is Scope => SCOPES.some((s) => s.key === v);
 
 export interface Hit { key: string; type: Exclude<Scope, 'all'>; title: string; sub: string; href: string; img: string | null; round: boolean; live?: boolean; paid?: boolean; verified?: boolean; tags: string[] }
-export interface SearchResult { scope: Scope; q: string; hits: Hit[]; filters: string[]; total: number }
+/** `chips` are the facts read from the typed sentence (each with the words to take out); `suggested` is where they belong. */
+export interface SearchResult { scope: Scope; q: string; hits: Hit[]; filters: string[]; total: number; chips: QueryChip[]; suggested: Exclude<Scope, 'all'> | null }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const MAX_Q = 80;
 
-export function searchDiscover(all: DiscoverPage['all'], city: string, qRaw: string, scope: Scope, max = 30): SearchResult {
+const ALIASES: Partial<Record<Specialty, string[]>> = { vocalist: ['singer'], producer: ['beatmaker', 'music producer'], 'recording-artist': ['rapper'], 'audio-engineer': ['recording engineer'] };
+/** What the sentence reader may recognise, taken only from what Discover already holds. */
+function contextOf(all: DiscoverPage['all']): SoundContext {
+  const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
+  return {
+    cities: uniq([...all.people.map((p) => p.city), ...all.studios.map((x) => x.city), ...all.sessions.map((x) => x.city), ...all.demos.map((x) => x.ownerCity)]).filter((c) => c.length > 2),
+    genres: uniq([...all.people.flatMap((p) => p.genres), ...all.demos.map((x) => x.genre)]),
+    specialties: (Object.keys(SPECIALTIES) as Specialty[]).filter((k) => k !== 'creative').map((k) => ({ key: k, label: SPECIALTIES[k].label, words: [SPECIALTIES[k].label.toLowerCase(), ...(ALIASES[k] ?? [])] })),
+  };
+}
+const priceOf = (s: string | undefined) => { const m = /\$\s*(\d[\d,]*)/.exec(s ?? ''); return m ? Number(m[1]!.replace(/,/g, '')) : null; };
+const soundFacts = (f: SoundFacts) => !!(f.bpm || f.key || f.kinds || f.instrument || f.mood);
+
+export function searchDiscover(all: DiscoverPage['all'], city: string, qRaw: string, scopeAsked: Scope, max = 30, auto = false): SearchResult {
   const q = qRaw.trim().slice(0, MAX_Q);
-  const words = fold(q).split(/\s+/).filter(Boolean);
+  // A sentence like "120 bpm guitar loops" is read for facts it can be sure of. A bare word such as a mood or an
+  // instrument is not enough to take a search over (it may be part of a name), so those stay plain words.
+  const read = parseSoundQuery(q, contextOf(all));
+  const f = read.facts;
+  const anchored = !!(f.bpm || f.key || f.kinds || f.priceMax != null || f.specialty || (f.city && read.chips.some((c) => c.label === f.city && /^(in|near)\s/i.test(c.words))));
+  const plain = !anchored;
+  const facts: SoundFacts = plain ? {} : f;
+  const chips = plain ? [] : read.chips;
+  const suggested = plain ? null : read.scope;
+  const scope: Scope = scopeAsked === 'all' && auto && suggested ? suggested : scopeAsked;
+  const words = fold(plain ? q : read.rest).split(/\s+/).filter(Boolean);
+  const hasSound = soundFacts(facts);
+  const specLabel = facts.specialty ? SPECIALTIES[facts.specialty as Specialty]?.label ?? '' : '';
+  const stem = fold(specLabel).split(' ')[0]!.slice(0, 5);
   const rows: (Hit & { hay: string; rank: number })[] = [];
   const want = (t: Exclude<Scope, 'all'>) => scope === 'all' || scope === t;
   const near = (c: string) => (city && c === city ? ['In ' + city] : []);
-  if (want('people')) for (const p of all.people) rows.push({ key: p.key, type: 'people', title: p.name, sub: [p.specialtyLabel, p.city].filter(Boolean).join(' · '), href: p.href, img: p.photo, round: true, verified: p.verified,
+  if (want('people') && !hasSound) for (const p of all.people) if ((!facts.specialty || p.specialty === facts.specialty) && (!facts.city || p.city === facts.city) && (!facts.genre || p.genres.some((g) => fold(g) === fold(facts.genre!)))) rows.push({ key: p.key, type: 'people', title: p.name, sub: [p.specialtyLabel, p.city].filter(Boolean).join(' · '), href: p.href, img: p.photo, round: true, verified: p.verified,
     tags: [...near(p.city), ...(p.specialtyLabel ? [p.specialtyLabel] : []), ...(p.verified ? ['Verified'] : [])], hay: fold([p.name, p.handle, p.specialtyLabel, p.city, ...p.genres].join(' ')), rank: p.at });
-  if (want('demos')) for (const d of all.demos) rows.push({ key: d.key, type: 'demos', title: d.card.title, sub: [d.ownerName, d.genre].filter(Boolean).join(' · '), href: d.card.href, img: d.card.art, round: false,
-    tags: d.needs.map((n) => 'Needs ' + (d.needLabels[n] ?? n).toLowerCase()), hay: fold([d.card.title, d.ownerName, d.genre, d.ownerCity, ...Object.values(d.needLabels)].join(' ')), rank: d.at });
-  if (want('sessions')) for (const s of all.sessions) rows.push({ key: s.key, type: 'sessions', title: s.title, sub: [s.hostName, s.remote ? 'Remote' : s.city, s.live ? '' : s.when].filter(Boolean).join(' · '), href: s.href, img: s.host.photo, round: true, live: s.live,
+  const soundOk = (d: (typeof all.demos)[number]) => {
+    const c = d.card;
+    if (facts.kinds && !facts.kinds.includes(c.kind)) return false;
+    if (facts.bpm && !(c.bpm != null && c.bpm >= facts.bpm.min && c.bpm <= facts.bpm.max)) return false;
+    if (facts.key && !sameKey(c.musicKey, facts.key.label)) return false;
+    if (facts.instrument && c.instrument !== facts.instrument) return false;
+    if (facts.mood && c.mood !== facts.mood) return false;
+    if (facts.genre && !fold(c.genre).includes(fold(facts.genre))) return false;
+    if (facts.city && d.ownerCity !== facts.city) return false;
+    return true;
+  };
+  if (want('demos')) for (const d of all.demos) if (soundOk(d)) rows.push({ key: d.key, type: 'demos', title: d.card.title, sub: [kindLabel(d.card.kind), d.ownerName].filter(Boolean).join(' · '), href: d.card.href, img: d.card.art, round: false,
+    tags: [kindLabel(d.card.kind), ...(d.card.bpm ? [d.card.bpm + ' BPM'] : []), ...(d.card.musicKey ? [d.card.musicKey] : []), ...d.needs.map((n) => 'Needs ' + (d.needLabels[n] ?? n).toLowerCase())],
+    hay: fold([d.card.title, d.ownerName, d.genre, d.ownerCity, kindLabel(d.card.kind), d.card.musicKey, moodLabel(d.card.mood), instrumentLabel(d.card.instrument), ...Object.values(d.needLabels)].join(' ')), rank: d.at });
+  if (want('sessions') && !hasSound && !facts.specialty && facts.priceMax == null ) for (const s of all.sessions) if (!facts.city || s.city === facts.city) rows.push({ key: s.key, type: 'sessions', title: s.title, sub: [s.hostName, s.remote ? 'Remote' : s.city, s.live ? '' : s.when].filter(Boolean).join(' · '), href: s.href, img: s.host.photo, round: true, live: s.live,
     tags: [s.live ? 'Live now' : 'Coming up', s.remote ? 'Remote' : 'In person'], hay: fold([s.title, s.hostName, s.city, s.lookingFor].join(' ')), rank: s.live ? Number.MAX_SAFE_INTEGER : -s.at });
-  if (want('studios')) for (const s of all.studios) rows.push({ key: s.key, type: 'studios', title: s.name, sub: [s.city, s.line].filter(Boolean).join(' · '), href: s.href, img: s.photo, round: false,
+  if (want('studios') && !hasSound && !facts.specialty && facts.priceMax == null) for (const s of all.studios) if (!facts.city || s.city === facts.city) rows.push({ key: s.key, type: 'studios', title: s.name, sub: [s.city, s.line].filter(Boolean).join(' · '), href: s.href, img: s.photo, round: false,
     tags: near(s.city), hay: fold([s.name, s.city, s.line].join(' ')), rank: s.at });
-  if (want('services')) for (const o of all.offers) rows.push({ key: o.key, type: 'services', title: o.title, sub: [o.personName, o.price, o.remote ? 'Remote' : o.city].filter(Boolean).join(' · '), href: o.href, img: o.person.photo, round: true, paid: true,
+  if (want('services') && !hasSound) for (const o of all.offers) if ((facts.priceMax == null || (priceOf(o.price) ?? Infinity) <= facts.priceMax || priceOf(o.price) == null) && (!stem || fold([o.title, o.line, o.category ?? ''].join(' ')).includes(stem)) && (!facts.city || (o.city ?? '') === facts.city || !!o.remote)) rows.push({ key: o.key, type: 'services', title: o.title, sub: [o.personName, o.price, o.remote ? 'Remote' : o.city].filter(Boolean).join(' · '), href: o.href, img: o.person.photo, round: true, paid: true,
     tags: [o.kind === 'service' ? 'Offered' : 'Wanted', ...(o.remote ? ['Remote'] : [])], hay: fold([o.title, o.line, o.personName, o.category ?? '', o.city ?? ''].join(' ')), rank: o.at });
-  if (want('works')) for (const w of all.works) rows.push({ key: w.key, type: 'works', title: w.title, sub: [w.artist, w.year].filter(Boolean).join(' · '), href: w.href, img: w.cover, round: false,
+  if (want('works') && !hasSound && !facts.specialty && facts.priceMax == null && !facts.city) for (const w of all.works) rows.push({ key: w.key, type: 'works', title: w.title, sub: [w.artist, w.year].filter(Boolean).join(' · '), href: w.href, img: w.cover, round: false,
     tags: [], hay: fold([w.title, w.artist, w.ownerName, w.year].join(' ')), rank: w.at });
 
   // Each kind is ordered by its own measure (newest, live first); kinds keep the order above, so unlike numbers are never compared.
@@ -57,5 +98,5 @@ export function searchDiscover(all: DiscoverPage['all'], city: string, qRaw: str
   const count = new Map<string, number>();
   if (scope !== 'all') for (const h of hits) for (const t of h.tags) count.set(t, (count.get(t) ?? 0) + 1);
   const filters = [...count.entries()].filter(([, n]) => n < hits.length || hits.length === 1).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t]) => t);
-  return { scope, q, hits, filters, total: found.length };
+  return { scope, q, hits, filters, total: found.length, chips, suggested };
 }
