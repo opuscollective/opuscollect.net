@@ -3,6 +3,7 @@
  * The rules here are pure so they can be tested (tests/demos.test.ts); src/server/demos.ts applies them to every request.
  */
 import { esc } from './html.ts';
+import { columns, unpackPeaks } from './sound.ts';
 
 /** Demos for real members. Off = no navigation, pages answer 404, the API refuses. The migration gate (`demosReady`) is separate. */
 export const DEMOS_ENABLED = true;
@@ -172,9 +173,27 @@ export function canDownloadFile(a: DemoAccess, f: FileFacts): boolean {
 export const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const sizeLabel = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
+/** A file's full measurement (2,000 slices of highest, lowest and loudness; src/lib/sound.ts) is kept in the same column as the old 160 numbers, behind this tag. */
+export const WAVE_TAG = 'w2:';
+/** A submitted full measurement, checked: URL-safe base64 of whole slices, no larger than 2,000 of them. Null when it is anything else. */
+export function parseWave(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length < 64 || v.length > 8000 || v.length % 4 !== 0 || !/^[A-Za-z0-9_-]+$/.test(v)) return null;
+  return unpackPeaks(v).n >= 16 ? v : null;
+}
+/** The full measurement in a stored value, or null when the file has only the old numbers (or none). */
+export const waveOf = (stored: unknown): string | null => (typeof stored === 'string' && stored.startsWith(WAVE_TAG) ? stored.slice(WAVE_TAG.length) : null);
+
 /** Stored or submitted peaks to clean numbers 0..100, or null when there are none worth drawing. */
 export function parsePeaks(v: unknown): number[] | null {
   if (typeof v !== 'string' || !v) return null;
+  if (v.startsWith(WAVE_TAG)) {
+    // The full measurement, at the old resolution for the places that still draw the old player.
+    const c = columns(unpackPeaks(v.slice(WAVE_TAG.length)), DEMO_LIMITS.peaks);
+    let top = 0;
+    for (let i = 0; i < c.n; i++) top = Math.max(top, c.hi[i]!, c.lo[i]!);
+    if (!c.n || top <= 0) return null;
+    return Array.from({ length: c.n }, (_, i) => Math.round((Math.max(c.hi[i]!, c.lo[i]!) / top) * 100));
+  }
   const a = v.split(',').slice(0, 400).map((x) => Math.round(Number(x)));
   if (a.length < 16 || a.some((n) => !Number.isFinite(n) || n < 0 || n > 100)) return null;
   return a;
@@ -185,6 +204,20 @@ export function wavePath(peaks: number[]): string {
   let d = '';
   peaks.forEach((p, i) => { const h = Math.max(2, p) / 2; d += `M${i * 3 + 1} ${(50 - h).toFixed(1)}v${(h * 2).toFixed(1)}`; });
   return d;
+}
+
+/**
+ * The signature sound card (src/scripts/sound/). The server writes the place and what the card needs; `mountSounds`
+ * (src/scripts/sound/mount.ts) builds it. `src` is the Worker's authorised address, exactly as for `playerHtml`.
+ */
+export interface SoundView {
+  id: string; src: string; title: string; by?: string; byHref?: string | null; href?: string | null; art?: string | null; ms: number;
+  peaks: number[] | null; wave?: string | null; size: 'post' | 'compact' | 'mini'; meta?: string[]; kind?: string; queue?: string;
+}
+export function soundHtml(v: SoundView): string {
+  const data = { id: v.id, src: v.src, title: v.title, by: v.by ?? '', byHref: v.byHref || undefined, href: v.href || undefined, art: v.art || undefined, ms: v.ms,
+    peaks: v.wave ? undefined : v.peaks ?? undefined, wave: v.wave || undefined, meta: v.meta?.filter(Boolean), kind: v.kind };
+  return `<div class="snd" data-comp="axis" data-size="${v.size}" data-wave="bar" data-sound="${esc(JSON.stringify(data))}"${v.queue ? ` data-queue="${esc(v.queue)}"` : ''}></div>`;
 }
 
 export interface PlayerView { src: string; title: string; by?: string; ms: number; peaks: number[] | null; size?: 'lg' | 'sm'; label?: string }

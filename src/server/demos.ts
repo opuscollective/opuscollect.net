@@ -13,7 +13,7 @@
  * - No likes, play counts or follower counts are stored or shown.
  * Safe before migration 0031 reaches a database (`demosReady`).
  */
-import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
+import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, parseWave, waveOf, WAVE_TAG, sniffAudio, FILE_KINDS, NEEDS,
   demoPath, slugCandidates, slugOwns, slugWords, titleSlug, shortId, artSrc, ART_MAX_BYTES, SHORT_ID,
   type Audience, type DemoAccess, type NeedKey, type Visibility, type DemoSource } from '@/lib/demos';
 import { parseDemoLink, listenName, canEmbed, integration } from '@/lib/integrations';
@@ -72,7 +72,9 @@ const tokenIn = (v: unknown) => (typeof v === 'string' ? v.slice(0, 64) : '');
 export interface DemoPerson { userId: string; name: string; handle: string | null; photo: string | null }
 export interface DemoFile {
   id: string; role: 'version' | 'file' | 'contribution'; versionNo: number | null; kind: string; label: string; note: string;
-  ms: number; bytes: number; peaks: number[] | null; at: number; by: DemoPerson; mine: boolean; isCurrent: boolean;
+  ms: number; bytes: number; peaks: number[] | null;
+  /** The full measurement (src/lib/sound.ts), when the file was uploaded with one. */
+  wave: string | null; at: number; by: DemoPerson; mine: boolean; isCurrent: boolean;
   downloadable: boolean; canDownload: boolean; review: '' | 'new' | 'changes' | 'accepted'; reviewNote: string; src: string;
 }
 /** A link Demo's address and provider. Restricted metadata: only put where the viewer may listen. */
@@ -84,7 +86,7 @@ export interface DemoCard {
   id: string; href: string; title: string; context: string; needs: NeedKey[]; visibility: Visibility; audience: Audience; bpm: number | null; musicKey: string; genre: string;
   owner: DemoPerson; mine: boolean; updatedAt: number; createdAt: number; finished: boolean;
   /** The current version, when this viewer may hear it. */
-  current: Pick<DemoFile, 'id' | 'ms' | 'peaks' | 'src' | 'versionNo'> | null;
+  current: Pick<DemoFile, 'id' | 'ms' | 'peaks' | 'wave' | 'src' | 'versionNo'> | null;
 }
 export interface DemoRequest { id: string; kind: 'contribute' | 'session'; note: string; status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; at: number; sessionId: string | null; by: DemoPerson }
 export interface DemoCollaborator extends DemoPerson { canDownload: boolean; canContribute: boolean; since: number }
@@ -348,6 +350,7 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
   const fileId = randomId(12), t = now();
   const key = `demo/${d.id}/${fileId}.${ext}`;
   const peaks = parsePeaks(q.get('peaks'));
+  const wave = parseWave(q.get('wave'));
   const kinds = role === 'contribution' ? NEEDS.map(([k]) => k as string) : FILE_KINDS.map(([k]) => k as string);
   const kind = role === 'version' ? '' : kinds.includes(q.get('kind') ?? '') ? q.get('kind')! : role === 'file' ? 'other' : 'collab';
   // A version's number is taken in the same statement that adds the row (unfinished uploads included), so two uploads
@@ -355,7 +358,7 @@ export async function uploadFile(env: Env, user: SessionUser, id: string, url: U
   await db.prepare(`INSERT INTO demo_files (id, demo_id, user_id, role, kind, label, note, r2_key, mime, bytes, duration_ms, peaks, review, status, created_at, version_no)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?,
       CASE WHEN ? = 'version' THEN (SELECT COALESCE(MAX(version_no), 0) + 1 FROM demo_files WHERE demo_id = ? AND role = 'version') ELSE NULL END`)
-    .bind(fileId, d.id, user.id, role, kind, line(q.get('label'), L.labelMax), text(q.get('note'), L.noteMax), key, mime, bytes, ms, peaks ? peaks.join(',') : null, role === 'contribution' ? 'new' : '', t, role, d.id).run();
+    .bind(fileId, d.id, user.id, role, kind, line(q.get('label'), L.labelMax), text(q.get('note'), L.noteMax), key, mime, bytes, ms, wave ? WAVE_TAG + wave : peaks ? peaks.join(',') : null, role === 'contribution' ? 'new' : '', t, role, d.id).run();
   const drop = async (status: number, msg: string) => { await env.MEDIA.delete(key).catch(() => undefined); await db.prepare('DELETE FROM demo_files WHERE id = ?').bind(fileId).run(); return new HttpError(status, msg); };
   try {
     // Storage wants a stream of known length. In the Worker the declared length is enforced as the bytes pass through
@@ -673,7 +676,7 @@ function fileView(d: Row, a: DemoAccess, viewerId: string, f: FileRow & PRow, k?
   const facts = { role: f.role, isCurrent: f.id === d.current_file_id, uploaderIsViewer: f.user_id === viewerId, downloadable: !!f.downloadable, review: f.review, status: f.status };
   if (!canSeeFile(a, facts)) return null;
   return {
-    id: f.id, role: f.role, versionNo: f.version_no, kind: f.kind, label: f.label, note: f.note, ms: f.duration_ms ?? 0, bytes: f.bytes, peaks: parsePeaks(f.peaks), at: f.created_at,
+    id: f.id, role: f.role, versionNo: f.version_no, kind: f.kind, label: f.label, note: f.note, ms: f.duration_ms ?? 0, bytes: f.bytes, peaks: parsePeaks(f.peaks), wave: waveOf(f.peaks), at: f.created_at,
     by: person(f.user_id, f), mine: f.user_id === viewerId, isCurrent: facts.isCurrent, downloadable: !!f.downloadable, canDownload: canDownloadFile(a, facts),
     review: f.review, reviewNote: f.review_note, src: fileSrc(d.id, f.id, a.role === 'listener' ? k : undefined),
   };
@@ -689,7 +692,7 @@ const card = (r: CardRow, viewerId: string, k?: string | null): DemoCard => ({
   source: r.source === 'link' ? 'link' : 'upload', link: linkOf(r), art: artSrc(r.id, r.artwork_key, k),
   id: r.id, href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), title: r.title, context: r.context, needs: parseNeeds(r.needs), visibility: r.visibility, audience: audienceOf(r.visibility, r.audience), bpm: r.bpm, musicKey: r.music_key, genre: r.genre,
   owner: person(r.owner_user_id, r), mine: r.owner_user_id === viewerId, updatedAt: r.updated_at, createdAt: r.created_at, finished: !!r.work_id,
-  current: r.f_id ? { id: r.f_id, ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id), versionNo: r.f_no } : null,
+  current: r.f_id ? { id: r.f_id, ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), wave: waveOf(r.f_peaks), src: fileSrc(r.id, r.f_id), versionNo: r.f_no } : null,
 });
 
 /**
@@ -712,7 +715,7 @@ export async function listPublicDemos(db: D1Database, viewer: SessionUser | null
 
 export interface ProfileDemo {
   id: string; title: string; context: string; needs: string[]; seeking: boolean; audience: Audience;
-  ms: number; peaks: number[] | null;
+  ms: number; peaks: number[] | null; wave: string | null;
   /** The Worker's address for the current version, e.g. /api/demos/<id>/files/<fileId>. Nobody gets a token here: a private link is never listed. */
   src: string;
   downloadable: boolean; updatedAt: number;
@@ -775,7 +778,7 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
     const needs = parseNeeds(r.needs), finished = !!r.work_id;
     return {
       id: r.id, title: r.title, context: r.context, needs: needs.map(needLabel), seeking: needs.length > 0 && !finished,
-      audience: audienceOf(r.visibility, r.audience), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
+      audience: audienceOf(r.visibility, r.audience), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), wave: waveOf(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
       href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), art: artSrc(r.id, r.artwork_key), link: linkOf(r),
       downloadable: isOwner ? !!r.f_dl : false, updatedAt: r.updated_at,
       collaborators: isOwner || mineAccess.has(r.id) ? people.get(r.id) ?? [] : [], finished,

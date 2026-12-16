@@ -5,6 +5,7 @@
  * plays with a plain line instead.
  */
 import { DEMO_AUDIO, DEMO_LIMITS, TYPE_BY_EXT } from '@/lib/demos';
+import { measurePeaks, packPeaksUrl } from '@/lib/sound';
 
 /** The audio type we will send: the browser's, else by the file's extension. '' = not an audio file we take. */
 export function typeOf(file: File): string {
@@ -40,10 +41,12 @@ async function decode(buf: ArrayBuffer): Promise<AudioBuffer | null> {
   return null;
 }
 
-export interface Measured { ms: number; peaks: string | null }
+export interface Measured { ms: number; peaks: string | null;
+  /** The full measurement for the sound card: 2,000 slices of highest, lowest and loudness (src/lib/sound.ts). */
+  wave?: string | null }
 /** The file's length and its waveform. `ms` 0 means the browser couldn't read it at all. */
 export async function measure(file: File): Promise<Measured> {
-  let ms = 0, peaks: string | null = null;
+  let ms = 0, peaks: string | null = null, wave: string | null = null;
   try {
     const audio = await decode(await file.arrayBuffer());
     if (audio && audio.length > 0) {
@@ -60,10 +63,11 @@ export async function measure(file: File): Promise<Measured> {
       }
       const top = Math.max(...out);
       if (top > 0) peaks = out.map((v) => Math.round((v / top) * 100)).join(',');
+      if (top > 0) wave = packPeaksUrl(measurePeaks(Array.from({ length: Math.min(2, audio.numberOfChannels) }, (_, c) => audio.getChannelData(c))));
     }
   } catch { /* not decodable here */ }
   if (!ms) ms = await lengthByElement(file);
-  return { ms, peaks };
+  return { ms, peaks, wave };
 }
 
 export interface SendMeta { role: 'version' | 'file' | 'contribution'; kind?: string; label?: string; note?: string }
@@ -75,6 +79,7 @@ export function sendFile(demoId: string, file: File, m: Measured, meta: SendMeta
     if (meta.label) q.set('label', meta.label);
     if (meta.note) q.set('note', meta.note);
     if (m.peaks) q.set('peaks', m.peaks);
+    if (m.wave) q.set('wave', m.wave);
     const x = new XMLHttpRequest();
     x.open('POST', `/api/demos/${encodeURIComponent(demoId)}/files?${q}`);
     x.setRequestHeader('content-type', typeOf(file));

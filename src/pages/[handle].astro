@@ -31,7 +31,7 @@ import { listProfileServices, servicesReady } from '@/server/services';
 import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
-import { AUDIENCE, DEMOS_ENABLED, playerHtml, linkPlayerHtml } from '@/lib/demos';
+import { AUDIENCE, DEMOS_ENABLED, playerHtml, soundHtml, linkPlayerHtml } from '@/lib/demos';
 import { profileDemos } from '@/server/demos';
 import { getAvailability, publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
@@ -43,6 +43,7 @@ import { activityOpen, mayViewActivity } from '@/server/status';
 import { lockedRooms } from '@/server/discord-link';
 import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
+import '@/styles/sound.css';
 import { artistLine } from '@/lib/connected';
 import { readConnections } from '@/server/connected';
 import '@/styles/app.css';
@@ -517,13 +518,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" hidden={hid('demos')}>
               <div class="pf-sec__h"><h2 id="h-demos">Demos</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
               <ol class="dtl" role="list">{demos.map((d, i) => (
-                <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id}>
+                <li class:list={['dtl__row', { 'is-more': i >= 5, 'dtl__row--snd': !d.link }]} data-demo={d.id}>
+                  {/* An uploaded Demo is the miniature sound card, which carries the title; the line under it says the rest. */}
+                  {!d.link && <Fragment set:html={soundHtml({ id: d.id, src: d.src, title: d.title, href: d.href, art: d.art, ms: d.ms, peaks: d.peaks, wave: d.wave, size: 'mini', kind: 'demo', queue: 'profile' })} />}
                   <div class="dtl__t">
-                    <a href={d.href}><b>{d.title}</b></a>
+                    {d.link && <a href={d.href}><b>{d.title}</b></a>}
                     <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
                     {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
                   </div>
-                  <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
+                  {d.link && <Fragment set:html={linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' })} />}
                   <details class="mp__more dtl__more">
                     <summary aria-label={`More for ${d.title}`}>···</summary>
                     <div>
@@ -1006,6 +1009,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .dtl__row :global(.dp__time) { grid-column: 4; grid-row: 1; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dtl__row :global(.dp__err) { grid-column: 2 / -1; grid-row: 2; }
   .dtl__more { grid-column: 5; grid-row: 1; }
+  .dtl .dtl__row--snd { grid-template-columns: minmax(0, 1fr) 36px; row-gap: 6px; padding: 8px 0; border: 0; }
+  .dtl__row--snd:last-child { border: 0; }
+  .dtl__row--snd > :global(.snd) { grid-column: 1; grid-row: 1; }
+  .dtl__row--snd .dtl__t { grid-column: 1; grid-row: 2; padding-left: 10px; }
+  .dtl__row--snd .dtl__t:not(:has(small:not(:empty), .dtl__with)) { display: none; }
+  .dtl__row--snd .dtl__more { grid-column: 2; grid-row: 1; }
   .dtl__more summary { width: 36px; height: 36px; box-shadow: none; }
   .pf-av { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-ui); } .pf-av b { font-weight: var(--fw-ui); }
   .pf-av__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); } .pf-av__dot.is-on { background: var(--c-live, #9fcaa9); }
@@ -1103,6 +1112,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { confirmSheet } from '@/scripts/confirm-sheet';
   import { initPlayers } from '@/scripts/demo-player';
   if (document.querySelector('[data-player]')) initPlayers();
+  if (document.querySelector('[data-sound]')) void import('@/scripts/sound/mount').then((m) => m.mountSounds());
   import '@/scripts/feedback-vote.ts';
   import '@/scripts/posts.ts';
   import { bindForm } from '@/scripts/form';

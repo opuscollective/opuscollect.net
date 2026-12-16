@@ -10,7 +10,7 @@ import RecentMark from '@/components/ui/RecentMark.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import RequestSession from '@/components/profile/RequestSession.astro';
-import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, AUDIENCE, AUDIENCE_CHOICES, ago, fileKindLabel, needLabel, playerHtml, linkPlayerHtml, sizeLabel, demoPreviewMeta } from '@/lib/demos';
+import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, AUDIENCE, AUDIENCE_CHOICES, ago, fileKindLabel, needLabel, soundHtml, linkPlayerHtml, sizeLabel, demoPreviewMeta } from '@/lib/demos';
 import { listenName } from '@/lib/integrations';
 import type { DemoFile, DemoPage } from '@/server/demos';
 import { listMyReleases } from '@/server/releases';
@@ -19,6 +19,7 @@ import { publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
 import '@/styles/app.css';
 import '@/styles/demos.css';
+import '@/styles/sound.css';
 
 interface Props { page: DemoPage; path: string }
 const { page, path } = Astro.props;
@@ -41,7 +42,6 @@ const reqS = !owner ? mine('session') : undefined, reqC = !owner ? mine('contrib
 const waiting = owner ? requests.filter((r) => r.status === 'pending') : [];
 const toStart = owner ? requests.filter((r) => r.status === 'accepted' && r.kind === 'session') : [];
 const fresh = owner ? contributions.filter((c) => c.review === 'new') : [];
-const play = (f: DemoFile, label: string, size?: 'lg' | 'sm') => playerHtml({ src: f.src, title: d.title, by: f.by.name, ms: f.ms, peaks: f.peaks, size, label });
 const meta = [d.bpm ? `${d.bpm} BPM` : '', d.musicKey, d.genre].filter(Boolean).join(' · ');
 const REVIEW = { new: 'New', changes: 'Changes asked', accepted: 'In the record', '': '' } as const;
 const href = (p: { handle: string | null }) => (p.handle ? '/' + p.handle : null);
@@ -50,6 +50,11 @@ const when = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sh
 // People who have something in the record, for the owner to credit in Works by hand. Nothing is credited automatically.
 const inRecord = [...new Map(contributions.filter((c) => c.review === 'accepted').map((c) => [c.by.userId, c])).values()];
 const isLink = d.source === 'link' && !!d.link;
+// The signature sound card (Bogo 2026-12-16). The Demo's own card is the full one and carries the title, the name and the
+// details, so the page prints none of them again. Contributions and files are the miniature, named for what they are.
+const hero = !isLink && ((inside && versions.length > 0) || !!cur);
+const full = (f: Pick<DemoFile, 'id' | 'src' | 'ms' | 'peaks' | 'wave'>) => soundHtml({ id: f.id, src: f.src, title: d.title, by: d.owner.name, byHref: href(d.owner), art: d.art, ms: f.ms, peaks: f.peaks, wave: f.wave, size: 'post', meta: [d.genre, d.bpm ? `${d.bpm} BPM` : '', d.musicKey], kind: 'demo' });
+const small = (f: DemoFile, title: string, by = '') => soundHtml({ id: f.id, src: f.src, title, by, art: d.art, ms: f.ms, peaks: f.peaks, wave: f.wave, size: 'mini', kind: f.role === 'contribution' ? 'stem' : 'demo' });
 const peaks = cur?.peaks ?? null;
 // Request session: the owner's published availability when there is one (the request carries this Demo as "About");
 // otherwise the Demo's own session request. Neither opens any file.
@@ -70,9 +75,42 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
 
       {removed && <p class="notice notice--error"><b>Opus took this demo down.</b> Only you can see it.</p>}
 
-      <header class:list={['dpost', { 'dpost--noart': !d.art && peaks }]}>
+      <header class:list={['dpost', { 'dpost--noart': !hero && !d.art && peaks, 'dpost--snd': hero }]}>
+        {hero && (
+          <section class="dmp__stage o-0" aria-label="Player">
+            {inside && versions.length > 1 && (
+              <div class="dmv" id="versions" role="tablist" aria-label="Versions">
+                {versions.map((v) => (
+                  <button class="dmv__b" type="button" role="tab" data-ver={v.id} aria-selected={(cur ? v.id === cur.id : v.isCurrent) ? 'true' : 'false'}>
+                    <b>Version {v.versionNo}</b>
+                    <small>{v.isCurrent ? 'Current' : when(v.at)}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {inside && versions.length > 0 ? versions.map((v) => (
+              <div class="dmp__ver" id={'f-' + v.id} data-ver-panel={v.id} hidden={cur ? v.id !== cur.id : !v.isCurrent}>
+                <Fragment set:html={full(v)} />
+                <div class="dmp__vmeta">
+                  <p>{versions.length > 1 ? <b>Version {v.versionNo}</b> : <b>Audio</b>}{v.isCurrent && versions.length > 1 && <span class="dmf__tag dmf__tag--in">Current</span>}<span>{when(v.at)} · {sizeLabel(v.bytes)}</span></p>
+                  {v.note && <p class="dmp__quote">{v.note}</p>}
+                  <div class="dmf__acts">
+                    {v.canDownload && <a class="btn-app btn-app--sm btn-app--ghost" href={v.src + '?download=1'} download>Download</a>}
+                    {owner && !v.isCurrent && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-file={v.id} data-patch={JSON.stringify({ current: true })} data-done="Made current">Make current</button>}
+                    {owner && <label class="dmf__tog"><input type="checkbox" checked={v.downloadable} data-file={v.id} data-toggle="downloadable" />Collaborators can download</label>}
+                    {owner && !v.isCurrent && <button class="btn-app btn-app--sm btn-app--ghost btn-app--danger dmf__del" type="button" data-file-del={v.id} data-confirm="Delete this version?" data-confirm-text="The file is removed for good. The other versions stay.">Delete</button>}
+                  </div>
+                </div>
+              </div>
+            )) : cur && (
+              <div class="dmp__ver"><Fragment set:html={full(cur)} />
+                {cur.canDownload && !inside && <div class="dmf__acts"><a class="btn-app btn-app--sm btn-app--ghost" href={cur.src + '?download=1'} download>Download</a></div>}
+              </div>
+            )}
+          </section>
+        )}
         {/* No artwork on an upload: the player's measured waveform is the picture, never drawn twice. */}
-        {(d.art || !peaks) && <div class:list={['dpost__art', { 'dpost__art--none': !d.art }]}>
+        {!hero && (d.art || !peaks) && <div class:list={['dpost__art', { 'dpost__art--none': !d.art }]}>
           {d.art ? <img src={d.art} alt="" width="320" height="320" decoding="async" />
             : <svg class="dpost__mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"/></svg>}
         </div>}
@@ -82,10 +120,10 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
             {work ? <span>Finished</span> : <span>Demo</span>}
             <span>{ago(d.updatedAt)}</span>
           </p>
-          <h1 class="pg-title dmp__title">{d.title}</h1>
-          <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} size="sm" /></div>
+          <h1 class:list={hero ? 'sr-only' : 'pg-title dmp__title'}>{d.title}</h1>
+          {!hero && <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} size="sm" /></div>}
           {d.needs.length > 0 && !work && <p class="dmp__chips" aria-label="Looking for">{d.needs.map((n) => <span>{needLabel(n)}</span>)}</p>}
-          {meta && <p class="dmp__meta">{meta}</p>}
+          {meta && !hero && <p class="dmp__meta">{meta}</p>}
           {work && <p class="dmp__done"><b>Released as</b> <a class="link" href={work.href}>{work.title}</a></p>}
 
           <div class="dpost__acts">
@@ -132,39 +170,12 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
 
       <div class="dmp__cols">
         <div class="dmp__main">
-          {/* The player is the hero. With more than one version, a selector chooses which one the big player shows. */}
+          {/* A link or a Demo with no audio yet. An uploaded Demo's player is the card at the top of the page. */}
+          {!hero && (
           <section class="dmp__stage o-0" aria-label="Player">
-            {inside && versions.length > 1 && (
-              <div class="dmv" id="versions" role="tablist" aria-label="Versions">
-                {versions.map((v) => (
-                  <button class="dmv__b" type="button" role="tab" data-ver={v.id} aria-selected={(cur ? v.id === cur.id : v.isCurrent) ? 'true' : 'false'}>
-                    <b>Version {v.versionNo}</b>
-                    <small>{v.isCurrent ? 'Current' : when(v.at)}</small>
-                  </button>
-                ))}
-              </div>
-            )}
             {isLink && d.link ? (
               <div class="dmp__ver dmp__ver--link">
                 <Fragment set:html={linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, embed: null, size: 'lg' })} />
-              </div>
-            ) : inside && versions.length > 0 ? versions.map((v) => (
-              <div class="dmp__ver" id={'f-' + v.id} data-ver-panel={v.id} hidden={cur ? v.id !== cur.id : !v.isCurrent}>
-                <Fragment set:html={play(v, versions.length > 1 ? `version ${v.versionNo}` : d.title, 'lg')} />
-                <div class="dmp__vmeta">
-                  <p>{versions.length > 1 ? <b>Version {v.versionNo}</b> : <b>Audio</b>}{v.isCurrent && versions.length > 1 && <span class="dmf__tag dmf__tag--in">Current</span>}<span>{when(v.at)} · {sizeLabel(v.bytes)}</span></p>
-                  {v.note && <p class="dmp__quote">{v.note}</p>}
-                  <div class="dmf__acts">
-                    {v.canDownload && <a class="btn-app btn-app--sm btn-app--ghost" href={v.src + '?download=1'} download>Download</a>}
-                    {owner && !v.isCurrent && <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-file={v.id} data-patch={JSON.stringify({ current: true })} data-done="Made current">Make current</button>}
-                    {owner && <label class="dmf__tog"><input type="checkbox" checked={v.downloadable} data-file={v.id} data-toggle="downloadable" />Collaborators can download</label>}
-                    {owner && !v.isCurrent && <button class="btn-app btn-app--sm btn-app--ghost btn-app--danger dmf__del" type="button" data-file-del={v.id} data-confirm="Delete this version?" data-confirm-text="The file is removed for good. The other versions stay.">Delete</button>}
-                  </div>
-                </div>
-              </div>
-            )) : cur ? (
-              <div class="dmp__ver"><Fragment set:html={play(cur, d.title, 'lg')} />
-                {cur.canDownload && !inside && <div class="dmf__acts"><a class="btn-app btn-app--sm btn-app--ghost" href={cur.src + '?download=1'} download>Download</a></div>}
               </div>
             ) : (
               <div class="state">
@@ -174,6 +185,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
               </div>
             )}
           </section>
+          )}
 
           {listener && page.feedbackOpen && (
             <section class="dmp__sec o-7">
@@ -194,7 +206,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                       {c.review && <span class:list={['dmf__tag', c.review === 'accepted' && 'dmf__tag--in']}>{REVIEW[c.review]}</span>}
                     </div>
                     {c.note && <p class="dmp__quote">“{c.note}”</p>}
-                    <Fragment set:html={play(c, `${c.by.name}’s contribution`, 'sm')} />
+                    <Fragment set:html={small(c, c.label || needLabel(c.kind) || 'Contribution', c.by.name)} />
                     {c.reviewNote && <p class="dmf__ask"><b>{owner ? 'You asked' : 'Asked'}</b>{c.reviewNote}</p>}
                     <div class="dmf__acts">
                       {owner && c.review !== 'accepted' && <button class="btn-app btn-app--sm" type="button" data-file={c.id} data-patch={JSON.stringify({ review: 'accepted' })} data-done="In the record">Mark as in the record</button>}
@@ -218,7 +230,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                   <li class="dmf" id={'f-' + f.id}>
                     <div class="dmf__top"><p class="dmf__name"><b>{f.label || fileKindLabel(f.kind)}</b><small>{[f.label ? fileKindLabel(f.kind) : '', when(f.at), sizeLabel(f.bytes)].filter(Boolean).join(' · ')}</small></p></div>
                     {f.note && <p class="dmp__quote">{f.note}</p>}
-                    <Fragment set:html={play(f, f.label || fileKindLabel(f.kind), 'sm')} />
+                    <Fragment set:html={small(f, f.label || fileKindLabel(f.kind))} />
                     <div class="dmf__acts">
                       {f.canDownload && <a class="btn-app btn-app--sm btn-app--ghost" href={f.src + '?download=1'} download>Download</a>}
                       {owner && <label class="dmf__tog"><input type="checkbox" checked={f.downloadable} data-file={f.id} data-toggle="downloadable" />Collaborators can download</label>}
@@ -484,9 +496,12 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
       if (m.getBoundingClientRect().left < 8) { m.style.left = '0'; m.style.right = 'auto'; }
     });
   });
-  import { carryOver, initPlayers } from '@/scripts/demo-player';
+  import { initPlayers } from '@/scripts/demo-player';
+  import { engine } from '@/scripts/sound/player';
+  import { cardOf, mountSounds } from '@/scripts/sound/mount';
   import { measure, problemWith, sendFile } from '@/scripts/demo-upload';
   initPlayers();
+  mountSounds();
 
   type Toast = (t: string, o?: { error?: boolean }) => void;
   const toast: Toast = (t, o) => (window as unknown as { opusToast?: Toast }).opusToast?.(t, o);
@@ -565,11 +580,11 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-ver]')];
     const panels = [...root.querySelectorAll<HTMLElement>('[data-ver-panel]')];
     const showVersion = (vid: string, focus = false) => {
-      const prev = panels.find((p) => !p.hidden)?.querySelector<HTMLElement>('[data-player]') ?? null;
-      let next: HTMLElement | null = null;
-      for (const p of panels) { const on = p.dataset.verPanel === vid; p.hidden = !on; if (on) next = p.querySelector<HTMLElement>('[data-player]'); }
+      const prev = cardOf(panels.find((p) => !p.hidden)?.querySelector('[data-sound]'));
+      let next: ReturnType<typeof cardOf> = null;
+      for (const p of panels) { const on = p.dataset.verPanel === vid; p.hidden = !on; if (on) next = cardOf(p.querySelector('[data-sound]')); }
       for (const t of tabs) { const on = t.dataset.ver === vid; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); }
-      carryOver(prev, next);
+      if (prev && next) engine.carry(prev.sound, next.sound);
     };
     tabs.forEach((t) => { t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1; });
     root.querySelector('.dmv')?.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ver]'); if (b) showVersion(b.dataset.ver!); });

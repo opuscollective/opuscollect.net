@@ -6,10 +6,11 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
-import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, linkPlayerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
+import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, soundHtml, linkPlayerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
 import { demosReady, hasPostColumns, listMyDemos, listPublicDemos, listSaved, type DemoCard } from '@/server/demos';
 import '@/styles/app.css';
 import '@/styles/demos.css';
+import '@/styles/sound.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -31,6 +32,8 @@ try {
 } catch (e) { console.error('demos', e); failed = true; }
 const needsLine = (n: NeedKey[]) => n.map(needLabel).join(', ');
 const player = (d: DemoCard) => d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
+// The signature sound card (Bogo 2026-12-16): an uploaded Demo's row is the compact card itself, title and name included.
+const snd = (d: DemoCard, mine = false) => soundHtml({ id: d.current!.id, src: d.current!.src, title: d.title, href: d.href, by: mine ? '' : d.owner.name, byHref: mine || !d.owner.handle ? null : '/' + d.owner.handle, art: d.art, ms: d.current!.ms, peaks: d.current!.peaks, wave: d.current!.wave, size: 'compact', kind: 'demo' });
 const nothing = !!my && !my.mine.length && !my.shared.length && !my.asked.length;
 const asked = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Not this time' } as const;
 const yoursCount = my ? my.mine.length : 0;
@@ -71,6 +74,17 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
           {my.mine.length > 0 && (
             <ul class="dml" role="list">
               {my.mine.map((d) => (
+                d.current && !d.link ? (
+                <li class="dmr dmr--snd">
+                  <Fragment set:html={snd(d, true)} />
+                  <p class="dmr__meta">
+                    <span class={`dmr__vis dmr__vis--${d.visibility}`}>{AUDIENCE[d.audience].label}</span>
+                    {d.finished ? <span>Finished</span> : d.needs.length ? <span>Needs {needsLine(d.needs).toLowerCase()}</span> : null}
+                    <span>{ago(d.updatedAt)}</span>
+                    {d.waiting > 0 && <a class="dmr__wait" href={d.href + '#waiting'}>{d.waiting} waiting on you</a>}
+                  </p>
+                </li>
+                ) : (
                 <li class="dmr">
                   <div class="dmr__t">
                     <a class="dmr__name" href={d.href}>{d.title}</a>
@@ -84,6 +98,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
                   {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
                   <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
                 </li>
+                )
               ))}
             </ul>
           )}
@@ -96,14 +111,18 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
               <div class="sec-head"><h2>Shared with you</h2></div>
               <ul class="dml" role="list">
                 {my.shared.map((d) => (
-                  <li class="dmr">
-                    <div class="dmr__t">
-                      <a class="dmr__name" href={d.href}>{d.title}</a>
-                      <p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p>
-                    </div>
-                    {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
-                    <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
-                  </li>
+                  d.current && !d.link ? (
+                    <li class="dmr dmr--snd"><Fragment set:html={snd(d)} /><p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p></li>
+                  ) : (
+                    <li class="dmr">
+                      <div class="dmr__t">
+                        <a class="dmr__name" href={d.href}>{d.title}</a>
+                        <p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p>
+                      </div>
+                      {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
+                      <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
+                    </li>
+                  )
                 ))}
               </ul>
             </section>
@@ -114,14 +133,18 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
               <div class="sec-head"><h2>You asked</h2></div>
               <ul class="dml" role="list">
                 {my.asked.map((d) => (
-                  <li class="dmr">
-                    <div class="dmr__t">
-                      <a class="dmr__name" href={d.href}>{d.title}</a>
-                      <p class="dmr__meta"><span>{d.owner.name}</span><span>{d.kind === 'session' ? 'Session' : 'To contribute'}</span><span class={d.request === 'accepted' ? 'dmr__vis dmr__vis--public' : ''}>{asked[d.request]}</span></p>
-                    </div>
-                    {d.current ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <div></div>}
-                    <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
-                  </li>
+                  d.current && !d.link ? (
+                    <li class="dmr dmr--snd"><Fragment set:html={snd(d)} /><p class="dmr__meta"><span>{d.owner.name}</span><span>{d.kind === 'session' ? 'Session' : 'To contribute'}</span><span class={d.request === 'accepted' ? 'dmr__vis dmr__vis--public' : ''}>{asked[d.request]}</span></p></li>
+                  ) : (
+                    <li class="dmr">
+                      <div class="dmr__t">
+                        <a class="dmr__name" href={d.href}>{d.title}</a>
+                        <p class="dmr__meta"><span>{d.owner.name}</span><span>{d.kind === 'session' ? 'Session' : 'To contribute'}</span><span class={d.request === 'accepted' ? 'dmr__vis dmr__vis--public' : ''}>{asked[d.request]}</span></p>
+                      </div>
+                      {d.current ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <div></div>}
+                      <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
+                    </li>
+                  )
                 ))}
               </ul>
             </section>
@@ -140,14 +163,18 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
       ) : (
         <ul class="dml" role="list">
           {saved.map((d) => (
-            <li class="dmr">
-              <div class="dmr__t">
-                <a class="dmr__name" href={d.href}>{d.title}</a>
-                <p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p>
-              </div>
-              {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
-              <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
-            </li>
+            d.current && !d.link ? (
+              <li class="dmr dmr--snd"><Fragment set:html={snd(d)} /><p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p></li>
+            ) : (
+              <li class="dmr">
+                <div class="dmr__t">
+                  <a class="dmr__name" href={d.href}>{d.title}</a>
+                  <p class="dmr__meta"><span>{d.owner.name}</span>{d.needs.length > 0 && <span>Needs {needsLine(d.needs).toLowerCase()}</span>}<span>{ago(d.updatedAt)}</span></p>
+                </div>
+                {d.current || d.link ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <p class="dmr__none">No audio yet</p>}
+                <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
+              </li>
+            )
           ))}
         </ul>
       ))}
@@ -168,6 +195,13 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
           ) : (
             <ul class="dmo" role="list">
               {open.map((d) => (
+                d.current && !d.link ? (
+                <li class="dmc dmc--snd">
+                  <Fragment set:html={snd(d)} />
+                  {d.needs.length > 0 && <p class="dmc__need"><b>Needs</b> {needsLine(d.needs)}</p>}
+                  {d.context && <p class="dmc__ctx">{d.context}</p>}
+                </li>
+                ) : (
                 <li class="dmc">
                   <div class="dmc__top">
                     <Person name={d.owner.name} href={d.owner.handle ? '/' + d.owner.handle : null} photo={d.owner.photo} size="sm" />
@@ -178,6 +212,7 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
                   {d.context && <p class="dmc__ctx">{d.context}</p>}
                   <Fragment set:html={player(d)} />
                 </li>
+                )
               ))}
             </ul>
           )}
@@ -196,7 +231,9 @@ const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5
 
 <script>
   import { initPlayers } from '@/scripts/demo-player';
+  import { mountSounds } from '@/scripts/sound/mount';
   initPlayers();
+  mountSounds();
   // Moving between tabs and needs is a page load; show the shape of what is coming instead of a blank wait.
   document.addEventListener('click', (e) => {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[data-nav]');

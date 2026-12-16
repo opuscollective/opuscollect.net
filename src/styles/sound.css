@@ -1,0 +1,296 @@
+/* The Opus sound card (PROPOSAL, 2026-12-15). Loaded only by the playground /lab/player until Bogo approves a rollout.
+   Markup and behaviour: src/scripts/sound/player.ts. Rules: src/lib/sound.ts. Needs motion.css (--silver, --ok).
+
+   The object: the artwork's own light (a tiny copy of the cover, blurred, strongest behind the artwork), then a
+   sheet of glass over it, then the content. The glass is what keeps type readable on any cover: its density is set
+   per cover (--snd-veil, from veilFor). Type is always the scheme's ink, never a colour taken from the artwork.
+   One material: frosted glass, which follows the theme (Bogo 2026-12-16: "drop smoked completely"). */
+
+.snd {
+  --snd-r: 22px; --snd-pad: 20px; --ax: 14%; --ay: 50%;
+  --snd-ink: #f5f5f6; --snd-ink-2: rgba(255, 255, 255, 0.78); --snd-ink-3: rgba(255, 255, 255, 0.6);
+  --snd-glass: 13 13 14; --snd-edge-a: rgba(255, 255, 255, 0.3); --snd-edge-b: rgba(255, 255, 255, 0.05);
+  --wv-base: rgba(255, 255, 255, 0.5); --wv-lit: rgba(240, 243, 248, 0.98); --wv-hot: #ffffff;
+  position: relative; isolation: isolate; display: block; min-width: 0; border-radius: var(--snd-r); overflow: hidden; overflow: clip;
+  background: #0d0d0e; color: var(--snd-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
+  box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.75), 0 34px 80px -36px rgb(var(--c1, 0 0 0) / 0.42);
+  -webkit-tap-highlight-color: transparent;
+}
+.snd[data-scheme='light'] {
+  --snd-ink: #17181a; --snd-ink-2: rgba(0, 0, 0, 0.68); --snd-ink-3: rgba(0, 0, 0, 0.52);
+  --snd-glass: 255 255 255; --snd-edge-a: rgba(255, 255, 255, 0.95); --snd-edge-b: rgba(0, 0, 0, 0.07);
+  --wv-base: rgba(0, 0, 0, 0.46); --wv-lit: rgba(12, 13, 16, 0.97); --wv-hot: #000000;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 22px 50px -28px rgba(0, 0, 0, 0.3), 0 34px 80px -36px rgb(var(--c1, 0 0 0) / 0.5);
+}
+.snd[data-vivid='no'] { box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.6); }
+.snd[data-scheme='light'][data-vivid='no'] { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 22px 50px -28px rgba(0, 0, 0, 0.26); }
+.snd [hidden] { display: none !important; }
+
+/* ---- Light */
+.snd__amb { position: absolute; inset: 0; z-index: -2; border-radius: inherit; overflow: hidden; overflow: clip; pointer-events: none; transition: opacity 500ms ease; }
+.snd__amb-art {
+  position: absolute; left: -22%; top: -40%; width: 144%; height: 180%; transform: scale(1.06); will-change: transform;
+  filter: blur(30px) saturate(1.35);
+  -webkit-mask-image: radial-gradient(115% 130% at var(--ax) var(--ay), #000 0%, rgba(0, 0, 0, 0.7) 42%, rgba(0, 0, 0, var(--far, 0.5)) 100%);
+  mask-image: radial-gradient(115% 130% at var(--ax) var(--ay), #000 0%, rgba(0, 0, 0, 0.7) 42%, rgba(0, 0, 0, var(--far, 0.5)) 100%);
+}
+.snd__amb-light {
+  position: absolute; inset: -25%; opacity: 0.62; will-change: transform, opacity; mix-blend-mode: screen;
+  background:
+    radial-gradient(34% 42% at calc(16% + var(--ax) * 0.66) calc(16% + var(--ay) * 0.66), rgb(var(--c1) / 0.5), transparent 72%),
+    radial-gradient(30% 38% at 58% 24%, rgb(var(--c2) / 0.3), transparent 72%),
+    radial-gradient(36% 46% at 86% 84%, rgb(var(--c3) / 0.22), transparent 74%);
+}
+.snd[data-scheme='light'] .snd__amb-light { mix-blend-mode: normal; }
+.snd[data-vivid='no'] .snd__amb-light { opacity: 0.4; }
+.snd[data-vivid='no'] .snd__amb-art { filter: blur(30px); }
+
+/* The music lights the glass from within (Bogo 2026-12-16): one soft light under the glass that stands where the
+   playhead is and breathes with the measured loudness. Placed and sized by player.ts; at rest it is not there. */
+.snd__amb-glow {
+  position: absolute; left: 0; top: 0; width: 320px; height: 240px; margin: -120px 0 0 -160px; border-radius: 50%; opacity: 0; will-change: transform, opacity; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgb(var(--c1) / 0.95), rgb(var(--c2) / 0.4) 52%, transparent);
+}
+.snd[data-scheme='light'] .snd__amb-glow { mix-blend-mode: normal; }
+
+/* ---- Glass */
+.snd__glass { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03) 50%), rgb(30 30 33 / calc(var(--snd-veil, 0.62) - 0.06)); }
+.snd[data-scheme='light'] .snd__glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 40%), rgb(var(--snd-glass) / var(--snd-veil, 0.66)); }
+.snd__glass::before { /* frosted: a grain so the glass reads as a surface, not a tint */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0.5; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.snd__glass::after { /* the edge: one hairline, brighter where the light would catch it */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: linear-gradient(145deg, var(--snd-edge-a), var(--snd-edge-b) 28%, var(--snd-edge-b) 72%, color-mix(in srgb, var(--snd-edge-a) 55%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* ---- Parts */
+.snd__body { position: relative; display: grid; align-items: center; padding: var(--snd-pad); }
+.snd__art { grid-area: art; position: relative; aspect-ratio: 1; border-radius: 8px; background: rgb(var(--snd-glass) / 0.4); }
+.snd__art::before { /* the cover's own colour as its shadow */
+  content: ''; position: absolute; inset: 6% 4% -8%; z-index: -1; border-radius: inherit; background: var(--art) center / cover; filter: blur(16px) saturate(1.4); opacity: 0.6;
+}
+.snd__art img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.snd[data-art='auto'] .snd__art::before { opacity: 0.35; } /* artwork drawn by Opus (sound-art.ts) is quieter than a cover, and so is its shadow */
+.snd__art::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.18); pointer-events: none; }
+
+.snd__id { grid-area: id; min-width: 0; }
+.snd__title { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.012em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd__by { margin: 3px 0 0; font-size: 0.875rem; line-height: 1.3; color: var(--snd-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd__meta { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd__note::before { content: ''; display: inline-block; width: 0.62em; height: 0.72em; margin-right: 0.36em; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h.5A1.5 1.5 0 0 1 10 6.5v4A1.5 1.5 0 0 1 8.500 12h-7A1.5 1.5 0 0 1 0 10.500v-4A1.5 1.5 0 0 1 1.500 5zm1.500 0h3V3.500a1.500 1.500 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2 5V3.5a3 3 0 0 1 6 0V5h.5A1.5 1.5 0 0 1 10 6.5v4A1.5 1.5 0 0 1 8.500 12h-7A1.5 1.5 0 0 1 0 10.500v-4A1.5 1.5 0 0 1 1.500 5zm1.500 0h3V3.500a1.500 1.500 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+.snd__play {
+  /* Silver: a lit top, a turned edge, a contact shadow and a soft one. The glyph is 38% of the face. */
+  grid-area: play; position: relative; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #101012;
+  background: radial-gradient(120% 90% at 50% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 60%), linear-gradient(160deg, #f6f7f8 0%, #d9dbdf 40%, #b9bcc2 72%, #dcdee2 100%);
+  --play-sh: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(0, 0, 0, 0.16), inset 0 0 0 0.5px rgba(0, 0, 0, 0.26), 0 1px 1.5px rgba(0, 0, 0, 0.3), 0 8px 18px -6px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--play-sh), 0 0 0 0 rgb(var(--c1) / 0);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 600ms ease;
+}
+.snd[data-scheme='light'] .snd__play { --play-sh: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 1px 1.5px rgba(0, 0, 0, 0.16), 0 8px 18px -8px rgba(0, 0, 0, 0.32); }
+.snd__play svg { width: 38%; height: 38%; fill: currentColor; overflow: visible; }
+.snd__play:active { transform: scale(0.94); }
+.snd[data-state='playing'] .snd__play { box-shadow: var(--play-sh), 0 0 26px -2px rgb(var(--c1) / 0.6); }
+@media (hover: hover) { .snd__play:hover { transform: scale(1.04); } .snd__play:hover:active { transform: scale(0.96); } }
+.snd__play:focus-visible, .snd__wave:focus-visible, .snd__next:focus-visible, .snd__close:focus-visible { outline: 2px solid var(--snd-ink); outline-offset: 3px; }
+
+.snd__wave { grid-area: wave; position: relative; min-width: 0; height: 64px; cursor: pointer; touch-action: pan-y; border-radius: 4px; }
+.snd__wave canvas { display: block; width: 100%; height: 100%; }
+/* However thin the indicator is drawn, the finger gets 44px: the seek area reaches past a short row, above and below. */
+.snd__wave::after { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); }
+.snd__tip {
+  position: absolute; left: 0; top: -30px; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; white-space: nowrap;
+  background: var(--snd-ink); color: rgb(var(--snd-glass)); opacity: 0; pointer-events: none; transition: opacity 140ms ease; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.snd__wave[data-scrub] .snd__tip, .snd__wave[data-hover] .snd__tip { opacity: 1; }
+.snd__wave[data-scrub] { cursor: grabbing; }
+.snd__now, .snd__dur { font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--snd-ink-3); line-height: 1; }
+.snd__now { grid-area: now; } .snd__dur { grid-area: dur; justify-self: end; }
+.snd[data-state='playing'] .snd__now, .snd[data-state='paused'] .snd__now { color: var(--snd-ink); }
+.snd__credit { display: block; margin-top: 4px; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink-3); text-decoration: none; }
+.snd__credit[href]:hover { color: var(--snd-ink); }
+.snd__next, .snd__close { display: none; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--snd-ink-2); cursor: pointer; }
+.snd__next svg, .snd__close svg { width: 20px; height: 20px; fill: currentColor; }
+.snd__next:disabled { opacity: 0.3; cursor: default; }
+
+/* Confirmed (publish.ts): ring and check on the artwork, then gone. */
+.snd__ok { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; border-radius: inherit; background: rgba(10, 10, 11, 0.42); opacity: 0; pointer-events: none; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .snd__ok { -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3); } }
+.snd[data-ok] .snd__ok { opacity: 1; }
+.snd__ok svg { width: min(58%, 84px); overflow: visible; }
+.snd__ok svg * { fill: none; stroke: var(--ok, #38d27e); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.snd[data-scheme] .snd__ok svg * { stroke: #3ddc84; }
+
+/* An upload that is not published: no light, a line for a waveform, nothing to press. */
+.snd[data-pub='pending'] .snd__amb { opacity: 0; }
+.snd[data-pub='pending'] { box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.6); }
+.snd[data-pub='pending'] .snd__art img { filter: saturate(0.5); opacity: 0.8; }
+.snd[data-pub='pending'] .snd__play { background: rgb(var(--snd-glass) / 0.5); color: var(--snd-ink-3); box-shadow: inset 0 0 0 1px var(--snd-edge-b); pointer-events: none; }
+.snd[data-pub='pending'] .snd__now, .snd[data-pub='pending'] .snd__dur { visibility: hidden; }
+.snd[data-pub='pending'] .snd__wave { cursor: default; }
+
+/* ================= The earlier three compositions (kept in the playground for comparison) ================= */
+
+/* 1. Console: an instrument. Artwork left, the readout right, the waveform as its display. */
+.snd[data-comp='console'] .snd__body { grid-template-columns: 132px auto minmax(0, 1fr) auto; grid-template-areas: 'art id id play' 'art now wave dur'; column-gap: 14px; row-gap: 14px; }
+.snd[data-comp='console'] .snd__art { margin-right: 6px; }
+.snd[data-comp='console'] .snd__id { align-self: start; padding-top: 2px; }
+.snd[data-comp='console'] .snd__play { align-self: start; }
+.snd[data-comp='console'] .snd__wave { height: 56px; }
+@media (max-width: 600px) {
+  .snd[data-comp='console'] { --snd-pad: 16px; --ax: 10%; --ay: 22%; }
+  .snd[data-comp='console'] .snd__body { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: 'art id play' 'wave wave wave' 'now . dur'; column-gap: 12px; row-gap: 14px; }
+  .snd[data-comp='console'] .snd__art { margin: 0; align-self: start; }
+  .snd[data-comp='console'] .snd__play { width: 48px; height: 48px; }
+  .snd[data-comp='console'] .snd__now { margin-top: -6px; } .snd[data-comp='console'] .snd__dur { margin-top: -6px; }
+  .snd[data-comp='console'] .snd__meta { white-space: normal; }
+}
+
+/* 2. Atmosphere: the artwork leads and its light fills the card. */
+.snd[data-comp='atmos'] { --snd-r: 28px; --snd-pad: 24px; --ax: 20%; --ay: 50%; --far: 0.72; }
+.snd[data-comp='atmos'] .snd__body { grid-template-columns: 232px auto minmax(0, 1fr) auto; grid-template-areas: 'art id id id' 'art wave wave wave' 'art now play dur'; column-gap: 0; row-gap: 12px; }
+.snd[data-comp='atmos'] .snd__art { margin-right: 28px; border-radius: 12px; }
+.snd[data-comp='atmos'] .snd__id { align-self: end; }
+.snd[data-comp='atmos'] .snd__title { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.snd[data-comp='atmos'] .snd__by { margin-top: 6px; font-size: 1rem; }
+.snd[data-comp='atmos'] .snd__wave { height: 72px; }
+.snd[data-comp='atmos'] .snd__play { grid-column: 2 / -1; grid-row: 3; justify-self: center; width: 60px; height: 60px; }
+.snd[data-comp='atmos'] .snd__now { grid-column: 2; align-self: center; } .snd[data-comp='atmos'] .snd__dur { align-self: center; }
+@media (max-width: 720px) {
+  .snd[data-comp='atmos'] { --snd-pad: 20px; --ax: 50%; --ay: 28%; }
+  .snd[data-comp='atmos'] .snd__body { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'art art art' 'id id id' 'wave wave wave' 'now play dur'; row-gap: 14px; }
+  .snd[data-comp='atmos'] .snd__art { margin: 6px auto 8px; width: min(78%, 300px); }
+  .snd[data-comp='atmos'] .snd__id { text-align: center; }
+  .snd[data-comp='atmos'] .snd__title { font-size: 1.5rem; }
+  .snd[data-comp='atmos'] .snd__meta { white-space: normal; }
+  .snd[data-comp='atmos'] .snd__play { grid-column: 1 / -1; }
+  .snd[data-comp='atmos'] .snd__now { grid-column: 1; }
+}
+
+/* 3. The Line: almost nothing but the line. It runs edge to edge, through the play control, and opens where the sound is. */
+.snd[data-comp='line'] { --snd-r: 20px; --snd-pad: 16px; --ax: 6%; --ay: 30%; }
+.snd[data-comp='line'] .snd__body { grid-template-columns: 44px minmax(0, 1fr) auto auto; grid-template-areas: 'art id now dur' 'wave wave wave wave'; column-gap: 12px; row-gap: 10px; padding-bottom: 14px; }
+.snd[data-comp='line'] .snd__art { border-radius: 6px; }
+.snd[data-comp='line'] .snd__title { font-size: 1rem; }
+.snd[data-comp='line'] .snd__by { margin-top: 1px; font-size: 0.8125rem; }
+.snd[data-comp='line'] .snd__meta { display: none; }
+.snd[data-comp='line'] .snd__dur::before { content: '/'; margin: 0 5px 0 -7px; opacity: 0.6; }
+.snd[data-comp='line'] .snd__wave { height: 64px; margin: 0 calc(var(--snd-pad) * -1); border-radius: 0; }
+.snd[data-comp='line'] .snd__wave canvas { --wv-pad-l: 72; --wv-pad-r: 16; }
+.snd[data-comp='line'] .snd__play { grid-area: wave; justify-self: start; z-index: 1; width: 44px; height: 44px; }
+
+
+/* ================= Signature (Bogo 2026-12-16; left-aligned with a playback bar since his 18:04Z brief) =================
+   One composition at every size: the artwork at the left, the words left-aligned beside it (title, then artist, then
+   details), the silver control at the right, and under them one thin playback bar with a time at each end.
+   Three sizes of the same object: post (full), compact, mini. Each answers to its own width (container queries).
+   It sits on the page with little chrome: a hairline edge and one soft shadow, the artwork's light inside it.
+   Spacing: each size has one padding P on every edge (Full 20, Compact 14, Miniature 10); artwork to words is P. */
+.snd[data-comp='axis'] { container-type: inline-size; --snd-r: 24px; --snd-pad: 20px; box-shadow: 0 14px 34px -26px rgba(0, 0, 0, 0.7); }
+.snd[data-comp='axis'][data-scheme='light'] { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 14px 30px -26px rgba(0, 0, 0, 0.3); }
+.snd[data-comp='axis'] .snd__amb { --ax: 8%; --ay: 30%; --far: 0.62; }
+.snd[data-comp='axis'] .snd__body { grid-template-columns: var(--snd-art) minmax(0, 1fr) auto; grid-template-areas: 'art id play' 'wave wave wave'; column-gap: var(--snd-pad); row-gap: var(--snd-gap, 16px); }
+.snd[data-comp='axis'] .snd__id { text-align: left; align-self: center; }
+.snd[data-comp='axis'] .snd__art { width: var(--snd-art); align-self: center; border-radius: max(6px, calc(var(--snd-r) - var(--snd-pad))); }
+.snd[data-comp='axis'] .snd__play { align-self: center; }
+/* The bar's row: the times stand in it, outside the bar's two ends. */
+.snd[data-comp='axis'] .snd__wave { height: 20px; margin: 0 3.25em; }
+.snd[data-comp='axis']:not([data-wave='bar']) .snd__wave { height: 40px; }
+.snd[data-comp='axis'] .snd__now, .snd[data-comp='axis'] .snd__dur { grid-area: wave; align-self: center; font-size: 0.75rem; }
+.snd[data-comp='axis'] .snd__now { justify-self: start; } .snd[data-comp='axis'] .snd__dur { justify-self: end; }
+
+/* Full: Sounds, a Demo's own page, the lead of Discover. */
+.snd[data-comp='axis'][data-size='post'] { --snd-art: 128px; --snd-gap: 18px; }
+.snd[data-comp='axis'][data-size='post'] .snd__title { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.16; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.snd[data-comp='axis'][data-size='post'] .snd__by { margin-top: 4px; font-size: 1rem; }
+.snd[data-comp='axis'][data-size='post'] .snd__meta { margin-top: 8px; }
+.snd[data-comp='axis'][data-size='post'] .snd__play { width: 56px; height: 56px; }
+@container (max-width: 520px) {
+  .snd[data-comp='axis'][data-size='post'] .snd__body { --snd-art: 84px; --snd-pad: 16px; --snd-gap: 14px; }
+  .snd[data-comp='axis'][data-size='post'] .snd__title { font-size: 1.125rem; }
+  .snd[data-comp='axis'][data-size='post'] .snd__by { margin-top: 2px; font-size: 0.9375rem; }
+  .snd[data-comp='axis'][data-size='post'] .snd__meta { margin-top: 4px; }
+  .snd[data-comp='axis'][data-size='post'] .snd__play { width: 48px; height: 48px; }
+}
+
+/* Compact: Discover rows, Sessions, Messages, lists. */
+.snd[data-size='compact'] { --snd-r: 20px; --snd-pad: 14px; --snd-art: 52px; --snd-gap: 10px; }
+.snd[data-size='compact'] .snd__id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink-2); }
+.snd[data-size='compact'] .snd__title { font-size: 0.9375rem; font-weight: 600; color: var(--snd-ink); }
+.snd[data-size='compact'] .snd__by, .snd[data-size='compact'] .snd__credit { display: inline; margin: 0; font-size: inherit; }
+.snd[data-size='compact'] .snd__by:not([hidden]) + .snd__meta + .snd__err + .snd__credit::before, .snd[data-size='mini'] .snd__credit::before { content: ' · '; }
+.snd[data-size='compact'] .snd__meta { display: none; }
+.snd[data-size='compact'] .snd__play { width: 44px; height: 44px; }
+
+/* Miniature: profile tracklists, dense lists, and the persistent player. One line of words over the bar, no times. */
+.snd[data-size='mini'] { --snd-r: 16px; --snd-pad: 10px; --snd-art: 40px; }
+.snd[data-size='mini'] .snd__amb { --ax: 5%; --ay: 50%; }
+.snd[data-size='mini'] .snd__body { grid-template-areas: 'art id play' 'art wave play'; column-gap: 12px; row-gap: 2px; }
+.snd[data-size='mini'] .snd__id { align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.35; color: var(--snd-ink-2); }
+.snd[data-size='mini'] .snd__title { display: inline; margin-right: 0.45em; font-size: 0.875rem; font-weight: 600; color: var(--snd-ink); }
+.snd[data-size='mini'] .snd__by, .snd[data-size='mini'] .snd__credit { display: inline; margin: 0; font-size: inherit; }
+.snd[data-size='mini'] .snd__meta, .snd[data-size='mini'] .snd__now, .snd[data-size='mini'] .snd__dur, .snd[data-size='mini'] .snd__tip { display: none; }
+.snd[data-size='mini'] .snd__wave, .snd[data-size='mini']:not([data-wave='bar']) .snd__wave { height: 16px; margin: 0; align-self: start; }
+.snd[data-size='mini'] .snd__wave canvas { margin: 0 -6px; width: calc(100% + 12px); } /* the bar starts on the words' own left edge */
+.snd[data-size='mini'] .snd__wave::after { top: -18px; bottom: -10px; } /* 44px inside a 60px card */
+.snd[data-size='mini'] .snd__play { width: 36px; height: 36px; }
+.snd[data-size='mini'] .snd__play::after, .snd[data-size='mini'] .snd__next::after, .snd[data-size='mini'] .snd__close::after { content: ''; position: absolute; inset: -4px; } /* 44px to the finger */
+
+/* The persistent player: the miniature, docked. Glass over the page, so it fades in place and never slides.
+   Artwork, then the words and the bar, then next, play and close at the right. */
+.snd[data-dock] {
+  position: fixed; z-index: 60; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(620px, calc(100vw - 20px)); margin-left: calc(min(620px, 100vw - 20px) / -2);
+  opacity: 0; visibility: hidden; transition: opacity 260ms ease, visibility 0s 260ms; background: none;
+  box-shadow: 0 18px 50px -14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.snd[data-dock][data-scheme='light'] { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 18px 44px -16px rgba(0, 0, 0, 0.35); }
+.snd[data-dock][data-on] { opacity: 1; visibility: visible; transition: opacity 260ms ease; }
+.snd[data-dock] .snd__glass { background: rgb(30 30 33 / 0.94); }
+.snd[data-dock][data-scheme='light'] .snd__glass { background: rgb(255 255 255 / 0.95); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .snd[data-dock] .snd__glass { background: rgb(30 30 33 / calc(var(--snd-veil, 0.62) + 0.06)); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+  .snd[data-dock][data-scheme='light'] .snd__glass { background: rgb(255 255 255 / calc(var(--snd-veil, 0.66) + 0.06)); }
+  .snd[data-dock] .snd__amb { opacity: 0.8; }
+}
+.snd[data-dock] .snd__body { grid-template-columns: 44px minmax(0, 1fr) 36px 40px 36px; grid-template-areas: 'art id next play close' 'art wave next play close'; column-gap: 8px; }
+.snd[data-dock] .snd__art { width: 44px; }
+.snd[data-dock] .snd__id { margin-left: 4px; } .snd[data-dock] .snd__wave { margin-left: 4px; }
+.snd[data-dock] .snd__title { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.snd[data-dock] .snd__play { width: 40px; height: 40px; }
+.snd[data-dock] .snd__next, .snd[data-dock] .snd__close { position: relative; display: grid; width: 36px; height: 36px; }
+.snd[data-dock] .snd__next { grid-area: next; } .snd[data-dock] .snd__close { grid-area: close; }
+@container (min-width: 520px) { .snd[data-dock] .snd__title { display: inline; margin-right: 0.45em; } }
+
+/* ---- In the app (src/scripts/sound/mount.ts): the place holds its size before the card is built, a title and a name
+   may be links, a failure says what happened in the card, and a sound that is on its way breathes on the control. */
+.snd[data-sound]:empty { background: var(--fill, rgba(127, 127, 127, 0.1)); box-shadow: none; }
+.snd[data-sound][data-size='post']:empty { min-height: 206px; }
+.snd[data-sound][data-size='compact']:empty { min-height: 110px; }
+.snd[data-sound][data-size='mini']:empty { min-height: 60px; }
+.snd__title a, .snd__by a { color: inherit; text-decoration: none; border-radius: 4px; }
+.snd__title a:focus-visible, .snd__by a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (hover: hover) { .snd__title a:hover, .snd__by a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+.snd__err { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink); }
+.snd[data-size='compact'] .snd__err, .snd[data-size='mini'] .snd__err { display: inline; margin: 0; font-size: inherit; }
+.snd[data-size='compact'] .snd__by:not([hidden]) ~ .snd__err::before, .snd[data-size='mini'] .snd__err::before { content: ' · '; }
+.snd[data-state='error'] .snd__wave { opacity: 0.4; }
+.snd[data-busy] .snd__play svg { animation: snd-wait 1.1s ease-in-out infinite; }
+@keyframes snd-wait { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .snd[data-busy] .snd__play svg { animation: none; opacity: 0.6; } }
+
+/* ================= Kept for the playground's waveform comparison ================= */
+/* Profile tracklist: no card. The line of each track on the page itself. */
+.snd[data-size='track'] { --snd-r: 0px; --snd-pad: 0px; background: none; box-shadow: none; overflow: visible; --snd-ink: var(--text); --snd-ink-2: var(--text-2); --snd-ink-3: var(--text-3); }
+.snd[data-size='track'] .snd__amb, .snd[data-size='track'] .snd__glass, .snd[data-size='track'] .snd__art, .snd[data-size='track'] .snd__now, .snd[data-size='track'] .snd__by { display: none; }
+.snd[data-size='track'] .snd__body { grid-template-columns: 40px minmax(0, 0.8fr) minmax(0, 1.4fr) auto; grid-template-areas: 'play id wave dur'; column-gap: 14px; padding: 10px 0; }
+.snd[data-size='track'] .snd__title { font-size: 0.9375rem; font-weight: 500; } .snd[data-size='track'] .snd__meta { margin-top: 1px; }
+.snd[data-size='track'] .snd__play { width: 36px; height: 36px; }
+.snd[data-size='track'] .snd__wave { height: 30px; }
+.snd[data-size='track'] .snd__play:focus-visible, .snd[data-size='track'] .snd__wave:focus-visible { outline-color: var(--text); }
+
+html[data-motion='off'] .snd *, html[data-motion='reduced'] .snd__play { transition: none !important; }
