@@ -266,6 +266,13 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - Shared by all three: type one step smaller than today (title 28, heads 17, body 15, nothing under 13), a floating bottom bar that becomes a floating side bar, one travelling indicator, light that follows the finger (`.mt-lit`), ambient light from pre-blurred artwork, press compression and one sheen on metal, a ring-then-check confirmation. Blur on three floating surfaces only; motion by transform and opacity; reduced motion honoured.
 - Nothing here is used by a product page, and its buttons do nothing in Opus. Check: `scripts/qa-materials/verify.mjs` (1,608: three directions, two themes, two states, four widths). Chromium only; not verified on Safari, a real iPhone (backdrop blur, haptics) or the deployed preview.
 
+## Signature Opus material (Bogo 2026-12-16: "Signature Opus push it to production"; he chose to ship only the look)
+- The material language of the app: matte black, content with no containers, **smoked glass only on what floats, polished metal only on what deserves emphasis**. It is one sheet, `src/styles/signature.css`, imported in `global.css` right after `system.css` (removing that import returns the flat look). Tokens `--sig-*` per theme: metal is silver in dark and graphite in light.
+- What carries it: the filled primary button (`.btn-app` without `--ghost` / `--danger`, `.px-btn--solid`, `.ds-btn--solid`: metal, one sheen on press), the switch (`.sw`, metal knob), desktop dialogs (`dialog.sheet`, smoked glass; phone sheets stay solid because they move), the desktop rail's current item (a metal capsule behind the icon, no filled row), and the **phone tab bar: a floating glass capsule** (`--tabs-h` 70px, 134px with the session dock, which floats above it) with a metal pill on the current tab.
+- Phone type is one step smaller (`--fs-title` 28, `--fs-head` 20, `--fs-sec` 17 at 640px and under; titles weight 600).
+- Do not make other buttons metallic or add glass containers: outline, danger, Discord and status buttons keep their own look. This supersedes "do not spread glass effects through the main platform" only for the surfaces named here.
+- Checked in local Chromium only (393 and 1440, both themes). Not verified: Safari, a real iPhone (backdrop blur), older phones.
+
 ## Intentionally off or deferred (do not expose; flag ambiguity)
 Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire" filter (`HIRE_ENABLED`; the old hire code and migration 0013 were removed 2026-12-12 and replaced by Services, below), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, **Future** (Bogo 2026-12-08: off Home and unlinked, `/future` and its data kept; a saved event lives in `/events/mine`). The old Community / Join / Summit pages are redirects (to About, sign-up, Events) and `legacy.css` is gone. **Events stays** as a working area (create, list, save, Discord events); it promotes nothing unfinished: no Summit section, no links to retired pages.
 
@@ -296,6 +303,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-16: Bogo picked Signature Opus (C) and asked for it in production; only the look ships (signature.css), Sounds, Highlights and the player stay on the preview.
 
 - 2026-12-16: material playground built (three directions, `/lab/materials`); awaiting Bogo's pick. Nothing rolled out.
 
