@@ -1,0 +1,100 @@
+/* Signature Opus material (Bogo 2026-12-16: "Signature Opus push it to production"). The rules, not a theme:
+   the page stays matte and content sits on it with no containers; smoked glass only on what floats (the phone
+   tab bar, the session bar on it, desktop dialogs); polished metal only on what matters: the one filled button,
+   the place you are in, the knob of a switch. Silver in dark, graphite in light. Loaded last by BaseLayout;
+   delete this file's import to return to the flat look. */
+:root, .tone-light {
+  --sig-metal: linear-gradient(160deg, #3c3d41 0%, #17171a 42%, #2d2e32 58%, #0b0b0c 100%);
+  --sig-metal-ink: #fff;
+  --sig-metal-edge: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .5), 0 1px 1px rgba(0, 0, 0, .25), 0 10px 18px -12px rgba(0, 0, 0, .5);
+  --sig-knob: linear-gradient(160deg, #fff, #dcdde0);
+  --sig-glass: rgba(255, 255, 255, .74);
+  --sig-glass-edge: inset 0 0 0 1px rgba(0, 0, 0, .07), inset 1px 1px 0 #fff, 0 20px 40px -26px rgba(0, 0, 0, .3);
+  --sig-sheen: rgba(255, 255, 255, .22);
+  --sig-track-on: rgba(0, 0, 0, .72);
+}
+[data-theme='dark'], .tone-dark {
+  --sig-metal: linear-gradient(160deg, #fdfdfd 0%, #d3d4d8 38%, #f3f3f4 56%, #a6a8ad 100%);
+  --sig-metal-ink: #0b0b0c;
+  --sig-metal-edge: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(0, 0, 0, .22), 0 1px 1px rgba(0, 0, 0, .5), 0 8px 18px -10px rgba(0, 0, 0, .8);
+  --sig-knob: linear-gradient(160deg, #fdfdfd 0%, #d3d4d8 38%, #f3f3f4 56%, #a6a8ad 100%);
+  --sig-glass: rgba(18, 18, 20, .66);
+  --sig-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .09), inset 1px 1px 0 rgba(255, 255, 255, .2), inset -1px -1px 0 rgba(255, 255, 255, .1), 0 22px 44px -26px rgba(0, 0, 0, .85);
+  --sig-sheen: rgba(255, 255, 255, .55);
+  --sig-track-on: rgba(255, 255, 255, .56);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --sig-metal: linear-gradient(160deg, #fdfdfd 0%, #d3d4d8 38%, #f3f3f4 56%, #a6a8ad 100%);
+    --sig-metal-ink: #0b0b0c;
+    --sig-metal-edge: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(0, 0, 0, .22), 0 1px 1px rgba(0, 0, 0, .5), 0 8px 18px -10px rgba(0, 0, 0, .8);
+    --sig-knob: linear-gradient(160deg, #fdfdfd 0%, #d3d4d8 38%, #f3f3f4 56%, #a6a8ad 100%);
+    --sig-glass: rgba(18, 18, 20, .66);
+    --sig-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .09), inset 1px 1px 0 rgba(255, 255, 255, .2), inset -1px -1px 0 rgba(255, 255, 255, .1), 0 22px 44px -26px rgba(0, 0, 0, .85);
+    --sig-sheen: rgba(255, 255, 255, .55);
+    --sig-track-on: rgba(255, 255, 255, .56);
+  }
+}
+
+/* ---- the one filled button is metal; outline, danger and text buttons stay quiet ---- */
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger)), .px-btn--solid, .px-btn--go, .ds-btn--solid {
+  position: relative; overflow: hidden; background: var(--sig-metal); color: var(--sig-metal-ink); border-color: transparent; box-shadow: var(--sig-metal-edge);
+}
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger))::after, .px-btn--solid::after, .px-btn--go::after, .ds-btn--solid::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, var(--sig-sheen) 50%, transparent 65%); transform: translateX(-120%);
+}
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):active::after, .px-btn--solid:active::after, .px-btn--go:active::after, .ds-btn--solid:active::after { transform: translateX(120%); transition: transform .5s var(--m-ease); }
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { box-shadow: inset 0 2px 5px rgba(0, 0, 0, .35); filter: brightness(.92); }
+@media (hover: hover) {
+  .btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover { background: var(--sig-metal); opacity: 1; filter: brightness(1.06); }
+}
+
+/* ---- a switch: a metal knob that travels on a spring ---- */
+.sw i::after { background: var(--sig-knob); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(0, 0, 0, .45), 0 3px 8px -2px rgba(0, 0, 0, .5); transition: transform .42s cubic-bezier(.3, 1.45, .5, 1); }
+.sw i { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
+.sw input:checked + i { background: var(--sig-track-on); }
+
+/* ---- desktop dialogs are smoked glass (a phone sheet moves, so it stays solid) ---- */
+@media (min-width: 761px) {
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    dialog.sheet { background: color-mix(in srgb, var(--surface-raised) 80%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); }
+  }
+}
+
+/* ---- where you are, desktop: polished metal behind the icon, no filled row ---- */
+@media (min-width: 961px) {
+  html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand), html.is-signed-in .rail .rail__i--deskon { background: none; }
+  html.is-signed-in .rail .rail__ic > * { position: relative; z-index: 1; }
+  html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic::before,
+  html.is-signed-in .rail .rail__i--deskon .rail__ic::before { content: ''; position: absolute; inset: 5px 6px; border-radius: 12px; background: var(--sig-metal); box-shadow: var(--sig-metal-edge); }
+  html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic svg:not(.opus-mark),
+  html.is-signed-in .rail .rail__i--deskon .rail__ic svg:not(.opus-mark) { color: var(--sig-metal-ink); }
+}
+
+/* ---- phones: the tab bar floats, smoked glass, with one metal capsule on the place you are in ---- */
+@media (max-width: 960px) {
+  html.is-signed-in { --tabs-h: 70px; }
+  html.is-signed-in .rail { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(10px, calc(env(safe-area-inset-bottom) - 10px)); height: 60px; padding: 4px; border: 0; border-radius: 30px;
+    background: var(--sig-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); }
+  html.is-signed-in.has-sdock .rail { height: 60px; }
+  html.is-signed-in .rail .rail__i { gap: 3px; border-radius: 26px; transition: transform .2s var(--m-ease), color var(--m-hover) var(--m-ease); }
+  html.is-signed-in .rail .rail__i:active { transform: scale(.94); }
+  html.is-signed-in .rail .rail__i[aria-current]::before { content: none; }
+  html.is-signed-in .rail .rail__ic { width: 52px; height: 28px; border-radius: 999px; transition: background-color .3s var(--m-ease); }
+  html.is-signed-in .rail .rail__i[aria-current] .rail__ic { background: var(--sig-metal); color: var(--sig-metal-ink); box-shadow: var(--sig-metal-edge); }
+  /* what scrolls under the bar dims into the page, so its labels always read */
+  html.is-signed-in body::after { content: ''; position: fixed; z-index: 45; left: 0; right: 0; bottom: 0; height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 28px); background: linear-gradient(transparent, var(--bg) 82%); pointer-events: none; }
+  html.is-signed-in.kb-open body::after, html.om-open body::after, html:has(.sp__steps) body::after { content: none; }
+  /* the session bar stands on the tab bar as the same glass */
+  html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 134px; }
+  html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 70px; }
+  html.is-signed-in .rail .sdock { bottom: calc(100% + 8px); border-radius: 22px; border: 0; background: var(--sig-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); overflow: hidden; }
+}
+
+/* ---- phone type: one step calmer (his word: "oversized and excessively bold"); fields stay 16px ---- */
+@media (max-width: 640px) {
+  :root, [data-theme], .tone-dark, .tone-light { --fs-title: 1.75rem; --fs-head: 1.25rem; --fs-sec: 1.0625rem; }
+  .pg-title, .app__title { font-weight: var(--fw-title); letter-spacing: -.03em; }
+}
+
+@media (prefers-reduced-motion: reduce) { .sw i::after { transition-duration: .01ms; } }
