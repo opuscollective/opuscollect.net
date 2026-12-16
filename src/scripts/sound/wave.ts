@@ -84,7 +84,8 @@ export class Wave {
       for (let i = 0; i < plan.count; i++) {
         const u = i / plan.count, k = open(u), x = i * plan.pitch;
         const up = Math.max(sw / 2, cols.hi[i]! * half * k), dn = Math.max(sw / 2, cols.lo[i]! * half * k), core = cols.rms[i]! * half * k;
-        c.globalAlpha = 0.5; c.fillRect(x, Math.round(mid - up), sw, Math.max(sw, Math.round(up + dn)));
+        // Contrast comes from the ink, never from width: the reach of each stroke is 0.72 of the core's ink.
+        c.globalAlpha = 0.72; c.fillRect(x, Math.round(mid - up), sw, Math.max(sw, Math.round(up + dn)));
         if (core > sw) { c.globalAlpha = 1; c.fillRect(x, Math.round(mid - core), sw, Math.round(core * 2)); }
       }
     } else if (this.style === 'continuous') {

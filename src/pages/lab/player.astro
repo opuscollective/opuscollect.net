@@ -1,7 +1,8 @@
 ---
 /**
- * The audio player playground (Bogo 2026-12-15): an isolated page to play, scrub and compare the proposed Opus sound
- * card: three compositions, three waveforms, the artwork's light, the publish moment and the sizes of the system.
+ * The audio player playground (Bogo 2026-12-15, 16): an isolated page to play and scrub the Opus sound card. Signature
+ * is the approved foundation: its three sizes (full, compact, miniature) in each place a sound appears, any artwork,
+ * the publish moment; the earlier compositions and waveforms stay at the foot for comparison.
  * Not part of the product: nothing links here, it reads no member data, and production answers 404
  * (src/lib/private-access.ts `labOpen` opens it on preview builds only).
  * Audio is sample audio synthesised for this page (scripts/lab/make-sound-samples.py); its waveforms are measured
@@ -31,12 +32,6 @@ if (env?.SITE_ENV === 'production') return new Response(null, { status: 404, sta
 const m = measured as Record<string, { duration: number; peaks: string }>;
 const sound = (id: string, key: string, src: string, title: string, art: string | null, meta: string[], more: Record<string, unknown> = {}) =>
   ({ id, src, title, by: 'Bogo', art, duration: m[key]!.duration, peaks: m[key]!.peaks, meta, ...more });
-// The refined composition (Bogo 2026-12-16), shown on three fixed releases. The long one's title and credits are examples.
-const refined = [
-  { sound: 'r-scenic', cap: 'Scenic' },
-  { sound: 'r-grace', cap: 'Saving Grace' },
-  { sound: 'long', cap: 'A long title, several artists (example names)' },
-];
 const sounds = [
   sound('scenic', 'scenic', aScenic, 'Scenic', scenic.src, ['84 BPM', 'F major', 'Open to collaborate']),
   sound('luciaism', 'bright', aBright, 'Luciaism', luciaism.src, ['118 BPM', 'A minor']),
@@ -46,6 +41,7 @@ const sounds = [
   sound('none', 'sketch', aSketch, 'Untitled idea', null, ['72 BPM'], { note: 'Only you' }),
   sound('long', 'bright', aBright, 'Somewhere Between the Night and the Morning (Extended Version)', luciaism.src, ['R&B', '118 BPM', 'A minor'], { by: 'Bogo, Noa Calder, Dre Halston & Imani Cole' }),
   sound('loop', 'loop', aLoop, 'Drum loop 01', null, ['100 BPM', 'D minor', 'Loop'], { loop: true }),
+  sound('bare', 'sketch', aSketch, 'Voice memo 14', null, [], { by: '' }),
 ];
 const picks = sounds.slice(0, 6);
 const comps = [
@@ -77,8 +73,6 @@ const waves = [
         <b class="plab-bar__name">Opus <span>Sound</span></b>
         <div class="plab-bar__ctl">
           <div class="seg" role="group" aria-label="Theme" data-ctl="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
-          <div class="seg" role="group" aria-label="Glass" data-ctl="glass"><button data-v="smoked">Smoked</button><button data-v="frosted">Frosted</button></div>
-          <div class="seg" role="group" aria-label="Waveform" data-ctl="wave"><button data-v="paired">Paired</button><button data-v="precision">A</button><button data-v="continuous">B</button><button data-v="line">C</button></div>
           <div class="seg" role="group" aria-label="Motion" data-ctl="motion"><button data-v="fluid">Fluid</button><button data-v="reduced">Reduced</button><button data-v="off">Off</button></div>
         </div>
       </div>
@@ -89,6 +83,14 @@ const waves = [
       <h1 class="plab-title">Sound.</h1>
       <p class="plab-lede">One object for every sound on Opus. Press play, drag the waveform, change the cover.</p>
 
+      <h2 class="plab-h">Full</h2>
+      <p class="plab-p">Sounds, a Demo’s own page, the lead of Discover.</p>
+      <div class="plab-stack plab-stack--wide">
+        {['r-scenic', 'r-grace', 'long'].map((id) => <article data-card data-sound={id} data-comp="axis" data-size="post"></article>)}
+      </div>
+
+      <h2 class="plab-h">Any artwork, any details</h2>
+      <p class="plab-p">Pick a cover: bright, dark, none. Then a sound with no cover, no artist and no details.</p>
       <div class="plab-covers" role="group" aria-label="Cover">
         {picks.map((s) => (
           <button data-pick={s.id} aria-label={s.title} aria-pressed="false">
@@ -96,27 +98,60 @@ const waves = [
           </button>
         ))}
       </div>
+      <div class="plab-stack plab-stack--wide">
+        <article data-card data-follow data-comp="axis" data-size="post"></article>
+        <article data-card data-sound="bare" data-comp="axis" data-size="post"></article>
+      </div>
 
-      <h2 class="plab-h">Signature</h2>
-      <p class="plab-p">Atmosphere’s artwork and light at Console’s proportions. Title, artist, details, waveform and play share one centre line.</p>
-      {refined.map((r) => (
-        <section class="plab-comp plab-comp--fixed">
-          <p class="plab-cap"><b>{r.cap}</b></p>
-          <article data-card data-sound={r.sound} data-comp="axis" data-size="post"></article>
-        </section>
-      ))}
+      <h2 class="plab-h">Compact</h2>
+      <h3 class="plab-h3">Discover</h3>
+      <div class="plab-stack">
+        {['luciaism', 'grace', 'long', 'credit'].map((id) => <article data-card data-sound={id} data-comp="axis" data-size="compact"></article>)}
+      </div>
+      <p class="plab-p plab-p--small">A provider’s credit stays beside the artist at every size (the last row; it plays sample audio here).</p>
 
-      <h2 class="plab-h">The earlier three</h2>
-      <p class="plab-p">Kept for comparison. These follow the cover you pick above.</p>
+      <h3 class="plab-h3">Sessions</h3>
+      <div class="plab-ses">
+        <p class="plab-ses__h"><i></i> In Session · working on</p>
+        <article data-card data-sound="amazing" data-comp="axis" data-size="compact"></article>
+      </div>
+
+      <h3 class="plab-h3">Messages</h3>
+      <div class="plab-chat">
+        <p class="plab-chat__them">Verse two is in. Tell me what you hear.</p>
+        <article data-card data-sound="know" data-comp="axis" data-size="compact"></article>
+        <p class="plab-chat__me">On it.</p>
+      </div>
+
+      <h2 class="plab-h">Miniature</h2>
+      <h3 class="plab-h3">Profiles</h3>
+      <div class="plab-stack plab-stack--tight">
+        {['scenic', 'know', 'amazing', 'none', 'loop'].map((id) => <article data-card data-sound={id} data-comp="axis" data-size="mini"></article>)}
+      </div>
+
+      <h3 class="plab-h3">Persistent playback</h3>
+      <p class="plab-p">Play anything: the same miniature holds it at the foot of the screen and carries on to the next sound.</p>
+
+      <h2 class="plab-h">Publishing</h2>
+      <p class="plab-p">The artwork settles, its colours light the card, the waveform draws itself, then the check. Only after the request succeeds.</p>
+      <section class="plab-pub">
+        <article data-card data-pub-card data-comp="axis" data-size="post"></article>
+        <div class="plab-row">
+          <button class="btn-app btn-app--sm" data-act="publish">Publish</button>
+          <button class="btn-app btn-app--ghost btn-app--sm" data-act="fail">Make it fail</button>
+          <button class="plab-reset" data-act="reset">Reset</button>
+          <span class="plab-status" data-pub-status role="status"></span>
+        </div>
+      </section>
+
+      <h2 class="plab-h">Earlier explorations</h2>
+      <p class="plab-p">Kept for comparison only. They follow the cover picked above.</p>
       {comps.map((c, i) => (
         <section class="plab-comp" aria-labelledby={'c-' + c.key}>
           <p class="plab-cap"><b id={'c-' + c.key}>{i + 1} · {c.name}</b> {c.line}</p>
           <article data-card data-follow data-comp={c.key} data-size="post"></article>
         </section>
       ))}
-
-      <h2 class="plab-h">Three waveforms</h2>
-      <p class="plab-p">The same recording, measured once, drawn three ways. Strokes are whole device pixels: half a point on this screen if it is a Retina display.</p>
       <div class="plab-waves">
         {waves.map((w) => (
           <div class="plab-wave">
@@ -130,55 +165,6 @@ const waves = [
         <label class="btn-app btn-app--ghost btn-app--sm plab-file">Try your own audio<input type="file" accept="audio/*" data-own hidden /></label>
         <span class="plab-status" data-own-status role="status"></span>
       </div>
-
-      <h2 class="plab-h">Publishing</h2>
-      <p class="plab-p">The artwork settles, its colours light the card, the waveform draws itself, then the check. Only after the request succeeds.</p>
-      <section class="plab-pub">
-        <article data-card data-pub-card data-comp="console" data-size="post"></article>
-        <div class="plab-row">
-          <button class="btn-app btn-app--sm" data-act="publish">Publish</button>
-          <button class="btn-app btn-app--ghost btn-app--sm" data-act="fail">Make it fail</button>
-          <button class="plab-reset" data-act="reset">Reset</button>
-          <span class="plab-status" data-pub-status role="status"></span>
-        </div>
-      </section>
-
-      <h2 class="plab-h">One system</h2>
-
-      <h3 class="plab-h3">Discover results</h3>
-      <div class="plab-stack">
-        {['luciaism', 'grace', 'none'].map((id) => <article data-card data-sound={id} data-size="row" data-wave="precision"></article>)}
-      </div>
-
-      <h3 class="plab-h3">Profile showcase</h3>
-      <div class="plab-list">
-        {['scenic', 'know', 'amazing', 'none'].map((id) => <article data-card data-sound={id} data-size="track" data-wave="line"></article>)}
-      </div>
-
-      <h3 class="plab-h3">Session playback</h3>
-      <div class="plab-ses">
-        <p class="plab-ses__h"><i></i> In Session · working on</p>
-        <article data-card data-sound="amazing" data-comp="line" data-size="post" data-wave="line"></article>
-      </div>
-
-      <h3 class="plab-h3">Messages</h3>
-      <div class="plab-chat">
-        <p class="plab-chat__them">Verse two is in. Tell me what you hear.</p>
-        <article data-card data-sound="know" data-size="bubble" data-wave="precision"></article>
-        <p class="plab-chat__me">On it.</p>
-      </div>
-
-      <h3 class="plab-h3">Loops, samples, instrumentals</h3>
-      <div class="plab-tiles">
-        {['loop', 'grace', 'luciaism'].map((id) => <article data-card data-sound={id} data-size="tile" data-wave="line"></article>)}
-      </div>
-
-      <h3 class="plab-h3">From another provider</h3>
-      <article data-card data-sound="credit" data-size="row" data-wave="precision"></article>
-      <p class="plab-p plab-p--small">Where a provider's audio plays, its credit stays on the card at every size. This row plays sample audio; the SoundCloud player itself is in its own preview.</p>
-
-      <h3 class="plab-h3">Everywhere</h3>
-      <p class="plab-p">Play anything: the mini-player holds it at the bottom of the screen and carries on to the next sound.</p>
 
       <ul class="plab-notes">
         <li><b>Keys</b> Space plays and pauses. Arrows move 5 seconds, with Shift 15. Home, End and 0 to 9 jump.</li>
@@ -208,14 +194,15 @@ const waves = [
       const picks = raw.slice(0, 6).map((s) => s.id);
       const queue = () => picks.map(get);
       const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line', axis: 'precision' };
-      const state = { pick: 'scenic', wave: 'paired', glass: 'smoked', gap: 2 };
+      const state = { pick: 'scenic', gap: 2 };
 
       const cards: SoundCard[] = [];
       document.querySelectorAll<HTMLElement>('[data-card]').forEach((host) => {
         const follow = 'follow' in host.dataset, pub = 'pubCard' in host.dataset;
-        if (host.dataset.size !== 'track') host.dataset.glass = state.glass;
         if (!host.dataset.wave) host.dataset.wave = PAIRED[host.dataset.comp ?? 'console'] ?? 'precision';
-        cards.push(mountSound(host, get(pub ? 'pub' : follow ? state.pick : host.dataset.sound!), follow ? queue : undefined));
+        // Cards that stand together play on into one another, as a list in the app would.
+        const group = host.parentElement?.classList.contains('plab-stack') ? [...host.parentElement.querySelectorAll<HTMLElement>('[data-sound]')].map((h) => h.dataset.sound!) : null;
+        cards.push(mountSound(host, get(pub ? 'pub' : follow ? state.pick : host.dataset.sound!), follow ? queue : group && !follow ? () => group.map(get) : undefined));
       });
       const followers = cards.filter((c) => 'follow' in c.host.dataset);
       const pubCard = cards.find((c) => 'pubCard' in c.host.dataset)!;
@@ -235,20 +222,12 @@ const waves = [
         try { localStorage.setItem('opus.lab.theme', v); } catch { /* not kept */ }
         requestAnimationFrame(() => cards.forEach((c) => c.refresh()));
       });
-      seg('glass', state.glass, (v) => {
-        state.glass = v;
-        cards.forEach((c) => { if (c.host.dataset.size !== 'track') { c.host.dataset.glass = v; c.refresh(); } });
-      });
-      seg('wave', state.wave, (v) => {
-        state.wave = v;
-        cards.forEach((c) => { if (c.host.dataset.size === 'post' && !('fixedWave' in c.host.dataset)) c.setWave(v === 'paired' ? PAIRED[c.host.dataset.comp!]! : (v as WaveStyle), state.gap); });
-      });
       seg('motion', root.dataset.motion || 'fluid', (v) => { root.dataset.motion = v; });
       seg('gap', '2', (v) => { state.gap = Number(v); cards.forEach((c) => c.setWave(c.host.dataset.wave as WaveStyle, state.gap)); });
 
       const covers = document.querySelector<HTMLElement>('.plab-covers')!;
       const paintPick = () => covers.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === state.pick)));
-      const pick = (id: string) => { state.pick = id; paintPick(); followers.forEach((c) => c.setSound(get(id), { reveal: true })); };
+      const pick = (id: string) => { state.pick = id; paintPick(); followers.forEach((c) => c.setSound(get(id), { swap: true, reveal: true })); };
       covers.addEventListener('click', (ev) => { const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-pick]'); if (b) pick(b.dataset.pick!); });
       paintPick();
 
@@ -338,7 +317,7 @@ const waves = [
       .plab-comp { margin: 0 0 30px; }
       .plab-comp:first-of-type { margin-top: 18px; }
 
-      .plab-covers { position: sticky; top: calc(53px + env(safe-area-inset-top)); z-index: 40; display: flex; gap: 10px; margin: 0 -16px; padding: 10px 16px; overflow-x: auto; scrollbar-width: none; background: color-mix(in srgb, var(--bg) 92%, transparent); }
+      .plab-covers { display: flex; gap: 10px; margin: 0 -16px 8px; padding: 6px 16px; overflow-x: auto; scrollbar-width: none; }
       .plab-covers::-webkit-scrollbar { display: none; }
       .plab-covers button { flex: none; position: relative; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 8px; background: var(--fill-2); overflow: hidden; cursor: pointer; opacity: 0.55; transition: opacity 160ms ease, transform 160ms ease; }
       .plab-covers button[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
@@ -357,19 +336,19 @@ const waves = [
       .plab-reset { min-height: 36px; padding: 0 8px; border: 0; background: none; font-size: var(--fs-meta); color: var(--text-3); cursor: pointer; }
 
       .plab-stack { display: grid; gap: 10px; }
-      .plab-list > .snd + .snd { border-top: 1px solid var(--line-faint); }
+      .plab-stack--wide { gap: 22px; }
+      .plab-stack--tight { gap: 8px; max-width: 560px; }
+      .plab-chat .snd { width: min(100%, 320px); }
       .plab-ses__h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-meta); color: var(--text-2); }
       .plab-ses__h i { width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
       .plab-chat { display: grid; gap: 8px; max-width: 420px; }
       .plab-chat > p { margin: 0; max-width: 80%; padding: 9px 13px; border-radius: 18px; font-size: var(--fs-ui); line-height: 1.35; }
       .plab-chat__them { justify-self: start; background: var(--fill-2); }
       .plab-chat__me { justify-self: end; background: var(--text); color: var(--bg); }
-      .plab-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; }
       .plab-notes { margin: 48px 0 0; padding: 0; list-style: none; }
       .plab-notes li { padding: 12px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
       .plab-notes b { display: inline-block; min-width: 64px; font-weight: var(--fw-title); color: var(--text); }
 
-      @media (max-width: 600px) { .plab-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .plab-tiles .snd:nth-child(3) { display: none; } }
       @media (min-width: 900px) { .plab-main { padding-top: 48px; } }
     </style>
   </body>

@@ -157,7 +157,7 @@ export function paletteFrom(rgba: ArrayLike<number>): Palette {
 /**
  * The light a cover gives: the same small copy, kept to its colours. A pixel with no colour of its own (the white
  * coat, the black hair, the parental-advisory box) takes the colour around it; every colour is then set to one depth
- * (`value`, its strongest channel: deep under smoked glass, bright under frosted white) and made a little purer, so
+ * (`value`, its strongest channel: deep under dark glass, bright under frosted white) and made a little purer, so
  * what spreads behind the card is the cover's pink, orange and violet where they really are, never grey mud.
  * Changes `rgba` in place (a square of `size` pixels) and returns its brightness. Only for covers that have colour.
  */
@@ -197,7 +197,7 @@ export function lightField(rgba: Uint8ClampedArray | number[], size: number, fal
 
 /**
  * How much glass stands between the artwork's light and the words, 0..1. Type on the card is always the scheme's own
- * ink (white on smoked glass, charcoal on frosted white), so the only risk is a cover as bright, or as dark, as the
+ * ink (white on dark glass, charcoal on frosted white), so the only risk is a cover as bright, or as dark, as the
  * type: the brighter the cover under white type, the denser the glass. Checked in the tests against white and black covers.
  */
 export function veilFor(luma: number, scheme: 'dark' | 'light'): number {

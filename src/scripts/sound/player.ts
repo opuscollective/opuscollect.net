@@ -2,8 +2,10 @@
  * The Opus sound card (PROPOSAL, playground /lab/player): one audio engine for the page and one reusable card.
  * Rules: src/lib/sound.ts. Waveform: ./wave.ts. Look: src/styles/sound.css. Motion follows the Motion setting.
  *
- *   mountSound(host, sound)   host carries data-comp (console | atmos | line), data-size (post | row | track | bubble |
- *                             tile | mini), data-wave (precision | continuous | line), data-glass (smoked | frosted)
+ *   mountSound(host, sound)   host carries data-comp="axis" (Signature) and data-size (post | compact | mini), and
+ *                             data-wave (precision | continuous | line). The earlier compositions (console | atmos |
+ *                             line) and data-size="track" remain for the playground's comparison only.
+ *                             One material: frosted glass, which follows the theme.
  *   engine                    one <audio> for every card: one sound at a time, positions remembered per sound,
  *                             continuous playback through the queue the playing card was given
  *
@@ -133,6 +135,7 @@ export class SoundCard {
   private ambArt: HTMLCanvasElement;
   private palette: Palette = NEUTRAL;
   private glyphT = 0; private phase = Math.random() * 20; private vel = 0; private energy = 0;
+  private shown = 0; private glowAt = { x: 0, y: 0, ok: false };
   private revealFrom = -1; private revealMs = 900; private sheenAt = -1;
   private scrub: number | null = null;
   private wasPlaying = false;
@@ -147,6 +150,7 @@ export class SoundCard {
     const amb = add('amb', el('div', 'snd__amb')); amb.setAttribute('aria-hidden', 'true');
     this.ambArt = document.createElement('canvas'); this.ambArt.className = 'snd__amb-art'; this.ambArt.width = this.ambArt.height = 24; amb.append(this.ambArt);
     add('light', el('i', 'snd__amb-light'), amb);
+    add('glow', el('i', 'snd__amb-glow'), amb);
     add('glass', el('div', 'snd__glass')).setAttribute('aria-hidden', 'true');
 
     const body = add('body', el('div', 'snd__body'));
@@ -173,7 +177,7 @@ export class SoundCard {
 
     add('now', el('span', 'snd__now', '0:00'), body);
     add('dur', el('span', 'snd__dur'), body);
-    add('credit', el('a', 'snd__credit'), body);
+    add('credit', el('a', 'snd__credit'), id);
     const next = add('next', el('button', 'snd__next'), body) as HTMLButtonElement;
     next.type = 'button'; next.setAttribute('aria-label', 'Next'); next.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5 15 12l-9 6.5zM16.5 5.5h2v13h-2z"/></svg>';
     const close = add('close', el('button', 'snd__close'), body) as HTMLButtonElement;
@@ -187,8 +191,8 @@ export class SoundCard {
     const onChange = () => this.sync();
     engine.addEventListener('change', onChange);
     this.off.push(() => engine.removeEventListener('change', onChange));
-    const ro = new ResizeObserver(() => { if (this.wave.measure()) this.wave.draw(); });
-    ro.observe(canvas);
+    const ro = new ResizeObserver(() => { this.glowAt.ok = false; if (this.wave.measure()) this.wave.draw(); });
+    ro.observe(canvas); ro.observe(host);
     this.off.push(() => ro.disconnect());
 
     this.setSound(sound);
@@ -200,11 +204,13 @@ export class SoundCard {
   private get playing(): boolean { return this.current && engine.playing; }
   get duration(): number { return engine.duration(this.sound); }
 
-  setSound(s: Sound, o: { reveal?: boolean } = {}): void {
+  /** `swap`: a different sound takes this card's place (the persistent player, a queue): the new one arrives, it does not cut. */
+  setSound(s: Sound, o: { reveal?: boolean; swap?: boolean } = {}): void {
+    const changed = this.sound.id !== s.id;
     this.sound = s;
     const p = this.parts;
     p.title!.textContent = s.title;
-    p.by!.textContent = s.by;
+    p.by!.textContent = s.by; p.by!.hidden = !s.by;
     const meta = p.meta!; meta.textContent = (s.meta ?? []).join(' · ');
     if (s.note) { const n = el('span', 'snd__note', s.note); if (meta.textContent) meta.append(' · '); meta.append(n); }
     meta.hidden = !meta.textContent;
@@ -221,7 +227,16 @@ export class SoundCard {
     if (s.art) { if (img.getAttribute('src') !== s.art) img.src = s.art; this.host.style.setProperty('--art', 'url("' + s.art + '")'); }
     else { img.removeAttribute('src'); this.host.style.removeProperty('--art'); }
     this.light();
-    if (o.reveal) this.revealIn(); else { this.wave.reveal = 1; this.revealFrom = -1; }
+    const d = this.duration;
+    this.shown = d ? Math.min(1, engine.time(s) / d) : 0;
+    this.glowAt.ok = false;
+    if (o.swap && changed && mode() === 'full') {
+      const arrive = { duration: 360, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+      p.id!.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], arrive);
+      p.art!.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], arrive);
+      p.amb!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+      this.revealIn(620);
+    } else if (o.reveal) this.revealIn(); else { this.wave.reveal = 1; this.revealFrom = -1; }
     this.sync();
   }
 
@@ -235,7 +250,6 @@ export class SoundCard {
   }
 
   private scheme(): 'dark' | 'light' {
-    if (this.host.dataset.glass === 'smoked') return 'dark';
     return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   }
 
@@ -283,12 +297,12 @@ export class SoundCard {
     if (img.complete && img.naturalWidth) read(); else img.addEventListener('load', read, { once: true });
   }
 
-  /** The art of a sound with no cover is its own waveform, as the Line. */
+  /** The art of a sound with no cover is its own outline: the two hairlines of its envelope. */
   private drawBlank(): void {
     const c = this.parts.blank as HTMLCanvasElement, r = c.getBoundingClientRect();
     if (!r.width) { requestAnimationFrame(() => { if (c.isConnected && c.getBoundingClientRect().width) this.drawBlank(); }); return; }
     const w = new Wave(c);
-    w.setStyle('line'); w.setPeaks(this.sound.peaks);
+    w.setStyle('continuous'); w.setPeaks(this.sound.peaks);
     if (w.measure()) w.draw();
   }
 
@@ -323,8 +337,13 @@ export class SoundCard {
   /** One frame. Returns false when nothing is moving any more. */
   frame(dt: number): boolean {
     const m = mode(), playing = this.playing, d = this.duration, now = performance.now();
-    const pos = this.scrub ?? (d ? Math.min(1, engine.time(this.sound) / d) : 0);
+    const target = this.scrub ?? (d ? Math.min(1, engine.time(this.sound) / d) : 0);
     let busy = playing || this.scrub != null;
+    // A jump (a tap on the waveform, a key) is travelled, quickly; playback and a dragging finger are followed exactly.
+    const gap = target - this.shown;
+    if (this.scrub != null || m !== 'full' || Math.abs(gap) < 0.006) this.shown = target;
+    else { this.shown += gap * Math.min(1, dt * 16); busy = true; }
+    const pos = this.shown;
 
     // Play becomes pause: the triangle's two halves straighten into the bars.
     const gt = playing ? 1 : 0;
@@ -353,6 +372,15 @@ export class SoundCard {
       l.style.transform = 'translate3d(' + (Math.cos(ph * 0.27) * -4).toFixed(2) + '%,' + (Math.sin(ph * 0.21) * 3).toFixed(2) + '%,0) scale(' + (1 + lift * 0.08).toFixed(3) + ')';
       l.style.opacity = (0.62 + lift * 0.38).toFixed(3);
     }
+    // The music lights the glass from within: one light under the glass, standing at the playhead.
+    const g = this.parts.glow!;
+    if (this.vel > 0.004 || this.scrub != null && this.current) {
+      if (!this.glowAt.ok) this.placeGlow();
+      const lit = Math.max(this.vel, 0) * (0.3 + this.energy * 0.7);
+      g.style.transform = 'translate3d(' + (this.glowAt.x + this.wave.xOf(pos)).toFixed(1) + 'px,' + this.glowAt.y.toFixed(1) + 'px,0) scale(' + (0.9 + this.energy * 0.25).toFixed(3) + ')';
+      g.style.opacity = (lit * (this.palette.vivid ? 1 : 0.55)).toFixed(3);
+    } else if (g.style.opacity !== '0') g.style.opacity = '0';
+
 
     if (this.revealFrom >= 0) {
       const r = Math.min(1, (now - this.revealFrom) / this.revealMs);
@@ -368,6 +396,14 @@ export class SoundCard {
     this.wave.draw();
     if (playing || this.scrub != null) this.readout();
     return busy;
+  }
+
+  /** Where the waveform sits in the card, read once per layout (never per frame). */
+  private placeGlow(): void {
+    const h = this.host.getBoundingClientRect(), w = this.parts.wv!.getBoundingClientRect(), g = this.parts.glow!;
+    const gw = Math.max(120, Math.min(380, h.width * 0.46)), gh = Math.max(90, h.height * 1.15);
+    g.style.width = gw + 'px'; g.style.height = gh + 'px'; g.style.margin = -gh / 2 + 'px 0 0 ' + -gw / 2 + 'px';
+    this.glowAt = { x: w.left - h.left, y: w.top - h.top + w.height / 2, ok: true };
   }
 
   private bindSeek(wv: HTMLElement): void {
@@ -429,15 +465,16 @@ export function mountSound(host: HTMLElement, sound: Sound, queue?: () => Sound[
 /** The persistent player: one card that follows whatever is playing. It fades; it never slides (it is glass over the page). */
 export function mountMini(host: HTMLElement): void {
   let card: SoundCard | null = null;
-  host.dataset.size = 'mini'; host.dataset.comp = 'line'; host.dataset.wave = 'line'; host.dataset.glass = 'smoked';
+  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave = 'precision'; host.dataset.dock = '';
   host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Now playing');
   const sync = () => {
     const s = engine.current;
     if (!s) { delete host.dataset.on; host.inert = true; return; }
-    if (!card) card = new SoundCard(host, s); else if (card.sound.id !== s.id) card.setSound(s);
+    if (!card) card = new SoundCard(host, s); else if (card.sound.id !== s.id) card.setSound(s, { swap: true });
     host.dataset.on = ''; host.inert = false;
     (host.querySelector('.snd__next') as HTMLButtonElement).disabled = !engine.neighbour(1);
   };
   engine.addEventListener('change', sync);
+  new MutationObserver(() => requestAnimationFrame(() => card?.refresh())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   sync();
 }
