@@ -180,6 +180,33 @@
 .snd[data-comp='line'] .snd__play { grid-area: wave; justify-self: start; z-index: 1; width: 44px; height: 44px; }
 .snd[data-comp='line'] .snd__credit { grid-column: 1 / -1; }
 
+/* 4. Signature (Bogo 2026-12-16): Atmosphere's artwork and light at Console's proportions. The artwork is anchored left;
+   everything else shares one centre axis in the space to its right: title, artist, details, waveform, play. The two times
+   are the same width, so the waveform's middle is the axis too. */
+.snd[data-comp='axis'] { --snd-r: 26px; --snd-pad: 22px; --ax: 14%; --ay: 50%; --far: 0.72; }
+.snd[data-comp='axis'] .snd__body { grid-template-columns: 188px 3.25em minmax(0, 1fr) 3.25em; grid-template-areas: 'art id id id' 'art now wave dur' 'art play play play'; column-gap: 12px; row-gap: 12px; align-items: center; }
+.snd[data-comp='axis'] .snd__art { align-self: center; margin-right: 14px; border-radius: 12px; }
+.snd[data-comp='axis'] .snd__id { text-align: center; padding: 0 3.25em; }
+.snd[data-comp='axis'] .snd__title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.022em; line-height: 1.14; white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.snd[data-comp='axis'] .snd__by { margin-top: 5px; font-size: 0.9375rem; }
+.snd[data-comp='axis'] .snd__meta { margin-top: 5px; font-size: 0.8125rem; letter-spacing: 0.01em; }
+.snd[data-comp='axis'] .snd__wave { height: 54px; }
+.snd[data-comp='axis'] .snd__now { text-align: left; } .snd[data-comp='axis'] .snd__dur { text-align: right; }
+.snd[data-comp='axis'] .snd__play { justify-self: center; width: 54px; height: 54px; }
+.snd[data-comp='axis'] .snd__credit { grid-column: 2 / -1; justify-self: center; }
+@media (max-width: 680px) {
+  /* Phones: the same axis, now the card's own. Artwork and waveform keep their size; the times stand either side of play. */
+  .snd[data-comp='axis'] { --snd-pad: 20px; --ax: 50%; --ay: 26%; }
+  .snd[data-comp='axis'] .snd__body { grid-template-columns: 3.25em minmax(0, 1fr) 3.25em; grid-template-areas: 'art art art' 'id id id' 'wave wave wave' 'now play dur'; row-gap: 14px; }
+  .snd[data-comp='axis'] .snd__art { margin: 4px auto 4px; width: min(74%, 290px); }
+  .snd[data-comp='axis'] .snd__id { padding: 0; }
+  .snd[data-comp='axis'] .snd__title { font-size: 1.375rem; -webkit-line-clamp: 3; line-clamp: 3; }
+  .snd[data-comp='axis'] .snd__by, .snd[data-comp='axis'] .snd__meta { white-space: normal; }
+  .snd[data-comp='axis'] .snd__wave { height: 60px; }
+  .snd[data-comp='axis'] .snd__play { width: 58px; height: 58px; }
+  .snd[data-comp='axis'] .snd__credit { grid-column: 1 / -1; }
+}
+
 /* ================= The system: other sizes ================= */
 
 /* Discover result: a compact row. */

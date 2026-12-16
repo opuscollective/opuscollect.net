@@ -31,6 +31,12 @@ if (env?.SITE_ENV === 'production') return new Response(null, { status: 404, sta
 const m = measured as Record<string, { duration: number; peaks: string }>;
 const sound = (id: string, key: string, src: string, title: string, art: string | null, meta: string[], more: Record<string, unknown> = {}) =>
   ({ id, src, title, by: 'Bogo', art, duration: m[key]!.duration, peaks: m[key]!.peaks, meta, ...more });
+// The refined composition (Bogo 2026-12-16), shown on three fixed releases. The long one's title and credits are examples.
+const refined = [
+  { sound: 'r-scenic', cap: 'Scenic' },
+  { sound: 'r-grace', cap: 'Saving Grace' },
+  { sound: 'long', cap: 'A long title, several artists (example names)' },
+];
 const sounds = [
   sound('scenic', 'scenic', aScenic, 'Scenic', scenic.src, ['84 BPM', 'F major', 'Open to collaborate']),
   sound('luciaism', 'bright', aBright, 'Luciaism', luciaism.src, ['118 BPM', 'A minor']),
@@ -38,6 +44,7 @@ const sounds = [
   sound('know', 'low', aLow, 'Know Me', know.src, ['64 BPM', 'D minor']),
   sound('amazing', 'drive', aDrive, 'Amazing', amazing.src, ['104 BPM']),
   sound('none', 'sketch', aSketch, 'Untitled idea', null, ['72 BPM'], { note: 'Only you' }),
+  sound('long', 'bright', aBright, 'Somewhere Between the Night and the Morning (Extended Version)', luciaism.src, ['R&B', '118 BPM', 'A minor'], { by: 'Bogo, Noa Calder, Dre Halston & Imani Cole' }),
   sound('loop', 'loop', aLoop, 'Drum loop 01', null, ['100 BPM', 'D minor', 'Loop'], { loop: true }),
 ];
 const picks = sounds.slice(0, 6);
@@ -90,7 +97,17 @@ const waves = [
         ))}
       </div>
 
-      <h2 class="plab-h">Three compositions</h2>
+      <h2 class="plab-h">Signature</h2>
+      <p class="plab-p">Atmosphere’s artwork and light at Console’s proportions. Title, artist, details, waveform and play share one centre line.</p>
+      {refined.map((r) => (
+        <section class="plab-comp plab-comp--fixed">
+          <p class="plab-cap"><b>{r.cap}</b></p>
+          <article data-card data-sound={r.sound} data-comp="axis" data-size="post"></article>
+        </section>
+      ))}
+
+      <h2 class="plab-h">The earlier three</h2>
+      <p class="plab-p">Kept for comparison. These follow the cover you pick above.</p>
       {comps.map((c, i) => (
         <section class="plab-comp" aria-labelledby={'c-' + c.key}>
           <p class="plab-cap"><b id={'c-' + c.key}>{i + 1} · {c.name}</b> {c.line}</p>
@@ -184,11 +201,13 @@ const waves = [
       const sounds = new Map<string, Sound>(raw.map((s) => [s.id, { ...s, peaks: unpackPeaks(s.peaks) }]));
       const get = (id: string) => sounds.get(id)!;
       sounds.set('credit', { ...get('luciaism'), id: 'credit', credit: { label: 'From SoundCloud' }, meta: [] });
+      sounds.set('r-scenic', { ...get('scenic'), id: 'r-scenic', meta: ['Hip-Hop', '84 BPM', 'F major'] });
+      sounds.set('r-grace', { ...get('grace'), id: 'r-grace', meta: ['Ambient'] });
       sounds.set('pub', { ...get('scenic'), id: 'pub', meta: ['84 BPM', 'F major'], note: undefined });
 
       const picks = raw.slice(0, 6).map((s) => s.id);
       const queue = () => picks.map(get);
-      const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line' };
+      const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line', axis: 'precision' };
       const state = { pick: 'scenic', wave: 'paired', glass: 'smoked', gap: 2 };
 
       const cards: SoundCard[] = [];
