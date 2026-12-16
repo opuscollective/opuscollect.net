@@ -1,7 +1,8 @@
 ---
 /**
  * The audio player playground (Bogo 2026-12-15, 16): an isolated page to play and scrub the Opus sound card. Signature
- * is the approved foundation: its three sizes (full, compact, miniature) in each place a sound appears, any artwork,
+ * is the approved foundation; the fourth brief (2026-12-16) reopens how progress is drawn (five indicators, compared in
+ * sync) and adds automatic artwork for sounds with no cover (src/lib/sound-art.ts). Signature is the foundation: its three sizes (full, compact, miniature) in each place a sound appears, any artwork,
  * the publish moment; the earlier compositions and waveforms stay at the foot for comparison.
  * Not part of the product: nothing links here, it reads no member data, and production answers 404
  * (src/lib/private-access.ts `labOpen` opens it on preview builds only).
@@ -38,16 +39,23 @@ const sounds = [
   sound('grace', 'night', aNight, 'Saving Grace', grace.src, ['Ambient']),
   sound('know', 'low', aLow, 'Know Me', know.src, ['64 BPM', 'D minor']),
   sound('amazing', 'drive', aDrive, 'Amazing', amazing.src, ['104 BPM']),
-  sound('none', 'sketch', aSketch, 'Untitled idea', null, ['72 BPM'], { note: 'Only you' }),
+  sound('none', 'sketch', aSketch, 'Untitled idea', null, ['72 BPM'], { note: 'Only you', kind: 'demo' }),
   sound('long', 'bright', aBright, 'Somewhere Between the Night and the Morning (Extended Version)', luciaism.src, ['R&B', '118 BPM', 'A minor'], { by: 'Bogo, Noa Calder, Dre Halston & Imani Cole' }),
-  sound('loop', 'loop', aLoop, 'Drum loop 01', null, ['100 BPM', 'D minor', 'Loop'], { loop: true }),
-  sound('bare', 'sketch', aSketch, 'Voice memo 14', null, [], { by: '' }),
+  sound('loop', 'loop', aLoop, 'Drum loop 01', null, ['100 BPM', 'D minor', 'Loop'], { loop: true, kind: 'drum-loop' }),
+  sound('bare', 'sketch', aSketch, 'Voice memo 14', null, [], { by: '', kind: 'voice-memo' }),
 ];
 const picks = sounds.slice(0, 6);
 const comps = [
   { key: 'console', name: 'Console', line: 'An instrument. The waveform is its display.' },
   { key: 'atmos', name: 'Atmosphere', line: 'The artwork leads and lights the whole card.' },
   { key: 'line', name: 'The Line', line: 'One line, edge to edge, that opens where the sound is.' },
+];
+const indicators = [
+  { key: 'thread', name: '01 · The Line', line: 'A hairline. Lit where it has played, a silver playhead.' },
+  { key: 'liquid', name: '02 · Liquid Silver', line: 'A thread of metal. The drop stretches when you scrub and settles.' },
+  { key: 'pulse', name: '03 · The Pulse', line: 'Still, except the moment you are hearing.' },
+  { key: 'horizon', name: '04 · Horizon', line: 'The lit edge of the planet, with light crossing it.' },
+  { key: 'precision', name: 'Waveform · Precision', line: 'The existing direction, kept for loops, samples and stems.' },
 ];
 const waves = [
   { key: 'precision', name: 'A · Precision', line: 'The thinnest crisp strokes; loudness is the brighter core' },
@@ -72,6 +80,7 @@ const waves = [
       <div class="plab-bar__in">
         <b class="plab-bar__name">Opus <span>Sound</span></b>
         <div class="plab-bar__ctl">
+          <div class="seg" role="group" aria-label="Playback indicator" data-ctl="wave"><button data-v="precision">Waveform</button><button data-v="thread">Line</button><button data-v="liquid">Liquid</button><button data-v="pulse">Pulse</button><button data-v="horizon">Horizon</button></div>
           <div class="seg" role="group" aria-label="Theme" data-ctl="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
           <div class="seg" role="group" aria-label="Motion" data-ctl="motion"><button data-v="fluid">Fluid</button><button data-v="reduced">Reduced</button><button data-v="off">Off</button></div>
         </div>
@@ -81,7 +90,21 @@ const waves = [
     <main class="plab-main">
       <p class="plab-tag">Design preview · sample audio · not in the app</p>
       <h1 class="plab-title">Sound.</h1>
-      <p class="plab-lede">One object for every sound on Opus. Press play, drag the waveform, change the cover.</p>
+      <p class="plab-lede">One object for every sound on Opus. Press play, drag the line, change the cover.</p>
+
+      <h2 class="plab-h">Playback indicator</h2>
+      <p class="plab-p">Five ways to show where the sound is. Same artwork, same audio, moving together: play one and scrub any of them. The switch in the bar puts one of them on every player below.</p>
+      <div class="plab-row plab-row--top">
+        <div class="seg" role="group" aria-label="Size" data-ctl="cmpsize"><button data-v="post">Full</button><button data-v="compact">Compact</button><button data-v="mini">Miniature</button></div>
+      </div>
+      <div class="plab-cmp">
+        {indicators.map((w) => (
+          <section>
+            <p class="plab-cap"><b>{w.name}</b> {w.line}</p>
+            <article data-card data-cmp data-sound="cmp" data-fixed-wave data-comp="axis" data-size="post" data-wave={w.key}></article>
+          </section>
+        ))}
+      </div>
 
       <h2 class="plab-h">Full</h2>
       <p class="plab-p">Sounds, a Demo’s own page, the lead of Discover.</p>
@@ -101,6 +124,22 @@ const waves = [
       <div class="plab-stack plab-stack--wide">
         <article data-card data-follow data-comp="axis" data-size="post"></article>
         <article data-card data-sound="bare" data-comp="axis" data-size="post"></article>
+      </div>
+
+      <h2 class="plab-h">Automatic artwork</h2>
+      <p class="plab-p">A sound with no cover gets one drawn for it. Each kind of sound has its own family; the sound’s own id picks the variation, so it looks the same on every device and visit. A cover uploaded later simply replaces it.</p>
+      <div class="plab-art" data-art-gallery></div>
+      <p class="plab-p plab-p--small">Voice memos, drum loops, samples and one-shots are drawn from the recording’s own measurement (here, the sample audio). Drawn in the browser as a small SVG: nothing is generated by a service.</p>
+
+      <h3 class="plab-h3">In the players</h3>
+      <div class="plab-stack plab-stack--wide">
+        {['g-memo', 'g-drum'].map((id) => <article data-card data-sound={id} data-comp="axis" data-size="post"></article>)}
+      </div>
+      <div class="plab-stack plab-stack--gap">
+        {['g-beat', 'g-stem', 'g-acap', 'g-sample'].map((id) => <article data-card data-sound={id} data-comp="axis" data-size="compact"></article>)}
+      </div>
+      <div class="plab-stack plab-stack--tight plab-stack--gap">
+        {['g-shot', 'g-mel', 'g-pack', 'g-remix', 'g-verse', 'g-inst', 'g-loop', 'none'].map((id) => <article data-card data-sound={id} data-comp="axis" data-size="mini"></article>)}
       </div>
 
       <h2 class="plab-h">Compact</h2>
@@ -168,7 +207,7 @@ const waves = [
 
       <ul class="plab-notes">
         <li><b>Keys</b> Space plays and pauses. Arrows move 5 seconds, with Shift 15. Home, End and 0 to 9 jump.</li>
-        <li><b>Real</b> Playback, scrubbing, the colours read from each cover, and every waveform (measured from the audio).</li>
+        <li><b>Real</b> Playback, scrubbing, the colours read from each cover, every waveform and The Pulse (measured from the audio), the drawn artwork.</li>
         <li><b>Sample</b> The audio itself, made for this page. Titles and covers are from Bogo's releases.</li>
       </ul>
     </main>
@@ -178,6 +217,7 @@ const waves = [
 
     <script>
       import { measurePeaks, unpackPeaks } from '@/lib/sound';
+      import { SOUND_KINDS, soundArtUrl, type SoundKind } from '@/lib/sound-art';
       import { engine, mountMini, mountSound, type Sound, type SoundCard } from '@/scripts/sound/player';
       import { hold, published } from '@/scripts/sound/publish';
       import type { WaveStyle } from '@/scripts/sound/wave';
@@ -189,17 +229,34 @@ const waves = [
       sounds.set('credit', { ...get('luciaism'), id: 'credit', credit: { label: 'From SoundCloud' }, meta: [] });
       sounds.set('r-scenic', { ...get('scenic'), id: 'r-scenic', meta: ['Hip-Hop', '84 BPM', 'F major'] });
       sounds.set('r-grace', { ...get('grace'), id: 'r-grace', meta: ['Ambient'] });
+      sounds.set('cmp', { ...get('scenic'), id: 'cmp', meta: ['Hip-Hop', '84 BPM', 'F major'] });
+      // Sounds with no cover, one of each kind (sample audio; the artwork is drawn from the kind, the id and the measurement).
+      const bare = (id: string, from: string, kind: SoundKind, title: string, meta: string[] = []) => sounds.set(id, { ...get(from), id, kind, title, art: null, meta, note: undefined, by: 'Bogo' });
+      bare('g-memo', 'none', 'voice-memo', 'Hook idea, 2 a.m.');
+      bare('g-drum', 'loop', 'drum-loop', 'Dust kit 92', ['100 BPM', 'Loop']);
+      bare('g-beat', 'amazing', 'beat', 'Late Drive', ['104 BPM']);
+      bare('g-stem', 'know', 'stem', 'Know Me · bass stem');
+      bare('g-acap', 'none', 'acapella', 'Scenic · acapella');
+      bare('g-sample', 'grace', 'sample', 'Rhodes chop');
+      bare('g-shot', 'loop', 'one-shot', 'Rim 03');
+      bare('g-mel', 'luciaism', 'melodic-loop', 'Glass keys');
+      bare('g-pack', 'grace', 'sound-pack', 'Night textures');
+      bare('g-remix', 'scenic', 'remix', 'Scenic · open for remixes');
+      bare('g-verse', 'luciaism', 'open-verse', 'Verse two is open');
+      bare('g-inst', 'amazing', 'instrumental', 'Amazing · instrumental');
+      bare('g-loop', 'know', 'loop', 'Shaker loop');
       sounds.set('pub', { ...get('scenic'), id: 'pub', meta: ['84 BPM', 'F major'], note: undefined });
 
       const picks = raw.slice(0, 6).map((s) => s.id);
       const queue = () => picks.map(get);
       const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line', axis: 'precision' };
-      const state = { pick: 'scenic', gap: 2 };
+      const stored = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+      const state = { pick: 'scenic', gap: 2, wave: (stored('opus.lab.wave') || 'precision') as WaveStyle };
 
       const cards: SoundCard[] = [];
       document.querySelectorAll<HTMLElement>('[data-card]').forEach((host) => {
         const follow = 'follow' in host.dataset, pub = 'pubCard' in host.dataset;
-        if (!host.dataset.wave) host.dataset.wave = PAIRED[host.dataset.comp ?? 'console'] ?? 'precision';
+        if (!host.dataset.wave) host.dataset.wave = host.dataset.comp === 'axis' ? state.wave : PAIRED[host.dataset.comp ?? 'console'] ?? 'precision';
         // Cards that stand together play on into one another, as a list in the app would.
         const group = host.parentElement?.classList.contains('plab-stack') ? [...host.parentElement.querySelectorAll<HTMLElement>('[data-sound]')].map((h) => h.dataset.sound!) : null;
         cards.push(mountSound(host, get(pub ? 'pub' : follow ? state.pick : host.dataset.sound!), follow ? queue : group && !follow ? () => group.map(get) : undefined));
@@ -207,7 +264,21 @@ const waves = [
       const followers = cards.filter((c) => 'follow' in c.host.dataset);
       const pubCard = cards.find((c) => 'pubCard' in c.host.dataset)!;
       hold(pubCard);
-      mountMini(document.querySelector<HTMLElement>('[data-mini]')!);
+      const miniHost = document.querySelector<HTMLElement>('[data-mini]')!;
+      miniHost.dataset.wave = state.wave;
+      const dock = mountMini(miniHost);
+
+      // ---- The artwork gallery: every kind, four sounds each. Kinds drawn from the recording use four different recordings.
+      const recordings = ['none', 'loop', 'grace', 'amazing'].map((id) => get(id).peaks);
+      // A one-shot is a single hit: four hits cut from the sample drum loop stand in for four one-shot files.
+      const hit = (i: number) => { const p = get('loop').peaks!, a = Math.floor((p.n * i) / 8), b = a + Math.floor(p.n / 10); return { n: b - a, hi: p.hi.subarray(a, b), lo: p.lo.subarray(a, b), rms: p.rms.subarray(a, b) }; };
+      const gallery = document.querySelector<HTMLElement>('[data-art-gallery]')!;
+      for (const [kind, name] of SOUND_KINDS) {
+        const fig = document.createElement('figure'), cap = document.createElement('figcaption'), row = document.createElement('div');
+        cap.textContent = name;
+        for (let i = 0; i < 4; i++) { const img = new Image(); img.alt = ''; img.src = soundArtUrl(kind, 'gallery-' + kind + '-' + i, kind === 'one-shot' ? hit(i) : recordings[i]); row.append(img); }
+        fig.append(cap, row); gallery.append(fig);
+      }
 
       // ---- The controls
       const seg = (name: string, value: string, on: (v: string) => void) => {
@@ -222,8 +293,20 @@ const waves = [
         try { localStorage.setItem('opus.lab.theme', v); } catch { /* not kept */ }
         requestAnimationFrame(() => cards.forEach((c) => c.refresh()));
       });
+      // One indicator on every Signature player (the comparison keeps one of each).
+      const axisCards = cards.filter((c) => c.host.dataset.comp === 'axis' && !('fixedWave' in c.host.dataset));
+      seg('wave', state.wave, (v) => {
+        state.wave = v as WaveStyle;
+        try { localStorage.setItem('opus.lab.wave', v); } catch { /* not kept */ }
+        axisCards.forEach((c) => c.setWave(state.wave)); dock.setWave(state.wave);
+      });
+      const cmp = cards.filter((c) => 'cmp' in c.host.dataset);
+      const cmpSize = (v: string) => { cmp.forEach((c) => { c.host.dataset.size = v; }); requestAnimationFrame(() => cmp.forEach((c) => c.refresh())); };
+      const firstSize = matchMedia('(max-width: 600px)').matches ? 'compact' : 'post';
+      cmpSize(firstSize);
+      seg('cmpsize', firstSize, cmpSize);
       seg('motion', root.dataset.motion || 'fluid', (v) => { root.dataset.motion = v; });
-      seg('gap', '2', (v) => { state.gap = Number(v); cards.forEach((c) => c.setWave(c.host.dataset.wave as WaveStyle, state.gap)); });
+      seg('gap', '2', (v) => { state.gap = Number(v); cards.filter((c) => ['precision', 'continuous', 'line'].includes(c.host.dataset.wave!)).forEach((c) => c.setWave(c.host.dataset.wave as WaveStyle, state.gap)); });
 
       const covers = document.querySelector<HTMLElement>('.plab-covers')!;
       const paintPick = () => covers.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === state.pick)));
@@ -337,6 +420,16 @@ const waves = [
 
       .plab-stack { display: grid; gap: 10px; }
       .plab-stack--wide { gap: 22px; }
+      .plab-stack--gap { margin-top: 22px; }
+      .plab-row--top { margin: 0 0 18px; }
+      .plab-cmp { display: grid; gap: 22px; }
+      .plab-cmp section { min-width: 0; }
+      .plab-cmp .snd[data-size='mini'] { max-width: 560px; }
+      .plab-art { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 26px 22px; margin: 0 0 14px; }
+      .plab-art figure { margin: 0; min-width: 0; }
+      .plab-art figcaption { margin: 0 0 8px; font-size: var(--fs-sub); font-weight: var(--fw-title); }
+      .plab-art figure div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .plab-art img { width: 100%; aspect-ratio: 1; border-radius: 8px; }
       .plab-stack--tight { gap: 8px; max-width: 560px; }
       .plab-chat .snd { width: min(100%, 320px); }
       .plab-ses__h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-meta); color: var(--text-2); }

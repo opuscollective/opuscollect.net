@@ -14,11 +14,14 @@
  */
 import { deepen, energyAt, fmtTime, lightField, paletteFrom, seekKey, spokenTime, veilFor, type Palette, type Peaks } from '@/lib/sound';
 import { mode } from '@/scripts/motion/core';
+import { soundArtUrl, type SoundKind } from '@/lib/sound-art';
 import { Wave, type WaveStyle } from './wave';
 
 export interface Sound {
   id: string; src: string; title: string; by: string;
   art?: string | null;
+  /** What kind of sound it is. With no cover of its own, this picks the family its automatic artwork is drawn from. */
+  kind?: SoundKind;
   duration: number;
   peaks: Peaks | null;
   /** Shown only where relevant: "84 BPM", "F major", "Demo", "Open to collaborate". */
@@ -125,6 +128,15 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 };
 const NEUTRAL: Palette = { colors: [], mean: [128, 128, 132], luma: 0.5, vivid: false };
 const paletteCache = new Map<string, Palette>();
+/** The picture a sound shows: its own cover, else the artwork drawn for it (the same every time, from its id and its measurement). */
+const drawn = new Map<string, string>();
+export function artOf(s: Sound): string {
+  if (s.art) return s.art;
+  const key = (s.kind ?? 'demo') + '|' + s.id + '|' + (s.peaks ? s.peaks.n : 0);
+  let url = drawn.get(key);
+  if (!url) { url = soundArtUrl(s.kind ?? 'demo', s.id, s.peaks); drawn.set(key, url); }
+  return url;
+}
 
 export class SoundCard {
   sound: Sound;
@@ -156,7 +168,6 @@ export class SoundCard {
     const body = add('body', el('div', 'snd__body'));
     const art = add('art', el('div', 'snd__art'), body);
     add('img', document.createElement('img'), art).setAttribute('alt', '');
-    const blank = document.createElement('canvas'); blank.className = 'snd__blank'; p.blank = blank; art.append(blank);
     add('ok', el('span', 'snd__ok'), art).innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="snd__ok-ring" cx="50" cy="50" r="42" pathLength="1" transform="rotate(-90 50 50)"/><path class="snd__ok-check" d="M31 52 L44 65 L70 37" pathLength="1"/></svg>';
 
     const id = add('id', el('div', 'snd__id'), body);
@@ -222,10 +233,12 @@ export class SoundCard {
     p.wv!.setAttribute('aria-label', 'Position in ' + s.title);
     this.wave.setPeaks(s.peaks);
     this.wave.setStyle((this.host.dataset.wave as WaveStyle) || 'precision');
-    this.host.dataset.art = s.art ? 'yes' : 'no';
+    // Its own cover, or the one drawn for it. Either way it is a picture, and the light is read from it.
+    const art = artOf(s);
+    this.host.dataset.art = s.art ? 'yes' : 'auto';
     const img = p.img as HTMLImageElement;
-    if (s.art) { if (img.getAttribute('src') !== s.art) img.src = s.art; this.host.style.setProperty('--art', 'url("' + s.art + '")'); }
-    else { img.removeAttribute('src'); this.host.style.removeProperty('--art'); }
+    if (img.getAttribute('src') !== art) img.src = art;
+    this.host.style.setProperty('--art', 'url("' + art + '")');
     this.light();
     const d = this.duration;
     this.shown = d ? Math.min(1, engine.time(s) / d) : 0;
@@ -266,28 +279,20 @@ export class SoundCard {
         return g.join(' ');
       };
       host.style.setProperty('--c1', tone(0)); host.style.setProperty('--c2', tone(1)); host.style.setProperty('--c3', tone(2));
-      host.style.setProperty('--snd-veil', String(veilFor(s.art ? (fieldLuma ?? pal.luma) : scheme === 'dark' ? 0.22 : 0.8, scheme)));
+      this.wave.tint = [tone(0), tone(1)];
+      host.style.setProperty('--snd-veil', String(veilFor(fieldLuma ?? pal.luma, scheme)));
       host.dataset.vivid = pal.vivid ? 'yes' : 'no';
     };
     const ctx = this.ambArt.getContext('2d', { willReadFrequently: true })!;
-    if (!s.art) {
-      // No cover: a neutral field with two soft lights, and the sound's own shape where the artwork would be.
-      const g = ctx.createLinearGradient(0, 0, 24, 24);
-      if (scheme === 'dark') { g.addColorStop(0, '#8d9199'); g.addColorStop(0.5, '#3b3d41'); g.addColorStop(1, '#6b6e75'); }
-      else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#c9ccd2'); g.addColorStop(1, '#eceef1'); }
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 24, 24);
-      apply(NEUTRAL);
-      this.drawBlank();
-      return;
-    }
-    const known = paletteCache.get(s.art);
+    const art = artOf(s);
+    const known = paletteCache.get(art);
     const img = this.parts.img as HTMLImageElement;
     const read = () => {
       if (this.sound !== s) return;
       try {
         ctx.drawImage(img, 0, 0, 24, 24);
         const px = ctx.getImageData(0, 0, 24, 24), pal = known ?? paletteFrom(px.data);
-        paletteCache.set(s.art!, pal);
+        paletteCache.set(art, pal);
         let luma: number | undefined;
         if (pal.vivid) { luma = lightField(px.data, 24, pal.colors[0]!, scheme === 'dark' ? 176 : 240); ctx.putImageData(px, 0, 0); }
         apply(pal, luma);
@@ -295,15 +300,6 @@ export class SoundCard {
     };
     if (known) apply(known);
     if (img.complete && img.naturalWidth) read(); else img.addEventListener('load', read, { once: true });
-  }
-
-  /** The art of a sound with no cover is its own outline: the two hairlines of its envelope. */
-  private drawBlank(): void {
-    const c = this.parts.blank as HTMLCanvasElement, r = c.getBoundingClientRect();
-    if (!r.width) { requestAnimationFrame(() => { if (c.isConnected && c.getBoundingClientRect().width) this.drawBlank(); }); return; }
-    const w = new Wave(c);
-    w.setStyle('continuous'); w.setPeaks(this.sound.peaks);
-    if (w.measure()) w.draw();
   }
 
   /** The waveform opens from a flat line, left to right. Reduced or Off: it is simply there. */
@@ -392,8 +388,9 @@ export class SoundCard {
       this.wave.sheen = s <= 1 ? s : -1; busy = true;
       if (s > 1) this.sheenAt = -1;
     }
-    this.wave.progress = pos;
-    this.wave.draw();
+    this.wave.progress = pos; this.wave.live = this.vel > 0.004 ? this.vel : 0; this.wave.seconds = d;
+    this.wave.draw(now);
+    if (this.wave.busy) busy = true;
     if (playing || this.scrub != null) this.readout();
     return busy;
   }
@@ -463,9 +460,9 @@ export function mountSound(host: HTMLElement, sound: Sound, queue?: () => Sound[
 }
 
 /** The persistent player: one card that follows whatever is playing. It fades; it never slides (it is glass over the page). */
-export function mountMini(host: HTMLElement): void {
+export function mountMini(host: HTMLElement): { setWave(style: WaveStyle): void } {
   let card: SoundCard | null = null;
-  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave = 'precision'; host.dataset.dock = '';
+  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave ||= 'precision'; host.dataset.dock = '';
   host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Now playing');
   const sync = () => {
     const s = engine.current;
@@ -477,4 +474,5 @@ export function mountMini(host: HTMLElement): void {
   engine.addEventListener('change', sync);
   new MutationObserver(() => requestAnimationFrame(() => card?.refresh())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   sync();
+  return { setWave: (style) => { if (card) card.setWave(style); else host.dataset.wave = style; } };
 }
