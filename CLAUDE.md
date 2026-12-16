@@ -259,6 +259,13 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - This branch carries the signature player (PR 74), the motion language (PR 71) and Sounds (PR 75).
 - Checks: `scripts/qa-highlights/verify.mjs` (28, simulated YouTube), `shoot.mjs`. **Never run against real YouTube** (the sandbox cannot reach it).
 
+## Material system (PROPOSAL, 2026-12-16, thread "Design the Opus material system"; playground only, not approved)
+- Bogo's brief: the app "feels too flat, generic and visually unfinished"; wants a material language of "glass, silver, light, depth and precision"; "Avoid making every button metallic. Reserve signature materials for interactions that deserve emphasis"; "The current mobile interface feels oversized and excessively bold"; three directions on identical content; "Do not introduce additional product features during this pass... keep everything isolated from production."
+- **Playground** `/lab/materials` (`src/pages/lab/materials.astro`, `src/styles/lab/materials.css`; preview and local only, `LAB_PAGES`): one markup, `data-mat="liquid|obsidian|opus"` (A Liquid Glass, B Obsidian and Silver, C Signature Opus), `data-theme`, `data-state="full|sparse"`, `data-view="desktop|phone"`; switches `?m= t= s= v= p= sheet=1 bar=0`. A direction is only a set of custom properties; components read them. Screens: Home, Discover (profile header), World, Sounds (players), Sessions (controls, every button state), a Settings sheet. The app frame is a container (`@container app`), so the iPhone frame on a desktop gets the phone layout.
+- What each is: A = glass cards over strong artwork light, pill shapes, a lens indicator. B = solid machined black, brushed silver, tight corners, a silver rail indicator, tracked section names. C (my recommendation) = matte black, content with no containers, smoked glass only on what floats (bar, sheet, player, live room), polished silver only on the one primary action, the play control and the active tab.
+- Shared by all three: type one step smaller than today (title 28, heads 17, body 15, nothing under 13), a floating bottom bar that becomes a floating side bar, one travelling indicator, light that follows the finger (`.mt-lit`), ambient light from pre-blurred artwork, press compression and one sheen on metal, a ring-then-check confirmation. Blur on three floating surfaces only; motion by transform and opacity; reduced motion honoured.
+- Nothing here is used by a product page, and its buttons do nothing in Opus. Check: `scripts/qa-materials/verify.mjs` (1,608: three directions, two themes, two states, four widths). Chromium only; not verified on Safari, a real iPhone (backdrop blur, haptics) or the deployed preview.
+
 ## Intentionally off or deferred (do not expose; flag ambiguity)
 Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire" filter (`HIRE_ENABLED`; the old hire code and migration 0013 were removed 2026-12-12 and replaced by Services, below), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, **Future** (Bogo 2026-12-08: off Home and unlinked, `/future` and its data kept; a saved event lives in `/events/mine`). The old Community / Join / Summit pages are redirects (to About, sign-up, Events) and `legacy.css` is gone. **Events stays** as a working area (create, list, save, Discord events); it promotes nothing unfinished: no Summit section, no links to retired pages.
 
@@ -289,6 +296,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-16: material playground built (three directions, `/lab/materials`); awaiting Bogo's pick. Nothing rolled out.
 
 - 2026-12-16: Bogo rejected the cohesion pass as cluttered and set a permanent principle, "Feature richness should never translate into interface complexity"; two simplified profile compositions (Column, Portrait) built on the preview, awaiting his pick.
 
