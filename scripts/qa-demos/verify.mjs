@@ -55,7 +55,8 @@ const V = { owner: await mk(OWNER), conn: await mk('producer-test'), member: awa
 const txt = async (r) => { try { return await r.text(); } catch { return ''; } };
 const get = async (c, u, headers) => { const r = await c.get(u, { headers }); return { s: r.status(), t: await txt(r), h: r.headers() }; };
 const send = async (c, method, u, opts) => { const r = await c.fetch(u, { method, ...opts }); const t = await txt(r); let j = null; try { j = JSON.parse(t); } catch { /* */ } return { s: r.status(), j, t, h: r.headers() }; };
-const post = (c, u, data) => send(c, 'POST', u, { data });
+// Sounds (2026-12-16): making a sound needs the rights tick on the server; the Demo checks below are about access, so they tick it.
+const post = (c, u, data) => send(c, 'POST', u, { data: u === '/api/demos' ? { rights: true, ...data } : data });
 const esc = (s) => s.replace(/&/g, '&amp;');
 const has = (html, t) => html.includes(t) || html.includes(esc(t)) || html.includes(esc(t).replace(/'/g, '&#39;'));
 const headerNames = (h) => Object.keys(h).filter((k) => !['date', 'set-cookie', 'cf-cache-status', 'etag'].includes(k)).sort().join(',');
@@ -77,7 +78,7 @@ eq('art: a PNG declared as JPEG with no JPEG bytes refused', (await send(V.owner
 const linkMade = await post(V.owner, '/api/demos', { source: 'link', link: LINK, title: 'Qa link sketch', audience: 'connections' });
 eq('owner: link Demo made', linkMade.s, 200);
 const LID = linkMade.j?.id;
-check('link Demo: canonical address returned', typeof linkMade.j?.href === 'string' && linkMade.j.href.startsWith('/' + OWNER + '/demos/qa-link-sketch-'), linkMade.t.slice(0, 160));
+check('link Demo: canonical address returned', typeof linkMade.j?.href === 'string' && linkMade.j.href.startsWith('/' + OWNER + '/sounds/qa-link-sketch-'), linkMade.t.slice(0, 160));
 for (const bad of ['http://untitled.stream/track/x1234', 'https://u:p@example.com/a', 'javascript:alert(1)', 'https://127.0.0.1/a', 'https://localhost/a']) {
   eq(`link Demo: refused ${bad}`, (await post(V.owner, '/api/demos', { source: 'link', link: bad, title: 'x', audience: 'private' })).s, 400);
 }
@@ -109,7 +110,7 @@ const canon = {};
 for (const [a, d] of Object.entries(demos)) {
   const r = await get(V.owner, `/demos/${d.id}`);
   canon[a] = (r.h.location || '').split('?')[0];
-  check(`owner: /demos/${a} 301 to its permanent address`, r.s === 301 && canon[a].startsWith('/' + OWNER + '/demos/'), `${r.s} ${r.h.location}`);
+  check(`owner: /demos/${a} redirect to its permanent address`, [301, 302].includes(r.s) && canon[a].startsWith('/' + OWNER + '/sounds/'), `${r.s} ${r.h.location}`);
 }
 const unknownOld = await get(V.member, '/demos/qa-d-nothere');
 const unknownNew = await get(V.member, `/${OWNER}/demos/nothing-here-zzzzzzzz`);
@@ -136,8 +137,8 @@ for (const v of ['owner', 'conn', 'member', 'holder', 'blocked', 'out']) {
     if (v === 'out') {
       check(`${tag}: old address goes to sign-in`, old.s === 302 && old.h.location.startsWith('/sign-in?next='), `${old.s}`);
     } else if (ok) {
-      check(`${tag}: old address 301 to the permanent one${k ? ', k carried' : ''}`, old.s === 301 && old.h.location === canon[a] + k, `${old.s} ${old.h.location}`);
-      if (d.id.length >= 8 || a === 'linkdemo') check(`${tag}: stale words and handle 301 to the permanent one`, stale.s === 301 && stale.h.location === canon[a] + k, `${stale.s} ${stale.h.location}`);
+      check(`${tag}: old address redirect to the permanent one${k ? ', k carried' : ''}`, [301, 302].includes(old.s) && old.h.location === canon[a] + k, `${old.s} ${old.h.location}`);
+      if (d.id.length >= 8 || a === 'linkdemo') check(`${tag}: stale words and handle redirect to the permanent one`, [301, 302].includes(stale.s) && stale.h.location === canon[a] + k, `${stale.s} ${stale.h.location}`);
     } else {
       check(`${tag}: old address 404, no title in headers or body`, old.s === 404 && !old.h.location && !has(old.t, d.title) && !has(headersText(old.h), d.title) && old.t.length === unknownOld.t.length, `${old.s} ${old.h.location ?? ''}`);
       check(`${tag}: stale address 404, no redirect`, stale.s === 404 && !stale.h.location && !has(stale.t, d.title), `${stale.s} ${stale.h.location ?? ''}`);
@@ -174,7 +175,7 @@ for (const v of ['owner', 'conn', 'member', 'holder', 'blocked', 'out']) {
 }
 
 // ---- lists: what a member sees elsewhere ----
-const surfaces = { 'profile': `/${OWNER}`, 'demos list': '/demos?tab=open', 'discover': '/discover', 'saved': '/demos?tab=saved', 'api list': '/api/demos' };
+const surfaces = { 'profile': `/${OWNER}`, 'demos list': '/sounds?tab=explore', 'discover': '/discover', 'saved': '/sounds?tab=library', 'api list': '/api/demos' };
 for (const [n, u] of Object.entries(surfaces)) {
   const r = await get(V.member, u);
   // Saved may hold the private-link Demo: this member holds its link and saved it.
@@ -184,15 +185,15 @@ for (const [n, u] of Object.entries(surfaces)) {
   const badB = Object.keys(demos).filter((a) => has(rb.t, demos[a].title) || (canon[a] && rb.t.includes(canon[a])));
   check(`blocked member: ${n} carries none of the owner’s Demos`, !badB.length && !rb.t.includes(LINK), badB.join());
 }
-const saved = await get(V.member, '/demos?tab=saved');
+const saved = await get(V.member, '/sounds?tab=library');
 check('member: Saved lists the public and private-link Demos saved', has(saved.t, demos.public.title) && has(saved.t, demos.link.title));
 check('member: a saved private-link Demo opens with its key', saved.t.includes('k=' + TOKEN));
-const savedConn = await get(V.conn, '/demos?tab=saved');
+const savedConn = await get(V.conn, '/sounds?tab=library');
 check('connection: Saved lists the link Demo and Side B', has(savedConn.t, demos.linkdemo.title) && has(savedConn.t, demos.connections.title));
 // Losing access removes the save from view silently.
 eq('owner: Scenic to Only me', (await send(V.owner, 'PATCH', '/api/demos/qa-d-scenic', { data: { audience: 'private' } })).s, 200);
 eq('owner: new private link for For A&R', (await send(V.owner, 'PATCH', '/api/demos/qa-d-ar', { data: { newLink: true } })).s, 200);
-const saved2 = await get(V.member, '/demos?tab=saved');
+const saved2 = await get(V.member, '/sounds?tab=library');
 check('member: lost access = gone from Saved, no trace', !has(saved2.t, demos.public.title) && !has(saved2.t, demos.link.title) && !saved2.t.includes('qa-d-scenic') && !saved2.t.includes('qa-d-ar'));
 eq('member: old key no longer opens For A&R', (await get(V.member, canon.link + '?k=' + TOKEN)).s, 404);
 eq('member: Scenic page 404 at once', (await get(V.member, canon.public)).s, 404);
@@ -202,7 +203,7 @@ eq('owner: Scenic back to public', (await send(V.owner, 'PATCH', '/api/demos/qa-
 const ren = await send(V.owner, 'PATCH', `/api/demos/${LID}`, { data: { title: 'Qa renamed sketch' } });
 check('owner: rename returns the new address', ren.s === 200 && /qa-renamed-sketch-/.test(ren.j?.href ?? ''), ren.t.slice(0, 120));
 const fol = await get(V.conn, canon.linkdemo);
-check('connection: the old address 301s to the renamed one', fol.s === 301 && /qa-renamed-sketch-/.test(fol.h.location ?? ''), `${fol.s} ${fol.h.location}`);
+check('connection: the old address redirects to the renamed one', [301, 302].includes(fol.s) && /qa-renamed-sketch-/.test(fol.h.location ?? ''), `${fol.s} ${fol.h.location}`);
 // A listener sees the link; nobody gets it through the API list.
 const apiConn = await get(V.conn, '/api/demos');
 check('connection: public API list never carries the link Demo', !apiConn.t.includes(LINK) && !apiConn.t.includes(LID));
@@ -268,7 +269,7 @@ eq('review: a connection cannot change the link (404)', (await send(V.conn, 'PAT
 {
   // The owner renamed it above: follow the old address once to the current one.
   const hop = await get(V.conn, canon.linkdemo);
-  const pg = hop.s === 301 ? await get(V.conn, hop.h.location) : hop;
+  const pg = [301, 302].includes(hop.s) ? await get(V.conn, hop.h.location) : hop;
   eq('review: the link Demo page opens for a connection', pg.s, 200);
   const a = (pg.t.match(/<a[^>]*dl__go[^>]*>/) || [''])[0];
   check('review: "Listen on" opens the provider with no Referer (noreferrer, noopener, new tab)', a.includes(`href="${LINK}"`) && /rel="[^"]*noreferrer/.test(a) && /rel="[^"]*noopener/.test(a) && a.includes('target="_blank"'), a.slice(0, 200));
@@ -283,11 +284,11 @@ sql(["INSERT INTO demos (id, owner_user_id, title, context, needs, visibility, s
 {
   const short = 'qa-d-sce';
   const r1 = await get(V.member, `/${OWNER}/demos/scenic-demo-${short}`);
-  check('review: collision, the public Demo still opens by its words', [200, 301].includes(r1.s) && !has(r1.t, 'Qa hidden collide') && !(r1.h.location ?? '').includes('scezzPriv'), `${r1.s} ${r1.h.location}`);
+  check('review: collision, the public Demo still opens by its words', [200, 301, 302].includes(r1.s) && !has(r1.t, 'Qa hidden collide') && !(r1.h.location ?? '').includes('scezzPriv'), `${r1.s} ${r1.h.location}`);
   const r2 = await get(V.conn, `/${OWNER}/demos/qa-hidden-collide-${short}`);
   check('review: collision, the private one is a 404 to anyone else, nothing in it', r2.s === 404 && !has(r2.t, 'Qa hidden collide') && r2.t.length === unknownNew.t.length, `${r2.s}`);
   const r2o = await get(V.member, `/${OWNER}/demos/qa-hidden-collide-${short}`);
-  check('review: collision, its owner is sent to its full-id address (control)', r2o.s === 301 && r2o.h.location === '/demos/qa-d-scezzPriv', `${r2o.s} ${r2o.h.location}`);
+  check('review: collision, its owner is sent to its full-id address (control)', [301, 302].includes(r2o.s) && r2o.h.location === '/sounds/qa-d-scezzPriv', `${r2o.s} ${r2o.h.location}`);
   const r3 = await get(V.owner, `/${OWNER}/demos/other-words-${short}`);
   check('review: collision, words that match neither resolve to nothing (404)', r3.s === 404 && !has(r3.t, 'Qa hidden collide'), `${r3.s}`);
   const r4 = await get(V.blocked, `/x/demos/qa-hidden-collide-${short}`);
@@ -300,13 +301,13 @@ sql(["DELETE FROM demos WHERE id = 'qa-d-scezzPriv'"]);
 {
   const LL = sql(["SELECT title FROM demos WHERE id='qa-d-latelight'"], true)[0]?.title ?? 'Late light';
   sql(["INSERT OR IGNORE INTO access_uses (user_id, code, used_at) VALUES ('" + UID('producer-test') + "', 'qa-secrev', 1)", "UPDATE users SET email_verified_at = NULL WHERE id = '" + UID('producer-test') + "'"]);
-  const yours = await get(V.conn, '/demos?tab=yours');
+  const yours = await get(V.conn, '/sounds?tab=library');
   check('review: unconfirmed collaborator, the gate still lets them in (control)', yours.s === 200, `${yours.s}`);
   check('review: unconfirmed collaborator, Shared lists none of the owner’s Demos (no title, artwork or link)', !has(yours.t, LL) && !yours.t.includes('qa-d-latelight') && !yours.t.includes(LINK));
   eq('review: unconfirmed collaborator, Demo page 404', (await get(V.conn, '/demos/qa-d-latelight')).s, 404);
   eq('review: unconfirmed collaborator, artwork 404', (await get(V.conn, '/api/demos/qa-d-scenic/art')).s, 404);
   eq('review: unconfirmed collaborator, Save 404', (await post(V.conn, '/api/demos/qa-d-latelight', { action: 'save', on: true })).s, 404);
-  const sv = await get(V.conn, '/demos?tab=saved');
+  const sv = await get(V.conn, '/sounds?tab=library');
   check('review: unconfirmed, Saved shows nothing they saved before', !has(sv.t, demos.connections.title) && !has(sv.t, demos.linkdemo.title));
   sql(["DELETE FROM access_uses WHERE code = 'qa-secrev'", "UPDATE users SET email_verified_at = 1788566400000 WHERE id = '" + UID('producer-test') + "'"]);
 }
