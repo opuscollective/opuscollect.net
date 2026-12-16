@@ -2,8 +2,8 @@
 /**
  * Profile explorations (Bogo 2026-12-16, "Profile Elevation & Interactive Media Highlights"): two interactive
  * directions for the Opus profile on his own profile, with Highlights as playable media and the signature player.
- *   ?x=editorial | signature     the direction
- *   ?d=real | full               his profile exactly as it is today, or with the newer parts in use (each tagged Example)
+ *   ?x=a | b                     the simplified compositions (Column, Portrait); signature | editorial are the earlier pages
+ *   ?d=real | full               his profile exactly as it is today (default), or with the newer parts in use (each tagged Example)
  *   ?who=limited                 a member with one credit and nothing else (invented, labelled)
  *   ?v=owner                     the owner's view (manage highlights)
  *   ?live=1                      in a public Session
@@ -18,6 +18,7 @@ import '@/styles/sound.css';
 import '@/styles/highlights.css';
 import Editorial from '@/components/lab/profile/Editorial.astro';
 import Signature from '@/components/lab/profile/Signature.astro';
+import Simple from '@/components/lab/profile/Simple.astro';
 import { LAB_PROFILES } from '@/data/lab/profile';
 
 export const prerender = false;
@@ -25,9 +26,11 @@ const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runt
 if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
 
 const q = Astro.url.searchParams;
-const x = q.get('x') === 'editorial' ? 'editorial' : 'signature';
+const xq = q.get('x');
+const x = xq === 'editorial' || xq === 'signature' || xq === 'b' ? xq : 'a';
+const X_NAME = { a: 'Column', b: 'Portrait', signature: 'Signature Opus', editorial: 'Editorial' }[x];
 const who = q.get('who') === 'limited' ? 'limited' : 'bogo';
-const d = q.get('d') === 'real' ? 'real' : 'full';
+const d = q.get('d') === 'full' ? 'full' : 'real';
 const owner = q.get('v') === 'owner';
 const live = q.get('live') === '1';
 const bar = q.get('bar') !== '0';
@@ -48,7 +51,7 @@ const store = 'opus.lab.hl.' + p.id;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>{p.name} · {x === 'editorial' ? 'Editorial' : 'Signature Opus'} · Opus design preview</title>
+    <title>{p.name} · {X_NAME} · Opus design preview</title>
     <link rel="icon" href="/icons/icon-192.png" />
     <script is:inline>
       (function () { var d = document.documentElement; try { var t = localStorage.getItem('opus.lab.theme'); if (t) d.dataset.theme = t; } catch (e) {} var qt = new URLSearchParams(location.search).get('t'); if (qt === 'light' || qt === 'dark') d.dataset.theme = qt; if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.dataset.motion = 'reduced'; })();
@@ -58,17 +61,17 @@ const store = 'opus.lab.hl.' + p.id;
     {bar && (
       <header class="pxl-bar">
         <div class="pxl-bar__in">
-          <div class="seg" role="group" aria-label="Direction"><a href={href({ x: 'signature' })} aria-pressed={on(x === 'signature')}>Signature Opus</a><a href={href({ x: 'editorial' })} aria-pressed={on(x === 'editorial')}>Editorial</a></div>
+          <div class="seg" role="group" aria-label="Direction"><a href={href({ x: null })} aria-pressed={on(x === 'a')}>A · Column</a><a href={href({ x: 'b' })} aria-pressed={on(x === 'b')}>B · Portrait</a><a href={href({ x: 'signature' })} aria-pressed={on(x === 'signature' || x === 'editorial')}>Earlier</a></div>
           <div class="seg" role="group" aria-label="Theme" data-ctl="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
           <div class="seg" role="group" aria-label="Viewer"><a href={href({ v: null })} aria-pressed={on(!owner)}>Visitor</a><a href={href({ v: 'owner' })} aria-pressed={on(owner)}>Owner</a></div>
-          <div class="seg" role="group" aria-label="Profile"><a href={href({ who: null, d: null })} aria-pressed={on(who === 'bogo' && d === 'full')}>With examples</a><a href={href({ who: null, d: 'real' })} aria-pressed={on(who === 'bogo' && d === 'real')}>As it is today</a><a href={href({ who: 'limited' })} aria-pressed={on(who === 'limited')}>New member</a></div>
+          <div class="seg" role="group" aria-label="Profile"><a href={href({ who: null, d: null })} aria-pressed={on(who === 'bogo' && d === 'real')}>As it is today</a><a href={href({ who: null, d: 'full' })} aria-pressed={on(who === 'bogo' && d === 'full')}>Fully used</a><a href={href({ who: 'limited' })} aria-pressed={on(who === 'limited')}>New member</a></div>
           {base.live && <div class="seg" role="group" aria-label="Session"><a href={href({ live: null })} aria-pressed={on(!live)}>Offline</a><a href={href({ live: '1' })} aria-pressed={on(live)}>In a Session</a></div>}
         </div>
       </header>
     )}
 
     <main class="pxl-main" data-x={x} data-owner={owner ? '' : undefined}>
-      {x === 'editorial' ? <Editorial p={p} owner={owner} /> : <Signature p={p} owner={owner} />}
+      {x === 'editorial' ? <Editorial p={p} owner={owner} /> : x === 'signature' ? <Signature p={p} owner={owner} /> : <Simple p={p} owner={owner} variant={x} />}
     </main>
 
     <footer class="pxl-foot">
@@ -77,7 +80,7 @@ const store = 'opus.lab.hl.' + p.id;
     </footer>
 
     <article data-mini></article>
-    <script type="application/json" id="pxl-data" set:html={JSON.stringify({ sounds: p.sounds, highlights: p.highlights, store })}></script>
+    <script type="application/json" id="pxl-data" set:html={JSON.stringify({ sounds: p.sounds.filter((s) => owner || !/only you/i.test(s.note ?? '')), highlights: p.highlights, store })}></script>
 
     <script>
       import { unpackPeaks } from '@/lib/sound';
@@ -118,6 +121,7 @@ const store = 'opus.lab.hl.' + p.id;
         document.querySelectorAll<HTMLElement>('[data-hl-host]').forEach((host) => redraw(host, items, { ...draw, layout: host.dataset.hlLayout === 'row' ? 'row' : 'lead' }));
         document.querySelectorAll<HTMLElement>('[data-hl-section]').forEach((sec) => { sec.hidden = !items.length && !owner; sec.toggleAttribute('data-hl-none', !items.length); });
         document.querySelectorAll<HTMLElement>('[data-hl-empty]').forEach((el) => { el.hidden = items.length > 0 || !owner; });
+        document.querySelectorAll<HTMLElement>('[data-hl-many]').forEach((el) => { el.hidden = items.length < 2; });
         document.querySelectorAll<HTMLElement>('[data-hl-count]').forEach((el) => { el.textContent = String(items.length); });
       };
       apply();
