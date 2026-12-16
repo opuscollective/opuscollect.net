@@ -54,7 +54,18 @@ html[data-motion='off'] .hl__frame[data-state='loading']::before, html[data-moti
 /* The pinned highlight large, the rest supporting it */
 .hls--lead { display: grid; gap: 22px 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hls--lead > .hl--lead { grid-column: 1 / -1; }
-.hls--lead[data-count='2'] > .hl:not(.hl--lead) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); align-items: center; gap: 14px; }
+/* narrow hosts (phones, side columns): supporting highlights are rows, so there is never an orphan in a grid */
+.hls--lead > .hl:not(.hl--lead) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); align-items: center; gap: 14px; }
+.hls--lead > .hl:not(.hl--lead) .hl__c { display: none; }
+.hls--lead > .hl:not(.hl--lead) .hl__play { left: 8px; bottom: 8px; width: 30px; height: 30px; }
+.hls--lead > .hl:not(.hl--lead) .hl__play svg { width: 15px; height: 15px; }
+@container (min-width: 560px) and (max-width: 759.98px) {
+  .hls--lead { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hls--lead > .hl:not(.hl--lead) { grid-column: span 3; display: block; }
+  .hls--lead:is([data-count='4'], [data-count='7'], [data-count='10']) > .hl:not(.hl--lead) { grid-column: span 2; }
+  .hls--lead[data-count='2'] > .hl:not(.hl--lead) { grid-column: 1 / -1; display: grid; }
+  .hls--lead > .hl:not(.hl--lead):nth-child(n + 8) { display: none; }
+}
 @container (min-width: 760px) {
   .hls--lead { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); grid-auto-rows: min-content; align-items: start; }
   .hls--lead > .hl--lead { grid-column: 1; grid-row: 1 / span 12; }

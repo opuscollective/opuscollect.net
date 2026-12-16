@@ -1,6 +1,455 @@
 ---
-import type { LabProfile } from '@/data/lab/profile';
+/**
+ * Profile exploration, direction "Signature Opus" (2026-12-16): a balanced creative identity that brings music, media,
+ * professional credibility and collaboration into one scrolling page. Design preview only (see src/pages/lab/profile.astro).
+ */
+import '@/styles/lab/profile-signature.css';
+import type { LabProfile, LabRelease, LabHighlight } from '@/data/lab/profile';
+import { highlightsHtml } from '@/lib/highlights';
+
 interface Props { p: LabProfile; owner: boolean }
-const { p } = Astro.props;
+const { p: p0, owner } = Astro.props;
+/* a sound only its owner may hear is never drawn for anyone else */
+const p = { ...p0, sounds: p0.sounds.filter((x) => owner || !/only you/i.test(x.note ?? '')) };
+
+const IC: Record<string, string> = {
+  share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>',
+  more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+  msg: '<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1-4.2A8 8 0 1 1 20 12z"/>',
+  instagram: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".9" fill="currentColor" stroke="none"/>',
+  spotify: '<circle cx="12" cy="12" r="9"/><path d="M7.5 10c3.2-1 6.4-.7 9.2.8M8.2 13c2.5-.7 4.9-.5 7 .7M9 15.8c1.8-.5 3.5-.3 5 .5"/>',
+  soundcloud: '<path d="M3 16v-3M6 17v-6M9 17V9M12 17V7c3.5-1 6 1 6.2 4 1.7 0 2.8 1.2 2.8 3s-1.2 3-2.8 3H12"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  out: '<path d="M8 16L16 8M9 8h7v7"/>',
+};
+const ic = (n: string) => '<svg class="pxs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
+
+const cityShort = p.city;
+const NOW = new Date('2026-12-16').getTime();
+const tm = (r: LabRelease) => new Date(r.date).getTime();
+const spotify = p.links.find((l) => l.k === 'spotify');
+const feat: LabRelease | null = p.releases.find((r) => r.id === p.featured) || null;
+const others = p.releases.filter((r) => !feat || r.id !== feat.id).sort((a, b) => tm(b) - tm(a));
+const glow = (feat && feat.glow) || p.photoGlow || null;
+
+/* ---- the one honest summary line for Work ---- */
+const SKIP = ['Primary Artist', 'Artwork', 'Executive Producer'];
+const counts = new Map<string, number>();
+const addRole = (r: string) => { if (SKIP.indexOf(r) < 0) counts.set(r, (counts.get(r) || 0) + 1); };
+p.credits.forEach((c) => c.roles.forEach(addRole));
+p.releases.forEach((r) => r.roles.forEach(addRole));
+const topRoles = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map((e) => e[0]);
+const plural = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
+const summary = [p.releases.length ? plural(p.releases.length, 'release') : '', p.credits.length ? plural(p.credits.length, 'credit') : '', topRoles.join(', ')].filter(Boolean).join(' · ');
+const hasWork = others.length > 0 || p.credits.length > 0;
+const bothViews = others.length > 0 && p.credits.length > 0;
+const workStart = others.length > 0 ? 'releases' : 'credits';
+const creditsEx = p.credits.length > 0 && p.credits.every((c) => c.ex);
+
+/* ---- the Line ---- */
+interface Tick { f: number; title: string; sub: string; lane: number; right: boolean; kind: 'start' | 'rel' }
+const rels = p.releases.slice().sort((a, b) => tm(a) - tm(b));
+const startT = p.since ? new Date(p.since.v + '-01-01').getTime() : rels.length ? tm(rels[0]!) : null;
+const hasNow = !!(p.live || p.availability);
+const lineOn = rels.length > 0 || !!p.since || hasNow;
+const ticks: Tick[] = [];
+const SPAN = 17; // a label's width in percent of the track (860px)
+const lanes: [number, number][][] = [[], [], []];
+const place = (t: Tick) => {
+  const a = t.right ? t.f * 100 - SPAN : t.f * 100;
+  const b = a + SPAN;
+  for (let i = 0; i < lanes.length; i++) {
+    if (lanes[i]!.every(([x, y]) => b <= x || a >= y)) { lanes[i]!.push([a, b]); t.lane = i; ticks.push(t); return; }
+  }
+  t.lane = lanes.length - 1; ticks.push(t);
+};
+if (startT && now_ok()) {
+  if (p.since) place({ f: 0, title: 'Creating since ' + p.since.v, sub: '', lane: 0, right: false, kind: 'start' });
+  rels.forEach((r) => {
+    const frac = NOW > startT ? (tm(r) - startT) / (NOW - startT) : 0;
+    const f = 0.03 + 0.9 * Math.max(0, Math.min(1, frac));
+    place({ f, title: r.title, sub: r.kind + ' · ' + r.year, lane: 0, right: f > 0.6, kind: 'rel' });
+  });
+}
+function now_ok() { return lineOn; }
+const laneCount = ticks.reduce((m, t) => Math.max(m, t.lane + 1), 1);
+
+/* ---- strip for narrower screens (the same facts, the "now" first) ---- */
+const stripRels = rels.slice().reverse();
+
+/* ---- owner prompts: at most three quiet ones ---- */
+let promptsLeft = 3;
+const wantBio = owner && !p.bio;
+if (wantBio) promptsLeft--;
+const hlEmpty = owner && p.highlights.length === 0;
+if (hlEmpty) promptsLeft--;
+const wantAvail = owner && !p.availability && promptsLeft > 0 && (promptsLeft--, true);
+const wantSounds = owner && p.sounds.length === 0 && promptsLeft > 0 && (promptsLeft--, true);
+
+/* ---- sections that exist ---- */
+const hasFeat = !!feat;
+const hasHl = p.highlights.length > 0 || owner;
+const hasSounds = p.sounds.length > 0 || wantSounds;
+const sideCollab = !!p.availability || wantAvail;
+const sideCircle = p.collaborators.length > 0 || p.groups.length > 0;
+const sidePhotos = p.photos.length > 0;
+const sideCount = 1 + (sideCollab ? 1 : 0) + (sideCircle ? 1 : 0) + (sidePhotos ? 1 : 0);
+const one = sideCount < 2;
+const navItems = [
+  hasFeat && ['featured', 'Featured'], hasHl && ['highlights', 'Highlights'], hasSounds && ['sounds', 'Sounds'], hasWork && ['work', 'Work'], ['about', 'About'],
+].filter(Boolean) as [string, string][];
+
+const soundsEx = p.sounds.length > 0 && p.sounds.every((s) => s.ex);
+const first3 = feat ? feat.roles.slice(0, 3).join(', ') + (feat.roles.length > 3 ? ' + ' + (feat.roles.length - 3) + ' more' : '') : '';
+const nameSize = p.name.length > 34 ? 'sm' : p.name.length > 22 ? 'md' : 'lg';
+const markSrc = '/icons/icon-192.png';
+const tLen = (r: LabRelease) => [r.kind + ' · ' + r.year, r.count > 1 ? r.count + ' tracks' : '', r.length].filter(Boolean).join(' · ');
+const initialsOff = true; void initialsOff; void cityShort;
+const live = p.live;
+const av = p.availability;
+const nowClass = live ? 'live' : av ? 'avail' : 'plain';
+const sinceOpus = 'On Opus since ' + p.onOpus;
 ---
-<div>{p.name}</div>
+<div class={'pxs' + (one ? ' pxs--one' : '')} data-has-live={live ? '' : undefined}>
+  <div class="pxs-top">
+    {glow && <div class="pxs-amb" aria-hidden="true"><img src={glow} alt="" /></div>}
+    <div class="pxs-w">
+      <header class={'pxs-hd' + (live ? ' is-live' : '')}>
+        <div class={'pxs-av' + (p.founder ? ' is-founder' : '')}>
+          {p.photo ? <img class="pxs-av__img" src={p.photo} alt={p.name} width="148" height="148" /> : <span class="pxs-av__img pxs-av__plate"><img src={markSrc} alt="" /></span>}
+          {live && <i class="pxs-av__arc" aria-hidden="true"></i>}
+        </div>
+
+        <div class="pxs-id">
+          {p.founder && <span class="pxs-fd"><i class="pxs-oc" aria-hidden="true"></i>Founder</span>}
+          <h1 class={'pxs-name pxs-name--' + nameSize}>
+            <span>{p.name}</span>
+            {p.verified && <svg class="pxs-vf" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="#2f7cf6" d="M12 1.8l2.5 1.9 3.1-.3 1.2 2.9 2.9 1.2-.3 3.1L23.3 13l-1.9 2.5.3 3.1-2.9 1.2-1.2 2.9-3.1-.3L12 24.2l-2.500-1.900-3.100.300-1.200-2.900-2.900-1.200.300-3.100L.7 13l1.900-2.400-.300-3.100 2.900-1.200 1.200-2.900 3.100.300z" transform="translate(0 -1)"/><path d="M7.6 12.2l3 3 5.8-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>}
+          </h1>
+          <p class="pxs-role"><span>{p.role}</span><i aria-hidden="true">·</i><a href="#">{p.city}</a></p>
+        </div>
+
+        <div class="pxs-body">
+          {p.bio && <p class="pxs-bio">{p.bio}</p>}
+          {wantBio && <button type="button" class="pxs-add"><Fragment set:html={ic('plus')} />Write a short bio</button>}
+          {p.links.length > 0 && (
+            <ul class="pxs-links">
+              {p.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener"><Fragment set:html={ic(l.k)} /><span>{l.handle}</span></a></li>)}
+            </ul>
+          )}
+          {!owner && p.mutual.length > 0 && (
+            <p class="pxs-mutual"><span class="pxs-faces">{p.mutual.map((m) => <img src={m.photo} alt={m.name} width="28" height="28" />)}</span><span>You both know {p.mutual.map((m) => m.name).join(' and ')}</span></p>
+          )}
+        </div>
+
+        <div class="pxs-acts">
+          {owner ? (
+            <>
+              <button type="button" class="btn-app pxs-prim">Edit profile</button>
+              <button type="button" class="btn-app btn-app--ghost">Customize</button>
+              <button type="button" class="btn-app btn-app--ghost pxs-ib" aria-label="Share"><Fragment set:html={ic('share')} /></button>
+              <button type="button" class="btn-app btn-app--ghost pxs-ib" aria-label="More"><Fragment set:html={ic('more')} /></button>
+            </>
+          ) : (
+            <>
+              {av ? <button type="button" class="btn-app pxs-prim">Request session</button> : <button type="button" class="btn-app pxs-prim">Connect</button>}
+              {av && <button type="button" class="btn-app btn-app--ghost pxs-connect">Connect</button>}
+              <button type="button" class="btn-app btn-app--ghost pxs-ib pxs-ib--msg" aria-label="Message"><Fragment set:html={ic('msg')} /><span>Message</span></button>
+              <button type="button" class="btn-app btn-app--ghost pxs-ib pxs-ib--share" aria-label="Share"><Fragment set:html={ic('share')} /></button>
+              <button type="button" class="btn-app btn-app--ghost pxs-ib" aria-label="More"><Fragment set:html={ic('more')} /></button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {lineOn && (
+        <>
+          <div class={'pxs-line pxs-line--' + nowClass} style={'--lanes:' + laneCount} aria-label="History">
+            <div class="pxs-line__rule" aria-hidden="true"></div>
+            <ol class="pxs-line__track">
+              {ticks.map((t) => (
+                <li class={'pxs-tk pxs-tk--' + t.kind + (t.right ? ' is-right' : '')} style={'--f:' + (t.f * 100).toFixed(2) + '%;--lane:' + t.lane}>
+                  <b>{t.title}</b>{t.sub && <span>{t.sub}</span>}
+                </li>
+              ))}
+            </ol>
+            <div class="pxs-now">
+              <i class="pxs-now__dot" aria-hidden="true"></i>
+              {live && <span class="pxs-now__wv" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>}
+              {live ? (
+                <>
+                  <b>In a Session</b>
+                  <span>{live.title} · {live.people} creatives {live.ex && <span class="ex-tag">Example</span>}</span>
+                  {!owner && <button type="button" class="btn-app btn-app--sm">Request to join</button>}
+                </>
+              ) : av ? (
+                <>
+                  <b>{av.status} {av.ex && <span class="ex-tag">Example</span>}</b>
+                  <span>Next {av.next}</span>
+                </>
+              ) : (
+                <><b>{sinceOpus}</b></>
+              )}
+            </div>
+          </div>
+
+          <div class="pxs-strip" role="list" aria-label="History">
+            <div class={'pxs-st pxs-st--now pxs-st--' + nowClass} role="listitem">
+              <i aria-hidden="true"></i>
+              {live ? (<><b>In a Session</b><span>{live.title} · {live.people} creatives</span></>) : av ? (<><b>{av.status}</b><span>Next {av.next}</span></>) : (<><b>On Opus</b><span>Since {p.onOpus}</span></>)}
+            </div>
+            {stripRels.map((r) => <div class="pxs-st" role="listitem"><i aria-hidden="true"></i><b>{r.title}</b><span>{r.kind} · {r.year}</span></div>)}
+            {p.since && <div class="pxs-st" role="listitem"><i aria-hidden="true"></i><b>Creating since</b><span>{p.since.v}</span></div>}
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+
+  {navItems.length >= 3 && (
+    <nav class="pxs-nav" aria-label="Sections">
+      <div class="pxs-w">
+        <ul>{navItems.map(([id, label], i) => <li><a href={'#' + id} aria-current={i === 0 ? 'true' : undefined} data-pxs-nav={id}>{label}</a></li>)}</ul>
+      </div>
+    </nav>
+  )}
+
+  <div class="pxs-w">
+    <div class="pxs-grid">
+      <div class="pxs-main">
+
+        {feat && (
+          <section class="pxs-sec pxs-feat" id="featured" aria-label="Featured">
+            <div class="pxs-feat__cover">
+              {feat.cover ? <img src={feat.cover} alt={feat.title + ' cover'} /> : <span class="pxs-plate"><img src={markSrc} alt="" /></span>}
+            </div>
+            <div class="pxs-feat__head">
+              <p class="pxs-feat__k">Featured{owner && <button type="button" class="pxs-link">Change</button>}</p>
+              <h2 class="pxs-feat__t">{feat.title}</h2>
+              <p class="pxs-feat__m">{tLen(feat)}</p>
+              {first3 && <p class="pxs-feat__r">{first3}</p>}
+            </div>
+            {feat.tracks.length > 0 && (
+              <ol class="pxs-feat__tr">
+                {feat.tracks.slice(0, 4).map((t, i) => <li><span class="n">{i + 1}</span><span class="t">{t[0]}</span><span class="d">{t[1]}</span></li>)}
+              </ol>
+            )}
+            <div class="pxs-feat__acts">
+              {spotify && feat.on.indexOf('Spotify') >= 0 && <a class="btn-app" href={spotify.url} target="_blank" rel="noopener">Listen on Spotify</a>}
+              <button type="button" class="btn-app btn-app--ghost">View credits</button>
+            </div>
+          </section>
+        )}
+
+        <section class="pxs-sec" id="highlights" data-hl-section hidden={!p.highlights.length && !owner}>
+          <header class="pxs-sh">
+            <h2 class="pxs-h2">Highlights</h2>
+            {owner && <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-hl-manage>Manage</button>}
+          </header>
+          <div class="hlsw" data-hl-host data-hl-layout="lead" set:html={highlightsHtml(p.highlights, { layout: 'lead', cover: (i) => (i as LabHighlight).cover, tag: (i) => ((i as LabHighlight).ex ? 'Example' : undefined) })} />
+          {owner && (
+            <div class="pxs-prompt" data-hl-empty hidden={p.highlights.length > 0}>
+              <span>Pin the interview, the video or the press that tells your story.</span>
+              <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-hl-manage>Add a highlight</button>
+            </div>
+          )}
+        </section>
+
+        {hasSounds && (
+          <section class="pxs-sec" id="sounds">
+            <header class="pxs-sh"><h2 class="pxs-h2">Sounds {soundsEx && <span class="ex-tag">Example</span>}</h2></header>
+            {p.sounds.length > 0 ? (
+              <>
+                <div class="pxs-snd1">
+                  <article data-card data-sound={p.sounds[0]!.id} data-comp="axis" data-size="post"></article>
+                  {p.sounds[0]!.looking && <p class="pxs-looking">{p.sounds[0]!.looking}</p>}
+                </div>
+                {p.sounds.length > 1 && (
+                  <div class="pxs-panel">
+                    {p.sounds.slice(1).map((s) => (
+                      <div class="pxs-snd">
+                        <article data-card data-sound={s.id} data-comp="axis" data-size="mini"></article>
+                        {(s.looking || s.note) && <p class="pxs-looking">{s.looking || s.note}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div class="pxs-prompt"><span>Share a sound in progress, a loop or a voice memo.</span><button type="button" class="btn-app btn-app--ghost btn-app--sm">Add a sound</button></div>
+            )}
+          </section>
+        )}
+
+        {hasWork && (
+          <section class="pxs-sec pxs-work" id="work" data-work={workStart}>
+            <header class="pxs-sh">
+              <h2 class="pxs-h2">Work</h2>
+              {bothViews && (
+                <div class="pxs-seg" role="tablist" aria-label="Work view">
+                  <button type="button" role="tab" id="pxs-t-releases" aria-selected="true" aria-controls="pxs-p-releases" data-view="releases">Releases</button>
+                  <button type="button" role="tab" id="pxs-t-credits" aria-selected="false" aria-controls="pxs-p-credits" data-view="credits">Credits</button>
+                </div>
+              )}
+            </header>
+            <p class="pxs-sum">{summary} {creditsEx && <span class="ex-tag">Example</span>}</p>
+
+            {others.length > 0 && (
+              <div class="pxs-rels" id="pxs-p-releases" role={bothViews ? 'tabpanel' : undefined} data-panel="releases">
+                <ul>
+                  {others.map((r) => (
+                    <li>
+                      <a href="#" class="pxs-rel">
+                        {r.cover ? <img src={r.cover} alt="" loading="lazy" /> : <span class="pxs-plate"><img src={markSrc} alt="" /></span>}
+                        <b>{r.title}</b>
+                        <span>{r.kind} · {r.year}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {p.credits.length > 0 && (
+              <div class="pxs-creds" id="pxs-p-credits" role={bothViews ? 'tabpanel' : undefined} data-panel="credits" hidden={bothViews}>
+                <ul>
+                  {p.credits.map((c) => (
+                    <li>
+                      <div class="pxs-cr__t"><b>{c.title}</b><span>{c.artist} · {c.year}</span></div>
+                      <div class="pxs-cr__r"><span>{c.roles.join(', ')}</span><em>{c.standing}</em></div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      <aside class="pxs-side" aria-label="About and collaboration">
+        {sideCollab && (
+          <section class="pxs-sblock pxs-collab">
+            {av ? (
+              <>
+                <h2 class="pxs-h3"><i class="pxs-dot" aria-hidden="true"></i>{av.status} {av.ex && <span class="ex-tag">Example</span>}</h2>
+                <p class="pxs-collab__k">{av.kinds}</p>
+                <p class="pxs-collab__n">Next opening {av.next}</p>
+                <button type="button" class={'btn-app pxs-collab__b' + (owner ? ' btn-app--ghost' : '')}>{owner ? 'Edit availability' : 'Request session'}</button>
+              </>
+            ) : (
+              <>
+                <h2 class="pxs-h3">Collaboration</h2>
+                <div class="pxs-prompt pxs-prompt--in"><span>Say when you are open to sessions.</span><button type="button" class="btn-app btn-app--ghost btn-app--sm">Set availability</button></div>
+              </>
+            )}
+          </section>
+        )}
+
+        {sideCircle && (
+          <section class="pxs-sblock pxs-circle">
+            <h2 class="pxs-h3">The Circle {p.collaborators.every((c) => c.ex) && p.collaborators.length > 0 && <span class="ex-tag">Example</span>}</h2>
+            {p.collaborators.length > 0 && (
+              <ul class="pxs-ppl">
+                {p.collaborators.map((c) => (
+                  <li>
+                    <a href="#" class="pxs-pp">
+                      <img src={c.photo} alt="" width="56" height="56" loading="lazy" />
+                      <span class="pxs-pp__n">{c.name}</span>
+                      <span class="pxs-pp__r">{c.role} · {c.city}</span>
+                      <span class="pxs-pp__w">{plural(c.works, 'work')} together</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {p.groups.length > 0 && (
+              <ul class="pxs-grp">
+                {p.groups.map((g) => (
+                  <li><a href="#"><span class="pxs-grp__m"><img src={markSrc} alt="" /></span><span class="pxs-grp__t"><b>{g.name}</b><small>{g.kind} · {g.city}</small></span></a></li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <section class="pxs-sblock pxs-about" id="about">
+          <h2 class="pxs-h3">About</h2>
+          <dl class="pxs-facts">
+            <div><dt>Specialty</dt><dd>{p.role}</dd></div>
+            <div><dt>Based in</dt><dd>{p.city}</dd></div>
+            {p.since && <div><dt>Creating since</dt><dd>{p.since.v} {p.since.ex && <span class="ex-tag">Example</span>}</dd></div>}
+            <div><dt>On Opus since</dt><dd>{p.onOpus}</dd></div>
+          </dl>
+          {(p.specialties.length > 1 || p.genres.length > 0 || p.cities.length > 1) && (
+            <details class="pxs-more">
+              <summary><span>All specialties, genres and cities</span><Fragment set:html={ic('chev')} /></summary>
+              <div class="pxs-more__in">
+                {p.specialties.length > 1 && <div><h3>Specialties</h3><ul>{p.specialties.map((s) => <li>{s}</li>)}</ul></div>}
+                {p.genres.length > 0 && <div><h3>Genres {p.genres.every((g) => g.ex) && <span class="ex-tag">Example</span>}</h3><ul>{p.genres.map((g) => <li>{g.v}</li>)}</ul></div>}
+                {p.cities.length > 1 && <div><h3>Cities</h3><ul>{p.cities.map((c) => <li>{c}</li>)}</ul></div>}
+              </div>
+            </details>
+          )}
+        </section>
+
+        {sidePhotos && (
+          <section class="pxs-sblock pxs-photos">
+            <h2 class="pxs-h3">Photos</h2>
+            <ul>{p.photos.slice(0, 6).map((s, i) => <li><button type="button" aria-label={'Open photo ' + (i + 1)}><img src={s} alt="" loading="lazy" /></button></li>)}</ul>
+          </section>
+        )}
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.pxs');
+  if (root) {
+    // Sticky offset: under the preview switcher bar when it exists.
+    const setTop = () => { const bar = document.querySelector<HTMLElement>('.pxl-bar'); root.style.setProperty('--pxs-top', (bar ? bar.offsetHeight : 0) + 'px'); };
+    setTop();
+
+    // Work: Releases / Credits.
+    const work = root.querySelector<HTMLElement>('.pxs-work');
+    if (work) {
+      const tabs = work.querySelectorAll<HTMLButtonElement>('[role=tab]');
+      const show = (v: string) => {
+        tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === v)));
+        work.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => { el.hidden = el.dataset.panel !== v; });
+      };
+      tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.view || 'releases')));
+      tabs.forEach((t, i) => t.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const n = tabs[(i + 1) % tabs.length]!; n.focus(); show(n.dataset.view || 'releases');
+      }));
+    }
+
+    // Section nav: highlight the current section.
+    const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-pxs-nav]'));
+    if (links.length) {
+      const secs = links.map((a) => document.getElementById(a.dataset.pxsNav!)).filter(Boolean) as HTMLElement[];
+      const mark = () => {
+        const line = (parseFloat(getComputedStyle(root).getPropertyValue('--pxs-top')) || 0) + 120;
+        let cur = secs[0];
+        secs.forEach((s) => { if (!s.hidden && s.getBoundingClientRect().top <= line) cur = s; });
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
+        links.forEach((a) => { const on = a.dataset.pxsNav === cur?.id; if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); if (on && a.parentElement!.parentElement!.scrollWidth > a.parentElement!.parentElement!.clientWidth) { const ul = a.parentElement!.parentElement!; ul.scrollTo({ left: a.offsetLeft - 20, behavior: 'smooth' }); } });
+      };
+      let ticking = false;
+      addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; mark(); }); } }, { passive: true });
+      mark();
+    }
+
+    // The side column only sticks when it fits the screen (otherwise its foot would stay out of reach).
+    const side = root.querySelector<HTMLElement>('.pxs-side');
+    const fit = () => { if (!side) return; const top = (parseFloat(getComputedStyle(root).getPropertyValue('--pxs-top')) || 0) + 64; side.toggleAttribute('data-stick', side.offsetHeight + top + 16 <= innerHeight); };
+    fit();
+    let rt = 0;
+    addEventListener('resize', () => { clearTimeout(rt); rt = window.setTimeout(() => { setTop(); fit(); }, 120); });
+    addEventListener('load', fit);
+    side?.addEventListener('toggle', () => setTimeout(fit, 0), true);
+  }
+</script>

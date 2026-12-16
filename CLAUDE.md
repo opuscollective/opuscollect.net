@@ -248,6 +248,14 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Spacing ratios** (same brief): each size has one padding P on the artwork's three outer edges (Full 20, Compact 12, Miniature 10), card radius = P + the artwork's radius, artwork to words P + 12 on Full, rows about 0.6 P apart.
 - My choices, not confirmed by Bogo: which size goes where; close beside the artwork in the persistent player; compact and mini hide the details line (so "Only you" is not shown at those sizes yet); 2,000 slices (today's Demos store 160); the publish check sits on the artwork. The earlier compositions (Console, Atmosphere, The Line) and the three waveform treatments stay at the foot of the playground for comparison only.
 
+## Highlights and profile explorations (PROPOSAL, 2026-12-16, thread "Elevate profiles with media Highlights"; preview only, not approved)
+- Bogo's brief: Highlights as "a curated, visual and interactive media experience", starting with official YouTube embedding; "Never render arbitrary user-supplied HTML"; "Load third-party players on demand, preserve privacy controls and prevent simultaneous audio playback"; two explorations, Editorial and Signature Opus, on his real profile. "Keep all changes isolated in preview until approved."
+- **Highlights** (`src/lib/highlights.ts`, `src/scripts/highlights.ts`, `src/styles/highlights.css`, `tests/highlights.test.ts`; full notes and the provider table in `docs/highlights.md`): a highlight is a `profiles.portfolio` row, now with optional `caption` and `pinned` (no migration; the link is kept as pasted; `cleanHighlights` is the one cleaner). The provider is recognised from the link at draw time, never stored. YouTube is the only provider that plays (`youtube-nocookie.com`, an iframe Opus builds from a checked id, created on the press); everything else is a link card. Stills go through `/api/highlights/thumb`, titles through `/api/highlights/lookup`, so opening a profile tells YouTube nothing. One sound at a time with the signature player. Restricted or missing videos get the designed fallback. Pinned = the large lead that plays in place; other cards open the viewer (`dialog.hlv`).
+- **The real profile** draws these cards in its Highlights section (in place of text links). The manager (add, caption, pin, reorder, remove) exists only in the playground and saves to the browser; `/account/profile` still edits title and link.
+- **Explorations**: `/lab/profile?x=signature|editorial` (`src/components/lab/profile/`, data `src/data/lab/profile.ts`; switches `d=real|full`, `who=limited`, `v=owner`, `live=1`, `t=`). Preview and local only (`LAB_PAGES`). `real` is exactly his profile; `full` adds content tagged Example. Nothing from `src/data/lab/` may reach a product page.
+- This branch carries the signature player (PR 74), the motion language (PR 71) and Sounds (PR 75).
+- Checks: `scripts/qa-highlights/verify.mjs` (28, simulated YouTube), `shoot.mjs`. **Never run against real YouTube** (the sandbox cannot reach it).
+
 ## Intentionally off or deferred (do not expose; flag ambiguity)
 Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire" filter (`HIRE_ENABLED`; the old hire code and migration 0013 were removed 2026-12-12 and replaced by Services, below), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, **Future** (Bogo 2026-12-08: off Home and unlinked, `/future` and its data kept; a saved event lives in `/events/mine`). The old Community / Join / Summit pages are redirects (to About, sign-up, Events) and `legacy.css` is gone. **Events stays** as a working area (create, list, save, Discord events); it promotes nothing unfinished: no Summit section, no links to retired pages.
 
@@ -278,6 +286,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-16: Highlights as media and two profile explorations built on a preview (Part 1 "Highlights and profile explorations"); awaiting Bogo's pick between Editorial and Signature Opus.
 
 - 2026-12-16: Bogo approved Demos becoming Sounds (all eleven types, navigation option B) on a preview build; see Part 1 "Sounds". Wherever older text says the Demos tab or rail item, read Sounds.
 

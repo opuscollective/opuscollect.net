@@ -47,6 +47,8 @@ import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
 import { artistLine } from '@/lib/connected';
 import { readConnections } from '@/server/connected';
+import { highlightsHtml } from '@/lib/highlights';
+import '@/styles/highlights.css';
 import '@/styles/app.css';
 import '@/styles/portraits.css';
 import '@/styles/clans.css';
@@ -653,7 +655,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <div class="op-about">
                   {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
                   {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
-                  {p.portfolio.length > 0 && <ul class="mp__links" role="list">{p.portfolio.map((x) => <li><a href={x.url} target="_blank" rel="noopener nofollow ugc">{x.title || new URL(x.url).hostname} ↗</a></li>)}</ul>}
+                  {p.portfolio.length > 0 && <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'row' })} />}
                 </div>
               </section>
             )}
@@ -1112,6 +1114,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { confirmSheet } from '@/scripts/confirm-sheet';
   import { initPlayers } from '@/scripts/demo-player';
   if (document.querySelector('[data-player]')) initPlayers();
+  import { initHighlights } from '@/scripts/highlights';
+  if (document.querySelector('[data-hls]')) initHighlights();
   import '@/scripts/feedback-vote.ts';
   import '@/scripts/posts.ts';
   import { bindForm } from '@/scripts/form';
