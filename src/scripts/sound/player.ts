@@ -3,7 +3,7 @@
  * Rules: src/lib/sound.ts. Waveform: ./wave.ts. Look: src/styles/sound.css. Motion follows the Motion setting.
  *
  *   mountSound(host, sound)   host carries data-comp="axis" (Signature) and data-size (post | compact | mini), and
- *                             data-wave (precision | continuous | line). The earlier compositions (console | atmos |
+ *                             data-wave (bar, the default | precision | continuous | line). The earlier compositions (console | atmos |
  *                             line) and data-size="track" remain for the playground's comparison only.
  *                             One material: frosted glass, which follows the theme.
  *   engine                    one <audio> for every card: one sound at a time, positions remembered per sound,
@@ -276,7 +276,7 @@ export class SoundCard {
     p.play!.setAttribute('aria-label', 'Play ' + s.title);
     p.wv!.setAttribute('aria-label', 'Position in ' + s.title);
     this.wave.setPeaks(s.peaks);
-    this.wave.setStyle((this.host.dataset.wave as WaveStyle) || 'precision');
+    this.wave.setStyle((this.host.dataset.wave as WaveStyle) || 'bar');
     // Its own cover, or the one drawn for it. Either way it is a picture, and the light is read from it.
     const art = artOf(s);
     this.host.dataset.art = s.art ? 'yes' : 'auto';
@@ -437,7 +437,7 @@ export class SoundCard {
       this.wave.sheen = s <= 1 ? s : -1; busy = true;
       if (s > 1) this.sheenAt = -1;
     }
-    this.wave.progress = pos; this.wave.live = this.vel > 0.004 ? this.vel : 0; this.wave.seconds = d;
+    this.wave.held = this.scrub != null; this.wave.animate = m === 'full'; this.wave.progress = pos; this.wave.live = this.vel > 0.004 ? this.vel : 0; this.wave.seconds = d;
     this.wave.draw(now);
     if (this.wave.busy) busy = true;
     if (playing || this.scrub != null) this.readout();
@@ -467,7 +467,7 @@ export class SoundCard {
     });
     wv.addEventListener('pointermove', (ev) => {
       if (!down) {
-        if (ev.pointerType === 'mouse') { this.wave.hover = fracOf(ev); place(this.wave.hover); wv.dataset.hover = ''; if (!moving.has(this)) this.wave.draw(); }
+        if (ev.pointerType === 'mouse') { this.wave.hover = fracOf(ev); place(this.wave.hover); wv.dataset.hover = ''; wake(this); }
         return;
       }
       if (!decided) {
@@ -489,7 +489,7 @@ export class SoundCard {
     };
     wv.addEventListener('pointerup', (ev) => end(ev, true));
     wv.addEventListener('pointercancel', (ev) => end(ev, false));
-    wv.addEventListener('pointerleave', () => { this.wave.hover = null; delete wv.dataset.hover; if (!moving.has(this)) this.wave.draw(); });
+    wv.addEventListener('pointerleave', () => { this.wave.hover = null; delete wv.dataset.hover; wake(this); });
     wv.addEventListener('keydown', (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'k') { ev.preventDefault(); engine.toggle(this.sound, this.queue); return; }
@@ -511,7 +511,7 @@ export function mountSound(host: HTMLElement, sound: Sound, queue?: () => Sound[
 /** The persistent player: one card that follows whatever is playing. It fades; it never slides (it is glass over the page). */
 export function mountMini(host: HTMLElement): { setWave(style: WaveStyle): void } {
   let card: SoundCard | null = null;
-  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave ||= 'precision'; host.dataset.dock = '';
+  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave ||= 'bar'; host.dataset.dock = '';
   host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Now playing');
   const sync = () => {
     const s = engine.current;

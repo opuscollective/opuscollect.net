@@ -217,7 +217,7 @@ export interface SoundView {
 export function soundHtml(v: SoundView): string {
   const data = { id: v.id, src: v.src, title: v.title, by: v.by ?? '', byHref: v.byHref || undefined, href: v.href || undefined, art: v.art || undefined, ms: v.ms,
     peaks: v.wave ? undefined : v.peaks ?? undefined, wave: v.wave || undefined, meta: v.meta?.filter(Boolean), kind: v.kind };
-  return `<div class="snd" data-comp="axis" data-size="${v.size}" data-wave="precision" data-sound="${esc(JSON.stringify(data))}"${v.queue ? ` data-queue="${esc(v.queue)}"` : ''}></div>`;
+  return `<div class="snd" data-comp="axis" data-size="${v.size}" data-wave="bar" data-sound="${esc(JSON.stringify(data))}"${v.queue ? ` data-queue="${esc(v.queue)}"` : ''}></div>`;
 }
 
 export interface PlayerView { src: string; title: string; by?: string; ms: number; peaks: number[] | null; size?: 'lg' | 'sm'; label?: string }
