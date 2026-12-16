@@ -40,9 +40,23 @@ export function packPeaks(p: Peaks): string {
 }
 export function unpackPeaks(b64: string): Peaks {
   let s = '';
-  try { s = atob(b64); } catch { /* not a measurement: a flat line */ }
+  try { s = atob(b64.replace(/-/g, '+').replace(/_/g, '/')); } catch { /* not a measurement: a flat line */ }
   const n = Math.floor(s.length / 3), p: Peaks = { n, hi: new Float32Array(n), lo: new Float32Array(n), rms: new Float32Array(n) };
   for (let i = 0; i < n; i++) { p.hi[i] = s.charCodeAt(i * 3) / 255; p.lo[i] = s.charCodeAt(i * 3 + 1) / 255; p.rms[i] = s.charCodeAt(i * 3 + 2) / 255; }
+  return p;
+}
+
+/** The stored form in the URL-safe alphabet, so it can travel in an address beside an upload. */
+export const packPeaksUrl = (p: Peaks): string => packPeaks(p).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * Older uploads kept one number per slice: the highest sample, 0..100, 160 slices. That is a real measurement of the
+ * outline (drawn the same above and below the line, as it was measured), but the loudness inside it was never taken:
+ * `rms` stays 0, so no inner body is drawn, and the light reads the outline instead (`energyAt`).
+ */
+export function envelopePeaks(values: readonly number[]): Peaks {
+  const n = values.length, p: Peaks = { n, hi: new Float32Array(n), lo: new Float32Array(n), rms: new Float32Array(n) };
+  for (let i = 0; i < n; i++) { const v = Math.max(0, Math.min(1, (values[i] ?? 0) / 100)); p.hi[i] = v; p.lo[i] = v; }
   return p;
 }
 
@@ -66,7 +80,8 @@ export function columns(p: Peaks, count: number): Peaks {
 export function energyAt(p: Peaks, at: number): number {
   if (!p.n) return 0;
   const i = Math.max(0, Math.min(p.n - 1, Math.floor(at * p.n)));
-  return p.rms[i]!;
+  // A measurement with no loudness in it (an older upload's outline): about a third of the peak, for the light only.
+  return p.rms[i]! || p.hi[i]! * 0.35;
 }
 
 /**

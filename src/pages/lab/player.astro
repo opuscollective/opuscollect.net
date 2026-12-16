@@ -51,6 +51,7 @@ const comps = [
   { key: 'line', name: 'The Line', line: 'One line, edge to edge, that opens where the sound is.' },
 ];
 const indicators = [
+  { key: 'bar', name: 'Playback bar', line: 'The current direction. A fine bar; it thickens and shows a silver handle when you touch it.' },
   { key: 'thread', name: '01 · The Line', line: 'A hairline. Lit where it has played, a silver playhead.' },
   { key: 'liquid', name: '02 · Liquid Silver', line: 'A thread of metal. The drop stretches when you scrub and settles.' },
   { key: 'pulse', name: '03 · The Pulse', line: 'Still, except the moment you are hearing.' },
@@ -80,7 +81,7 @@ const waves = [
       <div class="plab-bar__in">
         <b class="plab-bar__name">Opus <span>Sound</span></b>
         <div class="plab-bar__ctl">
-          <div class="seg" role="group" aria-label="Playback indicator" data-ctl="wave"><button data-v="precision">Waveform</button><button data-v="thread">Line</button><button data-v="liquid">Liquid</button><button data-v="pulse">Pulse</button><button data-v="horizon">Horizon</button></div>
+          <div class="seg" role="group" aria-label="Playback indicator" data-ctl="wave"><button data-v="bar">Bar</button><button data-v="precision">Waveform</button><button data-v="thread">Line</button><button data-v="liquid">Liquid</button><button data-v="pulse">Pulse</button><button data-v="horizon">Horizon</button></div>
           <div class="seg" role="group" aria-label="Theme" data-ctl="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
           <div class="seg" role="group" aria-label="Motion" data-ctl="motion"><button data-v="fluid">Fluid</button><button data-v="reduced">Reduced</button><button data-v="off">Off</button></div>
         </div>
@@ -93,7 +94,7 @@ const waves = [
       <p class="plab-lede">One object for every sound on Opus. Press play, drag the line, change the cover.</p>
 
       <h2 class="plab-h">Playback indicator</h2>
-      <p class="plab-p">Five ways to show where the sound is. Same artwork, same audio, moving together: play one and scrub any of them. The switch in the bar puts one of them on every player below.</p>
+      <p class="plab-p">Six ways to show where the sound is. Same artwork, same audio, moving together: play one and scrub any of them. The switch in the bar puts one of them on every player below.</p>
       <div class="plab-row plab-row--top">
         <div class="seg" role="group" aria-label="Size" data-ctl="cmpsize"><button data-v="post">Full</button><button data-v="compact">Compact</button><button data-v="mini">Miniature</button></div>
       </div>
@@ -249,9 +250,9 @@ const waves = [
 
       const picks = raw.slice(0, 6).map((s) => s.id);
       const queue = () => picks.map(get);
-      const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line', axis: 'precision' };
+      const PAIRED: Record<string, WaveStyle> = { console: 'precision', atmos: 'continuous', line: 'line', axis: 'bar' };
       const stored = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-      const state = { pick: 'scenic', gap: 2, wave: (stored('opus.lab.wave') || 'precision') as WaveStyle };
+      const state = { pick: 'scenic', gap: 2, wave: (stored('opus.lab.wave2') || 'bar') as WaveStyle };
 
       const cards: SoundCard[] = [];
       document.querySelectorAll<HTMLElement>('[data-card]').forEach((host) => {

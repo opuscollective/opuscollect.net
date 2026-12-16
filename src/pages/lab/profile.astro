@@ -101,9 +101,9 @@ const store = 'opus.lab.hl.' + p.id;
       const hosts = [...document.querySelectorAll<HTMLElement>('[data-card][data-sound]')].filter((h) => sounds.has(h.dataset.sound!));
       const order = [...new Set(hosts.map((h) => h.dataset.sound!))];
       const queue = () => order.map((id) => sounds.get(id)!);
-      for (const host of hosts) { host.dataset.comp ||= 'axis'; host.dataset.wave ||= 'precision'; mountSound(host, sounds.get(host.dataset.sound!)!, queue); }
+      for (const host of hosts) { host.dataset.comp ||= 'axis'; mountSound(host, sounds.get(host.dataset.sound!)!, queue); }
       const mini = document.querySelector<HTMLElement>('[data-mini]');
-      if (mini && hosts.length) { mini.dataset.wave = 'precision'; mountMini(mini); }
+      if (mini && hosts.length) { mountMini(mini); }
       // A plain "play this sound" control anywhere on the page (a Featured button, a tracklist row).
       document.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-play-sound]'); const s = b && sounds.get(b.dataset.playSound!); if (s) engine.toggle(s, queue); });
 

@@ -3,7 +3,7 @@
  * Rules: src/lib/sound.ts. Waveform: ./wave.ts. Look: src/styles/sound.css. Motion follows the Motion setting.
  *
  *   mountSound(host, sound)   host carries data-comp="axis" (Signature) and data-size (post | compact | mini), and
- *                             data-wave (precision | continuous | line). The earlier compositions (console | atmos |
+ *                             data-wave (bar, the default | precision | continuous | line). The earlier compositions (console | atmos |
  *                             line) and data-size="track" remain for the playground's comparison only.
  *                             One material: frosted glass, which follows the theme.
  *   engine                    one <audio> for every card: one sound at a time, positions remembered per sound,
@@ -19,6 +19,8 @@ import { Wave, type WaveStyle } from './wave';
 
 export interface Sound {
   id: string; src: string; title: string; by: string;
+  /** In the app: where the title and the name lead (the sound's own page, the person's profile). */
+  href?: string; byHref?: string;
   art?: string | null;
   /** What kind of sound it is. With no cover of its own, this picks the family its automatic artwork is drawn from. */
   kind?: SoundKind;
@@ -40,6 +42,10 @@ class Engine extends EventTarget {
   current: Sound | null = null;
   playing = false;
   continuous = true;
+  /** Why the current sound would not play, in words for the card. */
+  failed: { id: string; msg: string } | null = null;
+  /** Playing was asked for and the audio has not arrived yet. */
+  waiting = false;
   private queue: () => Sound[] = () => [];
   private at = new Map<string, number>();
 
@@ -48,13 +54,32 @@ class Engine extends EventTarget {
     const a = this.audio;
     a.preload = 'metadata';
     a.addEventListener('play', () => this.set(true));
-    a.addEventListener('pause', () => this.set(false));
+    a.addEventListener('pause', () => { this.wait(false); this.set(false); });
+    a.addEventListener('waiting', () => this.wait(!a.paused));
+    a.addEventListener('playing', () => this.wait(false));
+    a.addEventListener('error', () => {
+      const s = this.current;
+      if (!s || !a.getAttribute('src')) return;
+      // Ask why: signed out, no longer allowed, or a file type this browser can't play.
+      const lost = 'It didn’t load. Check your connection and try again.';
+      fetch(s.src, { headers: { range: 'bytes=0-0' }, credentials: 'same-origin' })
+        .then((r) => (r.status === 401 ? 'Sign in to listen.' : r.status === 403 || r.status === 404 ? 'This is no longer available to you.' : r.ok ? 'This browser can’t play this file type.' : lost), () => lost)
+        .then((msg) => { if (this.current?.id !== s.id) return; this.failed = { id: s.id, msg }; this.waiting = false; this.playing = false; this.dispatchEvent(new Event('change')); });
+    });
+    // One sound at a time across the page, the older Demo player included (src/scripts/demo-player.ts).
+    document.addEventListener('opus:audio', (e) => { if ((e as CustomEvent).detail !== 'sound' && this.playing) this.pause(); });
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.setActionHandler('play', () => { if (this.current) this.play(this.current); });
+      navigator.mediaSession.setActionHandler('pause', () => this.pause());
+      navigator.mediaSession.setActionHandler('seekto', (d) => { if (d.seekTime != null && this.current) this.seek(this.current, d.seekTime); });
+    }
     a.addEventListener('ended', () => {
       if (this.current) this.at.set(this.current.id, 0);
       const next = this.continuous ? this.neighbour(1) : null;
       if (next) this.play(next); else { this.set(false); this.dispatchEvent(new Event('change')); }
     });
   }
+  private wait(on: boolean): void { if (this.waiting !== on) { this.waiting = on; this.dispatchEvent(new Event('change')); } }
   private set(on: boolean): void { if (this.playing !== on) { this.playing = on; this.dispatchEvent(new Event('change')); } }
   private remember(): void { if (this.current && !this.audio.ended && this.audio.readyState > 0) this.at.set(this.current.id, this.audio.currentTime); }
 
@@ -74,6 +99,8 @@ class Engine extends EventTarget {
     if (this.current?.id === s.id) return;
     this.remember();
     this.current = s;
+    this.failed = null;
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.by, album: 'Opus' });
     this.audio.loop = !!s.loop;
     this.audio.src = s.src;
     // The place is read when the file is ready, so a seek made while it loads is kept.
@@ -84,8 +111,12 @@ class Engine extends EventTarget {
     this.dispatchEvent(new Event('change'));
   }
   play(s: Sound, queue?: () => Sound[]): void {
+    // Pressing play on a sound that failed asks for it again, from where it was.
+    if (this.failed?.id === s.id) { this.failed = null; this.current = null; }
+    document.dispatchEvent(new CustomEvent('opus:audio', { detail: 'sound' }));
     this.load(s, queue);
-    void this.audio.play().catch(() => this.set(false));
+    if (this.audio.readyState < 3) this.wait(true);
+    void this.audio.play().catch(() => { this.wait(false); this.set(false); });
   }
   pause(): void { this.remember(); this.audio.pause(); }
   toggle(s: Sound, queue?: () => Sound[]): void { if (this.current?.id === s.id && this.playing) this.pause(); else this.play(s, queue); }
@@ -94,6 +125,14 @@ class Engine extends EventTarget {
     if (this.current?.id !== s.id) { this.play(s, queue); return; }
     if (this.audio.readyState > 0) this.audio.currentTime = seconds;
     this.dispatchEvent(new Event('change'));
+  }
+  /** Another take of the same thing (a Demo's versions): the listening place moves across, and it keeps playing if it was. */
+  carry(from: Sound, to: Sound, queue?: () => Sound[]): void {
+    if (from.id === to.id) return;
+    const on = this.current?.id === from.id && this.playing, t = this.time(from);
+    this.remember();
+    this.at.set(to.id, Math.max(0, Math.min(t, to.duration - 0.25)));
+    if (on) this.play(to, queue); else this.dispatchEvent(new Event('change'));
   }
   stop(): void { this.pause(); this.current = null; this.audio.removeAttribute('src'); this.audio.load(); this.dispatchEvent(new Event('change')); }
   /** A sound whose file changed (the playground's "your own audio"): forget where it was. */
@@ -174,6 +213,7 @@ export class SoundCard {
     add('title', el('h3', 'snd__title'), id);
     add('by', el('p', 'snd__by'), id);
     add('meta', el('p', 'snd__meta'), id);
+    add('err', el('p', 'snd__err'), id).setAttribute('role', 'status');
 
     const play = add('play', el('button', 'snd__play'), body) as HTMLButtonElement;
     play.type = 'button';
@@ -220,8 +260,12 @@ export class SoundCard {
     const changed = this.sound.id !== s.id;
     this.sound = s;
     const p = this.parts;
-    p.title!.textContent = s.title;
-    p.by!.textContent = s.by; p.by!.hidden = !s.by;
+    const linked = (node: HTMLElement, text: string, href?: string) => {
+      if (!href) { node.textContent = text; return; }
+      const a = document.createElement('a'); a.href = href; a.textContent = text; node.replaceChildren(a);
+    };
+    linked(p.title!, s.title, s.href);
+    linked(p.by!, s.by, s.byHref); p.by!.hidden = !s.by;
     const meta = p.meta!; meta.textContent = (s.meta ?? []).join(' · ');
     if (s.note) { const n = el('span', 'snd__note', s.note); if (meta.textContent) meta.append(' · '); meta.append(n); }
     meta.hidden = !meta.textContent;
@@ -232,7 +276,7 @@ export class SoundCard {
     p.play!.setAttribute('aria-label', 'Play ' + s.title);
     p.wv!.setAttribute('aria-label', 'Position in ' + s.title);
     this.wave.setPeaks(s.peaks);
-    this.wave.setStyle((this.host.dataset.wave as WaveStyle) || 'precision');
+    this.wave.setStyle((this.host.dataset.wave as WaveStyle) || 'bar');
     // Its own cover, or the one drawn for it. Either way it is a picture, and the light is read from it.
     const art = artOf(s);
     this.host.dataset.art = s.art ? 'yes' : 'auto';
@@ -312,7 +356,12 @@ export class SoundCard {
 
   private sync(): void {
     const playing = this.playing, host = this.host;
-    host.dataset.state = playing ? 'playing' : this.current ? 'paused' : 'idle';
+    const failed = engine.failed?.id === this.sound.id ? engine.failed.msg : '';
+    host.dataset.state = failed ? 'error' : playing ? 'playing' : this.current ? 'paused' : 'idle';
+    host.toggleAttribute('data-busy', this.current && engine.waiting && !failed);
+    const err = this.parts.err!;
+    if (err.textContent !== failed) err.textContent = failed;
+    err.hidden = !failed;
     this.parts.play!.setAttribute('aria-pressed', String(playing));
     this.parts.play!.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + this.sound.title);
     if (playing && !this.wasPlaying && mode() === 'full' && engine.time(this.sound) > 1) this.sheenAt = performance.now();
@@ -388,7 +437,7 @@ export class SoundCard {
       this.wave.sheen = s <= 1 ? s : -1; busy = true;
       if (s > 1) this.sheenAt = -1;
     }
-    this.wave.progress = pos; this.wave.live = this.vel > 0.004 ? this.vel : 0; this.wave.seconds = d;
+    this.wave.held = this.scrub != null; this.wave.animate = m === 'full'; this.wave.progress = pos; this.wave.live = this.vel > 0.004 ? this.vel : 0; this.wave.seconds = d;
     this.wave.draw(now);
     if (this.wave.busy) busy = true;
     if (playing || this.scrub != null) this.readout();
@@ -418,7 +467,7 @@ export class SoundCard {
     });
     wv.addEventListener('pointermove', (ev) => {
       if (!down) {
-        if (ev.pointerType === 'mouse') { this.wave.hover = fracOf(ev); place(this.wave.hover); wv.dataset.hover = ''; if (!moving.has(this)) this.wave.draw(); }
+        if (ev.pointerType === 'mouse') { this.wave.hover = fracOf(ev); place(this.wave.hover); wv.dataset.hover = ''; wake(this); }
         return;
       }
       if (!decided) {
@@ -440,7 +489,7 @@ export class SoundCard {
     };
     wv.addEventListener('pointerup', (ev) => end(ev, true));
     wv.addEventListener('pointercancel', (ev) => end(ev, false));
-    wv.addEventListener('pointerleave', () => { this.wave.hover = null; delete wv.dataset.hover; if (!moving.has(this)) this.wave.draw(); });
+    wv.addEventListener('pointerleave', () => { this.wave.hover = null; delete wv.dataset.hover; wake(this); });
     wv.addEventListener('keydown', (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'k') { ev.preventDefault(); engine.toggle(this.sound, this.queue); return; }
@@ -462,7 +511,7 @@ export function mountSound(host: HTMLElement, sound: Sound, queue?: () => Sound[
 /** The persistent player: one card that follows whatever is playing. It fades; it never slides (it is glass over the page). */
 export function mountMini(host: HTMLElement): { setWave(style: WaveStyle): void } {
   let card: SoundCard | null = null;
-  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave ||= 'precision'; host.dataset.dock = '';
+  host.dataset.size = 'mini'; host.dataset.comp = 'axis'; host.dataset.wave ||= 'bar'; host.dataset.dock = '';
   host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Now playing');
   const sync = () => {
     const s = engine.current;

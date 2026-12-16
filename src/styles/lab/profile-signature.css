@@ -290,3 +290,4 @@ html[data-theme='light'] .pxs-grp__m img { filter: invert(1); }
 }
 @media (max-width: 379px) { .pxs-acts .pxs-connect { display: none; } }
 @media (max-width: 380px) { .pxs-name { font-size: 38px; } .pxs-name--md { font-size: 34px; } .pxs-name--sm { font-size: 30px; } .pxs-acts .pxs-prim { font-size: var(--fs-sub); } }
+@media (max-width: 1023px) { .pxs-plate-ph.is-founder { border: 0; } }

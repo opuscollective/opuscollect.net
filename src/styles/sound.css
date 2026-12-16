@@ -185,81 +185,64 @@
 .snd[data-comp='line'] .snd__play { grid-area: wave; justify-self: start; z-index: 1; width: 44px; height: 44px; }
 
 
-/* ================= Signature (Bogo 2026-12-16: "the foundation of the signature Opus audio player") =================
-   The artwork is anchored at one end with the same padding on its three outer edges; everything else shares one centre
-   axis: title, artist, details, waveform, play. The two times are equal columns at the ends of the waveform.
-   Three sizes of the same object: post (full), compact, mini. Each answers to its own width (container queries),
-   so a card in a narrow column takes its phone form on any screen. */
-/* Spacing (optical pass, 2026-12-16): each size has one padding P, used on the artwork's three outer edges. The radius is
-   P + the artwork's own (so the corners are concentric), the artwork-to-words gap is P + 12, and rows stand P x 0.6 apart.
-   Full P 20, Compact P 12, Miniature P 10. */
-.snd[data-comp='axis'] { container-type: inline-size; --snd-r: 30px; --snd-pad: 20px; }
-.snd[data-comp='axis'] .snd__amb { --ax: 14%; --ay: 50%; --far: 0.72; }
-.snd[data-comp='axis'] .snd__id { text-align: center; }
-.snd[data-comp='axis'] .snd__now { text-align: left; } .snd[data-comp='axis'] .snd__dur { text-align: right; justify-self: stretch; }
-.snd[data-comp='axis'] .snd__play { justify-self: center; }
-.snd[data-comp='axis'] .snd__art { align-self: center; border-radius: calc(var(--snd-r) - var(--snd-pad)); }
+/* ================= Signature (Bogo 2026-12-16; left-aligned with a playback bar since his 18:04Z brief) =================
+   One composition at every size: the artwork at the left, the words left-aligned beside it (title, then artist, then
+   details), the silver control at the right, and under them one thin playback bar with a time at each end.
+   Three sizes of the same object: post (full), compact, mini. Each answers to its own width (container queries).
+   It sits on the page with little chrome: a hairline edge and one soft shadow, the artwork's light inside it.
+   Spacing: each size has one padding P on every edge (Full 20, Compact 14, Miniature 10); artwork to words is P. */
+.snd[data-comp='axis'] { container-type: inline-size; --snd-r: 24px; --snd-pad: 20px; box-shadow: 0 14px 34px -26px rgba(0, 0, 0, 0.7); }
+.snd[data-comp='axis'][data-scheme='light'] { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 14px 30px -26px rgba(0, 0, 0, 0.3); }
+.snd[data-comp='axis'] .snd__amb { --ax: 8%; --ay: 30%; --far: 0.62; }
+.snd[data-comp='axis'] .snd__body { grid-template-columns: var(--snd-art) minmax(0, 1fr) auto; grid-template-areas: 'art id play' 'wave wave wave'; column-gap: var(--snd-pad); row-gap: var(--snd-gap, 16px); }
+.snd[data-comp='axis'] .snd__id { text-align: left; align-self: center; }
+.snd[data-comp='axis'] .snd__art { width: var(--snd-art); align-self: center; border-radius: max(6px, calc(var(--snd-r) - var(--snd-pad))); }
+.snd[data-comp='axis'] .snd__play { align-self: center; }
+/* The bar's row: the times stand in it, outside the bar's two ends. */
+.snd[data-comp='axis'] .snd__wave { height: 20px; margin: 0 3.25em; }
+.snd[data-comp='axis']:not([data-wave='bar']) .snd__wave { height: 40px; }
+.snd[data-comp='axis'] .snd__now, .snd[data-comp='axis'] .snd__dur { grid-area: wave; align-self: center; font-size: 0.75rem; }
+.snd[data-comp='axis'] .snd__now { justify-self: start; } .snd[data-comp='axis'] .snd__dur { justify-self: end; }
 
 /* Full: Sounds, a Demo's own page, the lead of Discover. */
-.snd[data-comp='axis'][data-size='post'] .snd__body { grid-template-columns: 228px 3em minmax(0, 1fr) 3em; grid-template-areas: 'art id id id' 'art now wave dur' 'art play play play'; column-gap: 12px; row-gap: 12px; padding-right: calc(var(--snd-pad) + 12px); }
-.snd[data-comp='axis'][data-size='post'] .snd__art { width: 228px; margin-right: 20px; }
-.snd[data-comp='axis'][data-size='post'] .snd__id { padding: 0 3em; }
-.snd[data-comp='axis'][data-size='post'] .snd__title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.022em; line-height: 1.14; white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.snd[data-comp='axis'][data-size='post'] .snd__by { margin-top: 6px; font-size: 0.9375rem; }
-.snd[data-comp='axis'][data-size='post'] .snd__meta { margin-top: 6px; font-size: 0.8125rem; letter-spacing: 0.01em; }
-.snd[data-comp='axis'][data-size='post'] .snd__wave { height: 44px; }
+.snd[data-comp='axis'][data-size='post'] { --snd-art: 128px; --snd-gap: 18px; }
+.snd[data-comp='axis'][data-size='post'] .snd__title { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.16; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.snd[data-comp='axis'][data-size='post'] .snd__by { margin-top: 4px; font-size: 1rem; }
+.snd[data-comp='axis'][data-size='post'] .snd__meta { margin-top: 8px; }
 .snd[data-comp='axis'][data-size='post'] .snd__play { width: 56px; height: 56px; }
-@container (max-width: 560px) {
-  /* Narrow: the same axis, now the card's own. The artwork keeps its three equal edges; the times stand either side of play. */
-  .snd[data-comp='axis'][data-size='post'] .snd__amb { --ax: 50%; --ay: 30%; }
-  .snd[data-comp='axis'][data-size='post'] .snd__body { grid-template-columns: 3em minmax(0, 1fr) 3em; grid-template-areas: 'art art art' 'id id id' 'wave wave wave' 'now play dur'; row-gap: 16px; padding-right: var(--snd-pad); padding-bottom: 24px; }
-  .snd[data-comp='axis'][data-size='post'] .snd__art { width: auto; margin: 0 0 6px; }
-  .snd[data-comp='axis'][data-size='post'] .snd__id { padding: 0 4px; }
-  .snd[data-comp='axis'][data-size='post'] .snd__title { font-size: 1.375rem; -webkit-line-clamp: 3; line-clamp: 3; }
-  .snd[data-comp='axis'][data-size='post'] .snd__by, .snd[data-comp='axis'][data-size='post'] .snd__meta { white-space: normal; }
-  .snd[data-comp='axis'][data-size='post'] .snd__wave { height: 52px; }
-  .snd[data-comp='axis'][data-size='post'] .snd__now, .snd[data-comp='axis'][data-size='post'] .snd__dur { padding: 0 4px; }
-  .snd[data-comp='axis'][data-size='post'] .snd__play { width: 60px; height: 60px; }
+@container (max-width: 520px) {
+  .snd[data-comp='axis'][data-size='post'] .snd__body { --snd-art: 84px; --snd-pad: 16px; --snd-gap: 14px; }
+  .snd[data-comp='axis'][data-size='post'] .snd__title { font-size: 1.125rem; }
+  .snd[data-comp='axis'][data-size='post'] .snd__by { margin-top: 2px; font-size: 0.9375rem; }
+  .snd[data-comp='axis'][data-size='post'] .snd__meta { margin-top: 4px; }
+  .snd[data-comp='axis'][data-size='post'] .snd__play { width: 48px; height: 48px; }
 }
 
-/* Compact: Discover rows, Sessions, Messages, lists. The artwork at one end and the silver control at the other are
-   the same width, so the centre axis is the card's own. */
-.snd[data-size='compact'] { --snd-r: 22px; --snd-pad: 12px; }
-.snd[data-size='compact'] .snd__amb { --ax: 6%; }
-.snd[data-size='compact'] .snd__body { grid-template-columns: 72px 2.75em minmax(0, 1fr) 2.75em 72px; grid-template-areas: 'art id id id play' 'art now wave dur play'; column-gap: 12px; row-gap: 6px; }
-.snd[data-size='compact'] .snd__id { align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink-2); }
+/* Compact: Discover rows, Sessions, Messages, lists. */
+.snd[data-size='compact'] { --snd-r: 20px; --snd-pad: 14px; --snd-art: 52px; --snd-gap: 10px; }
+.snd[data-size='compact'] .snd__id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink-2); }
 .snd[data-size='compact'] .snd__title { font-size: 0.9375rem; font-weight: 600; color: var(--snd-ink); }
 .snd[data-size='compact'] .snd__by, .snd[data-size='compact'] .snd__credit { display: inline; margin: 0; font-size: inherit; }
-.snd[data-size='compact'] .snd__by:not([hidden]) + .snd__meta + .snd__credit::before, .snd[data-size='mini'] .snd__credit::before { content: ' · '; }
+.snd[data-size='compact'] .snd__by:not([hidden]) + .snd__meta + .snd__err + .snd__credit::before, .snd[data-size='mini'] .snd__credit::before { content: ' · '; }
 .snd[data-size='compact'] .snd__meta { display: none; }
-.snd[data-size='compact'] .snd__wave { height: 28px; align-self: start; }
-.snd[data-size='compact'] .snd__now, .snd[data-size='compact'] .snd__dur { align-self: start; line-height: 28px; font-size: 0.75rem; }
-.snd[data-size='compact'] .snd__play { width: 48px; height: 48px; }
-@container (max-width: 440px) {
-  .snd[data-size='compact'] .snd__body { grid-template-columns: 52px minmax(0, 1fr) 52px; grid-template-areas: 'art id play' 'wave wave wave'; row-gap: 10px; padding-bottom: 14px; }
-  .snd[data-size='compact'] .snd__id { align-self: center; }
-  .snd[data-size='compact'] .snd__play { width: 44px; height: 44px; }
-  .snd[data-size='compact'] .snd__wave { height: 26px; margin: 0 3.25em; }
-  /* The times stand in the waveform's own row, outside its two ends. */
-  .snd[data-size='compact'] .snd__now, .snd[data-size='compact'] .snd__dur { grid-area: wave; line-height: 26px; padding: 0 2px; }
-  .snd[data-size='compact'] .snd__now { justify-self: start; } .snd[data-size='compact'] .snd__dur { justify-self: end; }
-}
+.snd[data-size='compact'] .snd__play { width: 44px; height: 44px; }
 
-/* Miniature: profile tracklists, dense lists, and the persistent player. One line of words over a hairline waveform. */
-.snd[data-size='mini'] { --snd-r: 18px; --snd-pad: 10px; }
-.snd[data-size='mini'] .snd__amb { --ax: 5%; }
-.snd[data-size='mini'] .snd__body { grid-template-columns: 40px minmax(0, 1fr) 40px; grid-template-areas: 'art id play' 'art wave play'; column-gap: 14px; row-gap: 3px; }
+/* Miniature: profile tracklists, dense lists, and the persistent player. One line of words over the bar, no times. */
+.snd[data-size='mini'] { --snd-r: 16px; --snd-pad: 10px; --snd-art: 40px; }
+.snd[data-size='mini'] .snd__amb { --ax: 5%; --ay: 50%; }
+.snd[data-size='mini'] .snd__body { grid-template-areas: 'art id play' 'art wave play'; column-gap: 12px; row-gap: 2px; }
 .snd[data-size='mini'] .snd__id { align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.35; color: var(--snd-ink-2); }
 .snd[data-size='mini'] .snd__title { display: inline; margin-right: 0.45em; font-size: 0.875rem; font-weight: 600; color: var(--snd-ink); }
 .snd[data-size='mini'] .snd__by, .snd[data-size='mini'] .snd__credit { display: inline; margin: 0; font-size: inherit; }
 .snd[data-size='mini'] .snd__meta, .snd[data-size='mini'] .snd__now, .snd[data-size='mini'] .snd__dur, .snd[data-size='mini'] .snd__tip { display: none; }
-.snd[data-size='mini'] .snd__wave { height: 18px; align-self: start; }
-.snd[data-size='mini'] .snd__wave::after { top: -16px; bottom: -10px; } /* 44px inside a 58px card: up into the words' row, down to the card's edge */
+.snd[data-size='mini'] .snd__wave, .snd[data-size='mini']:not([data-wave='bar']) .snd__wave { height: 16px; margin: 0; align-self: start; }
+.snd[data-size='mini'] .snd__wave canvas { margin: 0 -6px; width: calc(100% + 12px); } /* the bar starts on the words' own left edge */
+.snd[data-size='mini'] .snd__wave::after { top: -18px; bottom: -10px; } /* 44px inside a 60px card */
 .snd[data-size='mini'] .snd__play { width: 36px; height: 36px; }
 .snd[data-size='mini'] .snd__play::after, .snd[data-size='mini'] .snd__next::after, .snd[data-size='mini'] .snd__close::after { content: ''; position: absolute; inset: -4px; } /* 44px to the finger */
 
 /* The persistent player: the miniature, docked. Glass over the page, so it fades in place and never slides.
-   Artwork and close on one side, next and play on the other: equal widths, the same centre axis. */
+   Artwork, then the words and the bar, then next, play and close at the right. */
 .snd[data-dock] {
   position: fixed; z-index: 60; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(620px, calc(100vw - 20px)); margin-left: calc(min(620px, 100vw - 20px) / -2);
   opacity: 0; visibility: hidden; transition: opacity 260ms ease, visibility 0s 260ms; background: none;
@@ -274,13 +257,31 @@
   .snd[data-dock][data-scheme='light'] .snd__glass { background: rgb(255 255 255 / calc(var(--snd-veil, 0.66) + 0.06)); }
   .snd[data-dock] .snd__amb { opacity: 0.8; }
 }
-.snd[data-dock] .snd__body { grid-template-columns: 44px 36px minmax(0, 1fr) 36px 44px; grid-template-areas: 'art close id next play' 'art close wave next play'; column-gap: 10px; }
+.snd[data-dock] .snd__body { grid-template-columns: 44px minmax(0, 1fr) 36px 40px 36px; grid-template-areas: 'art id next play close' 'art wave next play close'; column-gap: 8px; }
+.snd[data-dock] .snd__art { width: 44px; }
+.snd[data-dock] .snd__id { margin-left: 4px; } .snd[data-dock] .snd__wave { margin-left: 4px; }
 .snd[data-dock] .snd__title { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .snd[data-dock] .snd__play { width: 40px; height: 40px; }
 .snd[data-dock] .snd__next, .snd[data-dock] .snd__close { position: relative; display: grid; width: 36px; height: 36px; }
 .snd[data-dock] .snd__next { grid-area: next; } .snd[data-dock] .snd__close { grid-area: close; }
 @container (min-width: 520px) { .snd[data-dock] .snd__title { display: inline; margin-right: 0.45em; } }
-@container (max-width: 519.98px) { .snd[data-dock] .snd__body { grid-template-columns: 54px 36px minmax(0, 1fr) 36px 54px; } .snd[data-dock] .snd__play { width: 44px; height: 44px; } }
+
+/* ---- In the app (src/scripts/sound/mount.ts): the place holds its size before the card is built, a title and a name
+   may be links, a failure says what happened in the card, and a sound that is on its way breathes on the control. */
+.snd[data-sound]:empty { background: var(--fill, rgba(127, 127, 127, 0.1)); box-shadow: none; }
+.snd[data-sound][data-size='post']:empty { min-height: 206px; }
+.snd[data-sound][data-size='compact']:empty { min-height: 110px; }
+.snd[data-sound][data-size='mini']:empty { min-height: 60px; }
+.snd__title a, .snd__by a { color: inherit; text-decoration: none; border-radius: 4px; }
+.snd__title a:focus-visible, .snd__by a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (hover: hover) { .snd__title a:hover, .snd__by a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+.snd__err { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink); }
+.snd[data-size='compact'] .snd__err, .snd[data-size='mini'] .snd__err { display: inline; margin: 0; font-size: inherit; }
+.snd[data-size='compact'] .snd__by:not([hidden]) ~ .snd__err::before, .snd[data-size='mini'] .snd__err::before { content: ' · '; }
+.snd[data-state='error'] .snd__wave { opacity: 0.4; }
+.snd[data-busy] .snd__play svg { animation: snd-wait 1.1s ease-in-out infinite; }
+@keyframes snd-wait { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .snd[data-busy] .snd__play svg { animation: none; opacity: 0.6; } }
 
 /* ================= Kept for the playground's waveform comparison ================= */
 /* Profile tracklist: no card. The line of each track on the page itself. */

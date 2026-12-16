@@ -3,6 +3,9 @@
  *   precision   the thinnest crisp vertical strokes (whole device pixels), loudness as a brighter core inside each stroke
  *   continuous  the envelope as two unbroken hairlines, a sound's signature
  *   line        one hairline from edge to edge that opens into the waveform where there is sound and closes again
+ * and the playback bar (`bar`, the default since Bogo 2026-12-16: "a thin, elegant playback bar rather than relying on
+ * prominent waveforms"): a fine rounded track, what has played lit in the ink with the artwork's colour faintly behind
+ * the playhead; under a pointer or a finger it thickens a little and a small silver handle appears.
  * The shape is rendered once into an off-screen mask and tinted; a frame only composites, so playback costs three
  * drawImage calls. Nothing bounces: the shape never moves with the music, only light does.
  */
@@ -10,13 +13,13 @@ import { columns, strokePlan, type Peaks } from '@/lib/sound';
 
 /** The waveform treatments, then the four progress indicators (Bogo 2026-12-16: thread = "The Line", liquid = "Liquid
  *  Silver", pulse = "The Pulse", horizon = "Horizon"). An indicator is drawn fresh each frame; it is a few strokes. */
-export type WaveStyle = 'precision' | 'continuous' | 'line' | 'thread' | 'liquid' | 'pulse' | 'horizon';
-const INDICATORS = new Set<WaveStyle>(['thread', 'liquid', 'pulse', 'horizon']);
+export type WaveStyle = 'bar' | 'precision' | 'continuous' | 'line' | 'thread' | 'liquid' | 'pulse' | 'horizon';
+const INDICATORS = new Set<WaveStyle>(['bar', 'thread', 'liquid', 'pulse', 'horizon']);
 const EMPTY: Peaks = { n: 0, hi: new Float32Array(0), lo: new Float32Array(0), rms: new Float32Array(0) };
 const ease = (t: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
 export class Wave {
-  style: WaveStyle = 'precision';
+  style: WaveStyle = 'bar';
   /** 0..1 through the sound. */
   progress = 0;
   /** 0..1 where the pointer is, or null. */
@@ -35,6 +38,11 @@ export class Wave {
   seconds = 0;
   /** Two of the artwork's colours as "r g b", for the restrained light an indicator may carry. */
   tint: [string, string] = ['214 218 226', '170 174 184'];
+  /** A finger or a pressed mouse is on it (the bar thickens and shows its handle). */
+  held = false;
+  /** False when motion is reduced or off: the bar's handle is simply there, it does not grow. */
+  animate = true;
+  private fat = 0;
   /** True while an indicator still has something of its own in motion (a spring coming to rest). */
   busy = false;
   private bx = -1; private bv = 0; private lastT = 0; private wobAt = -1; private wasFast = false; private flow = 0;
@@ -74,8 +82,8 @@ export class Wave {
 
   /** The Line keeps a stretch of plain line before and after the sound (CSS: --wv-pad-l, --wv-pad-r, else 4.5%). */
   private pads: [number, number] | null = null;
-  private get inL(): number { return INDICATORS.has(this.style) ? Math.round(9 * this.dpr) : this.style !== 'line' ? 0 : this.pads ? Math.round(this.pads[0] * this.dpr) : Math.round(this.w * 0.045); }
-  private get inR(): number { return INDICATORS.has(this.style) ? Math.round(9 * this.dpr) : this.style !== 'line' ? 0 : this.pads ? Math.round(this.pads[1] * this.dpr) : Math.round(this.w * 0.045); }
+  private get inL(): number { return INDICATORS.has(this.style) ? Math.round((this.style === 'bar' ? 6 : 9) * this.dpr) : this.style !== 'line' ? 0 : this.pads ? Math.round(this.pads[0] * this.dpr) : Math.round(this.w * 0.045); }
+  private get inR(): number { return INDICATORS.has(this.style) ? Math.round((this.style === 'bar' ? 6 : 9) * this.dpr) : this.style !== 'line' ? 0 : this.pads ? Math.round(this.pads[1] * this.dpr) : Math.round(this.w * 0.045); }
   private get span(): number { return Math.max(1, this.w - this.inL - this.inR); }
   /** Pointer position (CSS px from the canvas's left) to 0..1 of the sound. */
   at(cssX: number): number { return Math.max(0, Math.min(1, (cssX * this.dpr - this.inL) / this.span)); }
@@ -202,6 +210,35 @@ export class Wave {
     this.flow += dt * this.live;
     this.busy = false;
 
+    if (this.style === 'bar') {
+      // The playback bar. At rest: a 3px track, the played part lit. Touched: 5px and a silver handle.
+      const want = this.hover !== null || this.held ? 1 : 0;
+      if (!this.animate || Math.abs(want - this.fat) < 0.02) this.fat = want; else { this.fat += (want - this.fat) * Math.min(1, dt * 18); this.busy = true; }
+      const th = Math.max(2, Math.round((3 + 2 * this.fat) * dpr)), y0 = mid - th / 2, r = th / 2;
+      const run = (x0: number, x1: number) => { ctx.beginPath(); ctx.roundRect(x0, y0, Math.max(th, x1 - x0), th, r); };
+      run(a - r, end + r); ctx.fillStyle = this.ink.base; ctx.globalAlpha = 0.42; ctx.fill(); ctx.globalAlpha = 1;
+      if (this.hover !== null && !this.held && this.hover > this.progress) { run(a - r, a + span * this.hover); ctx.fillStyle = this.ink.base; ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; }
+      if (started && px > a) {
+        ctx.save(); run(a - r, end + r); ctx.clip();
+        ctx.fillStyle = this.ink.lit; ctx.fillRect(a - r, y0, px - a + r, th);
+        // The artwork's colour in the stretch just played, stronger with the loudness of the moment.
+        if (this.glow > 0.01) {
+          const reach = 140 * dpr, g = ctx.createLinearGradient(px - reach, 0, px, 0);
+          g.addColorStop(0, rgb(this.tint[0], 0)); g.addColorStop(1, rgb(this.tint[0], 0.35 + this.glow * 0.45));
+          ctx.fillStyle = g; ctx.fillRect(Math.max(a - r, px - reach), y0, Math.min(reach, px - a + r), th);
+        }
+        ctx.restore();
+      }
+      if (this.fat > 0.02 && this.reveal > 0) {
+        const kr = 6 * dpr * this.fat, kx = Math.max(a, Math.min(a + span, px));
+        ctx.save(); ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'; ctx.shadowBlur = 4 * dpr; ctx.shadowOffsetY = dpr;
+        const kg = ctx.createLinearGradient(0, mid - kr, 0, mid + kr);
+        kg.addColorStop(0, '#ffffff'); kg.addColorStop(0.5, '#dfe1e5'); kg.addColorStop(1, '#b4b7bd');
+        ctx.beginPath(); ctx.arc(kx, mid, kr, 0, Math.PI * 2); ctx.fillStyle = kg; ctx.fill(); ctx.restore();
+        ctx.beginPath(); ctx.arc(kx, mid, kr, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, dpr * 0.5); ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)'; ctx.stroke();
+      }
+      return;
+    }
     if (this.style === 'thread') {
       // 01 The Line: a hairline. What has played is lit; what remains is barely there; the playhead is a silver tick.
       ctx.fillStyle = this.ink.base; ctx.globalAlpha = 0.55; ctx.fillRect(a, mid - hair / 2, end - a, hair);
