@@ -2,6 +2,7 @@
  * Musician profiles: read, validate, save, publish, photos.
  * All validation happens here on the server. Public reads never expose private fields.
  */
+import { cleanHighlights } from '@/lib/highlights';
 import { ensurePlace } from './places';
 import { hasInWorld } from './schema';
 import { SOCIALS, SOCIAL_KEYS, expandHandle, type SocialKey } from '@/data/socials';
@@ -20,7 +21,8 @@ export type LinkKey = SocialKey;
 const LINK_HOSTS = Object.fromEntries(SOCIALS.map((x) => [x.key, x.hosts])) as Record<LinkKey, string[] | null>;
 
 export interface Credit { title: string; role: string; artist: string; year: string; url: string }
-export interface PortfolioItem { title: string; url: string }
+/** A highlight: a link the member pasted, kept as pasted. `caption` and `pinned` are optional (2026-12-16); rules in src/lib/highlights.ts. */
+export interface PortfolioItem { title: string; url: string; caption?: string; pinned?: boolean }
 
 export interface ProfileData {
   id: string;
@@ -178,10 +180,7 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   }).filter((c) => c.title);
   const achievements = list(body.achievements, 12).map((a) => str(a, 200)).filter(Boolean);
   const collaborations = list(body.collaborations, 20).map((a) => str(a, 120)).filter(Boolean);
-  const portfolio: PortfolioItem[] = list(body.portfolio, 12).map((c) => {
-    const o = (c ?? {}) as Record<string, unknown>;
-    return { title: str(o.title, 120), url: cleanUrl(o.url, null) };
-  }).filter((p) => p.url);
+  const portfolio: PortfolioItem[] = cleanHighlights(body.portfolio);
 
   // Handle: user-chosen or derived from the name; must be unique.
   // A derived address (setup has no address field) never fails: a short, reserved or taken one gets a short tail.

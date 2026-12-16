@@ -1,0 +1,151 @@
+---
+/**
+ * Profile explorations (Bogo 2026-12-16, "Profile Elevation & Interactive Media Highlights"): two interactive
+ * directions for the Opus profile on his own profile, with Highlights as playable media and the signature player.
+ *   ?x=editorial | signature     the direction
+ *   ?d=real | full               his profile exactly as it is today, or with the newer parts in use (each tagged Example)
+ *   ?who=limited                 a member with one credit and nothing else (invented, labelled)
+ *   ?v=owner                     the owner's view (manage highlights)
+ *   ?live=1                      in a public Session
+ *   ?bar=0                       hide the switcher (screenshots)
+ * Not part of the product: nothing links here, it reads no member data, and production answers 404
+ * (`labOpen` in src/lib/private-access.ts opens it on preview builds only). Highlight edits made here are kept in
+ * this browser only (localStorage); nothing is saved to a profile.
+ */
+import '@/styles/global.css';
+import '@/styles/motion.css';
+import '@/styles/sound.css';
+import '@/styles/highlights.css';
+import Editorial from '@/components/lab/profile/Editorial.astro';
+import Signature from '@/components/lab/profile/Signature.astro';
+import { LAB_PROFILES } from '@/data/lab/profile';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV === 'production') return new Response(null, { status: 404, statusText: 'Not found' });
+
+const q = Astro.url.searchParams;
+const x = q.get('x') === 'editorial' ? 'editorial' : 'signature';
+const who = q.get('who') === 'limited' ? 'limited' : 'bogo';
+const d = q.get('d') === 'real' ? 'real' : 'full';
+const owner = q.get('v') === 'owner';
+const live = q.get('live') === '1';
+const bar = q.get('bar') !== '0';
+const base = who === 'limited' ? LAB_PROFILES.limited : LAB_PROFILES[d];
+const p = { ...base, live: live ? base.live : null };
+const href = (change: Record<string, string | null>) => {
+  const n = new URLSearchParams(q);
+  for (const [k, v] of Object.entries(change)) { if (v === null) n.delete(k); else n.set(k, v); }
+  const s = n.toString();
+  return '/lab/profile' + (s ? '?' + s : '');
+};
+const on = (yes: boolean) => (yes ? 'true' : 'false');
+const store = 'opus.lab.hl.' + p.id;
+---
+<!doctype html>
+<html lang="en" data-theme="dark" data-motion="fluid">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{p.name} · {x === 'editorial' ? 'Editorial' : 'Signature Opus'} · Opus design preview</title>
+    <link rel="icon" href="/icons/icon-192.png" />
+    <script is:inline>
+      (function () { var d = document.documentElement; try { var t = localStorage.getItem('opus.lab.theme'); if (t) d.dataset.theme = t; } catch (e) {} var qt = new URLSearchParams(location.search).get('t'); if (qt === 'light' || qt === 'dark') d.dataset.theme = qt; if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.dataset.motion = 'reduced'; })();
+    </script>
+  </head>
+  <body class="pxl">
+    {bar && (
+      <header class="pxl-bar">
+        <div class="pxl-bar__in">
+          <div class="seg" role="group" aria-label="Direction"><a href={href({ x: 'signature' })} aria-pressed={on(x === 'signature')}>Signature Opus</a><a href={href({ x: 'editorial' })} aria-pressed={on(x === 'editorial')}>Editorial</a></div>
+          <div class="seg" role="group" aria-label="Theme" data-ctl="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+          <div class="seg" role="group" aria-label="Viewer"><a href={href({ v: null })} aria-pressed={on(!owner)}>Visitor</a><a href={href({ v: 'owner' })} aria-pressed={on(owner)}>Owner</a></div>
+          <div class="seg" role="group" aria-label="Profile"><a href={href({ who: null, d: null })} aria-pressed={on(who === 'bogo' && d === 'full')}>With examples</a><a href={href({ who: null, d: 'real' })} aria-pressed={on(who === 'bogo' && d === 'real')}>As it is today</a><a href={href({ who: 'limited' })} aria-pressed={on(who === 'limited')}>New member</a></div>
+          {base.live && <div class="seg" role="group" aria-label="Session"><a href={href({ live: null })} aria-pressed={on(!live)}>Offline</a><a href={href({ live: '1' })} aria-pressed={on(live)}>In a Session</a></div>}
+        </div>
+      </header>
+    )}
+
+    <main class="pxl-main" data-x={x} data-owner={owner ? '' : undefined}>
+      {x === 'editorial' ? <Editorial p={p} owner={owner} /> : <Signature p={p} owner={owner} />}
+    </main>
+
+    <footer class="pxl-foot">
+      <p>Design preview, not in the app. {p.example ? 'This member is invented.' : 'Bogo’s profile as read on December 15; anything tagged Example is invented to show a part his profile doesn’t use yet.'} Audio is sample audio. Highlight changes made here stay in this browser.</p>
+      {owner && <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-hl-reset>Reset highlights</button>}
+    </footer>
+
+    <article data-mini></article>
+    <script type="application/json" id="pxl-data" set:html={JSON.stringify({ sounds: p.sounds, highlights: p.highlights, store })}></script>
+
+    <script>
+      import { unpackPeaks } from '@/lib/sound';
+      import { cleanHighlights, type HighlightItem } from '@/lib/highlights';
+      import { initHighlights, openManager, redraw } from '@/scripts/highlights';
+      import { engine, mountMini, mountSound, type Sound } from '@/scripts/sound/player';
+      import { initUi } from '@/scripts/ui';
+
+      initUi();
+      const root = document.documentElement;
+      const data = JSON.parse(document.getElementById('pxl-data')!.textContent!) as { sounds: Array<Omit<Sound, 'peaks'> & { peaks: string }>; highlights: Array<HighlightItem & { ex?: boolean; cover?: string }>; store: string };
+
+      // ---- Theme
+      const seg = document.querySelector<HTMLElement>('[data-ctl="theme"]');
+      const paint = () => seg?.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === root.dataset.theme)));
+      seg?.addEventListener('click', (e) => { const v = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.v; if (!v) return; root.dataset.theme = v; try { localStorage.setItem('opus.lab.theme', v); } catch { /* private mode */ } paint(); });
+      paint();
+
+      // ---- Sounds: the signature player, one queue for the page, the persistent miniature.
+      const sounds = new Map<string, Sound>(data.sounds.map((s) => [s.id, { ...s, peaks: unpackPeaks(s.peaks) } as Sound]));
+      const hosts = [...document.querySelectorAll<HTMLElement>('[data-card][data-sound]')].filter((h) => sounds.has(h.dataset.sound!));
+      const order = [...new Set(hosts.map((h) => h.dataset.sound!))];
+      const queue = () => order.map((id) => sounds.get(id)!);
+      for (const host of hosts) { host.dataset.comp ||= 'axis'; host.dataset.wave ||= 'precision'; mountSound(host, sounds.get(host.dataset.sound!)!, queue); }
+      const mini = document.querySelector<HTMLElement>('[data-mini]');
+      if (mini && hosts.length) { mini.dataset.wave = 'precision'; mountMini(mini); }
+      // A plain "play this sound" control anywhere on the page (a Featured button, a tracklist row).
+      document.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-play-sound]'); const s = b && sounds.get(b.dataset.playSound!); if (s) engine.toggle(s, queue); });
+
+      // ---- Highlights: playable cards, and the owner's manager (kept in this browser only).
+      initHighlights();
+      const seedOf = new Map(data.highlights.map((h) => [h.url, h]));
+      const draw = { cover: (i: HighlightItem) => seedOf.get(i.url)?.cover, tag: (i: HighlightItem) => (seedOf.get(i.url)?.ex ? 'Example' : undefined) };
+      const read = (): HighlightItem[] => { try { const raw = localStorage.getItem(data.store); if (raw) return cleanHighlights(JSON.parse(raw)); } catch { /* fall through */ } return cleanHighlights(data.highlights); };
+      let items = read();
+      const owner = document.querySelector('.pxl-main')!.hasAttribute('data-owner');
+      const apply = () => {
+        document.querySelectorAll<HTMLElement>('[data-hl-host]').forEach((host) => redraw(host, items, { ...draw, layout: host.dataset.hlLayout === 'row' ? 'row' : 'lead' }));
+        document.querySelectorAll<HTMLElement>('[data-hl-section]').forEach((sec) => { sec.hidden = !items.length && !owner; sec.toggleAttribute('data-hl-none', !items.length); });
+        document.querySelectorAll<HTMLElement>('[data-hl-empty]').forEach((el) => { el.hidden = items.length > 0 || !owner; });
+        document.querySelectorAll<HTMLElement>('[data-hl-count]').forEach((el) => { el.textContent = String(items.length); });
+      };
+      apply();
+      document.addEventListener('click', (e) => {
+        const el = e.target as HTMLElement;
+        if (el.closest('[data-hl-manage]')) {
+          openManager({
+            items,
+            lookup: (url) => fetch('/api/highlights/lookup?url=' + encodeURIComponent(url)).then((r) => (r.ok ? r.json() : null)),
+            save: (next) => { items = cleanHighlights(next); try { localStorage.setItem(data.store, JSON.stringify(items)); } catch { /* private mode */ } apply(); (window as unknown as { opusToast?: (s: string) => void }).opusToast?.('Highlights updated'); },
+          });
+        } else if (el.closest('[data-hl-reset]')) { try { localStorage.removeItem(data.store); } catch { /* private mode */ } items = read(); apply(); (window as unknown as { opusToast?: (s: string) => void }).opusToast?.('Highlights reset'); }
+      });
+    </script>
+
+    <style is:global>
+      body.pxl { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+      .pxl-bar { position: sticky; top: 0; z-index: 60; padding-top: env(safe-area-inset-top); background: var(--bg); border-bottom: 1px solid var(--line-faint); }
+      .pxl-bar__in { display: flex; align-items: center; gap: 8px; padding: 8px max(12px, env(safe-area-inset-left)) 8px max(12px, env(safe-area-inset-right)); overflow-x: auto; scrollbar-width: none; }
+      .pxl-bar__in::-webkit-scrollbar { display: none; }
+      .pxl .seg { flex: none; display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--fill); }
+      .pxl .seg > * { display: inline-flex; align-items: center; min-height: 36px; padding: 0 13px; border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-2); text-decoration: none; cursor: pointer; white-space: nowrap; }
+      .pxl .seg > [aria-pressed='true'] { background: var(--text); color: var(--bg); }
+      .pxl .seg > :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+      .pxl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; max-width: 1200px; margin: 0 auto; padding: 28px 20px calc(120px + env(safe-area-inset-bottom)); color: var(--text-3); font-size: var(--fs-meta); line-height: 1.5; }
+      .pxl-foot p { margin: 0; max-width: 72ch; }
+      /* "Example" on anything invented for the preview. */
+      .ex-tag { display: inline-block; padding: 2px 7px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+    </style>
+  </body>
+</html>

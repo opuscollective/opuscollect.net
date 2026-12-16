@@ -31,7 +31,8 @@ const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', 
  * open one on his phone. They hold sample content and read no member data. On production they are never open here,
  * and the page itself answers 404.
  */
-const LAB_PAGES = new Set(['/lab/motion', '/lab/player']);
+// The profile exploration also reads a YouTube still and title through Opus (public YouTube data by a checked id, nothing of a member's).
+const LAB_PAGES = new Set(['/lab/motion', '/lab/player', '/lab/profile', '/api/highlights/thumb', '/api/highlights/lookup']);
 export function labOpen(rawPath: string, method: string, siteEnv: string | undefined): boolean {
   return (siteEnv === 'preview' || siteEnv === 'development') && (method === 'GET' || method === 'HEAD') && LAB_PAGES.has(normalisePath(rawPath));
 }

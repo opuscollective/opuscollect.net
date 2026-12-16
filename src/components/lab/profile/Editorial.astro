@@ -1,0 +1,6 @@
+---
+import type { LabProfile } from '@/data/lab/profile';
+interface Props { p: LabProfile; owner: boolean }
+const { p } = Astro.props;
+---
+<div>{p.name}</div>
