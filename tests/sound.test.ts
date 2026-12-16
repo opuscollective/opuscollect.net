@@ -118,3 +118,32 @@ test('the light keeps the cover\'s colours and drops its greys', async () => {
   }
   assert.ok(luma > 0.2 && luma < 0.7);
 });
+
+test('an older upload keeps its outline and invents no loudness', async () => {
+  const { envelopePeaks, energyAt, packPeaksUrl, unpackPeaks, measurePeaks } = await import('../src/lib/sound.ts');
+  const p = envelopePeaks([0, 50, 100, 150, -4]);
+  assert.deepEqual([...p.hi].map((v) => +v.toFixed(2)), [0, 0.5, 1, 1, 0]);
+  assert.deepEqual([...p.lo], [...p.hi]);
+  assert.ok([...p.rms].every((v) => v === 0));
+  assert.ok(energyAt(p, 0.5) > 0 && energyAt(p, 0.5) < 1); // the light still has something to follow
+  const m = measurePeaks([Float32Array.from({ length: 4000 }, (_, i) => Math.sin(i / 7) * (i / 4000))], 200);
+  const url = packPeaksUrl(m);
+  assert.match(url, /^[A-Za-z0-9_-]+$/);
+  const back = unpackPeaks(url);
+  assert.equal(back.n, 200);
+  assert.ok(Math.abs(back.hi[150]! - m.hi[150]!) < 1 / 255 + 1e-6);
+});
+
+test('a stored full measurement is checked, and still feeds the old player', async () => {
+  const { parseWave, parsePeaks, waveOf, WAVE_TAG, DEMO_LIMITS } = await import('../src/lib/demos.ts');
+  const { packPeaksUrl, measurePeaks } = await import('../src/lib/sound.ts');
+  const url = packPeaksUrl(measurePeaks([Float32Array.from({ length: 40000 }, (_, i) => Math.sin(i / 9) * 0.5)], 2000));
+  assert.equal(parseWave(url), url);
+  for (const bad of [null, '', 'abc', url + '!!!!', '<script>'.repeat(20), 'A'.repeat(8004)]) assert.equal(parseWave(bad), null);
+  assert.equal(waveOf(WAVE_TAG + url), url);
+  assert.equal(waveOf('1,2,3'), null);
+  const old = parsePeaks(WAVE_TAG + url)!;
+  assert.equal(old.length, DEMO_LIMITS.peaks);
+  assert.ok(old.every((v) => v >= 0 && v <= 100) && Math.max(...old) === 100);
+  assert.equal(parsePeaks(WAVE_TAG + 'AAAA'.repeat(40)), null); // silence: a plain line
+});

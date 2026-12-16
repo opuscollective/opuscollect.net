@@ -282,6 +282,23 @@
 @container (min-width: 520px) { .snd[data-dock] .snd__title { display: inline; margin-right: 0.45em; } }
 @container (max-width: 519.98px) { .snd[data-dock] .snd__body { grid-template-columns: 54px 36px minmax(0, 1fr) 36px 54px; } .snd[data-dock] .snd__play { width: 44px; height: 44px; } }
 
+/* ---- In the app (src/scripts/sound/mount.ts): the place holds its size before the card is built, a title and a name
+   may be links, a failure says what happened in the card, and a sound that is on its way breathes on the control. */
+.snd[data-sound]:empty { background: var(--fill, rgba(127, 127, 127, 0.1)); box-shadow: none; }
+.snd[data-sound][data-size='post']:empty { min-height: 268px; }
+.snd[data-sound][data-size='compact']:empty { min-height: 96px; }
+.snd[data-sound][data-size='mini']:empty { min-height: 60px; }
+.snd__title a, .snd__by a { color: inherit; text-decoration: none; border-radius: 4px; }
+.snd__title a:focus-visible, .snd__by a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (hover: hover) { .snd__title a:hover, .snd__by a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+.snd__err { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.3; color: var(--snd-ink); }
+.snd[data-size='compact'] .snd__err, .snd[data-size='mini'] .snd__err { display: inline; margin: 0; font-size: inherit; }
+.snd[data-size='compact'] .snd__err::before, .snd[data-size='mini'] .snd__err::before { content: ' · '; }
+.snd[data-state='error'] .snd__wave { opacity: 0.4; }
+.snd[data-busy] .snd__play svg { animation: snd-wait 1.1s ease-in-out infinite; }
+@keyframes snd-wait { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .snd[data-busy] .snd__play svg { animation: none; opacity: 0.6; } }
+
 /* ================= Kept for the playground's waveform comparison ================= */
 /* Profile tracklist: no card. The line of each track on the page itself. */
 .snd[data-size='track'] { --snd-r: 0px; --snd-pad: 0px; background: none; box-shadow: none; overflow: visible; --snd-ink: var(--text); --snd-ink-2: var(--text-2); --snd-ink-3: var(--text-3); }

@@ -418,3 +418,21 @@
 /* Saved: the same rows. */
 .dmr__by { font-size: var(--fs-sub); color: var(--text-3); }
 @media (max-width: 480px) { .dm-long { display: none; } }
+
+/* ── The signature sound card in Demos (Bogo 2026-12-16; src/styles/sound.css). The card carries the title, the name and
+   the details, so the page around it says only what the card does not. ── */
+.dpost--snd { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-4); }
+/* One column in reading order: versions, the card, what it is and what you can do, then the file's own housekeeping. */
+.dpost--snd .dmp__stage, .dpost--snd .dmp__ver:not([hidden]) { display: contents; }
+.dpost--snd .dmv { order: 0; margin: 0; }
+.dpost--snd .dmp__ver > .snd { order: 1; }
+.dpost--snd .dpost__id { order: 2; }
+.dpost--snd .dmp__vmeta, .dpost--snd .dmp__ver > .dmf__acts { order: 3; }
+.dpost--snd .dpost__acts { margin-top: var(--s-4); }
+.dmf > .snd { margin-top: var(--s-1); }
+/* Lists: the compact card is the row; one quiet line under it for what the card does not say. */
+.dml .dmr--snd { display: block; padding: 0 0 var(--s-5); border: 0; }
+.dmr--snd .dmr__meta { margin: var(--s-2) 0 0 var(--s-3); align-items: center; }
+.dmr--snd .dmr__wait { margin-left: var(--s-2); }
+.dmc--snd { padding: 0; background: none; gap: var(--s-2); }
+.dmc--snd .dmc__need, .dmc--snd .dmc__ctx, .dmc--snd .dmc__when { margin-inline: var(--s-3); }

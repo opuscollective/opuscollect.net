@@ -93,6 +93,8 @@ function openFrame(slot: HTMLElement) {
 
 function start(el: HTMLElement, at?: number) {
   closeFrame();
+  // One sound at a time across the page: the signature card's engine (src/scripts/sound/player.ts) listens for this.
+  document.dispatchEvent(new CustomEvent('opus:audio', { detail: 'demo' }));
   const a = ensureAudio();
   const err = el.querySelector<HTMLElement>('[data-err]');
   if (err) err.hidden = true;
@@ -149,6 +151,7 @@ let wired = false;
 export function initPlayers() {
   if (wired) return;
   wired = true;
+  document.addEventListener('opus:audio', (e) => { if ((e as CustomEvent).detail !== 'demo') audio?.pause(); });
   document.addEventListener('click', (e) => {
     const t = e.target as Element;
     const ep = t.closest?.('[data-embed-play]');
