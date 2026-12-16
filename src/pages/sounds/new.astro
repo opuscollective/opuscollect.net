@@ -1,0 +1,399 @@
+---
+/**
+ * Add a demo (Bogo 2026-12-14: "Avoid turning the creation process into a lengthy form"). One screen: where the
+ * audio comes from (Upload audio, or Add link when migration 0047 is here), the name (taken from the file or the
+ * link), who can hear it, and everything else behind one Details. Then a preview of the post exactly as others will
+ * see it, and Publish (or keep it as Only me). Nothing reaches the server before Publish.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ACCEPT, AUDIENCE, AUDIENCE_CHOICES, DEMO_LIMITS, NEEDS, sizeLabel } from '@/lib/demos';
+import { withCap } from '@/lib/integrations';
+import { INSTRUMENTS, KEY_NOTES, MOODS, SOUND_GROUPS, SOUND_KINDS, SOUNDS_ENABLED, hasTempo, instrumentLabel, isKind, isSongKind, kindLabel, moodLabel } from '@/lib/sounds';
+import { soundGlyph } from '@/lib/sound-glyphs';
+import { demosReady, hasAudienceColumns, hasPostColumns, soundsReady, usage } from '@/server/demos';
+import { mediaUrl } from '@/server/profiles';
+import '@/styles/app.css';
+import '@/styles/demos.css';
+import '@/styles/sounds.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/sounds/new' + Astro.url.search)}`);
+const db = Astro.locals.runtime.env.DB;
+if (!(await demosReady(db))) return new Response(null, { status: 404 });
+const [audienceOn, postOn, typed, use, me] = await Promise.all([
+  hasAudienceColumns(db), hasPostColumns(db), soundsReady(db), usage(db, user.id),
+  db.prepare("SELECT display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND kind = 'musician' ORDER BY status = 'published' DESC LIMIT 1").bind(user.id).first<{ name: string; photo: string | null }>(),
+]);
+const W = SOUNDS_ENABLED ? 'sound' : 'demo';
+// "What are you sharing?" first, once types exist here; the choice rides in the address so a refresh keeps it.
+const asked = Astro.url.searchParams.get('kind');
+const kind = typed ? (isKind(asked) ? asked : '') : 'demo';
+const chooser = typed && !kind;
+const songs = !kind || isSongKind(kind);
+const tempo = hasTempo(kind || 'demo');
+const full = use.used >= use.max;
+const mb = Math.floor(DEMO_LIMITS.fileBytes / 1048576);
+const linkHosts = withCap('linkDemo').filter((p) => p.hosts.length).map((p) => p.name).join(', ');
+const audiences = AUDIENCE_CHOICES.filter((v) => audienceOn || (v !== 'connections' && v !== 'link'));
+const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg>';
+---
+<BaseLayout title={chooser ? 'Upload a sound' : 'Upload ' + (typed ? kindLabel(kind).toLowerCase() : W)} description="Add audio to Opus." noindex>
+  <section class="app">
+    <div class="pg dm">
+      <a class="dm__back" href="/sounds"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</a>
+      <header class="pg-head"><h1 class="pg-title" data-head>{chooser ? 'What are you sharing?' : typed ? 'Upload ' + kindLabel(kind).toLowerCase() : 'Upload ' + W}</h1></header>
+      {!user.emailVerified && <p class="notice notice--warn"><b>Confirm your email</b> to upload. <a class="link" href="/verify-email">Confirm it</a></p>}
+      {full && <p class="notice notice--warn"><b>Your demo storage is full.</b> Delete a file you no longer need{postOn ? ', or add a link' : ''}.</p>}
+
+      {chooser && (
+        <div class="snd-kinds">
+          {(Object.keys(SOUND_GROUPS) as (keyof typeof SOUND_GROUPS)[]).map((g) => (
+            <section aria-labelledby={'k-' + g}>
+              <h2 id={'k-' + g}>{SOUND_GROUPS[g]}</h2>
+              <ul role="list">{SOUND_KINDS.filter((k) => k.group === g).map((k) => (
+                <li><a class="snd-pick" href={'/sounds/new?kind=' + k.key}><span class="snd-pick__g" set:html={soundGlyph(k.key)}></span><span class="snd-pick__t"><b>{k.label}</b><small>{k.line}</small></span></a></li>
+              ))}</ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {typed && !chooser && <p class="snd-kindbar"><b>{kindLabel(kind)}</b><a class="link" href="/sounds/new">Change</a></p>}
+
+      {!chooser && <form class="dmn" data-new data-kind={kind} data-songs={songs ? '1' : '0'} data-me={me?.name ?? 'You'} data-photo={mediaUrl(me?.photo ?? null) ?? ''} novalidate>
+        <div class="dmn__main">
+          {postOn && (
+            <div class="dmn__src" role="radiogroup" aria-label="Where the audio is">
+              <label><input type="radio" name="source" value="upload" checked />Upload audio</label>
+              <label><input type="radio" name="source" value="link" />Add link</label>
+            </div>
+          )}
+          <label class="dmn__drop" data-drop data-state="empty" data-src-panel="upload">
+            <input type="file" accept={ACCEPT} data-file class="sr-only" />
+            <span class="dmn__drop-in" data-drop-empty>
+              <span class="dmn__ic" set:html={wave}></span>
+              <b>Choose audio</b>
+              <small class="dmn__hint-drop">or drop a file here</small>
+              <small>MP3, M4A, WAV, FLAC, AIFF or OGG · up to {mb} MB</small>
+            </span>
+            <span class="dmn__picked" data-drop-picked hidden>
+              <span class="dmn__wave" data-wave aria-hidden="true"></span>
+              <span class="dmn__file"><b data-name></b><small data-meta></small></span>
+              <span class="dmn__change" data-change>Change</span>
+              <span class="dmn__bar" data-bar hidden><i data-fill></i></span>
+            </span>
+          </label>
+          {postOn && (
+            <div class="dmn__link" data-src-panel="link" hidden>
+              <label class="field"><span>Link</span><input class="input" name="link" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://untitled.stream/…" /></label>
+              <p class="field__error" data-link-err role="alert" hidden></p>
+              <p class="dmn__note" data-link-note>{linkHosts} or any https link.</p>
+            </div>
+          )}
+          <div class="dmn__err" data-file-err role="alert" hidden>
+            <p data-file-err-t></p>
+            <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-file-retry>Choose another file</button>
+          </div>
+        </div>
+
+        <div class="dmn__side">
+          <label class="field"><span>Name</span><input class="input" name="title" maxlength={DEMO_LIMITS.titleMax} autocomplete="off" placeholder="Untitled idea" required /></label>
+
+          <fieldset class="field">
+            <legend>Who can hear it?</legend>
+            <div class="dm-vis">
+              {audiences.map((v) => (
+                <label><input type="radio" name="audience" value={v} checked={v === 'private'} /><span><b>{AUDIENCE[v].label}</b><small>{AUDIENCE[v].line}</small></span></label>
+              ))}
+            </div>
+          </fieldset>
+
+          <details class="dmn__more">
+            <summary>Details</summary>
+            {postOn && (
+              <div class="field">
+                <span>Artwork</span>
+                <div class="dmn__art">
+                  <span class="dpost__thumb" data-art-thumb><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"/></svg></span>
+                  <label class="btn-app btn-app--sm btn-app--ghost"><span data-art-label>Choose image</span><input type="file" accept="image/*" class="sr-only" data-art /></label>
+                  <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-art-clear hidden>Remove</button>
+                </div>
+              </div>
+            )}
+            <label class="field"><span>Description</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3"></textarea></label>
+            {songs && (
+              <fieldset class="field">
+                <legend>Looking for</legend>
+                <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} /><span>{label}</span></label>)}</div>
+              </fieldset>
+            )}
+            <div class="snd-fields">
+              {tempo && <label class="field"><span>BPM</span><input class="input" name="bpm" inputmode="numeric" maxlength="3" /></label>}
+              <div class="field"><span>Key</span>
+                <div class="snd-keypick">
+                  <select class="input" name="key_note" aria-label="Key note"><option value="">None</option>{KEY_NOTES.map((n) => <option>{n}</option>)}</select>
+                  <select class="input" name="key_mode" aria-label="Major or minor"><option value="major">Major</option><option value="minor">Minor</option></select>
+                </div>
+              </div>
+              <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" /></label>
+              {typed && !songs && <label class="field"><span>Mood</span><select class="input" name="mood"><option value="">None</option>{MOODS.map((m) => <option value={m}>{moodLabel(m)}</option>)}</select></label>}
+              {typed && !songs && <label class="field"><span>Instrument</span><select class="input" name="instrument"><option value="">None</option>{INSTRUMENTS.map((m) => <option value={m}>{instrumentLabel(m)}</option>)}</select></label>}
+            </div>
+            <label class="check" data-src-panel="upload"><input type="checkbox" name="downloadable" checked /><span>Collaborators you add can download it</span></label>
+          </details>
+
+          <label class="check"><input type="checkbox" name="rights" required /><span>I made this, or I have the right to share it.</span></label>
+
+          <p class="notice notice--error form-status" data-status role="alert"></p>
+          <button class="btn-app btn-app--block" type="submit" data-save disabled={!user.emailVerified}>Preview</button>
+          <p class="dmn__foot" data-src-panel="upload">Listeners can record what they hear. {sizeLabel(use.used)} of {sizeLabel(use.max)} used.</p>
+        </div>
+      </form>}
+
+      {/* The post as others will see it. Same pieces as the Demo page; nothing is saved until Publish. */}
+      {!chooser && <section class="dmprev" data-preview hidden aria-label="Preview">
+        <header class="dpost">
+          <div class="dpost__art" data-p-art></div>
+          <div class="dpost__id">
+            <p class="dmp__state"><span>{typed ? kindLabel(kind) : 'Demo'}</span><span data-p-aud></span></p>
+            <h2 class="pg-title dmp__title" data-p-title></h2>
+            <div class="dmp__by"><span class="person person--sm"><span class="person__pic st-blank" data-p-pic></span><span class="person__t"><b data-p-me></b></span></span></div>
+            <p class="dmp__chips" data-p-needs></p>
+            <p class="dmp__meta" data-p-meta></p>
+            <p class="dmp__ctx" data-p-ctx></p>
+          </div>
+        </header>
+        <div class="dmprev__player" data-p-player></div>
+        <p class="dmn__note" data-p-linknote hidden></p>
+        <p class="dmn__note" data-p-who></p>
+        <div class="dmn__bar" data-p-bar hidden><i data-p-fill></i></div>
+        <p class="notice notice--error form-status" data-p-status role="alert"></p>
+        <div class="dmprev__acts">
+          <button class="btn-app" type="button" data-publish>Publish</button>
+          <button class="btn-app btn-app--ghost" type="button" data-keep>Keep as Only me</button>
+          <button class="btn-app btn-app--ghost" type="button" data-back>Edit</button>
+        </div>
+      </section>}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { measure, problemWith, sendFile, titleFrom, type Measured } from '@/scripts/demo-upload';
+  import { initPlayers, pauseAll } from '@/scripts/demo-player';
+  import { prepareImage } from '@/scripts/image';
+  import { normKey, instrumentLabel, moodLabel } from '@/lib/sounds';
+  import { AUDIENCE, clock, needLabel, parsePeaks, playerHtml, linkPlayerHtml, sizeLabel, wavePath, type Audience } from '@/lib/demos';
+  import { parseDemoLink, listenName, titleFromLink } from '@/lib/integrations';
+  initPlayers();
+
+  const form = document.querySelector<HTMLFormElement>('[data-new]');
+  const prev = document.querySelector<HTMLElement>('[data-preview]');
+  if (form && prev) {
+    const $ = <T extends HTMLElement>(s: string, r: ParentNode = form) => r.querySelector<T>(s)!;
+    const input = $<HTMLInputElement>('[data-file]'), err = $('[data-file-err]'), status = $('[data-status]'), save = $<HTMLButtonElement>('[data-save]');
+    const drop = $('[data-drop]');
+    const title = form.elements.namedItem('title') as HTMLInputElement;
+    const linkIn = form.querySelector<HTMLInputElement>('input[name=link]');
+    const locked = save.disabled;
+    let file: File | null = null, measured: Promise<Measured> | null = null, art: Blob | null = null, artUrl = '', blobUrl = '', busy = false, autoTitle = '';
+    const src = () => ((form.querySelector<HTMLInputElement>('input[name=source]:checked')?.value ?? 'upload') as 'upload' | 'link');
+    const toast = (t: string, o?: { error?: boolean }) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, o);
+
+    const showSrc = () => {
+      const s = src();
+      form.querySelectorAll<HTMLElement>('[data-src-panel]').forEach((el) => { el.hidden = el.dataset.srcPanel !== s; });
+      const h = document.querySelector<HTMLElement>('[data-head]')!;
+      if (s === 'link') h.textContent = h.textContent!.replace(/^Upload/, 'Add'); else h.textContent = h.textContent!.replace(/^Add/, 'Upload');
+      err.hidden = true; status.textContent = '';
+    };
+    form.querySelectorAll<HTMLInputElement>('input[name=source]').forEach((r) => r.addEventListener('change', showSrc));
+
+    const show = (s: 'empty' | 'reading' | 'ready' | 'uploading') => {
+      drop.dataset.state = s;
+      $('[data-drop-empty]').hidden = s !== 'empty';
+      $('[data-drop-picked]').hidden = s === 'empty';
+    };
+    const reveal = (el: HTMLElement, focus = false) => {
+      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (focus) el.focus({ preventScroll: true });
+    };
+    const problem = (msg: string) => { $('[data-file-err-t]').textContent = msg; err.hidden = false; reveal(drop); };
+    const setTitle = (t: string) => { if (t && (!title.value.trim() || title.value === autoTitle)) { title.value = t; autoTitle = t; } };
+
+    const pick = (f: File | null) => {
+      err.hidden = true; status.textContent = '';
+      if (!f) return;
+      const p = problemWith(f);
+      if (p) { problem(p); input.value = ''; return; }
+      file = f;
+      show('reading');
+      $('[data-name]').textContent = f.name;
+      $('[data-meta]').textContent = sizeLabel(f.size) + ' · reading the waveform…';
+      $('[data-wave]').innerHTML = '';
+      setTitle(titleFrom(f.name));
+      const m = (measured = measure(f));
+      void m.then((r) => {
+        if (measured !== m) return;
+        if (!r.ms) { problem('This browser couldn’t read that file. Try an MP3, M4A or WAV.'); file = null; input.value = ''; show('empty'); return; }
+        show('ready');
+        $('[data-meta]').textContent = sizeLabel(f.size) + ' · ' + clock(r.ms);
+        const peaks = parsePeaks(r.peaks);
+        if (peaks) $('[data-wave]').innerHTML = `<svg viewBox="0 0 ${peaks.length * 3} 100" preserveAspectRatio="none"><path d="${wavePath(peaks)}"/></svg>`;
+      });
+    };
+    input.addEventListener('change', () => pick(input.files?.[0] ?? null));
+    $('[data-file-retry]').addEventListener('click', () => input.click());
+    drop.addEventListener('click', (e) => { if (busy) e.preventDefault(); });
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); if (!busy) drop.classList.add('is-over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); if (!busy) pick(e.dataTransfer?.files?.[0] ?? null); });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => e.preventDefault());
+
+    // The link: checked as it is typed (the same rule the server applies); the name comes from its own words.
+    const linkErr = form.querySelector<HTMLElement>('[data-link-err]'), linkNote = form.querySelector<HTMLElement>('[data-link-note]');
+    const linkHint = linkNote?.textContent ?? '';
+    const checkLink = (strict: boolean) => {
+      if (!linkIn || !linkErr || !linkNote) return null;
+      const v = linkIn.value.trim();
+      if (!v) { linkErr.hidden = true; linkNote.textContent = linkHint; return null; }
+      const c = parseDemoLink(v);
+      if (!c.ok) { if (strict) { linkErr.textContent = c.error; linkErr.hidden = false; } return null; }
+      linkErr.hidden = true;
+      linkNote.innerHTML = '';
+      const b = document.createElement('b'); b.textContent = listenName(c.provider, c.url);
+      linkNote.append('This link will open on ', b, '. Upload the audio to play it inside Opus.');
+      setTitle(titleFromLink(c.url));
+      return c;
+    };
+    linkIn?.addEventListener('input', () => checkLink(false));
+    linkIn?.addEventListener('change', () => checkLink(true));
+
+    // Artwork: cropped square, shrunk and re-encoded here (which drops every tag); sent only on Publish.
+    const artIn = form.querySelector<HTMLInputElement>('[data-art]');
+    const thumb = form.querySelector<HTMLElement>('[data-art-thumb]'), artClear = form.querySelector<HTMLButtonElement>('[data-art-clear]');
+    const thumbBlank = thumb?.innerHTML ?? '';
+    artIn?.addEventListener('change', async () => {
+      const f = artIn.files?.[0]; if (!f) return;
+      try {
+        art = await prepareImage(f, 1200, 'square');
+        if (artUrl) URL.revokeObjectURL(artUrl);
+        artUrl = URL.createObjectURL(art);
+        thumb!.innerHTML = ''; const img = new Image(64, 64); img.src = artUrl; img.alt = ''; thumb!.append(img);
+        form.querySelector('[data-art-label]')!.textContent = 'Change'; artClear!.hidden = false;
+      } catch (x) { toast((x as Error).message, { error: true }); }
+      artIn.value = '';
+    });
+    artClear?.addEventListener('click', () => { art = null; if (artUrl) URL.revokeObjectURL(artUrl); artUrl = ''; thumb!.innerHTML = thumbBlank; artClear.hidden = true; form.querySelector('[data-art-label]')!.textContent = 'Choose image'; });
+
+    const fd = () => new FormData(form);
+    const keyOf = () => { const n = String(fd().get('key_note') ?? ''); return n ? normKey(n + ' ' + String(fd().get('key_mode') ?? 'major')) : ''; };
+    const audience = () => (fd().get('audience') as Audience) || 'private';
+
+    // Step 1 → preview.
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy || locked) return;
+      status.textContent = '';
+      const s = src();
+      let link: ReturnType<typeof checkLink> = null;
+      if (s === 'upload') { if (!file || !measured) { problem('Choose the audio first.'); return; } }
+      else { link = checkLink(true); if (!link) { if (!linkIn!.value.trim()) { linkErr!.textContent = 'Paste the link first.'; linkErr!.hidden = false; } reveal(linkIn!, true); return; } }
+      if (!title.value.trim()) { status.textContent = 'Give it a name.'; reveal(title, true); return; }
+      const rights = form.elements.namedItem('rights') as HTMLInputElement;
+      if (!rights.checked) { status.textContent = 'Confirm that this is yours to share.'; reveal(rights.closest('label') ?? rights); rights.focus({ preventScroll: true }); return; }
+      const d = fd();
+      const m = s === 'upload' ? await measured! : null;
+      if (s === 'upload' && !m!.ms) { problem('This browser couldn’t read that file. Try an MP3, M4A or WAV.'); return; }
+      const peaks = s === 'upload' && m ? parsePeaks(m.peaks) : null;
+      const P = (sel: string) => prev.querySelector<HTMLElement>(sel)!;
+      // No artwork on an upload: the player's own measured waveform is the picture, never drawn twice.
+      P('[data-p-art]').hidden = !artUrl && !!peaks;
+      P('[data-p-art]').parentElement!.classList.toggle('dpost--noart', !artUrl && !!peaks);
+      P('[data-p-art]').className = 'dpost__art' + (artUrl ? '' : peaks ? ' dpost__art--wave' : ' dpost__art--none');
+      P('[data-p-art]').innerHTML = artUrl ? `<img src="${artUrl}" alt="" width="320" height="320">` : peaks
+        ? `<svg viewBox="0 0 ${peaks.length * 3} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${wavePath(peaks)}"/></svg>`
+        : '<svg class="dpost__mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"/></svg>';
+      P('[data-p-title]').textContent = title.value.trim();
+      P('[data-p-me]').textContent = form.dataset.me || 'You';
+      const pic = P('[data-p-pic]');
+      if (form.dataset.photo) { pic.classList.remove('st-blank'); pic.style.backgroundImage = `url("${form.dataset.photo.replace(/"/g, '%22')}")`; }
+      P('[data-p-aud]').textContent = AUDIENCE[audience()].label;
+      const needs = d.getAll('needs').map(String);
+      P('[data-p-needs]').replaceChildren(...needs.map((n) => Object.assign(document.createElement('span'), { textContent: needLabel(n) })));
+      P('[data-p-needs]').hidden = !needs.length;
+      const bpm = Math.round(Number(d.get('bpm')));
+      const meta = [bpm >= 30 && bpm <= 300 ? bpm + ' BPM' : '', keyOf(), String(d.get('genre') ?? '').trim(), moodLabel(String(d.get('mood') ?? '')), instrumentLabel(String(d.get('instrument') ?? ''))].filter(Boolean).join(' · ');
+      P('[data-p-meta]').textContent = meta; P('[data-p-meta]').hidden = !meta;
+      const ctx = String(d.get('context') ?? '').trim();
+      P('[data-p-ctx]').textContent = ctx; P('[data-p-ctx]').hidden = !ctx;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (s === 'upload') {
+        blobUrl = URL.createObjectURL(file!);
+        P('[data-p-player]').innerHTML = playerHtml({ src: blobUrl, title: title.value.trim(), ms: m!.ms, peaks, size: 'lg' });
+        P('[data-p-linknote]').hidden = true;
+      } else {
+        P('[data-p-player]').innerHTML = linkPlayerHtml({ url: link!.url, provider: link!.provider, name: listenName(link!.provider, link!.url), title: title.value.trim(), size: 'lg' });
+        P('[data-p-linknote]').textContent = 'This link will open on ' + listenName(link!.provider, link!.url) + '. Upload the audio to play it inside Opus.';
+        P('[data-p-linknote]').hidden = false;
+      }
+      const aud = audience();
+      P('[data-p-who]').textContent = AUDIENCE[aud].line;
+      prev.querySelector<HTMLElement>('[data-keep]')!.hidden = aud === 'private';
+      prev.querySelector<HTMLElement>('[data-publish]')!.textContent = aud === 'private' ? 'Save' : 'Publish';
+      P('[data-p-status]').textContent = '';
+      form.hidden = true; prev.hidden = false;
+      document.querySelector<HTMLElement>('[data-head]')!.textContent = 'Preview';
+      window.scrollTo({ top: 0 });
+      prev.querySelector<HTMLElement>('[data-publish]')!.focus({ preventScroll: true });
+    });
+
+    prev.querySelector('[data-back]')!.addEventListener('click', () => {
+      if (busy) return;
+      pauseAll(); prev.hidden = true; form.hidden = false; showSrc(); window.scrollTo({ top: 0 });
+    });
+
+    // Publish: make the Demo, send the audio (uploads), then the artwork. A failure says what happened and keeps everything.
+    const publish = async (asPrivate: boolean) => {
+      if (busy) return;
+      const btn = prev.querySelector<HTMLButtonElement>(asPrivate ? '[data-keep]' : '[data-publish]')!;
+      const st = prev.querySelector<HTMLElement>('[data-p-status]')!, bar = prev.querySelector<HTMLElement>('[data-p-bar]')!, fill = prev.querySelector<HTMLElement>('[data-p-fill]')!;
+      busy = true; btn.setAttribute('data-busy', ''); prev.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+      st.textContent = '';
+      pauseAll();
+      const s = src(), d = fd();
+      let made: { id?: string; href?: string; error?: string } = {};
+      try {
+        const r = await fetch('/api/demos', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+          source: s, link: s === 'link' ? linkIn!.value.trim() : undefined,
+          title: title.value, needs: d.getAll('needs'), audience: asPrivate ? 'private' : d.get('audience'), context: d.get('context'), bpm: d.get('bpm'), musicKey: keyOf(), genre: d.get('genre'),
+          kind: form.dataset.kind, mood: d.get('mood') ?? undefined, instrument: d.get('instrument') ?? undefined, rights: true }) });
+        made = (await r.json().catch(() => ({}))) as typeof made;
+        if (!r.ok || !made.id) throw new Error(made.error || 'That didn’t save. Please try again.');
+        let href = made.href || '/sounds/' + made.id;
+        if (s === 'upload') {
+          bar.hidden = false;
+          const up = await sendFile(made.id, file!, await measured!, { role: 'version' }, (f) => { fill.style.width = Math.round(f * 100) + '%'; btn.textContent = `Uploading ${Math.round(f * 100)}%`; });
+          if (!d.get('downloadable')) await fetch(`/api/demos/${made.id}/files/${up.fileId}`, { method: 'PATCH', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ downloadable: false }) }).catch(() => undefined);
+        }
+        if (art) {
+          const ra = await fetch(`/api/demos/${made.id}/art`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg' }, body: art }).catch(() => null);
+          if (!ra?.ok) sessionStorage.setItem('opus.demo.toast', 'Published. The artwork didn’t upload; add it from Edit.');
+        }
+        if (!sessionStorage.getItem('opus.demo.toast')) sessionStorage.setItem('opus.demo.toast', asPrivate || audience() === 'private' ? 'Saved. Only you can hear it.' : 'Published');
+        location.href = href;
+      } catch (x) {
+        // A Demo made but whose audio never arrived stays invisible ("pending") and is swept later; nothing is half public.
+        st.textContent = (x as Error).message;
+        toast((x as Error).message, { error: true });
+        bar.hidden = true; fill.style.width = '0';
+        busy = false; btn.removeAttribute('data-busy'); prev.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false));
+        btn.textContent = asPrivate ? 'Keep as Only me' : audience() === 'private' ? 'Save' : 'Publish';
+      }
+    };
+    prev.querySelector('[data-publish]')!.addEventListener('click', () => void publish(false));
+    prev.querySelector('[data-keep]')!.addEventListener('click', () => void publish(true));
+    showSrc();
+  }
+</script>

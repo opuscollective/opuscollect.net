@@ -3,6 +3,7 @@
  * The rules here are pure so they can be tested (tests/demos.test.ts); src/server/demos.ts applies them to every request.
  */
 import { esc } from './html.ts';
+import { SOUNDS_ENABLED } from './sounds.ts';
 
 /** Demos for real members. Off = no navigation, pages answer 404, the API refuses. The migration gate (`demosReady`) is separate. */
 export const DEMOS_ENABLED = true;
@@ -227,9 +228,9 @@ export function titleSlug(title: string): string {
 }
 /** The last path part: "waiting-on-you-aB3_x9Qz". A title with no words is the short id alone. */
 export const demoSlug = (title: string, id: string) => { const w = titleSlug(title); return (w ? w + '-' : '') + shortId(id); };
-/** The canonical address. Without a published handle the Demo stays at /demos/<id>. `k` (private-link token) is carried. */
-export function demoPath(d: { id: string; title: string; handle: string | null | undefined }, k?: string | null): string {
-  const base = d.handle ? `/${d.handle}/demos/${demoSlug(d.title, d.id)}` : `/demos/${d.id}`;
+/** The canonical address. Without a published handle the Demo stays at /sounds/<id> (/demos/<id> with Sounds off). `k` (private-link token) is carried. */
+export function demoPath(d: { id: string; title: string; handle: string | null | undefined }, k?: string | null, root: 'sounds' | 'demos' = SOUNDS_ENABLED ? 'sounds' : 'demos'): string {
+  const base = d.handle ? `/${d.handle}/${root}/${demoSlug(d.title, d.id)}` : `/${root}/${d.id}`;
   return k ? base + '?k=' + encodeURIComponent(k) : base;
 }
 /**

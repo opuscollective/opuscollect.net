@@ -11,7 +11,7 @@
 const ROUTES = [
   '404', 'about', 'account', 'airplay', 'api', 'bookings', 'business', 'c', 'calendar', 'charts', 'clans', 'collective', 'community', 'demos', 'directory', 'events',
   'feedback', 'fonts', 'forgot-password', 'future', 'home', 'index', 'invite', 'join', 'lab', 'legal', 'm', 'media', 'music', 'musicians', 'network', 'opportunities', 'organizations', 'party', 'projects',
-  'r', 'releases', 'reset-password', 'services', 'sessions', 'sign-in', 'sign-up', 'sitemap', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world',
+  'r', 'releases', 'reset-password', 'services', 'sessions', 'sign-in', 'sign-up', 'sitemap', 'sounds', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world',
   // public/ and build output
   'data', 'icons', 'images', 'favicon', 'site', 'robots', '_astro', '_worker',
 ];

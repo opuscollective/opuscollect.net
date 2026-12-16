@@ -40,7 +40,7 @@ async function target(db: D1Database, kind: ReportKind, raw: string): Promise<Ta
   if (kind === 'demo') {
     if (!(await hasTable(db, 'demos'))) return null;
     const r = await one<{ id: string; title: string; owner_user_id: string }>('SELECT id, title, owner_user_id FROM demos WHERE id = ?', raw);
-    return r ? { id: r.id, label: r.title, href: `/demos/${r.id}`, ownerId: r.owner_user_id } : null;
+    return r ? { id: r.id, label: r.title, href: `/sounds/${r.id}`, ownerId: r.owner_user_id } : null;
   }
   if (kind === 'session') {
     const r = await one<{ id: string; title: string; host_user_id: string }>('SELECT id, title, host_user_id FROM open_sessions WHERE id = ?', raw);

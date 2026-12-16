@@ -54,7 +54,7 @@ export async function worldNow(env: Env, profileId: string, viewer: SessionUser)
       const action = locked && role === null ? { label: 'Room is locked', href: pr.href, quiet: true } : actionFor(role, pr.href, pr.people - 1 >= pr.spots, self);
       return { href: pr.href, title: pr.title, line: presenceLine(pr) + (pr.private ? ' · Private' : locked ? ' · Locked' : ''), startedAt: pr.startedAt, faces: pr.faces, kicker: pr.hosting ? 'Hosting' : 'In Session', action };
     })().catch(() => null),
-    DEMOS_ENABLED ? listPublicDemos(env.DB, viewer, { ownerId: owner, max: 3 }).catch(() => []) : Promise.resolve([]),
+    DEMOS_ENABLED ? listPublicDemos(env.DB, viewer, { ownerId: owner, max: 3, filter: { kinds: ['demo', 'verse', 'remix'] } }).catch(() => []) : Promise.resolve([]),
     listProfileServices(env, profileId, false, viewer.id).catch(() => []),
   ]);
   return {

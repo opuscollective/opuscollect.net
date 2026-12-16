@@ -1,0 +1,74 @@
+/* Sounds (the Opus Sound Library): only what is particular to it. Pages, tabs, rows, cards, sheets and states are the shared pieces. */
+
+/* Type tiles: one swipe row, a line glyph over the name. */
+ul.shelf.snd-types { margin: 0 0 var(--s-5); padding: 2px 0 6px; scroll-padding-inline: 0; }
+.snd-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: var(--s-3); width: 132px; min-height: 88px; padding: 14px 16px; border-radius: var(--r-card); background: var(--fill); color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); line-height: 1.2; text-decoration: none; transition: background-color var(--m-hover), color var(--m-hover); }
+.snd-tile__g { display: inline-flex; color: var(--text); }
+.snd-tile[aria-current] { background: var(--text); color: var(--bg); }
+.snd-tile[aria-current] .snd-tile__g { color: var(--bg); }
+@media (hover: hover) { .snd-tile:hover:not([aria-current]) { background: var(--fill-2); color: var(--text); } }
+.snd-tile:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 640px) { .snd-tile { width: 120px; } }
+
+/* The filter row: at most four quick controls and Filters. Wraps, so a popover is never clipped by a scroller. */
+.snd-bar { position: relative; margin: 0 0 var(--s-4); }
+.snd-ctls { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.snd-ctl { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h-ctl-sm); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; list-style: none; transition: background-color var(--m-hover), color var(--m-hover); }
+.snd-ctl::-webkit-details-marker { display: none; }
+.snd-ctl.is-on { background: var(--text); color: var(--bg); }
+@media (hover: hover) { .snd-ctl:hover:not(.is-on) { background: var(--fill-2); color: var(--text); } }
+.snd-ctl:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.snd-pop > summary { user-select: none; }
+.snd-pop[open] > summary:not(.is-on) { background: var(--fill-2); color: var(--text); }
+.snd-pop__body { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; display: grid; gap: var(--s-3); width: 320px; max-width: calc(100vw - 2 * var(--s-4)); padding: var(--s-4); }
+@media (min-width: 700px) { .snd-pop { position: relative; } .snd-pop__body { top: calc(100% + 8px); } }
+@media (max-width: 699px) { .snd-pop { position: static; } .snd-pop__body { width: 100%; } }
+.snd-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.snd-pair .field, .snd-pair .input { width: 100%; min-width: 0; }
+#snd-more .sheet__body > * + * { margin-top: var(--s-5); }
+#snd-more fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#snd-more legend { margin-bottom: var(--s-3); padding: 0; }
+.snd-pair [hidden] { display: none; }
+.snd-pop .field, .snd-pop .check { margin: 0; }
+
+/* Active filters: removable chips. */
+.snd-active { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-4); padding: 0; }
+.snd-chip { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h-ctl-sm); padding: 0 12px 0 14px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+.snd-chip svg { color: var(--text-3); }
+@media (hover: hover) { .snd-chip:hover svg { color: var(--text); } }
+.snd-chip:focus-visible, .snd-clear:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.snd-clear { display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 8px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: underline; text-underline-offset: 3px; }
+
+.snd-count { margin: 0 0 var(--s-3); color: var(--text-3); font-size: var(--fs-sub); }
+.snd-kind { margin: 0; color: var(--text-3); font-size: var(--fs-meta); font-weight: var(--fw-ui); }
+.snd-facts { margin: 0; color: var(--text-2); font-size: var(--fs-sub); }
+.dmo--even > .dmc:first-child { grid-column: auto; }
+.dmo--even > .dmc:first-child .dmc__t { font-size: var(--fs-head); letter-spacing: -0.025em; line-height: 1.15; }
+.dmo--even > .dmc:first-child .dp--sm .dp__wave { height: 56px; }
+@media (max-width: 760px) { .dmo { grid-template-columns: minmax(0, 1fr); } }
+
+/* Upload: what are you sharing. */
+.snd-kinds { display: grid; gap: var(--s-6); margin: 0 0 var(--s-6); }
+.snd-kinds h2 { margin: 0 0 var(--s-3); font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+.snd-kinds ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-2); }
+.snd-pick { display: flex; align-items: center; gap: var(--s-4); width: 100%; min-height: 64px; padding: 12px 16px; border: 0; border-radius: var(--r-card); background: var(--fill); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover); }
+.snd-pick__g { flex: none; display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: var(--r-pill); background: var(--fill-2); }
+.snd-pick__t { display: grid; gap: 2px; min-width: 0; }
+.snd-pick__t b { font-size: var(--fs-body); font-weight: var(--fw-title); }
+.snd-pick__t small { color: var(--text-2); font-size: var(--fs-meta); line-height: 1.35; }
+@media (hover: hover) { .snd-pick:hover { background: var(--fill-2); } }
+.snd-pick:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.snd-kindbar { display: flex; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-5); }
+.snd-kindbar b { font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
+.snd-keypick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.snd-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.snd-fields [hidden] { display: none; }
+.snd-fields .field { margin: 0; }
+
+/* A sound's own page and a profile's Sounds. */
+.snd-type { color: var(--text-2); }
+.snd-pchips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-4); }
+.snd-pchips button { min-height: var(--h-ctl-sm); padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+.snd-pchips button[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+.snd-pchips button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .snd-pchips button:hover:not([aria-pressed='true']) { background: var(--fill-2); color: var(--text); } }

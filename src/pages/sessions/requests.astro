@@ -66,7 +66,7 @@ const groups = [
                   <p class="sr__when"><b>{r.when}</b> {r.zone} · {money(r.minutes)}</p>
                   {r.location && <p class="sr__meta">{r.mode === 'remote' ? 'Link or note' : 'Where'}: {r.location}</p>}
                   {r.details && <p class="sr__details">{r.details}</p>}
-                  {r.ref && <p class="sr__meta">About {r.ref.kind === 'demo' ? 'a Demo' : 'a work'}{r.ref.title ? ': ' : ''}{r.ref.title && (r.ref.href ? <a href={r.ref.href}>{r.ref.title}</a> : r.ref.title)}</p>}
+                  {r.ref && <p class="sr__meta">About {r.ref.kind === 'demo' ? 'a sound' : 'a work'}{r.ref.title ? ': ' : ''}{r.ref.title && (r.ref.href ? <a href={r.ref.href}>{r.ref.title}</a> : r.ref.title)}</p>}
                   {r.note && <p class="sr__meta">“{r.note}”</p>}
                   <div class="sr__acts">
                     {r.actions.includes('accept') && <button class="btn-app btn-app--sm" type="button" data-act="accept">Accept</button>}

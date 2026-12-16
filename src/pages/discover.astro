@@ -16,6 +16,7 @@ import Ask from '@/components/discover/Ask.astro';
 import { ago, needLabel, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { lookingLine } from '@/lib/discover';
 import { SCOPES } from '@/lib/discover-search';
+import { kindLabel } from '@/lib/sounds';
 import { INTENTS } from '@/lib/intent';
 import { facePic } from '@/lib/person';
 import { esc } from '@/lib/html';
@@ -77,8 +78,9 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         <search class="dv-find" data-find>
           <label class="dv-find__f">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
-            <input type="search" name="q" placeholder="Search creatives, demos, sessions, studios" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-q />
+            <input type="search" name="q" placeholder="Search people, sounds, sessions, studios" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-q />
           </label>
+          <div class="dv-find__facts" role="group" aria-label="Read from your search" data-facts hidden></div>
           <div class="dv-find__scopes" role="group" aria-label="Search in">
             {scopes.map((sc, i) => <button type="button" class="dv-chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={sc.key}>{sc.label}</button>)}
           </div>
@@ -130,7 +132,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           {b === 'lead' && d.lead && (
             <article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
               <div class="dv-lead__top">
-                <p class="dv-lead__k">{d.lead.item.needs.length ? <><span class="dv-k">Needs</span>{' '}{needs(d.lead.item)}</> : <span class="dv-k">Demo</span>}</p>
+                <p class="dv-lead__k">{d.lead.item.needs.length ? <><span class="dv-k">Needs</span>{' '}{needs(d.lead.item)}</> : <span class="dv-k">{kindLabel(d.lead.item.card.kind)}</span>}</p>
                 <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
               </div>
               {d.lead.item.card.art && <img class="dm-thumb" src={d.lead.item.card.art} alt="" width="56" height="56" loading="lazy" />}
@@ -164,7 +166,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 
           {b === 'people' && people.length > 0 && (
             <section class="dv-sec" aria-labelledby="dv-people">
-              <div class="sec-head"><h2 id="dv-people">Creatives</h2><a href="/world">See all</a></div>
+              <div class="sec-head"><h2 id="dv-people">People</h2><a href="/world">See all</a></div>
               <ul class="prow dv-shelf dv-people" role="list" data-prow="dv-people">
                 {people.map(({ item: p, why }) => (
                   <Person portrait pid={p.pid} className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
@@ -178,7 +180,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 
           {b === 'demos' && (
             <section class="dv-sec" aria-labelledby="dv-demos">
-              <div class="sec-head"><h2 id="dv-demos">Demos</h2><a href="/demos?tab=open">See all</a></div>
+              <div class="sec-head"><h2 id="dv-demos">Sounds</h2><a href="/sounds?tab=explore">See all</a></div>
               <ul class="shelf dv-shelf dv-demos" role="list">
                 {d.demos.map(({ item: x, why }) => (
                   <li class="dv-dm" data-item={x.key}>
@@ -218,7 +220,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           {b === 'opportunities' && (
             <section class="dv-sec" aria-labelledby="dv-opp">
               <div class="sec-head"><h2 id="dv-opp">Paid opportunities</h2></div>
-              <p class="dv-note">Demos and sessions are unpaid unless you both agree.</p>
+              <p class="dv-note">Sounds and sessions are unpaid unless you both agree.</p>
               <ul class="dv-ups" role="list">
                 {d.opportunities.map(({ item: o, why }) => (
                   <li class="dv-up dv-up--paid" data-item={o.key}>
@@ -312,7 +314,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         </section>
         <section class="dv-sec2">
           <h3>How Discover orders things</h3>
-          <p>From what you pick here, your specialty, city, genres and connections. Private Demos, messages and files are never used, and taps are not tracked.</p>
+          <p>From what you pick here, your specialty, city, genres and connections. Private sounds, messages and files are never used, and taps are not tracked.</p>
         </section>
         <section class="dv-sec2">
           <h3>Hidden</h3>
@@ -327,6 +329,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 
 <script>
   import { watchLive } from '@/scripts/live-status';
+  import { removeWords } from '@/lib/sounds';
   watchLive();
   import { initPlayers } from '@/scripts/demo-player';
   initPlayers();
@@ -336,19 +339,27 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
     const find = document.querySelector<HTMLElement>('[data-find]');
     if (find) {
       type Hit = { key: string; type: string; title: string; sub: string; href: string; img: string | null; round: boolean; live?: boolean; paid?: boolean; verified?: boolean; tags: string[] };
-      type Res = { hits: Hit[]; filters: string[]; total: number };
+      type Res = { scope: string; hits: Hit[]; filters: string[]; total: number; chips: { label: string; words: string }[]; suggested: string | null };
+      const facts = find.querySelector<HTMLElement>('[data-facts]')!;
       const q = find.querySelector<HTMLInputElement>('[data-q]')!, out = find.querySelector<HTMLElement>('[data-out]')!, filters = find.querySelector<HTMLElement>('[data-filters]')!;
       const feed = document.querySelector<HTMLElement>('[data-feed]');
       const esc = (t: string) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
       const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
-      const TYPE: Record<string, string> = { people: 'Creative', demos: 'Demo', sessions: 'Session', studios: 'Studio', services: 'Paid', works: 'Release' };
-      let scope = 'all', on = new Set<string>(), last: Res | null = null, turn = 0, timer = 0;
+      const TYPE: Record<string, string> = { people: 'Person', demos: 'Sound', sessions: 'Session', studios: 'Studio', services: 'Paid', works: 'Release' };
+      let scope = 'all', mode: 'auto' | 'manual' = 'auto', on = new Set<string>(), last: Res | null = null, turn = 0, timer = 0;
       const row = (h: Hit) => '<li><a class="dv-hit' + (h.live ? ' is-live' : '') + '" href="' + esc(h.href) + '">'
         + '<span class="dv-hit__pic' + (h.round ? ' dv-hit__pic--round' : '') + (h.img ? '' : ' st-blank') + '"' + (h.img ? ' style="background-image:url(&quot;' + esc(cssUrl(h.img)) + '&quot;)"' : '') + '></span>'
         + '<span class="dv-hit__b"><b>' + esc(h.title) + '</b><small>' + esc(h.sub) + '</small></span>'
         + '<span class="dv-hit__k' + (h.live ? ' dv-hit__k--live' : '') + '">' + (h.live ? 'Live' : scope === 'all' || h.paid ? TYPE[h.type] ?? '' : '') + '</span></a></li>';
+      const shownScope = () => find.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.scope === scope)));
+      const drawFacts = () => {
+        const cs = last?.chips ?? [];
+        facts.hidden = !cs.length;
+        facts.innerHTML = cs.map((c, i) => '<button type="button" class="dv-chip dv-chip--x" data-fact="' + i + '" aria-label="Remove ' + esc(c.label) + '">' + esc(c.label) + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>').join('');
+      };
       const draw = () => {
         if (!last) return;
+        drawFacts();
         const hits = last.hits.filter((h) => [...on].every((t) => h.tags.includes(t)));
         filters.hidden = !last.filters.length;
         filters.innerHTML = last.filters.map((t) => '<button type="button" class="dv-chip dv-chip--f" aria-pressed="' + on.has(t) + '" data-filter="' + esc(t) + '">' + esc(t) + '</button>').join('');
@@ -357,16 +368,19 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           : '<p class="dv-find__none">' + (q.value.trim() ? 'Nothing on Discover matches “' + esc(q.value.trim()) + '” right now.' : 'Nothing here yet.') + '</p>';
       };
       const run = async () => {
-        const term = q.value.trim(), idle = !term && scope === 'all';
+        const term = q.value.trim(), idle = !term && (mode === 'auto' || scope === 'all');
         out.hidden = idle; if (feed) feed.hidden = !idle;
-        if (idle) { filters.hidden = true; last = null; return; }
+        if (idle) { filters.hidden = true; facts.hidden = true; last = null; scope = 'all'; shownScope(); return; }
         const mine = ++turn;
         out.setAttribute('aria-busy', 'true');
         try {
-          const r = await fetch('/api/search?scope=' + encodeURIComponent(scope) + '&q=' + encodeURIComponent(term), { credentials: 'same-origin' });
+          const r = await fetch('/api/search?scope=' + encodeURIComponent(mode === 'auto' ? 'all' : scope) + (mode === 'auto' ? '&auto=1' : '') + '&q=' + encodeURIComponent(term), { credentials: 'same-origin' });
           if (mine !== turn) return;
           if (!r.ok) throw new Error();
-          last = (await r.json()) as Res; on = new Set([...on].filter((t) => last!.filters.includes(t)));
+          last = (await r.json()) as Res;
+          // The sentence may have said where it belongs ("120 bpm drum loops" is Sounds); the member can switch back at once.
+          if (mode === 'auto') { scope = last.scope; shownScope(); }
+          on = new Set([...on].filter((t) => last!.filters.includes(t)));
           draw();
         } catch { if (mine === turn) { filters.hidden = true; out.innerHTML = '<p class="dv-find__none">Search didn’t load. <button class="link dv-linkbtn" type="button" data-retry>Try again</button></p>'; } }
         finally { if (mine === turn) out.removeAttribute('aria-busy'); }
@@ -376,7 +390,8 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       find.addEventListener('click', (e) => {
         const t = e.target as HTMLElement;
         const s = t.closest<HTMLElement>('[data-scope]'), f = t.closest<HTMLElement>('[data-filter]');
-        if (s) { scope = s.dataset.scope!; on.clear(); find.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-pressed', String(b === s))); run(); }
+        if (s) { scope = s.dataset.scope!; mode = 'manual'; on.clear(); shownScope(); run(); }
+        else if (t.closest('[data-fact]')) { const c = last?.chips[Number(t.closest<HTMLElement>('[data-fact]')!.dataset.fact)]; if (c) { q.value = removeWords(q.value, c.words); q.focus(); run(); } }
         else if (f) { const k = f.dataset.filter!; on.has(k) ? on.delete(k) : on.add(k); draw(); Array.from(filters.querySelectorAll<HTMLElement>('[data-filter]')).find((x) => x.dataset.filter === k)?.focus(); }
         else if (t.closest('[data-retry]')) run();
       });

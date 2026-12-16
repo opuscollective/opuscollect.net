@@ -17,6 +17,7 @@ import { guideFor, photoSrc } from '@/data/city-guides';
 import { tzForPlace } from '@/lib/place-tz';
 import { mediaUrl } from './profiles';
 import { demosReady, listMyDemos, type DemoCard } from './demos';
+import { kindLabel } from '@/lib/sounds';
 import { mySessionRows } from './live';
 import { listPublicEvents, type EventView } from './events';
 import { discover, type PersonItem, type SessionItem } from './discover';
@@ -78,7 +79,7 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
   const seated = (r: HapRow) => r.role === 'host' || r.role === 'going';
   for (const s of mine.filter((r) => r.live && seated(r)).slice(0, 1)) jump.push({ key: s.key, kind: 'live', title: s.title, sub: 'Live now', href: s.href, img: s.image, round: true, session: s });
   const own = demos.mine.filter((x) => !x.finished && !removed.has(x.id)).slice(0, 3);
-  for (const x of own) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: 'Demo', href: x.href, img: x.art, icon: 'wave', demo: x });
+  for (const x of own) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: x.kind === 'demo' ? 'Unfinished song' : kindLabel(x.kind), href: x.href, img: x.art, icon: 'wave', demo: x });
   for (const s of mine.filter((r) => !r.live).slice(0, 2)) jump.push({ key: s.key, kind: 'session', title: s.title, sub: s.role === 'invited' ? 'Invited' : 'Session', href: s.href, img: s.image, round: true, session: s });
   for (const x of demos.shared.filter((x) => !x.finished).slice(0, 2)) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: x.owner.name, href: x.href, img: x.art, icon: 'wave', demo: x });
   // Someone starting out: their real first steps lead (finish the profile, confirm the email), then the first Demo.
@@ -86,7 +87,7 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
   for (const s of first) jump.unshift({ key: 'start:' + s.key, kind: 'start', title: s.title, sub: 'Start here', href: s.href, img: null, icon: 'person', step: s });
   // The first Demo, offered only to someone who can upload one now (the same gates the upload form has).
   const canDemo = !!profile && user.emailConfirmed && (await soft(demosReady(db), false));
-  if (canDemo && !demos.mine.length && !demos.shared.length) jump.splice(first.length + jump.filter((j) => j.kind === 'live').length, 0, { key: 'start:demo', kind: 'start', title: 'Upload demo', sub: 'Demo', href: '/demos/new', img: null, icon: 'plus', line: 'Only you can hear it until you choose otherwise.' });
+  if (canDemo && !demos.mine.length && !demos.shared.length) jump.splice(first.length + jump.filter((j) => j.kind === 'live').length, 0, { key: 'start:demo', kind: 'start', title: 'Upload sound', sub: 'Sound', href: '/sounds/new', img: null, icon: 'plus', line: 'Only you can hear it until you choose otherwise.' });
   const place = profile?.place_id ? PLACE_BY_ID.get(profile.place_id) : undefined;
   const metro = place ? PLACE_BY_ID.get(place.metroId) ?? place : undefined;
   if (metro) {

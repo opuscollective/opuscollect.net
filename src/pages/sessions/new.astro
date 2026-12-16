@@ -76,7 +76,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
           <section class="osn__step" data-step="what">
             <h2><i aria-hidden="true"></i>The session</h2>
             <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required autocapitalize="words" placeholder="Name it: Writing Session, R&B" value={seed ? `${seed.title} Session`.slice(0, 80) : remote ? `${profile.displayName}’s Session`.slice(0, 80) : undefined} /></label>
-            {seed && <p class="osn__demo"><span class="label">Working on</span><a class="link" href={'/demos/' + seed.id}>{seed.title}</a>{seed.invite && <span class="osn__with">with {seed.invite.name}, invite only</span>}</p>}
+            {seed && <p class="osn__demo"><span class="label">Working on</span><a class="link" href={'/sounds/' + seed.id}>{seed.title}</a>{seed.invite && <span class="osn__with">with {seed.invite.name}, invite only</span>}</p>}
             {!remote && <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>}
             {!remote && <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>}
           </section>

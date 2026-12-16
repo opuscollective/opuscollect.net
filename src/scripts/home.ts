@@ -48,7 +48,7 @@ function jump(sec: HTMLElement) {
   const uid = root?.dataset.uid || '';
   const have = new Set(Array.from(panels.querySelectorAll<HTMLAnchorElement>('a[href]')).map((a) => a.getAttribute('href')!.split('?')[0]));
   const room = Math.max(0, 10 - tiles().length);
-  const KIND: Record<Recent['kind'], string> = { profile: 'Profile', studio: 'Studio', demo: 'Demo', session: 'Session' };
+  const KIND: Record<Recent['kind'], string> = { profile: 'Profile', studio: 'Studio', demo: 'Sound', session: 'Session' };
   const acts = (r: Recent) => {
     const a = (label: string, href: string, ghost = true) => '<a class="btn-app' + (ghost ? ' btn-app--ghost' : '') + '" href="' + esc(href) + '">' + label + '</a>';
     if (r.kind === 'profile') return a('View profile', r.href, false) + (r.handle ? '<button class="btn-app btn-app--ghost" type="button" data-message-handle="' + esc(r.handle) + '">Message</button>' : '');

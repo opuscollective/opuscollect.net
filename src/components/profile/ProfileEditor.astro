@@ -12,7 +12,7 @@ const doors = [
   { t: 'Identity', s: 'Name, photo, profession, city, bio', href: '/account/profile' },
   { t: 'Photos', s: 'Add, remove', href: '/account/photos' },
   { t: 'Releases and credits', s: 'Add or correct your work', href: '/works/mine' },
-  { t: 'Demos', s: 'Upload, replace audio, visibility', href: '/demos' },
+  { t: 'Sounds', s: 'Upload, replace audio, visibility', href: '/sounds' },
   { t: 'Socials and links', s: 'Where else to find you', href: '/account/page#links' },
   ...(reqReady ? [{ t: 'Availability', s: 'Hours, session types, who can ask', href: '/account/availability' }] : []),
 ];
@@ -28,11 +28,11 @@ const doors = [
         <select class="input" name="featured" data-ed-in>
           <option value="" selected={!page.featured}>Latest release (automatic)</option>
           {releases.length > 0 && <optgroup label="Releases">{releases.map((x) => <option value={x.id} selected={page.featured === x.id}>{x.title}{x.sub ? ' · ' + x.sub : ''}</option>)}</optgroup>}
-          {demos.length > 0 && <optgroup label="Demos">{demos.map((x) => <option value={'demo:' + x.id} selected={page.featured === 'demo:' + x.id}>{x.title} · {x.sub}</option>)}</optgroup>}
+          {demos.length > 0 && <optgroup label="Sounds">{demos.map((x) => <option value={'demo:' + x.id} selected={page.featured === 'demo:' + x.id}>{x.title} · {x.sub}</option>)}</optgroup>}
           {credits.length > 0 && <optgroup label="Contributions">{credits.map((x) => <option value={x.id} selected={page.featured === x.id}>{x.title}{x.sub ? ' · ' + x.sub : ''}</option>)}</optgroup>}
         </select>
       </label>
-      <p class="ed__hint">A featured Demo shows only to people who may hear it.</p>
+      <p class="ed__hint">A featured sound shows only to people who may hear it.</p>
     </div>
     <div class="ed__col">
       <details class="ed__fold" open>

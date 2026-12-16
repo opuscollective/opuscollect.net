@@ -11,6 +11,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import RequestSession from '@/components/profile/RequestSession.astro';
 import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, AUDIENCE, AUDIENCE_CHOICES, ago, fileKindLabel, needLabel, playerHtml, linkPlayerHtml, sizeLabel, demoPreviewMeta } from '@/lib/demos';
+import { INSTRUMENTS, MOODS, SOUND_GROUPS, SOUND_KINDS, instrumentLabel, isSongKind, kindLabel, moodLabel } from '@/lib/sounds';
 import { listenName } from '@/lib/integrations';
 import type { DemoFile, DemoPage } from '@/server/demos';
 import { listMyReleases } from '@/server/releases';
@@ -19,6 +20,7 @@ import { publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
 import '@/styles/app.css';
 import '@/styles/demos.css';
+import '@/styles/sounds.css';
 
 interface Props { page: DemoPage; path: string }
 const { page, path } = Astro.props;
@@ -27,7 +29,7 @@ const env = Astro.locals.runtime.env;
 const db = env.DB;
 // Paid help is a separate thing from collaboration: one quiet door for the owner, only when Services is on.
 const paidOn = await servicesReady(env);
-const { demo: d, access: a, versions, files, contributions, collaborators, requests, notes, sessions, work, audienceOn, linkToken, k, postOn, saved } = page;
+const { demo: d, access: a, versions, files, contributions, collaborators, requests, notes, sessions, work, audienceOn, linkToken, k, postOn, saved, soundsOn } = page;
 const owner = a.role === 'owner', collab = a.role === 'collab', listener = a.role === 'listener', inside = owner || collab;
 const removed = d.status === 'removed';
 // The private link (owner) and the share address always point at this page, never at a provider.
@@ -42,7 +44,9 @@ const waiting = owner ? requests.filter((r) => r.status === 'pending') : [];
 const toStart = owner ? requests.filter((r) => r.status === 'accepted' && r.kind === 'session') : [];
 const fresh = owner ? contributions.filter((c) => c.review === 'new') : [];
 const play = (f: DemoFile, label: string, size?: 'lg' | 'sm') => playerHtml({ src: f.src, title: d.title, by: f.by.name, ms: f.ms, peaks: f.peaks, size, label });
-const meta = [d.bpm ? `${d.bpm} BPM` : '', d.musicKey, d.genre].filter(Boolean).join(' · ');
+const songs = isSongKind(d.kind);
+const typeName = kindLabel(d.kind);
+const meta = [d.bpm ? `${d.bpm} BPM` : '', d.musicKey, d.genre, d.mood ? moodLabel(d.mood) : '', d.instrument ? instrumentLabel(d.instrument) : ''].filter(Boolean).join(' · ');
 const REVIEW = { new: 'New', changes: 'Changes asked', accepted: 'In the record', '': '' } as const;
 const href = (p: { handle: string | null }) => (p.handle ? '/' + p.handle : null);
 const sesState = { live: 'Live now', upcoming: 'Coming up', past: 'Ended', canceled: 'Canceled' } as const;
@@ -62,13 +66,13 @@ const first = d.owner.name.split(' ')[0];
 const preview = demoPreviewMeta({ visibility: d.visibility, status: d.status, title: d.title, ownerName: d.owner.name, context: d.context, artwork: null, url: shareUrl });
 const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
 ---
-<BaseLayout title={d.title} description={preview?.description ?? 'A demo on Opus.'} image={preview?.image ?? undefined} social={!!preview} noindex>
+<BaseLayout title={d.title + ' · ' + typeName} description={preview?.description ?? 'A ' + typeName.toLowerCase() + ' on Opus.'} image={preview?.image ?? undefined} social={!!preview} noindex>
   {!owner && !collab && !removed && !k && d.visibility === 'public' && <RecentMark uid={user.id} kind="demo" href={path.split('?')[0]!} title={d.title} sub={d.owner.name} img={d.art} />}
   <section class="app">
-    <article class="pg dm dmp" data-demo={d.id} data-k={k ?? undefined} data-path={path}>
-      <a class="dm__back" href={listener ? '/demos?tab=open' : '/demos'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Demos</a>
+    <article class="pg dm dmp" data-demo={d.id} data-songs={songs ? '1' : '0'} data-k={k ?? undefined} data-path={path}>
+      <a class="dm__back" href={listener ? '/sounds?tab=explore' : '/sounds'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Sounds</a>
 
-      {removed && <p class="notice notice--error"><b>Opus took this demo down.</b> Only you can see it.</p>}
+      {removed && <p class="notice notice--error"><b>Opus took this sound down.</b> Only you can see it.</p>}
 
       <header class:list={['dpost', { 'dpost--noart': !d.art && peaks }]}>
         {/* No artwork on an upload: the player's measured waveform is the picture, never drawn twice. */}
@@ -79,12 +83,12 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
         <div class="dpost__id">
           <p class="dmp__state">
             {inside && <span class:list={['dmr__vis', `dmr__vis--${d.visibility}`]}>{AUDIENCE[d.audience].label}</span>}
-            {work ? <span>Finished</span> : <span>Demo</span>}
+            {work ? <span>Finished</span> : <span class="snd-type">{typeName}</span>}
             <span>{ago(d.updatedAt)}</span>
           </p>
           <h1 class="pg-title dmp__title">{d.title}</h1>
           <div class="dmp__by"><Person name={d.owner.name} href={href(d.owner)} photo={d.owner.photo} size="sm" /></div>
-          {d.needs.length > 0 && !work && <p class="dmp__chips" aria-label="Looking for">{d.needs.map((n) => <span>{needLabel(n)}</span>)}</p>}
+          {d.needs.length > 0 && !work && songs && <p class="dmp__chips" aria-label="Looking for">{d.needs.map((n) => <span>{needLabel(n)}</span>)}</p>}
           {meta && <p class="dmp__meta">{meta}</p>}
           {work && <p class="dmp__done"><b>Released as</b> <a class="link" href={work.href}>{work.title}</a></p>}
 
@@ -121,7 +125,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                   {listener && !work && !reqC && <button class="menu__row" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Ask to contribute</button>}
                   {cur?.canDownload && <a class="menu__row" href={cur.src + (cur.src.includes('?') ? '&' : '?') + 'download=1'} download>Download</a>}
                   {!owner && <button class="menu__row" type="button" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>}
-                  {owner && <button class="menu__row menu__row--danger" type="button" data-delete data-confirm="Remove this demo?" data-confirm-text="The demo, its audio, artwork and every file are deleted for everyone." data-confirm-yes="Remove">Remove</button>}
+                  {owner && <button class="menu__row menu__row--danger" type="button" data-delete data-confirm="Remove this sound?" data-confirm-text="The sound, its audio, artwork and every file are deleted for everyone." data-confirm-yes="Remove">Remove</button>}
                 </div>
               </details>
             )}
@@ -240,7 +244,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                     <li>
                       <Person name={n.by.name} href={href(n.by)} photo={n.by.photo} size="sm" line={ago(n.at)} />
                       <p>{n.body}</p>
-                      {(n.mine || owner) && <button type="button" class="dmp__x" data-act={JSON.stringify({ action: 'unnote', noteId: n.id })} data-confirm="Delete this note?" data-confirm-text="It disappears for everyone on this demo." data-confirm-yes="Delete note">Delete</button>}
+                      {(n.mine || owner) && <button type="button" class="dmp__x" data-act={JSON.stringify({ action: 'unnote', noteId: n.id })} data-confirm="Delete this note?" data-confirm-text="It disappears for everyone on this sound." data-confirm-yes="Delete note">Delete</button>}
                     </li>
                   ))}
                 </ul>
@@ -320,7 +324,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                         <div class="dmp__perm">
                           <label class="dmf__tog"><input type="checkbox" checked={c.canDownload} data-collab={c.userId} data-perm="canDownload" />Download</label>
                           <label class="dmf__tog"><input type="checkbox" checked={c.canContribute} data-collab={c.userId} data-perm="canContribute" />Contribute</label>
-                          <button type="button" class="dmp__x is-danger" data-act={JSON.stringify({ action: 'remove', userId: c.userId })} data-confirm={'Remove ' + c.name + '?'} data-confirm-text="They lose access to this demo straight away. You can add them again later." data-confirm-yes="Remove">Remove</button>
+                          <button type="button" class="dmp__x is-danger" data-act={JSON.stringify({ action: 'remove', userId: c.userId })} data-confirm={'Remove ' + c.name + '?'} data-confirm-text="They lose access to this sound straight away. You can add them again later." data-confirm-yes="Remove">Remove</button>
                         </div>
                       )}
                     </li>
@@ -348,8 +352,8 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
           )}
 
           <footer class="dmp__foot o-9">
-            {collab && <button type="button" data-act={JSON.stringify({ action: 'leave' })} data-confirm="Leave this demo?" data-confirm-text="You lose access to its files. The owner can add you again." data-confirm-yes="Leave" data-then="/demos">Leave this demo</button>}
-            {owner && removed && <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this demo?" data-confirm-text="The demo and every file in it are removed for good." data-confirm-yes="Delete demo">Delete demo</button>}
+            {collab && <button type="button" data-act={JSON.stringify({ action: 'leave' })} data-confirm="Leave this sound?" data-confirm-text="You lose access to its files. The owner can add you again." data-confirm-yes="Leave" data-then="/sounds">Leave this demo</button>}
+            {owner && removed && <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this sound?" data-confirm-text="The sound and every file in it are removed for good." data-confirm-yes="Delete sound">Delete sound</button>}
           </footer>
         </aside>
       </div>
@@ -376,7 +380,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
         </dialog>
       )}
 
-      {canBook && avail && d.owner.handle && <RequestSession handle={d.owner.handle} name={d.owner.name} avail={avail} refs={[{ v: 'demo:' + d.id, label: d.title + ' (demo)' }]} />}
+      {canBook && avail && d.owner.handle && <RequestSession handle={d.owner.handle} name={d.owner.name} avail={avail} refs={[{ v: 'demo:' + d.id, label: d.title + ' (' + typeName.toLowerCase() + ')' }]} />}
 
       {listener && !work && (
         <dialog class="sheet" id="sheet-ask">
@@ -426,16 +430,29 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                 )}
                 {collaborators.length > 0 && <small>Only me closes it to people you added, at once.</small>}
               </fieldset>
-              <fieldset class="field">
+              {soundsOn && (
+                <label class="field"><span>Type</span>
+                  <select class="input" name="kind">
+                    {(Object.keys(SOUND_GROUPS) as (keyof typeof SOUND_GROUPS)[]).map((g) => <optgroup label={SOUND_GROUPS[g]}>{SOUND_KINDS.filter((x) => x.group === g).map((x) => <option value={x.key} selected={d.kind === x.key}>{x.label}</option>)}</optgroup>)}
+                  </select>
+                </label>
+              )}
+              {songs && <fieldset class="field">
                 <legend>Needs</legend>
                 <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} checked={d.needs.includes(k)} /><span>{label}</span></label>)}</div>
-              </fieldset>
+              </fieldset>}
               <label class="field"><span>Note</span><textarea class="textarea" name="context" maxlength={DEMO_LIMITS.contextMax} rows="3">{d.context}</textarea></label>
               <div class="dmn__trio">
                 <label class="field"><span>BPM</span><input class="input" name="bpm" inputmode="numeric" maxlength="3" value={d.bpm ?? ''} /></label>
                 <label class="field"><span>Key</span><input class="input" name="musicKey" maxlength="16" value={d.musicKey} /></label>
                 <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" value={d.genre} /></label>
               </div>
+              {soundsOn && (
+                <div class="snd-fields">
+                  <label class="field"><span>Mood</span><select class="input" name="mood"><option value="">None</option>{MOODS.map((m) => <option value={m} selected={d.mood === m}>{moodLabel(m)}</option>)}</select></label>
+                  <label class="field"><span>Instrument</span><select class="input" name="instrument"><option value="">None</option>{INSTRUMENTS.map((m) => <option value={m} selected={d.instrument === m}>{instrumentLabel(m)}</option>)}</select></label>
+                </div>
+              )}
               <p class="notice notice--error form-status" data-edit-status role="alert"></p>
               <p class="dmp__hint">Listeners can record what they hear, and a download can’t be taken back. Going Private or removing someone stops access at once.</p>
             </form>
@@ -455,9 +472,9 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
             </div>
 
             <div class="dmp__danger">
-              <h3>Delete this demo</h3>
+              <h3>Delete this sound</h3>
               <p>Removes it and every file, for everyone.</p>
-              <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this demo?" data-confirm-text="The demo and every file in it are removed for good." data-confirm-yes="Delete demo">Delete demo</button>
+              <button class="btn-app btn-app--ghost btn-app--danger" type="button" data-delete data-confirm="Delete this sound?" data-confirm-text="The sound and every file in it are removed for good." data-confirm-yes="Delete sound">Delete sound</button>
             </div>
           </div>
           <div class="sheet__foot"><button class="btn-app btn-app--ghost" type="button" data-sheet-close>Close</button><button class="btn-app" type="submit" form="demo-edit">Save</button></div>
@@ -540,7 +557,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
       const ch = t.closest<HTMLElement>('[data-changes]');
       if (ch) { const f = root.querySelector<HTMLFormElement>(`[data-changes-form="${ch.dataset.changes}"]`); if (f) { f.hidden = !f.hidden; f.querySelector('input')?.focus(); } return; }
       const gone = t.closest<HTMLElement>('[data-delete]');
-      if (gone) void (async () => { if (await sure(gone)) void run(gone, () => api('DELETE', ''), '/demos', 'Demo deleted'); })();
+      if (gone) void (async () => { if (await sure(gone)) void run(gone, () => api('DELETE', ''), '/sounds', 'Deleted'); })();
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
@@ -592,7 +609,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
       const btn = root.querySelector<HTMLElement>('button[form="demo-edit"]');
       st.textContent = ''; btn?.setAttribute('data-busy', '');
       try {
-        const r = await api('PATCH', '', { title: fd.get('title'), ...(fd.get('link') !== null ? { link: fd.get('link') } : {}), ...(fd.get('audience') === 'people' ? { visibility: 'shared' } : { audience: fd.get('audience') }), needs: fd.getAll('needs'), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') });
+        const r = await api('PATCH', '', { title: fd.get('title'), ...(fd.get('link') !== null ? { link: fd.get('link') } : {}), ...(fd.get('audience') === 'people' ? { visibility: 'shared' } : { audience: fd.get('audience') }), ...(fd.get('kind') !== null ? { kind: fd.get('kind'), mood: fd.get('mood'), instrument: fd.get('instrument') } : {}), ...(root.dataset.songs === '1' ? { needs: fd.getAll('needs') } : {}), context: fd.get('context'), bpm: fd.get('bpm'), musicKey: fd.get('musicKey'), genre: fd.get('genre') });
         sessionStorage.setItem('opus.demo.toast', 'Saved');
         const to = (r as { href?: string }).href;
         if (to && to.split('?')[0] !== location.pathname) location.href = to + (fd.get('audience') === 'link' ? '#settings' : '');
@@ -682,7 +699,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
             b.type = 'button'; b.className = 'person';
             const pic = document.createElement('span'); pic.className = 'person__pic' + (p.photo ? '' : ' st-blank'); if (p.photo) pic.style.backgroundImage = `url("${p.photo.replace(/"/g, '%22')}")`;
             const tx = document.createElement('span'); tx.className = 'person__t';
-            const nm = document.createElement('b'); nm.textContent = p.name; const sm = document.createElement('small'); sm.textContent = p.specialty ?? 'Add to this demo';
+            const nm = document.createElement('b'); nm.textContent = p.name; const sm = document.createElement('small'); sm.textContent = p.specialty ?? 'Add to this sound';
             tx.append(nm, sm); b.append(pic, tx);
             b.addEventListener('click', async () => {
               b.disabled = true;
@@ -712,7 +729,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
         try {
           const r = await fetch('/api/demos/' + id, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'save', on, ...(k ? { k } : {}) }) });
           if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'That didn’t save.');
-          say(on ? 'Saved to your demos' : 'Removed from saved');
+          say(on ? 'Saved to your library' : 'Removed from saved');
         } catch (x) { b.setAttribute('aria-pressed', String(!on)); b.querySelector('[data-save-t]')!.textContent = !on ? 'Saved' : 'Save'; say((x as Error).message, { error: true }); }
         b.removeAttribute('data-busy');
       });

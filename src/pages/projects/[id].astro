@@ -41,7 +41,7 @@ const po = pay.test ? 'Test payout' : 'Payout';
 const WHAT: Record<string, string> = {
   inquire: 'asked about this', propose: 'sent a proposal', accept: 'accepted the proposal', decline: 'declined', withdraw: 'withdrew', paid: pm + ' received', deliver: 'marked it delivered',
   revise: 'asked for changes', complete: 'approved the delivery', cancel: 'cancelled the project', dispute: 'raised a problem', refund: pm + ' refunded', release: po + ' sent to ' + (role === 'provider' && !admin ? 'you' : p.provider.name.split(' ')[0]),
-  release_failed: po + ' not sent yet. It is asked again when this page is opened', workroom: 'linked a Demo for files', chargeback: 'The card’s bank disputed the payment', refunded: pm + ' refunded',
+  release_failed: po + ' not sent yet. It is asked again when this page is opened', workroom: 'linked a sound for files', chargeback: 'The card’s bank disputed the payment', refunded: pm + ' refunded',
   resolve_complete: 'Opus reviewed this and completed it', resolve_cancel: 'Opus reviewed this and cancelled it', payment_mismatch: 'A payment did not match the agreed price and was not accepted',
   payment_returned: 'A payment arrived that this project could not use and was sent back',
 };
@@ -99,7 +99,7 @@ const body = (o: unknown) => JSON.stringify(o);
         {ok('deliver') && (
           <label class="field" style="margin-top:var(--s-4)"><span>Note with your delivery (optional)</span><textarea class="textarea" data-note maxlength="1000" placeholder="Where the files are, anything they should know."></textarea></label>
         )}
-        {ok('deliver') && !p.demoId && <p class="sv-fine">No files are linked to this project yet. Link a Demo under Work together so {first} can download the delivery, or say in the note where the files are.</p>}
+        {ok('deliver') && !p.demoId && <p class="sv-fine">No files are linked to this project yet. Link a sound under Work together so {first} can download the delivery, or say in the note where the files are.</p>}
 
         {showTestPay && (
           <div class="pj-test">
@@ -153,16 +153,16 @@ const body = (o: unknown) => JSON.stringify(o);
           <h2>Work together</h2>
           <div class="pj-now__a" style="margin-top:var(--s-2)">
             {p.other.handle && <button class="btn-app btn-app--ghost" type="button" data-message-handle={p.other.handle}>Message {first}</button>}
-            {p.demoId && <a class="btn-app btn-app--ghost" href={'/demos/' + p.demoId}>Open the files</a>}
+            {p.demoId && <a class="btn-app btn-app--ghost" href={'/sounds/' + p.demoId}>Open the files</a>}
           </div>
           {!p.demoId && p.status !== 'completed' && (
             myDemos.length > 0 ? (
               <form class="sv-form" data-room novalidate style="max-width:420px">
-                <label class="field"><span>Share files through one of your Demos</span><select class="input select" name="demoId">{myDemos.map((d) => <option value={d.id}>{d.title}</option>)}</select><small>{first} will be able to listen, download and send files back on that Demo. Versions and files stay there.</small></label>
+                <label class="field"><span>Share files through one of your sounds</span><select class="input select" name="demoId">{myDemos.map((d) => <option value={d.id}>{d.title}</option>)}</select><small>{first} will be able to listen, download and send files back on that Demo. Versions and files stay there.</small></label>
                 <div data-status class="form-status"></div>
-                <button class="btn-app btn-app--ghost" type="submit">Use this Demo</button>
+                <button class="btn-app btn-app--ghost" type="submit">Use this sound</button>
               </form>
-            ) : <p class="sv-fine" style="margin-top:var(--s-3)">Files move through Demos, so versions stay private and in order. <a class="link" href="/demos/new">Add the audio as a Demo</a> first. When you come back to this page, you can choose it here to share it with {first}.</p>
+            ) : <p class="sv-fine" style="margin-top:var(--s-3)">Files move through Sounds, so versions stay private and in order. <a class="link" href="/sounds/new">Add the audio as a sound</a> first. When you come back to this page, you can choose it here to share it with {first}.</p>
           )}
         </section>
       )}

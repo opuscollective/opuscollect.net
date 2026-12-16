@@ -1,0 +1,304 @@
+---
+/**
+ * Sounds, the Opus Sound Library (Bogo 2026-12-16; was Demos). Two tabs: Explore (public sounds, filtered by type,
+ * tempo, key, genre, mood, instrument) and Your library (yours, shared with you, saved, asked). Every filter is a plain
+ * GET parameter, so the page works without a script and a filtered view can be shared. Rows play in place; one audio
+ * element for the page. No likes, play counts, rankings or followers anywhere: newest first.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Person from '@/components/ui/Person.astro';
+import SoundRow from '@/components/sounds/SoundRow.astro';
+import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, linkPlayerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
+import { INSTRUMENTS, KEY_NOTES, MOODS, SOUND_GROUPS, SOUND_KINDS, SOUNDS_ENABLED, instrumentLabel, kindLabel, kindPlural, moodLabel, parseKey } from '@/lib/sounds';
+import { soundGlyph } from '@/lib/sound-glyphs';
+import { FILTER_PARAMS, activeChips, hrefWithout, readSoundQuery, toFilter } from '@/lib/sound-filters';
+import { demosReady, hasPostColumns, listMyDemos, listPublicDemos, listSaved, soundsReady, type DemoCard } from '@/server/demos';
+import '@/styles/app.css';
+import '@/styles/demos.css';
+import '@/styles/sounds.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/sign-in?next=${encodeURIComponent('/sounds' + Astro.url.search)}`);
+const db = Astro.locals.runtime.env.DB;
+if (!(await demosReady(db))) return new Response(null, { status: 404 });
+const W = SOUNDS_ENABLED ? 'Sounds' : 'Demos';
+const [postOn, typed] = await Promise.all([hasPostColumns(db), soundsReady(db)]);
+const sp = Astro.url.searchParams;
+const legacy = sp.get('tab');
+const f = readSoundQuery(sp);
+const filtered = FILTER_PARAMS.some((p) => sp.has(p));
+let failed = false;
+let my: Awaited<ReturnType<typeof listMyDemos>> | null = null;
+let saved: DemoCard[] = [];
+let open: DemoCard[] = [];
+// The tab: asked for, else your library when you have anything of your own or saved, else Explore.
+const asked = legacy === 'explore' || legacy === 'open' ? 'explore' : legacy === 'library' || legacy === 'yours' || legacy === 'saved' ? 'library' : filtered ? 'explore' : '';
+let tab: 'explore' | 'library' = asked === 'explore' ? 'explore' : 'library';
+try {
+  if (asked !== 'explore') {
+    [my, saved] = await Promise.all([listMyDemos(db, user), postOn ? listSaved(db, user) : Promise.resolve([] as DemoCard[])]);
+    if (!asked) tab = my.mine.length || my.shared.length || my.asked.length || saved.length ? 'library' : 'explore';
+  }
+  if (tab === 'explore') open = await listPublicDemos(db, user, { need: f.need, notMine: true, max: 60, filter: toFilter(f) });
+} catch (e) { console.error('sounds', e); failed = true; }
+
+const needsLine = (n: NeedKey[]) => n.map(needLabel).join(', ');
+const player = (d: DemoCard) => d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
+const facts = (d: DemoCard) => [d.bpm ? d.bpm + ' BPM' : '', d.musicKey, d.genre, d.mood ? moodLabel(d.mood) : '', d.instrument ? instrumentLabel(d.instrument) : ''].filter(Boolean).join(' · ');
+const askedWord = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Not this time' } as const;
+const chips = activeChips(f);
+const curSp = new URLSearchParams(sp); curSp.set('tab', 'explore');
+const basePath = '/sounds';
+const q = (set: Record<string, string>) => { const n = new URLSearchParams(sp); n.set('tab', 'explore'); for (const [k, v] of Object.entries(set)) v ? n.set(k, v) : n.delete(k); return basePath + '?' + n.toString(); };
+const more = [f.mood, f.instrument, f.needs ? '1' : ''].filter(Boolean).length;
+const chev = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const down = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const x = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const sliders = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg>';
+const keyNote = f.key ? parseKey(f.key)!.note : '', keyMode = f.key ? parseKey(f.key)!.mode : 'major';
+const bpmLabel = chips.find((c) => c.drop[0] === 'bpm_min')?.label ?? '';
+const yoursCount = my ? my.mine.length : 0;
+---
+<BaseLayout title={W} description="Sounds on Opus." noindex>
+  <section class="app">
+    <div class="pg dm snd">
+      <header class="pg-head">
+        <h1 class="pg-title">{W}</h1>
+        <div class="pg-acts"><a class="btn-app" href="/sounds/new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Upload</a></div>
+      </header>
+      <nav class="tabs" aria-label={W}>
+        <a class="tabs__tab" data-nav href="/sounds?tab=explore" aria-current={tab === 'explore' ? 'page' : undefined}>Explore</a>
+        <a class="tabs__tab" data-nav href="/sounds?tab=library" aria-current={tab === 'library' ? 'page' : undefined}>Your library{tab === 'library' && yoursCount > 0 && <span class="tabs__n">{yoursCount}</span>}</a>
+      </nav>
+
+      <div data-view>
+      {failed && (
+        <div class="state state--error">
+          <h3>{W} didn’t load</h3>
+          <p>Your music is safe.</p>
+          <div class="state__acts"><a class="btn-app btn-app--ghost" href={Astro.url.pathname + Astro.url.search}>Try again</a></div>
+        </div>
+      )}
+
+      {tab === 'library' && my && (!my.mine.length && !my.shared.length && !my.asked.length && !saved.length ? (
+        <div class="state dm__empty">
+          <span class="state__ic" set:html={wave}></span>
+          <h3>Nothing here yet</h3>
+          <p>Private until you share it.</p>
+          <div class="state__acts"><a class="btn-app" href="/sounds/new">Upload a sound</a><a class="btn-app btn-app--ghost" href="/sounds?tab=explore">Explore</a></div>
+        </div>
+      ) : (
+        <>
+          {my.mine.length > 0 && <ul class="dml" role="list">{my.mine.map((d) => (
+            <SoundRow d={d} typed={typed}>{d.waiting > 0 && <a class="dmr__wait" href={d.href + '#waiting'}>{d.waiting} waiting on you</a>}</SoundRow>
+          ))}</ul>}
+          {my.mine.length === 0 && (
+            <div class="state state--plain"><h3>Nothing of yours yet</h3><div class="state__acts"><a class="btn-app" href="/sounds/new">Upload a sound</a></div></div>
+          )}
+
+          {my.shared.length > 0 && (
+            <section class="pg-sec">
+              <div class="sec-head"><h2>Shared with you</h2></div>
+              <ul class="dml" role="list">{my.shared.map((d) => <SoundRow d={d} by typed={typed} />)}</ul>
+            </section>
+          )}
+
+          {saved.length > 0 && (
+            <section class="pg-sec">
+              <div class="sec-head"><h2>Saved</h2></div>
+              <ul class="dml" role="list">{saved.map((d) => <SoundRow d={d} by typed={typed} />)}</ul>
+            </section>
+          )}
+
+          {my.asked.length > 0 && (
+            <section class="pg-sec">
+              <div class="sec-head"><h2>You asked</h2></div>
+              <ul class="dml" role="list">
+                {my.asked.map((d) => (
+                  <li class="dmr">
+                    <div class="dmr__t">
+                      <a class="dmr__name" href={d.href}>{d.title}</a>
+                      <p class="dmr__meta"><span>{d.owner.name}</span><span>{d.ask === 'session' ? 'Session' : 'To contribute'}</span><span class={d.request === 'accepted' ? 'dmr__vis dmr__vis--public' : ''}>{askedWord[d.request]}</span></p>
+                    </div>
+                    {d.current ? <div class="dmr__p"><Fragment set:html={player(d)} /></div> : <div></div>}
+                    <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <p class="dm__use">{sizeLabel(my.usage.used)} of {sizeLabel(my.usage.max)} used</p>
+        </>
+      ))}
+
+      {tab === 'explore' && !failed && (
+        <>
+          {typed && (
+            <ul class="shelf snd-types" role="list" aria-label="Types">
+              <li><a class="snd-tile" data-nav href={q({ kind: '' })} aria-current={!f.kind ? 'true' : undefined}><span class="snd-tile__g" set:html={soundGlyph('all')}></span><span>All</span></a></li>
+              {SOUND_KINDS.map((k) => <li><a class="snd-tile" data-nav href={q({ kind: k.key })} aria-current={f.kind === k.key ? 'true' : undefined}><span class="snd-tile__g" set:html={soundGlyph(k.key)}></span><span>{k.label}</span></a></li>)}
+            </ul>
+          )}
+
+          <form class="snd-bar" method="get" action="/sounds" data-filters>
+            <input type="hidden" name="tab" value="explore" />
+            {f.need && <input type="hidden" name="need" value={f.need} />}
+            {f.q && <input type="hidden" name="q" value={f.q} />}
+            <div class="snd-ctls">
+              {typed && (
+                <details class="snd-pop" data-pop>
+                  <summary class:list={['snd-ctl', { 'is-on': !!f.kind }]}><span>{f.kind ? kindLabel(f.kind) : 'Type'}</span><Fragment set:html={down} /></summary>
+                  <div class="snd-pop__body menu">
+                    <label class="field"><span>Type</span>
+                      <select class="input" name="kind"><option value="">Any type</option>
+                        {(Object.keys(SOUND_GROUPS) as (keyof typeof SOUND_GROUPS)[]).map((g) => <optgroup label={SOUND_GROUPS[g]}>{SOUND_KINDS.filter((k) => k.group === g).map((k) => <option value={k.key} selected={f.kind === k.key}>{k.label}</option>)}</optgroup>)}
+                      </select></label>
+                    <button class="btn-app btn-app--sm btn-app--block" type="submit">Apply</button>
+                  </div>
+                </details>
+              )}
+              <details class="snd-pop" data-pop>
+                <summary class:list={['snd-ctl', { 'is-on': !!bpmLabel }]}><span>{bpmLabel || 'BPM'}</span><Fragment set:html={down} /></summary>
+                <div class="snd-pop__body menu">
+                  <div class="snd-pair">
+                    <label class="field"><span>{f.exact ? 'BPM' : 'From'}</span><input class="input" name="bpm_min" inputmode="numeric" maxlength="3" value={f.bpmMin ?? ''} /></label>
+                    <label class="field" data-bpm-max><span>To</span><input class="input" name="bpm_max" inputmode="numeric" maxlength="3" value={f.bpmMax ?? ''} /></label>
+                  </div>
+                  <label class="check"><input type="checkbox" name="exact" value="1" checked={f.exact} /><span>Exact</span></label>
+                  <button class="btn-app btn-app--sm btn-app--block" type="submit">Apply</button>
+                </div>
+              </details>
+              <details class="snd-pop" data-pop>
+                <summary class:list={['snd-ctl', { 'is-on': !!f.key }]}><span>{f.key || 'Key'}</span><Fragment set:html={down} /></summary>
+                <div class="snd-pop__body menu">
+                  <div class="snd-pair">
+                    <label class="field"><span>Note</span><select class="input" name="key_note"><option value="">Any</option>{KEY_NOTES.map((n) => <option selected={keyNote === n || (!!keyNote && parseKey(n)!.semi === parseKey(keyNote)!.semi)}>{n}</option>)}</select></label>
+                    <label class="field"><span>Mode</span><select class="input" name="key_mode"><option value="major" selected={keyMode === 'major'}>Major</option><option value="minor" selected={keyMode === 'minor'}>Minor</option></select></label>
+                  </div>
+                  <button class="btn-app btn-app--sm btn-app--block" type="submit">Apply</button>
+                </div>
+              </details>
+              <details class="snd-pop" data-pop>
+                <summary class:list={['snd-ctl', { 'is-on': !!f.genre }]}><span>{f.genre || 'Genre'}</span><Fragment set:html={down} /></summary>
+                <div class="snd-pop__body menu">
+                  <label class="field"><span>Genre</span><input class="input" name="genre" maxlength="40" value={f.genre} placeholder="Jazz" /></label>
+                  <button class="btn-app btn-app--sm btn-app--block" type="submit">Apply</button>
+                </div>
+              </details>
+              <button class:list={['snd-ctl', { 'is-on': more > 0 }]} type="button" data-sheet-open="snd-more"><Fragment set:html={sliders} /><span>Filters{more > 0 ? ' · ' + more : ''}</span></button>
+            </div>
+
+            <dialog class="sheet" id="snd-more" aria-labelledby="snd-more-h">
+              <header class="sheet__head"><h2 id="snd-more-h">Filters</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={x}></button></header>
+              <div class="sheet__body">
+                {typed && (
+                  <fieldset class="field"><legend>Mood</legend>
+                    <div class="chips">{MOODS.map((m) => <label class="chip"><input type="radio" name="mood" value={m} checked={f.mood === m} data-toggle-radio /><span>{moodLabel(m)}</span></label>)}</div>
+                  </fieldset>
+                )}
+                {typed && (
+                  <fieldset class="field"><legend>Instrument</legend>
+                    <div class="chips">{INSTRUMENTS.map((m) => <label class="chip"><input type="radio" name="instrument" value={m} checked={f.instrument === m} data-toggle-radio /><span>{instrumentLabel(m)}</span></label>)}</div>
+                  </fieldset>
+                )}
+                <label class="check"><input type="checkbox" name="needs" value="1" checked={f.needs} /><span>Open to collaborate</span></label>
+              </div>
+              <footer class="sheet__foot">
+                <a class="btn-app btn-app--ghost" href="/sounds?tab=explore">Clear</a>
+                <button class="btn-app" type="submit">Show sounds</button>
+              </footer>
+            </dialog>
+          </form>
+
+          {chips.length > 0 && (
+            <ul class="snd-active" role="list" aria-label="Active filters">
+              {chips.map((c) => <li><a class="snd-chip" data-nav href={hrefWithout('/sounds', curSp, c.drop)} aria-label={'Remove ' + c.label}>{c.label}<Fragment set:html={x} /></a></li>)}
+              <li><a class="snd-clear" data-nav href="/sounds?tab=explore">Clear filters</a></li>
+            </ul>
+          )}
+
+          {open.length === 0 ? (
+            filtered ? (
+              <div class="state dm__empty">
+                <span class="state__ic" set:html={wave}></span>
+                <h3>Nothing matches yet.</h3>
+                <div class="state__acts"><a class="btn-app btn-app--ghost" data-nav href="/sounds?tab=explore">Clear filters</a></div>
+              </div>
+            ) : (
+              <div class="state dm__empty">
+                <span class="state__ic" set:html={wave}></span>
+                <h3>Be the beginning</h3>
+                <p>Public sounds from other members show up here.</p>
+                <div class="state__acts"><a class="btn-app" href="/sounds/new">Upload a sound</a></div>
+              </div>
+            )
+          ) : (
+            <>
+              <p class="snd-count" aria-live="polite">{open.length >= 60 ? '60+' : open.length} {open.length === 1 ? 'sound' : 'sounds'}</p>
+              <ul class="dmo dmo--even" role="list">
+                {open.map((d) => (
+                  <li class="dmc">
+                    <div class="dmc__top">
+                      <Person name={d.owner.name} href={d.owner.handle ? '/' + d.owner.handle : null} photo={d.owner.photo} size="sm" />
+                      <span class="dmc__when">{ago(d.updatedAt)}</span>
+                    </div>
+                    {typed && <p class="snd-kind">{kindLabel(d.kind)}</p>}
+                    <a class="dmc__t" href={d.href}>{d.title}</a>
+                    {facts(d) && <p class="snd-facts">{facts(d)}</p>}
+                    {d.needs.length > 0 && <p class="dmc__need"><b>Needs</b> {needsLine(d.needs)}</p>}
+                    {d.context && <p class="dmc__ctx">{d.context}</p>}
+                    <Fragment set:html={player(d)} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      </div>
+
+      <div class="dml dml--skel" data-skel hidden aria-hidden="true">
+        {[0, 1, 2].map(() => (
+          <div class="dmr"><div class="dmr__t"><span class="skel skel--line" style="width:55%;height:1.3em">Title</span><span class="skel skel--line" style="width:35%">Private</span></div><div class="dmr__p"><span class="skel" style="display:block;height:48px">.</span></div><span></span></div>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { initPlayers } from '@/scripts/demo-player';
+  initPlayers();
+  // Moving between tabs and filters is a page load; show the shape of what is coming instead of a blank wait.
+  const wait = () => { document.querySelector<HTMLElement>('[data-view]')!.hidden = true; document.querySelector<HTMLElement>('[data-skel]')!.hidden = false; };
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[data-nav]');
+    if (!a || a.getAttribute('aria-current') || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    wait();
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.querySelector<HTMLElement>('[data-view]')!.hidden = false;
+    document.querySelector<HTMLElement>('[data-skel]')!.hidden = true;
+  });
+  const form = document.querySelector<HTMLFormElement>('[data-filters]');
+  if (form) {
+    form.addEventListener('submit', wait);
+    // One quick control open at a time; Escape or a press elsewhere closes it.
+    const pops = [...form.querySelectorAll<HTMLDetailsElement>('[data-pop]')];
+    pops.forEach((p) => p.addEventListener('toggle', () => { if (p.open) pops.forEach((o) => { if (o !== p) o.open = false; }); }));
+    document.addEventListener('click', (e) => { if (!(e.target as Element).closest('[data-pop]')) pops.forEach((p) => (p.open = false)); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pops.forEach((p) => (p.open = false)); });
+    // "Exact" turns the tempo range into one number.
+    const ex = form.querySelector<HTMLInputElement>('input[name=exact]'), max = form.querySelector<HTMLElement>('[data-bpm-max]');
+    const sync = () => { if (max) max.hidden = !!ex?.checked; };
+    ex?.addEventListener('change', sync); sync();
+    // A mood or instrument chip pressed again lets go of it.
+    form.querySelectorAll<HTMLInputElement>('[data-toggle-radio]').forEach((r) => {
+      r.addEventListener('click', () => { if (r.dataset.was === '1') { r.checked = false; r.dataset.was = ''; } else { form.querySelectorAll<HTMLInputElement>(`[name=${r.name}]`).forEach((o) => (o.dataset.was = '')); r.dataset.was = '1'; } });
+      if (r.checked) r.dataset.was = '1';
+    });
+  }
+</script>
