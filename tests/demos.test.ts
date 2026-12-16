@@ -134,9 +134,9 @@ test('the permanent address: words, then the short id', () => {
   assert.equal(shortId('Ab-_cdEFgh123456'), 'Ab-_cdEF');
   assert.equal(demoSlug('Late Light', 'Ab-_cdEFgh123456'), 'late-light-Ab-_cdEF');
   assert.equal(demoSlug('!!!', 'Ab-_cdEFgh123456'), 'Ab-_cdEF');
-  assert.equal(demoPath({ id: 'Ab-_cdEFgh123456', title: 'Late Light', handle: 'bogo' }), '/bogo/demos/late-light-Ab-_cdEF');
-  assert.equal(demoPath({ id: 'Ab-_cdEFgh123456', title: 'Late Light', handle: null }), '/demos/Ab-_cdEFgh123456');
-  assert.equal(demoPath({ id: 'x1', title: 'T', handle: 'b' }, 'tok&en'), '/b/demos/t-x1?k=tok%26en');
+  assert.equal(demoPath({ id: 'Ab-_cdEFgh123456', title: 'Late Light', handle: 'bogo' }), '/bogo/sounds/late-light-Ab-_cdEF');
+  assert.equal(demoPath({ id: 'Ab-_cdEFgh123456', title: 'Late Light', handle: null }), '/sounds/Ab-_cdEFgh123456');
+  assert.equal(demoPath({ id: 'x1', title: 'T', handle: 'b' }, 'tok&en'), '/b/sounds/t-x1?k=tok%26en');
 });
 
 test('a slug is read from its end; the words never decide which Demo it is', () => {

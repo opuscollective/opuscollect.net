@@ -16,6 +16,7 @@
 import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
   demoPath, slugCandidates, slugOwns, slugWords, titleSlug, shortId, artSrc, ART_MAX_BYTES, SHORT_ID,
   type Audience, type DemoAccess, type NeedKey, type Visibility, type DemoSource } from '@/lib/demos';
+import { SOUNDS_ENABLED, isKind, kindOf, isSongKind, hasTempo, pickMood, pickInstrument, sameKey, normKey, type SoundKind } from '@/lib/sounds';
 import { parseDemoLink, listenName, canEmbed, integration } from '@/lib/integrations';
 import { ImageFileError, stripJpeg } from '@/lib/image-strip';
 import { HttpError, audit, now, randomId, str } from './util';
@@ -58,6 +59,19 @@ export function hasPostColumns(db: D1Database): Promise<boolean> {
   return postCols;
 }
 
+let soundCols: Promise<boolean> | null = null;
+/**
+ * Whether Sounds is on and migration 0048 is here: demos.kind / mood / instrument. Before it, every row is an unfinished
+ * song, the type step and the type, mood and instrument filters are not offered, and nothing else changes.
+ */
+export function soundsReady(db: D1Database): Promise<boolean> {
+  if (!SOUNDS_ENABLED) return Promise.resolve(false);
+  soundCols ??= db.prepare('PRAGMA table_info(demos)').all<{ name: string }>()
+    .then((r) => ['kind', 'mood', 'instrument'].every((n) => r.results.some((c) => c.name === n))).catch(() => false);
+  void soundCols.then((ok) => { if (!ok) soundCols = null; });
+  return soundCols;
+}
+
 /** Same answer in the same time for any token of the same length; a wrong length is rejected at once (the length is not secret). */
 function sameToken(a: string, b: string): boolean {
   if (!a || a.length !== b.length) return false;
@@ -82,6 +96,8 @@ export interface DemoCard {
   /** The artwork through the Worker (same rule as the audio), or null. */
   art: string | null;
   id: string; href: string; title: string; context: string; needs: NeedKey[]; visibility: Visibility; audience: Audience; bpm: number | null; musicKey: string; genre: string;
+  /** Sounds (0048): the type, mood and instrument. Rows from before it read as an unfinished song with no mood or instrument. */
+  kind: SoundKind; mood: string; instrument: string;
   owner: DemoPerson; mine: boolean; updatedAt: number; createdAt: number; finished: boolean;
   /** The current version, when this viewer may hear it. */
   current: Pick<DemoFile, 'id' | 'ms' | 'peaks' | 'src' | 'versionNo'> | null;
@@ -95,6 +111,7 @@ interface Row {
   id: string; owner_user_id: string; title: string; context: string; needs: string; visibility: Visibility; bpm: number | null; music_key: string; genre: string;
   audience?: string; link_token?: string | null;
   source?: DemoSource | null; link_url?: string | null; provider?: string | null; artwork_key?: string | null;
+  kind?: string; mood?: string; instrument?: string;
   current_file_id: string | null; work_id: string | null; finished_at: number | null; status: 'pending' | 'active' | 'removed'; created_at: number; updated_at: number;
 }
 interface FileRow {
@@ -111,7 +128,7 @@ const line = (v: unknown, n: number) => str(v, n * 2).replace(/\s+/g, ' ').trim(
 const text = (v: unknown, n: number) => str(v, n * 2).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 /** The Worker's address for a file. A listener who came by a private link carries the token on every file address. */
 const fileSrc = (demoId: string, fileId: string, k?: string) => `/api/demos/${demoId}/files/${fileId}${k ? '?k=' + encodeURIComponent(k) : ''}`;
-const notFound = () => new HttpError(404, 'That demo isn’t here.');
+const notFound = () => new HttpError(404, 'That sound isn’t here.');
 
 // ---------- access ----------
 
@@ -195,6 +212,20 @@ function details(body: Record<string, unknown>) {
 }
 
 /**
+ * The Sounds columns from a request: the type (unknown text is refused, nothing given keeps the row's own), the mood
+ * and the instrument (known keys only). A building block has no "looking for", and a one-shot has no tempo.
+ */
+function soundDetails(body: Record<string, unknown>, cur: Row | null) {
+  let kind: SoundKind = kindOf(cur?.kind);
+  if (body.kind !== undefined && body.kind !== '') { if (!isKind(body.kind)) throw new HttpError(400, 'Choose what you are sharing.', 'kind'); kind = body.kind; }
+  return {
+    kind, blocks: !isSongKind(kind), tempo: hasTempo(kind),
+    mood: body.mood === undefined ? cur?.mood ?? '' : pickMood(body.mood),
+    instrument: body.instrument === undefined ? cur?.instrument ?? '' : pickInstrument(body.instrument),
+  };
+}
+
+/**
  * What a change of audience does to the stored columns. Only me = private (audience and token cleared); Public = public;
  * Connections only = shared + 'connections'; Private link = shared + 'link' with a token made here when there is none
  * (or a new one on `newLink`). The older `visibility` field is still read. Without migration 0046 only the old behaviour exists.
@@ -243,14 +274,19 @@ export async function createDemo(env: Env, user: SessionUser, body: Record<strin
   }
   const title = line(body.title, L.titleMax);
   if (!title) throw new HttpError(400, 'Give it a name.', 'title');
+  const sounds = await soundsReady(db);
+  // Sounds: one tick on every type, enforced here. Nothing about it is stored; a create without it is refused.
+  if (sounds && body.rights !== true) throw new HttpError(400, 'Confirm that this is yours to share.', 'rights');
+  const sx = sounds ? soundDetails(body, null) : null;
   const plan = await planAudience(db, null, { audience: body.audience, visibility: body.visibility === 'shared' ? 'private' : body.visibility });
   const visibility = plan.visibility;
   if (visibility === 'public') await mustBePublished(db, user, 'making a demo public');
   await sweep(env, user.id);
   await limit(db, `demo-new:${user.id}`, L.demosPerDay, 86_400_000);
-  const id = await freshId(db), t = now(), x = details(body);
+  const id = await freshId(db), t = now(), x = details({ ...body, musicKey: normKey(body.musicKey) || body.musicKey, ...(sx?.blocks ? { needs: [] } : {}), ...(sx && !sx.tempo ? { bpm: null } : {}) });
   await db.prepare(`INSERT INTO demos (id, owner_user_id, title, context, needs, visibility, bpm, music_key, genre, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(id, user.id, title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, link ? 'active' : 'pending', t, t).run();
+  if (sx) await db.prepare('UPDATE demos SET kind = ?, mood = ?, instrument = ? WHERE id = ?').bind(sx.kind, sx.mood, sx.instrument, id).run();
   if (plan.cols && plan.want !== 'private' && plan.want !== 'public') await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, id).run();
   if (link) {
     await db.prepare("UPDATE demos SET source = 'link', link_url = ?, provider = ? WHERE id = ?").bind(link.url, link.provider, id).run();
@@ -270,7 +306,9 @@ export async function updateDemo(env: Env, user: SessionUser, id: string, body: 
   const plan = changing ? await planAudience(db, d, body) : null;
   const visibility: Visibility = plan ? plan.visibility : d.visibility;
   if (visibility === 'public' && d.visibility !== 'public') await mustBePublished(db, user, 'making a demo public');
-  const x = details({ context: body.context ?? d.context, needs: body.needs ?? d.needs, bpm: body.bpm === undefined ? d.bpm : body.bpm, musicKey: body.musicKey ?? d.music_key, genre: body.genre ?? d.genre });
+  const sx = (await soundsReady(db)) ? soundDetails(body, d) : null;
+  const x = details({ context: body.context ?? d.context, needs: sx?.blocks ? [] : body.needs ?? d.needs, bpm: sx && !sx.tempo ? null : body.bpm === undefined ? d.bpm : body.bpm, musicKey: body.musicKey === undefined ? d.music_key : normKey(body.musicKey) || body.musicKey, genre: body.genre ?? d.genre });
+  if (sx) await db.prepare('UPDATE demos SET kind = ?, mood = ?, instrument = ? WHERE id = ?').bind(sx.kind, sx.mood, sx.instrument, d.id).run();
   await db.prepare('UPDATE demos SET title = ?, context = ?, needs = ?, visibility = ?, bpm = ?, music_key = ?, genre = ?, updated_at = ? WHERE id = ?')
     .bind(title, x.context, x.needs, visibility, x.bpm, x.musicKey, x.genre, now(), d.id).run();
   if (plan?.cols) await db.prepare('UPDATE demos SET audience = ?, link_token = ? WHERE id = ?').bind(plan.audience, plan.token, d.id).run();
@@ -664,7 +702,7 @@ export async function demoOfSession(db: D1Database, sessionId: string, user: Ses
   const d = await db.prepare('SELECT d.* FROM demo_sessions x JOIN demos d ON d.id = x.demo_id WHERE x.session_id = ?').bind(sessionId).first<Row>().catch(() => null);
   if (!d) return null;
   const a = await accessOf(db, d, user);
-  return a.role === 'none' ? null : { id: d.id, href: '/demos/' + d.id, title: d.title };
+  return a.role === 'none' ? null : { id: d.id, href: demoPath({ id: d.id, title: d.title, handle: null }), title: d.title };
 }
 
 // ---------- reading ----------
@@ -688,30 +726,58 @@ const linkOf = (r: Pick<Row, 'source' | 'link_url' | 'provider'>): DemoLink | nu
 const card = (r: CardRow, viewerId: string, k?: string | null): DemoCard => ({
   source: r.source === 'link' ? 'link' : 'upload', link: linkOf(r), art: artSrc(r.id, r.artwork_key, k),
   id: r.id, href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), title: r.title, context: r.context, needs: parseNeeds(r.needs), visibility: r.visibility, audience: audienceOf(r.visibility, r.audience), bpm: r.bpm, musicKey: r.music_key, genre: r.genre,
+  kind: kindOf(r.kind), mood: r.mood ?? '', instrument: r.instrument ?? '',
   owner: person(r.owner_user_id, r), mine: r.owner_user_id === viewerId, updatedAt: r.updated_at, createdAt: r.created_at, finished: !!r.work_id,
   current: r.f_id ? { id: r.f_id, ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id), versionNo: r.f_no } : null,
 });
 
+export interface SoundFilter {
+  kinds?: string[]; bpmMin?: number; bpmMax?: number; key?: string; genre?: string; mood?: string; instrument?: string;
+  /** Only sounds that ask for people. */
+  needs?: boolean; q?: string;
+}
 /**
  * Public Demos that are still open, newest activity first: the query Discover and profiles read.
  * Members only (a visitor gets nothing). Finished Demos and anyone blocked either way are left out.
+ * `filter` (Sounds) only narrows: type, tempo, key, genre, mood, instrument, "asks for people", words.
  * `need` keeps one need; `ownerId` keeps one member's (the profile's "Working on").
  */
-export async function listPublicDemos(db: D1Database, viewer: SessionUser | null, opts: { need?: string; ownerId?: string; max?: number; notMine?: boolean } = {}): Promise<DemoCard[]> {
+export async function listPublicDemos(db: D1Database, viewer: SessionUser | null, opts: { need?: string; ownerId?: string; max?: number; notMine?: boolean; filter?: SoundFilter } = {}): Promise<DemoCard[]> {
   if (!viewer?.emailVerified || !(await demosReady(db))) return [];
   const max = Math.min(60, Math.max(1, (opts.max ?? 30) | 0));
   const need = NEEDS.some(([k]) => k === opts.need) ? opts.need! : '';
+  // Extra WHERE terms only ever narrow the one query above: visibility, status, confirmed owner and blocks are unchanged.
+  const f = opts.filter ?? {}, extra: string[] = [], binds: unknown[] = [];
+  const add = (sql: string, ...v: unknown[]) => { let i = binds.length; extra.push(sql.replace(/\?/g, () => '?' + (5 + i++))); binds.push(...v); };
+  if (await soundsReady(db)) {
+    const kinds = (f.kinds ?? []).filter(isKind);
+    if (kinds.length) add(`d.kind IN (${kinds.map(() => '?').join(',')})`, ...kinds);
+    if (f.mood && pickMood(f.mood)) add('d.mood = ?', pickMood(f.mood));
+    if (f.instrument && pickInstrument(f.instrument)) add('d.instrument = ?', pickInstrument(f.instrument));
+  }
+  const lo = Number.isFinite(f.bpmMin) ? Math.round(f.bpmMin!) : null, hi = Number.isFinite(f.bpmMax) ? Math.round(f.bpmMax!) : null;
+  if (lo != null) add('d.bpm >= ?', lo);
+  if (hi != null) add('d.bpm <= ?', hi);
+  const genre = line(f.genre, 40).toLowerCase().replace(/[%_]/g, '');
+  if (genre) add("LOWER(d.genre) LIKE '%' || ? || '%'", genre);
+  if (f.needs) extra.push("d.needs <> ''");
+  const qq = line(f.q, 60).toLowerCase().replace(/[%_]/g, '');
+  if (qq) add("(LOWER(d.title) LIKE '%' || ? || '%' OR LOWER(d.context) LIKE '%' || ? || '%' OR LOWER(d.genre) LIKE '%' || ? || '%')", qq, qq, qq);
+  const wantKey = f.key && normKey(f.key) ? normKey(f.key) : '';
+  // A key is free text in old rows, so it is compared in code (by its sound) over a bounded, newest-first set.
+  const take = wantKey ? 300 : max;
   const { results } = await db.prepare(`${CARD}
     WHERE d.visibility = 'public' AND d.status = 'active' AND d.work_id IS NULL AND pp.id IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = d.owner_user_id) OR (k.blocker_id = d.owner_user_id AND k.blocked_id = ?1))
       AND (?2 = '' OR (',' || d.needs || ',') LIKE '%,' || ?2 || ',%')
-      AND (?3 = '' OR d.owner_user_id = ?3) AND (?4 = 0 OR d.owner_user_id <> ?1)
-    ORDER BY d.updated_at DESC LIMIT ${max}`).bind(viewer.id, need, opts.ownerId ?? '', opts.notMine ? 1 : 0).all<CardRow>();
-  return results.map((r) => card(r, viewer.id));
+      AND (?3 = '' OR d.owner_user_id = ?3) AND (?4 = 0 OR d.owner_user_id <> ?1)${extra.map((e) => ' AND ' + e).join('')}
+    ORDER BY d.updated_at DESC LIMIT ${take}`).bind(viewer.id, need, opts.ownerId ?? '', opts.notMine ? 1 : 0, ...binds).all<CardRow>();
+  const rows = wantKey ? results.filter((r) => sameKey(r.music_key, wantKey)).slice(0, max) : results;
+  return rows.map((r) => card(r, viewer.id));
 }
 
 export interface ProfileDemo {
-  id: string; title: string; context: string; needs: string[]; seeking: boolean; audience: Audience;
+  id: string; title: string; context: string; needs: string[]; seeking: boolean; audience: Audience; kind: SoundKind;
   ms: number; peaks: number[] | null;
   /** The Worker's address for the current version, e.g. /api/demos/<id>/files/<fileId>. Nobody gets a token here: a private link is never listed. */
   src: string;
@@ -775,7 +841,7 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
     const needs = parseNeeds(r.needs), finished = !!r.work_id;
     return {
       id: r.id, title: r.title, context: r.context, needs: needs.map(needLabel), seeking: needs.length > 0 && !finished,
-      audience: audienceOf(r.visibility, r.audience), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
+      audience: audienceOf(r.visibility, r.audience), kind: kindOf(r.kind), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
       href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), art: artSrc(r.id, r.artwork_key), link: linkOf(r),
       downloadable: isOwner ? !!r.f_dl : false, updatedAt: r.updated_at,
       collaborators: isOwner || mineAccess.has(r.id) ? people.get(r.id) ?? [] : [], finished,
@@ -784,7 +850,7 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
 }
 
 /** The member's own Demos and the ones shared with them, with what is waiting on them. */
-export async function listMyDemos(db: D1Database, user: SessionUser): Promise<{ mine: (DemoCard & { waiting: number; files: number })[]; shared: DemoCard[]; asked: (DemoCard & { request: 'pending' | 'accepted' | 'declined'; kind: 'contribute' | 'session' })[]; usage: { used: number; max: number } }> {
+export async function listMyDemos(db: D1Database, user: SessionUser): Promise<{ mine: (DemoCard & { waiting: number; files: number })[]; shared: DemoCard[]; asked: (DemoCard & { request: 'pending' | 'accepted' | 'declined'; ask: 'contribute' | 'session' })[]; usage: { used: number; max: number } }> {
   if (!(await demosReady(db))) return { mine: [], shared: [], asked: [], usage: { used: 0, max: L.accountBytes } };
   const [mine, shared, asked, use] = await Promise.all([
     db.prepare(`${CARD.replace('f.version_no AS f_no', `f.version_no AS f_no,
@@ -806,7 +872,7 @@ export async function listMyDemos(db: D1Database, user: SessionUser): Promise<{ 
     mine: mine.results.map((r) => ({ ...card(r, user.id), waiting: r.waiting, files: r.files })),
     // demoAccess gives an unconfirmed account nothing, so its Shared list is empty too (no title, artwork or link address).
     shared: user.emailVerified ? shared.results.map((r) => card(r, user.id)) : [],
-    asked: asked.results.map((r) => ({ ...card(r, user.id), request: r.q_status, kind: r.q_kind })),
+    asked: asked.results.map((r) => ({ ...card(r, user.id), request: r.q_status, ask: r.q_kind })),
     usage: use,
   };
 }
@@ -840,6 +906,8 @@ export interface DemoPage {
   k: string | null;
   /** Migration 0047: links, artwork and Save exist here. */
   postOn: boolean;
+  /** Sounds (0048): the type, mood and instrument exist here. */
+  soundsOn: boolean;
   saved: boolean;
 }
 
@@ -896,6 +964,7 @@ export async function getDemoPage(db: D1Database, id: string, user: SessionUser 
   return {
     demo: { ...card(head, user.id, a.role === 'listener' && d.audience === 'link' ? tokenIn(k) : null), status: d.status, current: all.find((f) => f.isCurrent) ?? null },
     postOn: await hasPostColumns(db),
+    soundsOn: await soundsReady(db),
     saved: a.role !== 'owner' && (await isSaved(db, user.id, d.id)),
     access: a,
     versions: all.filter((f) => f.role === 'version').sort((x, y) => (y.versionNo ?? 0) - (x.versionNo ?? 0)),
@@ -915,7 +984,7 @@ export async function getDemoPage(db: D1Database, id: string, user: SessionUser 
 /** One notification through the shared system (src/server/notify.ts). Never lets a failure there break the action. */
 async function tell(env: Env, to: string, kind: string, actorId: string, d: Pick<Row, 'id' | 'title'>, mail = false) {
   if (to === actorId) return;
-  await notify(env, to, kind, actorId, d.id, { title: d.title, href: '/demos/' + d.id }, { mail }).catch((e) => console.error('demo notify', e));
+  await notify(env, to, kind, actorId, d.id, { title: d.title, href: demoPath({ id: d.id, title: d.title, handle: null }) }, { mail }).catch((e) => console.error('demo notify', e));
 }
 
 // ---------- artwork ----------

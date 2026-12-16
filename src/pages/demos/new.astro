@@ -1,0 +1,7 @@
+---
+/** /demos/new is now /sounds/new (302 while Sounds is a preview feature; the query string is kept, so ?kind= preselects). */
+import { SOUNDS_ENABLED } from '@/lib/sounds';
+export const prerender = false;
+if (SOUNDS_ENABLED) return Astro.redirect('/sounds/new' + Astro.url.search, 302);
+return Astro.rewrite('/sounds/new' + Astro.url.search);
+---

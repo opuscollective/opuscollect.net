@@ -3,7 +3,7 @@
  * The member's phone shell (Bogo 2026-12-12: "a native consumer application rather than a responsive desktop website").
  * Three parts, at 960px and under, for signed-in members only (visitors keep the marketing header; desktop keeps the rail):
  *  1. One top bar: the menu (or Back on a deeper page), the page's name, Search and Messages. It replaces the site header.
- *  2. The tab bar along the bottom (`AppRail.astro`): Home, Discover, World, Demos, Sessions, each with its label.
+ *  2. The tab bar along the bottom (`AppRail.astro`): Home, Discover, World, Sounds (was Demos), Sessions, each with its label.
  *  3. A drawer from the left: the member's identity, one short list of places, quieter rows, Sign out (`MEMBER_DRAWER` in site.ts).
  * Notifications stay one list, Home's "For you": the bell up here is its door and carries its count on phones.
  * Messages is the inbox icon beside it.
@@ -13,6 +13,7 @@
 import OpusMark from '../ui/OpusMark.astro';
 import { MEMBER_DRAWER, NAV_ICONS } from '@/data/site';
 import { DISCOVER_ENABLED } from '@/lib/features';
+import { SOUNDS_ENABLED } from '@/lib/sounds';
 
 interface Props { title?: string; discord?: boolean }
 const { title, discord = false } = Astro.props;
@@ -20,12 +21,12 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens: they carry the menu. Everything deeper carries Back.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/demos': 'Demos', '/network': 'Network', '/discover': 'Discover' };
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
 const root = ROOTS[path];
 // The wordmark stands in the top bar on the page a member lands on: Home.
 const isHome = path === '/account/world';
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
-const parent = under('/demos') ? '/demos' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
+const parent = under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
   : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/account/world' : '/world';
 const label = root ?? title ?? 'Opus';
 // A drawer row is lit on its own page and the pages under it; Settings (`/account`) only on itself, since Home lives under it too.

@@ -1,0 +1,26 @@
+---
+/** One row of a Sounds list: name, who or how it is shared, its type, the playable waveform. Same markup as the Demo rows it grew from. */
+import { AUDIENCE, ago, needLabel, playerHtml, linkPlayerHtml, type NeedKey } from '@/lib/demos';
+import { kindLabel } from '@/lib/sounds';
+import type { DemoCard } from '@/server/demos';
+interface Props { d: DemoCard; by?: boolean; typed?: boolean }
+const { d, by = false, typed = false } = Astro.props;
+const needs = (n: NeedKey[]) => n.map(needLabel).join(', ').toLowerCase();
+const player = d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' })
+  : d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
+const chev = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+---
+<li class="dmr">
+  <div class="dmr__t">
+    <a class="dmr__name" href={d.href}>{d.title}</a>
+    <p class="dmr__meta">
+      {by ? <span>{d.owner.name}</span> : <span class={`dmr__vis dmr__vis--${d.visibility}`}>{AUDIENCE[d.audience].label}</span>}
+      {typed && <span>{kindLabel(d.kind)}</span>}
+      {!by && d.finished ? <span>Finished</span> : d.needs.length > 0 ? <span>Needs {needs(d.needs)}</span> : null}
+      <span>{ago(d.updatedAt)}</span>
+    </p>
+    <slot />
+  </div>
+  {player ? <div class="dmr__p"><Fragment set:html={player} /></div> : <p class="dmr__none">No audio yet</p>}
+  <a class="dmr__go" href={d.href} aria-label={'Open ' + d.title}><Fragment set:html={chev} /></a>
+</li>

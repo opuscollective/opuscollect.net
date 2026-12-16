@@ -1,0 +1,10 @@
+---
+/**
+ * /demos is now /sounds (Bogo 2026-12-16). Sent on (302, while Sounds is a preview feature) with the query string kept;
+ * the list page reads the old ?tab=open / saved / yours values. With Sounds switched off it serves the same page as Demos.
+ */
+import { SOUNDS_ENABLED } from '@/lib/sounds';
+export const prerender = false;
+if (SOUNDS_ENABLED) return Astro.redirect('/sounds' + Astro.url.search, 302);
+return Astro.rewrite('/sounds' + Astro.url.search);
+---

@@ -26,7 +26,7 @@ const cat = isCategory(catPick) ? catPick : '';
       <a class="sv__back" href="/services?tab=opportunities"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Paid opportunities</a>
       <p class="sv-top"><span class="paid">Paid</span></p>
       <h1 class="pg-title">New opportunity</h1>
-      <p class="pg-sub sv__lede">For paid work. For free collaboration, share a Demo.</p>
+      <p class="pg-sub sv__lede">For paid work. For free collaboration, share a sound.</p>
       <form class="sv-form" data-opp novalidate>
         <label class="field"><span>In one line</span><input class="input" name="title" maxlength="90" autocomplete="off" placeholder="For example: Mixing engineer for a 4-song EP" required /></label>
         <fieldset class="field">
@@ -52,9 +52,9 @@ const cat = isCategory(catPick) ? catPick : '';
         </fieldset>
         <label class="field"><span>Needed by <small>Optional</small></span><input class="input" name="neededBy" maxlength="80" autocomplete="off" placeholder="For example: end of January" /></label>
         {demos.length > 0 && (
-          <label class="field"><span>For one of your Demos <small>Optional</small></span>
+          <label class="field"><span>For one of your sounds <small>Optional</small></span>
             <select class="input select" name="demoId"><option value="">None</option>{demos.map((d) => <option value={d.id} selected={d.id === demoPick}>{d.title}</option>)}</select>
-            <small>Naming a Demo shares nothing.</small>
+            <small>Naming a sound shares nothing.</small>
           </label>
         )}
         <div data-status class="form-status"></div>

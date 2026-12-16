@@ -32,6 +32,8 @@ import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/se
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
 import { AUDIENCE, DEMOS_ENABLED, playerHtml, linkPlayerHtml } from '@/lib/demos';
+import { SOUND_KINDS, kindLabel, kindPlural } from '@/lib/sounds';
+import '@/styles/sounds.css';
 import { profileDemos } from '@/server/demos';
 import { getAvailability, publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
@@ -260,13 +262,14 @@ const canRequest = !!avail && avail.mode !== 'connections-only' && avail.types.l
 const availShown = avail ?? (ownAvail && ownAvail.status !== 'off' ? { statusLabel: AVAIL_STATUS[ownAvail.status], remote: ownAvail.remote, inPerson: ownAvail.inPerson, types: ownAvail.types, mode: 'own' as const } : null);
 const nextFree = avail?.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
 // What can lead the page: a release they picked, a Demo (`demo:<id>`), or a contribution to someone else's record.
+const demoKinds = SOUND_KINDS.map((k) => k.key).filter((k) => demos.some((d) => d.kind === k));
 const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;
 const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
 const featRel = featDemo || featCredit ? null : featured;
 const featItem = featRel ?? featCredit;
 const featKind = featItem ? [RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featItem.year].filter(Boolean).join(' · ') : '';
 const featBy = featItem ? (featCredit ? [featItem.artist, featItem.roles.join(', ')].filter(Boolean).join(' · ') : featItem.artist || p.displayName) : '';
-const featLabel = featDemo ? 'Featured demo' : featCredit ? 'Featured' : works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release';
+const featLabel = featDemo ? 'Featured ' + kindLabel(featDemo.kind).toLowerCase() : featCredit ? 'Featured' : works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release';
 // Section rendering: an owner in edit mode gets hidden sections drawn (hidden) so the switches can preview them.
 const sec = (k: string) => editing || !page.hide.includes(k);
 const hid = (k: string) => page.hide.includes(k);
@@ -401,7 +404,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         releases={works.map((x) => ({ id: x.id, title: x.title, sub: [RELEASE_KINDS[(kindOf.get(x.id) ?? 'single') as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ') }))}
         credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
         demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
-        sections={([['demos', 'Demos', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0], ['cities', 'Cities', showCities]] as [string, string, boolean][]).filter((x) => x[2] || page.hide.includes(x[0])).map((x) => [x[0], x[1]])} />}
+        sections={([['demos', 'Sounds', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0], ['cities', 'Cities', showCities]] as [string, string, boolean][]).filter((x) => x[2] || page.hide.includes(x[0])).map((x) => [x[0], x[1]])} />}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
@@ -485,7 +488,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {featDemo ? (
                 <div class="ft ft--demo">
                   <div class="ft__t">
-                    <small class="ft__k">Demo{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</small>
+                    <small class="ft__k">{kindLabel(featDemo.kind)}{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</small>
                     <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={featDemo.href}>{featDemo.title}</a></h3>
                     <p class="ft__by">{p.displayName}</p>
                     {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
@@ -515,9 +518,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           {/* Demos: a tracklist (Bogo 2026-12-14). Only what this viewer may hear is here; the server decides (profileDemos). */}
           {demos.length > 0 && sec('demos') && (
             <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" hidden={hid('demos')}>
-              <div class="pf-sec__h"><h2 id="h-demos">Demos</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
+              <div class="pf-sec__h"><h2 id="h-demos">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
+              {demoKinds.length > 1 && (
+                <div class="snd-pchips" role="group" aria-label="Type" data-dkinds>
+                  <button type="button" aria-pressed="true" data-dkind="">All</button>
+                  {demoKinds.map((k) => <button type="button" aria-pressed="false" data-dkind={k}>{kindPlural(k)}</button>)}
+                </div>
+              )}
               <ol class="dtl" role="list">{demos.map((d, i) => (
-                <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id}>
+                <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id} data-dkind-of={d.kind}>
                   <div class="dtl__t">
                     <a href={d.href}><b>{d.title}</b></a>
                     <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
@@ -993,7 +1002,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .dtl { margin: 0; padding: 0; list-style: none; }
   .dtl__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1.15fr) auto 36px; align-items: center; column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
   .dtl__row:last-child { border-bottom: 1px solid var(--line-faint); }
-  .dtl:not(.is-all) .dtl__row.is-more { display: none; }
+  .dtl:not(.is-all):not(.is-filtered) .dtl__row.is-more { display: none; } .dtl__row[hidden] { display: none; }
   .dtl__row :global(.dp) { display: contents; }
   .dtl__row :global(.dp__play) { grid-column: 1; grid-row: 1; }
   .dtl__t { grid-column: 2; grid-row: 1; display: grid; gap: 1px; min-width: 0; }
@@ -1179,6 +1188,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   document.querySelector<HTMLButtonElement>('[data-bio-more]')?.addEventListener('click', (e) => {
     const b = e.currentTarget as HTMLButtonElement, box = b.closest('[data-about]');
     box?.querySelector('[data-bio]')?.classList.add('is-open'); box?.querySelector<HTMLElement>('[data-facts-more]')?.removeAttribute('hidden'); b.remove();
+  });
+  // Sounds of several types: chips narrow the tracklist here, in the page; nothing is asked of the server.
+  document.querySelector('[data-dkinds]')?.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-dkind]'); if (!b) return;
+    const k = b.dataset.dkind!, list = document.querySelector('.dtl');
+    b.parentElement!.querySelectorAll('[data-dkind]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    list?.classList.toggle('is-filtered', !!k);
+    list?.querySelectorAll<HTMLElement>('.dtl__row').forEach((r) => { r.hidden = !!k && r.dataset.dkindOf !== k; });
   });
   document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   // The owner's Demo row menu: feature one on the profile, or move it. Both are page settings (POST /api/page); the page reloads on the result.

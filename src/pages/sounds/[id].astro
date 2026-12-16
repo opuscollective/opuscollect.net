@@ -1,7 +1,7 @@
 ---
 /**
- * /demos/<id>: the older address of a Demo. For someone allowed in it sends them on (301) to the permanent address
- * /<handle>/demos/<words>-<short id>, carrying a private-link ?k=; a Demo whose owner has no published page stays
+ * /sounds/<id>: the address of a Sound (a Demo before 2026-12-16). For someone allowed in it sends them on (301) to the permanent address
+ * /<handle>/sounds/<words>-<short id>, carrying a private-link ?k=; a Demo whose owner has no published page stays
  * here. Anyone else gets the site's 404, the same as for a Demo that does not exist, and no title in any header.
  */
 import DemoPost from '@/components/demos/DemoPost.astro';
@@ -10,7 +10,7 @@ export const prerender = false;
 
 const user = Astro.locals.user;
 const id = Astro.params.id ?? '';
-if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/demos/' + id + Astro.url.search));
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/sounds/' + id + Astro.url.search));
 const db = Astro.locals.runtime.env.DB;
 const k = Astro.url.searchParams.get('k') || undefined;
 const page = await getDemoPage(db, id, user, k).catch((e) => { console.error('demo page', e); return null; });
@@ -18,4 +18,4 @@ if (!page) return new Response(null, { status: 404 });
 const canon = await canonicalPath(db, page.demo.id, k);
 if (canon) return new Response(null, { status: 301, headers: { location: canon, 'cache-control': 'private, no-store' } });
 ---
-<DemoPost page={page} path={'/demos/' + page.demo.id + (k ? '?k=' + encodeURIComponent(k) : '')} />
+<DemoPost page={page} path={'/sounds/' + page.demo.id + (k ? '?k=' + encodeURIComponent(k) : '')} />

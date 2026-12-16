@@ -58,7 +58,7 @@ export async function insights(db: D1Database): Promise<Insights> {
     { key: 'accounts', label: 'Created an account', n: accounts },
     { key: 'confirmed', label: 'Confirmed their email', n: confirmed },
     { key: 'live', label: 'Published a profile', n: live },
-    { key: 'made', label: 'Added a work or a Demo', n: made },
+    { key: 'made', label: 'Added a work or a sound', n: made },
     { key: 'connected', label: 'Connected with someone', n: connected },
   ]);
 
@@ -68,7 +68,7 @@ export async function insights(db: D1Database): Promise<Insights> {
   };
   const activity = await Promise.all([
     pair('works', 'Works', "SELECT COUNT(*) AS n FROM releases WHERE status = 'published'", "SELECT COUNT(*) AS n FROM releases WHERE status = 'published' AND created_at >= ?"),
-    pair('demos', 'Demos', "SELECT COUNT(*) AS n FROM demos WHERE status = 'active'", "SELECT COUNT(*) AS n FROM demos WHERE status = 'active' AND created_at >= ?"),
+    pair('demos', 'Sounds', "SELECT COUNT(*) AS n FROM demos WHERE status = 'active'", "SELECT COUNT(*) AS n FROM demos WHERE status = 'active' AND created_at >= ?"),
     pair('sessions', 'Sessions opened', "SELECT COUNT(*) AS n FROM open_sessions", 'SELECT COUNT(*) AS n FROM open_sessions WHERE created_at >= ?'),
     pair('requests', 'Session requests', 'SELECT COUNT(*) AS n FROM session_requests', 'SELECT COUNT(*) AS n FROM session_requests WHERE created_at >= ?'),
     pair('connections', 'Connections', "SELECT COUNT(*) AS n FROM connections WHERE status = 'accepted'", "SELECT COUNT(*) AS n FROM connections WHERE status = 'accepted' AND COALESCE(responded_at, created_at) >= ?"),

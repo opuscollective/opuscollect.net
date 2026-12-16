@@ -12,6 +12,7 @@
 import OpusMark from '../ui/OpusMark.astro';
 import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
+import { SOUNDS_ENABLED } from '@/lib/sounds';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
 import SessionDock from './SessionDock.astro';
@@ -23,7 +24,8 @@ const at = {
   // Home holds everything that is the member's own: its tiles lead to these places, so Home stays lit there.
   home: under('/account', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
   world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
-  demos: under('/demos'),
+  // Sounds (was Demos): both addresses keep it lit, and so does a Sound's own page at /<handle>/sounds/<slug>.
+  demos: under('/demos', '/sounds') || /^\/[^/]+\/(sounds|demos)\/[^/]+$/.test(path),
   network: under('/network'),
   discover: under('/discover'),
   sessions: under('/sessions'),
@@ -55,10 +57,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
     <span class="rail__l">Happening</span>
   </a>}
-  {/* Demos: unfinished music, the reason to come back daily (information architecture 2026-12-12). */}
-  {DEMOS_ENABLED && <a title="Demos" class="rail__i" href="/demos" aria-current={cur(at.demos)}>
+  {/* Sounds (was Demos; Bogo 2026-12-16, navigation option B): the Sound Library, the reason to come back daily. */}
+  {DEMOS_ENABLED && <a title={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
-    <span class="rail__l">Demos</span>
+    <span class="rail__l">{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</span>
   </a>}
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
   <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
