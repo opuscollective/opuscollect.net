@@ -141,7 +141,7 @@ export function youtubeEmbed(id: string, o: { start?: number; origin?: string; a
 export const youtubeStills = (id: string): string[] => YT_ID.test(id) ? ['maxresdefault', 'sddefault', 'hqdefault'].map((n) => 'https://i.ytimg.com/vi/' + id + '/' + n + '.jpg') : [];
 /** The still as Opus serves it: fetched by the Worker, so drawing a profile tells YouTube nothing about who looked. */
 export const stillPath = (id: string): string => '/api/highlights/thumb?id=' + encodeURIComponent(id);
-export const youtubeWatch = (id: string, start = 0): string => 'https://www.youtube.com/watch?v=' + id + (start > 0 ? '&t=' + Math.floor(start) + 's' : '');
+export const youtubeWatch = (id: string, start = 0): string => 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (start > 0 ? '&t=' + Math.floor(start) + 's' : '');
 
 /** Why a player refused, in the member's words. Codes are YouTube's (IFrame API `onError`). */
 export function youtubeError(code: number): { reason: 'restricted' | 'unavailable' | 'failed'; line: string } {

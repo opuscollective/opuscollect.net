@@ -180,7 +180,7 @@ const PIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke=
 const BIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>';
 
 export function openManager(o: ManagerOptions): void {
-  let items: HighlightItem[] = o.items.map((x) => ({ ...x }));
+  let items: HighlightItem[] = o.items.filter((x) => recognise(x.url)).map((x) => ({ ...x }));
   document.getElementById('hl-manage')?.remove();
   const d = document.createElement('dialog');
   d.className = 'sheet sheet--wide hlm'; d.id = 'hl-manage';

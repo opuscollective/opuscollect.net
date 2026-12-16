@@ -22,7 +22,7 @@ import { LAB_PROFILES } from '@/data/lab/profile';
 
 export const prerender = false;
 const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
-if (env?.SITE_ENV === 'production') return new Response(null, { status: 404, statusText: 'Not found' });
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
 
 const q = Astro.url.searchParams;
 const x = q.get('x') === 'editorial' ? 'editorial' : 'signature';
