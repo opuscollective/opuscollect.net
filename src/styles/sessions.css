@@ -82,17 +82,3 @@ html[data-motion='fluid'] .sx__live i, html[data-motion='fluid'] .live-word i { 
 .sact__acts .btn-app { min-height: 44px; }
 .sact__ask { margin-top: 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); text-underline-offset: 3px; }
 @media (max-width: 560px) { .sact__acts .btn-app:first-child { flex: 1 0 100%; } .sact__acts .btn-app { flex: 1; } }
-
-/* ---- Alignment (Bogo 2026-12-17; primitives in system.css) ----
-   The panel's title and its one action stand on the panel's own axis; the lists beneath stay left. With nothing on, the
-   icon, the words and Start session are one centred group with no fill, standing a little above the middle of the free
-   height (two parts of the free space above it, three below), never at the top or hard against the foot. */
-.wses { display: flex; flex-direction: column; flex: 1 0 auto; min-height: 100%; }
-.wses__top { flex-direction: column; justify-content: center; align-items: center; gap: 14px; margin-bottom: 4px; text-align: center; }
-.wses__body { display: flex; flex-direction: column; flex: 1 0 auto; }
-.wses__body--empty::before, .wses__body--empty::after { content: ''; display: block; }
-.wses__body--empty::before { flex: 2 1 0; }
-.wses__body--empty::after { flex: 3 1 0; }
-.wses__empty { margin: 24px auto; max-width: var(--w-form); }
-.wses__dc { width: fit-content; margin-inline: auto; justify-content: center; }
-.wses__dc > span { flex: none; }

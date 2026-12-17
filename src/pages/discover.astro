@@ -65,7 +65,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 <BaseLayout title="Discover" description="What’s happening on Opus." noindex assistant={false} hideFooter>
   <section class="app">
     <div class="pg dv" data-discover>
-      <header class="pg-head pg-head--center dv-head">
+      <header class="dv-head">
         <h1 class="pg-title dv-title">Discover</h1>
         {d && <button class="icon-btn dv__tune" type="button" data-sheet-open="dv-interests" aria-haspopup="dialog" aria-label={d.ask ? 'Your interests (worth a look)' : 'Your interests'} title="Your interests">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
@@ -89,7 +89,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         </search>
       )}
 
-      {failed && <div class="state state--center state--error"><h3>Discover couldn’t load.</h3><a class="btn-app btn-app--ghost" href="/discover">Try again</a></div>}
+      {failed && <div class="state state--error"><h3>Discover couldn’t load.</h3><a class="btn-app btn-app--ghost" href="/discover">Try again</a></div>}
 
       {d && d.plan.empty && (
         <section class="dv-first">
