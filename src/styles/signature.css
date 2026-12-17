@@ -231,6 +231,9 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
 .rail__lens { display: none; }
 @media (min-width: 961px) {
   html.is-signed-in .rail { border-radius: 26px; background: var(--sig-liquid); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); box-shadow: var(--sig-liquid-edge); }
+  /* Bogo 2026-12-17: "infinite on the bottom... runs off the page then leave it curved at the top": the panel
+     keeps its gap and curve at the top and its left gap, and continues past the bottom edge of the window. */
+  html.is-signed-in .rail { bottom: -24px; padding-bottom: 38px; border-radius: 26px 26px 0 0; }
   html.is-signed-in .rail .rail__i { position: relative; z-index: 1; border-radius: 18px; transition: color var(--m-hover) ease; }
   /* no metal behind the icon here: the lens is the mark */
   :is(html, #_).is-signed-in .rail .rail__i .rail__ic::before { content: none; }
