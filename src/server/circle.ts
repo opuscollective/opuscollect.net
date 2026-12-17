@@ -1,5 +1,5 @@
 /**
- * "Active now" on Home: the viewer's own connections who are in a Session right now, or simply online.
+ * "Online" on Home (was "Active now"; Bogo 2026-12-17): the viewer's own connections who are in a Session right now, or simply online.
  * It adds no new fact about anyone: it is the same live status every card already draws (status.ts `liveStatus`),
  * cut down for this viewer by the same rules (presence.ts `marksFor`: each member's own audience setting, private
  * Sessions masked; the Online opt-out is applied inside `liveStatus`), then narrowed to accepted connections, with

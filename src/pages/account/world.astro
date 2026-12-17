@@ -188,7 +188,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
 
       {h.now.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-now">
-          <div class="sec-head"><h2 id="hj-now">Active now</h2><a href="/network">Connections</a></div>
+          <div class="sec-head"><h2 id="hj-now">Online</h2><a href="/network">Connections</a></div>
           <ul class="prow hj-shelf hj-now" role="list" data-prow="hj-now">
             {h.now.map((p) => (
               <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.line} pid={p.pid}

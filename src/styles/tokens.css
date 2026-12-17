@@ -277,15 +277,17 @@
   /* Motion (the Opus motion system, src/lib/motion.ts). One timing scale and one family of curves.
      --m-scale is 1 in Fluid, 0.5 in Reduced and 0 in Off, so every duration below follows the Motion setting. */
   --m-scale: 1;
-  --m-hover: calc(160ms * var(--m-scale));     /* hover and press feedback */
-  --m-control: calc(200ms * var(--m-scale));   /* buttons, toggles, tabs */
-  --m-menu: calc(240ms * var(--m-scale));      /* dropdowns open and close */
-  --m-card: calc(300ms * var(--m-scale));      /* cards and panels */
-  --m-modal: calc(360ms * var(--m-scale));     /* dialogs, drawers and sheets */
-  --m-page: calc(320ms * var(--m-scale));      /* page arriving */
+  /* Bogo 2026-12-17 (the locked design language): "Every animation must communicate something"; quick, no waiting. */
+  --m-hover: calc(140ms * var(--m-scale));     /* hover, colour and press feedback */
+  --m-control: calc(210ms * var(--m-scale));   /* what glides: the tab indicator, a switch, a segment */
+  --m-menu: calc(180ms * var(--m-scale));      /* dropdowns, scrims, toasts */
+  --m-card: calc(220ms * var(--m-scale));      /* cards and panels */
+  --m-modal: calc(230ms * var(--m-scale));     /* dialogs, drawers and sheets */
+  --m-page: calc(160ms * var(--m-scale));      /* page arriving: a short fade, never a slide */
+  --m-press: 0.98;                              /* the one press scale (buttons, play) */
   --m-page-out: calc(160ms * var(--m-scale));  /* page leaving: quick, so the next one is never kept waiting */
   /* Restrained ease-out: moves at once, settles without overshoot. */
-  --m-ease: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --m-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
   /* A critically damped spring (no bounce) for things that travel: sheets, drawers, the profile panel. */
   --m-spring: linear(0, 0.0487, 0.1558, 0.2826, 0.4082, 0.5221, 0.6204, 0.7023, 0.7689, 0.8222, 0.8641, 0.8968, 0.922, 0.9414, 0.9561, 0.9672, 0.9756, 0.9819, 0.9866, 0.9901, 1);

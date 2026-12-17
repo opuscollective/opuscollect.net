@@ -3,6 +3,7 @@ import RecentMark from '@/components/ui/RecentMark.astro';
 import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Atmosphere from '@/components/ui/Atmosphere.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import FounderMark from '@/components/ui/FounderMark.astro';
 import Person from '@/components/ui/Person.astro';
@@ -298,6 +299,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
+    <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />
     <div class:list={['op', { 'is-editing': editing }]}>
       {/* Identity: the person first. A round portrait, the name as the largest type on the page, what they do, where
           they are, and the actions, all read in one glance. Everything else about them lives in the side column. */}

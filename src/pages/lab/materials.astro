@@ -143,13 +143,13 @@ const tiles = [
                   <div class="mt-card mt-card--float mt-lit mt-sesh">
                     <div class="row"><span class="mt-live"><i></i>LIVE · 9m</span><span class="mt-faces">{p.live!.faces.map((f) => <img src={f} alt="" />)}<img src={photo} alt="" /></span></div>
                     <div><h3>{p.live!.title}</h3><p>{p.live!.kind} · {p.live!.people} creatives</p></div>
-                    <button type="button" class="mt-btn mt-btn--primary mt-btn--block">Join the call</button>
+                    <button type="button" class="mt-btn mt-btn--primary mt-btn--block" data-go="sessions">Join the call</button>
                   </div>
                 </div>
               </div>
 
               <div data-when="full">
-                <div class="mt-sh"><h2>Active now<i class="mt-ex" style="font-style:normal">Example</i></h2><a href="#discover" data-go="discover">Connections</a></div>
+                <div class="mt-sh"><h2>Online<i class="mt-ex" style="font-style:normal">Example</i></h2><a href="#discover" data-go="discover">Connections</a></div>
                 <div class="mt-ppl mt-now">{people.map((c, i) => <a href="#sessions" data-go="sessions" class={i < 2 ? 'is-live' : 'is-on'}><span class="pic"><img src={c.photo} alt="" /></span><b>{c.name}</b><span>{i === 0 ? 'Hosting · ' + p.live!.title : i === 1 ? 'In Session · ' + p.live!.title : 'Online'}</span></a>)}</div>
               </div>
 
@@ -261,7 +261,7 @@ const tiles = [
                   <div class="mt-card mt-card--float mt-lit mt-sesh">
                     <div class="row"><span class="mt-live"><i></i>LIVE · 9m</span><span class="mt-faces">{p.live!.faces.map((f) => <img src={f} alt="" />)}<img src={photo} alt="" /></span></div>
                     <div><h3>{p.live!.title}</h3><p>{p.live!.kind} · {p.live!.people} creatives</p></div>
-                    <div class="mt-acts"><button type="button" class="mt-btn mt-btn--primary" style="flex:1">Join the call</button><button type="button" class="mt-btn mt-btn--icon" aria-label="Message"><svg class="ic" viewBox="0 0 24 24" set:html={I.message} /></button></div>
+                    <div class="mt-acts"><button type="button" class="mt-btn mt-btn--primary" style="flex:1" data-confirm="Preview only">Join the call</button><button type="button" class="mt-btn mt-btn--icon" aria-label="Message"><svg class="ic" viewBox="0 0 24 24" set:html={I.message} /></button></div>
                   </div>
                 </div>
                 <div class="mt-empty" data-when="sparse">
@@ -326,7 +326,7 @@ const tiles = [
         var KEY = 'opus.lab.mat.v1', qs = new URLSearchParams(location.search);
         var PARAM = { mat: 'm', theme: 't', state: 's', view: 'v' };
         var saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
-        var buzz = function () { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} };
+        var reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
         var amb = $$('[data-amb]'), ai = 0, ready = false;
 
@@ -336,7 +336,7 @@ const tiles = [
           if (k === 'theme') { document.documentElement.dataset.theme = v; var ts = $('[data-theme-seg]'); if (ts) segPick(ts, v === 'light' ? 1 : 0); }
           $$('[data-pick="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
           if (keep) { saved[k] = v; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} }
-          if (k === 'state' && ready) glow();
+          if (k === 'state' && ready) { stop(); positions = Object.create(null); $('[data-scroll]').scrollTop = 0; glow(); }
           requestAnimationFrame(place);
         }
         Object.keys(PARAM).forEach(function (k) { var v = qs.get(PARAM[k]) ? root.dataset[k] : (saved[k] || root.dataset[k]); if (k !== 'theme') set(k, v); else root._t = v; });
@@ -344,10 +344,20 @@ const tiles = [
 
         /* ---- ambient light: two layers that cross-fade ---- */
         function light(src) {
+          var next = amb[1 - ai];
+          next.onload = null;
           if (!src) { amb.forEach(function (i) { i.classList.remove('is-on'); }); return; }
           if (amb[ai].getAttribute('src') === src && amb[ai].classList.contains('is-on')) return;
-          var next = amb[1 - ai]; next.onload = function () { next.classList.add('is-on'); amb[ai].classList.remove('is-on'); ai = 1 - ai; };
-          next.setAttribute('src', src); if (next.complete && next.naturalWidth) next.onload();
+          function reveal() {
+            if (!next.complete || !next.naturalWidth || next.onload !== reveal) return;
+            next.onload = null;
+            next.classList.add('is-on');
+            amb[ai].classList.remove('is-on');
+            ai = 1 - ai;
+          }
+          next.onload = reveal;
+          next.setAttribute('src', src);
+          reveal();
         }
         function current() { return $('.mt-screen:not([hidden])'); }
         function glow() {
@@ -364,49 +374,47 @@ const tiles = [
           ind.style.setProperty('--ix', a.offsetLeft + 'px'); ind.style.setProperty('--iy', a.offsetTop + 'px');
           ind.style.setProperty('--iw', a.offsetWidth + 'px'); ind.style.setProperty('--ih', a.offsetHeight + 'px');
         }
+        var positions = Object.create(null);
         function go(name, quiet) {
           var was = current(), next = $('.mt-screen[data-screen="' + name + '"]'); if (!next) return;
           $$('a[data-go]', nav).forEach(function (a) { if (a.dataset.go === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
           place();
           if (was !== next) {
             stop();
+            positions[was.dataset.screen] = $('[data-scroll]').scrollTop;
             was.hidden = true; was.classList.remove('is-in'); next.hidden = false;
             next.style.setProperty('--dir', order.indexOf(name) < order.indexOf(was.dataset.screen) ? -1 : 1);
             if (!quiet) { void next.offsetWidth; next.classList.add('is-in'); }
-            $('[data-scroll]').scrollTop = 0; root.dataset.screen = name;
-            try { history.replaceState(null, '', '#' + name); } catch (e) {}
+            root.dataset.screen = name;
+            $('[data-scroll]').scrollTop = positions[name] || 0;
+            try { history[quiet ? "replaceState" : "pushState"](null, '', '#' + name); } catch (e) {}
           }
           glow();
         }
-        root.addEventListener('click', function (e) { var a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); buzz(); go(a.dataset.go); });
+        root.addEventListener('click', function (e) { var a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); go(a.dataset.go); });
+        window.addEventListener('popstate', function () {
+          var page = location.hash.slice(1);
+          go(order.indexOf(page) < 0 ? 'home' : page, true);
+        });
         if (window.ResizeObserver) new ResizeObserver(place).observe(nav);
         window.addEventListener('resize', place);
 
-        /* ---- light that follows the pointer across a surface ---- */
-        $$('.mt-lit').forEach(function (el) {
-          el.addEventListener('pointermove', function (e) { var r = el.getBoundingClientRect(); el.style.setProperty('--mx', (e.clientX - r.left) + 'px'); el.style.setProperty('--my', (e.clientY - r.top) + 'px'); el.classList.add('is-lit'); });
-          ['pointerleave', 'pointerup', 'pointercancel'].forEach(function (n) { el.addEventListener(n, function (e) { if (n === 'pointerleave' || e.pointerType !== 'mouse') el.classList.remove('is-lit'); }); });
-        });
-
         /* ---- controls ---- */
         function segPick(seg, i) { $$('button', seg).forEach(function (b, n) { b.setAttribute('aria-pressed', String(n === i)); }); seg.style.setProperty('--i', i); }
-        $$('[data-seg]').forEach(function (seg) { $$('button', seg).forEach(function (b, i) { b.addEventListener('click', function () { buzz(); segPick(seg, i); if (seg.hasAttribute('data-theme-seg')) set('theme', b.dataset.v, true); }); }); });
-        $$('.mt-tog').forEach(function (t) { t.addEventListener('click', function () { buzz(); t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true')); }); });
+        $$('[data-seg]').forEach(function (seg) { $$('button', seg).forEach(function (b, i) { b.addEventListener('click', function () { segPick(seg, i); if (seg.hasAttribute('data-theme-seg')) set('theme', b.dataset.v, true); }); }); });
+        $$('.mt-tog').forEach(function (t) { t.addEventListener('click', function () { t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true')); }); });
         $$('[data-range]').forEach(function (r) { var out = $('[data-range-out]', r.closest('.mt-form') || root); var f = function () { r.style.setProperty('--v', ((r.value - r.min) / (r.max - r.min) * 100) + '%'); if (out) out.textContent = r.value; }; r.addEventListener('input', f); f(); });
         $$('[data-chips]').forEach(function (c) { $$('button', c).forEach(function (b) { b.addEventListener('click', function () { $$('button', c).forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); }); });
         $$('[data-connect]').forEach(function (b) { b.addEventListener('click', function () { var on = b.textContent === 'Connect'; b.textContent = on ? 'Requested' : 'Connect'; b.classList.toggle('mt-btn--primary', !on && b.closest('.mt-prof') !== null); }); });
-        $$('[data-accept]').forEach(function (b) { b.addEventListener('click', function () { b.setAttribute('data-busy', ''); setTimeout(function () { b.removeAttribute('data-busy'); b.textContent = 'Connected'; b.disabled = true; }, 600); }); });
+        $$('[data-accept]').forEach(function (b) { b.addEventListener('click', function () { b.textContent = 'Connected'; b.disabled = true; }); });
 
         /* ---- confirmation: the button works, then one tile says it happened ---- */
         var ok = $('[data-ok]');
         $$('[data-confirm]').forEach(function (b) {
           b.addEventListener('click', function () {
-            b.setAttribute('data-busy', '');
-            setTimeout(function () {
-              b.removeAttribute('data-busy'); $('[data-ok-t]').textContent = b.dataset.confirm;
-              ok.classList.remove('is-on'); void ok.offsetWidth; ok.classList.add('is-on'); try { if (navigator.vibrate) navigator.vibrate([10, 40, 14]); } catch (e) {}
-              if (b.hasAttribute('data-then-close')) sheet(false);
-            }, 700);
+            $('[data-ok-t]').textContent = b.dataset.confirm;
+            $('svg', ok).style.display = $('[data-ok-t]').textContent === 'Preview only' ? 'none' : ''; ok.classList.remove('is-on'); void ok.offsetWidth; ok.classList.add('is-on');
+            if (b.hasAttribute('data-then-close')) sheet(false);
           });
         });
 
@@ -437,7 +445,7 @@ const tiles = [
         }
         audio.addEventListener('timeupdate', paint);
         audio.addEventListener('ended', function () { if (cur) { cur.classList.remove('is-playing'); cur.style.setProperty('--p', 0); } });
-        root.addEventListener('click', function (e) { var b = e.target.closest('[data-play]'); if (!b) return; var el = b.closest('[data-snd]'); if (el && el.dataset.src) { buzz(); toggle(el); } });
+        root.addEventListener('click', function (e) { var b = e.target.closest('[data-play]'); if (!b) return; var el = b.closest('[data-snd]'); if (el && el.dataset.src) { toggle(el); } });
         $$('[data-seek]').forEach(function (sk) {
           var el = sk.closest('[data-snd]');
           var to = function (pr) { var d = audio.duration || Number(el.dataset.dur) || 0; if (cur !== el) { cur = el; audio.src = el.dataset.src; } pr = Math.min(1, Math.max(0, pr)); try { audio.currentTime = pr * d; } catch (e) {} el.style.setProperty('--p', pr); var c = $('[data-cur]', el); if (c) c.textContent = fmt(pr * d); };
@@ -451,15 +459,22 @@ const tiles = [
         var now = $('[data-now]');
         $$('[data-tiles] .mt-tile').forEach(function (t) {
           t.addEventListener('click', function () {
+            if (t.getAttribute('aria-pressed') === 'true') return;
             $$('[data-tiles] .mt-tile').forEach(function (o) { o.setAttribute('aria-pressed', String(o === t)); });
             if (cur === now) stop();
             $('[data-now-t]').textContent = t.dataset.t; $('[data-now-s]').textContent = t.dataset.s; $('[data-now-act]').textContent = t.dataset.act;
             now.dataset.src = t.dataset.src; now.dataset.dur = ''; $('[data-play]', now).hidden = !t.dataset.src; now.style.setProperty('--p', 0);
             if (cur === now) cur = null;
-            buzz(); glow(); t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+            glow(); t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced.matches ? 'instant' : 'smooth' });
           });
         });
 
+        $('[data-now-act]').addEventListener('click', function () {
+          var t = $('.mt-tile[aria-pressed="true"]');
+          if (t.dataset.src) go('sounds');
+          else if (t.dataset.act === 'Join the call') go('sessions');
+          else { $('[data-ok-t]').textContent = 'Preview only'; $('svg', ok).style.display = $('[data-ok-t]').textContent === 'Preview only' ? 'none' : ''; ok.classList.remove('is-on'); void ok.offsetWidth; ok.classList.add('is-on'); }
+        });
         /* ---- start ---- */
         ready = true;
         set('theme', root._t || root.dataset.theme);

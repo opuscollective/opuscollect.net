@@ -10,7 +10,6 @@
   --sig-knob: linear-gradient(160deg, #fff, #dcdde0);
   --sig-glass: rgba(255, 255, 255, .74);
   --sig-glass-edge: inset 0 0 0 1px rgba(0, 0, 0, .07), inset 1px 1px 0 #fff, 0 20px 40px -26px rgba(0, 0, 0, .3);
-  --sig-sheen: rgba(255, 255, 255, .22);
   --sig-track-on: rgba(0, 0, 0, .72);
 }
 [data-theme='dark'], .tone-dark {
@@ -20,7 +19,6 @@
   --sig-knob: linear-gradient(160deg, #fdfdfd 0%, #d3d4d8 38%, #f3f3f4 56%, #a6a8ad 100%);
   --sig-glass: rgba(18, 18, 20, .66);
   --sig-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .09), inset 1px 1px 0 rgba(255, 255, 255, .2), inset -1px -1px 0 rgba(255, 255, 255, .1), 0 22px 44px -26px rgba(0, 0, 0, .85);
-  --sig-sheen: rgba(255, 255, 255, .55);
   --sig-track-on: rgba(255, 255, 255, .56);
 }
 @media (prefers-color-scheme: dark) {
@@ -31,26 +29,24 @@
     --sig-knob: linear-gradient(160deg, #fdfdfd 0%, #d3d4d8 38%, #f3f3f4 56%, #a6a8ad 100%);
     --sig-glass: rgba(18, 18, 20, .66);
     --sig-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .09), inset 1px 1px 0 rgba(255, 255, 255, .2), inset -1px -1px 0 rgba(255, 255, 255, .1), 0 22px 44px -26px rgba(0, 0, 0, .85);
-    --sig-sheen: rgba(255, 255, 255, .55);
     --sig-track-on: rgba(255, 255, 255, .56);
   }
 }
 
 /* ---- the one filled button is metal; outline, danger and text buttons stay quiet ---- */
 .btn-app:where(:not(.btn-app--ghost, .btn-app--danger)), .px-btn--solid, .px-btn--go, .ds-btn--solid {
-  position: relative; overflow: hidden; background: var(--sig-metal); color: var(--sig-metal-ink); border-color: transparent; box-shadow: var(--sig-metal-edge);
+  background: var(--sig-metal); color: var(--sig-metal-ink); border-color: transparent; box-shadow: var(--sig-metal-edge);
 }
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger))::after, .px-btn--solid::after, .px-btn--go::after, .ds-btn--solid::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, var(--sig-sheen) 50%, transparent 65%); transform: translateX(-120%);
-}
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):active::after, .px-btn--solid:active::after, .px-btn--go:active::after, .ds-btn--solid:active::after { transform: translateX(120%); transition: transform .5s var(--m-ease); }
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { box-shadow: inset 0 2px 5px rgba(0, 0, 0, .35); filter: brightness(.92); }
+/* Press is one small, tactile step (Bogo 2026-12-17: no sheen, no exaggerated scaling). */
+.btn-app, .px-btn, .ds-btn, .icon-btn { transition: transform var(--m-hover) var(--m-ease), background-color var(--m-hover) ease, color var(--m-hover) ease, opacity var(--m-hover) ease, filter var(--m-hover) ease; }
+.btn-app:active:not(:disabled), .px-btn:active:not(:disabled), .ds-btn:active:not(:disabled) { transform: scale(var(--m-press)); }
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { filter: brightness(.94); }
 @media (hover: hover) {
   .btn-app:where(:not(.btn-app--ghost, .btn-app--danger)):hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover { background: var(--sig-metal); opacity: 1; filter: brightness(1.06); }
 }
 
-/* ---- a switch: a metal knob that travels on a spring ---- */
-.sw i::after { background: var(--sig-knob); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(0, 0, 0, .45), 0 3px 8px -2px rgba(0, 0, 0, .5); transition: transform .42s cubic-bezier(.3, 1.45, .5, 1); }
+/* ---- a switch: a metal knob that glides ---- */
+.sw i::after { background: var(--sig-knob); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(0, 0, 0, .45), 0 3px 8px -2px rgba(0, 0, 0, .5); transition: transform var(--m-control) var(--m-ease); }
 .sw i { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
 .sw input:checked + i { background: var(--sig-track-on); }
 
@@ -77,10 +73,9 @@
   html.is-signed-in .rail { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(10px, calc(env(safe-area-inset-bottom) - 10px)); height: 60px; padding: 4px; border: 0; border-radius: 30px;
     background: var(--sig-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); }
   html.is-signed-in.has-sdock .rail { height: 60px; }
-  html.is-signed-in .rail .rail__i { gap: 3px; border-radius: 26px; transition: transform .2s var(--m-ease), color var(--m-hover) var(--m-ease); }
-  html.is-signed-in .rail .rail__i:active { transform: scale(.94); }
+  html.is-signed-in .rail .rail__i { gap: 3px; border-radius: 26px; transition: color var(--m-hover) ease; }
   html.is-signed-in .rail .rail__i[aria-current]::before { content: none; }
-  html.is-signed-in .rail .rail__ic { width: 52px; height: 28px; border-radius: 999px; transition: background-color .3s var(--m-ease); }
+  html.is-signed-in .rail .rail__ic { width: 52px; height: 28px; border-radius: 999px; }
   html.is-signed-in .rail .rail__i[aria-current] .rail__ic { background: var(--sig-metal); color: var(--sig-metal-ink); box-shadow: var(--sig-metal-edge); }
   /* what scrolls under the bar dims into the page, so its labels always read */
   html.is-signed-in body::after { content: ''; position: fixed; z-index: 45; left: 0; right: 0; bottom: 0; height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 28px); background: linear-gradient(transparent, var(--bg) 82%); pointer-events: none; }
@@ -97,4 +92,55 @@
   .pg-title, .app__title { font-weight: var(--fw-title); letter-spacing: -.03em; }
 }
 
-@media (prefers-reduced-motion: reduce) { .sw i::after { transition-duration: .01ms; } }
+/* ---- the mark of where you are is one object: it glides to the next place when the page changes (global.css) ---- */
+html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic { view-transition-name: rail-ind; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sw i::after { transition-duration: .01ms; }
+  .btn-app:active, .px-btn:active, .ds-btn:active { transform: none; }
+  html.is-signed-in .rail .rail__i[aria-current] .rail__ic { view-transition-name: none; }
+}
+
+/* ============================================================================================================
+   The locked design language (Bogo 2026-12-17: "We're committing to C — Signature Opus as our foundation";
+   "The music provides the color. The interface provides the luxury."). Everything below is shared: a new page
+   gets it by using the page frame, the shared buttons and `Atmosphere.astro`, with nothing written locally.
+   ============================================================================================================ */
+
+/* ---- shape: one family of corners ---- */
+:root { --r-panel: 22px; --r-xl: 22px; --sig-r-float: 22px; }
+
+/* ---- atmosphere: the page's own artwork as still light behind its first screen (Atmosphere.astro) ---- */
+.app:has(> .atmos), .mp:has(> .atmos) { position: relative; isolation: isolate; }
+.atmos { position: absolute; z-index: -1; inset: 0 0 auto; height: min(620px, 80vh); overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 12%, transparent); mask-image: linear-gradient(180deg, #000 12%, transparent); }
+.atmos i { position: absolute; inset: -60px; background: center / cover no-repeat; filter: blur(56px) saturate(1.35); opacity: .3; }
+[data-theme='dark'] .atmos i { opacity: .4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .atmos i { opacity: .4; } }
+
+/* ---- desktop: floating smoked-glass navigation, calmer titles, considered widths ---- */
+@media (min-width: 961px) {
+  html.is-signed-in { --rail-w: 88px; }
+  html.is-signed-in .rail { inset: 12px auto 12px 12px; width: calc(var(--rail-w) - 12px); padding: 14px; border: 0; border-radius: var(--sig-r-float);
+    background: var(--sig-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); }
+  html.is-signed-in .railm:not([hidden]) { left: 24px; bottom: 82px; }
+  :root, [data-theme], .tone-dark, .tone-light { --fs-title: 2.25rem; --fs-head: 1.375rem; }
+  .pg-title, .app__title { font-weight: var(--fw-title); letter-spacing: -.03em; }
+  /* the page begins right beside the navigation */
+  html.is-signed-in { --page-x: clamp(24px, 2.6vw, 36px); }
+}
+@media (min-width: 1280px) {
+  html.is-signed-in { --rail-w: 252px; }
+  html.is-signed-in .rail { padding: 14px 12px; }
+}
+
+/* ---- tablets: the tab bar is a centred capsule, never a stretched strip ---- */
+@media (min-width: 641px) and (max-width: 960px) {
+  html.is-signed-in .rail { left: 50%; right: auto; width: min(540px, calc(100% - 24px)); transform: translateX(-50%); }
+}
+
+/* ---- the play control is metal wherever a sound can be started (the app's own players; the signature sound
+   card draws its own) ---- */
+.dp__play { background: var(--sig-metal); color: var(--sig-metal-ink); box-shadow: var(--sig-metal-edge); transition: transform var(--m-hover) var(--m-ease), filter var(--m-hover) ease; }
+.dp__play:active { transform: scale(var(--m-press)); }
+@media (hover: hover) { .dp__play:hover { opacity: 1; filter: brightness(1.06); } }

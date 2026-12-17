@@ -2,7 +2,7 @@
    the shared pieces. Signatures kept from the identity work (Bogo 2026-12-14): the light comes from the chosen item's
    own picture, silver is a material on the one play control, the network sits on one hairline at the foot. No colour
    of Home's own. */
-.hj { position: relative; isolation: isolate; --jt: 80px; --jt-on: 104px; --silver: linear-gradient(145deg, #fafafa, #c9c9c9 45%, #f1f1f1 60%, #a9a9a9); }
+.hj { position: relative; isolation: isolate; --jt: 96px; --jt-on: 96px; --silver: linear-gradient(145deg, #fafafa, #c9c9c9 45%, #f1f1f1 60%, #a9a9a9); }
 .hj-h { margin: 0 0 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
 
 /* The light: two still layers that cross-fade. Clipped to its own box; fades out downwards and to the sides. */
@@ -23,7 +23,7 @@
 /* Jump back in: one swipe row. A person keeps the circle, everything else its rounded square. */
 .hj-strip { display: flex; align-items: flex-start; gap: 12px; height: calc(var(--jt-on) + 58px); margin: 0 calc(var(--page-x, 20px) * -1); padding: 6px var(--page-x, 20px) 0; scroll-padding-inline: var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .hj-strip::-webkit-scrollbar { display: none; }
-.hj-t { flex: none; width: var(--jt); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; transition: width var(--m-card) var(--m-ease); -webkit-tap-highlight-color: transparent; }
+.hj-t { flex: none; width: var(--jt); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; opacity: .82; transition: opacity var(--m-hover) ease; -webkit-tap-highlight-color: transparent; }
 .hj-t__pic { display: grid; place-items: center; width: var(--jt); height: var(--jt); margin-bottom: 8px; border-radius: var(--r-card); background: var(--fill-2) center 25% / cover no-repeat; color: var(--text-2); overflow: hidden; transition: width var(--m-card) var(--m-ease), height var(--m-card) var(--m-ease), box-shadow var(--m-hover); }
 .hj-t__pic--none { box-shadow: inset 0 0 0 1px var(--line); }
 .hj-t__pic .person__pic { width: 100%; height: 100%; }
@@ -31,7 +31,8 @@
 .hj-t__t, .hj-t__d { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hj-t__t { font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
 .hj-t__d { font-size: var(--fs-meta); color: var(--text-3); }
-.hj-t.is-on { width: var(--jt-on); }
+.hj-t.is-on, .hj-t:focus-visible { opacity: 1; }
+@media (hover: hover) { .hj-t:hover { opacity: 1; } }
 .hj-t.is-on .hj-t__pic { width: var(--jt-on); height: var(--jt-on); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--text); }
 .hj-t.is-on .hj-t__t { color: var(--text); font-weight: var(--fw-title); }
 .hj-t.is-live .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
@@ -40,10 +41,10 @@
 .hj-t:focus-visible .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 @media (hover: hover) { .hj-t:not(.is-on):hover .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-strong, var(--line)); } }
 
-/* What opens beneath the chosen tile. A quiet fill, no blur behind it. */
+/* What opens beneath the chosen tile, straight on the page (Signature Opus: content has no container). */
 .hj-panel { margin-top: 6px; }
-.hj-p { min-height: 168px; padding: 18px; border-radius: var(--r-panel); background: color-mix(in srgb, var(--fill) 82%, transparent); animation: hj-in var(--m-card) var(--m-ease); }
-@keyframes hj-in { from { opacity: 0; transform: translateY(6px); } }
+.hj-p { min-height: 150px; padding: 6px 0 0; animation: hj-in var(--m-card) var(--m-ease); }
+@keyframes hj-in { from { opacity: 0; } }
 .hj-p__k { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-meta); color: var(--text-2); }
 .hj-p__k--live { color: var(--now); font-weight: var(--fw-title); }
 .hj-p__k--live i, .hj-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--now); }
@@ -53,13 +54,12 @@
 /* The people are the session (Bogo 2026-12-16: "Make the profile photo graphic bigger"). */
 .hj-p__faces .person__pic { --person: 40px; }
 .hj-p__faces .person__pic + .person__pic { margin-left: -12px; }
-/* Active now: connections in a Session (red ring) or online (the sage dot live-status.ts draws). */
+/* Online (the row on Home): connections in a Session (red ring) or online (the sage dot live-status.ts draws). */
 .hj-now__live .ptr__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
 .hj-now__live .ptr__pic > .st-live { display: none; }
 .hj-now__live .ptr__line { color: var(--now); }
 .hj-now .ptr:not(.hj-now__live) .ptr__pic::after { content: ''; position: absolute; right: 6%; bottom: 6%; width: 14px; height: 14px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 3px var(--bg); }
 .hj-p__play { margin-top: 14px; }
-.hj-p__play .dp__play { background: var(--silver); color: #111; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.25); }
 .hj-p__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 .hj-p__x { margin-left: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
 .hj-p__x:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -137,9 +137,9 @@
   .hj-hi { font-size: 1.75rem; }
 }
 @media (min-width: 700px) {
-  .hj { --jt: 104px; --jt-on: 140px; }
+  .hj { --jt: 132px; --jt-on: 132px; }
   .hj-strip { gap: 16px; }
-  .hj-p { min-height: 0; padding: 22px 24px; max-width: 760px; }
+  .hj-p { min-height: 0; max-width: 760px; }
   .hj-seg { display: none; }
   .hj-agenda:not(.hj-agenda--one) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
   .hj-agenda:not(.hj-agenda--one) .sec-head { display: flex; }
@@ -148,6 +148,11 @@
   .hj-plates { overflow: visible; }
   .hj-plates > li { width: calc(50% - 6px); }
   .hj-plates--one > li { width: min(100%, 560px); }
+}
+@media (min-width: 1020px) {
+  /* desktop uses the page's width (Bogo 2026-12-17: no leftover space beside the content): same two edges as every page */
+  .hj-p, .hj-agenda--one { max-width: none; }
+  .hj-panel { margin-top: 14px; }
   .hj-line__l li:nth-child(n + 5) { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) { .hj-p { animation: none; } }

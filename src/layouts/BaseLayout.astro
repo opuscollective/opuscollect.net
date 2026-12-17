@@ -131,6 +131,8 @@ const ogImage = new URL(image, SITE.url).href;
       })();
     </script>
     <slot name="head" />
+    {/* The first paint waits for the navigation to be parsed, so it is in the page-to-page transition and never pops in after it. */}
+    <link rel="expect" href="#app-rail" blocking="render" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>

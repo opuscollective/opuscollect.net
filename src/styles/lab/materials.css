@@ -419,3 +419,37 @@
 .mt-now .is-on .pic::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--c-live, #9fcaa9); box-shadow: 0 0 0 3px var(--page); }
 .mt-now span:not(.pic) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-now .is-live span:not(.pic) { color: var(--now); }
+
+/* Keep motion local to the control that changed. */
+.mt-screen.is-in { animation: opus-enter 160ms ease-out; }
+.mt-screen.is-in > *, .mt-live i { animation: none; }
+@keyframes opus-enter { from { opacity: .58 } to { opacity: 1 } }
+.mt-nav__ind, .mt-seg::before, .mt-tog::after { transition: transform 210ms cubic-bezier(.2,.75,.25,1); }
+.mt-nav a, .mt-nav a svg, .mt-seg button { transition: color 140ms ease; }
+.mt-nav a:active { transform: none; }
+.mt-nav a:not([aria-current]) { color: var(--ink2); }
+.mt-amb img { transition: opacity 400ms ease; }
+.mt-tile { opacity: .82; transition: opacity 150ms ease; }
+.mt-tile img { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
+.mt-tile[aria-pressed='true'] img { transform: scale(1.018); }
+.mt-btn--primary::after, .mt-lit::after { content: none; }
+.mt-btn:active, .mt-play:active { transform: scale(.98); }
+.mt-sheet { transition: transform 230ms cubic-bezier(.2,.75,.25,1), opacity 170ms ease, visibility 0s 230ms; }
+.mt-app.has-sheet .mt-sheet { transition-delay: 0s; }
+.mt-scrim { transition: opacity 180ms ease; }
+.mt-ok.is-on { animation-duration: 1.3s; }
+.mt-ok.is-on circle, .mt-ok.is-on path { animation-duration: 180ms; animation-delay: 60ms; }
+.mt-ok.is-on path { animation-delay: 190ms; }
+@container app (min-width: 1020px) {
+  .mt-screen[data-screen="home"] { max-width: 940px; gap: 34px; }
+  .mt-2 { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 32px; }
+  [data-screen="home"] .mt-shelf { margin: 0 -8px; padding: 6px 8px; gap: 18px; }
+  [data-screen="home"] .mt-tile { flex: 1; min-width: 0; }
+  [data-screen="home"] .mt-tile img { width: 100%; height: auto; aspect-ratio: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-screen.is-in, .mt-live i { animation: none; }
+  .mt * { scroll-behavior: auto !important; transition-delay: 0s !important; }
+  .mt-ok.is-on { animation-name: opus-static; }
+  @keyframes opus-static { 0%,99% { opacity:1; transform:none } 100% { opacity:0 } }
+}

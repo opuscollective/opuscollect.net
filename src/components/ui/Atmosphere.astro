@@ -1,0 +1,9 @@
+---
+/** The page's light: the artwork (or photograph) that the page is about, still and deeply blurred, fading out
+ *  below the fold. "The music provides the color. The interface provides the luxury." (Bogo 2026-12-17.)
+ *  One still layer, never animated, never interactive. Styles: `.atmos` in signature.css. Put it first inside a
+ *  `<section class="app">`; with no picture nothing is drawn. Home swaps its own two layers (`.hj-amb`). */
+interface Props { src?: string | null }
+const { src } = Astro.props;
+---
+{src && <div class="atmos" aria-hidden="true"><i style={`background-image:url("${encodeURI(src)}")`}></i></div>}

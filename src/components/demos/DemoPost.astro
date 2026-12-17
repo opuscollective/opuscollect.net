@@ -8,6 +8,7 @@
  */
 import RecentMark from '@/components/ui/RecentMark.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Atmosphere from '@/components/ui/Atmosphere.astro';
 import Person from '@/components/ui/Person.astro';
 import RequestSession from '@/components/profile/RequestSession.astro';
 import { ACCEPT, DEMO_LIMITS, FILE_KINDS, NEEDS, AUDIENCE, AUDIENCE_CHOICES, ago, fileKindLabel, needLabel, playerHtml, linkPlayerHtml, sizeLabel, demoPreviewMeta } from '@/lib/demos';
@@ -69,6 +70,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
 <BaseLayout title={d.title + ' · ' + typeName} description={preview?.description ?? 'A ' + typeName.toLowerCase() + ' on Opus.'} image={preview?.image ?? undefined} social={!!preview} noindex>
   {!owner && !collab && !removed && !k && d.visibility === 'public' && <RecentMark uid={user.id} kind="demo" href={path.split('?')[0]!} title={d.title} sub={d.owner.name} img={d.art} />}
   <section class="app">
+    <Atmosphere src={d.art} />
     <article class="pg dm dmp" data-demo={d.id} data-songs={songs ? '1' : '0'} data-k={k ?? undefined} data-path={path}>
       <a class="dm__back" href={listener ? '/sounds?tab=explore' : '/sounds'}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Sounds</a>
 
