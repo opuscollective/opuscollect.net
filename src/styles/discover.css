@@ -256,3 +256,34 @@
 .dv-find__facts[hidden] { display: none; }
 .dv-chip--x { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; background: var(--fill-2); color: var(--text); }
 .dv-chip--x svg { color: var(--text-3); }
+
+/* ---- The playground's Discover (Bogo 2026-12-17 4:46 PM: "This playground has all the tools for the vision we need
+   for the Discover") ----
+   One narrow column, content straight on the page with no filled container, a glass search field with a hairline,
+   outlined scopes, quiet 17px headings, and newcomers as one row of small circles. */
+@media (min-width: 961px) { html.is-signed-in .pg.dv { max-width: 760px; } }
+.dv .sec-head h2, .dv .dv-h { font-size: 1.0625rem; font-weight: var(--fw-title); letter-spacing: -.01em; }
+.dv-find__f { max-width: none; height: 46px; padding: 0 16px; background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--m-hover) ease, background-color var(--m-hover) ease; }
+.dv-find__f:focus-within { box-shadow: inset 0 0 0 1px var(--line-strong, var(--text-3)), 0 0 0 3px color-mix(in srgb, var(--text) 10%, transparent); }
+.dv-find__f input { font-size: 1rem; }
+.dv-chip { height: 34px; padding: 0 14px; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--m-hover) var(--m-arrive), background-color var(--m-hover) ease, color var(--m-hover) ease; }
+.dv-chip:active { transform: scale(var(--m-press)); }
+.dv-chip[aria-pressed='true'] { box-shadow: none; }
+.dv-lead { padding: 0; background: none; border-radius: 0; gap: var(--s-3); }
+.dv-lead__t { font-size: 1.75rem; letter-spacing: -.03em; line-height: 1.1; }
+@media (min-width: 961px) {
+  .dv-lead { display: flex; align-items: stretch; }
+  .dv-lead > .dp { align-self: stretch; }
+  .dv-lead__top .dv-x { position: static; }
+}
+.dv-ppl { display: flex; gap: 16px; margin: 0 calc(var(--page-x) * -1); padding: 4px var(--page-x); list-style: none; overflow-x: auto; scrollbar-width: none; }
+.dv-ppl::-webkit-scrollbar { display: none; }
+.dv-ppl li { flex: none; width: 84px; }
+.dv-ppl a { display: grid; justify-items: center; gap: 2px; color: inherit; text-decoration: none; text-align: center; transition: transform calc(200ms * var(--m-scale)) var(--m-arrive); }
+.dv-ppl a:active { transform: scale(.96); }
+.dv-ppl__ph { width: 76px; height: 76px; margin-bottom: 6px; border-radius: 50%; background: var(--fill) center 25% / cover no-repeat; }
+.dv-ppl b { max-width: 100%; font-size: var(--fs-sub); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-ppl small { max-width: 100%; font-size: var(--fs-meta); color: var(--text-2); line-height: 1.3; }
+.dv-ppl a:focus-visible { outline: none; }
+.dv-ppl a:focus-visible .dv-ppl__ph { outline: var(--focus-ring); outline-offset: 3px; }
+@media (min-width: 641px) { .dv-ppl { margin-inline: 0; padding-inline: 0; } }
