@@ -134,11 +134,6 @@ html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) 
   html.is-signed-in .rail { padding: 14px 12px; }
 }
 
-/* ---- tablets: the tab bar is a centred capsule, never a stretched strip ---- */
-@media (min-width: 641px) and (max-width: 960px) {
-  html.is-signed-in .rail { left: 50%; right: auto; width: min(540px, calc(100% - 24px)); transform: translateX(-50%); }
-}
-
 /* ---- the play control is metal wherever a sound can be started (the app's own players; the signature sound
    card draws its own) ---- */
 .dp__play { background: var(--sig-metal); color: var(--sig-metal-ink); box-shadow: var(--sig-metal-edge); transition: transform var(--m-hover) var(--m-ease), filter var(--m-hover) ease; }
@@ -164,9 +159,25 @@ html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) 
   html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) { color: var(--text-2); }
 }
 
-/* ---- tablets (641 to 960): their own page margins (layouts beyond that are still to be designed) ---- */
+/* ---- tablets (641 to 960; Bogo 2026-12-17, his pick: "Glass side bar of icons"): the five places stand in one
+   glass column at the left, each an icon with its name under it; the page takes the full height beside it. The top
+   bar (menu, title, search, bell, messages) and the drawer stay as on phones. ---- */
 @media (min-width: 641px) and (max-width: 960px) {
-  html.is-signed-in { --page-x: clamp(28px, 5vw, 44px); }
+  html.is-signed-in { --rail-w: 88px; --tabs-h: 0px; --page-x: clamp(24px, 4vw, 36px); }
+  html.is-signed-in body { padding-left: calc(var(--rail-w) + env(safe-area-inset-left)); }
+  html.is-signed-in .rail { flex-direction: column; justify-content: flex-start; gap: 6px; inset: max(12px, env(safe-area-inset-top)) auto max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    width: calc(var(--rail-w) - 12px); height: auto; padding: 12px 6px; border-radius: var(--sig-r-float); transform: none; }
+  html.is-signed-in.has-sdock .rail { height: auto; }
+  html.is-signed-in .rail .rail__i { flex: none; width: 100%; min-height: 60px; gap: 5px; border-radius: 16px; }
+  html.is-signed-in .rail .rail__ic { width: 48px; height: 32px; }
+  html.is-signed-in body::after { content: none; }
+  /* the session bar stands at the foot of the page, beside the column */
+  html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 76px; }
+  html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 0px; }
+  html.is-signed-in .rail .sdock { left: calc(100% + 12px); right: auto; bottom: 0; width: min(460px, calc(100vw - var(--rail-w) - 36px)); }
+  html.is-signed-in.sdock-min .rail .sdock { left: calc(100% + 12px); right: auto; bottom: 0; width: auto; }
+  /* anything pinned to the bottom edge starts beside the column */
+  html.is-signed-in :is(.pe-actions, .mb-actions, .hw__actions, .st-actions) { left: calc(var(--rail-w) + env(safe-area-inset-left)); }
 }
 /* one filled action per view: of two side by side, only the last is metal */
 :is(html, #_) .om__go:not(:last-child) { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
