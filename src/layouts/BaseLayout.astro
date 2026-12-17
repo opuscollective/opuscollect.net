@@ -43,6 +43,9 @@ const ogImage = new URL(image, SITE.url).href;
 <html lang="en" data-theme="dark" data-theme-pref="dark" data-discord={discord ? '1' : undefined}>
   <head>
     <meta charset="utf-8" />
+    {/* The opt-in for page-to-page transitions has to be in the page itself: Chromium decides before an outside
+        stylesheet has loaded, and with the rule only in global.css it skipped every transition (found 2026-12-17). */}
+    <style is:inline>@view-transition { navigation: auto; }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{tabTitle ?? title ?? SITE.name}</title>
     <meta name="description" content={description} />
