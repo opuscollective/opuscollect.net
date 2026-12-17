@@ -80,10 +80,12 @@ button { cursor: pointer; }
    Browsers with cross-document view transitions crossfade one page into the next, quickly, while the header and
    the Opus launcher stay put. The new page is never held back for the animation. Others simply navigate. */
 @view-transition { navigation: auto; }
-::view-transition-old(root) { animation: vt-out var(--m-page-out) var(--m-ease-in) both; }
-::view-transition-new(root) { animation: vt-in var(--m-page) var(--m-ease) both; }
-@keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(4px); } }
+/* One dissolve: the page you leave stays whole underneath while the next one comes up over it, so the screen never
+   dips to the background between them. (The rule above is repeated inline in BaseLayout: it must be in the page.) */
+::view-transition-image-pair(root) { isolation: auto; }
+::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: vt-in var(--m-page) var(--m-ease) both; mix-blend-mode: normal; }
+@keyframes vt-in { from { opacity: 0; } }
 /* A person's photo grows from the World preview into their profile as one element (names are pf-<handle>). */
 ::view-transition-group(*) { animation-duration: var(--m-page); animation-timing-function: var(--m-ease); }
 .hdr { view-transition-name: site-header; }
@@ -92,6 +94,17 @@ button { cursor: pointer; }
 ::view-transition-old(site-header) { display: none; }
 ::view-transition-new(site-header) { animation: none; }
 .oa-launch { view-transition-name: opus-launch; }
+/* The member's navigation stays put between pages, and the mark of where you are glides to the new place
+   (Bogo 2026-12-17: "Navigation should respond immediately and glide naturally between selections"). */
+html.is-signed-in .rail { view-transition-name: site-rail; }
+html.is-signed-in .mtop { view-transition-name: site-top; }
+::view-transition-group(site-top) { animation: none; }
+::view-transition-old(site-top), ::view-transition-new(site-top) { animation-duration: var(--m-hover); }
+::view-transition-group(site-rail) { animation: none; }
+::view-transition-old(site-rail) { display: none; }
+::view-transition-new(site-rail) { animation: none; }
+::view-transition-group(rail-ind) { animation-duration: var(--m-control); animation-timing-function: var(--m-ease); }
+::view-transition-old(rail-ind), ::view-transition-new(rail-ind) { height: 100%; width: 100%; object-fit: fill; }
 
 /* Without view transitions, app pages fade in once (no stagger, no slide), so arriving never flashes. */
 @supports not (view-transition-name: none) {

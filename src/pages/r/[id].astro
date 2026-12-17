@@ -4,6 +4,7 @@
  * Drafts are visible to the owner and to members credited on them (so they can review a request).
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Atmosphere from '@/components/ui/Atmosphere.astro';
 import { CREDIT_ROLE_KEYS, RELEASE_LINK_LABEL, roleLabel, type ReleaseLinkKey } from '@/data/music';
 import { artistLine, formatDate, getVisibleRelease, releaseMeta, type Credit } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
@@ -79,6 +80,7 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
 ---
 <BaseLayout title={`${r.title} · ${by}`} description={`${r.title} by ${by}${r.description ? `. ${r.description.slice(0, 140)}` : ''}`} image={r.coverKey ? mediaUrl(r.coverKey)! : undefined} noindex={r.status !== 'published'}>
   <section class="app">
+  <Atmosphere src={r.coverKey ? mediaUrl(r.coverKey) : null} />
   <article class="pg sg">
     {r.status !== 'published' && (
       <p class="notice" style="margin-bottom:24px"><b>Not published.</b> {isOwner ? 'Only you and the people credited can see this.' : 'You can see this because you’re credited on it.'}{isOwner && <> <a class="link" href={`/works/${r.id}`}>Back to editing</a></>}</p>
