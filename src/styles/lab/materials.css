@@ -184,6 +184,8 @@
 .mt-face { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: 50% 22%; background: var(--btn2); }
 .mt-face--live { box-shadow: 0 0 0 2px var(--page), 0 0 0 3.5px var(--now); }
 .mt-faces { display: flex; } .mt-faces img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--page); } .mt-faces img + img { margin-left: -8px; }
+/* The people are the session (Bogo 2026-12-16: "Make the profile photo graphic bigger"). */
+.mt-sesh .mt-faces img { width: 44px; height: 44px; } .mt-sesh .mt-faces img + img { margin-left: -13px; }
 
 /* ============================================================ buttons: metal only where the action deserves it */
 .mt-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--r-btn); font-size: var(--fs-body); font-weight: 500; letter-spacing: -.005em; white-space: nowrap; flex: none; background: var(--btn2); box-shadow: var(--btn2-edge); color: var(--ink); overflow: hidden; transition: transform .16s var(--ease), filter .16s var(--ease), box-shadow .16s var(--ease); }
@@ -408,3 +410,12 @@
 .mt[data-mat='obsidian'] .mt-tog::before { content: ''; position: absolute; left: 9px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 6px var(--sage); opacity: 0; transition: opacity .3s; }
 .mt[data-mat='obsidian'] .mt-tog[aria-checked='true']::before { opacity: 1; }
 .mt-sheet:focus { outline: none; }
+
+/* Active now (Bogo 2026-12-16): connections in a Session (red ring) or online (sage dot). One row, drawn only when someone is. */
+.mt-now a { width: 84px; }
+.mt-now .pic { position: relative; display: block; width: 76px; height: 76px; margin: 0 auto 8px; border-radius: 50%; }
+.mt-now .pic img { width: 100%; height: 100%; margin: 0; }
+.mt-now .is-live .pic { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--now); }
+.mt-now .is-on .pic::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--c-live, #9fcaa9); box-shadow: 0 0 0 3px var(--page); }
+.mt-now span:not(.pic) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-now .is-live span:not(.pic) { color: var(--now); }

@@ -186,6 +186,18 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
       {/* The bell always has somewhere to land: with sessions but nothing waiting, the same quiet line. */}
       {notes.length === 0 && sessions > 0 && <p class="hj-none hj-none--bell" id="for-you">No requests waiting.</p>}
 
+      {h.now.length > 0 && (
+        <section class="hj-sec" aria-labelledby="hj-now">
+          <div class="sec-head"><h2 id="hj-now">Active now</h2><a href="/network">Connections</a></div>
+          <ul class="prow hj-shelf hj-now" role="list" data-prow="hj-now">
+            {h.now.map((p) => (
+              <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.line} pid={p.pid}
+                className={p.live ? 'hj-now__live' : undefined} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {h.people.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-fy">
           <div class="sec-head"><h2 id="hj-fy">For you</h2><a href="/discover">Discover</a></div>

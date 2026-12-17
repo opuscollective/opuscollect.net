@@ -149,6 +149,11 @@ const tiles = [
               </div>
 
               <div data-when="full">
+                <div class="mt-sh"><h2>Active now<i class="mt-ex" style="font-style:normal">Example</i></h2><a href="#discover" data-go="discover">Connections</a></div>
+                <div class="mt-ppl mt-now">{people.map((c, i) => <a href="#sessions" data-go="sessions" class={i < 2 ? 'is-live' : 'is-on'}><span class="pic"><img src={c.photo} alt="" /></span><b>{c.name}</b><span>{i === 0 ? 'Hosting · ' + p.live!.title : i === 1 ? 'In Session · ' + p.live!.title : 'Online'}</span></a>)}</div>
+              </div>
+
+              <div data-when="full">
                 <div class="mt-sh"><h2>For you<i class="mt-ex" style="font-style:normal">Example</i></h2><a href="#discover" data-go="discover">See all</a></div>
                 <div class="mt-ppl">{people.map((c) => <a href="#discover" data-go="discover"><img src={c.photo} alt="" /><b>{c.name}</b><span>{c.role}</span></a>)}</div>
               </div>
