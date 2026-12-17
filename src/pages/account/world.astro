@@ -135,7 +135,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
                 {j.kind === 'start' && (<>
                   <h3 class="hj-p__t">{j.title}</h3>
                   <p class="hj-p__d">{j.step?.line ?? j.line}</p>
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.step?.act ?? 'Upload demo'}</a></div>
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.step?.act ?? 'Upload sound'}</a></div>
                 </>)}
               </article>
             ))}
@@ -185,6 +185,18 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
       ) : <p class="hj-none" id="for-you">You’re all caught up.</p>}
       {/* The bell always has somewhere to land: with sessions but nothing waiting, the same quiet line. */}
       {notes.length === 0 && sessions > 0 && <p class="hj-none hj-none--bell" id="for-you">No requests waiting.</p>}
+
+      {h.now.length > 0 && (
+        <section class="hj-sec" aria-labelledby="hj-now">
+          <div class="sec-head"><h2 id="hj-now">Online</h2><a href="/network">Connections</a></div>
+          <ul class="prow hj-shelf hj-now" role="list" data-prow="hj-now">
+            {h.now.map((p) => (
+              <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.line} pid={p.pid}
+                className={p.live ? 'hj-now__live' : undefined} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {h.people.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-fy">

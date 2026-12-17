@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opus Sound Library: concept preview</title>
+<meta name="claude:search" content="Concept preview of the Opus Sound Library. A clickable prototype of a music platform's Discover search, sound library, sound page, upload flow and collections, with switches for phone or desktop, light or dark, and two navigation options. Black and white interface with playable example sounds.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root" data-theme="dark" data-frame="desktop" data-layout="desktop" data-nav="B">
+  <div class="pv" id="pv">
+    <div class="pv__grp"><span>Device</span><div class="seg" data-seg="device"><button data-v="phone" aria-pressed="false">Phone</button><button data-v="desktop" aria-pressed="true">Desktop</button></div></div>
+    <div class="pv__grp"><span>Theme</span><div class="seg" data-seg="theme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></div></div>
+    <div class="pv__grp"><span>Navigation</span><div class="seg" data-seg="nav"><button data-v="A" aria-pressed="false">A Unified</button><button data-v="B" aria-pressed="true">B Sounds tab</button></div></div>
+    <span class="pv__note">Concept preview. Example people and sounds.</span>
+  </div>
+  <div class="stage">
+    <div class="device" id="device">
+      <div class="app" id="app" data-layout="desktop"></div>
+    </div>
+  </div>
+</div>
+<script src="faces.js"></script>
+<script src="data.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

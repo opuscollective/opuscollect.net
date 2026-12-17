@@ -36,7 +36,7 @@ While Opus is private every address except the open list (`src/lib/private-acces
 | `/home`, `/me`, `/m/<h>` | none | redirect | 302 | 302/301 | |
 | `/world`, `/world/cities`, `/world/<city>` | rail | complete | 302 | 200 | |
 | `/world/happening` | none | deferred, redirect | 302 | 302 /world | |
-| `/discover`, `/demos`, `/demos/new`, `/demos/<id>` | rail | complete | 302 | 200 | |
+| `/discover`, `/sounds`, `/sounds/new`, `/sounds/<id>` (`/demos*` redirect after the access check) | rail | complete | 302 | 200 | |
 | `/network` | tab | complete | 302 | 200 | |
 | `/sessions/new`, `/sessions/requests`, `/sessions/<id>` | World | complete | 302 | 200 / 200 / 404 unknown | |
 | `/works`, `/works/mine`, `/works/explore`, `/works/add`, `/works/<id>` | More, Home | complete | 302 | `/works` 302 /works/mine | |

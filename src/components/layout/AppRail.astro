@@ -12,6 +12,7 @@
 import OpusMark from '../ui/OpusMark.astro';
 import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
+import { SOUNDS_ENABLED } from '@/lib/sounds';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
 import SessionDock from './SessionDock.astro';
@@ -23,7 +24,8 @@ const at = {
   // Home holds everything that is the member's own: its tiles lead to these places, so Home stays lit there.
   home: under('/account', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
   world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
-  demos: under('/demos'),
+  // Sounds (was Demos): both addresses keep it lit, and so does a Sound's own page at /<handle>/sounds/<slug>.
+  demos: under('/demos', '/sounds') || /^\/[^/]+\/(sounds|demos)\/[^/]+$/.test(path),
   network: under('/network'),
   discover: under('/discover'),
   sessions: under('/sessions'),
@@ -55,10 +57,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
     <span class="rail__l">Happening</span>
   </a>}
-  {/* Demos: unfinished music, the reason to come back daily (information architecture 2026-12-12). */}
-  {DEMOS_ENABLED && <a title="Demos" class="rail__i" href="/demos" aria-current={cur(at.demos)}>
+  {/* Sounds (was Demos; Bogo 2026-12-16, navigation option B): the Sound Library, the reason to come back daily. */}
+  {DEMOS_ENABLED && <a title={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
     <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
-    <span class="rail__l">Demos</span>
+    <span class="rail__l">{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</span>
   </a>}
   {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
   <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
@@ -118,6 +120,18 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 
 <script>
   const rail = document.querySelector<HTMLElement>('[data-rail]');
+  // The navigation answers the tap itself (Bogo 2026-12-17: "Navigation should respond immediately"): the mark of
+  // where you are goes to the tapped place at once, gliding where the browser can, while the next page is on its way.
+  rail?.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rail__i[href]');
+    if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || a.classList.contains('rail__me') || a.dataset.openMessages !== undefined) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e as MouseEvent).button) return;
+    setTimeout(() => {
+      if (e.defaultPrevented) return; // another script handled it in place (Sessions inside World)
+      const move = () => { rail.querySelectorAll('.rail__i[aria-current]').forEach((x) => x.removeAttribute('aria-current')); rail.querySelectorAll<HTMLAnchorElement>('a.rail__i[href]').forEach((x) => { if (x.getAttribute('href') === a.getAttribute('href')) x.setAttribute('aria-current', 'page'); }); };
+      move();
+    }, 0);
+  });
   const more = document.querySelector<HTMLButtonElement>('[data-rail-more]');
   const menu = document.querySelector<HTMLElement>('[data-rail-menu]');
   if (rail && more && menu) {
@@ -134,6 +148,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       if (on) { show('main', focusIn ? 'first' : null); } else show('main', null);
     };
     more.addEventListener('click', (e) => { e.stopPropagation(); set(menu.hidden, menu.hidden && e.detail === 0); });
+    // A place chosen in the menu arrives without a reload (src/scripts/soft-nav.ts): the menu is put away as a load would have.
+    addEventListener('opus:going', () => { if (!menu.hidden) set(false); });
     document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) set(false); });
     menu.querySelector('[data-rail-view]')?.addEventListener('click', () => show('appearance', 'head'));
     menu.querySelector('[data-rail-back]')?.addEventListener('click', () => show('main', 'row'));
@@ -153,18 +169,22 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     // Already in World, it switches without leaving the page; World switches back.
     const ses = rail.querySelector<HTMLElement>('[data-rail-sessions]');
     const worldLink = rail.querySelector<HTMLElement>('a[href="/world"]');
-    const worldEl = document.querySelector<HTMLElement>('[data-world]');
-    if (worldEl?.querySelector('[data-sessions-panel]')) {
-      const mark = () => {
-        const on = worldEl.hasAttribute('data-sessions');
-        on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
-        on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
-      };
-      const go = (on: boolean) => (e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
-      ses?.addEventListener('click', go(true));
-      worldLink?.addEventListener('click', (e) => { if (worldEl.hasAttribute('data-sessions')) go(false)(e); });
-      new MutationObserver(mark).observe(worldEl, { attributes: true, attributeFilter: ['data-sessions'] }); mark();
-    }
+    // World is looked for when it is needed, not once: a member can reach it and leave it without a reload (soft-nav.ts).
+    const worldNow = () => { const w = document.querySelector<HTMLElement>('[data-world]'); return w?.querySelector('[data-sessions-panel]') ? w : null; };
+    const mark = () => {
+      const w = worldNow();
+      if (!w) return;
+      const on = w.hasAttribute('data-sessions');
+      on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
+      on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
+    };
+    const go = (on: boolean, e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
+    ses?.addEventListener('click', (e) => { if (worldNow()) go(true, e); });
+    worldLink?.addEventListener('click', (e) => { if (worldNow()?.hasAttribute('data-sessions')) go(false, e); });
+    let seen: MutationObserver | null = null;
+    const watch = () => { seen?.disconnect(); seen = null; const w = worldNow(); if (!w) return; seen = new MutationObserver(mark); seen.observe(w, { attributes: true, attributeFilter: ['data-sessions'] }); mark(); };
+    watch();
+    addEventListener('opus:page', watch);
   }
   // Who is signed in, and whether their Discord is connected: from the header's own count request, remembered
   // on this device so the next page draws it at once.

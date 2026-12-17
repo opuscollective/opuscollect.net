@@ -1,0 +1,329 @@
+---
+/**
+ * Profile exploration, the simplification pass (Bogo 2026-12-16: "Feature richness should never translate into interface
+ * complexity"). Three things only: a header, working tabs (Overview, Sounds, Works, Highlights, About) and one content
+ * column that shows the chosen tab. Two compositions of the same parts:
+ *   a  "Column"    a round portrait beside the name, a narrow reading column
+ *   b  "Portrait"  the photograph leads, a wider column, larger artwork
+ * Everything the earlier pages showed at once (timeline, side column, availability panel, the Circle, tracklists, photos)
+ * now lives behind a tab, a menu or a sheet. Design preview only (see src/pages/lab/profile.astro).
+ */
+import '@/styles/lab/profile-simple.css';
+import type { LabProfile, LabRelease, LabHighlight } from '@/data/lab/profile';
+import { highlightsHtml } from '@/lib/highlights';
+
+interface Props { p: LabProfile; owner: boolean; variant: 'a' | 'b' }
+const { p: p0, owner, variant } = Astro.props;
+/* a sound only its owner may hear is never drawn for anyone else */
+const p = { ...p0, sounds: p0.sounds.filter((x) => owner || !/only you/i.test(x.note ?? '')) };
+
+const IC: Record<string, string> = {
+  more: '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  instagram: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".9" fill="currentColor" stroke="none"/>',
+  spotify: '<circle cx="12" cy="12" r="9"/><path d="M7.5 10c3.2-1 6.4-.7 9.2.8M8.2 13c2.500-.7 4.900-.5 7 .7M9 15.8c1.800-.5 3.500-.3 5 .5"/>',
+  soundcloud: '<path d="M3 16v-3M6 17v-6M9 17V9M12 17V7c3.500-1 6 1 6.200 4 1.700 0 2.800 1.200 2.800 3s-1.200 3-2.800 3H12"/>',
+  out: '<path d="M8 16L16 8M9 8h7v7"/>',
+};
+const ic = (n: string) => '<svg class="pz-ic" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
+
+const STATES: Record<string, string> = { Alabama: 'AL', Tennessee: 'TN', Georgia: 'GA' };
+const cityParts = p.city.split(', ');
+const city = cityParts.length === 2 && STATES[cityParts[1]!] ? cityParts[0] + ', ' + STATES[cityParts[1]!] : p.city;
+
+const tm = (r: LabRelease) => new Date(r.date).getTime();
+const releases = p.releases.slice().sort((a, b) => tm(b) - tm(a));
+const feat: LabRelease | null = p.releases.find((r) => r.id === p.featured) || null;
+const spotify = p.links.find((l) => l.k === 'spotify');
+const meta = (r: LabRelease) => [r.kind, String(r.year), r.count > 1 ? r.count + ' tracks' : ''].filter(Boolean).join(' · ');
+const markSrc = '/icons/icon-192.png';
+const av = p.availability;
+const live = p.live;
+
+const hasSounds = p.sounds.length > 0;
+const hasWorks = releases.length > 0 || p.credits.length > 0;
+const hasHl = p.highlights.length > 0 || owner;
+const both = releases.length > 0 && p.credits.length > 0;
+const tabs = [
+  ['overview', 'Overview'], hasSounds && ['sounds', 'Sounds'], hasWorks && ['works', 'Works'], hasHl && ['highlights', 'Highlights'], ['about', 'About'],
+].filter(Boolean) as [string, string][];
+/* someone with nothing to feature, show or play: the Overview is their work */
+const bare = !feat && p.highlights.length === 0 && !hasSounds;
+
+const hlOpts = { cover: (i: unknown) => (i as LabHighlight).cover, tag: (i: unknown) => ((i as LabHighlight).ex ? 'Example' : undefined) };
+const soundsEx = hasSounds && p.sounds.every((s) => s.ex);
+const creditsEx = p.credits.length > 0 && p.credits.every((c) => c.ex);
+const peopleEx = p.collaborators.length > 0 && p.collaborators.every((c) => c.ex);
+const relData = releases.map((r) => ({ id: r.id, title: r.title, cover: r.cover, meta: [meta(r), r.length].filter(Boolean).join(' · '), roles: r.roles, tracks: r.tracks, listen: spotify && r.on.indexOf('Spotify') >= 0 ? spotify.url : null, on: r.on }));
+const facts = [
+  p.specialties.length > 0 && ['Specialties', p.specialties.join(', '), false],
+  ['Based in', p.city, false],
+  p.since && ['Creating since', String(p.since.v), !!p.since.ex],
+  p.genres.length > 0 && ['Genres', p.genres.map((g) => g.v).join(', '), p.genres.every((g) => g.ex)],
+  p.cities.length > 1 && ['Cities', p.cities.join(', '), false],
+  ['On Opus since', p.onOpus, false],
+].filter(Boolean) as [string, string, boolean][];
+---
+<div class={'pz pz--' + variant}>
+  <div class="pz-w">
+    <header class={'pz-hd' + (p.photo ? '' : ' pz-hd--np')}>
+      <figure class={'pz-ph' + (live ? ' is-live' : p.founder ? ' is-founder' : '')}>
+        {p.photo ? <img src={p.photo} alt={p.name} width="320" height="400" fetchpriority="high" /> : <span class="pz-mark"><img src={markSrc} alt="" /></span>}
+        {live && <span class="pz-live"><i aria-hidden="true"></i>Live</span>}
+      </figure>
+      <div class="pz-id">
+        <h1 class={'pz-name' + (p.name.length > 22 ? ' pz-name--long' : '')}>
+          <span>{p.name}</span>
+          {p.verified && <svg class="pz-vf" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="#2f7cf6" d="M12 .8l2.500 1.900 3.100-.3 1.200 2.900 2.900 1.200-.3 3.100L23.300 12l-1.900 2.500.3 3.100-2.900 1.200-1.200 2.900-3.100-.3L12 23.200l-2.500-1.800-3.100.3-1.200-2.900-2.900-1.200.3-3.100L.7 12l1.900-2.400-.3-3.100 2.900-1.200 1.200-2.900 3.100.3z"/><path d="M7.600 12.200l3 3 5.800-6" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>}
+        </h1>
+        <p class="pz-role">{p.role} · {city}</p>
+        {p.bio && <p class="pz-bio">{p.bio}</p>}
+      </div>
+      <div class="pz-acts">
+        {owner ? (
+          <>
+            <button type="button" class="btn-app">Edit profile</button>
+            <button type="button" class="btn-app btn-app--ghost">Share</button>
+          </>
+        ) : (
+          <>
+            <button type="button" class="btn-app">Connect</button>
+            {live ? <button type="button" class="btn-app btn-app--ghost">Request to join</button> : av && <button type="button" class="btn-app btn-app--ghost" data-sheet-open="pz-req">Request Session</button>}
+          </>
+        )}
+        <details class="pz-menu">
+          <summary class="btn-app btn-app--ghost pz-dots" aria-label="More"><Fragment set:html={ic('more')} /></summary>
+          <div class="menu">
+            {owner ? (
+              <><button type="button" class="menu__row">Availability</button><button type="button" class="menu__row">Customize page</button><button type="button" class="menu__row">View as a visitor</button></>
+            ) : (
+              <><button type="button" class="menu__row">Message</button><button type="button" class="menu__row">Share profile</button><button type="button" class="menu__row">Block</button><button type="button" class="menu__row">Report</button></>
+            )}
+          </div>
+        </details>
+      </div>
+    </header>
+  </div>
+
+  <nav class="pz-nav" aria-label="Profile">
+    <div class="pz-w">
+      <div class="tabs pz-tabs" role="tablist">
+        {tabs.map(([id, label], i) => <button type="button" class="tabs__tab" role="tab" id={'pz-t-' + id} aria-controls={'pz-p-' + id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={id}>{label}</button>)}
+      </div>
+    </div>
+  </nav>
+
+  <div class="pz-w pz-panels">
+    <!-- Overview: one featured work, a row of highlights, a few sounds. Nothing else. -->
+    <section class="pz-panel" id="pz-p-overview" role="tabpanel" aria-labelledby="pz-t-overview" data-panel="overview">
+      {feat && (
+        <div class="pz-feat">
+          <button type="button" class="pz-feat__cover" data-rel={feat.id} aria-label={'Open ' + feat.title}>
+            {feat.cover ? <img src={feat.cover} alt="" /> : <span class="pz-mark"><img src={markSrc} alt="" /></span>}
+          </button>
+          <div class="pz-feat__tx">
+            <h2 class="pz-feat__t">{feat.title}</h2>
+            <p class="pz-feat__m">{meta(feat)}</p>
+            <div class="pz-feat__acts">
+              {spotify && feat.on.indexOf('Spotify') >= 0 && <a class="btn-app btn-app--sm" href={spotify.url} target="_blank" rel="noopener">Listen</a>}
+              <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-rel={feat.id}>{feat.tracks.length > 1 ? 'Tracks' : 'Details'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div class="pz-blk" data-hl-section hidden={!p.highlights.length}>
+        <header class="pz-sh"><h2>Highlights</h2><button type="button" class="pz-all" data-go="highlights" data-hl-many hidden={p.highlights.length < 2}>See all</button></header>
+        <div class="hlsw pz-hlrow" data-hl-host data-hl-layout="row" set:html={highlightsHtml(p.highlights, { layout: 'row', ...hlOpts })} />
+      </div>
+
+      {hasSounds && (
+        <div class="pz-blk">
+          <header class="pz-sh"><h2>Sounds {soundsEx && <span class="ex-tag">Example</span>}</h2>{p.sounds.length > 3 && <button type="button" class="pz-all" data-go="sounds">See all</button>}</header>
+          <div class="pz-minis">
+            {p.sounds.slice(0, 3).map((s) => <article data-card data-sound={s.id} data-size="track"></article>)}
+          </div>
+        </div>
+      )}
+
+      {bare && p.credits.length > 0 && (
+        <div class="pz-blk">
+          <header class="pz-sh"><h2>Credits</h2></header>
+          <ul class="pz-creds">{p.credits.slice(0, 3).map((c) => <li><div><b>{c.title}</b><span>{c.artist} · {c.year}</span></div><span>{c.roles.join(', ')}</span></li>)}</ul>
+        </div>
+      )}
+      {bare && owner && <p class="pz-quiet">Add a work, a sound or a highlight and it shows here.</p>}
+    </section>
+
+    {hasSounds && (
+      <section class="pz-panel" id="pz-p-sounds" role="tabpanel" aria-labelledby="pz-t-sounds" data-panel="sounds" hidden>
+        <ul class="pz-snds">
+          {p.sounds.map((s) => (
+            <li>
+              <article data-card data-sound={s.id} data-comp="axis" data-size="compact"></article>
+              {(s.looking || s.note) && <p class="pz-note">{s.looking || s.note}</p>}
+            </li>
+          ))}
+        </ul>
+        {soundsEx && <p class="pz-quiet"><span class="ex-tag">Example</span> These sounds are sample audio.</p>}
+      </section>
+    )}
+
+    {hasWorks && (
+      <section class="pz-panel" id="pz-p-works" role="tabpanel" aria-labelledby="pz-t-works" data-panel="works" hidden>
+        {releases.length > 0 && (
+          <div class="pz-blk">
+            {both && <header class="pz-sh"><h2>Releases</h2></header>}
+            <ul class="pz-rels">
+              {releases.map((r) => (
+                <li>
+                  <button type="button" class="pz-rel" data-rel={r.id}>
+                    {r.cover ? <img src={r.cover} alt="" loading="lazy" /> : <span class="pz-mark"><img src={markSrc} alt="" /></span>}
+                    <b>{r.title}</b>
+                    <span>{r.kind} · {r.year}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {p.credits.length > 0 && (
+          <div class="pz-blk">
+            {both && <header class="pz-sh"><h2>Credits {creditsEx && <span class="ex-tag">Example</span>}</h2></header>}
+            <ul class="pz-creds">{p.credits.map((c) => <li><div><b>{c.title}</b><span>{c.artist} · {c.year}</span></div><span>{c.roles.join(', ')}</span></li>)}</ul>
+          </div>
+        )}
+      </section>
+    )}
+
+    {hasHl && (
+      <section class="pz-panel" id="pz-p-highlights" role="tabpanel" aria-labelledby="pz-t-highlights" data-panel="highlights" hidden>
+        {owner && <div class="pz-own"><button type="button" class="btn-app btn-app--ghost btn-app--sm" data-hl-manage>Manage highlights</button></div>}
+        <div class="hlsw" data-hl-host data-hl-layout="lead" set:html={highlightsHtml(p.highlights, { layout: 'lead', ...hlOpts })} />
+        {owner && <p class="pz-quiet" data-hl-empty hidden={p.highlights.length > 0}>Pin the interview, the video or the press that tells your story.</p>}
+      </section>
+    )}
+
+    <section class="pz-panel" id="pz-p-about" role="tabpanel" aria-labelledby="pz-t-about" data-panel="about" hidden>
+      <dl class="pz-facts">
+        {facts.map(([k, v, ex]) => <div><dt>{k}</dt><dd>{v} {ex && <span class="ex-tag">Example</span>}</dd></div>)}
+      </dl>
+      {p.links.length > 0 && (
+        <div class="pz-blk">
+          <header class="pz-sh"><h2>Links</h2></header>
+          <ul class="pz-links">{p.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener"><Fragment set:html={ic(l.k)} /><b>{l.label}</b><span>{l.handle}</span><Fragment set:html={ic('out')} /></a></li>)}</ul>
+        </div>
+      )}
+      {(p.collaborators.length > 0 || p.groups.length > 0) && (
+        <div class="pz-blk">
+          <header class="pz-sh"><h2>Works with {peopleEx && <span class="ex-tag">Example</span>}</h2></header>
+          <ul class="pz-ppl">
+            {p.collaborators.map((c) => <li><a href="#"><img src={c.photo} alt="" width="72" height="72" loading="lazy" /><b>{c.name}</b><span>{c.role}</span></a></li>)}
+            {p.groups.map((g) => <li><a href="#"><span class="pz-mark pz-mark--sq"><img src={markSrc} alt="" /></span><b>{g.name}</b><span>{g.kind}</span></a></li>)}
+          </ul>
+        </div>
+      )}
+      {p.photos.length > 0 && (
+        <div class="pz-blk">
+          <header class="pz-sh"><h2>Photos</h2></header>
+          <ul class="pz-photos">{p.photos.slice(0, 6).map((s) => <li><img src={s} alt="" loading="lazy" /></li>)}</ul>
+        </div>
+      )}
+    </section>
+  </div>
+
+  {av && (
+    <dialog class="sheet" id="pz-req" aria-labelledby="pz-req-t">
+      <div class="sheet__head"><h2 id="pz-req-t">Request a session</h2></div>
+      <div class="sheet__body">
+        <p class="pz-req__s"><i aria-hidden="true"></i>{av.status} {av.ex && <span class="ex-tag">Example</span>}</p>
+        <p>{av.kinds}</p>
+        <p>Next opening {av.next}</p>
+      </div>
+      <div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-sheet-close>Not now</button><button type="button" class="btn-app" data-sheet-close>Choose a time</button></div>
+    </dialog>
+  )}
+
+  <dialog class="sheet pz-relsheet" id="pz-rel" aria-labelledby="pz-rel-t">
+    <div class="sheet__body">
+      <div class="pz-rs__top"><div class="pz-rs__cover" data-rs-cover></div><div><h2 id="pz-rel-t" data-rs-title></h2><p data-rs-meta></p><p class="pz-rs__roles" data-rs-roles></p></div></div>
+      <ol class="pz-rs__tr" data-rs-tracks></ol>
+    </div>
+    <div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-sheet-close>Close</button><a class="btn-app" data-rs-listen target="_blank" rel="noopener">Listen on Spotify</a></div>
+  </dialog>
+  <script type="application/json" id="pz-rels" set:html={JSON.stringify(relData)}></script>
+</div>
+
+<script>
+  import { openSheet } from '@/scripts/ui';
+
+  const root = document.querySelector<HTMLElement>('.pz');
+  if (root) {
+    const setTop = () => { const bar = document.querySelector<HTMLElement>('.pxl-bar'); root.style.setProperty('--pz-top', (bar ? bar.offsetHeight : 0) + 'px'); };
+    setTop();
+    let rt = 0;
+    addEventListener('resize', () => { clearTimeout(rt); rt = window.setTimeout(setTop, 120); });
+
+    // ---- Tabs: one panel on screen at a time. The address keeps the tab (#works), so Back and shared links work.
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
+    const nav = root.querySelector<HTMLElement>('.pz-nav')!;
+    const show = (id: string, o: { push?: boolean; focus?: boolean } = {}) => {
+      if (!tabs.some((t) => t.dataset.tab === id)) id = tabs[0]!.dataset.tab!;
+      tabs.forEach((t) => { const on = t.dataset.tab === id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && o.focus) t.focus(); if (on) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+      panels.forEach((el) => { el.hidden = el.dataset.panel !== id; });
+      // a panel that was hidden had no size: let the players and rows measure themselves now
+      dispatchEvent(new Event('resize'));
+      if (o.push) {
+        history.pushState(null, '', id === tabs[0]!.dataset.tab ? location.pathname + location.search : '#' + id);
+        const top = nav.getBoundingClientRect().top - (parseFloat(getComputedStyle(root).getPropertyValue('--pz-top')) || 0);
+        if (top < 0) scrollBy({ top });
+      }
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t.dataset.tab!, { push: true }));
+      t.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        const to = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : step ? (i + step + tabs.length) % tabs.length : -1;
+        if (to < 0) return;
+        e.preventDefault(); show(tabs[to]!.dataset.tab!, { push: true, focus: true });
+      });
+    });
+    root.addEventListener('click', (e) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (go) show(go.dataset.go!, { push: true }); });
+    const fromAddress = () => show(location.hash.slice(1) || tabs[0]!.dataset.tab!);
+    addEventListener('popstate', fromAddress);
+    if (location.hash) fromAddress();
+
+    // ---- The "···" menu closes on a pick, a press outside, or Escape.
+    const menu = root.querySelector<HTMLDetailsElement>('.pz-menu');
+    if (menu) {
+      document.addEventListener('click', (e) => { const el = e.target as HTMLElement; if (menu.open && (!menu.contains(el) || el.closest('.menu__row'))) menu.open = false; });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')!.focus(); } });
+    }
+
+    // ---- A release opens in a sheet: its tracks and roles are there when someone asks, not on the page.
+    interface Rel { id: string; title: string; cover: string | null; meta: string; roles: string[]; tracks: [string, string][]; listen: string | null }
+    const rels = JSON.parse(document.getElementById('pz-rels')!.textContent || '[]') as Rel[];
+    const sheet = document.getElementById('pz-rel') as HTMLDialogElement;
+    const q = (s: string) => sheet.querySelector<HTMLElement>(s)!;
+    root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rel]');
+      const r = b && rels.find((x) => x.id === b.dataset.rel);
+      if (!r) return;
+      const cover = q('[data-rs-cover]');
+      cover.replaceChildren();
+      const img = document.createElement('img');
+      img.alt = ''; img.src = r.cover || '/icons/icon-192.png';
+      cover.classList.toggle('is-mark', !r.cover);
+      cover.append(img);
+      q('[data-rs-title]').textContent = r.title;
+      q('[data-rs-meta]').textContent = r.meta;
+      q('[data-rs-roles]').textContent = r.roles.join(', ');
+      const ol = q('[data-rs-tracks]');
+      ol.replaceChildren(...r.tracks.map((t, i) => { const li = document.createElement('li'); const n = document.createElement('span'); n.textContent = String(i + 1); const name = document.createElement('b'); name.textContent = t[0]; const d = document.createElement('span'); d.textContent = t[1]; li.append(n, name, d); return li; }));
+      ol.hidden = r.tracks.length < 2;
+      const a = q('[data-rs-listen]') as HTMLAnchorElement;
+      a.hidden = !r.listen; if (r.listen) a.href = r.listen;
+      openSheet(sheet);
+    });
+  }
+</script>

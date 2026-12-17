@@ -28,7 +28,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short'
       </header>
       <section class="mq__sec" aria-labelledby="mq-r">
         <div class="sec-head"><h2 id="mq-r">Reports on people and content</h2></div>
-        <p class="mq__lead">A member reported a person, a studio, a work, a Demo, a session or a post. Hide takes it out of public view; Keep closes the report. Copyright reports need a reply to the person who sent them.</p>
+        <p class="mq__lead">A member reported a person, a studio, a work, a sound, a session or a post. Hide takes it out of public view; Keep closes the report. Copyright reports need a reply to the person who sent them.</p>
         {reports.length === 0 ? <div class="state"><h3>No reports waiting</h3><p>When a member reports something, it lands here for you to keep or hide.</p></div> : (
           <ul class="mq" role="list">{reports.map((r) => (
             <li class="mq__item" data-report={r.id}>

@@ -1,21 +1,22 @@
 ---
 /**
- * /demos/<id>: the older address of a Demo. For someone allowed in it sends them on (301) to the permanent address
- * /<handle>/demos/<words>-<short id>, carrying a private-link ?k=; a Demo whose owner has no published page stays
- * here. Anyone else gets the site's 404, the same as for a Demo that does not exist, and no title in any header.
+ * /demos/<id>: the older address of a Demo. Access is checked first and exactly as before: anyone without access gets
+ * the site's empty 404, the same as for a Demo that does not exist, before any redirect could show it is there. For
+ * someone allowed in it sends them on (302 while Sounds is a preview feature) to the Sound's current address, carrying
+ * a private-link ?k=. With Sounds switched off it serves the page itself.
  */
-import DemoPost from '@/components/demos/DemoPost.astro';
+import { SOUNDS_ENABLED } from '@/lib/sounds';
 import { canonicalPath, getDemoPage } from '@/server/demos';
 export const prerender = false;
 
 const user = Astro.locals.user;
 const id = Astro.params.id ?? '';
 if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/demos/' + id + Astro.url.search));
+if (!SOUNDS_ENABLED) return Astro.rewrite('/sounds/' + encodeURIComponent(id) + Astro.url.search);
 const db = Astro.locals.runtime.env.DB;
 const k = Astro.url.searchParams.get('k') || undefined;
 const page = await getDemoPage(db, id, user, k).catch((e) => { console.error('demo page', e); return null; });
 if (!page) return new Response(null, { status: 404 });
-const canon = await canonicalPath(db, page.demo.id, k);
-if (canon) return new Response(null, { status: 301, headers: { location: canon, 'cache-control': 'private, no-store' } });
+const to = (await canonicalPath(db, page.demo.id, k)) ?? '/sounds/' + page.demo.id + (k ? '?k=' + encodeURIComponent(k) : '');
+return new Response(null, { status: 302, headers: { location: to, 'cache-control': 'private, no-store' } });
 ---
-<DemoPost page={page} path={'/demos/' + page.demo.id + (k ? '?k=' + encodeURIComponent(k) : '')} />

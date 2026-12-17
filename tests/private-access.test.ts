@@ -87,3 +87,19 @@ test('sign-in next: a profile-shaped address is recognised without saying whethe
   for (const n of ['/account', '/world', '/world?x=1', '/some-member/links', '/r/1', '/account/profile', '/'])
     assert.equal(isProfileNext(n), false, n);
 });
+
+test('design previews open on preview builds only, never on production', async () => {
+  const { labOpen } = await import('../src/lib/private-access.ts');
+  assert.equal(labOpen('/lab/motion', 'GET', 'preview'), true);
+  assert.equal(labOpen('/lab/motion/', 'GET', 'development'), true);
+  assert.equal(labOpen('/lab/motion', 'GET', 'production'), false);
+  assert.equal(labOpen('/lab/motion', 'GET', undefined), false);
+  assert.equal(labOpen('/lab/motion', 'POST', 'preview'), false);
+  assert.equal(labOpen('/lab/other', 'GET', 'preview'), false);
+  assert.equal(labOpen('/lab/player', 'GET', 'preview'), true);
+  assert.equal(labOpen('/lab/player', 'GET', 'production'), false);
+  assert.equal(labOpen('/lab/player', 'POST', 'preview'), false);
+  assert.equal(labOpen('/lab/materials', 'GET', 'preview'), true);
+  assert.equal(labOpen('/lab/materials', 'GET', 'production'), false);
+  assert.equal(labOpen('/lab/motion/../../account', 'GET', 'preview'), false);
+});

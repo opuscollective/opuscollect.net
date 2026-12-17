@@ -3,7 +3,7 @@
  * The member's phone shell (Bogo 2026-12-12: "a native consumer application rather than a responsive desktop website").
  * Three parts, at 960px and under, for signed-in members only (visitors keep the marketing header; desktop keeps the rail):
  *  1. One top bar: the menu (or Back on a deeper page), the page's name, Search and Messages. It replaces the site header.
- *  2. The tab bar along the bottom (`AppRail.astro`): Home, Discover, World, Demos, Sessions, each with its label.
+ *  2. The tab bar along the bottom (`AppRail.astro`): Home, Discover, World, Sounds (was Demos), Sessions, each with its label.
  *  3. A drawer from the left: the member's identity, one short list of places, quieter rows, Sign out (`MEMBER_DRAWER` in site.ts).
  * Notifications stay one list, Home's "For you": the bell up here is its door and carries its count on phones.
  * Messages is the inbox icon beside it.
@@ -13,6 +13,7 @@
 import OpusMark from '../ui/OpusMark.astro';
 import { MEMBER_DRAWER, NAV_ICONS } from '@/data/site';
 import { DISCOVER_ENABLED } from '@/lib/features';
+import { SOUNDS_ENABLED } from '@/lib/sounds';
 
 interface Props { title?: string; discord?: boolean }
 const { title, discord = false } = Astro.props;
@@ -20,12 +21,12 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens: they carry the menu. Everything deeper carries Back.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/demos': 'Demos', '/network': 'Network', '/discover': 'Discover' };
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
 const root = ROOTS[path];
 // The wordmark stands in the top bar on the page a member lands on: Home.
 const isHome = path === '/account/world';
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
-const parent = under('/demos') ? '/demos' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
+const parent = under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
   : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/account/world' : '/world';
 const label = root ?? title ?? 'Opus';
 // A drawer row is lit on its own page and the pages under it; Settings (`/account`) only on itself, since Home lives under it too.
@@ -36,17 +37,17 @@ const places = MEMBER_DRAWER.places.filter(show);
 const quiet = MEMBER_DRAWER.quiet.filter(show);
 ---
 <header class="mtop" data-mtop>
-  {root
-    ? <button class="mtop__b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mdrawer" aria-haspopup="dialog" data-drawer-open>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        <b class="mtop__n mtop__n--dot" data-hdr-ses hidden></b>
-      </button>
-    : <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
-      </a>}
-  {isHome
-    ? <a class="mtop__t mtop__brand" href={path} aria-label="Opus Collective"><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
-    : <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true">{label}</p>}
+  {/* Both faces of each end are always here and one is hidden, so the bar can follow a change of page without a reload
+      (src/scripts/soft-nav.ts) and keep its handlers and counts. */}
+  <button class="mtop__b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mdrawer" aria-haspopup="dialog" data-drawer-open hidden={!root}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <b class="mtop__n mtop__n--dot" data-hdr-ses hidden></b>
+  </button>
+  <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
+  </a>
+  <a class="mtop__t mtop__brand" href="/account/world" aria-label="Opus Collective" hidden={!isHome}><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
+  <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true" hidden={isHome}>{label}</p>
   <div class="mtop__r">
     <a class="mtop__b" href="/discover?focus=search" aria-label="Search Opus" data-mtop-search>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
@@ -152,7 +153,10 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
       const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
       if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
       e.preventDefault();
-      if (history.state?.mdr) location.replace(a.href); else location.assign(a.href);
+      const rep = !!history.state?.mdr;
+      // Without a reload where that is possible (src/scripts/soft-nav.ts): the drawer goes away as the place arrives.
+      if ((window as unknown as { opusGo?: (h: string, o?: { replace?: boolean }) => boolean }).opusGo?.(a.href, { replace: rep })) { shut(false); return; }
+      if (rep) location.replace(a.href); else location.assign(a.href);
     });
     // A swipe to the left puts it away, the way a drawer is expected to.
     let x0 = 0, y0 = 0;
@@ -172,6 +176,7 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   document.querySelector<HTMLAnchorElement>('[data-mtop-back]')?.addEventListener('click', (e) => {
     let inside = false;
     try { inside = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch { /* odd referrer */ }
+    if (history.state?.soft) inside = true; // reached without a reload: the page before is Opus
     if (inside && history.length > 1) { e.preventDefault(); history.back(); }
   });
 
@@ -197,17 +202,28 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   // ---- The title: quiet while the page's own heading is on screen, shown once it has scrolled under the bar.
   const t = document.querySelector<HTMLElement>('[data-mtop-title]');
   if (t) {
-    const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
-    if (h1 && 'IntersectionObserver' in window) {
-      t.classList.add('is-quiet');
-      new IntersectionObserver(([en]) => t.classList.toggle('is-quiet', !!en?.isIntersecting), { rootMargin: '-64px 0px 0px 0px', threshold: 0.6 }).observe(h1);
-    }
+    let io: IntersectionObserver | null = null;
+    const title = () => {
+      io?.disconnect(); io = null;
+      t.classList.remove('is-quiet');
+      const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
+      if (h1 && 'IntersectionObserver' in window) {
+        t.classList.add('is-quiet');
+        io = new IntersectionObserver(([en]) => t.classList.toggle('is-quiet', !!en?.isIntersecting), { rootMargin: '-64px 0px 0px 0px', threshold: 0.6 });
+        io.observe(h1);
+      }
+    };
     // Sessions is World's other face: the bar says which one is showing.
-    const world = document.querySelector<HTMLElement>('[data-world]');
-    if (world?.querySelector('[data-sessions-panel]')) {
+    let seen: MutationObserver | null = null;
+    const face = () => {
+      seen?.disconnect(); seen = null;
+      const world = document.querySelector<HTMLElement>('[data-world]');
+      if (!world?.querySelector('[data-sessions-panel]')) return;
       const name = () => { t.textContent = world.hasAttribute('data-sessions') ? 'Sessions' : (t.dataset.label ?? 'World'); };
-      new MutationObserver(name).observe(world, { attributes: true, attributeFilter: ['data-sessions'] }); name();
-    }
+      seen = new MutationObserver(name); seen.observe(world, { attributes: true, attributeFilter: ['data-sessions'] }); name();
+    };
+    title(); face();
+    addEventListener('opus:page', () => { title(); face(); }); // a change of page without a reload
   }
 
   // ---- Typing: the tab bar steps aside while the keyboard is up, so a form keeps the whole screen (and on Android the

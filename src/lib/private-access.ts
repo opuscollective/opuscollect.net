@@ -26,6 +26,17 @@ const OPEN_FILES = new Set(['/images/oc-logo.png', '/data/countries-110m.json'])
 const OPEN_API_PREFIXES = ['/api/auth/'];
 const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', '/api/discord/linked', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help']);
 
+/**
+ * Design previews (the motion playground): open without signing in on preview and local builds only, so Bogo can
+ * open one on his phone. They hold sample content and read no member data. On production they are never open here,
+ * and the page itself answers 404.
+ */
+// The profile exploration also reads a YouTube still and title through Opus (public YouTube data by a checked id, nothing of a member's).
+const LAB_PAGES = new Set(['/lab/motion', '/lab/player', '/lab/profile', '/lab/materials', '/api/highlights/thumb', '/api/highlights/lookup']);
+export function labOpen(rawPath: string, method: string, siteEnv: string | undefined): boolean {
+  return (siteEnv === 'preview' || siteEnv === 'development') && (method === 'GET' || method === 'HEAD') && LAB_PAGES.has(normalisePath(rawPath));
+}
+
 import { RESERVED, USERNAME_RE } from '../server/usernames.ts';
 
 export type Gate = 'open' | 'page' | 'api' | 'media';

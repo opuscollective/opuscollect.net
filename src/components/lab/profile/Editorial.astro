@@ -1,0 +1,328 @@
+---
+/**
+ * Profile exploration, direction "Editorial" (2026-12-16): an artist-centred portfolio on one scrolling page.
+ * Design preview only (see src/pages/lab/profile.astro). Styles: src/styles/lab/profile-editorial.css, all under .pxe.
+ */
+import '@/styles/lab/profile-editorial.css';
+import type { LabProfile, LabHighlight } from '@/data/lab/profile';
+import { highlightsHtml } from '@/lib/highlights';
+import OpusMark from '@/components/ui/OpusMark.astro';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+
+interface Props { p: LabProfile; owner: boolean }
+const { p, owner } = Astro.props;
+
+const IC: Record<string, string> = {
+  instagram: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".9" fill="currentColor" stroke="none"/>',
+  spotify: '<circle cx="12" cy="12" r="9"/><path d="M7.5 10c3.2-1 6.4-.7 9.2.8M8.2 13c2.5-.7 4.9-.5 7 .7M9 15.8c1.8-.5 3.5-.3 5 .5"/>',
+  soundcloud: '<path d="M3 16v-3M6 17v-6M9 17V9M12 17V7c3.5-1 6 1 6.2 4 1.7 0 2.8 1.2 2.8 3s-1.2 3-2.8 3H12"/>',
+  share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>',
+  more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+  msg: '<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1-4.2A8 8 0 1 1 20 12z"/>',
+  plus: '<circle cx="10" cy="8.5" r="3.5"/><path d="M3.5 19c.6-3.4 3.2-5.5 6.5-5.5M18 9v6M15 12h6"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  out: '<path d="M8 16L16 8M9 8h7v7"/>',
+};
+const ic = (n: string) => IC[n] ?? '';
+
+const releaseById = new Map(p.releases.map((r) => [r.id, r]));
+const featured = p.featured ? releaseById.get(p.featured) ?? null : null;
+const spotify = p.links.find((l) => l.k === 'spotify');
+const soundcloud = p.links.find((l) => l.k === 'soundcloud');
+const listenHref = featured ? (featured.on[0] === 'Spotify' ? spotify?.url : featured.on[0] === 'SoundCloud' ? soundcloud?.url : undefined) : undefined;
+
+// One ledger: own releases and credits on other people's work, newest first (stable: releases lead within a year).
+interface Row { kind: 'release' | 'credit'; title: string; sub: string; year: number; cover: string | null; roles: string[]; featured: boolean; ex: boolean; standing: string }
+const ledger: Row[] = [
+  ...p.releases.map((r): Row => ({ kind: 'release', title: r.title, sub: r.kind + ' · ' + r.year, year: r.year, cover: r.cover, roles: r.roles, featured: r.id === p.featured, ex: false, standing: '' })),
+  ...p.credits.map((c): Row => ({ kind: 'credit', title: c.title, sub: c.artist + ' · ' + c.year, year: c.year, cover: null, roles: c.roles, featured: false, ex: !!c.ex, standing: c.standing })),
+].sort((a, b) => b.year - a.year);
+const both = p.releases.length > 0 && p.credits.length > 0;
+
+// A private voice memo is never shown to a visitor.
+const sounds = p.sounds.filter((s) => owner || !/only you/i.test(s.note ?? ''));
+const allExSounds = sounds.length > 0 && sounds.every((s) => s.ex);
+const [lead, ...restSounds] = sounds;
+
+const photo = p.photo;
+const live = p.live;
+const av = p.availability;
+const nameCls = p.name.length > 22 ? ' pxe-name--xs' : p.name.length > 13 ? ' pxe-name--sm' : '';
+const first = p.name.split(' ')[0] ?? p.name;
+const trackCount = featured ? featured.count : 0;
+const facts: { k: string; v: string; ex?: boolean }[] = [];
+if (p.since) facts.push({ k: 'Creating since', v: String(p.since.v), ex: p.since.ex });
+if (p.genres.length) facts.push({ k: 'Genres', v: p.genres.map((g) => g.v).join(', '), ex: p.genres.some((g) => g.ex) });
+facts.push({ k: 'On Opus since', v: p.onOpus });
+if (p.cities.length) facts.push({ k: 'Cities', v: p.cities.join(', ') });
+const showCollab = p.collaborators.length > 0 || p.groups.length > 0 || !!av || owner;
+const showMutual = !owner && p.mutual.length > 0;
+const mutualNames = p.mutual.map((m) => m.name).join(' and ');
+---
+<div class="pxe" data-live={live ? '' : undefined}>
+  <!-- 1. Opener spread -->
+  <section class={'pxe-open' + (photo ? ' has-photo' : ' no-photo')}>
+    {photo && p.photoGlow && <img class="pxe-open__glow" src={p.photoGlow} alt="" aria-hidden="true" />}
+    <div class="pxe-in pxe-open__grid">
+      {photo ? (
+        <figure class="pxe-open__photo"><img src={photo} alt={p.name} fetchpriority="high" /></figure>
+      ) : (
+        <div class="pxe-plate" role="img" aria-label="No photograph yet"><OpusMark size={44} /></div>
+      )}
+      <div class="pxe-open__text">
+        {p.founder && <p class="pxe-fd"><OpusMark size={17} /><span>Founder</span></p>}
+        <h1 class={'pxe-name' + nameCls}>
+          <span class="pxe-name__t">{p.name}</span>
+          {p.verified && <span class="pxe-seal"><VerifiedBadge size={32} /></span>}
+        </h1>
+        <p class="pxe-role">{p.role}<span aria-hidden="true"> · </span>{p.city}</p>
+
+        {live && (
+          <p class="pxe-live">
+            <span class="pxe-live__dot" aria-hidden="true"></span>
+            <span class="pxe-live__t"><strong>Live now</strong> · {live.title} · {live.people} creatives</span>
+            {live.ex && <span class="ex-tag">Example</span>}
+            {!owner && <button type="button" class="pxe-link">Request to join</button>}
+          </p>
+        )}
+
+        {p.bio && <p class="pxe-bio">{p.bio}</p>}
+
+        {p.links.length > 0 && (
+          <ul class="pxe-social" role="list">
+            {p.links.map((l) => (
+              <li><a href={l.url} target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ic(l.k)} /><span>{l.handle}</span><span class="sr-only"> on {l.label}</span></a></li>
+            ))}
+          </ul>
+        )}
+
+        <div class="pxe-acts">
+          {owner ? (
+            <>
+              <button type="button" class="btn-app">Edit profile</button>
+              <button type="button" class="btn-app btn-app--ghost">Customize</button>
+              <button type="button" class="icon-btn pxe-ib" data-share aria-label="Share"><svg viewBox="0 0 24 24" set:html={ic('share')} /></button>
+              <button type="button" class="icon-btn pxe-ib" aria-label="More"><svg viewBox="0 0 24 24" set:html={ic('more')} /></button>
+            </>
+          ) : (
+            <>
+              {av ? <button type="button" class="btn-app pxe-primary">Request session</button> : null}
+              <button type="button" class={'btn-app pxe-connect' + (av ? ' btn-app--ghost' : ' pxe-primary')}><svg class="pxe-connect__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ic('plus')} /><span>Connect</span></button>
+              <button type="button" class="btn-app btn-app--ghost pxe-msg"><svg class="pxe-msg__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ic('msg')} /><span>Message</span></button>
+              <button type="button" class={'icon-btn pxe-ib' + (av ? ' pxe-ib--sm-hide' : '')} data-share aria-label="Share"><svg viewBox="0 0 24 24" set:html={ic('share')} /></button>
+              <button type="button" class="icon-btn pxe-ib" aria-label="More"><svg viewBox="0 0 24 24" set:html={ic('more')} /></button>
+            </>
+          )}
+        </div>
+
+        {!live && av && (
+          <p class="pxe-avail"><span class="pxe-avail__dot" aria-hidden="true"></span><span>{av.status} · next {av.next}{av.ex && <> <span class="ex-tag">Example</span></>}</span></p>
+        )}
+        {showMutual && (
+          <p class="pxe-mutual">
+            <span class="pxe-faces">{p.mutual.map((m) => <img src={m.photo} alt="" />)}</span>
+            <span>You both know {mutualNames}{p.connectionsEx ? ' ' : ''}{p.connectionsEx && <span class="ex-tag">Example</span>}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <div class="pxe-main">
+    <!-- 2. Featured -->
+    {featured ? (
+      <section class="pxe-feat" aria-labelledby="pxe-feat-h">
+        {featured.glow && <img class="pxe-feat__glow" src={featured.glow} alt="" aria-hidden="true" />}
+        <div class="pxe-in pxe-feat__grid">
+          {featured.cover ? <img class="pxe-feat__cover" src={featured.cover} alt={featured.title + ' cover'} /> : <div class="pxe-feat__cover pxe-plate"><OpusMark size={56} /></div>}
+          <div class="pxe-feat__words">
+            <p class="pxe-feat__label" id="pxe-feat-h">Featured{owner && <button type="button" class="pxe-link pxe-link--quiet">Change</button>}</p>
+            <h2 class="pxe-feat__title">{featured.title}</h2>
+            <p class="pxe-feat__meta">{[featured.kind, featured.year, trackCount > 0 ? trackCount + (trackCount === 1 ? ' track' : ' tracks') : '', featured.length].filter(Boolean).join(' · ')}</p>
+            <p class="pxe-feat__roles">{featured.roles.join(' · ')}</p>
+            {featured.tracks.length > 1 && (
+              <ol class="pxe-tl">
+                {featured.tracks.slice(0, 5).map((t) => <li><span class="pxe-tl__t">{t[0]}</span><span class="pxe-tl__d">{t[1]}</span></li>)}
+                {featured.tracks.length > 5 && <li class="pxe-tl__more">+ {featured.tracks.length - 5} more</li>}
+              </ol>
+            )}
+            <div class="pxe-feat__acts">
+              {listenHref && <a class="btn-app" href={listenHref} target="_blank" rel="noopener">Listen on {featured.on[0]}</a>}
+              <a class="btn-app btn-app--ghost" href="#pxe-catalogue" data-credits>View credits</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : owner ? (
+      <section class="pxe-in pxe-prompt"><p>Pick one release to feature, and it opens your page.</p><button type="button" class="btn-app btn-app--ghost btn-app--sm">Choose a featured release</button></section>
+    ) : null}
+
+    <div class="pxe-in pxe-stack">
+      <!-- 3. Highlights -->
+      <section class="pxe-sec pxe-hl" data-hl-section hidden={!p.highlights.length && !owner}>
+        <header class="pxe-sec__hd">
+          <h2 class="pxe-h">Highlights</h2>
+          {owner && <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-hl-manage>Manage</button>}
+        </header>
+        <div class="hlsw" data-hl-host data-hl-layout="lead" set:html={highlightsHtml(p.highlights, { layout: 'lead', cover: (i) => (i as LabHighlight).cover, tag: (i) => ((i as LabHighlight).ex ? 'Example' : undefined) })} />
+        {owner && (
+          <div class="pxe-prompt pxe-prompt--in" data-hl-empty hidden={p.highlights.length > 0}>
+            <p>Add a video, a press piece or a podcast you want people to see first.</p>
+            <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-hl-manage>Add a highlight</button>
+          </div>
+        )}
+      </section>
+
+      <!-- 4. Sounds -->
+      {lead ? (
+        <section class="pxe-sec pxe-sounds">
+          <header class="pxe-sec__hd"><h2 class="pxe-h">Sounds{allExSounds && <> <span class="ex-tag">Example</span></>}</h2></header>
+          <div class={'pxe-sounds__grid' + (restSounds.length ? ' has-rest' : '')}>
+            <div class="pxe-sounds__lead">
+              <article data-card data-sound={lead.id} data-comp="axis" data-size="post"></article>
+              {lead.looking && <p class="pxe-looking">{lead.looking}</p>}
+            </div>
+            {restSounds.length > 0 && (
+              <div class="pxe-sounds__rest">
+                {restSounds.map((s) => (
+                  <div class="pxe-sounds__one">
+                    <article data-card data-sound={s.id} data-comp="axis" data-size="compact"></article>
+                    {s.looking && <p class="pxe-looking">{s.looking}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      ) : owner ? (
+        <section class="pxe-sec"><div class="pxe-prompt pxe-prompt--in"><p>Share a demo, a loop or an idea as a sound.</p><button type="button" class="btn-app btn-app--ghost btn-app--sm">Add a sound</button></div></section>
+      ) : null}
+
+      <!-- 5. Catalogue -->
+      {ledger.length > 0 && (
+        <section class="pxe-sec pxe-cat" id="pxe-catalogue" data-cat>
+          <header class="pxe-sec__hd">
+            <h2 class="pxe-h">Catalogue{ledger.some((r) => r.ex) && <> <span class="ex-tag">Example</span></>}</h2>
+            {both && (
+              <div class="pxe-seg" role="group" aria-label="Filter the catalogue">
+                <button type="button" data-f="all" aria-pressed="true">All</button>
+                <button type="button" data-f="release" aria-pressed="false">Releases</button>
+                <button type="button" data-f="credit" aria-pressed="false">Credits</button>
+              </div>
+            )}
+          </header>
+          <ul class="pxe-led" role="list">
+            {ledger.map((r) => (
+              <li class="pxe-row" data-kind={r.kind}>
+                {r.cover ? <img class="pxe-row__cover" src={r.cover} alt="" loading="lazy" /> : <span class="pxe-row__cover pxe-row__cover--plate" aria-hidden="true"><OpusMark size={20} /></span>}
+                <div class="pxe-row__main">
+                  <p class="pxe-row__t">{r.title}{r.featured && <span class="pxe-row__feat">Featured</span>}{r.ex && <> <span class="ex-tag">Example</span></>}</p>
+                  <p class="pxe-row__s">{r.sub}</p>
+                  <p class="pxe-row__r">
+                    {r.roles.length > 2 ? (
+                      <>
+                        <span data-short>{r.roles[0]}<button type="button" class="pxe-more" aria-expanded="false" data-more>+ {r.roles.length - 1} more roles</button></span>
+                        <span data-all hidden>{r.roles.join(' · ')}</span>
+                      </>
+                    ) : r.roles.join(' · ')}
+                  </p>
+                </div>
+                {r.standing && <span class="pxe-row__st">{r.standing}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <!-- 6. Photographs -->
+      {p.photos.length > 0 && (
+        <section class="pxe-sec pxe-ph">
+          <header class="pxe-sec__hd"><h2 class="pxe-h">Photographs</h2></header>
+          <ul class="pxe-strip" role="list">
+            {p.photos.map((src) => <li><img src={src} alt={'Photograph of ' + p.name} loading="eager" decoding="async" /></li>)}
+          </ul>
+        </section>
+      )}
+
+      <!-- 7. Collaboration -->
+      {showCollab && (
+        <section class={'pxe-sec pxe-collab' + ((p.collaborators.length || p.groups.length) && (av || owner) ? ' is-two' : '')}>
+          {(p.collaborators.length > 0 || p.groups.length > 0) && (
+            <div class="pxe-with">
+              <header class="pxe-sec__hd"><h2 class="pxe-h">Works with{p.collaborators.some((c) => c.ex) && <> <span class="ex-tag">Example</span></>}</h2></header>
+              {p.collaborators.length > 0 && (
+                <ul class="pxe-people" role="list">
+                  {p.collaborators.map((c) => (
+                    <li>
+                      <img class="pxe-people__face" src={c.photo} alt="" loading="lazy" />
+                      <span class="pxe-people__n">{c.name}</span>
+                      <span class="pxe-people__r">{c.role} · {c.city}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {p.groups.map((g) => (
+                <p class="pxe-group"><span class="pxe-group__n">{g.name}</span><span>{g.kind} · {g.city}</span>{g.ex && <span class="ex-tag">Example</span>}</p>
+              ))}
+            </div>
+          )}
+          {av ? (
+            <aside class="pxe-avl" aria-label="Availability">
+              <h2 class="pxe-h pxe-h--sm">Open to sessions{av.ex && <> <span class="ex-tag">Example</span></>}</h2>
+              <p class="pxe-avl__k">{av.kinds}</p>
+              <p class="pxe-avl__n"><span class="pxe-avail__dot" aria-hidden="true"></span>Next opening {av.next}</p>
+              {!owner && <button type="button" class="btn-app">Request session</button>}
+            </aside>
+          ) : owner ? (
+            <aside class="pxe-avl pxe-avl--prompt">
+              <p>Say when you are open to sessions, and people can request a time.</p>
+              <button type="button" class="btn-app btn-app--ghost btn-app--sm">Set availability</button>
+            </aside>
+          ) : null}
+        </section>
+      )}
+
+      <!-- 8. About -->
+      <section class="pxe-sec pxe-about">
+        <details class="pxe-det">
+          <summary><span class="pxe-det__t">About {first}</span><svg class="pxe-det__c" viewBox="0 0 24 24" aria-hidden="true" set:html={ic('chev')} /></summary>
+          <div class="pxe-det__body">
+            <dl class="pxe-facts">
+              <div class="pxe-facts__wide"><dt>Specialties</dt><dd><ul class="pxe-chips" role="list">{p.specialties.map((s, i) => <li class={i === 0 ? 'is-primary' : ''}>{s}</li>)}</ul></dd></div>
+              {facts.map((f) => <div><dt>{f.k}</dt><dd>{f.v}{f.ex && <> <span class="ex-tag">Example</span></>}</dd></div>)}
+            </dl>
+            {p.links.length > 0 && (
+              <ul class="pxe-textlinks" role="list">
+                {p.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener">{l.label}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" set:html={ic('out')} /></a></li>)}
+              </ul>
+            )}
+          </div>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Catalogue filter, "more roles", Share. Plain DOM, nothing else on the page depends on it.
+  document.querySelectorAll<HTMLElement>('.pxe [data-cat]').forEach((cat) => {
+    const rows = [...cat.querySelectorAll<HTMLElement>('.pxe-row')];
+    cat.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((b) => b.addEventListener('click', () => {
+      const f = b.dataset.f;
+      cat.querySelectorAll<HTMLButtonElement>('[data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      rows.forEach((r) => { r.hidden = f !== 'all' && r.dataset.kind !== f; });
+    }));
+    cat.querySelectorAll<HTMLButtonElement>('[data-more]').forEach((b) => b.addEventListener('click', () => {
+      const p = b.closest('.pxe-row__r')!;
+      p.querySelector<HTMLElement>('[data-short]')!.hidden = true;
+      p.querySelector<HTMLElement>('[data-all]')!.hidden = false;
+    }));
+  });
+  document.querySelectorAll<HTMLElement>('.pxe [data-share]').forEach((b) => b.addEventListener('click', async () => {
+    const toast = (s: string) => (window as unknown as { opusToast?: (s: string) => void }).opusToast?.(s);
+    try {
+      if (navigator.share) await navigator.share({ title: document.title, url: location.href });
+      else { await navigator.clipboard.writeText(location.href); toast('Link copied'); }
+    } catch { /* cancelled */ }
+  }));
+</script>

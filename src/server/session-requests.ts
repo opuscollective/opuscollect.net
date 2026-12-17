@@ -51,7 +51,7 @@ async function checkRef(db: D1Database, kind: string, id: string, a: string, b: 
     // The requester's own Demo, or one of the recipient's that the requester may hear (demoAccess). Referencing it grants nobody access to it.
     const ok = await db.prepare("SELECT title FROM demos WHERE id = ?1 AND status != 'removed' AND (owner_user_id = ?2 OR (owner_user_id = ?3 AND visibility = 'public'))").bind(id, a, b).first<{ title: string }>().catch(() => null);
     const theirs = !ok && user ? await demoForRequest(db, user, id, b).catch(() => null) : null;
-    if (!ok && !theirs) throw new HttpError(400, 'That Demo can’t be attached.', 'ref');
+    if (!ok && !theirs) throw new HttpError(400, 'That sound can’t be attached.', 'ref');
     return { kind: 'demo', id, title: ok?.title ?? theirs?.title };
   }
   if (kind === 'work') {
@@ -276,7 +276,7 @@ async function refView(db: D1Database, r: Row, viewerId: string): Promise<Reques
     return { kind: 'demo', id: r.ref_id, title: got?.title ?? null, href: got?.href ?? null };
   }
   const got = await demoForRequest(db, { id: viewerId, emailVerified: true } as SessionUser, r.ref_id).catch(() => null);
-  return { kind: 'demo', id: r.ref_id, title: d.title, href: got?.href ?? (d.owner_user_id === viewerId ? '/demos/' + r.ref_id : null) };
+  return { kind: 'demo', id: r.ref_id, title: d.title, href: got?.href ?? (d.owner_user_id === viewerId ? '/sounds/' + r.ref_id : null) };
 }
 
 /** The member's accepted and pending requests, as Future items (src/server/future.ts). Title and time only; details stay in the request. */

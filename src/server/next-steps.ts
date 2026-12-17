@@ -49,7 +49,7 @@ export async function nextSteps(env: Env, user: SessionUser, max = 3): Promise<{
   const city = p.city;
   const people: Step = { key: 'people', title: city ? `Meet people in ${city}` : 'Meet people near you', line: 'Tap Connect on someone’s page.', href: '/world', act: 'Open World' };
   const work: Step = { key: 'work', title: 'Add your first work', line: 'Search a song, tap what you did.', href: '/works/add', act: 'Add work' };
-  const demo: Step = { key: 'demo', title: 'Upload demo', line: 'Private until you share it.', href: '/demos/new', act: 'Upload' };
+  const demo: Step = { key: 'demo', title: 'Upload sound', line: 'Private until you share it.', href: '/sounds/new', act: 'Upload' };
   const session: Step = { key: 'session', title: 'Join a session', line: 'Live now, or start your own.', href: '/world?show=sessions', act: 'Sessions' };
   const list: Step = { key: 'list', title: 'List your studio', line: 'Free. You approve bookings.', href: '/business', act: 'List it' };
   const studios: Step = { key: 'studios', title: 'Find a studio', line: 'Rooms by city.', href: '/studios', act: 'Studios' };
@@ -78,7 +78,7 @@ export async function quickActions(env: Env, user: SessionUser): Promise<Action[
     live && user.role !== 'admin' ? (earlyAccess(env) ? invitesLeft(db, user).catch(() => 0) : Promise.resolve(1)) : Promise.resolve(0),
   ]);
   const out: Action[] = [];
-  if (demos && p) out.push({ key: 'demo', label: 'Upload demo', href: '/demos/new' });
+  if (demos && p) out.push({ key: 'demo', label: 'Upload sound', href: '/sounds/new' });
   if (live) out.push({ key: 'session', label: 'Start session', href: '/sessions/new' });
   if (p) out.push({ key: 'work', label: 'Add work', href: '/works/add' });
   if (invites > 0) out.push({ key: 'invite', label: 'Invite', href: '/account/invite' });
@@ -93,6 +93,6 @@ export async function emptyAction(env: Env, user: SessionUser): Promise<Action> 
   if (!p.photo_key) return { key: 'photo', label: 'Add a photo', href: '/account/profile' };
   const works = (await db.prepare('SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ?').bind(user.id).first<{ n: number }>().catch(() => null))?.n ?? 0;
   if (!works) return { key: 'work', label: 'Add your first work', href: '/works/add' };
-  if (DEMOS_ENABLED && user.emailVerified && (await demosOn(db).catch(() => false))) return { key: 'demo', label: 'Upload demo', href: '/demos/new' };
+  if (DEMOS_ENABLED && user.emailVerified && (await demosOn(db).catch(() => false))) return { key: 'demo', label: 'Upload sound', href: '/sounds/new' };
   return { key: 'world', label: 'Explore World', href: '/world' };
 }

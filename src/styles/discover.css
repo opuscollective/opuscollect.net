@@ -250,3 +250,9 @@
   .dv-new { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 48px); align-items: center; max-width: 980px; }
   .dv-new--one { grid-template-columns: minmax(0, 560px); }
 }
+
+/* Facts read from a typed sentence: removable pills under the field. */
+.dv-find__facts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.dv-find__facts[hidden] { display: none; }
+.dv-chip--x { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; background: var(--fill-2); color: var(--text); }
+.dv-chip--x svg { color: var(--text-3); }

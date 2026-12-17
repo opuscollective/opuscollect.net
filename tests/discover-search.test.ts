@@ -48,3 +48,39 @@ test('rows carry no search internals, the query is cut to 80 characters, scopes 
   for (const h of searchDiscover(all, '', '', 'all').hits) assert.ok(!('hay' in h) && !('rank' in h));
   assert.ok(isScope('demos') && !isScope('admin') && !isScope(null));
 });
+
+// ---- Sounds: facts read from a typed sentence (2026-12-16) ----
+const snd = (id: string, title: string, o: Record<string, unknown>) => ({ key: 'demo:' + id, at: Number(id), card: { title, href: '/sounds/' + id, art: null, kind: 'melody', bpm: null, musicKey: '', mood: '', instrument: '', genre: '', ...o }, ownerId: 'u' + id, ownerName: 'Owner ' + id, ownerCity: 'London', needs: [], needLabels: {}, genre: String(o.genre ?? '') });
+const library = {
+  ...(all as unknown as Record<string, unknown>),
+  demos: [
+    snd('1', 'Amber loop', { kind: 'melody', bpm: 121, musicKey: 'D minor', instrument: 'guitar', genre: 'Jazz' }),
+    snd('2', 'Knock', { kind: 'drums', bpm: 95, genre: 'Hip-Hop' }),
+    snd('3', 'Open one', { kind: 'verse', bpm: 120, musicKey: 'Dm' }),
+    snd('4', 'Slow chords', { kind: 'melody', bpm: 70, musicKey: 'Bb major', instrument: 'keys', mood: 'dreamy' }),
+  ],
+} as never;
+test('a sentence of sound facts filters sounds and suggests the Sounds scope', () => {
+  const r = searchDiscover(library, '', '120 bpm guitar loops', 'all', 30, true);
+  assert.equal(r.suggested, 'demos'); assert.equal(r.scope, 'demos');
+  assert.deepEqual(r.hits.map((h) => h.title), ['Amber loop']);
+  assert.ok(r.chips.length >= 3 && r.chips.every((c) => c.words));
+  assert.match(r.hits[0]!.sub, /^Melodic loop · /); assert.ok(r.hits[0]!.tags.includes('121 BPM'));
+});
+test('the member can keep All: without auto the scope stays, the facts still narrow', () => {
+  const r = searchDiscover(library, '', 'open verses in D minor', 'all', 30, false);
+  assert.equal(r.scope, 'all'); assert.equal(r.suggested, 'demos');
+  assert.deepEqual(r.hits.map((h) => h.title), ['Open one']);
+});
+test('keys match by sound, and a BPM range is inclusive', () => {
+  assert.deepEqual(searchDiscover(library, '', 'in A# major', 'demos').hits.map((h) => h.title), ['Slow chords']);
+  assert.deepEqual(searchDiscover(library, '', '90-100 bpm drum loops', 'demos').hits.map((h) => h.title), ['Knock']);
+});
+test('a bare mood, instrument or genre word stays a plain word (it may be part of a name)', () => {
+  const r = searchDiscover(library, '', 'dreamy', 'all', 30, true);
+  assert.equal(r.suggested, null); assert.equal(r.chips.length, 0); assert.deepEqual(r.hits.map((h) => h.title), ['Slow chords']);
+});
+test('"female" is never read as a fact', () => {
+  const r = searchDiscover(library, '', 'female vocalists in London', 'all', 30, true);
+  assert.ok(!r.chips.some((c) => /female/i.test(c.label)));
+});
