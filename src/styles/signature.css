@@ -199,3 +199,50 @@ html.is-signed-in body::before { content: ''; position: fixed; z-index: 45; top:
 }
 html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after, html.om-open body::before, html.om-open body::after,
 html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content: none; }
+
+/* ============================================================================================================
+   The desktop side bar is Liquid Glass (Bogo 2026-12-17, on the playground's direction A: "Take the sidebar from
+   the liquid glass and push it and its animations to production"). A lighter lens of glass, and where you are is
+   ONE lens (`.rail__lens`, placed by AppRail) that covers the whole row and travels to the place you tap; the
+   metal capsule behind the icon is gone here. Phones and tablets keep their bars. Everything else stays
+   Signature Opus.
+   ============================================================================================================ */
+:root, .tone-light {
+  --sig-liquid: rgba(118, 118, 128, .1);
+  --sig-liquid-edge: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, .65), 0 0 0 .5px rgba(0, 0, 0, .06), 0 18px 38px -24px rgba(0, 0, 0, .3);
+  --sig-lens: rgba(255, 255, 255, .92);
+  --sig-lens-edge: inset 0 1px 0 #fff, 0 0 0 .5px rgba(0, 0, 0, .07), 0 6px 14px -8px rgba(0, 0, 0, .28);
+}
+[data-theme='dark'], .tone-dark {
+  --sig-liquid: rgba(255, 255, 255, .075);
+  --sig-liquid-edge: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 20px 44px -24px rgba(0, 0, 0, .75);
+  --sig-lens: rgba(255, 255, 255, .16);
+  --sig-lens-edge: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .12), 0 6px 16px -8px rgba(0, 0, 0, .6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --sig-liquid: rgba(255, 255, 255, .075);
+    --sig-liquid-edge: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 20px 44px -24px rgba(0, 0, 0, .75);
+    --sig-lens: rgba(255, 255, 255, .16);
+    --sig-lens-edge: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .12), 0 6px 16px -8px rgba(0, 0, 0, .6);
+  }
+}
+.rail__lens { display: none; }
+@media (min-width: 961px) {
+  html.is-signed-in .rail { border-radius: 26px; background: var(--sig-liquid); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); box-shadow: var(--sig-liquid-edge); }
+  html.is-signed-in .rail .rail__i { position: relative; z-index: 1; border-radius: 18px; transition: color var(--m-hover) ease; }
+  /* no metal behind the icon here: the lens is the mark */
+  :is(html, #_).is-signed-in .rail .rail__i .rail__ic::before { content: none; }
+  :is(html, #_).is-signed-in .rail .rail__i .rail__ic svg:not(.opus-mark) { color: inherit; }
+  :is(html, #_).is-signed-in .rail .rail__i .rail__ic { view-transition-name: none; }
+  html.is-signed-in .rail .rail__lens { display: block; position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; border-radius: 18px; background: var(--sig-lens); box-shadow: var(--sig-lens-edge);
+    pointer-events: none; opacity: 0;
+    transition: transform var(--m-control) var(--m-ease), width var(--m-control) var(--m-ease), height var(--m-control) var(--m-ease), opacity var(--m-hover) ease; }
+  html.is-signed-in .rail .rail__lens.is-on { opacity: 1; view-transition-name: rail-ind; }
+  html.is-signed-in .rail .rail__lens.is-still { transition: none; }
+  /* until the lens has been placed (the first instant of a page), the row carries the same glass itself */
+  html.is-signed-in .rail:not([data-lens]) .rail__i[aria-current]:not(.rail__brand):not(.rail__me) { background: var(--sig-lens); box-shadow: var(--sig-lens-edge); }
+}
+@media (min-width: 961px) and (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens, html.is-signed-in .rail .rail__lens.is-on { transition: none; view-transition-name: none; } }
+/* icons alone (961 to 1279): the row is as wide as its icon, so the lens sits square around it */
+@media (min-width: 961px) and (max-width: 1279px) { html.is-signed-in .rail { padding-left: 6px; padding-right: 6px; } }
