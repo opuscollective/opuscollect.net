@@ -250,3 +250,21 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
 @media (min-width: 961px) and (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens, html.is-signed-in .rail .rail__lens.is-on { transition: none; view-transition-name: none; } }
 /* icons alone (961 to 1279): the row is as wide as its icon, so the lens sits square around it */
 @media (min-width: 961px) and (max-width: 1279px) { html.is-signed-in .rail { padding-left: 6px; padding-right: 6px; } }
+
+/* ============================================================================================================
+   The content is its own section beside the side bar (Bogo 2026-12-17, on the playground's Home and Sessions:
+   "This is the direction... there's a border that everything falls under. The sidebar and the content within a
+   respected section should never be clashing"). Desktop, members: the page is one column with clear room on
+   both sides, never against the bar; a band at the top that content scrolls under and dissolves into; Home's
+   bell and picture stand in that band. World and Messages fill the screen and keep their own frame.
+   ============================================================================================================ */
+@media (min-width: 961px) {
+  html.is-signed-in { --w-app: 980px; --page-x: clamp(40px, 6vw, 96px); --edge-top: 72px; }
+  html.is-signed-in body::before { left: var(--rail-w); height: calc(var(--edge-top) + 18px); background: linear-gradient(var(--bg) 0, color-mix(in srgb, var(--bg) 88%, transparent) 62%, transparent); }
+  html.is-signed-in .app { padding-top: calc(var(--edge-top) + 12px); }
+  html.is-signed-in .hj-top { position: fixed; z-index: 46; top: 14px; right: 28px; }
+  /* rows end at the column's own edges (they used to run to the window's, which is now the side bar's side) */
+  html.is-signed-in :is(.pg, .app__wrap) { --page-x: 0px; --prow-x: 0px; }
+  /* Home's light fills the whole section, from the top of the window */
+  html.is-signed-in .hj-amb { top: calc((var(--edge-top) + 12px) * -1); left: calc((100vw - var(--rail-w) - 100%) / -2); right: calc((100vw - var(--rail-w) - 100%) / -2); }
+}
