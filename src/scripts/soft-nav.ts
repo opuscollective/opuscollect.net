@@ -20,11 +20,20 @@ import { softPlace } from '@/lib/soft-place';
 
 interface Soft {
   on: boolean; epoch: number; count: number; pages: string[] | null; guarded: boolean;
-  pathOf(u: string): string; scan(d?: Document): HTMLScriptElement[]; reset(): void;
+  pathOf(u: string): string; scan(d?: Document): HTMLScriptElement[]; reset(): void; leave(): void; stale(): boolean; exact: string[]; ever: Record<string, 1>;
+  /** How the page that is showing was reached without a load: a new step, in place, or by Back / Forward. */
+  arrived?: 'push' | 'replace' | 'pop';
 }
 const S = (window as unknown as { __soft?: Soft }).__soft;
 
 const key = (u: URL | Location) => u.pathname + u.search;
+// Every step of history belongs to the page that was showing when it was made: `softId` in its state. A page's own
+// steps (a sheet, the drawer, World's Sessions and profile card) carry the same id, so Back within a page is the
+// page's business and Back to another page is ours.
+const DOC = Math.random().toString(36).slice(2, 8);
+const idNow = () => DOC + ':' + (S?.count ?? 0);
+const stamp = (st: unknown) => (st === null || st === undefined || (typeof st === 'object' && !Array.isArray(st)) ? { ...((st as object | null) ?? {}), softId: idNow() } : st);
+let ours = false;
 let shown = key(location);          // the address whose content is in <main>
 let run = 0;                        // the latest request wins
 const ready = new Map<string, { at: number; p: Promise<{ doc: Document; url: URL } | null> }>();
@@ -79,19 +88,28 @@ async function styles(doc: Document): Promise<() => void> {
 /** The address a page script is loaded from this time: the plain file the first time, a fresh copy after that. */
 const copy = (src: string) => { const p = S!.pathOf(new URL(src, location.href).href); if (!seenScripts.has(p)) { seenScripts.add(p); return p; } return p + '?v=' + (++visits); };
 
-async function scripts(list: HTMLScriptElement[], urls: Map<HTMLScriptElement, string>): Promise<void> {
+async function scripts(list: HTMLScriptElement[], urls: Map<HTMLScriptElement, string>, live: () => boolean): Promise<void> {
+  const here = (s: HTMLScriptElement) => s.ownerDocument === document && s.isConnected; // inside the new <main>, now in the page
+  const kind = (s: HTMLScriptElement) => { const t = s.getAttribute('type') ?? ''; return t === 'module' ? 'module' : t === '' || t === 'text/javascript' ? 'classic' : 'data'; };
+  // As on a load: the plain scripts written into the page run first, where they stand (some read their own place in
+  // the page), then the modules in the order the server wrote them.
   for (const s of list) {
-    const type = s.getAttribute('type') ?? '';
+    if (kind(s) !== 'classic' || !live()) continue;
     try {
-      if (s.src && (type === 'module' || type === '')) {
-        if (type === 'module') await import(/* @vite-ignore */ urls.get(s)!);
-        else await new Promise<void>((res) => { const n = document.createElement('script'); n.src = s.src; n.onload = n.onerror = () => res(); document.body.appendChild(n); n.remove(); });
-      } else if (!s.src && type === 'module') {
+      const n = document.createElement('script');
+      for (const a of s.attributes) n.setAttribute(a.name, a.value);
+      if (s.src) { n.async = false; await new Promise<void>((res) => { n.onload = n.onerror = () => res(); if (here(s)) s.replaceWith(n); else document.body.appendChild(n); }); }
+      else { n.textContent = s.textContent; if (here(s)) s.replaceWith(n); else { document.body.appendChild(n); n.remove(); } }
+    } catch (err) { console.error(err); }
+  }
+  for (const s of list) {
+    if (kind(s) !== 'module' || !live()) continue; // the member has already moved on: this page's scripts are not started
+    try {
+      if (s.src) await import(/* @vite-ignore */ urls.get(s)!);
+      else {
         const b = URL.createObjectURL(new Blob([s.textContent ?? ''], { type: 'text/javascript' }));
         S!.pages!.push(b);
         await import(/* @vite-ignore */ b);
-      } else if (!s.src && (type === '' || type === 'text/javascript')) {
-        const n = document.createElement('script'); n.textContent = s.textContent; document.body.appendChild(n); n.remove();
       }
     } catch (err) { console.error(err); }
   }
@@ -125,19 +143,27 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
     const href = copy(s.getAttribute('src')!); urls.set(s, href);
     const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); warmed.push(l);
   }
-  if (me !== run) return;
+  if (me !== run) { warmed.forEach((l) => l.remove()); return; }
   const main = document.getElementById('main')!;
   const fresh = document.adoptNode(doc.getElementById('main')!);
 
   const swap = async () => {
-    if (how === 'push') {
-      try { history.replaceState({ ...(history.state ?? {}), softY: scrollY }, ''); } catch { /* keep going */ }
-      history.pushState({ soft: 1 }, '', url.href);
-    } else if (how === 'replace') history.replaceState({ soft: 1 }, '', url.href);
+    const y0 = scrollY;
     dispatchEvent(new CustomEvent('opus:going')); // the shell puts away what a load would have closed (the More menu)
+    S!.leave(); // what the page does as it is left (World remembers its camera and lists)
     S!.reset();
     S!.count++;
+    ours = true;
+    try {
+      const id = idNow();
+      if (how === 'push') { history.replaceState({ ...(history.state ?? {}), softY: y0 }, ''); history.pushState({ soft: 1, softId: id }, '', url.pathname + url.search); }
+      else if (how === 'replace') history.replaceState({ soft: 1, softId: id }, '', url.pathname + url.search);
+      else history.replaceState({ ...(history.state ?? {}), softId: id }, '');
+    } finally { ours = false; }
+    S!.arrived = how;
     S!.pages = [...urls.values()].map((h) => h.split('?')[0]!);
+    S!.exact = [...urls.values()];
+    for (const p of S!.pages) S!.ever[p] = 1;
     (document.activeElement as HTMLElement | null)?.blur?.();
     main.replaceChildren(...fresh.childNodes);
     document.title = doc.title;
@@ -149,10 +175,10 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
     const b = root.style.scrollBehavior; root.style.scrollBehavior = 'auto';
     // An address that points at a part of the page (the bell's "For you"): a step within the page, taken in place of this
     // entry, is what makes the browser treat that part as the target (:target) and bring it into view.
-    if (target && how !== 'pop') { try { location.replace(url.hash); } catch { target.scrollIntoView(); } } else scrollTo(0, y);
+    if (target && how !== 'pop') { try { location.replace(url.hash); history.replaceState({ soft: 1, softId: idNow() }, ''); } catch { target.scrollIntoView(); } } else scrollTo(0, y);
     root.style.scrollBehavior = b;
     // The page's scripts, in the order the server wrote them. The picture of the new page waits for them, briefly.
-    const ran = scripts(list, urls).then(() => {
+    const ran = scripts(list, urls, () => me === run).then(() => {
       warmed.forEach((l) => l.remove());
       if (me !== run) return;
       if (how === 'pop' && y) scrollTo(0, y);
@@ -210,10 +236,19 @@ export function initSoftNav(): void {
   let hover = 0;
   addEventListener('mouseover', (e) => { clearTimeout(hover); hover = window.setTimeout(() => warm(e), 70); }, { passive: true });
 
-  // Back and Forward. A step that only closed a sheet or the drawer keeps the same address and is not ours.
+  // A page's own steps of history are stamped with the page they belong to (see softId above).
+  const H = history, push = H.pushState.bind(H), rep = H.replaceState.bind(H);
+  // A page that has been left cannot move the address any more (World writes its filters into it a moment after a change).
+  H.pushState = (st: unknown, t: string, u?: string | URL | null) => { if (!ours && S.stale()) return; push(ours ? st : stamp(st), t, u); shown = key(location); };
+  H.replaceState = (st: unknown, t: string, u?: string | URL | null) => { if (!ours && S.stale()) return; rep(ours ? st : stamp(st), t, u); shown = key(location); };
+  try { rep(stamp(H.state), ''); } catch { /* keep going */ }
+
+  // Back and Forward. A step made by the page that is showing (a sheet, the drawer, a tab inside World) is not ours.
   addEventListener('popstate', (e) => {
-    if (key(location) === shown) return;
+    const st = e.state as { softId?: string; softY?: number } | null;
+    if (st?.softId === idNow()) { shown = key(location); return; }
+    if (!st?.softId && key(location) === shown) return;
     if (!softPlace(location.pathname)) { location.reload(); return; }
-    void go(new URL(location.href), 'pop', Number((e.state as { softY?: number } | null)?.softY) || 0);
+    void go(new URL(location.href), 'pop', Number(st?.softY) || 0);
   });
 }

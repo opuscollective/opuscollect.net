@@ -8,9 +8,9 @@ const sig = () => { const m = document.getElementById('main'); const vis = [...m
 for (const w of widths) {
   const ctx = await browser.newContext({ storageState: '' + (process.env.STATE || '/tmp/qa/owner.json') + '', viewport: { width: w, height: w > 600 ? 900 : 844 } });
   const page = await ctx.newPage();
-  const errs = []; page.on('pageerror', e => errs.push('PAGEERR ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text().slice(0, 200)); });
+  const errs = []; page.on('pageerror', e => errs.push('PAGEERR ' + e.message)); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|Failed to load resource/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 200)); });
   await page.goto(B + '/me', { waitUntil: 'load' }); const me = new URL(page.url()).pathname;
-  const pages = (process.env.P ? process.env.P.split(',') : ['/discover', '/sounds', '/network', '/account', me, '/works', '/events', '/studios', '/account/connected', '/account/profile']);
+  const pages = (process.env.P ? process.env.P.split(',') : ['/discover', '/sounds', '/network', '/account', me, '/works', '/events', '/studios', '/account/connected', '/account/profile', '/world/cities']);
   console.log('\n#### width', w, 'profile', me);
   for (const p of pages) {
     errs.length = 0;

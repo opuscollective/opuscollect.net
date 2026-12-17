@@ -191,7 +191,9 @@ export async function initWorld(root: HTMLElement) {
   const restore: Snap | null = (() => {
     try {
       const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-      if (nav?.type !== 'back_forward') return null;
+      // Reached without a reload (src/scripts/soft-nav.ts): Back and Forward say so themselves; a fresh arrival is fresh.
+      const soft = (window as unknown as { __soft?: { count: number; arrived?: string } }).__soft;
+      if (soft?.count ? soft.arrived !== 'pop' : nav?.type !== 'back_forward') return null;
       const v = JSON.parse(sessionStorage.getItem(BACK_KEY) ?? 'null') as Snap | null;
       return v && v.href === here() && Date.now() - v.at < 60 * 60_000 ? v : null;
     } catch { return null; }
@@ -1808,6 +1810,8 @@ export async function initWorld(root: HTMLElement) {
     })();
     return booting;
   }
+  // Left without a reload (src/scripts/soft-nav.ts): the map and its drawing context are given back.
+  addEventListener('opus:going', () => { try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
   /** List view: remember the camera, then free the map entirely. */
   function suspendMap() {
     if (!map) return;

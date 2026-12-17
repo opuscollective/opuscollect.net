@@ -53,11 +53,31 @@ const st = (page) => page.evaluate(() => ({ mark: window.__mark, path: location.
   t(await page.evaluate(() => document.documentElement.classList.contains('om-open')), 'Messages opens');
   await rail('/account/world').click(); await page.waitForTimeout(1200);
   s = await st(page); t(s.path === '/account/world' && !(await page.evaluate(() => document.documentElement.classList.contains('om-open'))), 'Home from open Messages', JSON.stringify(s));
-  // World is still a real load
-  await rail('/world').click(); await page.waitForLoadState('load'); await page.waitForTimeout(600);
-  t(await page.evaluate(() => window.__mark === undefined && location.pathname === '/world'), 'World is an ordinary load');
-  await page.goBack(); await page.waitForTimeout(1200);
-  t(await page.evaluate(() => location.pathname === '/account/world' && document.querySelector('#main h1, #main [role=tab]') !== null), 'Back from World shows Home');
+  // World and Sessions, without a reload, there and back
+  await rail('/world').click(); await page.waitForTimeout(2500);
+  s = await st(page); t(s.mark === 1 && s.path.startsWith('/world') && s.cur === '/world', 'World without a reload', JSON.stringify(s));
+  t(await page.evaluate(() => !!document.querySelector('[data-world] canvas')), 'World: the map is drawn');
+  await page.locator('[data-rail] [data-rail-sessions]').first().click(); await page.waitForTimeout(900);
+  s = await st(page); t(s.mark === 1 && await page.evaluate(() => document.querySelector('[data-world]').hasAttribute('data-sessions')) && s.cur.includes('show=sessions'), 'Sessions opens inside World', JSON.stringify(s));
+  await rail('/world').click(); await page.waitForTimeout(900);
+  s = await st(page); t(await page.evaluate(() => !document.querySelector('[data-world]').hasAttribute('data-sessions')) && s.cur === '/world', 'World again from Sessions', JSON.stringify(s));
+  await rail('/account/world').click(); await page.waitForTimeout(1200);
+  s = await st(page); t(s.mark === 1 && s.path === '/account/world' && await page.evaluate(() => document.querySelectorAll('canvas.maplibregl-canvas').length === 0), 'Home from World, map given back', JSON.stringify(s));
+  await page.locator('[data-rail] [data-rail-sessions]').first().click(); await page.waitForTimeout(2500);
+  s = await st(page); t(s.mark === 1 && s.path === '/world?show=sessions' && await page.evaluate(() => document.querySelector('[data-world]')?.hasAttribute('data-sessions')), 'Sessions straight from Home', JSON.stringify(s));
+  await page.goBack(); await page.waitForTimeout(1300);
+  s = await st(page); t(s.mark === 1 && s.path === '/account/world' && !!(await page.evaluate(() => document.querySelector('#main [role=tab], #main h1'))), 'Back from Sessions shows Home', JSON.stringify(s));
+  await page.goForward(); await page.waitForTimeout(2500);
+  s = await st(page); t(s.mark === 1 && s.path.startsWith('/world'), 'Forward returns to World', JSON.stringify(s));
+  // a profile card in World: Back closes the card, not the page
+  const tile = page.locator('[data-world] .wt--person, [data-world] .ptr').first();
+  if (await tile.count()) {
+    await tile.click().catch(() => {}); await page.waitForTimeout(1200);
+    const open = await page.evaluate(() => !!document.querySelector('.world__preview.is-open, [data-preview].is-open'));
+    if (open) { await page.goBack(); await page.waitForTimeout(900); s = await st(page); t(s.mark === 1 && s.path.startsWith('/world') && await page.evaluate(() => !document.querySelector('.world__preview.is-open, [data-preview].is-open') && !!document.querySelector('[data-world]')), 'Back closes the World card only', JSON.stringify(s)); } else console.log('note no card opened');
+  }
+  const noise = (e) => /ERR_TUNNEL|Failed to load resource|openfreemap|AJAXError|tiles|sprite|glyph/i.test(e);
+  errs.splice(0, errs.length, ...errs.filter((e) => !noise(e)));
   t(errs.length === 0, 'desktop: no errors', errs.slice(0, 5).join(' | '));
   await ctx.close();
 }

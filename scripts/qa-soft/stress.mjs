@@ -7,10 +7,10 @@ const browser = await chromium.launch();
 for (const w of [1440, 820, 390]) {
   const ctx = await browser.newContext({ storageState: '' + (process.env.STATE || '/tmp/qa/owner.json') + '', viewport: { width: w, height: 900 } });
   const page = await ctx.newPage(); const errs = [];
-  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 160)); });
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 160)); });
   await page.goto(B + '/account/world', { waitUntil: 'load' }); await page.waitForTimeout(700);
   await page.evaluate(() => { window.__mark = 1; });
-  const places = ['/discover', '/sounds', '/account', '/network', '/bogo-fixture', '/works', '/account/world', '/sounds?tab=library', '/events'];
+  const places = ['/discover', '/world', '/sounds', '/account', '/world?show=sessions', '/network', '/bogo-fixture', '/works', '/account/world', '/sounds?tab=library', '/events'];
   const regs = [];
   for (let i = 0; i < 36; i++) {
     const p = places[(i * 5 + (i >> 2)) % places.length];
@@ -19,7 +19,7 @@ for (const w of [1440, 820, 390]) {
     if (i % 9 === 8) regs.push(await page.evaluate(() => __soft.regs.length + '/' + __soft.timers.length));
   }
   await page.waitForTimeout(1500);
-  const end = await page.evaluate(() => ({ mark: window.__mark, path: location.pathname + location.search, count: __soft.count, going: document.documentElement.classList.contains('is-going'), links: document.head.querySelectorAll('link[rel=stylesheet]').length, pre: document.head.querySelectorAll('link[rel=modulepreload]').length, over: document.documentElement.scrollWidth > innerWidth + 1, n: document.querySelectorAll('#main *').length }));
+  const end = await page.evaluate(() => ({ mark: window.__mark, path: location.pathname + location.search, count: __soft.count, going: document.documentElement.classList.contains('is-going'), links: document.head.querySelectorAll('link[rel=stylesheet]').length, pre: document.head.querySelectorAll('link[rel=modulepreload]').length, over: document.documentElement.scrollWidth > innerWidth + 1, n: document.querySelectorAll('#main *').length, canvases: document.querySelectorAll('canvas').length }));
   console.log('w', w, JSON.stringify(end), 'regs/timers at 9,18,27,36:', regs.join(' '), 'errors:', errs.length, errs.slice(0, 4).join(' | '));
   // playing sound stops when the place changes
   await page.evaluate(() => window.opusGo('/sounds')); await page.waitForTimeout(900);

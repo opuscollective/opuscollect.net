@@ -213,14 +213,17 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
         io.observe(h1);
       }
     };
-    title();
-    addEventListener('opus:page', title); // a change of page without a reload
     // Sessions is World's other face: the bar says which one is showing.
-    const world = document.querySelector<HTMLElement>('[data-world]');
-    if (world?.querySelector('[data-sessions-panel]')) {
+    let seen: MutationObserver | null = null;
+    const face = () => {
+      seen?.disconnect(); seen = null;
+      const world = document.querySelector<HTMLElement>('[data-world]');
+      if (!world?.querySelector('[data-sessions-panel]')) return;
       const name = () => { t.textContent = world.hasAttribute('data-sessions') ? 'Sessions' : (t.dataset.label ?? 'World'); };
-      new MutationObserver(name).observe(world, { attributes: true, attributeFilter: ['data-sessions'] }); name();
-    }
+      seen = new MutationObserver(name); seen.observe(world, { attributes: true, attributeFilter: ['data-sessions'] }); name();
+    };
+    title(); face();
+    addEventListener('opus:page', () => { title(); face(); }); // a change of page without a reload
   }
 
   // ---- Typing: the tab bar steps aside while the keyboard is up, so a form keeps the whole screen (and on Android the

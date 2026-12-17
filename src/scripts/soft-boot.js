@@ -27,6 +27,9 @@
   var origin = location.origin;
   var pathOf = function (u) { return u.indexOf(origin) === 0 ? u.slice(origin.length).split('?')[0].split('#')[0] : u; };
   S.pathOf = pathOf;
+  // Frames of scripts written into the page (this one too) carry the address the document was loaded from, whatever
+  // the address bar says later.
+  var self = pathOf(location.href);
 
   /** The scripts that belong to the page in this document, as the server sent it. */
   S.scan = function (d) {
@@ -39,20 +42,28 @@
     return out;
   };
 
-  /** Who is calling: null for the shell; for a page script, whether the call sits in the page's own file, and where. */
+  /**
+   * Who is calling: null for the shell; for a script of the page that is showing, whether the call sits in the page's
+   * own file, and where; `{ stale: true }` for a script of a page the member has already left (something it was
+   * waiting for came back late).
+   */
   function who() {
     if (doc.readyState === 'loading') return null;
-    if (!S.pages) S.pages = S.scan().filter(function (s) { return s.src; }).map(function (s) { return pathOf(s.src); });
-    if (!S.pages.length) return null;
-    var st = String(new Error().stack || ''), re = /((?:https?|blob):[^\s()]+?):(\d+):(\d+)/g, m, top = null, topPath = '', page = false, self = location.pathname;
+    if (!S.pages) { S.pages = S.scan().filter(function (s) { return s.src; }).map(function (s) { return pathOf(s.src); }); S.exact = S.pages.slice(); S.pages.forEach(function (p) { S.ever[p] = 1; }); }
+    if (!S.pages.length && !S.count) return null;
+    var st = String(new Error().stack || ''), re = /((?:https?|blob):[^\s()]+?):(\d+):(\d+)/g, m, top = null, topPath = '', page = false, stale = false;
     while ((m = re.exec(st))) {
-      var p = pathOf(m[1]);
-      if (p === self) continue; // this file is inline in the page
+      var full = m[1].indexOf(origin) === 0 ? m[1].slice(origin.length).split('#')[0] : m[1], p = full.split('?')[0];
+      if (p === self) continue; // this script and others written into the page
       if (!top) { top = p + ':' + m[2] + ':' + m[3]; topPath = p; }
-      if (S.pages.indexOf(p) > -1) { page = true; break; }
+      if (S.exact.indexOf(full) > -1) { page = true; break; }
+      if (S.ever[p]) stale = true; // a page script, but not this page's copy of it
     }
-    return page ? { own: S.pages.indexOf(topPath) > -1, key: top } : null;
+    return page ? { own: S.pages.indexOf(topPath) > -1, key: top } : stale ? { stale: true } : null;
   }
+  S.ever = {}; S.exact = [];
+  /** True when the code running now belongs to a page that has been left. */
+  S.stale = function () { var w = who(); return !!(w && w.stale); };
 
   var lasting = function (t) {
     if (t === window || t === doc || t === doc.documentElement || t === doc.body) return true;
@@ -65,6 +76,7 @@
   ET.addEventListener = function (type, fn, opts) {
     if (fn && lasting(this)) {
       var w = who();
+      if (w && w.stale) return; // a page that was left has nothing more to listen for
       if (w) {
         if (type === 'beforeunload') S.guarded = true; // a page that warns before leaving is left by a real navigation
         var key = w.key + '|' + type, self = this;
@@ -82,7 +94,9 @@
 
   var ivl = window.setInterval, tmo = window.setTimeout, raf = window.requestAnimationFrame;
   window.setInterval = function () {
-    var id = ivl.apply(window, arguments), w = who();
+    var w = who();
+    if (w && w.stale) return 0;
+    var id = ivl.apply(window, arguments);
     if (w) {
       if (!w.own) S.timers = S.timers.filter(function (t) { if (t.own || t.key !== w.key || t.e >= S.epoch) return true; clearInterval(t.id); return false; });
       S.timers.push({ id: id, own: w.own, key: w.key, e: S.epoch });
@@ -106,6 +120,12 @@
     window.Audio = function (src) { var a = arguments.length ? new A(src) : new A(); S.audio.push(a); return a; };
     window.Audio.prototype = A.prototype;
   }
+
+  /** Just before that: a page that does something as it is left (pagehide) does it now. Only this visit's listeners. */
+  S.leave = function () {
+    var ev; try { ev = new PageTransitionEvent('pagehide', { persisted: false }); } catch (e) { ev = new Event('pagehide'); }
+    S.regs.slice().forEach(function (r) { if (r.t === window && r.type === 'pagehide' && r.e === S.epoch) { try { (typeof r.fn === 'function' ? r.fn : r.fn.handleEvent).call(window, ev); } catch (e) {} } });
+  };
 
   /** The member is leaving this page without a load: what it started stops. */
   S.reset = function () {

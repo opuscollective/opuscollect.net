@@ -169,18 +169,22 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     // Already in World, it switches without leaving the page; World switches back.
     const ses = rail.querySelector<HTMLElement>('[data-rail-sessions]');
     const worldLink = rail.querySelector<HTMLElement>('a[href="/world"]');
-    const worldEl = document.querySelector<HTMLElement>('[data-world]');
-    if (worldEl?.querySelector('[data-sessions-panel]')) {
-      const mark = () => {
-        const on = worldEl.hasAttribute('data-sessions');
-        on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
-        on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
-      };
-      const go = (on: boolean) => (e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
-      ses?.addEventListener('click', go(true));
-      worldLink?.addEventListener('click', (e) => { if (worldEl.hasAttribute('data-sessions')) go(false)(e); });
-      new MutationObserver(mark).observe(worldEl, { attributes: true, attributeFilter: ['data-sessions'] }); mark();
-    }
+    // World is looked for when it is needed, not once: a member can reach it and leave it without a reload (soft-nav.ts).
+    const worldNow = () => { const w = document.querySelector<HTMLElement>('[data-world]'); return w?.querySelector('[data-sessions-panel]') ? w : null; };
+    const mark = () => {
+      const w = worldNow();
+      if (!w) return;
+      const on = w.hasAttribute('data-sessions');
+      on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
+      on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
+    };
+    const go = (on: boolean, e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
+    ses?.addEventListener('click', (e) => { if (worldNow()) go(true, e); });
+    worldLink?.addEventListener('click', (e) => { if (worldNow()?.hasAttribute('data-sessions')) go(false, e); });
+    let seen: MutationObserver | null = null;
+    const watch = () => { seen?.disconnect(); seen = null; const w = worldNow(); if (!w) return; seen = new MutationObserver(mark); seen.observe(w, { attributes: true, attributeFilter: ['data-sessions'] }); mark(); };
+    watch();
+    addEventListener('opus:page', watch);
   }
   // Who is signed in, and whether their Discord is connected: from the header's own count request, remembered
   // on this device so the next page draws it at once.
