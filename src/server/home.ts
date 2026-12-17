@@ -19,18 +19,21 @@ import { mediaUrl } from './profiles';
 import { circleNow, type CircleNow } from './circle';
 import { demosReady, listMyDemos, type DemoCard } from './demos';
 import { kindLabel } from '@/lib/sounds';
+import { RELEASE_KINDS } from '@/data/music';
 import { mySessionRows } from './live';
 import { listPublicEvents, type EventView } from './events';
 import { discover, type PersonItem, type SessionItem } from './discover';
 import { listNotifications } from './notify';
 import { nextSteps, type Step } from './next-steps';
 
-export type JumpKind = 'live' | 'session' | 'demo' | 'city' | 'start';
+export type JumpKind = 'live' | 'session' | 'demo' | 'release' | 'city' | 'start';
 export interface Jump {
   key: string; kind: JumpKind; title: string; sub: string; href: string;
   /** The picture, when there is a real one. `round` for a person's face (a session is its host). */
   img: string | null; round?: boolean; icon?: 'plus' | 'person' | 'pin' | 'wave';
   demo?: DemoCard; session?: HapRow; step?: Step; line?: string;
+  /** The member's own published release: "Mixtape · 9 tracks". */
+  release?: { line: string };
 }
 export interface Tick { city: string; tz: string; n: number; me: boolean }
 export interface HomeData {
@@ -72,6 +75,11 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
         LIMIT 1000`).bind(user.id).all<{ place_id: string }>().then((r) => r.results), [] as { place_id: string }[]),
     soft(db.prepare("SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ? AND status = 'published'").bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0), 0),
   ]);
+  // The member's own published releases (Bogo 2026-12-17: Home like the mock-up, where his releases lead the row).
+  const rels = await soft(db.prepare(`SELECT r.id, r.title, r.kind, r.cover_key, (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS tracks
+      FROM releases r WHERE r.owner_user_id = ? AND r.status = 'published' AND r.cover_key IS NOT NULL
+      ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 3`).bind(user.id)
+    .all<{ id: string; title: string; kind: string; cover_key: string; tracks: number }>().then((r) => r.results), [] as { id: string; title: string; kind: string; cover_key: string; tracks: number }[]);
   const connCount = await soft(db.prepare("SELECT COUNT(*) AS n FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'").bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0), 0);
 
   // ---- Jump back in ----
@@ -81,10 +89,14 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
   const mine = [...sessions].sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at);
   const seated = (r: HapRow) => r.role === 'host' || r.role === 'going';
   for (const s of mine.filter((r) => r.live && seated(r)).slice(0, 1)) jump.push({ key: s.key, kind: 'live', title: s.title, sub: 'Live now', href: s.href, img: s.image, round: true, session: s });
+  const relJump = rels.map((r): Jump => { const k = (RELEASE_KINDS as Record<string, string>)[r.kind] ?? 'Release';
+    return { key: 'release:' + r.id, kind: 'release', title: r.title, sub: k, href: '/r/' + r.id, img: mediaUrl(r.cover_key), release: { line: [k, r.tracks > 1 ? r.tracks + ' tracks' : ''].filter(Boolean).join(' · ') } }; });
+  jump.push(...relJump.slice(0, 1));
   const own = demos.mine.filter((x) => !x.finished && !removed.has(x.id)).slice(0, 3);
   for (const x of own) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: x.kind === 'demo' ? 'Unfinished song' : kindLabel(x.kind), href: x.href, img: x.art, icon: 'wave', demo: x });
   for (const s of mine.filter((r) => !r.live).slice(0, 2)) jump.push({ key: s.key, kind: 'session', title: s.title, sub: s.role === 'invited' ? 'Invited' : 'Session', href: s.href, img: s.image, round: true, session: s });
   for (const x of demos.shared.filter((x) => !x.finished).slice(0, 2)) jump.push({ key: 'demo:' + x.id, kind: 'demo', title: x.title, sub: x.owner.name, href: x.href, img: x.art, icon: 'wave', demo: x });
+  jump.push(...relJump.slice(1));
   // Someone starting out: their real first steps lead (finish the profile, confirm the email), then the first Demo.
   const first = (steps?.steps ?? []).filter((s) => ['profile', 'email', 'live', 'photo'].includes(s.key)).slice(0, 1);
   for (const s of first) jump.unshift({ key: 'start:' + s.key, kind: 'start', title: s.title, sub: 'Start here', href: s.href, img: null, icon: 'person', step: s });
