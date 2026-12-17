@@ -124,8 +124,7 @@ dialog::backdrop { background: var(--scrim); }
 .skel { border-radius: var(--r-sm); background: var(--fill-2); color: transparent !important; user-select: none; }
 .skel--line { height: 0.9em; margin: 0.3em 0; border-radius: 4px; }
 .skel--circle { border-radius: 50%; }
-html[data-motion='fluid'] .skel { background: linear-gradient(100deg, var(--fill-2) 40%, color-mix(in srgb, var(--text) 9%, var(--fill-2)) 50%, var(--fill-2) 60%) 0 0 / 300% 100%; animation: skel 1.6s linear infinite; }
-@keyframes skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* A loading shape is still (Bogo 2026-12-17: no shimmering); it is the real layout, so it says enough. */
 
 /* ───────── Person ─────────
    The one way a person is drawn outside their own profile page: a circle (their photo, else the quiet Opus mark,
@@ -243,13 +242,13 @@ dialog.sheet::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur
 .sheet__foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 24px 20px; }
 html[data-motion='fluid'] dialog.sheet[open] { animation: sheet-in var(--m-modal) var(--m-spring) both; }
 html[data-motion='fluid'] dialog.sheet[open]::backdrop { animation: fade-in var(--m-menu) var(--m-ease) both; }
-@keyframes sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade-in { from { opacity: 0; } }
 /* Closing is the opening played back (ui.ts adds .is-closing and closes on animationend): transform and opacity only,
    and a sliding-away sheet takes no taps. */
 html[data-motion='fluid'] dialog.sheet.is-closing { animation: sheet-out var(--m-menu) var(--m-ease-in) both; pointer-events: none; }
 html[data-motion='fluid'] dialog.sheet.is-closing::backdrop { animation: fade-out var(--m-menu) var(--m-ease-in) both; }
-@keyframes sheet-out { to { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(10px); } }
 @keyframes fade-out { to { opacity: 0; } }
 /* A sheet whose content is not wrapped in .sheet__body still scrolls inside itself, and never drags the page behind it. */
 dialog.sheet { overscroll-behavior: contain; }
@@ -279,7 +278,7 @@ html.scroll-locked, html.scroll-locked body { overflow: hidden; overscroll-behav
 .toast svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 html[data-motion='fluid'] .toast { animation: toast-in var(--m-menu) var(--m-spring) both; }
 html[data-motion='fluid'] .toast.is-out { animation: toast-out var(--m-hover) var(--m-ease-in) both; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
 
 /* ───────── Feature guidance (src/scripts/guide.ts, src/lib/guide.ts) ─────────
@@ -297,7 +296,7 @@ html[data-motion='fluid'] .toast.is-out { animation: toast-out var(--m-hover) va
 .hint__btn:focus-visible { outline: 2px solid var(--bg); outline-offset: -2px; }
 .hint__btn--quiet { font-weight: var(--fw-ui); opacity: 0.75; }
 html[data-motion='fluid'] .hint:not([hidden]) { animation: hint-in var(--m-menu) var(--m-spring) both; }
-@keyframes hint-in { from { opacity: 0; transform: translateY(var(--hint-from, 6px)) scale(0.97); } }
+@keyframes hint-in { from { opacity: 0; transform: translateY(var(--hint-from, 6px)); } }
 /* The thing a hint points at gets a soft ring while the hint is up. */
 [data-guide-on] { outline: 2px solid var(--text); outline-offset: 4px; border-radius: var(--r-md); }
 

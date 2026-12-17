@@ -334,7 +334,7 @@
 .dm-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-3); }
 .dm-link .input { flex: 1 1 220px; min-width: 0; }
 .dm-link small { flex-basis: 100%; font-size: var(--fs-sub); color: var(--text-3); line-height: 1.45; }
-@media (max-width: 430px) { .dmr__name, .dmr__go { min-height: 44px; } .dmr__go { width: 44px; } }
+@media (max-width: 430px) { .dmr { grid-template-columns: minmax(0, 1fr) 44px; } .dmr__name, .dmr__go { min-height: 44px; } .dmr__go { width: 44px; } }
 
 /* Demo page: owner tools behind one menu; listener asks side by side. */
 .dmp__more { position: relative; }

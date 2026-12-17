@@ -219,6 +219,18 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - Do not make other buttons metallic or add glass containers: outline, danger, Discord and status buttons keep their own look. This supersedes "do not spread glass effects through the main platform" only for the surfaces named here.
 - Checked in local Chromium only (393 and 1440, both themes). Not verified: Safari, a real iPhone (backdrop blur), older phones.
 
+## The locked design language (Bogo 2026-12-17: "We're committing to C — Signature Opus as our foundation"; IN PRODUCTION: Bogo 2026-12-16 7:52 PM CT, "Push all of these to the production")
+- "The music provides the color. The interface provides the luxury." The goal he set: "stop redesigning Opus and start building within an established design language". New work inherits it by using the shared pieces below; do not restyle locally and do not propose another direction.
+- **Materials** (`src/styles/signature.css`, tokens `--sig-*`): smoked glass on what floats (the desktop rail, a floating rounded panel, `--rail-w` 88 / 252px; the phone tab capsule; on tablets, 641 to 960px, a glass side bar of icons with their names, his pick 2026-12-17, with the phone top bar and drawer kept; desktop dialogs). Metal only on the one filled button, the play control (`.dp__play`), the current navigation item and a switch knob. Content sits on the page: no fill or hairline box around a single item (Home's chosen item and Discover's live rows lost theirs).
+- **Atmosphere** (`src/components/ui/Atmosphere.astro`, `.atmos`): the page's own artwork as one still, blurred light behind its first screen. On the profile, the release page and the sound page; Home cross-fades its own (`.hj-amb`). Put `<Atmosphere src={...} />` first inside `<section class="app">`. Never animated, never on a page with no artwork of its own.
+- **Motion** (tokens.css `--m-*`; his words: "Every animation must communicate something"): hover and colour 140ms, glide 210ms (`--m-control`), sheets 230ms (`--m-modal`), page arrival a 160ms fade; one curve `--m-ease` cubic-bezier(.2,.75,.25,1); one press scale `--m-press` .98. No entrance stagger or slide, no shimmer (skeletons are still), no sheen, no overshoot, no haptic buzz, no artificial delay before a result. The current-place mark glides between pages (view-transition names `site-rail` and `rail-ind`; the first paint waits for `#app-rail` through `<link rel="expect">`). Reduced motion and the Motion setting are honoured through the tokens.
+- **Type**: desktop page title 36px, phones 28px, both weight 600; section heading 22 / 20px.
+- **Shape**: `--r-panel` and `--r-xl` 22px, pictures and cards 10px, buttons are pills.
+- The playground `/lab/materials` holds his own revised files (2026-12-17): treat it as the reference for motion and proportions.
+- Older feature sheets' own black action buttons take the metal through one list at the foot of `signature.css` (selected chips, segments and tabs stay flat: a selection is not an action; one filled action per view). With Messages open it is the one lit rail item.
+- **Page transitions**: the opt-in `@view-transition` must be inline in the page head (BaseLayout); in an outside stylesheet Chromium skips every transition. The change of page is one dissolve (the old page stays whole under the new one); the rail, the phone top bar and the current-place mark are named so they stay or glide.
+- Known gaps: tablet page layouts beside the side bar are still mostly the phone layout; Safari and a real iPhone are unverified.
+
 ## Intentionally off or deferred (do not expose; flag ambiguity)
 Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire" filter (`HIRE_ENABLED`; the old hire code and migration 0013 were removed 2026-12-12 and replaced by Services, below), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, **Future** (Bogo 2026-12-08: off Home and unlinked, `/future` and its data kept; a saved event lives in `/events/mine`). The old Community / Join / Summit pages are redirects (to About, sign-up, Events) and `legacy.css` is gone. **Events stays** as a working area (create, list, save, Discord events); it promotes nothing unfinished: no Summit section, no links to retired pages.
 
@@ -249,6 +261,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-17: Bogo locked Signature Opus as the design language and approved it for production (motion tokens, floating glass rail, tablet side bar, artwork atmosphere, working page transitions). Sounds, Highlights, the new player and the Online row stay on the preview.
 
 - 2026-12-16: Bogo picked Signature Opus as the material direction and asked for it in production; only the look ships (signature.css).
 
