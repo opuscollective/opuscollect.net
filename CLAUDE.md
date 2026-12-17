@@ -332,6 +332,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-17 (2:47 PM CT): Bogo: "PUSH EVERYTHiNG IN THIS PREVIEW to production. All the animations and and how home looks just everything". PR 76 merged to main after an independent review (no blockers): the continuous app, page change, edges, the Online row, Sounds, Highlights, the signature player, the motion language. Wherever Part 1 says "PREVIEW ONLY" or "PROPOSAL" for those, they are now in production. Migration 0048 (Sounds types) needs his separate OK for the production database; until then Sounds behaves as Demos did. Lab pages still answer 404 on production.
+
 - 2026-12-17: Bogo locked Signature Opus as the design language and sent his own revised playground; applied across the app on the preview (Part 1 "The locked design language"); no production merge until he approves.
 
 - 2026-12-16: Bogo picked Signature Opus (C) and asked for it in production; only the look ships (signature.css), Sounds, Highlights and the player stay on the preview.
