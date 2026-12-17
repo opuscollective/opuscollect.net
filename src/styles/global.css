@@ -80,12 +80,15 @@ button { cursor: pointer; }
    Browsers with cross-document view transitions crossfade one page into the next, quickly, while the header and
    the Opus launcher stay put. The new page is never held back for the animation. Others simply navigate. */
 @view-transition { navigation: auto; }
-/* One dissolve: the page you leave stays whole underneath while the next one comes up over it, so the screen never
-   dips to the background between them. (The rule above is repeated inline in BaseLayout: it must be in the page.) */
+/* Fade through (Bogo 2026-12-17: "the animation needs to look smooth and really clean and put together"): the page
+   you leave goes quickly, the next one comes up a few pixels as it appears. The two are never ghosted over each other.
+   The navigation and the phone top bar are their own objects and stay put. (The opt-in above is repeated inline in
+   BaseLayout: it must be in the page.) */
 ::view-transition-image-pair(root) { isolation: auto; }
-::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-new(root) { animation: vt-in var(--m-page) var(--m-ease) both; mix-blend-mode: normal; }
-@keyframes vt-in { from { opacity: 0; } }
+::view-transition-old(root) { animation: vt-out var(--m-page-out) var(--m-ease-in) both; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: vt-in var(--m-page) var(--m-ease) var(--m-page-out) both; mix-blend-mode: normal; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
 /* A person's photo grows from the World preview into their profile as one element (names are pf-<handle>). */
 ::view-transition-group(*) { animation-duration: var(--m-page); animation-timing-function: var(--m-ease); }
 .hdr { view-transition-name: site-header; }

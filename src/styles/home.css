@@ -44,7 +44,7 @@
 /* What opens beneath the chosen tile, straight on the page (Signature Opus: content has no container). */
 .hj-panel { margin-top: 6px; }
 .hj-p { min-height: 150px; padding: 6px 0 0; animation: hj-in var(--m-card) var(--m-ease); }
-@keyframes hj-in { from { opacity: 0; } }
+@keyframes hj-in { from { opacity: 0; transform: translateY(6px); } }
 .hj-p__k { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--fs-meta); color: var(--text-2); }
 .hj-p__k--live { color: var(--now); font-weight: var(--fw-title); }
 .hj-p__k--live i, .hj-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--now); }

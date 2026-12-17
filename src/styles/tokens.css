@@ -283,9 +283,9 @@
   --m-menu: calc(180ms * var(--m-scale));      /* dropdowns, scrims, toasts */
   --m-card: calc(220ms * var(--m-scale));      /* cards and panels */
   --m-modal: calc(230ms * var(--m-scale));     /* dialogs, drawers and sheets */
-  --m-page: calc(160ms * var(--m-scale));      /* page arriving: a short fade, never a slide */
+  --m-page: calc(260ms * var(--m-scale));      /* page arriving: comes up a few pixels as it appears */
   --m-press: 0.98;                              /* the one press scale (buttons, play) */
-  --m-page-out: calc(160ms * var(--m-scale));  /* page leaving: quick, so the next one is never kept waiting */
+  --m-page-out: calc(90ms * var(--m-scale));   /* page leaving: quick, so the next one is never kept waiting */
   /* Restrained ease-out: moves at once, settles without overshoot. */
   --m-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
