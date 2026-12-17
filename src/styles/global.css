@@ -256,3 +256,7 @@ html:not([data-discord]) [data-discord-only] { display: none; }
 .pres-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--text-2); text-decoration: none; }
 .pres-line[hidden] { display: none; }
 .pres-line .live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--now); }
+
+/* A place asked for without a reload (src/scripts/soft-nav.ts) that is slow to answer: the page steps back a little,
+   only after a moment, so a quick change never flickers. */
+html.is-going #main { opacity: 0.55; transition: opacity 160ms var(--m-ease, ease) 180ms; }

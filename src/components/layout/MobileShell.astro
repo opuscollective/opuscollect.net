@@ -37,17 +37,17 @@ const places = MEMBER_DRAWER.places.filter(show);
 const quiet = MEMBER_DRAWER.quiet.filter(show);
 ---
 <header class="mtop" data-mtop>
-  {root
-    ? <button class="mtop__b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mdrawer" aria-haspopup="dialog" data-drawer-open>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        <b class="mtop__n mtop__n--dot" data-hdr-ses hidden></b>
-      </button>
-    : <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
-      </a>}
-  {isHome
-    ? <a class="mtop__t mtop__brand" href={path} aria-label="Opus Collective"><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
-    : <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true">{label}</p>}
+  {/* Both faces of each end are always here and one is hidden, so the bar can follow a change of page without a reload
+      (src/scripts/soft-nav.ts) and keep its handlers and counts. */}
+  <button class="mtop__b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mdrawer" aria-haspopup="dialog" data-drawer-open hidden={!root}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <b class="mtop__n mtop__n--dot" data-hdr-ses hidden></b>
+  </button>
+  <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
+  </a>
+  <a class="mtop__t mtop__brand" href="/account/world" aria-label="Opus Collective" hidden={!isHome}><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
+  <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true" hidden={isHome}>{label}</p>
   <div class="mtop__r">
     <a class="mtop__b" href="/discover?focus=search" aria-label="Search Opus" data-mtop-search>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
@@ -153,7 +153,10 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
       const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
       if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
       e.preventDefault();
-      if (history.state?.mdr) location.replace(a.href); else location.assign(a.href);
+      const rep = !!history.state?.mdr;
+      // Without a reload where that is possible (src/scripts/soft-nav.ts): the drawer goes away as the place arrives.
+      if ((window as unknown as { opusGo?: (h: string, o?: { replace?: boolean }) => boolean }).opusGo?.(a.href, { replace: rep })) { shut(false); return; }
+      if (rep) location.replace(a.href); else location.assign(a.href);
     });
     // A swipe to the left puts it away, the way a drawer is expected to.
     let x0 = 0, y0 = 0;
@@ -173,6 +176,7 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   document.querySelector<HTMLAnchorElement>('[data-mtop-back]')?.addEventListener('click', (e) => {
     let inside = false;
     try { inside = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch { /* odd referrer */ }
+    if (history.state?.soft) inside = true; // reached without a reload: the page before is Opus
     if (inside && history.length > 1) { e.preventDefault(); history.back(); }
   });
 
@@ -198,11 +202,19 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   // ---- The title: quiet while the page's own heading is on screen, shown once it has scrolled under the bar.
   const t = document.querySelector<HTMLElement>('[data-mtop-title]');
   if (t) {
-    const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
-    if (h1 && 'IntersectionObserver' in window) {
-      t.classList.add('is-quiet');
-      new IntersectionObserver(([en]) => t.classList.toggle('is-quiet', !!en?.isIntersecting), { rootMargin: '-64px 0px 0px 0px', threshold: 0.6 }).observe(h1);
-    }
+    let io: IntersectionObserver | null = null;
+    const title = () => {
+      io?.disconnect(); io = null;
+      t.classList.remove('is-quiet');
+      const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
+      if (h1 && 'IntersectionObserver' in window) {
+        t.classList.add('is-quiet');
+        io = new IntersectionObserver(([en]) => t.classList.toggle('is-quiet', !!en?.isIntersecting), { rootMargin: '-64px 0px 0px 0px', threshold: 0.6 });
+        io.observe(h1);
+      }
+    };
+    title();
+    addEventListener('opus:page', title); // a change of page without a reload
     // Sessions is World's other face: the bar says which one is showing.
     const world = document.querySelector<HTMLElement>('[data-world]');
     if (world?.querySelector('[data-sessions-panel]')) {

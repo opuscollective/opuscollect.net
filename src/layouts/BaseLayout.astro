@@ -11,6 +11,9 @@ import { discordShown } from '@/server/discord-link';
 import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
 import ReportDialog from '@/components/ui/ReportDialog.astro';
+// One continuous app for members: the book-keeping that lets a page be left and reached without a reload (see the file).
+import softBoot from '@/scripts/soft-boot.js?raw';
+const boot = softBoot.replace(/\/\*[\s\S]*?\*\//, '').trim();
 
 interface Props {
   title?: string;
@@ -46,6 +49,7 @@ const ogImage = new URL(image, SITE.url).href;
     {/* The opt-in for page-to-page transitions has to be in the page itself: Chromium decides before an outside
         stylesheet has loaded, and with the rule only in global.css it skipped every transition (found 2026-12-17). */}
     <style is:inline>@view-transition { navigation: auto; }</style>
+    <script is:inline set:html={boot} />
     {/* The places on the navigation are fetched as soon as a tap or a pointer shows intent (Chromium; others ignore it),
         so the next page is already here when the click lands. Navigation links only: nothing with a side effect. */}
     <script is:inline type="speculationrules" set:html={JSON.stringify({ prefetch: [{ where: { and: [{ selector_matches: '.rail a[href], .mdr__nav a[href], .mdr__me' }, { href_matches: '/*' }, { not: { href_matches: '/api/*' } }] }, eagerness: 'moderate' }] })} />
@@ -156,6 +160,7 @@ const ogImage = new URL(image, SITE.url).href;
       import { motion } from '@/lib/motion';
       import { initUi } from '@/scripts/ui';
       import { initGuide } from '@/scripts/guide';
+      import { initSoftNav } from '@/scripts/soft-nav';
       initMotion();
       initUi();
       initGuide();
@@ -199,6 +204,11 @@ const ogImage = new URL(image, SITE.url).href;
         );
         els.forEach((el) => io.observe(el));
       }
+      // Members move between places without a reload (src/scripts/soft-nav.ts); what arrives that way is simply shown.
+      addEventListener('opus:page', () => document.querySelectorAll('main [data-reveal]').forEach((el) => el.classList.add('is-in')));
+      initSoftNav();
     </script>
+    {/* Everything above belongs to the shell. A page's own scripts are inside <main> or after this mark (soft-boot.js). */}
+    <template id="shell-end"></template>
   </body>
 </html>

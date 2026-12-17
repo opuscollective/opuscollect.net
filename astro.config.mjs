@@ -22,4 +22,7 @@ export default defineConfig({
   build: { format: 'directory' },
   trailingSlash: 'ignore',
   security: { checkOrigin: true },
+  // A page's own script is always a file, never text inside the page: members move between places without a reload
+  // (src/scripts/soft-nav.ts), and a file can be told apart from the shell and run again as a fresh copy.
+  vite: { build: { assetsInlineLimit: (file) => (/\.m?js$/.test(file) ? false : undefined) } },
 });

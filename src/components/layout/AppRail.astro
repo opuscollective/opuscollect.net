@@ -148,6 +148,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       if (on) { show('main', focusIn ? 'first' : null); } else show('main', null);
     };
     more.addEventListener('click', (e) => { e.stopPropagation(); set(menu.hidden, menu.hidden && e.detail === 0); });
+    // A place chosen in the menu arrives without a reload (src/scripts/soft-nav.ts): the menu is put away as a load would have.
+    addEventListener('opus:going', () => { if (!menu.hidden) set(false); });
     document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) set(false); });
     menu.querySelector('[data-rail-view]')?.addEventListener('click', () => show('appearance', 'head'));
     menu.querySelector('[data-rail-back]')?.addEventListener('click', () => show('main', 'row'));
