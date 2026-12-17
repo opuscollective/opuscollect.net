@@ -156,3 +156,66 @@
   .hj-line__l li:nth-child(n + 5) { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) { .hj-p { animation: none; } }
+
+/* ============================================================================================================
+   Home like the mock-up (Bogo 2026-12-17, on the playground's Home: "Make the home look like this. This is the
+   best mock up of home we have"). The row is large artwork, four across on desktop; what opens beneath is one
+   quiet card (words left, the action right); a live Session leads its column as a card; the bell and the
+   member's picture stand at the top right. Real rows only, as before.
+   ============================================================================================================ */
+.hj { --jt: 124px; --jt-on: 124px; }
+.hj-amb { height: 620px; -webkit-mask-image: linear-gradient(180deg, #000 12%, transparent); mask-image: linear-gradient(180deg, #000 12%, transparent); -webkit-mask-composite: source-over; mask-composite: add; inset: -48px calc(var(--page-x, 20px) * -1) auto; }
+.hj-amb i.is-on { opacity: .34; }
+.hj-t__pic { border-radius: 12px; }
+.hj-t.is-on .hj-t__pic { box-shadow: 0 18px 34px -22px rgba(0, 0, 0, .55); transform: scale(1.018); }
+.hj-t.is-live .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+.hj-t__pic { transition: transform var(--m-card) var(--m-ease), box-shadow var(--m-hover); transform-origin: 50% 100%; }
+@media (hover: hover) { .hj-t:not(.is-on):hover .hj-t__pic { box-shadow: none; } }
+
+/* What opens beneath: one card. Words on the left, the action on the right, a player across the foot. */
+.hj-p { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 16px 18px; border-radius: var(--r-panel); background: color-mix(in srgb, var(--bg) 72%, transparent); box-shadow: 0 0 0 1px var(--line-faint), 0 22px 44px -34px rgba(0, 0, 0, .45); }
+.hj-p[hidden] { display: none; }
+.hj-panel { margin-top: 12px; }
+.hj-p__t { font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
+.hj-p__d { margin-top: 2px; }
+.hj-p__acts { margin-top: 14px; }
+.hj-p__play { margin-top: 12px; }
+@media (min-width: 700px) {
+  .hj { --jt: 148px; --jt-on: 148px; }
+  .hj-p { grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 20px 24px; max-width: none; }
+  .hj-p > * { grid-column: 1; }
+  .hj-p > .hj-p__acts { grid-column: 2; grid-row: 1 / span 3; align-self: center; justify-content: flex-end; margin-top: 0; }
+  .hj-p > .hj-p__play { grid-column: 1 / -1; }
+}
+
+/* The bell and the member, top right (desktop; the phone top bar has both). */
+.hj-top { flex: none; display: flex; align-items: center; gap: 14px; }
+.hj-top__bell { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--text); text-decoration: none; }
+.hj-top__bell i { position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--bg); }
+.hj-top__me { display: block; width: 44px; height: 44px; border-radius: 50%; }
+.hj-top__me .person__pic { display: block; width: 44px; height: 44px; border-radius: 50%; }
+.hj-top__me .person__pic:not(.st-blank) { background-position: center 25%; background-size: cover; }
+.hj-top__bell:focus-visible, .hj-top__me:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .hj-top__bell:hover { background: var(--fill); } }
+@media (max-width: 960px) { .hj-top { display: none; } }
+
+/* A Session that is live right now: one card at the head of its column. */
+.hj-lc { display: grid; gap: 4px; margin-bottom: 8px; padding: 18px; border-radius: var(--r-panel); background: color-mix(in srgb, var(--bg) 72%, transparent); box-shadow: 0 0 0 1px var(--line-faint), 0 22px 44px -34px rgba(0, 0, 0, .45); color: inherit; text-decoration: none; }
+.hj-lc__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 6px; font-size: var(--fs-meta); letter-spacing: .04em; text-transform: uppercase; }
+.hj-lc__faces .person__pic { --person: 44px; }
+.hj-lc__faces .person__pic + .person__pic { margin-left: -14px; }
+.hj-lc__t { font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.hj-lc__d { font-size: var(--fs-sub); color: var(--text-2); }
+.hj-lc .btn-app { margin-top: 14px; }
+.hj-lc:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+
+@media (min-width: 1020px) {
+  /* four large pictures across; more swipe */
+  .hj-strip { gap: 20px; height: auto; padding-top: 8px; padding-bottom: 6px; }
+  .hj-t { flex: 0 0 calc((100% - 60px) / 4); width: auto; min-width: 0; }
+  .hj-t__pic, .hj-t.is-on .hj-t__pic { width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 12px; }
+  .hj-t__t { font-size: var(--fs-sec, 1.0625rem); }
+  .hj-t__d { font-size: var(--fs-sub); }
+  .hj-panel { margin-top: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .hj-t__pic { transition: none; } }

@@ -14,6 +14,7 @@ import { NEEDS_ANSWER } from '@/lib/notice';
 import { facePic } from '@/lib/person';
 import { AUDIENCE, audienceOf, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { esc } from '@/lib/html';
+import { soundArtUrl, isSoundKind } from '@/lib/sound-art';
 import { servicesReady } from '@/server/services';
 import '@/styles/app.css';
 import '@/styles/demos.css';
@@ -35,10 +36,17 @@ const waiting = notes.filter((x) => x.unread).length;
 // Sessions: the member's own first, then public ones other people opened; whatever is live leads.
 const agenda = [
   ...h.mine.map((s) => ({ href: s.href, title: s.title, at: s.at, live: !!s.live, photo: s.image, line: [s.tag, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '),
-    act: s.live && (s.role === 'host' || s.role === 'going') ? 'Return' : s.role === 'invited' ? 'Answer' : 'Open', strong: !!s.live || s.role === 'invited', own: 1 })),
-  ...h.open.map((s) => ({ href: s.href, title: s.title, at: s.at, live: s.live, photo: s.host.photo, line: [s.hostName, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '), act: 'Open', strong: false, own: 0 })),
+    act: s.live && (s.role === 'host' || s.role === 'going') ? 'Return' : s.role === 'invited' ? 'Answer' : 'Open', strong: !!s.live || s.role === 'invited', own: 1, faces: s.faces ?? [] })),
+  ...h.open.map((s) => ({ href: s.href, title: s.title, at: s.at, live: s.live, photo: s.host.photo, line: [s.hostName, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '), act: 'Open', strong: false, own: 0, faces: [] as (string | null)[] })),
 ].sort((a, b) => Number(b.live) - Number(a.live) || b.own - a.own || a.at - b.at).slice(0, 4);
 const sessions = agenda.length;
+// The mock-up's Sessions column (Bogo 2026-12-17): a Session that is live right now leads as one card, the rest stay rows.
+const liveLead = agenda[0]?.live ? agenda[0] : null;
+const agendaRows = liveLead ? agenda.slice(1) : agenda;
+// A sound with no cover of its own gets its drawn one (sound-art.ts: the same picture on every device, from its id).
+const KIND_ART: Record<string, string> = { verse: 'open-verse', melody: 'melodic-loop', drums: 'drum-loop', oneshot: 'one-shot', vocal: 'acapella', pack: 'sound-pack' };
+const tileImg = (j: Jump) => { if (j.img || j.kind !== 'demo' || !j.demo) return j.img; const k = KIND_ART[j.demo.kind] ?? j.demo.kind; return soundArtUrl(isSoundKind(k) ? k : 'demo', j.demo.id); };
+const isRound = (j: Jump) => !!j.round && j.kind !== 'live' && j.kind !== 'session';
 const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
 const inLine = (taken?: number, spots?: number) => (spots ? (taken ?? 0) + ' of ' + spots + ' in' : '');
 const ROLE: Record<string, string> = { host: 'You are hosting', going: 'You’re in', invited: 'You’re invited', asked: 'You asked to join' };
@@ -81,10 +89,13 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
 
       <header class="hj-head">
         <h1 class="pg-title hj-hi">{hello}</h1>
-        <a class="hj-find" href="/discover?focus=search">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
-          Search Opus
-        </a>
+        <div class="hj-top">
+          <a class="hj-top__bell" href="#for-you" aria-label={waiting > 0 ? 'Requests, ' + waiting + ' waiting' : 'Requests'}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 2h-15z"/><path d="M10 21h4"/></svg>
+            {waiting > 0 && <i aria-hidden="true"></i>}
+          </a>
+          <a class="hj-top__me" href="/me" aria-label="Your profile"><Fragment set:html={facePic(h.me.photo)} /></a>
+        </div>
       </header>
 
       {h.jump.length > 0 && (
@@ -92,8 +103,8 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
           <h2 class="hj-h" id="hj-jump-h">{starting ? 'Start here' : 'Jump back in'}</h2>
           <div class="hj-strip" role="tablist" aria-labelledby="hj-jump-h" data-strip>
             {h.jump.map((j, i) => (
-              <button class:list={['hj-t', { 'hj-t--round': j.round, 'is-live': j.kind === 'live', 'is-on': i === 0 }]} type="button" role="tab" id={'hj-t' + i} aria-selected={i === 0 ? 'true' : 'false'} aria-controls={'hj-p' + i} tabindex={i === 0 ? 0 : -1} data-tile data-img={j.img ?? ''}>
-                <span class:list={['hj-t__pic', { 'hj-t__pic--none': !j.img }]} style={bg(j.img)}>{!j.img && <Fragment set:html={j.round ? '<span class="person__pic st-blank"></span>' : glyph(j.icon)} />}</span>
+              <button class:list={['hj-t', { 'hj-t--round': isRound(j), 'is-live': j.kind === 'live', 'is-on': i === 0 }]} type="button" role="tab" id={'hj-t' + i} aria-selected={i === 0 ? 'true' : 'false'} aria-controls={'hj-p' + i} tabindex={i === 0 ? 0 : -1} data-tile data-img={tileImg(j) ?? ''}>
+                <span class:list={['hj-t__pic', { 'hj-t__pic--none': !tileImg(j) }]} style={bg(tileImg(j))}>{!tileImg(j) && <Fragment set:html={j.round ? '<span class="person__pic st-blank"></span>' : glyph(j.icon)} />}</span>
                 <span class="hj-t__t">{j.title}</span>
                 <span class="hj-t__d">{j.sub}</span>
               </button>
@@ -126,6 +137,11 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
                     {j.demo.mine && <a class="btn-app btn-app--ghost" href={'/sessions/new?demo=' + encodeURIComponent(j.demo.id)}>Start a session</a>}
                     {j.demo.mine && ((j.demo as { waiting?: number }).waiting ?? 0) > 0 && <a class="btn-app btn-app--ghost" href={j.href}>{(j.demo as { waiting?: number }).waiting} waiting</a>}
                   </div>
+                </>)}
+                {j.kind === 'release' && (<>
+                  <h3 class="hj-p__t">{j.title}</h3>
+                  <p class="hj-p__d">{j.release?.line}</p>
+                  <div class="hj-p__acts"><a class="btn-app btn-app--ghost" href={j.href}>Open release</a></div>
                 </>)}
                 {j.kind === 'city' && (<>
                   <h3 class="hj-p__t">{j.title}</h3>
@@ -170,8 +186,17 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
           {sessions > 0 && (
             <section class="hj-col" aria-labelledby="hj-ses" data-col="ses">
               <div class="sec-head"><h2 id="hj-ses">Sessions</h2><a href="/world?show=sessions">All</a></div>
+              {liveLead && (
+                <a class="hj-lc" href={liveLead.href}>
+                  <span class="hj-lc__row"><span class="hj-live"><i aria-hidden="true"></i>Live · {ago(liveLead.at)}</span>
+                    <span class="faces hj-lc__faces" aria-hidden="true" set:html={(liveLead.faces.length ? liveLead.faces : [liveLead.photo]).slice(0, 3).map((f) => facePic(f)).join('')} /></span>
+                  <b class="hj-lc__t">{liveLead.title}</b>
+                  <span class="hj-lc__d">{liveLead.line}</span>
+                  <span class="btn-app btn-app--block">{liveLead.own ? 'Return to session' : 'Open session'}</span>
+                </a>
+              )}
               <ul class="hj-rows" role="list">
-                {agenda.map((s) => (
+                {agendaRows.map((s) => (
                   <li class:list={['hj-row', { 'is-live': s.live }]}>
                     <a class="hj-row__who" href={s.href} aria-hidden="true" tabindex="-1"><Fragment set:html={facePic(s.photo)} /></a>
                     <p class="hj-row__txt"><b>{s.title}</b><small class="hj-row__sub">{s.live ? <span class="hj-live"><i aria-hidden="true"></i>Live</span> : <time data-at={s.at}></time>}{' · '}{s.line}</small></p>
