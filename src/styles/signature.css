@@ -144,3 +144,29 @@ html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) 
 .dp__play { background: var(--sig-metal); color: var(--sig-metal-ink); box-shadow: var(--sig-metal-edge); transition: transform var(--m-hover) var(--m-ease), filter var(--m-hover) ease; }
 .dp__play:active { transform: scale(var(--m-press)); }
 @media (hover: hover) { .dp__play:hover { opacity: 1; filter: brightness(1.06); } }
+
+/* ---- older feature sheets drew their own black filled action; they take the same metal as the shared button.
+   (Selected chips, segments and tabs stay flat: a selection is not an action.) New code uses `.btn-app`.
+   `:is(html, #_)` only lifts specificity over component-scoped styles. ---- */
+:is(html, #_) :is(.dv-room__go, .cdlg__btn, .om__go, .om__send, .om__btn--solid, .oa__send, .lp-chat__form button, .pf-hd__add, .op-asv, .mc__follow:not(.is-on), .pp__btn--go) {
+  background: var(--sig-metal); color: var(--sig-metal-ink); border-color: transparent; box-shadow: var(--sig-metal-edge);
+  transition: transform var(--m-hover) var(--m-ease), filter var(--m-hover) ease;
+}
+:is(html, #_) :is(.dv-room__go, .cdlg__btn, .om__go, .om__send, .om__btn--solid, .oa__send, .lp-chat__form button, .pf-hd__add, .op-asv, .mc__follow:not(.is-on), .pp__btn--go):active { transform: scale(var(--m-press)); filter: brightness(.94); }
+
+/* ---- Messages open: it is the one lit place on the rail; the page underneath gives its mark up ---- */
+@media (min-width: 961px) {
+  :is(html, #_).is-signed-in.om-open .rail .rail__i[data-open-messages] { background: none; color: var(--text); }
+  html.is-signed-in.om-open .rail .rail__i[data-open-messages] .rail__ic::before { content: ''; position: absolute; inset: 5px 6px; border-radius: 12px; background: var(--sig-metal); box-shadow: var(--sig-metal-edge); }
+  html.is-signed-in.om-open .rail .rail__i[data-open-messages] .rail__ic svg { color: var(--sig-metal-ink); }
+  html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic::before { content: none; }
+  html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic svg:not(.opus-mark) { color: inherit; }
+  html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) { color: var(--text-2); }
+}
+
+/* ---- tablets (641 to 960): their own page margins (layouts beyond that are still to be designed) ---- */
+@media (min-width: 641px) and (max-width: 960px) {
+  html.is-signed-in { --page-x: clamp(28px, 5vw, 44px); }
+}
+/* one filled action per view: of two side by side, only the last is metal */
+:is(html, #_) .om__go:not(:last-child) { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
