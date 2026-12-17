@@ -256,3 +256,17 @@
 .dv-find__facts[hidden] { display: none; }
 .dv-chip--x { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; background: var(--fill-2); color: var(--text); }
 .dv-chip--x svg { color: var(--text-3); }
+
+/* ---- Alignment (Bogo 2026-12-17; primitives in system.css): the title, the search and the scopes share one axis ---- */
+.dv-head.pg-head--center { position: relative; margin-bottom: 0; }
+.dv-head .dv__tune { position: absolute; inset-block: 50% auto; inset-inline-end: 0; margin: 0; transform: translateY(-50%); }
+/* The field has a refined measure; what is typed in it stays left. Results keep the whole frame. */
+.dv-find__f, .dv-find__facts { max-width: 640px; margin-inline: auto; }
+.dv-find__f input { text-align: left; }
+.dv-find__facts { justify-content: center; }
+.dv-find__scopes, .dv-find__filters { justify-content: safe center; }
+/* Empty: the beginning is one centred group. */
+.dv-first { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.dv-first__t { text-wrap: balance; }
+.dv-find__none { text-align: center; }
+.dv-find__more { text-align: center; }

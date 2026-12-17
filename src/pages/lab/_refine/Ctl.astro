@@ -1,0 +1,66 @@
+---
+/* One control in both treatments. Current = the platform's own classes (.field, .input, .select, .textarea); Refined = the playground's .rf-fld.
+   `only="refined"` draws the refined one alone (used where the point is the new menu itself). Which one shows follows the Controls switch. */
+interface Props {
+  kind?: 'text' | 'select' | 'area' | 'search';
+  id: string;
+  label: string;
+  value?: string;
+  options?: string[];
+  state?: string;
+  error?: string;
+  placeholder?: string;
+  only?: 'refined';
+}
+const { kind = 'text', id, label, value = '', options = [], state = '', error = '', placeholder = '', only } = Astro.props;
+const cur = only !== 'refined';
+const st = state ? ' is-' + state : '';
+const dis = state === 'disabled';
+const errId = id + '-err';
+---
+{cur && (
+  <div class="rf-cur rf-cell">
+    {kind === 'select' ? (
+      <label class="field"><span>{label}</span>
+        <select class={'select' + st} id={id + '-c'} disabled={dis}>{options.map((o) => <option selected={o === value}>{o}</option>)}</select>
+      </label>
+    ) : kind === 'area' ? (
+      <label class="field"><span>{label}</span><textarea class={'textarea' + st} id={id + '-c'} placeholder={placeholder} disabled={dis}>{value}</textarea></label>
+    ) : kind === 'search' ? (
+      <label class="field"><span class="rf-vh" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">{label}</span><input class={'input' + st} type="search" id={id + '-c'} placeholder={placeholder} value={value} disabled={dis} /></label>
+    ) : (
+      <div class={'field' + (error ? ' has-error' : '')}>
+        <label for={id + '-c'}><span>{label}</span></label>
+        <input class={'input' + st} type="text" id={id + '-c'} value={value} placeholder={placeholder} disabled={dis} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? errId + '-c' : undefined} />
+        {error && <small class="field__error" id={errId + '-c'}>{error}</small>}
+      </div>
+    )}
+  </div>
+)}
+<div class={'rf-cell' + (only ? '' : ' rf-ref')}>
+  {kind === 'select' ? (
+    <div class="rf-sel" data-sel>
+      <button type="button" class={'rf-fld rf-sel__btn' + st} id={id} aria-haspopup="listbox" aria-expanded="false" aria-labelledby={id + '-l ' + id + '-v'} disabled={dis}>
+        <span class="rf-fld__l" id={id + '-l'}>{label}</span>
+        <span class="rf-fld__v" id={id + '-v'}>{value}</span>
+        <svg class="rf-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+      </button>
+      <select class="rf-sel__native" aria-label={label} disabled={dis}>{options.map((o) => <option selected={o === value}>{o}</option>)}</select>
+    </div>
+  ) : kind === 'area' ? (
+    <label class={'rf-fld rf-fld--area' + st}><span class="rf-fld__l">{label}</span><textarea class="rf-fld__i" rows="3" placeholder={placeholder} disabled={dis}>{value}</textarea></label>
+  ) : kind === 'search' ? (
+    <label class={'rf-fld rf-fld--search' + st}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input class="rf-fld__i" type="search" aria-label={label} placeholder={placeholder} value={value} disabled={dis} />
+    </label>
+  ) : (
+    <>
+      <label class={'rf-fld' + st + (error ? ' is-error' : '')}>
+        <span class="rf-fld__l">{label}</span>
+        <input class="rf-fld__i" type="text" value={value} placeholder={placeholder} disabled={dis} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? errId : undefined} />
+      </label>
+      {error && <p class="rf-err" id={errId}>{error}</p>}
+    </>
+  )}
+</div>

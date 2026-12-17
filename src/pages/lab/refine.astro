@@ -1,0 +1,270 @@
+---
+/**
+ * Refinements playground (Bogo 2026-12-17: Muse's sign-up screen as the prompt for softer type, floating menus, embedded-label fields and a
+ * softer charcoal dark). Design preview only: nothing links here from the product, it reads no member data and saves nothing. Production
+ * answers 404 (`labOpen` in src/lib/private-access.ts). The web fonts are imported here and nowhere else.
+ *   ?f=system|manrope|dmsans|figtree   typeface        ?w=current|refined   weight and spacing
+ *   ?t=light|dark|charcoal             theme           ?v=desktop|phone     wide page or an iPhone-sized frame
+ *   ?c=current|refined                 controls        ?b=flat|silver       primary button
+ *   ?n=opus|native                     menus on phones
+ */
+import '@/styles/global.css';
+import '@/styles/lab/refine.css';
+import '@fontsource-variable/manrope';
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/figtree';
+import Ctl from './_refine/Ctl.astro';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+
+const q = Astro.url.searchParams;
+const pick = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? '') ? (q.get(k) as string) : d);
+const font = pick('f', ['system', 'manrope', 'dmsans', 'figtree'], 'figtree');
+const weight = pick('w', ['current', 'refined'], 'refined');
+const theme = pick('t', ['light', 'dark', 'charcoal'], 'dark');
+const view = pick('v', ['desktop', 'phone'], 'desktop');
+const controls = pick('c', ['current', 'refined'], 'refined');
+const btn = pick('b', ['flat', 'silver'], 'flat');
+const menus = pick('n', ['opus', 'native'], 'opus');
+
+const FACES = [
+  ['system', 'System', 'Today: the device font'],
+  ['manrope', 'Manrope', 'Open face'],
+  ['dmsans', 'DM Sans', 'Open face'],
+  ['figtree', 'Figtree', 'Closest open alternative (our judgement)'],
+] as const;
+const SWITCHES = [
+  { k: 'f', name: 'Type', cur: font, opts: [['system', 'System'], ['manrope', 'Manrope'], ['dmsans', 'DM Sans'], ['figtree', 'Figtree']] },
+  { k: 'w', name: 'Weight', cur: weight, opts: [['current', 'Current'], ['refined', 'Refined']] },
+  { k: 't', name: 'Theme', cur: theme, opts: [['light', 'Light'], ['dark', 'Dark'], ['charcoal', 'Charcoal']] },
+  { k: 'v', name: 'View', cur: view, opts: [['desktop', 'Desktop'], ['phone', 'iPhone']], cls: 'rf-grp--view' },
+  { k: 'c', name: 'Controls', cur: controls, opts: [['current', 'Current'], ['refined', 'Refined']] },
+  { k: 'b', name: 'Primary', cur: btn, opts: [['flat', 'Flat'], ['silver', 'Silver']] },
+];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
+const YEARS = Array.from({ length: 97 }, (_, i) => String(2026 - i));
+const TYPES = ['Writing session', 'Recording session', 'Mixing session', 'Mastering session', 'Listening session', 'Open session'];
+const LENGTHS = ['30 minutes', '1 hour', '90 minutes', '2 hours', '3 hours', 'Open ended'];
+const WHO = ['Anyone on Opus', 'Connections only', 'Invite only'];
+const SPECS = ['Recording Artist', 'Producer', 'Songwriter', 'Mixing Engineer', 'Mastering Engineer', 'DJ', 'Photographer', 'Videographer', 'Other Creative'];
+const THEMES = [
+  { id: 'light', name: 'Light', rows: [['Page', '#FFFFFF', '#ffffff'], ['Raised surface', '#F4F4F4', '#f4f4f4'], ['Hairline', '#E0E0E0', '#e0e0e0'], ['Text', '#1A1A1A', '#1a1a1a'], ['Secondary text', '#484848', '#484848']] },
+  { id: 'dark', name: 'Dark', note: 'Today', rows: [['Page', '#0A0A0A', '#0a0a0a'], ['Raised surface', '#141414', '#141414'], ['Hairline', 'white 12%', 'rgba(255,255,255,.12)'], ['Text', '#F4F4F4', '#f4f4f4'], ['Secondary text', '#B0B0B0', '#b0b0b0']] },
+  { id: 'charcoal', name: 'Charcoal', note: 'Proposed', rows: [['Page', '#1A1A1B', '#1a1a1b'], ['Raised surface', '#232324', '#232324'], ['Hairline', 'white 10%', 'rgba(255,255,255,.1)'], ['Text', '#F2F2F2', '#f2f2f2'], ['Secondary text', '#A6A6A8', '#a6a6a8']] },
+];
+const CHECK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+const MENU_ITEMS = JSON.stringify([{ v: 'edit', l: 'Edit' }, { v: 'share', l: 'Share' }, { sep: true }, { v: 'remove', l: 'Remove', danger: true }]);
+const SORT_ITEMS = JSON.stringify([{ v: 'Newest', l: 'Newest' }, { v: 'Oldest', l: 'Oldest' }, { v: 'A to Z', l: 'A to Z' }]);
+---
+<!doctype html>
+<html lang="en" data-theme={theme === 'light' ? 'light' : 'dark'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Refinements · Opus design preview</title>
+    <link rel="icon" href="/icons/icon-192.png" />
+  </head>
+  <body style="margin:0">
+    <div class="rf" data-font={font} data-weight={weight} data-theme={theme} data-view={view} data-controls={controls} data-btn={btn} data-menus={menus} data-phone="0">
+      <div class="rf-bar" role="toolbar" aria-label="Design preview">
+        {SWITCHES.map((s) => (
+          <div class={'rf-grp ' + (s.cls ?? '')} role="group" aria-label={s.name}>
+            <span class="rf-grp__n" aria-hidden="true">{s.name}</span>
+            <div class="rf-pick">{s.opts.map(([v, l]) => <button type="button" data-k={s.k} data-v={v} aria-pressed={s.cur === v ? 'true' : 'false'}>{l}</button>)}</div>
+          </div>
+        ))}
+      </div>
+
+      <div class="rf-stagewrap">
+        <div class="rf-frame" data-frame>
+          <div class="rf-view" data-scroll>
+            <div class="rf-page">
+              <header class="rf-hero">
+                <h1 class="rf-title">Refinements</h1>
+                <p>Softer type, floating menus, quieter fields and a gentler dark. Try them here before any of it reaches the platform.</p>
+              </header>
+
+              <!-- ============ A. Typography ============ -->
+              <section class="rf-sec" aria-labelledby="h-type">
+                <div class="rf-intro"><h2 id="h-type">Typography</h2><p>One hierarchy, four typefaces, two weights. Everything on the page follows the switches above.</p></div>
+
+                <div class="rf-block">
+                  <div class="rf-spec">
+                    <div class="rf-spec__main">
+                      <h3 class="rf-title" data-spec="Title">Welcome back, Bogo</h3>
+                      <h4 class="rf-spec__head" data-spec="Section heading" style="margin-bottom:0;margin-top:28px">Jump back in</h4>
+                      <p class="rf-spec__body" data-spec="Body">Pick up where you left off. Your last Session, your Sounds and the people you work with are one tap away.</p>
+                      <div class="rf-spec__label" data-spec="Label">Primary Specialty</div>
+                      <div class="rf-spec__meta" data-spec="Metadata">Mixtape · 9 tracks</div>
+                      <div class="rf-spec__acts">
+                        <button type="button" class="btn-app">Open release</button>
+                        <button type="button" class="btn-app btn-app--ghost">Start a Session</button>
+                      </div>
+                    </div>
+                    <dl class="rf-read" aria-label="Values in use" data-read></dl>
+                  </div>
+                </div>
+
+                <div class="rf-block">
+                  <h3 class="rf-sub">Four typefaces, same words</h3>
+                  <div class="rf-cmp" role="group" aria-label="Typeface comparison">
+                    {FACES.map(([k, n, s]) => (
+                      <button type="button" class="rf-col" data-f={k} data-k="f" data-v={k} aria-pressed={font === k ? 'true' : 'false'}>
+                        <span class="rf-col__n">{n}</span>
+                        <span class="rf-col__s">{s}</span>
+                        <span class="rf-col__t">Welcome back, Bogo</span>
+                        <span class="rf-col__h" style="display:block">Jump back in</span>
+                        <span class="rf-col__b" style="display:block">Pick up where you left off with your last Session and your Sounds.</span>
+                        <span class="rf-col__m" style="display:block">Mixtape · 9 tracks</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div class="rf-block">
+                  <h3 class="rf-sub">Current and refined weight</h3>
+                  <div class="rf-pair">
+                    <div data-w="current"><span class="rf-cap">Current (600, tight)</span><h4>Start a Session</h4><h5>Jump back in</h5><p>Pick up where you left off with your last Session and your Sounds.</p></div>
+                    <div data-w="refined"><span class="rf-cap">Refined (550, natural)</span><h4>Start a Session</h4><h5>Jump back in</h5><p>Pick up where you left off with your last Session and your Sounds.</p></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============ B. Menus ============ -->
+              <section class="rf-sec" aria-labelledby="h-menus">
+                <div class="rf-intro"><h2 id="h-menus">Menus</h2><p>One floating surface for every select, contextual menu and popover. On phones it becomes a bottom sheet.</p></div>
+                <div class="rf-tools">
+                  <span class="rf-cap">On phones</span>
+                  <div class="rf-seg" role="group" aria-label="On phones">
+                    <button type="button" data-k="n" data-v="opus" aria-pressed={menus === 'opus' ? 'true' : 'false'}>Opus menu</button>
+                    <button type="button" data-k="n" data-v="native" aria-pressed={menus === 'native' ? 'true' : 'false'}>Native picker</button>
+                  </div>
+                </div>
+
+                <div class="rf-demos">
+                  <div class="rf-block" style="margin-top:0">
+                    <h3 class="rf-sub">Start a Session</h3>
+                    <div class="rf-trio" data-demo="session">
+                      <Ctl only="refined" kind="select" id="s-type" label="Type" value="Writing session" options={TYPES} />
+                      <Ctl only="refined" kind="select" id="s-len" label="Length" value="1 hour" options={LENGTHS} />
+                      <Ctl only="refined" kind="select" id="s-who" label="Who can join" value="Anyone on Opus" options={WHO} />
+                    </div>
+                  </div>
+                  <div class="rf-block" style="margin-top:0">
+                    <h3 class="rf-sub">Pick a date</h3>
+                    <div class="rf-trio rf-trio--date" data-demo="date">
+                      <Ctl only="refined" kind="select" id="d-month" label="Month" value="December" options={MONTHS} />
+                      <Ctl only="refined" kind="select" id="d-day" label="Day" value="17" options={DAYS} />
+                      <Ctl only="refined" kind="select" id="d-year" label="Year" value="2026" options={YEARS} />
+                    </div>
+                  </div>
+                  <div class="rf-block" style="margin-top:0">
+                    <h3 class="rf-sub">Contextual menu and popover</h3>
+                    <div class="rf-acts">
+                      <div>
+                        <button type="button" class="rf-ib" id="more-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" data-menu data-kind="menu" data-align="end" data-title="More actions" data-items={MENU_ITEMS}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+                        </button>
+                        <span class="rf-cap">Contextual menu</span>
+                      </div>
+                      <div>
+                        <button type="button" class="rf-pillbtn" id="sort-btn" aria-haspopup="menu" aria-expanded="false" data-menu data-kind="radio" data-align="start" data-title="Sort" data-value="Newest" data-items={SORT_ITEMS}>
+                          <span>Sort: <b data-sortval style="font-weight:inherit">Newest</b></span>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+                        </button>
+                        <span class="rf-cap">Sort popover</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="rf-note" role="status" aria-live="polite" data-last></p>
+              </section>
+
+              <!-- ============ C. Inputs and forms ============ -->
+              <section class="rf-sec" aria-labelledby="h-inputs">
+                <div class="rf-intro"><h2 id="h-inputs">Inputs and forms</h2><p>The label sits inside the field, above the value. Switch Controls to compare with today's fields.</p></div>
+
+                <div class="rf-grid">
+                  <div><span class="rf-cap">Rest</span><Ctl id="g-rest" label="Name" value="Bogo" /></div>
+                  <div><span class="rf-cap">Hover</span><Ctl id="g-hover" label="Name" value="Bogo" state="hover" /></div>
+                  <div><span class="rf-cap">Focus</span><Ctl id="g-focus" label="Name" value="Bogo" state="focus" /></div>
+                  <div><span class="rf-cap">Filled</span><Ctl id="g-filled" label="City" value="Birmingham, Alabama" /></div>
+                  <div><span class="rf-cap">Error</span><Ctl id="g-error" label="Name" value="B" error="Use at least two characters." /></div>
+                  <div><span class="rf-cap">Disabled</span><Ctl id="g-dis" label="Handle" value="bogo" state="disabled" /></div>
+                  <div class="rf-wide"><span class="rf-cap">Text area</span><Ctl kind="area" id="g-area" label="Bio" placeholder="Say a little about what you make" /></div>
+                  <div><span class="rf-cap">Select</span><Ctl kind="select" id="g-sel" label="Primary Specialty" value="Producer" options={SPECS} /></div>
+                  <div class="rf-wide"><span class="rf-cap">Search</span><Ctl kind="search" id="g-search" label="Search Opus" placeholder="Search Opus" /></div>
+                  <div><span class="rf-cap">Toggle</span>
+                    <div class="rf-tog"><span>Show when I'm online</span><label class="sw"><input type="checkbox" checked aria-label="Show when I'm online" /><i></i></label></div>
+                    <div class="rf-tog"><span>Invite only</span><label class="sw"><input type="checkbox" aria-label="Invite only" /><i></i></label></div>
+                  </div>
+                </div>
+
+                <div class="rf-block">
+                  <div class="rf-forms">
+                    <form class="rf-form" onsubmit="return false" aria-labelledby="f1">
+                      <h3 id="f1">Edit profile</h3>
+                      <Ctl id="p-name" label="Name" value="Bogo" />
+                      <Ctl kind="select" id="p-spec" label="Primary Specialty" value="Recording Artist" options={SPECS} />
+                      <Ctl id="p-city" label="City" placeholder="Search for a city" />
+                      <Ctl kind="area" id="p-bio" label="Bio" placeholder="Say a little about what you make" />
+                      <button type="submit" class="btn-app btn-app--lg btn-app--block">Save changes</button>
+                    </form>
+                    <form class="rf-form" onsubmit="return false" aria-labelledby="f2">
+                      <h3 id="f2">Start session</h3>
+                      <Ctl id="q-name" label="Name" value="Bogo’s Session" />
+                      <Ctl kind="select" id="q-type" label="Type" value="Writing session" options={TYPES} />
+                      <Ctl kind="select" id="q-len" label="Length" value="1 hour" options={LENGTHS} />
+                      <div class="rf-tog"><span>Invite only</span><label class="sw"><input type="checkbox" aria-label="Invite only" /><i></i></label></div>
+                      <button type="submit" class="btn-app btn-app--lg btn-app--block">Start session</button>
+                    </form>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============ D. Surfaces ============ -->
+              <section class="rf-sec" aria-labelledby="h-surf">
+                <div class="rf-intro"><h2 id="h-surf">Surfaces</h2><p>Charcoal is purely neutral, a step softer than today's near-black. Press one to switch the whole page.</p></div>
+                <div class="rf-ths">
+                  {THEMES.map((t) => (
+                    <div class="rf-th" data-th={t.id} aria-current={theme === t.id ? 'true' : undefined}>
+                      <button type="button" class="rf-th__hit" data-k="t" data-v={t.id} aria-label={'Use ' + t.name} aria-pressed={theme === t.id ? 'true' : 'false'}></button>
+                      <div class="rf-th__page">
+                        <b>{t.name}{t.note ? ' · ' + t.note : ''}</b>
+                        <span>Page</span>
+                        <div class="rf-th__card">
+                          <p>Welcome back, Bogo</p>
+                          <small>Mixtape · 9 tracks</small>
+                          <span class="rf-th__btn">Open release</span>
+                          <div class="rf-th__menu">
+                            <div class="on"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={CHECK}></svg>Newest</div>
+                            <div>Oldest</div>
+                          </div>
+                        </div>
+                      </div>
+                      <dl>
+                        {t.rows.map(([n, hex, css]) => <div><dt>{n}</dt><dd><i style={'background:' + css}></i>{hex}</dd></div>)}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <!-- ============ E. Motion ============ -->
+              <section class="rf-sec" aria-labelledby="h-motion">
+                <div class="rf-intro"><h2 id="h-motion">Motion</h2></div>
+                <p class="rf-motion">Menus open in 140 ms (a fade and a 2% scale from the field) and close in 100 ms. Sheets rise in 230 ms and follow your finger down. Colour and border changes take 140 ms. All of it follows the Motion setting and reduced motion.</p>
+              </section>
+              <p class="rf-foot"><a href="/lab/materials">Back to the materials playground</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>import '@/scripts/lab/refine';</script>
+  </body>
+</html>

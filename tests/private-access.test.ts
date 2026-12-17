@@ -99,6 +99,8 @@ test('design previews open on preview builds only, never on production', async (
   assert.equal(labOpen('/lab/player', 'GET', 'preview'), true);
   assert.equal(labOpen('/lab/player', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/player', 'POST', 'preview'), false);
+  assert.equal(labOpen('/lab/refine', 'GET', 'preview'), true);
+  assert.equal(labOpen('/lab/refine', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/materials', 'GET', 'preview'), true);
   assert.equal(labOpen('/lab/materials', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/motion/../../account', 'GET', 'preview'), false);

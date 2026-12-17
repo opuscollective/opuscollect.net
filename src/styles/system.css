@@ -181,6 +181,27 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .shelf::-webkit-scrollbar { display: none; }
 .shelf > * { flex: none; scroll-snap-align: start; }
 
+/* ───────── Alignment (Bogo 2026-12-17: the left edge was carrying too much beside the rail) ─────────
+   Centre is a deliberate choice for focal things: a page's heading, its primary action, empty and confirmation states,
+   short standalone content, and a row of few items. Left stays for navigation, conversations, forms, settings, lists,
+   music metadata and anything read line by line. Never a global text-align; opt in per component with these.
+   Everything centres on the content area beside the rail (the page frame already is), not on the window.
+     .pg-head--center   the page head as one centred column (title, then .pg-acts under it)
+     .axis              a centred stack; --read / --form give it a measure
+     .sec-head--center  a section heading centred; its trailing link stays at the end of the line, out of the centring
+     .shelf--center     a swipe row (also .prow, .dv-find__scopes, ...) centred while it fits, scrolling from its first item when it does not */
+.pg-head--center { flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.pg-head--center .pg-sub { margin-inline: auto; }
+.pg-head--center .pg-acts { justify-content: center; }
+.axis { display: flex; flex-direction: column; align-items: center; text-align: center; margin-inline: auto; }
+.axis--read { max-width: var(--w-read); }
+.axis--form { max-width: var(--w-form); }
+.axis > * { max-width: 100%; }
+.sec-head--center { position: relative; justify-content: center; text-align: center; }
+.sec-head--center > :is(a, button) { position: absolute; inset-block: 50% auto; inset-inline-end: 0; margin-block: 0; transform: translateY(-50%); }
+.sec-head--center > small { margin-inline-start: 10px; }
+.shelf--center, .prow--center, .tabs--center { justify-content: safe center; }
+
 /* Tabs: views of one page. The current one is full-strength ink on a 2px line. */
 .tabs { display: flex; gap: 24px; margin: 0 0 20px; border-bottom: 1px solid var(--line-faint); overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }

@@ -213,8 +213,8 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
 
       {h.now.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-now">
-          <div class="sec-head"><h2 id="hj-now">Online</h2><a href="/network">Connections</a></div>
-          <ul class="prow hj-shelf hj-now" role="list" data-prow="hj-now">
+          <div class="sec-head sec-head--center"><h2 id="hj-now">Online</h2><a href="/network">Connections</a></div>
+          <ul class="prow prow--center hj-shelf hj-now" role="list" data-prow="hj-now">
             {h.now.map((p) => (
               <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.line} pid={p.pid}
                 className={p.live ? 'hj-now__live' : undefined} />
@@ -225,8 +225,8 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
 
       {h.people.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-fy">
-          <div class="sec-head"><h2 id="hj-fy">For you</h2><a href="/discover">Discover</a></div>
-          <ul class="prow hj-shelf" role="list" data-prow="hj-people">
+          <div class="sec-head sec-head--center"><h2 id="hj-fy">For you</h2><a href="/discover">Discover</a></div>
+          <ul class="prow prow--center hj-shelf" role="list" data-prow="hj-people">
             {h.people.map(({ item: p, why }) => (
               <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.specialtyLabel}
                 extra={why && why !== 'Your city' ? '<small class="hj-why">' + esc(why) + '</small>' : ''} />
@@ -237,7 +237,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
 
       {h.fromOpus.length > 0 && (
         <section class="hj-sec" aria-labelledby="hj-fo">
-          <div class="sec-head"><h2 id="hj-fo">From Opus</h2><a href="/events">All</a></div>
+          <div class="sec-head sec-head--center"><h2 id="hj-fo">From Opus</h2><a href="/events">All</a></div>
           <ul class:list={['hj-plates', { 'hj-plates--one': h.fromOpus.length === 1 }]} role="list">
             {h.fromOpus.map((e) => (
               <li>
@@ -252,7 +252,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
       )}
 
       <section class="hj-sec" aria-labelledby="hj-my">
-        <div class="sec-head"><h2 id="hj-my">My Opus</h2></div>
+        <div class="sec-head sec-head--center"><h2 id="hj-my">My Opus</h2></div>
         <ul class="hj-mine" role="list">
           {mine.map((m) => (
             <li><a class="hj-mi" href={m.href}>
