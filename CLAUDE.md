@@ -273,8 +273,19 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - Do not make other buttons metallic or add glass containers: outline, danger, Discord and status buttons keep their own look. This supersedes "do not spread glass effects through the main platform" only for the surfaces named here.
 - Checked in local Chromium only (393 and 1440, both themes). Not verified: Safari, a real iPhone (backdrop blur), older phones.
 
+## The locked design language (Bogo 2026-12-17: "We're committing to C — Signature Opus as our foundation"; PREVIEW ONLY until he approves the final preview)
+- "The music provides the color. The interface provides the luxury." The goal he set: "stop redesigning Opus and start building within an established design language". New work inherits it by using the shared pieces below; do not restyle locally and do not propose another direction.
+- **Materials** (`src/styles/signature.css`, tokens `--sig-*`): smoked glass on what floats (the desktop rail, now a floating rounded panel, `--rail-w` 88 / 252px; the phone tab capsule, a centred capsule of at most 540px on tablets; desktop dialogs). Metal only on the one filled button, the play control (`.dp__play`), the current navigation item and a switch knob. Content sits on the page: no fill or hairline box around a single item (Home's chosen item and Discover's live rows lost theirs).
+- **Atmosphere** (`src/components/ui/Atmosphere.astro`, `.atmos`): the page's own artwork as one still, blurred light behind its first screen. On the profile, the release page and the sound page; Home cross-fades its own (`.hj-amb`). Put `<Atmosphere src={...} />` first inside `<section class="app">`. Never animated, never on a page with no artwork of its own.
+- **Motion** (tokens.css `--m-*`; his words: "Every animation must communicate something"): hover and colour 140ms, glide 210ms (`--m-control`), sheets 230ms (`--m-modal`), page arrival a 160ms fade; one curve `--m-ease` cubic-bezier(.2,.75,.25,1); one press scale `--m-press` .98. No entrance stagger or slide, no shimmer (skeletons are still), no sheen, no overshoot, no haptic buzz, no artificial delay before a result. The current-place mark glides between pages (view-transition names `site-rail` and `rail-ind`; the first paint waits for `#app-rail` through `<link rel="expect">`). Reduced motion and the Motion setting are honoured through the tokens.
+- **Type**: desktop page title 36px, phones 28px, both weight 600; section heading 22 / 20px.
+- **Shape**: `--r-panel` and `--r-xl` 22px, pictures and cards 10px, buttons are pills.
+- **Words**: the row of connections on Home is "Online" (was "Active now").
+- The playground `/lab/materials` holds his own revised files (2026-12-17): treat it as the reference for motion and proportions.
+- Known gaps (2026-12-17 sweep, 552 screens): tablet layouts are still mostly the phone layout with a centred bar; Discover's lead and Settings groups keep a quiet fill; some filled buttons in feature sheets are plain black, not the shared metal (`.dv` Open); `/network?messages=1` lights two rail items; the page-to-page glide was not seen running in headless Chromium; Safari and a real iPhone are unverified.
+
 ## Active now and bigger session faces (Bogo 2026-12-16 6:13 PM: "Make the profile photo graphic bigger... Show all your connections who are in sessions or even just online"; PREVIEW ONLY, PR 76, not in production)
-- **Active now** on Home, between Sessions and For you, drawn only when someone is: the member's accepted connections who are in a Session (red ring, "Hosting · <title>" / "In Session · <title>" / "In a private Session") or online (sage dot, "Online"), Session people first, at most 24, one swipe row of portraits. `src/server/circle.ts` (`circleNow`), `HomeData.now`, `.hj-now` in `home.css`.
+- **Online** (was "Active now"; renamed by Bogo 2026-12-17) on Home, between Sessions and For you, drawn only when someone is: the member's accepted connections who are in a Session (red ring, "Hosting · <title>" / "In Session · <title>" / "In a private Session") or online (sage dot, "Online"), Session people first, at most 24, one swipe row of portraits. `src/server/circle.ts` (`circleNow`), `HomeData.now`, `.hj-now` in `home.css`.
 - **It adds no new fact about anyone**: it is `liveStatus` cut down by `marksFor` (each member's audience setting, private Sessions masked, the Online opt-out) and narrowed to connections, minus blocked and revoked members. An open Session is a door to the Session; a private one leads only to the person. Nothing is stored. Because it lists presence, it needs the independent review before any production merge.
 - The people on a live Session card are 40px (Home's Jump back in panel, `.hj-p__faces`); the playground's card 44px. The playground Home has the same row with example people.
 - Heading "Active now" and its place on the page are my choices. Checked locally in Chromium with fixtures (a public Session, a private one, an online non-connection who must not appear).
@@ -309,6 +320,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Astro gotcha, again: a template literal after a `<` comparison in frontmatter breaks the dev server and build ("Unexpected export") and `astro check` does not catch it. Use string concatenation in frontmatter and run `npm run build`.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-17: Bogo locked Signature Opus as the design language and sent his own revised playground; applied across the app on the preview (Part 1 "The locked design language"); no production merge until he approves.
 
 - 2026-12-16: Bogo picked Signature Opus (C) and asked for it in production; only the look ships (signature.css), Sounds, Highlights and the player stay on the preview.
 

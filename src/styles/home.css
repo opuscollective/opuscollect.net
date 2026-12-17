@@ -38,7 +38,7 @@
 .hj-t.is-live .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
 .hj-t.is-live .hj-t__d { color: var(--now); font-weight: var(--fw-title); }
 .hj-t:focus-visible { outline: none; }
-.hj-t:focus-visible .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.hj-t:focus-visible .hj-t__pic { outline: var(--focus-ring); outline-offset: 5px; }
 @media (hover: hover) { .hj-t:not(.is-on):hover .hj-t__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-strong, var(--line)); } }
 
 /* What opens beneath the chosen tile, straight on the page (Signature Opus: content has no container). */
