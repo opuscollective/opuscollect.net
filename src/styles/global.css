@@ -109,6 +109,19 @@ html.is-signed-in .mtop { view-transition-name: site-top; }
 ::view-transition-group(rail-ind) { animation-duration: var(--m-control); animation-timing-function: var(--m-ease); }
 ::view-transition-old(rail-ind), ::view-transition-new(rail-ind) { height: 100%; width: 100%; object-fit: fill; }
 
+/* Moving between the places of the app (soft-nav.ts sets `is-in` and `--dir` on main): as in the materials playground,
+   the page comes in a few pixels from the side you moved towards and its parts rise one after another. Nothing fades
+   out first and no picture of the old page is shown. Fluid motion only; Reduced and Off simply show the page. */
+html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) { animation: pg-in 420ms var(--m-arrive) backwards; }
+html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > * { animation: pg-rise 500ms var(--m-arrive) backwards; }
+html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child(2) { animation-delay: 40ms; }
+html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child(3) { animation-delay: 80ms; }
+html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child(n + 4) { animation-delay: 120ms; }
+html[data-motion='fluid'] #main.is-in > :not(.app), html[data-motion='fluid'] #main.is-in > .app:not(:has(> .pg, > .app__wrap)) { animation: pg-fade 320ms var(--m-arrive) backwards; }
+@keyframes pg-in { from { opacity: 0; transform: translate3d(calc(var(--dir, 1) * 14px), 0, 0); } }
+@keyframes pg-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+@keyframes pg-fade { from { opacity: 0; } }
+
 /* Without view transitions, app pages fade in once (no stagger, no slide), so arriving never flashes. */
 @supports not (view-transition-name: none) {
   .js main > .app .app__wrap { animation: page-in var(--m-page) var(--m-ease) both; }

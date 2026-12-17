@@ -241,7 +241,7 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
   :is(html, #_).is-signed-in .rail .rail__i .rail__ic { view-transition-name: none; }
   html.is-signed-in .rail .rail__lens { display: block; position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; border-radius: 18px; background: var(--sig-lens); box-shadow: var(--sig-lens-edge);
     pointer-events: none; opacity: 0;
-    transition: transform var(--m-control) var(--m-ease), width var(--m-control) var(--m-ease), height var(--m-control) var(--m-ease), opacity var(--m-hover) ease; }
+    transition: transform var(--m-travel) var(--m-pop), width calc(300ms * var(--m-scale)) var(--m-arrive), height calc(300ms * var(--m-scale)) var(--m-arrive), opacity var(--m-hover) ease; }
   html.is-signed-in .rail .rail__lens.is-on { opacity: 1; view-transition-name: rail-ind; }
   html.is-signed-in .rail .rail__lens.is-still { transition: none; }
   /* until the lens has been placed (the first instant of a page), the row carries the same glass itself */
@@ -268,3 +268,19 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
   /* Home's light fills the whole section, from the top of the window */
   html.is-signed-in .hj-amb { top: calc((var(--edge-top) + 12px) * -1); left: calc((100vw - var(--rail-w) - 100%) / -2); right: calc((100vw - var(--rail-w) - 100%) / -2); }
 }
+
+/* ---- The playground is the blueprint (Bogo 2026-12-17 4:46 PM: "This is how it should feel") ----
+   Phones and tablets get the same travelling mark as the desktop side bar: one pill (the lens element, placed by
+   AppRail) that springs to the tab you tap, in place of a pill that blinks from one icon to the next. Controls that
+   travel (a switch, the selected segment) settle with the same small overshoot. */
+@media (max-width: 960px) {
+  html.is-signed-in .rail .rail__i { position: relative; z-index: 1; }
+  html.is-signed-in .rail .rail__lens { display: block; position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; background: var(--sig-metal); box-shadow: var(--sig-metal-edge); pointer-events: none; opacity: 0;
+    transition: transform var(--m-travel) var(--m-pop), width calc(300ms * var(--m-scale)) var(--m-arrive), height calc(300ms * var(--m-scale)) var(--m-arrive), opacity var(--m-hover) ease; }
+  html.is-signed-in .rail .rail__lens.is-on { opacity: 1; view-transition-name: none; }
+  html.is-signed-in .rail .rail__lens.is-still { transition: none; }
+  html.is-signed-in .rail[data-lens] .rail__i[aria-current] .rail__ic { background: none; box-shadow: none; view-transition-name: none; }
+  html.is-signed-in .rail .rail__i .rail__ic { transition: color calc(180ms * var(--m-scale)) ease calc(90ms * var(--m-scale)); }
+}
+.sw i::after { transition-duration: calc(420ms * var(--m-scale)); transition-timing-function: var(--m-pop); }
+@media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens { transition: none; } .sw i::after { transition-duration: .01ms; } }

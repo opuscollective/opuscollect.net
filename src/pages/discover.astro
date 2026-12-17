@@ -13,6 +13,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import Ask from '@/components/discover/Ask.astro';
+import Atmosphere from '@/components/ui/Atmosphere.astro';
 import { ago, needLabel, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { lookingLine } from '@/lib/discover';
 import { SCOPES } from '@/lib/discover-search';
@@ -57,6 +58,8 @@ const blocks = d?.plan.blocks ?? [];
 // New on Opus (by join date, nothing else): one newcomer leads at size, the rest are rows. One newcomer alone is still shown.
 const newFeat = d?.newcomers[0] ?? null, newRest = d?.newcomers.slice(1, 5) ?? [];
 const fresh = new Set((d?.newcomers ?? []).slice(0, 5).map((p) => p.key));
+// The page's light is the artwork of what leads it (the playground's Discover); no artwork, no light.
+const glow = d?.lead?.item.card.art ?? null;
 const people = (d?.people ?? []).filter((r) => !fresh.has(r.item.key));
 const joined = (at: number) => { const days = Math.floor((Date.now() - at) / 86_400_000); return days < 1 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? days + ' days ago' : days < 14 ? 'last week' : Math.floor(days / 7) + ' weeks ago'; };
 const scopes = SCOPES.filter((sc) => sc.key !== 'services' || (d?.all.offers.length ?? 0) > 0);
@@ -64,6 +67,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 ---
 <BaseLayout title="Discover" description="What’s happening on Opus." noindex assistant={false} hideFooter>
   <section class="app">
+    {glow && <Atmosphere src={glow} />}
     <div class="pg dv" data-discover>
       <header class="dv-head">
         <h1 class="pg-title dv-title">Discover</h1>
@@ -150,17 +154,15 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           {b === 'people' && newFeat && (
             <section class="dv-sec" aria-labelledby="dv-new">
               <div class="sec-head"><h2 id="dv-new">New on Opus</h2></div>
-              <div class:list={['dv-new', { 'dv-new--one': newRest.length === 0 }]}>
-                <a class="dv-new__feat" href={newFeat.href}>
-                  <span class:list={['dv-new__ph', { 'st-blank': !newFeat.photo }]} style={bg(newFeat.photo)} role="img" aria-label={newFeat.name}></span>
-                  <span class="dv-new__c"><small>Joined {joined(newFeat.at)}</small><b>{newFeat.name}</b><small>{[newFeat.specialtyLabel, newFeat.city].filter(Boolean).join(' · ')}</small></span>
-                </a>
-                {newRest.length > 0 && (
-                  <ul class="dv-new__rows" role="list">
-                    {newRest.map((p) => <li><Person name={p.name} href={p.href} photo={p.photo} line={[p.specialtyLabel, p.city].filter(Boolean).join(' · ')} note={'Joined ' + joined(p.at)} /></li>)}
-                  </ul>
-                )}
-              </div>
+              <ul class="dv-ppl" role="list">
+                {[newFeat, ...newRest].map((p) => (
+                  <li><a href={p.href}>
+                    <span class:list={['dv-ppl__ph', { 'st-blank': !p.photo }]} style={bg(p.photo)} role="img" aria-label=""></span>
+                    <b>{p.name}</b>
+                    <small>{p.specialtyLabel || p.city || 'Joined ' + joined(p.at)}</small>
+                  </a></li>
+                ))}
+              </ul>
             </section>
           )}
 

@@ -289,6 +289,10 @@
   /* Restrained ease-out: moves at once, settles without overshoot. */
   --m-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* The materials playground's two curves (Bogo 2026-12-17: "This is the blueprint"): what arrives, and what travels and settles. */
+  --m-arrive: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-pop: cubic-bezier(0.3, 1.45, 0.5, 1);
+  --m-travel: calc(500ms * var(--m-scale));
   /* A critically damped spring (no bounce) for things that travel: sheets, drawers, the profile panel. */
   --m-spring: linear(0, 0.0487, 0.1558, 0.2826, 0.4082, 0.5221, 0.6204, 0.7023, 0.7689, 0.8222, 0.8641, 0.8968, 0.922, 0.9414, 0.9561, 0.9672, 0.9756, 0.9819, 0.9866, 0.9901, 1);
   --ease: var(--m-ease);

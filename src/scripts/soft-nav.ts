@@ -129,6 +129,10 @@ function shell(doc: Document): void {
   if (had) had.hidden = !doc.querySelector('[data-oa-launch]');
 }
 
+// Where the member is among the places of the navigation, top to bottom (left to right on phones): the side a page arrives from.
+const railAt = (): number => [...document.querySelectorAll('[data-rail] a.rail__i[href]:not(.rail__brand):not(.rail__me)')].findIndex((a) => a.hasAttribute('aria-current'));
+let at = -1, inT = 0;
+
 async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void> {
   const me = ++run, root = document.documentElement;
   root.classList.add('is-going');
@@ -169,6 +173,12 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
     document.title = doc.title;
     shell(doc);
     done();
+    // The arrival starts in the same frame the new page is put in, so it is never seen standing still first.
+    const to = railAt();
+    main.style.setProperty('--dir', to >= 0 && at >= 0 && to < at ? '-1' : '1');
+    if (to >= 0) at = to;
+    main.classList.remove('is-in'); void main.offsetWidth; main.classList.add('is-in');
+    clearTimeout(inT); inT = window.setTimeout(() => main.classList.remove('is-in'), 900);
     shown = key(location);
     root.classList.remove('is-going', 'fl-away', 'kb-open');
     const target = url.hash.length > 1 ? document.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
@@ -189,19 +199,16 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
     await Promise.race([ran, new Promise((res) => setTimeout(res, 400))]);
   };
 
-  const vt = (document as Document & { startViewTransition?: (cb: () => Promise<void>) => { finished: Promise<void>; ready: Promise<void>; updateCallbackDone: Promise<void> } }).startViewTransition;
-  if (vt && root.dataset.motion !== 'off') {
-    try {
-      const t = vt.call(document, swap);
-      t.ready.catch(() => {}); t.finished.catch(() => {});
-      await t.updateCallbackDone;
-    } catch (err) { console.error(err); if (shown !== key(url)) location.assign(url.href); }
-  } else await swap();
+  // No picture of the old page is cross-faded (Bogo 2026-12-17: it felt sloppy between tabs). The new page is simply
+  // there and arrives like a screen of the materials playground: it comes in from the side you moved towards and its
+  // parts rise one after another (global.css, `#main.is-in`). The bars never move.
+  try { await swap(); } catch (err) { console.error(err); if (shown !== key(url)) location.assign(url.href); return; }
 }
 
 export function initSoftNav(): void {
   if (!S?.on || !document.getElementById('shell-end') || !document.querySelector('[data-rail]')) return;
   S.scan().forEach((s) => { if (s.src) seenScripts.add(S.pathOf(s.src)); });
+  at = railAt();
 
   const blocked = () => S.guarded || !!document.querySelector('dialog[open]') || document.documentElement.matches('.om-open, .is-uploading') || !!document.querySelector('[data-uploading]');
   const opusGo = (href: string, o: { replace?: boolean } = {}): boolean => {
