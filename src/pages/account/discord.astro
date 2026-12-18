@@ -5,7 +5,7 @@
  * marked Remote. Few words, one action. Rules live in src/server/discord.ts.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
+import { discordMissing, discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
 import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
 import { gatewayStatus } from '@/server/gateway';
 import { BOT_NEEDS } from '@/lib/session-room';
@@ -28,6 +28,8 @@ const gw = bot !== undefined ? await gatewayStatus(env) : null;
 const gwLine = !gw || gw.state === 'off' ? '' : gw.state === 'connected' ? 'Connected. ' + gw.inVoice + (gw.inVoice === 1 ? ' person' : ' people') + ' in voice on the server.'
   : gw.state === 'connecting' ? 'Connecting to Discord.' : gw.state === 'failed' ? 'Not connected: ' + gw.reason + ' The call list is checked every ten seconds instead, and Opus asks Discord again within the hour.'
   : 'Asleep. It wakes when a Session starts.';
+// Admins: which keys this Worker is missing, by name, so "Opens here soon" can be acted on.
+const missing = user.role === 'admin' && !meOn ? discordMissing(env) : [];
 const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 const raw = Astro.url.searchParams.get('note');
 const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
@@ -44,6 +46,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
 
       {connected && <p class="notice notice--ok dsc__note" role="status">{connected} is connected.</p>}
       {note && <p class="notice dsc__note" role="alert">{note}</p>}
+      {missing.length > 0 && <p class="notice dsc__note" role="status">Admin: Discord is off because this Worker has no {missing.join(', ')}. Add {missing.length === 1 ? 'it' : 'them'} in Cloudflare, Settings, Variables and secrets, as Secret.</p>}
 
       {/* The member first (Bogo 2026-12-03: "you should be able to connect to your profile"), their server second. */}
       <section class="dsc__sec" aria-labelledby="dsc-you">

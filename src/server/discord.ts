@@ -90,6 +90,24 @@ export async function discordFetch(url: string, init?: RequestInit, always = fal
 }
 
 export const discordOn = (env: Env) => !!env.DISCORD_BOT_TOKEN && !!env.DISCORD_CLIENT_SECRET && SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '');
+const KEYS = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_BOT_TOKEN'] as const;
+/**
+ * The three Discord keys as saved in Cloudflare, forgiving what a paste on a phone adds: spaces, a line break or
+ * quotes around the value (the id must be digits only, so one stray space switched every Discord button off).
+ * Called once per request and per timer run in src/worker.ts.
+ */
+export function tidyDiscordEnv(env: Env) {
+  for (const k of KEYS) {
+    const v = env[k];
+    if (typeof v !== 'string') continue;
+    const t = v.replace(/^[\s"'`]+|[\s"'`]+$/g, '').replace(/^Bot\s+/i, '');
+    if (t !== v) { try { (env as unknown as Record<string, string>)[k] = t; } catch { /* a sealed env keeps what was saved */ } }
+  }
+}
+/** For admins: which of the Discord keys this Worker does not have (names only, never a value). Empty = all three are here. */
+export function discordMissing(env: Env): string[] {
+  return KEYS.filter((k) => k === 'DISCORD_CLIENT_ID' ? !SNOWFLAKE.test(env[k] ?? '') : !env[k]);
+}
 const callback = (origin: string) => `${origin}/api/discord/callback`;
 
 export interface DiscordServer { id: string; name: string; icon: string | null; placeId: string | null; city: string | null; syncedAt: number }

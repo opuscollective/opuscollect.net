@@ -149,7 +149,7 @@ export class GatewayRoom {
       // Discord names its own heartbeat interval (about 41 s today); beat comfortably inside it, never slower than 25 s.
       const hb = Number((m.d as { heartbeat_interval?: number } | undefined)?.heartbeat_interval ?? 0);
       this.tick = hb >= 5_000 ? Math.min(TICK_MS, Math.floor(hb * 0.6)) : TICK_MS;
-      this.sendTo(ws, { op: 2, d: { token: this.env.DISCORD_BOT_TOKEN, intents: INTENTS, properties: { os: 'linux', browser: 'opus', device: 'opus' } } });
+      this.sendTo(ws, { op: 2, d: { token: (this.env.DISCORD_BOT_TOKEN ?? '').trim(), intents: INTENTS, properties: { os: 'linux', browser: 'opus', device: 'opus' } } });
       return;
     }
     if (m.op === 11) { this.lastAck = t; return; }
