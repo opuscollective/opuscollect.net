@@ -22,6 +22,7 @@
  * Off until DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET (secret) and DISCORD_BOT_TOKEN (secret) are set and
  * migration 0022 is applied.
  */
+import { appIdFromToken } from '@/lib/discord-link';
 import { PLACE_BY_ID } from '@/data/places';
 import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
 import { fromDiscordEvent, voiceRooms, type DiscordEvent, type DiscordWidget } from '@/lib/discord-events';
@@ -102,6 +103,12 @@ export function tidyDiscordEnv(env: Env) {
     if (typeof v !== 'string') continue;
     const t = v.replace(/^[\s"'`]+|[\s"'`]+$/g, '').replace(/^Bot\s+/i, '');
     if (t !== v) { try { (env as unknown as Record<string, string>)[k] = t; } catch { /* a sealed env keeps what was saved */ } }
+  }
+  // No usable DISCORD_CLIENT_ID (seen on production 2026-12-18: the text variable was gone, the two secrets were there):
+  // the application's id is the first part of its own bot token, so it is read from there. It is not a secret.
+  if (!SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '')) {
+    const id = appIdFromToken(env.DISCORD_BOT_TOKEN);
+    if (id) { try { (env as unknown as Record<string, string>).DISCORD_CLIENT_ID = id; } catch { /* stays off */ } }
   }
 }
 /** For admins: which of the Discord keys this Worker does not have (names only, never a value). Empty = all three are here. */

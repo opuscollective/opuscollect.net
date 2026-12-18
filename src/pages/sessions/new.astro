@@ -111,9 +111,9 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
               </div>
             </div>
             : !dcOn
-            /* Discord isn't set up here: the call is the host's own link, asked for plainly. Nothing sends anyone to a Discord address. */
-            ? <div data-where="remote" data-own-only>
-                <label class="field" data-link-field><span>Link to your call</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /><small>Anyone you let in sees this link.</small></label>
+            /* Remote Sessions run only in the Opus Collective Discord (Bogo 2026-12-18): no outside call link, ever. Not set up here = it says so and nothing starts. */
+            ? <div data-where="remote" data-needs-link data-off>
+                <div class="osn__dcon" data-dc><i class="dc-mark" aria-hidden="true"></i><span><b>Opus Collective</b><small>Remote Sessions open here soon</small></span></div>
               </div>
             : <div data-where="remote" data-discord={DISCORD_INVITE} data-needs-link={dcOn && !dcMine ? '' : undefined}>
               {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
@@ -123,7 +123,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
                   </div>
                 : <div class="osn__dcon" data-dc>
                     <i class="dc-mark" aria-hidden="true"></i>
-                    <span><b>Opus Collective</b>{dcMine && <small>{dcFace && <img src={dcFace} alt="" width="18" height="18" referrerpolicy="no-referrer" />}{justLinked ? 'Connected as' : 'As'} {dcMine.name}</small>}</span>
+                    <span><b>Opus Collective</b>{dcMine && <small>{dcFace && <img src={dcFace} alt="" width="18" height="18" referrerpolicy="no-referrer" />}{justLinked ? 'Connected as' : 'Joining as'} {dcMine.name}</small>}</span>
                   </div>}
             </div>}
           </section>
@@ -152,8 +152,6 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
                     <label class="chip"><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label>
                   </div></div>
                   <label class="field osn__spots"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
-                  {dcOn && <button class="osn__alt" type="button" data-own-link>Use my own link instead</button>}
-                  {dcOn && <label class="field" data-link-field hidden><span>Link</span><input class="input" name="link" maxlength="200" autocomplete="off" inputmode="url" placeholder="A call or shared project link" /></label>}
                 </div>
               </details>
             : <>
@@ -199,17 +197,9 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     let studio: { id: string; name: string; city: string; photo: string | null } | null = null;
     const err = form.querySelector<HTMLElement>('[data-err]')!;
 
-    // Remote: the Opus Discord is the answer unless the host chooses their own link. Now or later.
+    // Remote: the Opus Collective Discord, always (Bogo 2026-12-18). Now or later.
     const remote = form.dataset.kind === 'remote';
     const rem = form.querySelector<HTMLElement>('[data-where="remote"]');
-    const linkField = form.querySelector<HTMLElement>('[data-link-field]'), dcBox = form.querySelector<HTMLElement>('[data-dc]'), own = form.querySelector<HTMLButtonElement>('[data-own-link]');
-    own?.addEventListener('click', () => {
-      const on = linkField!.hidden; linkField!.hidden = !on; if (dcBox) dcBox.hidden = on;
-      own.textContent = on ? 'Use the Opus Discord instead' : 'Use my own link instead';
-      if (on) f('link')?.focus();
-      tick();
-    });
-    const ownLink = () => !!rem?.hasAttribute('data-own-only') || (!!linkField && !linkField.hidden);
     const startNow = () => remote && radio('start') !== 'later';
     const go = form.querySelector<HTMLButtonElement>('[data-go]')!, later = form.querySelector<HTMLElement>('[data-later]');
 
@@ -217,7 +207,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     const tick = () => {
       const done: Record<string, boolean> = {
         what: val('title').length >= 3, when: startNow() || (!!val('date') && !!val('time')),
-        where: (remote && (ownLink() ? !!val('link') : !rem?.hasAttribute('data-needs-link'))) || !!studio || (!!val('placeId') && !form.querySelector<HTMLElement>('[data-manual]')?.hidden),
+        where: (remote && !rem?.hasAttribute('data-needs-link')) || !!studio || (!!val('placeId') && !form.querySelector<HTMLElement>('[data-manual]')?.hidden),
         who: invited.size > 0 || radio('visibility') !== 'invite', open: true,
       };
       form.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => s.classList.toggle('is-done', !!done[s.dataset.step!]));
@@ -293,10 +283,9 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
-      if (remote && !ownLink() && rem?.hasAttribute('data-needs-link')) { err.textContent = 'Connect Discord, or use your own link.'; return; }
-      if (remote && ownLink() && !val('link')) { err.textContent = 'Paste the link.'; if (moreBox) moreBox.open = true; f('link')?.focus(); return; }
+      if (remote && rem?.hasAttribute('data-needs-link')) { err.textContent = rem.hasAttribute('data-off') ? 'Remote Sessions run in the Opus Collective Discord. It opens here soon.' : 'Connect Discord to start. Remote Sessions run in the Opus Collective Discord.'; return; }
       const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
-        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? (ownLink() ? val('link') : rem?.dataset.discord ?? '') : studio ? '' : val('address'),
+        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? '' : studio ? '' : val('address'),
         visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '' };
       const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
       if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }
@@ -309,7 +298,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
         if (!r.ok && d.field === 'discord') { location.href = '/sessions/connect?next=' + encodeURIComponent('/sessions/new?kind=remote'); return; }
         if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
         // A session started now puts the host straight into the call: its page opens the Discord app on the voice channel.
-        location.href = d.href + (remote && startNow() && !ownLink() && !d.moved ? '?call=1' : '');
+        location.href = d.href + (remote && startNow() && !d.moved ? '?call=1' : '');
       } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
     });
   }

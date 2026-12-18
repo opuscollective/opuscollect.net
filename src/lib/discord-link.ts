@@ -55,3 +55,11 @@ export const linkTaken = (owner: string | null, ownerExists: boolean, userId: st
 
 /** The voice sweep's list (`dc:all`, [Opus user, Discord id] pairs) without one member. */
 export const withoutMember = (all: [string, string][], userId: string): [string, string][] => all.filter((r) => r[0] !== userId);
+
+/** A Discord bot token starts with its application's id in base64. Null when the token is missing or not shaped like one. */
+export function appIdFromToken(token: unknown): string | null {
+  if (typeof token !== 'string') return null;
+  const head = token.trim().split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+  if (!head || !/^[A-Za-z0-9+/]+=*$/.test(head)) return null;
+  try { const id = atob(head + '='.repeat((4 - (head.length % 4)) % 4)); return /^\d{5,25}$/.test(id) ? id : null; } catch { return null; }
+}
