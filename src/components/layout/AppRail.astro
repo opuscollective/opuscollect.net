@@ -159,12 +159,12 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rail__i[href]');
     if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || a.classList.contains('rail__me') || a.dataset.openMessages !== undefined) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e as MouseEvent).button) return;
-    setTimeout(() => {
-      if (e.defaultPrevented) return; // another script handled it in place (Sessions inside World)
-      const move = () => { rail.querySelectorAll('.rail__i[aria-current]').forEach((x) => x.removeAttribute('aria-current')); rail.querySelectorAll<HTMLAnchorElement>('a.rail__i[href]').forEach((x) => { if (x.getAttribute('href') === a.getAttribute('href')) x.setAttribute('aria-current', 'page'); }); };
-      move();
-    }, 0);
-  });
+    // At once, in the same frame as the tap, as in the playground: it used to wait for the next page to arrive
+    // (the page change handles the click itself, which this took for "handled in place"), so the mark left late and
+    // moved while the new page was being put in.
+    rail.querySelectorAll('.rail__i[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
+    rail.querySelectorAll<HTMLAnchorElement>('a.rail__i[href]').forEach((x) => { if (x.getAttribute('href') === a.getAttribute('href')) x.setAttribute('aria-current', 'page'); });
+  }, true);
   const more = document.querySelector<HTMLButtonElement>('[data-rail-more]');
   const menu = document.querySelector<HTMLElement>('[data-rail-menu]');
   if (rail && more && menu) {

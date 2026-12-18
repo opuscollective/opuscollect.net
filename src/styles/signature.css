@@ -284,3 +284,29 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
 }
 .sw i::after { transition-duration: calc(420ms * var(--m-scale)); transition-timing-function: var(--m-pop); }
 @media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens { transition: none; } .sw i::after { transition-duration: .01ms; } }
+
+/* ============================================================================================================
+   One centred column, at the playground's scale (Bogo 2026-12-18: "there needs to be a border around the
+   center, an invisible border that keeps everything centered. Not the text, but the content. It shouldn't be
+   stretching and clashing with the sidebar. Everything feels too big right now").
+   Desktop, members. The invisible border is the column: 940px at most (the playground's Home), centred in the
+   room beside the side bar. A reading page is a 760px column and a form a 440px one, each centred as a whole;
+   the type inside stays left-aligned. Type comes down to the playground's sizes: sections 17, body 15.
+   World, Messages and the profile keep their own frames.
+   ============================================================================================================ */
+@media (min-width: 961px) {
+  html.is-signed-in, html.is-signed-in :is(.tone-dark, .tone-light) { --w-app: 940px; --fs-title: 2rem; --fs-head: 1.0625rem; --fs-sec: 1rem; --fs-body: .9375rem; }
+  html.is-signed-in .pg--read { max-width: var(--w-page); }
+  html.is-signed-in .pg--form, html.is-signed-in .app__wrap:not(.app__wrap--wide) { max-width: var(--w-form); }
+  html.is-signed-in .pg-sub { font-size: var(--fs-body); }
+  html.is-signed-in .pg-head { margin-bottom: 24px; }
+  html.is-signed-in .pg-sec { margin-top: 40px; }
+  /* Home: the names under the pictures and the open card, as in the playground */
+  html.is-signed-in .hj-t__t { font-size: var(--fs-sub); }
+  html.is-signed-in .hj-t__d { font-size: var(--fs-meta); }
+  html.is-signed-in .hj-t__pic, html.is-signed-in .hj-t.is-on .hj-t__pic { margin-bottom: 8px; }
+}
+/* The mark of where you are moves on its own layer, so it keeps gliding while the next page is being put in. */
+html.is-signed-in .rail .rail__lens { will-change: transform; }
+/* Phones and tablets: section headings at the playground's 17 as well (the title stays 28, body stays 16 for fields). */
+@media (max-width: 960px) { html.is-signed-in, html.is-signed-in :is(.tone-dark, .tone-light) { --fs-head: 1.0625rem; --fs-sec: 1rem; } }

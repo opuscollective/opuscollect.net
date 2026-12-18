@@ -392,6 +392,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
   .osn__pick span { background: var(--fill); }
   .osn__pick input:checked + span { box-shadow: inset 0 0 0 2px var(--text); }
   .osn__studio { background: var(--fill); }
-  @media (min-width: 961px) { .osn { max-width: 720px; margin-inline: 0; } .app__title { font-size: var(--fs-title); } }
+  /* Desktop (Bogo 2026-12-18: centred, and smaller): one 560px column in the middle of the page, ordinary control heights. */
+  @media (min-width: 961px) { .osn { max-width: 560px; margin-inline: auto; } .app__title { font-size: var(--fs-title); } .osn__form--quick .osn__big { min-height: 52px; font-size: var(--fs-body); } .osn__start { min-height: var(--h-ctl-lg); } }
   @media (max-width: 430px) { .osn__alt { min-height: 44px; display: inline-flex; align-items: center; } }
 </style>
