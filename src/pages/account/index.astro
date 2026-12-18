@@ -32,6 +32,7 @@ const svcOn = await servicesReady(Astro.locals.runtime.env).catch(() => false);
 // One row: a line icon, a label, an optional hint, a chevron. Every group below is built from these.
 type Row = { label: string; href: string; icon: string; hint?: string };
 const yourWork: Row[] = [
+  { label: 'Network', href: '/network', icon: 'network' },
   { label: 'Works', href: '/works/mine', icon: 'disc' },
   ...(svcOn ? [{ label: 'Services', href: '/services', icon: 'services' }] : []),
   { label: 'Studios', href: '/business', icon: 'studio' },
@@ -49,6 +50,8 @@ const about: Row[] = [
 <BaseLayout title="Settings" noindex>
   <section class="app">
     <div class="pg st">
+      {/* Phones and tablets: this page is behind the member's picture in the top bar, so it opens on who they are. */}
+      <a class="st__me" href="/me"><span class="rail__face st-blank" data-rail-face></span><span class="st__who"><b data-rail-name>Your profile</b><small>View profile</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       <header class="pg-head">
         <div>
           <h1 class="pg-title">Settings</h1>
@@ -294,7 +297,14 @@ const about: Row[] = [
   .sw input:checked + i::after { transform: translateX(20px); }
   .sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
 
+  .st__me { display: none; }
   @media (max-width: 960px) {
+    .st__me { display: flex; align-items: center; gap: 14px; min-height: 72px; margin-bottom: 20px; color: var(--text); text-decoration: none; }
+    .st__me :global(.rail__face) { flex: none; width: 60px; height: 60px; }
+    .st__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .st__who b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+    .st__who small { font-size: var(--fs-sub); color: var(--text-2); }
+    .st__me :global(.rowi__go) { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--text-3); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
     .st__cols { grid-template-columns: minmax(0, 1fr); }
     .st__nav { display: none; }
   }
