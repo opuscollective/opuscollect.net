@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { score, pctText, tilesAround, popTile, peopleWithin, areaNear, nextText, MILESTONES } from '../src/lib/territory.ts';
+import { score, pctText, tilesAround, popTile, peopleWithin, areaNear, nextText, MILESTONES, cityPeople } from '../src/lib/territory.ts';
+import { peopleOf } from '../scripts/gen-geo.mjs';
 
 test('pctText keeps two meaningful digits and never an exponent', () => {
   assert.equal(pctText(0), '0%');
@@ -41,4 +42,28 @@ test('population is read from the squares the circle touches', () => {
   assert.equal(peopleWithin(rows, 33.5186, -86.8104), 290_000);
   assert.equal(areaNear([{ lat: 33.52, lng: -86.8, pop: 1_294_559 }], 33.5186, -86.8104), 1_294_559);
   assert.equal(areaNear([{ lat: 33.52, lng: -86.8, pop: 1 }], 34.5, -86.8), null);
+});
+
+test('a city card shows the city itself, never the towns around it added up', () => {
+  // New York with its boroughs listed as towns of their own, and a neighbour.
+  const ny = [{ lat: 40.71, lng: -74.01, pop: 8_584_629 }, { lat: 40.65, lng: -73.95, pop: 2_300_664 }, { lat: 40.78, lng: -73.97, pop: 1_487_536 }, { lat: 40.73, lng: -74.17, pop: 311_549 }];
+  assert.equal(cityPeople(ny, 40.7128, -74.006), 8_584_629);
+  // Tuscaloosa no longer borrows Birmingham's people, 80 km away.
+  const al = [{ lat: 33.52, lng: -86.8, pop: 196_357 }, { lat: 33.21, lng: -87.57, pop: 111_338 }, { lat: 33.4, lng: -86.81, pop: 92_000 }];
+  assert.equal(cityPeople(al, 33.2098, -87.5692), 111_338);
+  assert.equal(cityPeople(al, 33.5186, -86.8104), 196_357);
+  // A town picked from the list is itself, even beside a bigger one; a curated city is the big one near its centre.
+  const two = [{ lat: 10, lng: 10, pop: 5_000 }, { lat: 10.05, lng: 10.03, pop: 40_000 }];
+  assert.equal(cityPeople(two, 10, 10, true), 5_000);
+  assert.equal(cityPeople(two, 10, 10), 40_000);
+  assert.equal(cityPeople(two, 12, 10), null);
+});
+
+test('a newer figure is taken unless it jumps; a checked figure always wins', () => {
+  const checked = new Map([[1, 4_803_262]]), newer = new Map([[1, 9_418_183], [2, 196_357], [3, 1_867_579], [4, 500]]);
+  assert.equal(peopleOf({ cityId: 1, population: 2_026_469 }, checked, newer), 4_803_262);
+  assert.equal(peopleOf({ cityId: 2, population: 212_461 }, checked, newer), 196_357);
+  assert.equal(peopleOf({ cityId: 3, population: 63_426 }, checked, newer), 63_426);
+  assert.equal(peopleOf({ cityId: 4, population: 0 }, checked, newer), 500);
+  assert.equal(peopleOf({ cityId: 5, population: 1_234 }, checked, newer), 1_234);
 });
