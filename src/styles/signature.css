@@ -310,3 +310,17 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
 html.is-signed-in .rail .rail__lens { will-change: transform; }
 /* Phones and tablets: section headings at the playground's 17 as well (the title stays 28, body stays 16 for fields). */
 @media (max-width: 960px) { html.is-signed-in, html.is-signed-in :is(.tone-dark, .tone-light) { --fs-head: 1.0625rem; --fs-sec: 1rem; } }
+
+/* ---- the page's light blends into the page (Bogo 2026-12-19: the top looked "blurred out"; "It needs to be
+   blended with the background... the design shouldn't interfere with what's happening on the page at all").
+   The light used to start at full strength at the very top, where the top edge cut a dark band across it. Now
+   it rises out of the page colour, is strongest behind the header and fades away again, so no edge of it is
+   ever seen; and it is quieter. Every page's light (Atmosphere.astro) and Home's (.hj-amb). ---- */
+html .atmos, html .hj-amb {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgb(0 0 0 / .5) 110px, #000 230px, rgb(0 0 0 / .45) 62%, transparent);
+  mask-image: linear-gradient(180deg, transparent 0, rgb(0 0 0 / .5) 110px, #000 230px, rgb(0 0 0 / .45) 62%, transparent); }
+html .atmos i { opacity: .2; }
+html .hj-amb i.is-on { opacity: .26; }
+html[data-theme='dark'] .atmos i { opacity: .3; }
+html[data-theme='dark'] .hj-amb i.is-on { opacity: .32; }
+@media (prefers-color-scheme: dark) { html:not([data-theme]) .atmos i { opacity: .3; } html:not([data-theme]) .hj-amb i.is-on { opacity: .32; } }
