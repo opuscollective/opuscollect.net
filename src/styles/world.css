@@ -1581,9 +1581,11 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .pv--fit1 .pv__slot[data-pv-demos] { display: none; }
   .pv--fit2 .pv__slot[data-pv-svc] { display: none; }
   .pv--fit3 .pv__top > li:nth-child(n + 3) { display: none; }
-  .pv--fit4 { --pv-face: 88px; --pv-sec: 24px; }
-  .pv--fit4 .pv__hero { padding-top: 20px; }
-  .pv--fit4 .pv__tag { display: none; }
+  .pv--musician.pv--fit4 { --pv-face: 88px; --pv-sec: 24px; }
+  .pv--musician.pv--fit4 .pv__hero { padding-top: 20px; }
+  .pv--musician.pv--fit4 .pv__tag { display: none; }
+  /* Studio and group cards keep their own section rhythm. */
+  .world__preview .pv:not(.pv--musician) .pv__sec { padding-top: 12px; }
 }
 /* Phones and tablets: the same stack in the bottom sheet, a size down, with 44px targets. */
 @media (max-width: 960px) {
@@ -1607,4 +1609,5 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .pv--musician .pv__title h2 { font-size: 28px; }
   .pv--musician .pv__title h2.is-long { font-size: 22px; }
   .pv--musician .pv__actions { gap: 12px; margin-top: 24px; }
+  .world__preview[data-pv='sheet'] .pv:not(.pv--musician) .pv__title h2 { font-size: 32px; }
 }
