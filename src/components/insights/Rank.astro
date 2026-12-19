@@ -1,0 +1,22 @@
+---
+/** A ranked list with one quiet bar each: label, count, share of the largest. */
+import { fmt, rate } from '@/lib/insights-core';
+interface Row { label: string; n: number; added?: number; note?: string }
+interface Props { rows: Row[]; of?: number; empty?: string; share?: boolean }
+const { rows, of, empty = 'Nothing yet.', share = false } = Astro.props;
+const top = Math.max(1, ...rows.map((r) => r.n));
+const whole = of ?? rows.reduce((a, r) => a + r.n, 0);
+---
+{rows.length === 0 ? <p class="ins-none">{empty}</p> : (
+  <ol class="ins-rank" role="list">
+    {rows.map((r) => (
+      <li>
+        <span class="ins-rank__l">{r.label}</span>
+        {r.added ? <span class="ins-rank__a">+{fmt(r.added)}</span> : null}
+        <b>{fmt(r.n)}</b>
+        {share && <span class="ins-rank__p">{rate(r.n, whole) ?? 0}%</span>}
+        <span class="ins-rank__t" aria-hidden="true"><i style={'width:' + Math.max(r.n > 0 ? 1.5 : 0, (r.n / top) * 100) + '%'}></i></span>
+      </li>
+    ))}
+  </ol>
+)}

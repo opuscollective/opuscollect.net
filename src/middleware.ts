@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { readSession } from './server/session';
 import { trackDaily } from './server/track';
+import { homeDay } from './lib/insights';
 import { isRevoked } from './server/revoke';
 import { parseAdminEmails, roleChange } from './lib/admin-role';
 
@@ -43,7 +44,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   // "Do they return?" One row per member per day, on a page view only; a cookie keeps it to one database write a day.
   const user = ctx.locals.user;
   if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/')) {
-    const day = String(Math.floor(Date.now() / 86_400_000));
+    // The day is Opus's home day (Central Time), the same day the dashboard counts in.
+    const day = String(homeDay(Date.now()));
     if (ctx.cookies.get('opus_day')?.value !== day) {
       ctx.cookies.set('opus_day', day, { path: '/', httpOnly: true, sameSite: 'lax', secure: ctx.url.protocol === 'https:', maxAge: 86_400 });
       await trackDaily(env, user.id, 'came_back');

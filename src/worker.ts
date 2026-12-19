@@ -11,6 +11,7 @@ import { getParty, canView, partyRoom, roomOpen } from './server/parties';
 import { sessionChannelFor, sweepRooms } from './server/discord-link';
 import { gatewaySocket } from './server/gateway';
 import { tidyDiscordEnv, useDiscordMock } from './server/discord';
+import { observe } from './server/insight-events';
 import { finish, privateGate } from './server/private-gate';
 import { isRevoked } from './server/revoke';
 
@@ -32,6 +33,9 @@ export function createExports(manifest: SSRManifest) {
         if (url.pathname === '/api/parties/socket') return partySocket(request, env, url);
         if (url.pathname === '/api/sessions/socket') return sessionSocket(request, env, url);
         const res = await handle(manifest, app, request as never, env as never, ctx as never);
+        // Opus Insights (src/server/insight-events.ts): what this request says, kept after the response is on its way.
+        // Does nothing until migration 0049 is in the database.
+        ctx.waitUntil(observe(env, request, res.status, res.headers.get('content-type')));
         return res.status === 101 ? res : finish(request, res as unknown as Response);
       },
       /** The timer (Bogo's OK 2026-12-03): every five minutes, empty and finished session rooms are cleared without anyone looking at Sessions. */

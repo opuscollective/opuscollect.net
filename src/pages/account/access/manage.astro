@@ -1,0 +1,213 @@
+---
+/**
+ * Managing early access, for Opus admins: invitations, members, and what members told us. Moderation has its own
+ * page. The numbers live on /account/access (Opus Insights). Every action here is checked again on the server
+ * (/api/access, /api/help): this page only shows the buttons.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { accessSummary, allInvites, earlyAccess } from '@/server/access';
+import { openNotes } from '@/server/help';
+import { hasTable } from '@/server/schema';
+import { allMembers } from '@/server/revoke';
+import { linkedArtists } from '@/server/connected';
+import '@/styles/app.css';
+export const prerender = false;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/access/manage');
+if (user.role !== 'admin') return Astro.redirect('/account');
+const env = Astro.locals.runtime.env, db = env.DB;
+const ready = await hasTable(db, 'access_invites');
+const sum = await accessSummary(db);
+const invites = await allInvites(db);
+const notes = await openNotes(db);
+const members = await allMembers(env);
+const artists = await linkedArtists(env);
+const people = (n: number) => n + (n === 1 ? ' member' : ' members');
+const origin = Astro.url.origin;
+const gated = earlyAccess(env);
+const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
+const used = invites.reduce((a, i) => a + i.uses, 0), places = invites.reduce((a, i) => a + i.maxUses, 0), live = invites.filter((i) => i.live).length;
+const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+---
+<BaseLayout title="Manage early access" noindex assistant={false} hideFooter>
+  <section class="app">
+    <div class="pg ea">
+      <header class="pg-head">
+        <div>
+          <p class="ea__back"><a href="/account/access">Insights</a></p>
+          <h1 class="pg-title">Manage</h1>
+        </div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation{sum.openReports ? ` (${sum.openReports} open)` : ''}</a></div>
+      </header>
+      {!ready && <p class="notice">The early-access tables aren’t in this database yet (migration 0030). Invitations and reports start once it is applied.</p>}
+      <nav class="ea__jump" aria-label="On this page">
+        <a href="#invitations">Invitations<small>{live} open</small></a>
+        <a href="#members">Members<small>{members.length}</small></a>
+        <a href="#feedback">Feedback<small>{notes.length} open</small></a>
+        <a href="/account/moderation">Moderation<small>{sum.openReports} open</small></a>
+      </nav>
+      <ul class="ea__facts" role="list">
+        <li><b>{gated ? 'Invitation only' : 'Open to anyone'}</b><small>Sign-up</small></li>
+        <li><b>{emailOn ? 'Sending' : 'Not set up'}</b><small>Email</small></li>
+      </ul>
+
+      <div class="sec-head ea__h ea__h--first" id="invitations"><h2>Invitations</h2></div>
+      {invites.length > 0 && <p class="ea__lead ea__lead--gap">{used} of {places} places used across {invites.length} {invites.length === 1 ? 'link' : 'links'}; {live} still open.</p>}
+      <form class="ea__make" data-make>
+        <label class="field"><span>Who it’s for</span><input class="input" name="note" maxlength="80" placeholder="Atlanta producers, Dec 14" /></label>
+        <label class="field"><span>People</span><input class="input" name="uses" type="number" min="1" max="500" value="1" inputmode="numeric" /></label>
+        <label class="field"><span>Days</span><input class="input" name="days" type="number" min="1" max="90" value="14" inputmode="numeric" /></label>
+        <button class="btn-app" type="submit">Make link</button>
+      </form>
+      <div data-status class="form-status" role="status"></div>
+      {invites.length === 0 ? <div class="state"><h3>No invitations yet</h3><p>One link can be for one person or for a whole group. Make one above.</p></div> : (
+        <ul class="ea__list" role="list">
+          {invites.map((i) => (
+            <li>
+              <span class="ea__main"><b>{i.note || 'Invitation'}</b><small>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}{i.by ? ` · by ${i.by}` : ''}</small></span>
+              <span class="ea__n">{i.uses} of {i.maxUses} joined{i.live ? (i.expiresAt ? ` · until ${day(i.expiresAt)}` : '') : i.revoked ? ' · ended' : i.uses >= i.maxUses ? '' : ' · expired'}</span>
+              <span class="ea__acts">
+                {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
+                {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+
+      <div class="sec-head ea__h" id="members"><h2>Members</h2></div>
+      <p class="ea__lead">Ending someone’s access signs them out everywhere at once and keeps them out. Their account and work stay; you can restore them.</p>
+      {members.length === 0 ? <div class="state"><h3>Nobody yet</h3><p>People appear here as they join with an invitation.</p></div> : (
+        <ul class="ea__list" role="list">
+          {members.map((m) => (
+            <li>
+              <span class="ea__main"><b>{m.name ?? m.email}{m.admin ? ' · Admin' : ''}</b><small>{m.handle ? <a href={`/${m.handle}`}>@{m.handle}</a> : 'No profile yet'} · {m.email} · joined {day(m.joined)}{m.confirmed ? '' : ' · not confirmed'}{artists.get(m.id) ? ' · Spotify artist: ' + artists.get(m.id)!.name : ''}</small></span>
+              <span class="ea__n">{m.revoked ? 'Access ended' : 'Has access'}</span>
+              <span class="ea__acts">
+                {artists.get(m.id) && (
+                  <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-artist={m.id} data-confirmed={artists.get(m.id)!.confirmed ? '1' : '0'} title={'Spotify artist: ' + artists.get(m.id)!.name}>{artists.get(m.id)!.confirmed ? 'Artist confirmed · Undo' : 'Confirm artist'}</button>
+                )}
+                {!m.admin && m.id !== user.id && (m.revoked
+                  ? <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-restore={m.id}>Restore</button>
+                  : <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-end={m.id}>End access</button>)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div class="sec-head ea__h" id="feedback"><h2>Feedback</h2></div>
+      {notes.length === 0 ? <div class="state"><h3>Nothing waiting</h3><p>Notes, ideas and browser errors members send from Help and feedback show up here.</p></div> : (
+        <ul class="ea__notes" role="list">
+          {notes.map((n) => (
+            <li data-note={n.id}>
+              <p class="ea__meta">{n.kind === 'error' ? 'Error in a member’s browser' : n.kind === 'problem' ? 'Problem' : n.kind === 'idea' ? 'Idea' : 'Note'} · {n.handle ? <a href={`/${n.handle}`}>{n.who}</a> : n.who ?? 'Signed out'} · {day(n.at)}{n.page && ` · ${n.page}`}</p>
+              <p class="ea__body">{n.body}</p>
+              <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-close={n.id}>Done</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { values } from '@/scripts/form';
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
+  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const status = document.querySelector<HTMLElement>('[data-status]')!;
+  document.querySelector<HTMLFormElement>('[data-make]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await post('/api/access', { action: 'create', ...values(e.currentTarget as HTMLFormElement) });
+    const d = await r.json().catch(() => ({})) as { link?: string; error?: string };
+    if (!r.ok || !d.link) { status.textContent = d.error ?? 'Couldn’t make one.'; window.opusToast?.(d.error ?? 'Couldn’t make one.', { error: true }); return; }
+    try { await navigator.clipboard.writeText(d.link); } catch { /* shown in the list */ }
+    location.reload();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); } catch { window.opusToast?.('Couldn’t copy. Select the link in the list instead.', { error: true }); } }));
+  document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-member-end]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End access?'; return; }
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: 'end-member', member: b.dataset.memberEnd });
+    const d = await r.json().catch(() => ({})) as { error?: string };
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.(d.error ?? 'Couldn’t end it.', { error: true }); return; }
+    location.reload();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-artist]').forEach((b) => b.addEventListener('click', async () => {
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: b.dataset.confirmed === '1' ? 'artist-unconfirm' : 'artist-confirm', member: b.dataset.artist });
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t change it.', { error: true }); return; }
+    location.reload();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-member-restore]').forEach((b) => b.addEventListener('click', async () => {
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: 'restore-member', member: b.dataset.memberRestore });
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t restore it.', { error: true }); return; }
+    location.reload();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((b) => b.addEventListener('click', async () => { await post('/api/help', { close: b.dataset.close }); b.closest('li')?.remove(); }));
+</script>
+<style>
+  .ea__back { margin: 0 0 6px; font-size: var(--fs-sub); } .ea__back a { color: var(--text-2); text-decoration: none; } .ea__back a::before { content: '‹ '; }
+  .ea__jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .ea__jump a { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h-ctl); padding: 0 16px; border-radius: var(--r-pill); background: var(--fill); color: var(--text); font-size: var(--fs-ui); font-weight: var(--fw-ui); text-decoration: none; }
+  .ea__jump small { color: var(--text-3); font-size: var(--fs-meta); font-weight: var(--fw-copy); }
+  @media (hover: hover) { .ea__jump a:hover { background: var(--fill-2); } }
+  .ea__h--first { margin-top: 28px; }
+  .ea [id] { scroll-margin-top: 96px; }
+  .ea__facts { display: grid; grid-template-columns: repeat(2, max-content); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
+  .ea__facts li { padding: 14px 16px; }
+  .ea__facts b { display: block; white-space: nowrap; font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .ea__facts small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__wait { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .ea__wait a, .ea__wait span { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); color: var(--text-2); text-decoration: none; }
+  .ea__wait b { color: var(--text); font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
+  @media (hover: hover) { .ea__wait a:hover { background: var(--fill-2); color: var(--text); } }
+  .ea__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(32px, 5vw, 64px); align-items: start; }
+  .ea__cap { margin: 10px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__lead--gap { margin-bottom: 16px; }
+  .ea__chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 196px; margin: 18px 0 0; padding: 0; list-style: none; }
+  .ea__chart li { display: grid; grid-template-rows: 18px minmax(0, 1fr) 18px; justify-items: center; align-items: end; gap: 4px; min-width: 0; }
+  .ea__num { font-size: var(--fs-meta); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; line-height: 1; }
+  .ea__bar { width: 100%; max-width: 28px; min-height: 2px; border-radius: var(--r-xs) var(--r-xs) 1px 1px; background: var(--text); }
+  .ea__bar[data-empty] { background: var(--line-strong, var(--fill-2)); }
+  .ea__day { font-size: var(--fs-meta); color: var(--text-3); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ea__chart .is-today .ea__day { color: var(--text); }
+  .ea__fn, .ea__rank { margin: 12px 0 0; padding: 0; list-style: none; }
+  .ea__fn li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 6px 12px; align-items: baseline; padding: 11px 0; font-size: var(--fs-ui); }
+  .ea__rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; padding: 11px 0; font-size: var(--fs-ui); }
+  .ea__fn b, .ea__rank b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
+  .ea__pct { font-size: var(--fs-meta); color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+  .ea__track { grid-column: 1 / -1; height: 4px; border-radius: var(--r-pill); background: var(--fill-2); overflow: hidden; }
+  .ea__track i { display: block; height: 100%; border-radius: inherit; background: var(--text); }
+  .ea__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
+  .ea__stats li { display: grid; padding: 14px 16px; }
+  .ea__stats b { font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .ea__stats small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__stats em { min-height: 1.3em; font-style: normal; font-size: var(--fs-meta); color: var(--text-2); }
+  .ea__ev--rc small { flex: none; font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
+  .ea__ev--rc a { font-weight: var(--fw-ui); }
+  .ea__lead { margin: -4px 0 0; font-size: var(--fs-body); color: var(--text-2); }
+  .ea__h { margin: clamp(36px, 5vw, 56px) 0 14px; }
+  .ea__make { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px auto; gap: 12px; align-items: end; }
+  .ea__list, .ea__ev, .ea__notes { margin: 16px 0 0; padding: 0; list-style: none; }
+  .ea__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
+  .ea__main b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-ui); }
+  .ea__main small, .ea__n { font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }
+  .ea__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ea__ev li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-ui); }
+  .ea__ev b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
+  .ea__notes li { padding: 14px 0; border-top: 1px solid var(--line-faint); }
+  .ea__meta { margin: 0; font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__body { margin: 6px 0 10px; font-size: var(--fs-ui); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 720px) {
+    .ea__facts, .ea__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ea__two { grid-template-columns: 1fr; }
+    .ea__facts b { white-space: normal; }
+    .ea__chart { gap: 3px; height: 168px; }
+    .ea__make { grid-template-columns: 1fr 1fr; } .ea__make .field:first-child, .ea__make .btn-app { grid-column: 1 / -1; }
+    .ea__list li { grid-template-columns: 1fr; gap: 6px; }
+  }
+</style>

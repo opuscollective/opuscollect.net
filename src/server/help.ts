@@ -19,7 +19,7 @@ export async function sendNote(env: Env, userId: string, body: { kind?: unknown;
   const kind = KINDS.includes(str(body.kind, 12)) ? str(body.kind, 12) : 'other';
   await env.DB.prepare('INSERT INTO member_feedback (id, user_id, kind, body, page, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(randomId(), userId, kind, text, str(body.page, 200), now()).run();
   await track(env, userId, 'feedback_sent');
-  await tellModerators(env, kind === 'problem' ? 'A member reported a problem' : 'A member sent feedback', text.slice(0, 400), origin + '/account/access');
+  await tellModerators(env, kind === 'problem' ? 'A member reported a problem' : 'A member sent feedback', text.slice(0, 400), origin + '/account/access/manage#feedback');
   return { ok: true };
 }
 
