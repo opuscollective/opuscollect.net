@@ -93,7 +93,7 @@ async function confirmedOwner(db: D1Database, col: string): Promise<string> {
 
 interface Row extends PlaceCols {
   owner_user_id: string; id: string; handle: string; display_name: string; primary_specialty: Specialty; hire_n: number; verification: string;
-  photo_key: string | null; art_key: string | null; credits_n: number; collab_n: number; updated_at: number; show_on_map: number; specialties: string | null; roles_have: string | null; photos_n: number; genres: string | null; achievements: string;
+  photo_key: string | null; art_key: string | null; credits_n: number; collab_n: number; updated_at: number; show_on_map: number; specialties: string | null; roles_have: string | null; photos_n: number; links_n: number | null; genres: string | null; achievements: string;
 }
 
 const firstAchievement = (s: string) => { try { const a = JSON.parse(s) as unknown[]; return typeof a[0] === 'string' ? a[0].slice(0, 120) : undefined; } catch { return undefined; } };
@@ -119,6 +119,7 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       (SELECT group_concat(specialty) FROM profile_specialties s WHERE s.profile_id = pub.id AND s.is_primary = 0) AS specialties,
       (SELECT group_concat(DISTINCT c.role) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = pub.owner_user_id AND c.status <> 'declined' AND r.status = 'published') AS roles_have,
       (SELECT COUNT(*) FROM profile_gallery pg WHERE pg.profile_id = pub.id) AS photos_n,
+      CASE WHEN json_valid(pub.portfolio) THEN json_array_length(pub.portfolio) ELSE 0 END AS links_n,
       (SELECT group_concat(genre, '|') FROM profile_genres g WHERE g.profile_id = pub.id) AS genres,
       ${PLACE_SELECT}
     FROM pub
@@ -144,7 +145,7 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       ...pp,
       primarySpecialty: r.primary_specialty,
       // Only specialties backed by real work show to others (src/lib/specialty-proof.ts); the primary always does.
-      specialties: backedOnly((r.specialties ? r.specialties.split(',') : []) as Specialty[], { roles: r.roles_have ? r.roles_have.split(',') : [], photos: r.photos_n ?? 0 }),
+      specialties: backedOnly((r.specialties ? r.specialties.split(',') : []) as Specialty[], { roles: r.roles_have ? r.roles_have.split(',') : [], photos: r.photos_n ?? 0, links: r.links_n ?? 0 }),
       genres: r.genres ? r.genres.split('|') : [],
       verification: r.verification === 'verified' ? 'verified' : 'none',
       forHire: HIRE_ENABLED && r.hire_n > 0,

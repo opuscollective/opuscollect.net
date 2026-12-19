@@ -11,8 +11,11 @@ test('every specialty is in exactly one group, music first and Other last', () =
   assert.deepEqual(SPECIALTY_GROUPS.at(-1)!.items, ['creative']);
 });
 
-test('the keys stored before 2026-12-19 still exist', () => {
-  for (const k of ['recording-artist', 'vocalist', 'songwriter', 'producer', 'audio-engineer', 'mixing-engineer', 'mastering-engineer', 'dj', 'instrumentalist', 'composer', 'arranger', 'photographer', 'videographer', 'creative']) assert.equal(toSpecialty(k), k);
+test('the keys stored before the taxonomy still exist', () => {
+  for (const k of ['recording-artist', 'vocalist', 'songwriter', 'producer', 'audio-engineer', 'mixing-engineer', 'mastering-engineer', 'dj', 'instrumentalist', 'composer', 'arranger', 'photographer', 'videographer', 'creative',
+    'visual-artist', 'graphic-designer', 'motion-designer', 'designer', 'fashion-designer', 'stylist', 'makeup-artist', 'hairstylist', 'model', 'video-editor', 'dancer', 'actor', 'writer', 'content-creator']) assert.equal(toSpecialty(k), k);
+  assert.equal(toSpecialty('multi-disciplinary'), 'recording-artist');
+  assert.equal(toSpecialty('not-a-role'), '');
 });
 
 test('every specialty has a label, a plural and a way to be backed', () => {
@@ -30,4 +33,13 @@ test('search words are lower case, and only music roles count as music', () => {
   assert.ok(SPECIALTY_WORDS['graphic-designer']!.includes('gfx'));
   assert.equal(isMusicSpecialty('producer'), true);
   assert.equal(isMusicSpecialty('fashion-designer'), false);
+  assert.equal(isMusicSpecialty('mixing-engineer'), true);
+  assert.equal(isMusicSpecialty('guitarist'), true);
+});
+
+test('roles beyond the first 28 have a way to be backed', () => {
+  assert.equal(isBacked('guitarist', { roles: ['instrumentalist'], photos: 0 }), true);
+  assert.equal(isBacked('concert-photographer', { roles: [], photos: 2 }), true);
+  assert.equal(isBacked('tattoo-artist', { roles: [], photos: 0, links: 1 }), true);
+  assert.equal(isBacked('tattoo-artist', { roles: [], photos: 0 }), false);
 });
