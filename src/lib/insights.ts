@@ -18,6 +18,15 @@ export function zoneOffsetMs(zone: string, at: number): number {
   } catch { return 0; }
 }
 
+/** Opus's home day number for a moment (days since 1970, Central Time). */
+export const homeDay = (at: number) => Math.floor((at + zoneOffsetMs(HOME_ZONE, at)) / DAY);
+/** When a home day begins, in UTC milliseconds. */
+export function homeDayStart(at: number): number {
+  const local = homeDay(at) * DAY;
+  const guess = local - zoneOffsetMs(HOME_ZONE, local);
+  return local - zoneOffsetMs(HOME_ZONE, guess);
+}
+
 /** The day number (days since 1970 in the zone) a moment falls on. The same sum SQL uses: (at + offset) / DAY. */
 export const dayOf = (at: number, offset: number) => Math.floor((at + offset) / DAY);
 

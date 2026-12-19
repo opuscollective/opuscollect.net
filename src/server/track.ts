@@ -5,6 +5,7 @@
  */
 import { hasTable } from './schema';
 import { now } from './util';
+import { homeDayStart } from '@/lib/insights';
 
 /** The only names kept; anything else is dropped so the table can't become a log of everything. */
 export const EVENTS = [
@@ -25,7 +26,9 @@ export async function track(env: Env, userId: string | null, name: EventName) {
 export async function trackDaily(env: Env, userId: string, name: 'came_back' | 'message_sent') {
   try {
     if (!(await hasTable(env.DB, 'product_events'))) return;
-    const day = Math.floor(now() / 86_400_000) * 86_400_000;
+    // Once per home day (Central Time), the day the dashboard counts in. Before 2026-12-19 this was once per UTC day,
+    // so a visit in the evening and one the next morning could share a row: daily actives before then read slightly low.
+    const day = homeDayStart(now());
     await env.DB.prepare('INSERT INTO product_events (user_id, name, at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM product_events WHERE user_id = ?1 AND name = ?2 AND at >= ?4)').bind(userId, name, now(), day).run();
   } catch (e) { console.error('trackDaily', e); }
 }

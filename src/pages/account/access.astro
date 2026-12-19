@@ -1,315 +1,423 @@
 ---
 /**
- * Early access, for Opus admins: who has joined, invitations, what members are actually doing, and what they told us.
- * Every number is a real count from the database. Events carry no IP, device or page content (src/server/track.ts).
+ * Opus Insights (Bogo 2026-12-19): how big Opus is, how fast it grows, who is active, who returns, where people
+ * are lost and what needs a look. Admins only, checked here and again on /api/insights.
+ * Members, Invitations and Feedback live on /account/access/manage; Moderation on /account/moderation.
+ * Numbers: src/server/insights-data.ts. Definitions: docs/opus-insights.md.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { accessSummary, allInvites, earlyAccess } from '@/server/access';
-import { openNotes } from '@/server/help';
-import { funnel } from '@/server/track';
-import { hasTable } from '@/server/schema';
-import { allMembers } from '@/server/revoke';
-import { linkedArtists } from '@/server/connected';
-import { insights } from '@/server/insights';
-import { ago, barHeights, share, weekNote } from '@/lib/insights';
+import Chart from '@/components/insights/Chart.astro';
+import Rank from '@/components/insights/Rank.astro';
+import Later from '@/components/insights/Later.astro';
+import { HOME_ZONE } from '@/lib/insights';
+import { RANGES, fmt, rate, span } from '@/lib/insights-core';
+import { headHtml, moreHtml } from '@/lib/insights-view';
+import { askOf, askQuery, viewData } from '@/server/insights-cache';
+import { METRICS, VIEWS, type Audience, type Engagement, type Growth, type Health, type Overview, type Retention } from '@/server/insights-data';
 import '@/styles/app.css';
+import '@/styles/insights.css';
 export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/access');
 if (user.role !== 'admin') return Astro.redirect('/account');
-const env = Astro.locals.runtime.env, db = env.DB;
-const ready = await hasTable(db, 'access_invites');
-const sum = await accessSummary(db);
-const invites = await allInvites(db);
-const since = Date.now() - 7 * 86_400_000;
-const events = await funnel(db, since);
-const notes = await openNotes(db);
-const members = await allMembers(env);
-const artists = await linkedArtists(env);
-const ins = await insights(db);
-const bars = barHeights(ins.signups);
-const nowMs = Date.now();
-const topCity = Math.max(1, ...ins.cities.map((c) => c.n));
-const topSpec = Math.max(1, ...ins.specialties.map((c) => c.n));
-const people = (n: number) => n + (n === 1 ? ' member' : ' members');
-// What is waiting on someone, only when there is something.
-const waiting = [
-  ins.waiting.reports && { n: ins.waiting.reports, t: ins.waiting.reports === 1 ? 'open report' : 'open reports', href: '/account/moderation' },
-  ins.waiting.feedback && { n: ins.waiting.feedback, t: ins.waiting.feedback === 1 ? 'note from a member' : 'notes from members', href: '#ea-told' },
-  ins.waiting.errors && { n: ins.waiting.errors, t: ins.waiting.errors === 1 ? 'browser error' : 'browser errors', href: '#ea-told' },
-  ins.waiting.unconfirmed && { n: ins.waiting.unconfirmed, t: 'not confirmed yet', href: '#ea-members' },
-  ins.waiting.noProfile && { n: ins.waiting.noProfile, t: 'confirmed, no live profile', href: '#ea-members' },
-  ins.waiting.requests && { n: ins.waiting.requests, t: ins.waiting.requests === 1 ? 'connection request unanswered' : 'connection requests unanswered', href: '' },
-].filter(Boolean) as { n: number; t: string; href: string }[];
-const origin = Astro.url.origin;
-const gated = earlyAccess(env);
-const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
-const DID: Record<string, string> = {
-  account_created: 'created an account', email_confirmed: 'confirmed their email', profile_published: 'published a profile', work_added: 'added a work',
-  connection_sent: 'asked to connect', connection_accepted: 'accepted a connection', message_sent: 'sent a message', session_started: 'started a session',
-  session_asked: 'asked to join a session', session_joined: 'got into a session', studio_listed: 'listed a studio', booking_requested: 'asked to book a studio',
-  demo_uploaded: 'uploaded a sound', demo_published: 'made a sound public', demo_request: 'asked to work on a sound', demo_contribution: 'sent a contribution',
-  invite_made: 'invited someone', report_made: 'reported something', feedback_sent: 'told us something',
-};
-const LABEL: Record<string, string> = {
-  account_created: 'Created an account', email_confirmed: 'Confirmed their email', profile_published: 'Published a profile', work_added: 'Added a work',
-  connection_sent: 'Asked to connect', connection_accepted: 'Accepted a connection', message_sent: 'Sent a message', session_started: 'Started a session',
-  session_asked: 'Asked to join a session', session_joined: 'Got into a session', studio_listed: 'Listed a studio', booking_requested: 'Asked to book a studio',
-  demo_uploaded: 'Uploaded a sound', demo_published: 'Made a sound public', demo_request: 'Asked to work on a sound', demo_contribution: 'Sent a contribution',
-  invite_made: 'Invited someone', report_made: 'Reported something', feedback_sent: 'Told us something', came_back: 'Opened Opus (days counted once each)',
-};
-const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const env = Astro.locals.runtime.env;
+const ask = askOf(Astro.url.searchParams);
+const data = await viewData(env, ask, Astro.url.searchParams.get('fresh') === '1');
+const ov = data.view === 'overview' ? (data as Overview) : null;
+const gr = data.view === 'growth' ? (data as Growth) : null;
+const en = data.view === 'engagement' ? (data as Engagement) : null;
+const re = data.view === 'retention' ? (data as Retention) : null;
+const au = data.view === 'audience' ? (data as Audience) : null;
+const he = data.view === 'health' ? (data as Health) : null;
+const clock = new Date(data.updatedAt).toLocaleTimeString('en-US', { timeZone: HOME_ZONE, hour: 'numeric', minute: '2-digit' });
+const dayOf = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone: HOME_ZONE, month: 'short', day: 'numeric' });
+const dayYear = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone: HOME_ZONE, month: 'short', day: 'numeric', year: 'numeric' });
+const pct = (a: number | null, b: number | null) => { const r = a === null || b === null ? null : rate(a, b); return r === null ? '–' : r + '%'; };
+const viewLabel = VIEWS.find((v) => v.key === ask.view)!.label;
+const TONE: Record<string, string> = { bad: 'Problem', warn: 'Worth a look', plain: 'For your attention', good: 'Good news' };
+const heat = (n: number | null, size: number) => (n === null || size === 0 ? null : Math.round((n / size) * 100));
 ---
-<BaseLayout title="Early access" noindex assistant={false} hideFooter>
-  <section class="app">
-    <div class="pg ea">
-      <header class="pg-head">
-        <div>
-          <h1 class="pg-title">Early access</h1>
-          <p class="pg-sub">Who has joined, how far they got and what they are doing. Every number is a real count.</p>
+<BaseLayout title={'Insights · ' + viewLabel} noindex assistant={false} hideFooter>
+  <section class="app ins-app">
+    <div class="pg ins" data-ins>
+      <header class="ins-top">
+        <h1 class="pg-title">Insights</h1>
+        <div class="ins-top__r">
+          <span class="ins-stamp" data-updated={data.updatedAt}>Updated {clock} CT <span class="ins-stamp__ago">· <span data-ago></span></span></span>
+          <a class="icon-btn ins-refresh" href={(askQuery(ask) || '?') + (askQuery(ask) ? '&' : '') + 'fresh=1'} aria-label="Refresh the numbers" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></a>
+          <a class="btn-app btn-app--ghost btn-app--sm" href="/account/access/manage">Manage</a>
         </div>
-        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation{sum.openReports ? ` (${sum.openReports} open)` : ''}</a></div>
       </header>
-      {!ready && <p class="notice">The early-access tables aren’t in this database yet (migration 0030). Invitations, reports and these numbers start once it is applied.</p>}
-      <ul class="ea__facts" role="list">
-        <li><b>{gated ? 'Invitation only' : 'Open to anyone'}</b><small>Sign-up</small></li>
-        <li><b>{emailOn ? 'Sending' : 'Not set up'}</b><small>Email</small></li>
-        <li><b>{sum.accounts}</b><small>Accounts</small></li>
-        <li><b>{sum.confirmed}</b><small>Confirmed</small></li>
-        <li><b>{sum.published}</b><small>Live profiles</small></li>
-        <li><b>{ins.active.today}</b><small>Opened Opus today</small></li>
-      </ul>
-      {waiting.length > 0 && (
-        <ul class="ea__wait" role="list" aria-label="Waiting">
-          {waiting.map((w) => <li>{w.href ? <a href={w.href}><b>{w.n}</b> {w.t}</a> : <span><b>{w.n}</b> {w.t}</span>}</li>)}
-        </ul>
-      )}
 
-      <div class="ea__two">
-        <section aria-labelledby="ea-su">
-          <div class="sec-head ea__h"><h2 id="ea-su">Sign-ups</h2></div>
-          <p class="ea__lead">{ins.signupsWeek} in the last 7 days, {ins.signupsPrevWeek} in the 7 before.</p>
-          <ol class="ea__chart" role="list" aria-label="New accounts a day, last 14 days, Central Time">
-            {ins.signups.map((d, i) => (
-              <li title={d.weekday + ' ' + d.label + ': ' + d.n} class:list={{ 'is-today': i === ins.signups.length - 1 }}>
-                <span class="ea__num">{d.n || ''}</span>
-                <span class="ea__bar" style={'height:' + bars[i] + '%'} data-empty={d.n === 0 ? '' : undefined}></span>
-                <span class="ea__day"><span class="sr-only">{d.label}: {d.n}</span><span aria-hidden="true">{i % 2 === 1 || i === ins.signups.length - 1 ? d.label.replace(/^\w+ /, '') : ''}</span></span>
-              </li>
-            ))}
-          </ol>
-          <p class="ea__cap">{ins.signups[0]?.label} to today. Days are Central Time.</p>
-        </section>
-        <section aria-labelledby="ea-fn">
-          <div class="sec-head ea__h"><h2 id="ea-fn">Onboarding</h2></div>
-          <p class="ea__lead">Everyone so far, as things stand now.</p>
-          <ol class="ea__fn" role="list">
-            {ins.funnel.map((f) => (
-              <li>
-                <span class="ea__fnl">{f.label}</span>
-                <b>{f.n}</b>
-                <span class="ea__pct">{f.ofFirst}%</span>
-                <span class="ea__track" aria-hidden="true"><i style={'width:' + f.ofFirst + '%'}></i></span>
-              </li>
-            ))}
-          </ol>
-          <p class="ea__cap">Percent of all accounts.</p>
-        </section>
+      <nav class="ins-nav" aria-label="Insights">
+        {VIEWS.map((v) => <a href={'/account/access' + askQuery(ask, { view: v.key, metric: 'creatives' })} data-keep aria-current={v.key === ask.view ? 'page' : undefined}>{v.label}</a>)}
+      </nav>
+
+      <div class="ins-bar">
+        <div class="ins-seg" role="group" aria-label="Time range">
+          {RANGES.map((r) => <a href={'/account/access' + askQuery(ask, { range: r.key })} data-range={r.key} aria-current={ask.range === r.key ? 'true' : 'false'}>{r.label}</a>)}
+          <button type="button" data-custom-toggle data-custom-on aria-expanded="false" aria-current={ask.range === 'custom' ? 'true' : undefined}>Custom</button>
+        </div>
+        <a class="ins-team" href={'/account/access' + askQuery(ask, { team: !ask.team })} title="The team is every account with the admin role">{ask.team ? 'Team counted' : 'Team left out'}</a>
       </div>
+      <form class="ins-custom" data-custom method="get" action="/account/access" hidden={ask.range !== 'custom'}>
+        {ask.view !== 'overview' && <input type="hidden" name="v" value={ask.view} />}
+        {!ask.team && <input type="hidden" name="team" value="0" />}
+        <input type="hidden" name="range" value="custom" />
+        <label class="field"><span>From</span><input class="input" type="date" name="from" value={ask.from} required /></label>
+        <label class="field"><span>To</span><input class="input" type="date" name="to" value={ask.to} required /></label>
+        <button class="btn-app btn-app--sm" type="submit">Show</button>
+      </form>
 
-      <div class="sec-head ea__h"><h2>Activity</h2></div>
-      <ul class="ea__stats" role="list">
-        {ins.activity.map((a) => <li><b>{a.total}</b><small>{a.label}</small><em>{weekNote(a.week)}</em></li>)}
-      </ul>
+      {data.failed > 0 && <p class="notice notice--error ins-failed" role="alert">{data.failed === 1 ? 'One count' : data.failed + ' counts'} could not be read just now, so some numbers here are missing or too low. <a href={(askQuery(ask) || '?') + (askQuery(ask) ? '&' : '') + 'fresh=1'}>Read again</a></p>}
 
-      <div class="ea__two">
-        <section aria-labelledby="ea-act">
-          <div class="sec-head ea__h"><h2 id="ea-act">Members, last 7 days</h2></div>
-          <p class="ea__lead">{people(ins.active.week)} opened Opus; {ins.active.returning} on two or more days. {ins.active.month} in the last 30 days.</p>
-          <ul class="ea__ev" role="list">
-            {events.filter((e) => e.name !== 'came_back' && (e.people > 0 || ['account_created', 'profile_published', 'connection_sent', 'session_started'].includes(e.name))).map((e) => <li><span>{LABEL[e.name] ?? e.name}</span><b>{e.people}</b></li>)}
-          </ul>
-          <p class="ea__cap">People, counted once each.</p>
-        </section>
-        <section aria-labelledby="ea-rc">
-          <div class="sec-head ea__h"><h2 id="ea-rc">Latest</h2></div>
-          {ins.recent.length === 0 ? <div class="state"><h3>Nothing yet</h3><p>People joining, profiles going live and new works show here.</p></div> : (
-            <ul class="ea__ev ea__ev--rc" role="list">
-              {ins.recent.map((r) => <li><span>{r.handle ? <a href={'/' + r.handle}>{r.who}</a> : r.who ?? 'Someone without a profile'} {DID[r.name] ?? r.name}</span><small>{ago(r.at, nowMs)}</small></li>)}
-            </ul>
-          )}
-        </section>
-      </div>
+      {ov && (
+        <div class="ins-main" data-ins-main data-metric={ask.metric} data-range={ask.range} data-from={ask.from} data-to={ask.to} data-team={ask.team ? '1' : '0'}>
+          <div class="ins-heads" data-heads set:html={ov.heads.map((h) => headHtml(h, h.metric === ask.metric)).join('')} />
 
-      {(ins.cities.length > 0 || ins.specialties.length > 0) && (
-        <div class="ea__two">
-          <section aria-labelledby="ea-ct">
-            <div class="sec-head ea__h"><h2 id="ea-ct">Cities</h2></div>
-            <p class="ea__lead">Live profiles in {ins.cityCount} {ins.cityCount === 1 ? 'city' : 'cities'}.</p>
-            <ol class="ea__rank" role="list">
-              {ins.cities.map((c) => <li><span>{c.label}</span><b>{c.n}</b><span class="ea__track" aria-hidden="true"><i style={'width:' + share(c.n, topCity) + '%'}></i></span></li>)}
-            </ol>
+          <section class="ins-hero" aria-label="Growth">
+            <div class="ins-pills" role="group" aria-label="What the chart shows">
+              {METRICS.map((m) => <button type="button" data-metric={m.key} aria-pressed={m.key === ask.metric ? 'true' : 'false'}>{m.label}</button>)}
+            </div>
+            <Chart chart={ov.chart} hero />
           </section>
-          <section aria-labelledby="ea-sp">
-            <div class="sec-head ea__h"><h2 id="ea-sp">Specialties</h2></div>
-            <p class="ea__lead">Live profiles by Primary Specialty.</p>
-            <ol class="ea__rank" role="list">
-              {ins.specialties.map((c) => <li><span>{c.label}</span><b>{c.n}</b><span class="ea__track" aria-hidden="true"><i style={'width:' + share(c.n, topSpec) + '%'}></i></span></li>)}
-            </ol>
-          </section>
+
+          <div class="ins-mores" data-more set:html={ov.more.map((h) => moreHtml(h)).join('')} />
+
+          <div class="ins-cols">
+            <section aria-labelledby="ins-att">
+              <h2 class="ins-h" id="ins-att">Needs attention</h2>
+              {ov.notes.length === 0 ? <p class="ins-none">{ov.quiet ? 'Nobody has joined yet. This fills in as creatives arrive.' : 'Nothing is waiting on you right now.'}</p> : (
+                <ul class="ins-notes" role="list">
+                  {ov.notes.map((n) => (
+                    <li><a href={n.href.startsWith('?') ? '/account/access' + n.href : n.href} class={'ins-note ins-note--' + n.tone}>
+                      <span class="ins-note__dot" aria-hidden="true"></span>
+                      <span class="ins-note__b"><span class="sr-only">{TONE[n.tone]}: </span>{n.text}<small>{n.detail}</small></span>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                    </a></li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section aria-labelledby="ins-ms">
+              <h2 class="ins-h" id="ins-ms">Milestones</h2>
+              <ul class="ins-ms" role="list">
+                {ov.milestones.map((m, i) => (
+                  <li class:list={{ 'ins-ms__lead': i === 0 }} data-milestone={m.key} data-reached={m.reached} data-noun={m.label}>
+                    <p class="ins-ms__l">{m.next === null ? fmt(m.value) + ' ' + m.label : <Fragment><b>{fmt(m.value)}</b>{' of ' + fmt(m.next) + ' ' + m.label}</Fragment>}</p>
+                    <span class="ins-ms__t" role="progressbar" aria-valuemin="0" aria-valuemax={m.next ?? m.value} aria-valuenow={m.value} aria-label={m.label}><i style={'width:' + Math.round(m.progress * 1000) / 10 + '%'}></i></span>
+                    <p class="ins-ms__s">{m.next === null ? 'Every milestone reached' : (m.reached ? fmt(m.reached) + ' reached · ' : '') + fmt(m.next - m.value) + ' to go'}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
         </div>
       )}
 
-      <div class="sec-head ea__h"><h2>Invitations</h2></div>
-      {ins.invites.links > 0 && <p class="ea__lead ea__lead--gap">{ins.invites.used} of {ins.invites.places} places used across {ins.invites.links} {ins.invites.links === 1 ? 'link' : 'links'}; {ins.invites.live} still open. {people(ins.invites.joinedByInvite)} joined by invitation.</p>}
-      <form class="ea__make" data-make>
-        <label class="field"><span>Who it’s for</span><input class="input" name="note" maxlength="80" placeholder="Atlanta producers, Dec 14" /></label>
-        <label class="field"><span>People</span><input class="input" name="uses" type="number" min="1" max="500" value="1" inputmode="numeric" /></label>
-        <label class="field"><span>Days</span><input class="input" name="days" type="number" min="1" max="90" value="14" inputmode="numeric" /></label>
-        <button class="btn-app" type="submit">Make link</button>
-      </form>
-      <div data-status class="form-status" role="status"></div>
-      {invites.length === 0 ? <div class="state"><h3>No invitations yet</h3><p>One link can be for one person or for a whole group. Make one above.</p></div> : (
-        <ul class="ea__list" role="list">
-          {invites.map((i) => (
-            <li>
-              <span class="ea__main"><b>{i.note || 'Invitation'}</b><small>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}{i.by ? ` · by ${i.by}` : ''}</small></span>
-              <span class="ea__n">{i.uses} of {i.maxUses} joined{i.live ? (i.expiresAt ? ` · until ${day(i.expiresAt)}` : '') : i.revoked ? ' · ended' : i.uses >= i.maxUses ? '' : ' · expired'}</span>
-              <span class="ea__acts">
-                {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
-                {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
-              </span>
-            </li>
+      {gr && (
+        <div class="ins-view">
+          <Chart chart={gr.chart} title="New creatives" />
+          <section aria-labelledby="ins-fn">
+            <h2 class="ins-h" id="ins-fn">From invitation to first action</h2>
+            <p class="ins-p">{gr.cohort === 0 ? 'Nobody created an account in ' + gr.words + '.' : 'The ' + fmt(gr.cohort) + (gr.cohort === 1 ? ' creative' : ' creatives') + ' who joined in ' + gr.words + ', and how far each has come since.'}</p>
+            <ol class="ins-fn" role="list">
+              {gr.stages.map((s) => (
+                <li class:list={{ 'is-later': s.n === null }}>
+                  <div class="ins-fn__row">
+                    <span class="ins-fn__l">{s.label}</span>
+                    <b class="ins-fn__n">{s.n === null ? '–' : fmt(s.n)}</b>
+                  </div>
+                  <span class="ins-fn__t" aria-hidden="true"><i style={'width:' + (s.n === null ? 100 : s.ofFirst ?? 0) + '%'}></i></span>
+                  <p class="ins-fn__m">
+                    {s.n === null ? s.note : (
+                      <Fragment>
+                        {s.ofPrev !== null && <span>{s.ofPrev}% of the step before</span>}
+                        {s.lost !== null && s.lost > 0 && <span class="ins-fn__lost">{fmt(s.lost)} did not ({s.lostPct}%)</span>}
+                        {s.typical !== null && s.typical !== undefined && <span>Typically {span(s.typical)} after joining</span>}
+                        {s.note && <span>{s.note}</span>}
+                      </Fragment>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ol>
+            <p class="ins-cap">Opus is invitation only, so only people who held an invitation count as able to join. Visitors without one are never counted as lost.</p>
+          </section>
+
+          <section aria-labelledby="ins-ad">
+            <h2 class="ins-h" id="ins-ad">What they went on to do</h2>
+            <p class="ins-p">Each is its own choice, not a step. Share of the same {fmt(gr.cohort)}.</p>
+            <ul class="ins-ad" role="list">
+              {gr.adoption.map((a) => (
+                <li>
+                  <span class="ins-ad__l">{a.label}</span>
+                  <b>{a.n === null ? '–' : fmt(a.n)}</b>
+                  <span class="ins-ad__p">{a.pct === null ? '' : a.pct + '%'}</span>
+                  <span class="ins-rank__t" aria-hidden="true"><i style={'width:' + (a.pct ?? 0) + '%'}></i></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {[{ id: 'ins-or', title: 'Where they came from', rows: gr.origin, first: 'Source' }, { id: 'ins-lk', title: 'Invitations compared', rows: gr.links, first: 'Invitation' }, { id: 'ins-mt', title: 'How they signed up', rows: gr.methods, first: 'Way in' }].map((t) => t.rows.length > 0 && (
+            <section aria-labelledby={t.id}>
+              <h2 class="ins-h" id={t.id}>{t.title}</h2>
+              <div class="ins-tablewrap">
+                <table class="ins-table">
+                  <thead><tr><th scope="col">{t.first}</th><th scope="col">Joined</th><th scope="col">Confirmed</th><th scope="col">Live profile</th><th scope="col">Active</th><th scope="col">Came back</th></tr></thead>
+                  <tbody>
+                    {t.rows.map((r) => (
+                      <tr>
+                        <th scope="row">{r.label}{r.by && <small>{r.by}</small>}</th>
+                        <td>{fmt(r.joined)}</td>
+                        <td>{fmt(r.confirmed)}<small>{pct(r.confirmed, r.joined)}</small></td>
+                        <td>{fmt(r.published)}<small>{pct(r.published, r.joined)}</small></td>
+                        <td>{fmt(r.activated)}<small>{pct(r.activated, r.joined)}</small></td>
+                        <td>{r.returned === null ? '–' : fmt(r.returned)}<small>{r.returned === null ? '' : pct(r.returned, r.joined)}</small></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           ))}
-        </ul>
+          <p class="ins-cap">Active: did at least one meaningful thing. Came back: opened Opus again a day or more after joining.</p>
+
+          <Later on={gr.collecting} since={gr.collectingSince ? dayYear(gr.collectingSince) : undefined} title={gr.collecting ? 'Before the account' : 'Not collected yet'}
+            rows={gr.collecting ? gr.top.map((t) => t.label + ': ' + fmt(t.people) + (t.people === 1 ? ' person' : ' people')) : ['Entrance visits', 'Invitation opens', 'Sign-up starts', 'Device at sign-up']} />
+          <Later title="Not built" note="Opus has no way to measure these yet. They are unknown, not zero." rows={['Referral sources and campaign tags from outside links', 'Discord-originated visits (sign-up by Discord is counted above)']} on={false} />
+        </div>
       )}
 
+      {en && (
+        <div class="ins-view">
+          <div class="ins-heads ins-heads--3">
+            <div class="ins-head"><span class="ins-head__l">Weekly active creatives</span><span class="ins-head__n">{en.wac.now === null ? <span class="ins-na">Not measured</span> : fmt(en.wac.now)}</span><span class="ins-head__s">{en.wac.before === null ? '' : fmt(en.wac.before) + ' the week before'}</span></div>
+            <div class="ins-head"><span class="ins-head__l">Actions per active creative</span><span class="ins-head__n">{en.perActive === null ? '–' : en.perActive}</span><span class="ins-head__s">{en.activeInRange === null ? '' : fmt(en.activeInRange) + ' active in ' + en.words}</span></div>
+            <div class="ins-head"><span class="ins-head__l">Time to first action</span><span class="ins-head__n">{span(en.typicalFirst)}</span><span class="ins-head__s">Typical, from joining</span></div>
+          </div>
+          <Chart chart={en.chart} />
 
-      <div class="sec-head ea__h" id="ea-members"><h2>Members</h2></div>
-      <p class="ea__lead">Ending someone’s access signs them out everywhere at once and keeps them out. Their account and work stay; you can restore them.</p>
-      {members.length === 0 ? <div class="state"><h3>Nobody yet</h3><p>People appear here as they join with an invitation.</p></div> : (
-        <ul class="ea__list" role="list">
-          {members.map((m) => (
-            <li>
-              <span class="ea__main"><b>{m.name ?? m.email}{m.admin ? ' · Admin' : ''}</b><small>{m.handle ? <a href={`/${m.handle}`}>@{m.handle}</a> : 'No profile yet'} · {m.email} · joined {day(m.joined)}{m.confirmed ? '' : ' · not confirmed'}{artists.get(m.id) ? ' · Spotify artist: ' + artists.get(m.id)!.name : ''}</small></span>
-              <span class="ea__n">{m.revoked ? 'Access ended' : 'Has access'}</span>
-              <span class="ea__acts">
-                {artists.get(m.id) && (
-                  <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-artist={m.id} data-confirmed={artists.get(m.id)!.confirmed ? '1' : '0'} title={'Spotify artist: ' + artists.get(m.id)!.name}>{artists.get(m.id)!.confirmed ? 'Artist confirmed · Undo' : 'Confirm artist'}</button>
+          <div class="ins-cols">
+            <section aria-labelledby="ins-act">
+              <h2 class="ins-h" id="ins-act">Active by doing</h2>
+              <p class="ins-p">Made, shared, connected or collaborated.</p>
+              <ul class="ins-trio" role="list">
+                <li><b>{fmt(en.acted.day)}</b><span>24 hours</span></li><li><b>{fmt(en.acted.week)}</b><span>7 days</span></li><li><b>{fmt(en.acted.month)}</b><span>30 days</span></li>
+              </ul>
+              <p class="ins-cap">{en.acted.month && en.acted.month >= 10 ? 'Day over month ' + pct(en.acted.day, en.acted.month) + ', week over month ' + pct(en.acted.week, en.acted.month) + '.' : 'Ratios are shown from 10 monthly active creatives.'}</p>
+            </section>
+            <section aria-labelledby="ins-opn">
+              <h2 class="ins-h" id="ins-opn">Active by opening Opus</h2>
+              {en.openedSince === null ? <p class="ins-none">Visits have not been recorded in this database yet.</p> : (
+                <Fragment>
+                  <p class="ins-p">Signed in and opened a page.</p>
+                  <ul class="ins-trio" role="list">
+                    <li><b>{fmt(en.opened.day)}</b><span>24 hours</span></li><li><b>{fmt(en.opened.week)}</b><span>7 days</span></li><li><b>{fmt(en.opened.month)}</b><span>30 days</span></li>
+                  </ul>
+                  <p class="ins-cap">Recorded since {dayYear(en.openedSince)}.{en.mix.fresh !== null && ' In ' + en.words + ': ' + fmt(en.mix.fresh) + ' new, ' + fmt(en.mix.returning) + ' returning.'}</p>
+                </Fragment>
+              )}
+            </section>
+          </div>
+
+          <section aria-labelledby="ins-qa">
+            <h2 class="ins-h" id="ins-qa">What counts as active, and who did it</h2>
+            <p class="ins-p">Creatives who did each in <span>{en.words}</span>, of {fmt(en.creatives)}. One person can be in several.</p>
+            <ul class="ins-ad" role="list">
+              {en.actions.map((a) => (
+                <li>
+                  <span class="ins-ad__l">{a.label}{a.times ? <small>{fmt(a.times)} {a.times === 1 ? 'time' : 'times'}{a.before !== null && a.before !== undefined ? ', ' + fmt(a.before) + ' the period before' : ''}</small> : null}</span>
+                  <b>{a.n === null ? '–' : fmt(a.n)}</b>
+                  <span class="ins-ad__p">{a.pct === null ? '' : a.pct + '%'}</span>
+                  <span class="ins-rank__t" aria-hidden="true"><i style={'width:' + (a.pct ?? 0) + '%'}></i></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div class="ins-cols ins-cols--3">
+            {en.areas.map((a) => (
+              <section>
+                <h2 class="ins-h">{a.title}</h2>
+                <ul class="ins-kv" role="list">{a.rows.map((r) => <li><span>{r.label}</span><b>{r.value === null ? '–' : fmt(r.value)}{r.note && <small>{r.note}</small>}</b></li>)}</ul>
+              </section>
+            ))}
+          </div>
+
+          {en.frequency && (
+            <section aria-labelledby="ins-fq">
+              <h2 class="ins-h" id="ins-fq">How often they come</h2>
+              <p class="ins-p">Days each creative opened Opus in the last 28.</p>
+              <Rank rows={en.frequency} share />
+            </section>
+          )}
+
+          <Later on={en.collecting} title={en.collecting ? 'Where members go' : 'Not collected yet'}
+            rows={en.collecting ? en.used.map((u) => u.label + ': ' + fmt(u.people) + (u.people === 1 ? ' person' : ' people') + (u.n !== u.people ? ', ' + fmt(u.n) + ' times' : '')) : ['Which areas members open: World, Discover, Sounds, Sessions, Network, Works', 'Profiles viewed', 'Searches, and searches with no result', 'Sounds played']} />
+        </div>
+      )}
+
+      {re && (
+        <div class="ins-view">
+          {!re.measured ? <div class="state"><h2>Nobody has been recorded coming back yet</h2><p>Retention reads from each day a signed-in creative opens Opus. It fills in from the first visit recorded here.</p></div> : (
+            <Fragment>
+              <div class="ins-heads ins-heads--3">
+                {re.kept.map((k) => (
+                  <div class="ins-head">
+                    <span class="ins-head__l">{k.label} retention</span>
+                    <span class="ins-head__n">{k.pct === null ? <span class="ins-na">Too early</span> : k.pct + '%'}</span>
+                    <span class="ins-head__s">{k.eligible === 0 ? 'Nobody joined ' + k.days + (k.days === 1 ? ' day' : ' days') + ' ago or more' : fmt(k.kept) + ' of ' + fmt(k.eligible) + ' came back ' + k.days + (k.days === 1 ? ' day' : ' days') + ' or more after joining'}</span>
+                  </div>
+                ))}
+              </div>
+              <Chart chart={re.chart} />
+
+              {re.life && (
+                <section aria-labelledby="ins-lf">
+                  <h2 class="ins-h" id="ins-lf">This week</h2>
+                  <ul class="ins-life" role="list">
+                    <li><b>{fmt(re.life.fresh)}</b><span>New</span><small>Joined this week</small></li>
+                    <li><b>{fmt(re.life.retained)}</b><span>Retained</span><small>Here last week and this week</small></li>
+                    <li><b>{fmt(re.life.resurrected)}</b><span>Back again</span><small>Missed last week, here this week</small></li>
+                    <li><b>{fmt(re.life.dormant)}</b><span>Quiet</span><small>Not here this week</small></li>
+                  </ul>
+                </section>
+              )}
+
+              <section aria-labelledby="ins-ch">
+                <h2 class="ins-h" id="ins-ch">By the week they joined</h2>
+                <p class="ins-p">Share of each week’s new creatives who opened Opus in the weeks after. Blank means that week has not come yet.</p>
+                {re.cohorts.length === 0 ? <p class="ins-none">Nobody has joined since visits began to be recorded.</p> : (
+                  <div class="ins-tablewrap">
+                    <table class="ins-heat">
+                      <thead><tr><th scope="col">Joined</th><th scope="col">Creatives</th>{Array.from({ length: re.weeks + 1 }, (_, k) => <th scope="col">{k === 0 ? 'Week 0' : '+' + k}</th>)}</tr></thead>
+                      <tbody>
+                        {re.cohorts.map((c) => (
+                          <tr>
+                            <th scope="row">{c.label}</th><td class="ins-heat__n">{fmt(c.size)}</td>
+                            {c.cells.map((n) => { const h = heat(n, c.size); return h === null ? <td class="ins-heat__c is-blank"></td> : <td class="ins-heat__c" style={'--h:' + h} data-strong={h >= 55 ? '' : undefined} title={fmt(n) + ' of ' + fmt(c.size)}>{h}%<small>{fmt(n)}</small></td>; })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
-                {!m.admin && m.id !== user.id && (m.revoked
-                  ? <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-restore={m.id}>Restore</button>
-                  : <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-end={m.id}>End access</button>)}
-              </span>
-            </li>
-          ))}
-        </ul>
+              </section>
+
+              <section aria-labelledby="ins-cm">
+                <h2 class="ins-h" id="ins-cm">Who comes back</h2>
+                <p class="ins-p">Creatives who joined a week or more ago, split by what they have done. These are associations: they do not show what causes what.</p>
+                <ul class="ins-cmp" role="list">
+                  {re.compares.map((c) => (
+                    <li>
+                      <p class="ins-cmp__l">Creatives who {c.label}</p>
+                      <div class="ins-cmp__two">
+                        <span><b>{c.did.n === 0 ? '–' : pct(c.did.back, c.did.n)}</b><small>{fmt(c.did.back)} of {fmt(c.did.n)} who did</small></span>
+                        <span><b>{c.didnt.n === 0 ? '–' : pct(c.didnt.back, c.didnt.n)}</b><small>{fmt(c.didnt.back)} of {fmt(c.didnt.n)} who did not</small></span>
+                      </div>
+                      <p class="ins-cmp__w">{c.words}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {re.sources.length > 0 && (
+                <section aria-labelledby="ins-rs">
+                  <h2 class="ins-h" id="ins-rs">By invitation</h2>
+                  <div class="ins-tablewrap">
+                    <table class="ins-table">
+                      <thead><tr><th scope="col">Invitation</th><th scope="col">Joined</th><th scope="col">Came back</th></tr></thead>
+                      <tbody>{re.sources.map((r) => <tr><th scope="row">{r.label}</th><td>{fmt(r.joined)}</td><td>{fmt(r.returned)}<small>{pct(r.returned, r.joined)}</small></td></tr>)}</tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+              <p class="ins-cap">Visits recorded since {dayYear(re.since!)}. Only creatives who joined long enough ago to qualify are counted in each figure.</p>
+            </Fragment>
+          )}
+        </div>
       )}
 
-      <div class="sec-head ea__h" id="ea-told"><h2>What members told us</h2></div>
-      {notes.length === 0 ? <div class="state"><h3>Nothing waiting</h3><p>Notes, ideas and browser errors members send from Help and feedback show up here.</p></div> : (
-        <ul class="ea__notes" role="list">
-          {notes.map((n) => (
-            <li data-note={n.id}>
-              <p class="ea__meta">{n.kind === 'error' ? 'Error in a member’s browser' : n.kind === 'problem' ? 'Problem' : n.kind === 'idea' ? 'Idea' : 'Note'} · {n.handle ? <a href={`/${n.handle}`}>{n.who}</a> : n.who ?? 'Signed out'} · {day(n.at)}{n.page && ` · ${n.page}`}</p>
-              <p class="ea__body">{n.body}</p>
-              <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-close={n.id}>Done</button>
-            </li>
-          ))}
-        </ul>
+      {au && (
+        <div class="ins-view">
+          <div class="ins-heads ins-heads--3">
+            <div class="ins-head"><span class="ins-head__l">Live profiles</span><span class="ins-head__n">{fmt(au.live)}</span><span class="ins-head__s">Published creatives</span></div>
+            <div class="ins-head"><span class="ins-head__l">Cities</span><span class="ins-head__n">{fmt(au.cityCount)}</span><span class="ins-head__s">With at least one creative</span></div>
+            <div class="ins-head"><span class="ins-head__l">Countries</span><span class="ins-head__n">{fmt(au.countries.filter((c) => c.label !== 'No city set').length)}</span><span class="ins-head__s">Suburbs count with their city</span></div>
+          </div>
+          <div class="ins-cols">
+            <section aria-labelledby="ins-ct"><h2 class="ins-h" id="ins-ct">Top cities</h2><p class="ins-p">Live profiles. The + is new in {au.words}.</p><Rank rows={au.cities} empty="No live profiles yet." /></section>
+            <section aria-labelledby="ins-sp"><h2 class="ins-h" id="ins-sp">Primary specialties</h2><p class="ins-p">Live profiles.</p><Rank rows={au.specialties} share empty="No live profiles yet." /></section>
+          </div>
+          <div class="ins-cols">
+            <section aria-labelledby="ins-co"><h2 class="ins-h" id="ins-co">Countries</h2><Rank rows={au.countries} share empty="No live profiles yet." /></section>
+            <section aria-labelledby="ins-tn"><h2 class="ins-h" id="ins-tn">New and established</h2><Rank rows={au.tenure} share />
+              {au.activity && <Fragment><h2 class="ins-h ins-h--gap">Active and inactive</h2><Rank rows={au.activity} share /></Fragment>}
+            </section>
+          </div>
+          <section aria-labelledby="ins-dv">
+            <h2 class="ins-h" id="ins-dv">Devices</h2>
+            {!au.forms ? <p class="ins-none">No sign-ins in the last 28 days to read a device from.</p> : (
+              <Fragment>
+                <p class="ins-p">From the browsers creatives were signed in on in the last 28 days. Someone on a phone and a laptop is in both.</p>
+                <div class="ins-cols ins-cols--3">
+                  <div><h3 class="ins-h3">Kind</h3><Rank rows={au.forms} share /></div>
+                  <div><h3 class="ins-h3">Browser</h3><Rank rows={au.browsers ?? []} share /></div>
+                  <div><h3 class="ins-h3">System</h3><Rank rows={au.systems ?? []} share /></div>
+                </div>
+              </Fragment>
+            )}
+          </section>
+          <Later title="Not built" note="Opus has no way to measure these yet. They are unknown, not zero." rows={['Community growth drawn on the World globe']} on={false} />
+        </div>
+      )}
+
+      {he && (
+        <div class="ins-view">
+          <div class="ins-heads ins-heads--3">
+            <div class="ins-head"><span class="ins-head__l">Creatives who hit an error</span><span class="ins-head__n" data-tone={he.errorPeople ? 'bad' : undefined}>{he.errorPeople === null ? <span class="ins-na">Not measured</span> : fmt(he.errorPeople)}</span><span class="ins-head__s">In {he.words}</span></div>
+            <div class="ins-head"><span class="ins-head__l">Different errors</span><span class="ins-head__n">{he.errorsAvailable ? fmt(he.errors.length) : '–'}</span><span class="ins-head__s">Grouped by what went wrong</span></div>
+            <div class="ins-head"><span class="ins-head__l">Open feedback</span><span class="ins-head__n">{fmt(he.feedback.reduce((a, f) => a + f.n, 0))}</span><span class="ins-head__s">{he.feedback.length ? he.feedback.map((f) => f.n + ' ' + f.label.toLowerCase()).join(', ') : 'Nothing waiting'}</span></div>
+          </div>
+
+          <section aria-labelledby="ins-er">
+            <h2 class="ins-h" id="ins-er">Errors in members’ browsers</h2>
+            {he.errors.length === 0 ? <p class="ins-none">{he.errorsAvailable ? 'No errors recorded in ' + he.words + '.' : 'Browser errors are not recorded in this database yet.'}</p> : (
+              <ul class="ins-errs" role="list">
+                {he.errors.map((e) => (
+                  <li data-sev={e.severity}>
+                    <p class="ins-errs__m"><span class="ins-errs__sev">{e.severity === 'high' ? 'High' : e.severity === 'medium' ? 'Medium' : 'Low'}</span>{e.family}</p>
+                    <p class="ins-errs__d">
+                      <span><b>{fmt(e.people)}</b> {e.people === 1 ? 'creative' : 'creatives'}</span>
+                      <span><b>{fmt(e.days)}</b> {e.days === 1 ? 'report' : 'reports'}</span>
+                      <span>First {dayOf(e.first)}, last {dayOf(e.last)}</span>
+                      <span>{e.week} this week, {e.before} the week before</span>
+                      {e.pages.length > 0 && <span>{e.pages.join(', ')}</span>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p class="ins-cap">The same error on the same page is recorded once a day, so reports count days and pages, not every time it happened. Ordered by creatives affected. <a href="/account/access/manage#feedback">Open them in Feedback</a>.</p>
+          </section>
+
+          <section aria-labelledby="ins-fr">
+            <h2 class="ins-h" id="ins-fr">Where people are stuck</h2>
+            <ul class="ins-kv ins-kv--wide" role="list">
+              {he.friction.map((f) => <li>{f.href ? <a href={f.href}>{f.label}</a> : <span>{f.label}</span>}<b data-tone={f.value ? 'warn' : undefined}>{f.value === null ? '–' : fmt(f.value)}{f.note && <small>{f.note}</small>}</b></li>)}
+            </ul>
+          </section>
+
+          <Later on={he.collecting} since={he.collectingSince ? dayYear(he.collectingSince) : undefined} title={he.collecting ? 'Failures' : 'Not collected yet'}
+            rows={he.collecting ? [...he.failures.map((f) => f.label + ': ' + fmt(f.n) + (f.people ? ', ' + fmt(f.people) + (f.people === 1 ? ' person' : ' people') : '')), ...(he.byDevice && he.byDevice.length ? ['By device: ' + he.byDevice.map((d) => d.label + ' ' + fmt(d.n)).join(', ')] : [])] : he.failures.map((f) => f.label).concat(['Failures by device and browser'])} />
+          <Later title="Not built" note="Opus has no way to measure these yet. They are unknown, not zero." rows={['Slow pages', 'Broken links', 'Abandoned edits inside a form']} on={false} />
+        </div>
       )}
     </div>
   </section>
 </BaseLayout>
 <script>
-  import { values } from '@/scripts/form';
-  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
-  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const status = document.querySelector<HTMLElement>('[data-status]')!;
-  document.querySelector<HTMLFormElement>('[data-make]')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const r = await post('/api/access', { action: 'create', ...values(e.currentTarget as HTMLFormElement) });
-    const d = await r.json().catch(() => ({})) as { link?: string; error?: string };
-    if (!r.ok || !d.link) { status.textContent = d.error ?? 'Couldn’t make one.'; window.opusToast?.(d.error ?? 'Couldn’t make one.', { error: true }); return; }
-    try { await navigator.clipboard.writeText(d.link); } catch { /* shown in the list */ }
-    location.reload();
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); } catch { window.opusToast?.('Couldn’t copy. Select the link in the list instead.', { error: true }); } }));
-  document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
-  document.querySelectorAll<HTMLButtonElement>('[data-member-end]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End access?'; return; }
-    b.dataset.busy = '';
-    const r = await post('/api/access', { action: 'end-member', member: b.dataset.memberEnd });
-    const d = await r.json().catch(() => ({})) as { error?: string };
-    if (!r.ok) { delete b.dataset.busy; window.opusToast?.(d.error ?? 'Couldn’t end it.', { error: true }); return; }
-    location.reload();
-  }));
-  document.querySelectorAll<HTMLButtonElement>('[data-artist]').forEach((b) => b.addEventListener('click', async () => {
-    b.dataset.busy = '';
-    const r = await post('/api/access', { action: b.dataset.confirmed === '1' ? 'artist-unconfirm' : 'artist-confirm', member: b.dataset.artist });
-    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t change it.', { error: true }); return; }
-    location.reload();
-  }));
-  document.querySelectorAll<HTMLButtonElement>('[data-member-restore]').forEach((b) => b.addEventListener('click', async () => {
-    b.dataset.busy = '';
-    const r = await post('/api/access', { action: 'restore-member', member: b.dataset.memberRestore });
-    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t restore it.', { error: true }); return; }
-    location.reload();
-  }));
-  document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((b) => b.addEventListener('click', async () => { await post('/api/help', { close: b.dataset.close }); b.closest('li')?.remove(); }));
+  import '@/scripts/insights';
 </script>
-<style>
-  .ea__facts { display: grid; grid-template-columns: max-content max-content repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
-  .ea__facts li { padding: 14px 16px; }
-  .ea__facts b { display: block; white-space: nowrap; font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; }
-  .ea__facts small { font-size: var(--fs-meta); color: var(--text-3); }
-  .ea__wait { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
-  .ea__wait a, .ea__wait span { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-sub); color: var(--text-2); text-decoration: none; }
-  .ea__wait b { color: var(--text); font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
-  @media (hover: hover) { .ea__wait a:hover { background: var(--fill-2); color: var(--text); } }
-  .ea__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(32px, 5vw, 64px); align-items: start; }
-  .ea__cap { margin: 10px 0 0; font-size: var(--fs-meta); color: var(--text-3); }
-  .ea__lead--gap { margin-bottom: 16px; }
-  .ea__chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 196px; margin: 18px 0 0; padding: 0; list-style: none; }
-  .ea__chart li { display: grid; grid-template-rows: 18px minmax(0, 1fr) 18px; justify-items: center; align-items: end; gap: 4px; min-width: 0; }
-  .ea__num { font-size: var(--fs-meta); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; line-height: 1; }
-  .ea__bar { width: 100%; max-width: 28px; min-height: 2px; border-radius: var(--r-xs) var(--r-xs) 1px 1px; background: var(--text); }
-  .ea__bar[data-empty] { background: var(--line-strong, var(--fill-2)); }
-  .ea__day { font-size: var(--fs-meta); color: var(--text-3); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .ea__chart .is-today .ea__day { color: var(--text); }
-  .ea__fn, .ea__rank { margin: 12px 0 0; padding: 0; list-style: none; }
-  .ea__fn li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 6px 12px; align-items: baseline; padding: 11px 0; font-size: var(--fs-ui); }
-  .ea__rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; padding: 11px 0; font-size: var(--fs-ui); }
-  .ea__fn b, .ea__rank b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
-  .ea__pct { font-size: var(--fs-meta); color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
-  .ea__track { grid-column: 1 / -1; height: 4px; border-radius: var(--r-pill); background: var(--fill-2); overflow: hidden; }
-  .ea__track i { display: block; height: 100%; border-radius: inherit; background: var(--text); }
-  .ea__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 8px 4px; list-style: none; border-radius: var(--r-panel); background: var(--fill); }
-  .ea__stats li { display: grid; padding: 14px 16px; }
-  .ea__stats b { font-size: var(--fs-head); line-height: 1.15; font-weight: var(--fw-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .ea__stats small { font-size: var(--fs-meta); color: var(--text-3); }
-  .ea__stats em { min-height: 1.3em; font-style: normal; font-size: var(--fs-meta); color: var(--text-2); }
-  .ea__ev--rc small { flex: none; font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
-  .ea__ev--rc a { font-weight: var(--fw-ui); }
-  .ea__lead { margin: -4px 0 0; font-size: var(--fs-body); color: var(--text-2); }
-  .ea__h { margin: clamp(36px, 5vw, 56px) 0 14px; }
-  .ea__make { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px auto; gap: 12px; align-items: end; }
-  .ea__list, .ea__ev, .ea__notes { margin: 16px 0 0; padding: 0; list-style: none; }
-  .ea__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
-  .ea__main b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-ui); }
-  .ea__main small, .ea__n { font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }
-  .ea__acts { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ea__ev li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-ui); }
-  .ea__ev b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
-  .ea__notes li { padding: 14px 0; border-top: 1px solid var(--line-faint); }
-  .ea__meta { margin: 0; font-size: var(--fs-meta); color: var(--text-3); }
-  .ea__body { margin: 6px 0 10px; font-size: var(--fs-ui); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-  @media (max-width: 720px) {
-    .ea__facts, .ea__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ea__two { grid-template-columns: 1fr; }
-    .ea__facts b { white-space: normal; }
-    .ea__chart { gap: 3px; height: 168px; }
-    .ea__make { grid-template-columns: 1fr 1fr; } .ea__make .field:first-child, .ea__make .btn-app { grid-column: 1 / -1; }
-    .ea__list li { grid-template-columns: 1fr; gap: 6px; }
-  }
-</style>

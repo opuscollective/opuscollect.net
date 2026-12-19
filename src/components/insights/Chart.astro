@@ -1,0 +1,25 @@
+---
+/** One chart: the plot is drawn in the browser (src/scripts/insights.ts) from exactly these numbers. */
+import { fmt } from '@/lib/insights-core';
+import { deltaHtml } from '@/lib/insights-view';
+import type { Chart } from '@/server/insights-data';
+interface Props { chart: Chart; title?: string; small?: boolean; hero?: boolean }
+const { chart: c, title, small = false, hero = false } = Astro.props;
+const words = c.mode === 'total' ? c.deltaWords : 'in ' + c.words + (c.deltaWords ? ', ' + c.deltaWords : '');
+const legend = c.points.some((p) => p.p !== null);
+---
+<div class:list={['ins-chartbox', { 'ins-chartbox--sm': small }]}>
+  <div class="ins-chartbox__head">
+    <div>
+      <p class="ins-chartbox__l" data-c-label>{title ?? c.label}</p>
+      <p class="ins-chartbox__v"><span class="ins-chartbox__n" data-c-value data-n={c.value ?? ''}>{c.value === null ? <span class="ins-na">Not measured</span> : fmt(c.value)}</span><span data-c-delta set:html={deltaHtml(c.delta)} /></p>
+      <p class="ins-chartbox__w" data-c-words>{words}</p>
+    </div>
+    <p class="ins-legend" data-c-legend hidden={!legend}><span class="ins-legend__a">This period</span><span class="ins-legend__b">The period before</span></p>
+  </div>
+  <div class="ins-chart" data-ins-chart role="group" aria-label={(title ?? c.label) + ', ' + c.words}>
+    <div class="ins-plot" data-plot></div>
+    <script type="application/json" set:html={JSON.stringify(c).replace(/</g, '\\u003c')} />
+  </div>
+  {hero ? <p class="ins-chartbox__what" data-c-what>{c.available ? c.what : c.why}</p> : !c.available && <p class="ins-chartbox__what">{c.why}</p>}
+</div>

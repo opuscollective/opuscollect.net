@@ -1,0 +1,10 @@
+---
+/** Something Opus does not measure yet: said plainly, never drawn as a zero. */
+interface Props { rows: string[]; title?: string; on?: boolean; since?: string; note?: string }
+const { rows, title = 'Not collected yet', on = false, since, note } = Astro.props;
+---
+<div class="ins-later">
+  <p class="ins-later__t">{title}</p>
+  <p class="ins-later__s">{note ? note : on ? (since ? 'Collecting since ' + since + '. Numbers appear as they happen.' : 'Collection is on. Numbers appear as they happen.') : 'These need a new, privacy-safe event record that is built and waiting for approval. Until it is on they are unknown, not zero.'}</p>
+  <ul role="list">{rows.map((r) => <li>{r}</li>)}</ul>
+</div>
