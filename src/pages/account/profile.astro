@@ -472,6 +472,7 @@ const bannerY = pageCfg?.bannerY ?? 50;
       if (slot === 'cover') {
         el.dataset.src = d.url;
         document.querySelectorAll<HTMLElement>('[data-banner-move], [data-remove="cover"]').forEach((b) => { b.hidden = false; });
+        await saveBannerY(50); el.dataset.bannerY = '50'; el.style.backgroundPosition = '50% 50%';
         await moveBanner(50);
       }
     } catch (e) {
@@ -479,12 +480,13 @@ const bannerY = pageCfg?.bannerY ?? 50;
     } finally { input.value = ''; }
   }));
   // Which band of the banner shows: kept with the page settings, the image itself is never cropped.
+  const saveBannerY = (y: number) => fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bannerOnly: true, bannerY: y }) }).catch(() => null);
   async function moveBanner(start?: number) {
     const el = document.querySelector<HTMLElement>('[data-cover-preview]')!;
     if (!el.dataset.src) return;
     const y = await positionBanner(el.dataset.src, start ?? Number(el.dataset.bannerY ?? 50));
     if (y === null) return;
-    const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bannerOnly: true, bannerY: y }) }).catch(() => null);
+    const r = await saveBannerY(y);
     if (!r?.ok) { toast('Couldn’t save the position. Try again.', true); return; }
     el.dataset.bannerY = String(y); el.style.backgroundPosition = `50% ${y}%`;
     toast('Banner position saved');
@@ -493,7 +495,7 @@ const bannerY = pageCfg?.bannerY ?? 50;
   document.querySelector<HTMLButtonElement>('[data-remove="cover"]')?.addEventListener('click', async () => {
     const r = await fetch('/api/profile/image?slot=cover', { method: 'DELETE' });
     if (r.ok) {
-      const el = document.querySelector<HTMLElement>('[data-cover-preview]')!; el.style.backgroundImage = ''; el.dataset.src = ''; el.textContent = 'Banner';
+      const el = document.querySelector<HTMLElement>('[data-cover-preview]')!; el.style.backgroundImage = ''; el.dataset.src = ''; el.textContent = 'Banner'; el.dataset.bannerY = '50'; void saveBannerY(50);
       document.querySelectorAll<HTMLElement>('[data-banner-move], [data-remove="cover"]').forEach((b) => { b.hidden = true; });
       toast('Banner removed');
     } else toast('Couldn’t remove the banner. Try again.', true);

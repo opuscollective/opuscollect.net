@@ -147,7 +147,7 @@ export function positionBanner(src: string, start = 50): Promise<number | null> 
     return Math.max(1, shown - stage.clientHeight);
   };
   let drag: { id: number; y0: number; v0: number } | null = null;
-  stage.addEventListener('pointerdown', (e) => { stage.setPointerCapture(e.pointerId); drag = { id: e.pointerId, y0: e.clientY, v0: y }; stage.style.cursor = 'grabbing'; });
+  stage.addEventListener('pointerdown', (e) => { if (!img.naturalWidth) return; stage.setPointerCapture(e.pointerId); drag = { id: e.pointerId, y0: e.clientY, v0: y }; stage.style.cursor = 'grabbing'; });
   stage.addEventListener('pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; y = drag.v0 - (e.clientY - drag.y0) / overflow() * 100; draw(); });
   const up = () => { drag = null; stage.style.cursor = 'grab'; };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);

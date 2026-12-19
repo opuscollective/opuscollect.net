@@ -2,6 +2,7 @@
  * Page settings: how a member's public page is presented (tagline, featured work, link buttons, which sections show
  * and in what order). Stored in KV as `page:<profileId>` so it needs no database change.
  */
+import { cleanBannerY } from '@/lib/banner';
 import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
@@ -38,7 +39,6 @@ export const MAX_CITIES = 24;
 const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_ID.get(v)?.kind === 'metro';
 
 /** A start year between 1930 and this year, else 0. */
-export const cleanBannerY = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && v !== null && v !== '' ? Math.min(100, Math.max(0, n)) : 50; };
 export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 1930 && n <= new Date().getUTCFullYear() ? n : 0; };
 /** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
 export const yearsLine = (since: number) => creatingSince(since);

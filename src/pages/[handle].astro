@@ -314,7 +314,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       <header class:list={['pf-hd', { 'has-tag': !!page.tagline }]}>
         <div class:list={['pf-hd__av', { 'is-art': !ownPhoto && !!hero, 'st-blank': !hero }]} style={`view-transition-name:pf-${p.handle}`}>
           {hero
-            ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority="high" />
+            ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority={banner ? "auto" : "high"} />
             : <span class="sr-only">No photo yet</span>}
         </div>
         <div class="pf-hd__id">
