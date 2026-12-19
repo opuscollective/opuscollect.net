@@ -18,7 +18,9 @@ const canHide = await hasInWorld(Astro.locals.runtime.env.DB);
 
 
 const p = profile;
-const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id)).since : 0;
+const pageCfg = p ? await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id) : null;
+const since = pageCfg?.since ?? 0;
+const bannerY = pageCfg?.bannerY ?? 50;
 ---
 <BaseLayout title="Edit profile" noindex assistant={false} messages={false}>
   <section class="app">
@@ -91,10 +93,11 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
                 <label class="btn-app btn-app--ghost pe-file">{p?.photoKey ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-upload="photo" /></label>
               </div>
               <div class="pe-cover">
-                <div class="pe-cover__img" data-cover-preview style={p?.coverKey ? `background-image:url(${mediaUrl(p.coverKey)})` : ''}>{!p?.coverKey && <span>Banner</span>}</div>
+                <div class="pe-cover__img" data-cover-preview data-banner-y={bannerY} data-src={p?.coverKey ? mediaUrl(p.coverKey) : ''} style={p?.coverKey ? `background-image:url(${mediaUrl(p.coverKey)});background-position:50% ${bannerY}%` : ''}>{!p?.coverKey && <span>Banner</span>}</div>
                 <div class="row">
-                  <label class="btn-app btn-app--ghost pe-file">Upload banner<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="cover" /></label>
-                  {p?.coverKey && <button type="button" class="btn-app btn-app--ghost" data-remove="cover">Remove</button>}
+                  <label class="btn-app btn-app--ghost pe-file">{p?.coverKey ? 'Change banner' : 'Upload banner'}<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="cover" /></label>
+                  <button type="button" class="btn-app btn-app--ghost" data-banner-move hidden={!p?.coverKey}>Reposition</button>
+                  <button type="button" class="btn-app btn-app--ghost" data-remove="cover" hidden={!p?.coverKey}>Remove</button>
                 </div>
               </div>
             </div>
@@ -286,7 +289,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
 
 <script>
   import { bindForm, values } from '@/scripts/form';
-  import { prepareImage, cropPhoto } from '@/scripts/image';
+  import { prepareImage, cropPhoto, positionBanner } from '@/scripts/image';
 
   type Row = Record<string, string>;
   const data = JSON.parse(document.getElementById('profile-data')!.textContent || 'null') as null | {
@@ -456,7 +459,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
     upStatus.textContent = 'Preparing image…';
     try {
       // Re-encode in the browser: resizes, fixes orientation and drops all metadata (including GPS) before upload.
-      const blob = slot === 'photo' ? await cropPhoto(file, 800) : await prepareImage(file, 2000, 'free');
+      const blob = slot === 'photo' ? await cropPhoto(file, 800) : await prepareImage(file, 2400, 'free');
       if (!blob) { upStatus.textContent = ''; return; }
       upStatus.textContent = 'Uploading…';
       const r = await fetch(`/api/profile/image?slot=${slot}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
@@ -465,14 +468,35 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
       const el = document.querySelector<HTMLElement>(slot === 'photo' ? '[data-photo-preview]' : '[data-cover-preview]')!;
       el.style.backgroundImage = `url(${d.url})`; el.textContent = '';
       if (slot === 'photo') window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: d.url } }));
-      upStatus.textContent = slot === 'photo' ? 'Photo updated.' : 'Cover updated.';
+      upStatus.textContent = slot === 'photo' ? 'Photo updated.' : 'Banner updated.';
+      if (slot === 'cover') {
+        el.dataset.src = d.url;
+        document.querySelectorAll<HTMLElement>('[data-banner-move], [data-remove="cover"]').forEach((b) => { b.hidden = false; });
+        await moveBanner(50);
+      }
     } catch (e) {
       upStatus.textContent = e instanceof Error ? e.message : 'Upload failed.';
     } finally { input.value = ''; }
   }));
-  document.querySelector<HTMLButtonElement>('[data-remove="cover"]')?.addEventListener('click', async (e) => {
+  // Which band of the banner shows: kept with the page settings, the image itself is never cropped.
+  async function moveBanner(start?: number) {
+    const el = document.querySelector<HTMLElement>('[data-cover-preview]')!;
+    if (!el.dataset.src) return;
+    const y = await positionBanner(el.dataset.src, start ?? Number(el.dataset.bannerY ?? 50));
+    if (y === null) return;
+    const r = await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bannerOnly: true, bannerY: y }) }).catch(() => null);
+    if (!r?.ok) { toast('Couldn’t save the position. Try again.', true); return; }
+    el.dataset.bannerY = String(y); el.style.backgroundPosition = `50% ${y}%`;
+    toast('Banner position saved');
+  }
+  document.querySelector<HTMLButtonElement>('[data-banner-move]')?.addEventListener('click', () => { void moveBanner(); });
+  document.querySelector<HTMLButtonElement>('[data-remove="cover"]')?.addEventListener('click', async () => {
     const r = await fetch('/api/profile/image?slot=cover', { method: 'DELETE' });
-    if (r.ok) { const el = document.querySelector<HTMLElement>('[data-cover-preview]')!; el.style.backgroundImage = ''; el.textContent = 'Banner: a wide image across the top of your page'; (e.target as HTMLElement).remove(); }
+    if (r.ok) {
+      const el = document.querySelector<HTMLElement>('[data-cover-preview]')!; el.style.backgroundImage = ''; el.dataset.src = ''; el.textContent = 'Banner';
+      document.querySelectorAll<HTMLElement>('[data-banner-move], [data-remove="cover"]').forEach((b) => { b.hidden = true; });
+      toast('Banner removed');
+    } else toast('Couldn’t remove the banner. Try again.', true);
   });
 
   // ----- "Your page is live": copy and share the public link -----
