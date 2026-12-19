@@ -884,8 +884,8 @@ function init() {
     const o = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-open-messages]');
     if (o) {
       e.preventDefault();
-      // The rail's Messages item is a switch: a second tap puts the panel away.
-      if (o.classList.contains('rail__i') && isOpen()) { close(); return; }
+      // The desktop Messages button is a switch: a second tap puts the panel away.
+      if (o.classList.contains('msg-fab') && isOpen()) { close(); return; }
       const want = o.dataset.openMessages;
       tab = want === 'private' || want === 'group' ? (want === 'group' && !o.dataset.groupId ? 'private' : want) : 'global';
       if (isOpen()) showTab(tab); else open();

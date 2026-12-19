@@ -14,7 +14,7 @@ import { NEEDS_ANSWER } from '@/lib/notice';
 import { facePic } from '@/lib/person';
 import { AUDIENCE, audienceOf, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { esc } from '@/lib/html';
-import { soundArtUrl, isSoundKind } from '@/lib/sound-art';
+import { soundCover } from '@/lib/sound-cover';
 import { servicesReady } from '@/server/services';
 import '@/styles/app.css';
 import '@/styles/demos.css';
@@ -46,8 +46,7 @@ const sessions = agenda.length;
 const liveLead = agenda[0]?.live ? agenda[0] : null;
 const agendaRows = liveLead ? agenda.slice(1) : agenda;
 // A sound with no cover of its own gets its drawn one (sound-art.ts: the same picture on every device, from its id).
-const KIND_ART: Record<string, string> = { verse: 'open-verse', melody: 'melodic-loop', drums: 'drum-loop', oneshot: 'one-shot', vocal: 'acapella', pack: 'sound-pack' };
-const tileImg = (j: Jump) => { if (j.img || j.kind !== 'demo' || !j.demo) return j.img; const k = KIND_ART[j.demo.kind] ?? j.demo.kind; return soundArtUrl(isSoundKind(k) ? k : 'demo', j.demo.id); };
+const tileImg = (j: Jump) => (j.img || j.kind !== 'demo' || !j.demo ? j.img : soundCover({ art: null, kind: j.demo.kind, id: j.demo.id }));
 const isRound = (j: Jump) => !!j.round && j.kind !== 'live' && j.kind !== 'session';
 const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
 const inLine = (taken?: number, spots?: number) => (spots ? (taken ?? 0) + ' of ' + spots + ' in' : '');
