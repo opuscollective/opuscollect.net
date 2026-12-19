@@ -11,6 +11,7 @@ import SoundRow from '@/components/sounds/SoundRow.astro';
 import { NEEDS, AUDIENCE, ago, needLabel, playerHtml, linkPlayerHtml, sizeLabel, type NeedKey } from '@/lib/demos';
 import { INSTRUMENTS, KEY_NOTES, MOODS, SOUND_GROUPS, SOUND_KINDS, SOUNDS_ENABLED, instrumentLabel, kindLabel, kindPlural, moodLabel, parseKey } from '@/lib/sounds';
 import { soundGlyph } from '@/lib/sound-glyphs';
+import { soundCover } from '@/lib/sound-cover';
 import { FILTER_PARAMS, activeChips, hrefWithout, readSoundQuery, toFilter } from '@/lib/sound-filters';
 import { demosReady, hasPostColumns, listMyDemos, listPublicDemos, listSaved, soundsReady, type DemoCard } from '@/server/demos';
 import '@/styles/app.css';
@@ -46,6 +47,7 @@ try {
 const needsLine = (n: NeedKey[]) => n.map(needLabel).join(', ');
 const player = (d: DemoCard) => d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : d.current ? playerHtml({ src: d.current.src, title: d.title, by: d.owner.name, ms: d.current.ms, peaks: d.current.peaks, size: 'sm' }) : '';
 const facts = (d: DemoCard) => [d.bpm ? d.bpm + ' BPM' : '', d.musicKey, d.genre, d.mood ? moodLabel(d.mood) : '', d.instrument ? instrumentLabel(d.instrument) : ''].filter(Boolean).join(' · ');
+const bg = (u: string) => 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")';
 const askedWord = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Not this time' } as const;
 const chips = activeChips(f);
 const curSp = new URLSearchParams(sp); curSp.set('tab', 'explore');
@@ -147,18 +149,7 @@ const yoursCount = my ? my.mine.length : 0;
             {f.need && <input type="hidden" name="need" value={f.need} />}
             {f.q && <input type="hidden" name="q" value={f.q} />}
             <div class="snd-ctls">
-              {typed && (
-                <details class="snd-pop" data-pop>
-                  <summary class:list={['snd-ctl', { 'is-on': !!f.kind }]}><span>{f.kind ? kindLabel(f.kind) : 'Type'}</span><Fragment set:html={down} /></summary>
-                  <div class="snd-pop__body menu">
-                    <label class="field"><span>Type</span>
-                      <select class="input" name="kind"><option value="">Any type</option>
-                        {(Object.keys(SOUND_GROUPS) as (keyof typeof SOUND_GROUPS)[]).map((g) => <optgroup label={SOUND_GROUPS[g]}>{SOUND_KINDS.filter((k) => k.group === g).map((k) => <option value={k.key} selected={f.kind === k.key}>{k.label}</option>)}</optgroup>)}
-                      </select></label>
-                    <button class="btn-app btn-app--sm btn-app--block" type="submit">Apply</button>
-                  </div>
-                </details>
-              )}
+              {typed && f.kind && <input type="hidden" name="kind" value={f.kind} />}
               <details class="snd-pop" data-pop>
                 <summary class:list={['snd-ctl', { 'is-on': !!bpmLabel }]}><span>{bpmLabel || 'BPM'}</span><Fragment set:html={down} /></summary>
                 <div class="snd-pop__body menu">
@@ -236,19 +227,18 @@ const yoursCount = my ? my.mine.length : 0;
             )
           ) : (
             <>
-              <p class="snd-count" aria-live="polite">{open.length >= 60 ? '60+' : open.length} {open.length === 1 ? 'sound' : 'sounds'}</p>
-              <ul class="dmo dmo--even" role="list">
+              {/* Artwork first (Bogo 2026-12-19: cleaner, fewer words): the cover, the name, who and what it is, one line of facts, the player. */}
+              <ul class="dmo dmo--even snd-cards" role="list">
                 {open.map((d) => (
-                  <li class="dmc">
-                    <div class="dmc__top">
-                      <Person name={d.owner.name} href={d.owner.handle ? '/' + d.owner.handle : null} photo={d.owner.photo} size="sm" />
-                      <span class="dmc__when">{ago(d.updatedAt)}</span>
+                  <li class="dmc snd-card">
+                    <div class="snd-card__h">
+                      <a class="snd-card__art" href={d.href} style={bg(soundCover(d))} aria-label={'Open ' + d.title} tabindex="-1"></a>
+                      <div class="snd-card__b">
+                        <a class="dmc__t" href={d.href}>{d.title}</a>
+                        <p class="snd-card__by">{d.owner.handle ? <a href={'/' + d.owner.handle}>{d.owner.name}</a> : d.owner.name}{typed && ' · ' + kindLabel(d.kind)}</p>
+                        {(d.needs.length > 0 || facts(d)) && <p class="snd-card__m">{d.needs.length > 0 ? 'Needs ' + needsLine(d.needs).toLowerCase() : facts(d)}</p>}
+                      </div>
                     </div>
-                    {typed && <p class="snd-kind">{kindLabel(d.kind)}</p>}
-                    <a class="dmc__t" href={d.href}>{d.title}</a>
-                    {facts(d) && <p class="snd-facts">{facts(d)}</p>}
-                    {d.needs.length > 0 && <p class="dmc__need"><b>Needs</b> {needsLine(d.needs)}</p>}
-                    {d.context && <p class="dmc__ctx">{d.context}</p>}
                     <Fragment set:html={player(d)} />
                   </li>
                 ))}

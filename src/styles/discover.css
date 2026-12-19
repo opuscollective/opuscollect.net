@@ -287,3 +287,30 @@
 .dv-ppl a:focus-visible { outline: none; }
 .dv-ppl a:focus-visible .dv-ppl__ph { outline: var(--focus-ring); outline-offset: 3px; }
 @media (min-width: 641px) { .dv-ppl { margin-inline: 0; padding-inline: 0; } }
+
+/* ── More visual, fewer words (Bogo 2026-12-19: "Discover should be more visual", "too many words"). The lead is its
+   picture beside the name, who made it, what it needs and a slim player; no description, no Open button, no reason
+   line. Sounds in the row lead with their picture too. Releases are cover, title, artist. */
+.dv .dv-lead { position: relative; display: grid; grid-template-columns: clamp(104px, 26vw, 196px) minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 28px); }
+.dv-lead__art { display: block; aspect-ratio: 1; border-radius: var(--r-card); background: var(--fill-2) center / cover no-repeat; box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .55); }
+.dv-lead__b { display: grid; gap: var(--s-3); min-width: 0; padding-right: 28px; }
+.dv .dv-lead__t { font-size: clamp(1.375rem, 1.1rem + 1.2vw, 1.75rem); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dv-lead__k { font-size: var(--fs-sub); color: var(--text-2); }
+.dv-lead__b .dp { min-width: 0; padding-right: 0; margin-right: -28px; }
+.dv .dv-lead > .dv-x { position: absolute; top: -6px; right: -10px; margin: 0; }
+.dv-lead.is-hidden { display: block; }
+@media (max-width: 520px) { .dv .dv-lead { align-items: start; } .dv-lead__b .dp { grid-column: 1 / -1; } }
+.dv-dm { width: min(300px, 80vw); }
+.dv-dm__h { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); }
+.dv-dm__art { display: block; width: 56px; height: 56px; border-radius: var(--r-xs); background: var(--fill-2) center / cover no-repeat; }
+.dv-dm__b { display: grid; gap: 2px; min-width: 0; }
+.dv-dm__b .dv-dm__t { min-height: 0; padding: 0; font-size: var(--fs-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-dm__b small { color: var(--text-2); font-size: var(--fs-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A cover's hide control waits for the pointer, so a row of artwork is only artwork (touch keeps it). */
+@media (hover: hover) { .dv-wk .dv-x--on, .dv-st .dv-x--on { opacity: 0; transition: opacity var(--m-hover) ease; } .dv-wk:hover .dv-x--on, .dv-st:hover .dv-x--on, .dv-x--on:focus-visible { opacity: 1; } }
+.dv .dv-lead > .dv-lead__art { grid-column: 1; }
+.dv .dv-lead > .dv-lead__b { grid-column: 2; }
+.dv .dv-ppl { margin-inline: 0; padding-inline: 2px; }
+.dv-ppl small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Touch: the hide control on a cover is small to the eye, still a full target. */
+@media (hover: none) { .dv-wk .dv-x--on, .dv-st .dv-x--on { width: 28px; height: 28px; } .dv-wk .dv-x--on svg, .dv-st .dv-x--on svg { width: 14px; height: 14px; } .dv-wk .dv-x--on::after, .dv-st .dv-x--on::after { inset: -8px; } }

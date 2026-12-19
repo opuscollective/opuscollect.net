@@ -255,6 +255,7 @@ dialog.sheet { overscroll-behavior: contain; }
 dialog.sheet:not(:has(.sheet__body))[open] { overflow-y: auto; }
 /* While a sheet or the drawer is open the page behind keeps its place (ui.ts lockScroll). */
 html.scroll-locked, html.scroll-locked body { overflow: hidden; overscroll-behavior: none; }
+html.scroll-locked--gutter { scrollbar-gutter: stable; }
 @media (max-width: 640px) {
   dialog.sheet::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; } /* nothing live-blurred behind a moving sheet */
   html[data-motion='fluid'] dialog.sheet.is-closing { animation-name: sheet-down; }

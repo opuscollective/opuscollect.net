@@ -229,3 +229,17 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .hj-t__pic { transform-origin: 50% 100%; transition: transform calc(450ms * var(--m-scale)) var(--m-pop), box-shadow calc(300ms * var(--m-scale)) ease; }
 .hj-t.is-on .hj-t__pic { transform: scale(1.045); }
 .hj-amb i { transition: opacity calc(900ms * var(--m-scale)) var(--m-arrive); }
+
+/* ---- Polish (Bogo 2026-12-19: "make home look really nice") ----
+   Nothing on Home that says nothing: the caught-up line shows only when the bell lands on it. My Opus is an even
+   grid of doors instead of pills that wrap unevenly. The Line's ticks stand clear of its caption. */
+.hj-none:not(:target) { display: none; }
+.hj-mine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hj-mi { display: flex; height: 52px; padding: 0 16px 0 14px; gap: 12px; border-radius: var(--r-card); background: color-mix(in srgb, var(--text) 4%, transparent); transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
+.hj-mi span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.hj-mi:active { transform: scale(var(--m-press)); }
+@media (hover: hover) { .hj-mi:hover { background: color-mix(in srgb, var(--text) 8%, transparent); } }
+@media (min-width: 700px) { .hj-mine { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } }
+.hj-line__k { margin-bottom: 26px; }
+.hj-agenda, .hj-sec { margin-top: clamp(32px, 4.4vw, 48px); }
+.hj-head { margin-bottom: clamp(20px, 3vw, 32px); }

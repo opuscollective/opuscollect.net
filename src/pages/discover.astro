@@ -17,7 +17,7 @@ import Atmosphere from '@/components/ui/Atmosphere.astro';
 import { ago, needLabel, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { lookingLine } from '@/lib/discover';
 import { SCOPES } from '@/lib/discover-search';
-import { kindLabel } from '@/lib/sounds';
+import { soundCover } from '@/lib/sound-cover';
 import { INTENTS } from '@/lib/intent';
 import { facePic } from '@/lib/person';
 import { esc } from '@/lib/html';
@@ -134,20 +134,16 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           )}
 
           {b === 'lead' && d.lead && (
-            <article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
-              <div class="dv-lead__top">
-                <p class="dv-lead__k">{d.lead.item.needs.length ? <><span class="dv-k">Needs</span>{' '}{needs(d.lead.item)}</> : <span class="dv-k">{kindLabel(d.lead.item.card.kind)}</span>}</p>
-                <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
+<article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
+              {/* Artwork first, few words (Bogo 2026-12-19): the picture, the name, who, what it needs, the player. The name opens it. */}
+              <a class="dv-lead__art" href={d.lead.item.card.href} style={bg(soundCover(d.lead.item.card))} aria-label={'Open ' + d.lead.item.card.title} tabindex="-1"></a>
+              <div class="dv-lead__b">
+                <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
+                <Person size="sm" pid={d.lead.item.ownerPid} name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} />
+                {d.lead.item.needs.length > 0 && <p class="dv-lead__k"><span class="dv-k">Needs</span>{' '}{needs(d.lead.item)}</p>}
+                <Fragment set:html={player(d.lead.item, 'sm')} />
               </div>
-              {d.lead.item.card.art && <img class="dm-thumb" src={d.lead.item.card.art} alt="" width="56" height="56" loading="lazy" />}
-              <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
-              <Person pid={d.lead.item.ownerPid} name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} line={[d.lead.item.ownerCity, d.lead.item.genre, ago(d.lead.item.at)].filter(Boolean).join(' · ')} />
-              {d.lead.item.card.context && <p class="dv-lead__ctx">{d.lead.item.card.context}</p>}
-              <Fragment set:html={player(d.lead.item, 'lg')} />
-              <div class="dv-lead__foot">
-                <a class="btn-app btn-app--sm" href={d.lead.item.card.href}>Open</a>
-                {d.lead.why && !d.lead.why.startsWith('Needs') && <span class="dv-why">{d.lead.why}</span>}
-              </div>
+              <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
             </article>
           )}
 
@@ -184,17 +180,14 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
             <section class="dv-sec" aria-labelledby="dv-demos">
               <div class="sec-head"><h2 id="dv-demos">Sounds</h2><a href="/sounds?tab=explore">See all</a></div>
               <ul class="shelf dv-shelf dv-demos" role="list">
-                {d.demos.map(({ item: x, why }) => (
+                {d.demos.map(({ item: x }) => (
                   <li class="dv-dm" data-item={x.key}>
-                    <div class="dv-dm__top">
-                      <Person name={x.ownerName} href={x.card.owner.handle ? '/' + x.card.owner.handle : null} photo={x.card.owner.photo} size="sm" pid={x.ownerPid} />
+                    <div class="dv-dm__h">
+                      <a class="dv-dm__art" href={x.card.href} style={bg(soundCover(x.card))} aria-label={'Open ' + x.card.title} tabindex="-1"></a>
+                      <div class="dv-dm__b"><a class="dv-dm__t" href={x.card.href}>{x.card.title}</a><small>{x.ownerName}</small></div>
                       <button class="dv-x" type="button" data-hide={x.key} aria-label={'Hide ' + x.card.title} set:html={X} />
                     </div>
-                    {x.card.art && <img class="dm-thumb" src={x.card.art} alt="" width="56" height="56" loading="lazy" />}
-                    <a class="dv-dm__t" href={x.card.href}>{x.card.title}</a>
-                    {x.needs.length > 0 && <p class="dv-dm__need"><span class="dv-k">Needs</span>{needs(x)}</p>}
                     <Fragment set:html={player(x, 'sm')} />
-                    {why && <small class="dv-why">{why}</small>}
                   </li>
                 ))}
               </ul>
@@ -261,14 +254,13 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
             <section class="dv-sec" aria-labelledby="dv-works">
               <div class="sec-head"><h2 id="dv-works">Releases</h2></div>
               <ul class="shelf dv-shelf dv-works" role="list">
-                {d.works.map(({ item: w, why }) => (
+                {d.works.map(({ item: w }) => (
                   <li class="dv-wk" data-item={w.key}>
                     <a class="dv-wk__a" href={w.href}>
                       <span class:list={['dv-wk__art', { 'st-blank': !w.cover }]} style={bg(w.cover)} role="img" aria-label={'Cover of ' + w.title}></span>
                       <b>{w.title}</b>
-                      <small>{[w.artist, w.year].filter(Boolean).join(' · ')}</small>
+                      <small>{w.artist}</small>
                     </a>
-                    {why && <small class="dv-why">{why}</small>}
                     <button class="dv-x dv-x--on" type="button" data-hide={w.key} aria-label={'Hide ' + w.title} set:html={X} />
                   </li>
                 ))}

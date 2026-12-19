@@ -52,12 +52,15 @@ let locks = 0, lockY = 0;
 export function lockScroll(): void {
   if (locks++) return;
   lockY = window.scrollY;
-  document.documentElement.classList.add('scroll-locked');
+  const root = document.documentElement;
+  // A classic scrollbar takes width: keep its space while locked, so the page and the side bar do not jump sideways.
+  root.classList.toggle('scroll-locked--gutter', window.innerWidth - root.clientWidth > 0);
+  root.classList.add('scroll-locked');
 }
 export function unlockScroll(): void {
   if (!locks || --locks) return;
   const root = document.documentElement;
-  root.classList.remove('scroll-locked');
+  root.classList.remove('scroll-locked', 'scroll-locked--gutter');
   if (Math.abs(window.scrollY - lockY) > 1) { const b = root.style.scrollBehavior; root.style.scrollBehavior = 'auto'; window.scrollTo(0, lockY); root.style.scrollBehavior = b; }
 }
 

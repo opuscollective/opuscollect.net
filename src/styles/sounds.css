@@ -72,3 +72,25 @@ ul.shelf.snd-types { margin: 0 0 var(--s-5); padding: 2px 0 6px; scroll-padding-
 .snd-pchips button[aria-pressed='true'] { background: var(--text); color: var(--bg); }
 .snd-pchips button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 @media (hover: hover) { .snd-pchips button:hover:not([aria-pressed='true']) { background: var(--fill-2); color: var(--text); } }
+
+/* Cleaner pass (Bogo 2026-12-19): the types are one row of quiet pills (glyph and name on a line), and a sound in
+   Explore leads with its picture: cover, name, who and what, one line, the player. */
+ul.shelf.snd-types { margin-bottom: var(--s-3); gap: var(--s-2); }
+.snd-tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: auto; min-height: var(--h-ctl-sm); padding: 0 14px 0 12px; border-radius: var(--r-pill); white-space: nowrap; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.snd-tile[aria-current] { box-shadow: none; }
+.snd-tile__g svg { width: 16px; height: 16px; }
+@media (max-width: 640px) { .snd-tile { width: auto; } }
+.snd-bar { margin-bottom: var(--s-5); }
+.snd-ctl { background: none; padding: 0 12px; color: var(--text-2); }
+.snd-card.dmc { gap: var(--s-4); padding: var(--s-4); }
+.snd-card__h { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--s-4); }
+.snd-card__art { display: block; width: 72px; height: 72px; border-radius: var(--r-xs); background: var(--fill-2) center / cover no-repeat; }
+.snd-card__b { display: grid; gap: 2px; min-width: 0; }
+.snd-card .dmc__t, .dmo--even > .snd-card:first-child .dmc__t { font-size: var(--fs-sec); letter-spacing: -0.015em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd-card__by, .snd-card__m { margin: 0; font-size: var(--fs-sub); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snd-card__by a { color: inherit; text-decoration: none; }
+.snd-card__by a:hover { color: var(--text); }
+.snd-card__m { color: var(--text-3); font-size: var(--fs-meta); }
+.snd-card.dmc .dp { margin-top: 0; padding-top: 0; }
+.snd-card.dmc .dp--sm .dp__wave, .dmo--even > .snd-card:first-child .dp--sm .dp__wave { height: 40px; }
+.snd-card.dmc .dp--sm .dp__play { width: 40px; height: 40px; }
