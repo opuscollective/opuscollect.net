@@ -112,3 +112,58 @@ export async function cropPhoto(file: File, size = 800): Promise<Blob | null> {
     requestAnimationFrame(draw);
   });
 }
+
+/**
+ * Lets the member choose which band of their banner shows. The image is kept whole in storage; this only picks the
+ * vertical anchor (0 = top, 100 = bottom) used as `object-position` on the profile. Drag, arrow keys or the slider.
+ * Resolves with the new anchor, or null if they cancel.
+ */
+export function positionBanner(src: string, start = 50): Promise<number | null> {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'sheet';
+  dlg.setAttribute('aria-label', 'Position your banner');
+  dlg.innerHTML = `
+    <div class="sheet__head"><h2>Position your banner</h2></div>
+    <div class="sheet__body" style="display:grid;gap:16px">
+      <div data-stage tabindex="0" role="img" aria-label="Banner preview. Drag up or down, or use the arrow keys." style="position:relative;width:100%;aspect-ratio:4/1;overflow:hidden;border-radius:var(--r-md);background:var(--fill-2);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none">
+        <img data-img alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none">
+      </div>
+      <label style="display:flex;align-items:center;gap:12px;font-size:var(--fs-sub)">Position
+        <input data-y type="range" min="0" max="100" step="1" style="flex:1;min-height:44px;accent-color:var(--text)" aria-label="Vertical position">
+      </label>
+    </div>
+    <div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-cancel>Cancel</button><button type="button" class="btn-app" data-done>Save</button></div>`;
+  document.body.append(dlg);
+  const stage = dlg.querySelector<HTMLElement>('[data-stage]')!;
+  const img = dlg.querySelector<HTMLImageElement>('[data-img]')!;
+  const range = dlg.querySelector<HTMLInputElement>('[data-y]')!;
+  let y = Math.min(100, Math.max(0, Math.round(start)));
+  const draw = () => { y = Math.min(100, Math.max(0, Math.round(y))); img.style.objectPosition = `50% ${y}%`; range.value = String(y); };
+  img.src = src;
+  // How far the image overflows the stage, in pixels: dragging that far moves the anchor from 0 to 100.
+  const overflow = () => {
+    if (!img.naturalWidth) return 1;
+    const shown = stage.clientWidth / img.naturalWidth * img.naturalHeight;
+    return Math.max(1, shown - stage.clientHeight);
+  };
+  let drag: { id: number; y0: number; v0: number } | null = null;
+  stage.addEventListener('pointerdown', (e) => { if (!img.naturalWidth) return; stage.setPointerCapture(e.pointerId); drag = { id: e.pointerId, y0: e.clientY, v0: y }; stage.style.cursor = 'grabbing'; });
+  stage.addEventListener('pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; y = drag.v0 - (e.clientY - drag.y0) / overflow() * 100; draw(); });
+  const up = () => { drag = null; stage.style.cursor = 'grab'; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') y -= 4; else if (e.key === 'ArrowDown') y += 4; else return;
+    e.preventDefault(); draw();
+  });
+  range.addEventListener('input', () => { y = Number(range.value); draw(); });
+  draw();
+  return new Promise<number | null>((resolve) => {
+    let settled = false;
+    const finish = (v: number | null) => { if (settled) return; settled = true; dlg.close(); setTimeout(() => dlg.remove(), 400); resolve(v); };
+    dlg.querySelector('[data-cancel]')!.addEventListener('click', () => finish(null));
+    dlg.addEventListener('cancel', () => finish(null));
+    dlg.addEventListener('close', () => finish(null));
+    dlg.querySelector('[data-done]')!.addEventListener('click', () => finish(y));
+    dlg.showModal();
+  });
+}

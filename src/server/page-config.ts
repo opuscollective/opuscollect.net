@@ -2,6 +2,7 @@
  * Page settings: how a member's public page is presented (tagline, featured work, link buttons, which sections show
  * and in what order). Stored in KV as `page:<profileId>` so it needs no database change.
  */
+import { cleanBannerY } from '@/lib/banner';
 import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
@@ -29,7 +30,10 @@ export interface PageConfig { tagline: string; featured: string | null; links: P
   /** The year the member started creating (0 = not said). Kept as a year so "N years" stays right over time. Public. */
   since: number;
   /** Demo order on the profile (Demo ids, the member's own order; others follow newest first). */
-  demoOrder: string[] }
+  demoOrder: string[];
+  /** Where the banner (profiles.cover_key) is anchored vertically, 0 = top, 100 = bottom. The image is never cropped
+   *  in storage; this only picks which band shows. */
+  bannerY: number }
 export const MAX_PINS = 4;
 export const MAX_CITIES = 24;
 const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_ID.get(v)?.kind === 'metro';
@@ -39,7 +43,7 @@ export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); ret
 /** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
 export const yearsLine = (since: number) => creatingSince(since);
 
-export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [] };
+export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50 };
 
 export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_SECTIONS): PageConfig {
   const keys = Object.keys(sections);
@@ -69,7 +73,7 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
   const pins = [...new Set((Array.isArray(o.pins) ? o.pins : []).map(key).filter(Boolean))].slice(0, MAX_PINS);
   return { tagline, featured, links, order, hide, essentials, notes, accent: key(o.accent), backdrop: key(o.backdrop), title: key(o.title), pins,
     away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since),
-    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40) };
+    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40), bannerY: cleanBannerY(o.bannerY) };
 }
 
 const SINCE_KEY = 'since:v1';

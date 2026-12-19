@@ -133,7 +133,9 @@ const featuredWork = record.find((x) => x.id === picks.featured) ?? null;
 const essentialIds = new Set(essentials.map((x) => x.id));
 const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
 // The landing-page top (Bogo 2026-12-03, his own site as the reference): one large picture that fades into the page.
-const ownPhoto = photo ?? (p.coverKey ? mediaUrl(p.coverKey) : null);
+// The banner is its own picture now (Bogo 2026-12-19), never a stand-in for the portrait.
+const ownPhoto = photo;
+const banner = p.coverKey ? mediaUrl(p.coverKey) : null;
 const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includes(k);
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const founder = p.distinction === 'founder';
@@ -310,14 +312,20 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
-    <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />
-    <div class:list={['op', { 'is-editing': editing }]}>
+    {!banner && <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />}
+    <div class:list={['op', { 'is-editing': editing, 'has-banner': !!banner }]}>
+      {/* The member's own banner, shown sharp and whole across the top; they choose which band shows (bannerY). */}
+      {banner && (
+        <div class="pf-bn">
+          <img src={banner} alt="" width="1600" height="400" decoding="async" fetchpriority="high" style={`object-position:50% ${page.bannerY}%`} />
+        </div>
+      )}
       {/* Identity: the person first. A round portrait, the name as the largest type on the page, what they do, where
           they are, and the actions, all read in one glance. Everything else about them lives in the side column. */}
       <header class:list={['pf-hd', { 'has-tag': !!page.tagline }]}>
         <div class:list={['pf-hd__av', { 'is-art': !ownPhoto && !!hero, 'st-blank': !hero }]} style={`view-transition-name:pf-${p.handle}`}>
           {hero
-            ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority="high" />
+            ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority={banner ? "auto" : "high"} />
             : <span class="sr-only">No photo yet</span>}
         </div>
         <div class="pf-hd__id">
@@ -1147,6 +1155,19 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   }
   @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i { transition: none !important; } }
   @media (max-width: 430px) { .pf-bio__more, .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } .pf-bio__more { display: inline-flex; align-items: center; } summary[aria-label^="Opus Verified"] { display: inline-grid; place-items: center; min-width: var(--h-ctl); min-height: var(--h-ctl); margin: -10px; } }
+
+  /* Banner (Bogo 2026-12-19): the member's own wide image above the header. Sharp, never blurred or washed; the
+     portrait overlaps its lower edge on a ring of the page colour. With no banner the page keeps its artwork light. */
+  .pf-bn { position: relative; aspect-ratio: 4 / 1; max-height: 320px; width: 100%; margin: 0 0 clamp(20px, 2vw, 28px); overflow: hidden; border-radius: var(--r-lg); background: var(--fill); }
+  .pf-bn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .op.has-banner .pf-hd { align-items: end; }
+  .op.has-banner .pf-hd__av { align-self: start; margin-top: calc(clamp(128px, 11.5vw, 168px) * -0.4 - clamp(20px, 2vw, 28px)); box-shadow: 0 0 0 5px var(--bg); margin-left: clamp(16px, 2vw, 28px); }
+  /* The banner starts below the page's top edge, so the band that content scrolls under never fades it. */
+  @media (min-width: 961px) { :global(html.is-signed-in) .op.has-banner { padding-top: calc(var(--edge-top, 44px) + 18px); } }
+  @media (max-width: 640px) {
+    .pf-bn { aspect-ratio: 5 / 2; max-height: none; margin: 4px 0 0; border-radius: var(--r-md); }
+    .op.has-banner .pf-hd__av { margin-top: -48px; margin-left: 16px; box-shadow: 0 0 0 4px var(--bg); }
+  }
 </style>
 
 <script>
