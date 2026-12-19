@@ -371,6 +371,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 - 2026-12-16: Bogo approved Demos becoming Sounds (all eleven types, navigation option B) on a preview build; see Part 1 "Sounds". Wherever older text says the Demos tab or rail item, read Sounds.
 
+- 2026-12-19 (3 PM CT): Bogo: "How come there's no banners on the profiles?" then "push the banner to production". The banner (`profiles.cover_key`, uploaded in Edit profile, already stored in R2 with metadata stripped) is now drawn on the profile: a sharp 4:1 band above the header (5:2 on phones, max 320px), the portrait overlapping its lower edge on a ring of the page colour, starting below the top edge so nothing fades it. The member picks which band shows (`bannerY` 0 to 100 in the KV page settings, `positionBanner` sheet in `src/scripts/image.ts`, saved with `/api/page` `{ bannerOnly: true, bannerY }`); the image is never cropped. With a banner the artwork light (`Atmosphere`) is not drawn; without one the page is unchanged. The banner is no longer used as a stand-in portrait. Groups have no banner yet (needs a place to store it). No migration.
+
 Everything below is reference (stack, commands) and the dated record of decisions. Later entries supersede earlier ones, and Part 1 supersedes all of it.
 
 ## Profile redesign (2026-12-14, thread "Redesign the Opus Profile")
