@@ -26,7 +26,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
       <header class="pe-head">
         <div>
           <h1 class="app__title">{p ? 'Edit your profile' : 'Four things. That’s all.'}</h1>
-          {!p && <p class="app__lead">A photo, your name, what you do and where.</p>}
+          {!p && <p class="app__lead">Your name, what you do and where. A photo is optional.</p>}
         </div>
         <p class="pe-state" data-state>
           {p?.status === 'published'
@@ -286,7 +286,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
 
 <script>
   import { bindForm, values } from '@/scripts/form';
-  import { prepareImage } from '@/scripts/image';
+  import { prepareImage, cropPhoto } from '@/scripts/image';
 
   type Row = Record<string, string>;
   const data = JSON.parse(document.getElementById('profile-data')!.textContent || 'null') as null | {
@@ -445,7 +445,8 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
       if (slot === 'cover') { upStatus.textContent = 'Save your profile first, then add a banner.'; input.value = ''; return; }
       // No profile yet: keep the cleaned photo here and upload it right after the first save.
       try {
-        pendingPhoto = await prepareImage(file, 800, 'square');
+        pendingPhoto = await cropPhoto(file, 800);
+        if (!pendingPhoto) { input.value = ''; return; }
         const el = document.querySelector<HTMLElement>('[data-photo-preview]')!;
         el.style.backgroundImage = `url(${URL.createObjectURL(pendingPhoto)})`; el.textContent = '';
         upStatus.textContent = 'Photo ready. It uploads when you save.';
@@ -455,7 +456,8 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
     upStatus.textContent = 'Preparing image…';
     try {
       // Re-encode in the browser: resizes, fixes orientation and drops all metadata (including GPS) before upload.
-      const blob = await prepareImage(file, slot === 'photo' ? 800 : 2000, slot === 'photo' ? 'square' : 'free');
+      const blob = slot === 'photo' ? await cropPhoto(file, 800) : await prepareImage(file, 2000, 'free');
+      if (!blob) { upStatus.textContent = ''; return; }
       upStatus.textContent = 'Uploading…';
       const r = await fetch(`/api/profile/image?slot=${slot}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
       const d = await r.json().catch(() => ({}));

@@ -35,7 +35,7 @@ export async function nextSteps(env: Env, user: SessionUser, max = 3): Promise<{
 
   if (!p) { add({ key: 'profile', title: 'Set up your profile', line: 'About a minute.', href: '/start', act: 'Start' }); return { steps, intent, city: null }; }
   if (!user.emailConfirmed) add({ key: 'email', title: 'Confirm your email', line: 'Then you can connect.', href: '/start', act: 'Confirm' });
-  if (p.status !== 'published') add({ key: 'live', title: p.photo_key ? 'Publish your page' : 'Add a photo to go live', line: 'Only you can see it now.', href: '/account/profile', act: 'Finish' });
+  if (p.status !== 'published') add({ key: 'live', title: 'Publish your page', line: 'Only you can see it now.', href: '/account/profile', act: 'Finish' });
   if (steps.length) return { steps: steps.slice(0, max), intent, city: p.city };
 
   const demos = await demosOn(db);
@@ -90,7 +90,6 @@ export async function emptyAction(env: Env, user: SessionUser): Promise<Action> 
   const db = env.DB;
   const p = await db.prepare("SELECT photo_key FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null }>().catch(() => null);
   if (!p) return { key: 'profile', label: 'Set up your profile', href: '/start' };
-  if (!p.photo_key) return { key: 'photo', label: 'Add a photo', href: '/account/profile' };
   const works = (await db.prepare('SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ?').bind(user.id).first<{ n: number }>().catch(() => null))?.n ?? 0;
   if (!works) return { key: 'work', label: 'Add your first work', href: '/works/add' };
   if (DEMOS_ENABLED && user.emailVerified && (await demosOn(db).catch(() => false))) return { key: 'demo', label: 'Upload sound', href: '/sounds/new' };

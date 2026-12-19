@@ -127,14 +127,13 @@ export interface SaveInput {
   collaborations?: unknown; portfolio?: unknown; publish?: unknown;
 }
 
-/** What's still missing before a profile can be published. Two-minute rule: email, name, photo, specialty and city. Genres, bio and the rest are optional. */
+/** What's still missing before a profile can be published. Two-minute rule: email, name, specialty and city. A photo is optional (the quiet Opus mark stands in); genres, bio and the rest too. */
 export function missingForPublish(p: ProfileData, emailVerified: boolean): string[] {
   const m: string[] = [];
   if (!emailVerified) m.push('Confirm your email address');
   if (!p.displayName) m.push('Artist or professional name');
   if (!p.primarySpecialty) m.push('Primary specialty');
   if (!p.placeId) m.push('City');
-  if (!p.photoKey) m.push('Profile photo');
   return m;
 }
 
@@ -358,8 +357,6 @@ export async function removeImage(env: Env, user: SessionUser, slot: 'photo' | '
   if (!profile) return;
   const old = slot === 'photo' ? profile.photoKey : profile.coverKey;
   if (!old) return;
-  // A published profile must keep a photo; unpublish or replace it instead.
-  if (slot === 'photo' && profile.status === 'published') throw new HttpError(400, 'Published profiles need a photo. Upload a new one to replace it.');
   await env.DB.prepare(`UPDATE profiles SET ${slot === 'photo' ? 'photo_key' : 'cover_key'} = NULL, updated_at = ? WHERE id = ?`).bind(now(), profile.id).run();
   await env.MEDIA.delete(old);
 }

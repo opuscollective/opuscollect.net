@@ -1,7 +1,7 @@
 ---
 /**
  * Quick setup after joining, in one screen: photo, name, what you do and where. Saving it publishes the profile
- * (a photo is the only thing that can hold it back), so a new member is in World within the two-minute rule.
+ * (a photo is optional), so a new member is in World within the two-minute rule.
  * Then the Releases step (Bogo 2026-12-15: "importing your discography should be a step that HAS to happen... they have
  * the option to do it later but it should be a step"): /works/spotify?from=start, once, with "Do it later".
  * Then: "Your page is live", with the next things to do.
@@ -83,8 +83,8 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
                 <span class="st__plus" aria-hidden="true">+</span>
               </label>
               <div class="st__photo-txt">
-                <b data-photo-label>{profile?.photoKey ? 'Your photo' : 'Add your photo'}</b>
-                <small data-photo-status role="status">People connect with faces.</small>
+                <b data-photo-label>{profile?.photoKey ? 'Your photo' : 'Photo (optional)'}</b>
+                <small data-photo-status role="status">Add one now or later.</small>
                 <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-photo-btn>{profile?.photoKey ? 'Change photo' : 'Choose a photo'}</button>
               </div>
             </div>
@@ -173,7 +173,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
 
 <script>
   import { status, values } from '@/scripts/form';
-  import { prepareImage } from '@/scripts/image';
+  import { cropPhoto } from '@/scripts/image';
 
   const form = document.querySelector<HTMLFormElement>('[data-basics]');
   if (form) {
@@ -182,12 +182,12 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
     const photoStatus = form.querySelector<HTMLElement>('[data-photo-status]')!;
     let photo: Blob | null = null;
     const hasPhoto = () => !!photo || form.dataset.hasPhoto === '1';
-    // Without a photo the profile can be saved but not shown in World, and the button says so.
+    // A photo is optional: without one people see the quiet Opus mark, and it can be added any time.
     const canPublish = form.dataset.canPublish === '1';
     const label = () => {
       if (!canPublish) { go.textContent = 'Continue'; fine.textContent = 'Saved as a draft. You’ll appear in World once you confirm your email.'; return; }
-      go.textContent = hasPhoto() ? 'Go live in World' : 'Save for now';
-      fine.textContent = hasPhoto() ? 'Your page goes public when you press this. You can unpublish any time.' : 'Add a photo to go live in World. Without one, this saves as a draft only you can see.';
+      go.textContent = 'Go live in World';
+      fine.textContent = 'Your page goes public when you press this. You can unpublish any time.';
     };
     label();
     // What was typed is kept until the profile is saved, so leaving and coming back (a call, a tab, a reload) loses nothing (QA D15).
@@ -220,18 +220,18 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
       const input = e.target as HTMLInputElement;
       const file = input.files?.[0];
       if (!file) return;
-      // Show it at once, from the chosen file; then swap in the cleaned copy that will actually be uploaded.
-      const quick = URL.createObjectURL(file);
-      face.style.backgroundImage = `url(${quick})`; face.classList.add('has-photo'); photoStatus.textContent = 'Getting it ready…';
+      photoStatus.textContent = 'Getting it ready…';
       try {
-        // Re-encoded in the browser: resized, squared, and stripped of location data before it leaves the device.
-        photo = await prepareImage(file, 800, 'square');
-        face.style.backgroundImage = `url(${URL.createObjectURL(photo)})`; URL.revokeObjectURL(quick);
+        // Framed by the member, then re-encoded in the browser: resized, squared, and stripped of location data.
+        const framed = await cropPhoto(file, 800);
+        if (!framed) { photoStatus.textContent = hasPhoto() ? 'Your photo' : 'Add one now or later.'; input.value = ''; return; }
+        photo = framed;
+        face.style.backgroundImage = `url(${URL.createObjectURL(photo)})`; face.classList.add('has-photo');
         setLabels();
         photoStatus.textContent = 'Looks good. That’s how people will see you.';
         photoStatus.classList.remove('is-bad');
       } catch (err) {
-        face.classList.remove('has-photo'); if (form.dataset.hasPhoto !== '1') face.style.backgroundImage = '';
+        if (form.dataset.hasPhoto !== '1' && !photo) { face.classList.remove('has-photo'); face.style.backgroundImage = ''; }
         photoStatus.textContent = err instanceof Error ? err.message : 'That image could not be read. Try a JPEG or PNG.'; photoStatus.classList.add('is-bad');
       }
       input.value = ''; label();
@@ -283,7 +283,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
           form.dataset.hasPhoto = '1'; photo = null;
           window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: ((await r.json().catch(() => ({}))) as { url?: string }).url ?? undefined } }));
         }
-        if (hasPhoto() && canPublish) { await save(true); try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.href = '/start'; }
+        if (canPublish) { await save(true); try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.href = '/start'; }
         else location.href = canPublish ? '/account/profile' : '/start';
       } catch (err) {
         const field = (err as { field?: string }).field;
