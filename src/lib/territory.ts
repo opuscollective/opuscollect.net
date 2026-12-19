@@ -106,3 +106,23 @@ export function nextText(s: Score, city: string): string {
   const who = s.next.need === 1 ? '1 more person' : `${s.next.need.toLocaleString('en-US')} more people`;
   return `${who} to reach 1 in ${s.next.oneIn.toLocaleString('en-US')}`;
 }
+
+/**
+ * A city's own population (Bogo 2026-12-18: the card's numbers were "VERY" wrong; it used to add up every town
+ * within AREA_KM, which counted New York's boroughs on top of New York and gave Tuscaloosa Birmingham's people).
+ * One definition: the city itself. `exact` (a town chosen from the bundled list, whose id carries the town's own
+ * coordinates) takes the nearest town within 5 km; otherwise, and when no town is that near, the largest town within
+ * CITY_KM is the city the point stands for (an Opus city's centre may sit a few km from GeoNames' point).
+ */
+export const CITY_KM = 15;
+export function cityPeople(rows: PopRow[], lat: number, lng: number, exact = false): number | null {
+  let here: PopRow | null = null, hereKm = 5, big: PopRow | null = null;
+  for (const r of rows) {
+    if (Math.abs(r.lat - lat) > CITY_KM / 111 + 0.01) continue;
+    const k = kmApart(lat, lng, r.lat, r.lng);
+    if (k > CITY_KM) continue;
+    if (k < hereKm) { here = r; hereKm = k; }
+    if (!big || r.pop > big.pop) big = r;
+  }
+  return (exact && here ? here.pop : big?.pop) || null;
+}

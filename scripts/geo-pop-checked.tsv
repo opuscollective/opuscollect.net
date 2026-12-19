@@ -1,0 +1,62 @@
+# Checked city populations. They win over everything else in scripts/gen-geo.mjs.
+# Source: Wikipedia, "List of cities with over one million inhabitants" (read 2026-12-18), which cites each
+# national census or statistics office; Mobile: PARCA, from the US Census Bureau 2025 estimates.
+# GeoNames id \t people \t name \t year \t what the figure covers
+2332459	15946000	Lagos	2023	metropolis
+184745	4750100	Nairobi	2023	city county
+2643743	9122909	London	2025	Greater London
+1850147	14246219	Tokyo	2025	Tokyo Metropolis
+5128581	8584629	New York City	2025	city
+5368361	3869089	Los Angeles	2025	city
+3530597	9209944	Mexico City	2020	Ciudad de México
+993800	4803262	Johannesburg	2022	metropolitan municipality
+1835848	9315066	Seoul	2025	special city
+2950159	3913644	Berlin	2024	city state
+2988507	2047602	Paris	2026	commune
+6167865	3271830	Toronto	2025	city
+2306104	2291352	Accra	2023	metropolis
+2314302	16316000	Kinshasa	2023	urban area
+3369157	4772846	Cape Town	2022	metropolitan municipality
+3448439	11895578	São Paulo	2024	municipality
+360630	9801536	Cairo	2023	city
+4887398	2731585	Chicago	2025	city
+4699066	2397315	Houston	2025	city
+160263	5383728	Dar es Salaam	2022	city region
+344979	3480229	Addis Ababa	2022	chartered city
+2352778	3840000	Abuja	2023	urban area
+232422	1797722	Kampala	2024	city
+1275339	13127825	Mumbai	2021	municipal corporation
+3435910	3120612	Buenos Aires	2022	autonomous city
+292223	3570099	Dubai	2023	city
+2655603	1176960	Birmingham	2025	city
+1783621	1675245	Zunyi	2020	urban
+1785453	1349883	Zaozhuang	2020	urban
+1786657	1662948	Yinchuan	2020	urban
+1787093	2311885	Yantai	2020	urban
+1787227	2067254	Yangzhou	2020	urban
+1790437	2207090	Zhuhai	2020	urban
+1791681	1998405	Weifang	2020	urban
+1795855	2333080	Shaoxing	2020	urban
+1797873	1804611	Huai'an	2020	urban
+1799869	4582703	Nanning	2020	urban
+1803318	2743843	Linyi	2020	urban
+1806776	2900113	Huizhou	2020	urban
+1809078	2349239	Haikou	2020	urban
+2036892	2373399	Hohhot	2020	urban
+1566083	14002598	Ho Chi Minh City	2025	municipality
+1581130	8807523	Hanoi	2024	municipality
+1581298	4664124	Haiphong	2024	municipality
+1526273	1639176	Nur-Sultan	2026	city
+1814906	9580810	Chongqing	2020	urban
+1815286	13568357	Chengdu	2020	urban
+1580240	1578600	Huế	2024	municipality
+1586203	4199824	Cần Thơ	2024	municipality
+2037860	1604027	Daqing	2020	urban
+1272979	1161561	Dhanbād	2011	municipal corporation
+1253133	1221233	Virār	2011	municipal corporation (Vasai-Virar)
+1270642	1320000	Gurgaon	2026	municipal corporation
+1168197	1837741	Peshawar	2023	metropolitan corporation
+1808722	5055978	Hefei	2020	urban
+1809461	4021275	Guiyang	2020	urban
+1172451	13004135	Lahore	2023	metropolitan corporation
+4076598	200824	Mobile	2025	city

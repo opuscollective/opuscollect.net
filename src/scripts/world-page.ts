@@ -16,7 +16,7 @@ import { portraitRowHtml } from '@/lib/person';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
 import { score, AREA_KM } from '@/lib/territory';
 import { SCORE_ENABLED } from '@/lib/features';
-import { populationAround } from '@/scripts/territory';
+import { cityPopulation, populationAround } from '@/scripts/territory';
 import type { TerritoryPin } from './world-map';
 import { cityGuideHeader, compact } from '@/lib/city-guide-html';
 import { guideFor } from '@/data/city-guides';
@@ -774,14 +774,15 @@ export async function initWorld(root: HTMLElement) {
     const real = here.filter((l) => !l.isSample).length;
     return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
   }
-  /** The city card's Population (people living within AREA_KM, from the bundled towns). The score itself is off (SCORE_ENABLED). */
-  async function fillScore(sig: string, p: { name: string; lat: number; lng: number }) {
-    const pop = await populationAround(p.lat, p.lng);
+  /** The city card's Population: the city itself, inside its own boundary (`cityPeople`), never a sum of the towns around it. */
+  async function fillScore(sig: string, p: { id?: string; kind?: string; name: string; lat: number; lng: number }) {
+    // A suburb or borough from Opus's own list has no reliable match among the towns (no names there): say nothing.
+    const pop = p.kind === 'locality' ? null : await cityPopulation(p.lat, p.lng, !!p.id?.startsWith('g.'));
     const box = cityHead?.querySelector<HTMLElement>('[data-score-popbox]');
     if (!pop || !box || sig !== guideSig) return;
     const el = box.querySelector<HTMLElement>('[data-score-pop]')!;
     el.textContent = compact(pop);
-    box.title = `${pop.toLocaleString('en-US')} people living within ${AREA_KM} km of ${p.name}. Source: GeoNames.`;
+    box.title = `${pop.toLocaleString('en-US')} people live in ${p.name} itself, not counting the towns around it. Source: GeoNames and national statistics.`;
     box.hidden = false;
   }
   /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
