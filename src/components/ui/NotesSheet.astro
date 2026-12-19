@@ -1,0 +1,148 @@
+---
+/**
+ * Notifications, opened by the bell (Bogo 2026-12-18: "the notifications dont work when you click").
+ * The same one list as Home's Requests (`GET /api/notifications`, src/server/notify.ts), shown where the bell is pressed:
+ * a panel under the bell on desktop, a bottom sheet on phones. Any `[data-notes-open]` opens it.
+ * Opening marks what needs no answer as read ('seen'); a pressed row is marked read and opens its place.
+ * It is a view of the list, not a second list: nothing is stored here.
+ */
+---
+<dialog class="sheet nts" id="notes-sheet" aria-labelledby="nts-t" data-notes-sheet>
+  <div class="sheet__head">
+    <h2 id="nts-t">Notifications</h2>
+    <button class="icon-btn" type="button" data-sheet-close aria-label="Close">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet__body nts__body" data-notes-body aria-live="polite"></div>
+</dialog>
+
+<script>
+  import { facePic } from '@/lib/person';
+  import { esc } from '@/lib/html';
+  import { NEEDS_ANSWER, safeHref } from '@/lib/notice';
+  import { openSheet } from '@/scripts/ui';
+
+  interface Item { id: string; kind: string; at: number; unread: boolean; who: { name: string; handle: string; photo: string | null }; line: string; act: string; href: string; connectionId: string | null; note: string; state: string }
+  type W = Window & { opusGo?: (href: string) => boolean; opusToast?: (m: string, o?: { error?: boolean }) => void; __notesWired?: boolean };
+  const w = window as W;
+
+  if (!w.__notesWired) {
+    w.__notesWired = true;
+    const sheet = () => document.querySelector<HTMLDialogElement>('[data-notes-sheet]');
+    const post = (body: object) => fetch('/api/notifications', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const ago = (t: number) => { const m = Math.max(1, Math.round((Date.now() - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
+    const skeleton = '<ul class="nts__rows" role="list" aria-hidden="true">' + '<li class="nts__row"><span class="nts__main"><span class="skel nts__sk-face"></span><span class="skel nts__sk-line"></span></span></li>'.repeat(3) + '</ul>';
+
+    const row = (x: Item) => {
+      const href = safeHref(x.href);
+      const profile = x.who.handle ? '/' + encodeURIComponent(x.who.handle) : '';
+      // A row opens what it is about; a connection opens the person.
+      const to = x.kind.startsWith('connection_') ? (profile || href) : (href || profile);
+      const inner = facePic(x.who.photo) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line)
+        + (x.note ? '<span class="nts__note">“' + esc(x.note) + '”</span>' : '') + '<small>' + ago(x.at) + '</small></span>';
+      const main = to ? '<a class="nts__main" href="' + esc(to) + '" data-nt-go="' + esc(x.id) + '">' + inner + '</a>' : '<span class="nts__main">' + inner + '</span>';
+      const act = x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
+        ? '<button class="btn-app btn-app--sm" type="button" data-nt-accept="' + esc(x.connectionId) + '">Accept</button>'
+        : x.act && href && href !== to ? '<a class="btn-app btn-app--sm' + (x.unread && NEEDS_ANSWER.has(x.kind) ? '' : ' btn-app--ghost') + '" href="' + esc(href) + '" data-nt-go="' + esc(x.id) + '">' + esc(x.act) + '</a>' : '';
+      return '<li class="nts__row' + (x.unread ? ' is-new' : '') + '">' + main + act + '</li>';
+    };
+
+    const empty = '<div class="state state--plain nts__none"><p>You’re all caught up.</p></div>';
+    const load = async () => {
+      const body = sheet()?.querySelector<HTMLElement>('[data-notes-body]');
+      if (!body) return;
+      if (!body.querySelector('.nts__row:not([aria-hidden] *)')) body.innerHTML = skeleton;
+      try {
+        const r = await fetch('/api/notifications', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error(String(r.status));
+        // Newest first; what still waits for an answer leads.
+        const items = ((await r.json()) as { items: Item[] }).items.filter((x) => !(x.kind === 'connection_request' && x.state !== 'pending'));
+        items.sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || b.at - a.at);
+        body.innerHTML = items.length ? '<ul class="nts__rows" role="list">' + items.slice(0, 30).map(row).join('') + '</ul>' : empty;
+        // Seen: what needs no answer is read now; the dot and the counts follow.
+        await post({ action: 'seen' });
+        if (!items.some((x) => x.unread && NEEDS_ANSWER.has(x.kind))) document.querySelectorAll<HTMLElement>('.hj-top__bell i').forEach((i) => i.remove());
+        window.dispatchEvent(new Event('opus:me-refresh'));
+      } catch {
+        body.innerHTML = '<div class="state state--plain nts__none"><p>Notifications didn’t load.</p><div class="state__acts"><button class="btn-app btn-app--sm" type="button" data-nt-retry>Try again</button></div></div>';
+      }
+    };
+
+    // Leave through the sheet: close it (its history step goes), then open the place.
+    const leave = (href: string) => {
+      const d = sheet();
+      let done = false;
+      const go = () => { if (done) return; done = true; if (!w.opusGo?.(href)) location.assign(href); };
+      if (!d?.open) return go();
+      d.addEventListener('close', () => { addEventListener('popstate', () => setTimeout(go, 0), { once: true }); setTimeout(go, 400); }, { once: true });
+      d.close();
+    };
+
+    document.addEventListener('click', (e) => {
+      const el = e.target as HTMLElement | null;
+      const opener = el?.closest?.('[data-notes-open]');
+      if (opener) {
+        const d = sheet();
+        if (!d) return; // no sheet on this page: the link goes to Home's list
+        e.preventDefault(); e.stopPropagation();
+        openSheet(d); void load();
+        return;
+      }
+      if (el?.closest?.('[data-nt-retry]')) { void load(); return; }
+      const go = el?.closest?.<HTMLAnchorElement>('a[data-nt-go]');
+      if (go) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || (e as MouseEvent).button) { void post({ action: 'read', id: go.dataset.ntGo }); return; }
+        e.preventDefault(); e.stopPropagation();
+        void post({ action: 'read', id: go.dataset.ntGo });
+        leave(go.getAttribute('href') || '/account/world');
+        return;
+      }
+      const acc = el?.closest?.<HTMLButtonElement>('[data-nt-accept]');
+      if (acc && acc.dataset.busy === undefined) {
+        acc.dataset.busy = ''; acc.disabled = true;
+        void (async () => {
+          try {
+            const r = await fetch('/api/connections/' + encodeURIComponent(acc.dataset.ntAccept || ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'accept' }) });
+            if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'Could not accept.');
+            const b = document.createElement('span'); b.className = 'nts__done'; b.textContent = 'Connected';
+            acc.replaceWith(b);
+            window.dispatchEvent(new Event('opus:me-refresh'));
+          } catch (err) {
+            delete acc.dataset.busy; acc.disabled = false;
+            w.opusToast?.(err instanceof Error ? err.message : 'Could not accept.', { error: true });
+          }
+        })();
+      }
+    }, true);
+  }
+</script>
+
+<style is:global>
+  /* Notifications (NotesSheet.astro). Rows are built by script, so these are global. */
+  .nts__body { padding: 4px 12px 16px; min-height: 120px; }
+  .nts__rows { margin: 0; padding: 0; list-style: none; }
+  .nts__row { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 0; border-radius: var(--r-md); }
+  .nts__main { flex: 1; min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border-radius: var(--r-md); color: inherit; text-decoration: none; }
+  .nts__main .person__pic { display: block; width: 44px; height: 44px; border-radius: 50%; }
+  .nts__main .person__pic:not(.st-blank) { background-position: center 25%; background-size: cover; }
+  .nts__txt { font-size: var(--fs-ui); line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+  .nts__txt b { color: var(--text); font-weight: var(--fw-title); }
+  .nts__txt small { margin-left: 6px; font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
+  .nts__note { display: block; }
+  .nts__row.is-new .nts__txt { color: var(--text); }
+  .nts__row.is-new .nts__main::after { content: ''; grid-column: 1; grid-row: 1; justify-self: end; align-self: start; width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--surface-raised); }
+  .nts__main .person__pic { grid-column: 1; grid-row: 1; }
+  .nts__row .btn-app { flex: none; }
+  .nts__done { flex: none; font-size: var(--fs-sub); color: var(--text-3); }
+  .nts__none { margin: 20px 12px; text-align: center; color: var(--text-3); }
+  .nts__sk-face { display: block; width: 44px; height: 44px; border-radius: 50%; }
+  .nts__sk-line { display: block; height: 14px; width: 70%; border-radius: var(--r-xs); }
+  a.nts__main:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  @media (hover: hover) { a.nts__main:hover { background: var(--fill); } }
+  /* Desktop: a panel under the bell, not a box in the middle of the screen. */
+  @media (min-width: 961px) {
+    dialog.sheet.nts { width: min(420px, calc(100vw - 32px)); max-height: min(72dvh, 640px); margin: 68px 24px auto auto; }
+    dialog.sheet.nts::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+</style>

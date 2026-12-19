@@ -83,6 +83,8 @@
 .hj-row__who .person__pic:not(.st-blank) { background-position: center 25%; background-size: cover; }
 .hj-row.is-live .hj-row__who { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
 .hj-row__txt { margin: 0; font-size: var(--fs-ui); line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+a.hj-row__txt { display: block; text-decoration: none; padding: 6px 0; border-radius: var(--r-sm); }
+a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .hj-row__txt b { color: var(--text); font-weight: var(--fw-title); }
 .hj-row__txt small { margin-left: 6px; font-size: var(--fs-meta); color: var(--text-3); }
 .hj-row__txt small.hj-row__sub { display: block; margin: 1px 0 0; }
