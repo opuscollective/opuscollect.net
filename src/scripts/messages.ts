@@ -306,18 +306,22 @@ function init() {
     g.list.replaceChildren(frag);
     list.forEach((m) => keysOf(m).forEach((k) => gSeen.add(k)));
     if (gLoaded) gPainted = true;
+    gFrame(list.length);
+    if (keep === 'bottom') toBottom(s);
+    else if (anchor) s.scrollTop = s.scrollHeight - anchor.h + anchor.t;
+  }
+  /** What stands around the rows: the quiet state when there is nothing, and the line at the top of history. */
+  function gFrame(count: number) {
     g.state.replaceChildren();
-    if (gLoaded && !list.length) {
+    if (gLoaded && !count) {
       const st = el('div');
       st.append(el('strong', '', 'It’s quiet right now.'), document.createTextNode(signedIn() ? 'Say hello to the world.' : 'Join Opus to start the conversation.'));
       g.state.append(st);
     }
-    g.top.hidden = !gLoaded || !list.length;
+    g.top.hidden = !gLoaded || !count;
     if (!signedIn()) { g.top.replaceChildren(document.createTextNode('Showing the latest messages. '), joinLinkEl('Join Opus'), document.createTextNode(' to read further back.')); }
     else g.top.textContent = gMore ? '' : 'This is the start of Global Chat.';
     if (signedIn() && gMore) g.top.hidden = true;
-    if (keep === 'bottom') toBottom(s);
-    else if (anchor) s.scrollTop = s.scrollHeight - anchor.h + anchor.t;
   }
   function joinLinkEl(text: string) { const a = el('a', '', text); a.href = joinHref(); return a; }
   function joinHref() {
@@ -333,11 +337,25 @@ function init() {
     const stick = nearBottom(g.scroll) || (me.handle && m.author.handle === me.handle);
     gMsgs.push(m);
     gMsgs.sort((a, b) => (a.pending ? 1 : 0) - (b.pending ? 1 : 0) || a.id - b.id);
-    if (gMsgs.length > 600) gMsgs.splice(0, gMsgs.length - 600);
-    if (!gLoaded) return;
-    renderGlobal(stick ? 'bottom' : 'none');
-    if (!stick && visible(m)) g.newBtn.hidden = false;
-    if (visible(m) && (!isOpen() || tab !== 'global') && m.author.handle !== me.handle) { gUnseen++; renderBadges(); }
+    const trimmed = gMsgs.length > 600;
+    if (trimmed) gMsgs.splice(0, gMsgs.length - 600);
+    const shown = visible(m);
+    if (shown && (!isOpen() || tab !== 'global') && m.author.handle !== me.handle) gUnseen++;
+    renderBadges();
+    refreshGlobalRow();
+    if (!gLoaded || !shown) return;
+    // The usual case, a message at the end: only its own row is added. Rebuilding every row for each message made
+    // pictures flash, dropped a tap that landed in that moment and left an open "⋯" menu on a row that was gone.
+    const list = gMsgs.filter(visible);
+    if (!trimmed && list.at(-1) === m && g.list.childElementCount === list.length - 1 && !g.list.querySelector('.om-skel')) {
+      gAllowNew = true;
+      g.list.append(gRow(m, list.at(-2)));
+      keysOf(m).forEach((k) => gSeen.add(k));
+      gPainted = true;
+      gFrame(list.length);
+      if (stick) toBottom(g.scroll);
+    } else renderGlobal(stick ? 'bottom' : 'none');
+    if (!stick) g.newBtn.hidden = false;
   }
   g.newBtn.addEventListener('click', () => { g.newBtn.hidden = true; g.scroll.scrollTo({ top: g.scroll.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); });
   g.scroll.addEventListener('scroll', () => {
@@ -569,6 +587,28 @@ function init() {
       p.convos.replaceChildren(st);
     }
   }
+  function globalRow() {
+    const row = el('button', `om-row om-row--global${gUnseen > 0 ? ' is-unread' : ''}`); row.type = 'button';
+    const av = el('span', 'om-row__av');
+    av.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.400 5.500 12 3Z"/></svg>';
+    const main = el('span', 'om-row__main');
+    const last = gMsgs.filter(visible).at(-1);
+    main.append(el('span', 'om-row__name', 'Global'), el('span', 'om-row__sub', last ? `${last.author.name}: ${last.body}` : 'Everyone on Opus'));
+    const side = el('span', 'om-row__side', last ? ago(last.at) : '');
+    if (gUnseen > 0) { const u = el('span', 'om-row__unread'); u.setAttribute('aria-label', 'Unread'); side.append(u); }
+    row.append(av, main, side);
+    row.addEventListener('click', () => showTab('global', { focus: true }));
+    return row;
+  }
+  /** The Global row in the list follows the room: its last line, its time and the unread mark. Changed in place, so a tap on it is never lost. */
+  function refreshGlobalRow() {
+    const row = p.convos.querySelector<HTMLElement>('.om-row--global');
+    if (!row) return;
+    const fresh = globalRow();
+    row.classList.toggle('is-unread', gUnseen > 0);
+    row.querySelector('.om-row__sub')!.textContent = fresh.querySelector('.om-row__sub')!.textContent;
+    row.querySelector('.om-row__side')!.replaceChildren(...fresh.querySelector('.om-row__side')!.childNodes);
+  }
   function renderPrivateHome() {
     const nf = document.createDocumentFragment();
     // Pending requests, and acceptances you haven't followed up yet (no conversation, last 14 days).
@@ -606,19 +646,7 @@ function init() {
     p.notes.replaceChildren(nf);
     const cf = document.createDocumentFragment();
     // Global, pinned first: the whole world as one conversation you can pick.
-    {
-      const row = el('button', `om-row om-row--global${gUnseen > 0 ? ' is-unread' : ''}`); row.type = 'button';
-      const av = el('span', 'om-row__av');
-      av.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.400 5.500 12 3Z"/></svg>';
-      const main = el('span', 'om-row__main');
-      const last = gMsgs.filter(visible).at(-1);
-      main.append(el('span', 'om-row__name', 'Global'), el('span', 'om-row__sub', last ? `${last.author.name}: ${last.body}` : 'Everyone on Opus'));
-      const side = el('span', 'om-row__side', last ? ago(last.at) : '');
-      if (gUnseen > 0) { const u = el('span', 'om-row__unread'); u.setAttribute('aria-label', 'Unread'); side.append(u); }
-      row.append(av, main, side);
-      row.addEventListener('click', () => showTab('global', { focus: true }));
-      cf.append(row);
-    }
+    cf.append(globalRow());
     if (groupRooms.length) {
       cf.append(el('h3', 'om__section', 'Groups'));
       for (const r of groupRooms) {
