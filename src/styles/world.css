@@ -372,7 +372,7 @@
 .pv__fail .wp__empty-actions { justify-content: center; }
 .pv--loading .pv__sec { border-top: 1px solid var(--line-faint); margin-top: 16px; }
 /* When the profile lands, what was already on screen stays still; only what is new fades in. */
-.pv--in .pv__body > :not(.pv__head), .pv--in .pv__head > :not(.pv__title):not(.pv__roles):not(.wc__where) { animation: pv-in 220ms var(--ease, ease) both; }
+.pv--in .pv__body > :not(.pv__head), .pv--in .pv__head > :not(.pv__title):not(.pv__handle):not(.pv__roles):not(.wc__where) { animation: pv-in 220ms var(--ease, ease) both; }
 @keyframes pv-in { from { opacity: 0; } }
 html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fluid']) .pv--in .pv__head > * { animation: none; }
 
@@ -522,9 +522,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 @media (min-width: 700px) and (max-width: 960px) {
   .world__preview[data-pv='sheet'] { width: min(640px, calc(100% - 64px)); margin-inline: auto; height: auto; max-height: calc(100svh - 72px); }
   .world__preview[data-pv='sheet'] .pv__body { padding: 0 32px 48px; }
-  .pv--musician .pv__hero { padding-top: 48px; }
-  .pv--musician .pv__hero .im { width: 176px; }
-  .world__preview[data-pv='sheet'] .pv__title h2 { font-size: 32px; }
 }
 .wp__results[hidden] { display: none; }
 
@@ -915,15 +912,6 @@ html:not([data-motion='fluid']) .pv__overlap.is-in { animation: none; }
 .pv__ovf a.is-sq { border-radius: 7px; }
 .pv__ovf a:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
 
-/* People open centered (round photo, name, city, actions), like their full profile. Studios, venues and organizations keep the banner. */
-.pv--musician .pv__hero { display: grid; place-items: center; padding-top: 40px; }
-.pv--musician .pv__hero::after { content: none; }
-.pv--musician .pv__hero .im { width: clamp(120px, 34%, 152px); max-height: none; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line-faint, rgba(128,128,128,.2)), 0 18px 40px -18px rgba(0,0,0,.45); }
-.pv--musician .pv__head, .pv--musician.pv--loading .pv__head { margin-top: 18px; align-items: center; text-align: center; }
-.pv--musician .pv__title, .pv--musician .pv__roles, .pv--musician .wc__where { justify-content: center; }
-.pv--musician .pv__why { text-align: center; }
-.pv__cn { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pv__cn::before { content: '·'; margin: 0 6px 0 1px; color: var(--c-fg-ghost); }
 /* A city's designation above its name on the guide banner (e.g. Birmingham, "Home of Opus"). */
 .wg__kicker { margin: 2px 0 0; font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.9); }
 
@@ -954,9 +942,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .terr__row button:disabled { opacity: .5; }
 
 /* The card at a glance: their own line and what they do above the buttons; a song, collaborators and groups below. */
-.pv__tag { max-width: 34ch; font-size: 14px; line-height: 1.4; color: var(--c-text); text-wrap: balance; }
-.pv__head .pv__chips { margin-top: 4px; }
-.pv--musician .pv__head .pv__chips { justify-content: center; }
 .pv__with { display: flex; align-items: center; gap: 10px; }
 .pv__with .pv__ovf > span { width: 34px; height: 34px; }
 .pv__list--media .pv__play[style] { border-radius: 8px; background-size: cover; background-position: center; color: #fff; box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.28); }
@@ -1245,10 +1230,6 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wm-city .wg__head { padding-bottom: 0; }
 
 /* First glance (Bogo 2026-12-07): proof under the city, socials as icons, and what they did with a 30-second listen. */
-.pv__proof { margin: 8px 0 0; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.pv__soc { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 12px 0 0; }
-.pv__soc a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text-2); }
-.pv__soc a:hover { color: var(--text); background: var(--surface-hover); }
 .pv__top { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .pv__top li { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .pv__tplay { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 8px; background: var(--surface-sunken) center / cover no-repeat; color: #fff; cursor: pointer; box-shadow: inset 0 0 0 99px rgba(0, 0, 0, .32); }
@@ -1265,7 +1246,6 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .pv__top b { font-size: var(--wt-body, 16px); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__top small { font-size: var(--wt-sub, 14px); color: var(--c-fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__top a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.pv__all { display: inline-block; margin-top: 12px; font-size: var(--wt-sub, 14px); color: var(--text-2); }
 
 
 /* ---------- Refinement milestone 2 (2026-12-08) ---------- */
@@ -1351,15 +1331,6 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .pv__slot.is-growing { overflow: hidden; animation: pv-grow var(--m-card) var(--ease) both; }
 @keyframes pv-grow { from { max-height: 0; opacity: 0; } to { max-height: 420px; opacity: 1; } }
 
-/* Featured work leads at size, with its real artwork. */
-.pv__lead { display: flex; align-items: center; gap: 16px; min-width: 0; margin-bottom: 14px; }
-.pv__lead .pv__tplay { width: 112px; height: 112px; border-radius: var(--r-xs, 4px); }
-.pv__lead .pv__tplay svg { width: 28px; height: 28px; }
-.pv__lead a { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
-.pv__lead b { font-size: 19px; font-weight: var(--fw-title, 600); letter-spacing: -0.02em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pv__lead small { font-size: var(--fs-sub, 14px); color: var(--c-fg-faint); }
-.pv__lead a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.pv__all { display: inline-block; margin-top: 12px; font-size: var(--fs-sub, 14px); color: var(--text-2, inherit); }
 
 /* Working on: public Demos, playable (current version only). */
 .pv__demos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -1383,37 +1354,7 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .wt__sk2 { width: 44%; height: 11px; margin: 0; }
 @media (max-width: 960px) { .world .wt--person.wt--skeleton .wt__body { justify-items: start; } }
 
-/* On desktop the World profile is an overview that fits without scrolling inside itself: who they are, what they're
-   making now, the actions, the lead work and two more, one Demo, their services. About, Listen, Worked with, Groups,
-   Credits and Highlights live on the full profile, one tap away ("View full profile" and the link at the foot).
-   Phones keep the whole card in the sheet, which scrolls as a sheet should. A window too short for even the overview
-   still scrolls (never clipped). */
-.pv__deeplink { display: none; }
 @media (min-width: 961px) {
-  .world__preview .pv__sec--deep { display: none; }
-  .world__preview .pv__deeplink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 4px;
-    border-top: 1px solid var(--line-faint); color: var(--c-fg-muted); font-size: var(--fs-sub, 14px); font-weight: var(--fw-ui, 500); text-decoration: none; }
-  .world__preview .pv__deeplink:hover { color: var(--text); }
-  .world__preview .pv--musician .pv__hero { padding-top: 20px; }
-  .world__preview .pv--musician .pv__hero .im { width: 112px; }
-  .world__preview .pv__lead .pv__tplay { width: 88px; height: 88px; }
-  .world__preview .pv__lead { margin-bottom: 10px; }
-  .world__preview .pv__demos > li:nth-child(n + 2) { display: none; }
-  .world__preview .pv__sec { padding-top: 12px; }
-}
-/* The card's loading Works matches the finished one: the lead cover at its size, then two rows. */
-.pv__skel--cover { margin: 0; flex: none; border-radius: var(--r-xs, 4px); }
-.pv__sklead { flex: 1; min-width: 0; }
-.pv__skel--title { width: 70%; height: 18px; margin-top: 0; }
-/* The overview gives way to the height it really has (fitPreview in world-page.ts measures it and adds one step at a
-   time), least important first, so it fits a laptop as well as a tall screen: the third work, the second, the
-   other specialties and genres, then the Demo. Past that it scrolls rather than lose identity or the actions. */
-@media (min-width: 961px) {
-  .pv--fit1 .pv__top > li:nth-child(n + 2) { display: none; }
-  .pv--fit2 .pv__top { display: none; }
-  .pv--fit2 .pv__lead { margin-bottom: 0; }
-  .pv--fit3 .pv__head .pv__chips { display: none; }
-  .pv--fit4 .pv__slot[data-pv-demos] { display: none; }
   /* The open card covers the map's city card; a half-covered card peeking out at its edge reads as a mistake, so it steps
      away (visibility, since MapLibre writes the marker's opacity inline) and returns when the card closes. */
   .world:has(.world__preview.is-open[data-pv='panel']) .wm-city { visibility: hidden; }
@@ -1504,36 +1445,16 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .world__preview[data-pv='sheet'] .pvw__back { display: none; }
   .pvw__close { width: 44px; height: 44px; }
   .pvw__back { height: 44px; }
-  .pv--musician { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 18px 18px 0; }
-  .pv--musician .pv__body { display: contents; }
-  .pv--musician .pv__hero { grid-column: 1; grid-row: 1; padding: 0; display: block; }
-  .pv--musician .pv__hero .im { width: 76px; box-shadow: none; }
-  .pv--musician .pv__head, .pv--musician.pv--loading .pv__head { grid-column: 2; grid-row: 1; display: block; margin-top: 0; min-width: 0; text-align: left; }
-  .pv--musician .pv__body > :not(.pv__head) { grid-column: 1 / -1; }
-  .pv--musician .pv__title { justify-content: flex-start; }
-  .pv--musician .pv__title h2 { font-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .pv--musician .pv__roles, .pv--musician .wc__where { display: inline; justify-content: flex-start; font-size: var(--fs-sub); color: var(--text-2); }
-  .pv--musician .pv__roles .is-primary { color: var(--text); }
-  .pv--musician .wc__where svg, .pv--musician .pv__cn, .pv--musician .pv__proof, .pv--musician .pv__head .pv__chips, .pv--musician .pv__soc { display: none; }
-  .pv--musician .wc__where::before { content: ' · '; color: var(--c-fg-ghost); }
-  .pv--musician .pv__tag { grid-column: 1 / -1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .pv--musician .pv__head .pv__skel--line { margin-top: 8px; }
   .pv__actions { margin-top: 14px; gap: 8px; flex-wrap: nowrap; }
   .pv__actions .btn-app { flex: 1 1 0; min-width: 0; gap: 8px; padding-inline: 12px; white-space: nowrap; }
   .pv__actions .btn-app span { overflow: hidden; text-overflow: ellipsis; }
   .pv__ic { display: block; flex: none; }
-  .pv__sec:has(> .pv__lead) > h3 { display: none; }
   .pv__sec h3 { font-size: var(--fs-meta); letter-spacing: 0; text-transform: none; color: var(--text-2); font-weight: var(--fw-ui); }
-  .pv__sec:has(> .pv__lead) { border-top: 0; padding-top: 16px; }
-  .pv__all { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; }
-  .pv__lead .pv__tplay { width: 96px; height: 96px; }
-  .pv__lead { gap: 14px; }
   .pv__top li { min-height: 56px; }
   .pv__chips li, .pv__roles, .pv__list small, .pv__cv small, .pv__why { font-size: var(--fs-meta); }
   .pv__bio { font-size: var(--fs-sub); }
   .world__preview[data-pv='sheet'] .pvw__body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .pv__body { padding-bottom: 24px; }
-  .pv--musician .pv__sec:last-child, .pv--musician .pv__deeplink:last-child { margin-bottom: 24px; }
 }
 @media (max-width: 960px) { .world .pc__wave { min-height: 44px; } .world .pc__wave span { font-size: 13px; } }
 @media (max-width: 960px) {
@@ -1583,19 +1504,107 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .wsk__n { display: block; width: 70%; height: 16px; margin: 14px auto 0; }
 }
 
-/* Desktop card identity (audit 2026-12-14): the same one line the phone card and the full profile use, "Primary Specialty · City",
-   with no counts and no tag chips above the actions. Specialties and genres live in About on the full profile. */
-@media (min-width: 961px) {
-  .pv--musician .pv__roles, .pv--musician .wc__where { display: inline; font-size: var(--fs-body); color: var(--text-2); }
-  .pv--musician .pv__head { display: block; }
-  .pv--musician .pv__title { display: flex; }
-  .pv--musician .pv__roles .is-primary { color: var(--text); }
-  .pv--musician .wc__where { font-size: var(--fs-body); }
-  .pv--musician .wc__where svg, .pv--musician .pv__cn, .pv--musician .pv__proof, .pv--musician .pv__head .pv__chips { display: none; }
-  .pv--musician .wc__where::before { content: '·'; margin: 0 .45em 0 -.1em; color: var(--text-3); }
-  .pv--musician .pv__head { text-align: center; }
-}
 
 /* Nothing under 13px except the tab-bar labels and photo credits (audit 2026-12-14). */
 .wm-place span, .wg__follow span, .wp__filterbtn span, .pc__wave span { font-size: var(--fs-meta); }
 .world .wg__credit, .world .wg__credit a, .wg__credit, .wg__credit a { font-size: 12px; }
+
+/* ==========================================================================
+   The World profile card (Bogo 2026-12-19: "balanced, effortless and native-quality").
+   One person's card, one spacing scale: 4px between lines that belong together, 12px between related parts,
+   16 to 24px around the actions, 28px between sections, 24px at the sides (20 on phones, 32 on tablets).
+   Identity is a centred stack: picture, name, @handle, what they do, where, their line, their links.
+   Works are even rows (one artwork size, one line of title, one line of credit). Everything deeper is on the profile.
+   ========================================================================== */
+.pv--musician { --pv-x: 24px; --pv-face: 104px; --pv-sec: 28px; }
+.pv--musician .pv__hero { display: grid; place-items: center; padding-top: 28px; }
+.pv--musician .pv__hero::after { content: none; }
+.pv--musician .pv__hero .im { width: var(--pv-face); max-height: none; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line-faint); }
+.pv--musician .pv__body { padding: 0 var(--pv-x) 28px; }
+.pv--musician .pv__head, .pv--musician.pv--loading .pv__head { display: flex; flex-direction: column; align-items: center; gap: 0; margin-top: 16px; text-align: center; }
+.pv--musician .pv__title { justify-content: center; max-width: 100%; }
+.pv--musician .pv__title h2 { font-size: 26px; font-weight: var(--fw-title, 600); letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pv--musician .pv__title h2.is-long { font-size: 21px; letter-spacing: -0.02em; }
+.pv__handle { max-width: 100%; margin: 4px 0 0; font-size: var(--fs-sub, 14px); line-height: 1.35; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv--musician .pv__roles { justify-content: center; gap: 0; margin-top: 12px; font-size: 15px; font-weight: var(--fw-ui, 500); line-height: 1.4; color: var(--text-2); }
+.pv--musician .pv__roles .is-primary { color: var(--text); }
+/* Each specialty stays whole; when the line wraps, the dot ends a line and never starts one. */
+.pv--musician .pv__roles span { white-space: nowrap; }
+.pv--musician .pv__roles span + span::before { content: none; }
+.pv--musician .pv__roles span:not(:last-child)::after { content: '·'; margin: 0 6px; color: var(--text-3); font-weight: var(--fw-copy, 400); }
+.pv--musician .wc__where { justify-content: center; max-width: 100%; margin-top: 4px; font-size: var(--fs-sub, 14px); line-height: 1.4; color: var(--text-2); }
+.pv--musician .pv__head .wc__status { margin-top: 12px; }
+.pv__tag { max-width: 34ch; margin: 12px 0 0; font-size: var(--fs-sub, 14px); line-height: 1.45; color: var(--text-2); text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pv__soc { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 12px 0 -4px; }
+.pv__soc a { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--text-2); }
+.pv__soc a svg { width: 20px; height: 20px; }
+.pv__soc a:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.pv--musician .pv__head .pv__skel--line { margin-top: 14px; }
+.pv--musician .pv__slot--now:not([hidden]) { margin-top: 20px; }
+/* Two actions, the same size: the filled one leads, the outline follows. */
+.pv--musician .pv__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.pv--musician .pv__actions .btn-app { width: 100%; min-width: 0; min-height: 40px; padding-inline: 12px; white-space: nowrap; }
+.pv--musician .pv__actions .btn-app span { overflow: hidden; text-overflow: ellipsis; }
+.pv--musician .pv__why { margin-top: 12px; text-align: center; }
+.pv--musician .pv__overlap { margin-top: 16px; }
+/* Sections are held apart by space and a quiet heading, never a rule. */
+.pv--musician .pv__sec, .pv--musician .pv__sec + .pv__sec, .pv--musician .pv__actions + .pv__sec, .pv--musician.pv--loading .pv__sec { margin-top: var(--pv-sec); padding: 0; border-top: 0; }
+.pv--musician .pv__sec h3 { margin: 0 0 12px; font-size: var(--fs-meta, 13px); font-weight: var(--fw-ui, 500); letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.pv__sech { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.pv--musician .pv__sech h3 { margin: 0; }
+.pv__all { flex: none; margin: 0; font-size: var(--fs-meta, 13px); color: var(--text-2); text-decoration: none; white-space: nowrap; }
+.pv__all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+/* Works: every row the same. Artwork 56px, a title that never wraps, one line saying what they did. */
+.pv--musician .pv__top { gap: 12px; }
+.pv--musician .pv__top li { gap: 12px; min-height: 0; }
+.pv--musician .pv__tplay { width: 56px; height: 56px; }
+.pv--musician .pv__top a { gap: 2px; }
+.pv--musician .pv__top b { font-size: 15px; line-height: 1.35; letter-spacing: -0.01em; }
+.pv--musician .pv__top small { font-size: var(--fs-meta, 13px); line-height: 1.4; color: var(--text-2); }
+.pv--musician .pv__dt b { font-size: 15px; }
+.pv--musician .pv__skrows { gap: 12px; }
+.pv--musician .pv__skel--sq { width: 56px; height: 56px; border-radius: 8px; }
+.pv--musician .pv__skel--h { margin: 0 0 12px; }
+@media (hover: hover) {
+  .pv__soc a:hover { color: var(--text); background: var(--surface-hover); }
+  .pv__all:hover { color: var(--text); }
+}
+/* Desktop: an overview that fits a laptop without scrolling inside itself. About, Listen, Worked with, Groups and
+   Highlights wait on the full profile ("View full profile"). fitPreview (world-page.ts) measures the card and lets the
+   least important part step aside, one at a time: the Demo, Services, the third work, then a smaller picture with
+   no tagline. Identity, the actions and two works always stay; past that the card scrolls, never clips. */
+@media (min-width: 961px) {
+  .world__preview .pv__sec--deep { display: none; }
+  .world__preview .pv__demos > li:nth-child(n + 2) { display: none; }
+  .pv--fit1 .pv__slot[data-pv-demos] { display: none; }
+  .pv--fit2 .pv__slot[data-pv-svc] { display: none; }
+  .pv--fit3 .pv__top > li:nth-child(n + 3) { display: none; }
+  .pv--fit4 { --pv-face: 88px; --pv-sec: 24px; }
+  .pv--fit4 .pv__hero { padding-top: 20px; }
+  .pv--fit4 .pv__tag { display: none; }
+}
+/* Phones and tablets: the same stack in the bottom sheet, a size down, with 44px targets. */
+@media (max-width: 960px) {
+  .pv--musician { --pv-x: 20px; --pv-face: 88px; }
+  .pv--musician .pv__hero { padding-top: 8px; }
+  .pv--musician .pv__body, .world__preview[data-pv='sheet'] .pv--musician .pv__body { padding: 0 var(--pv-x) 8px; }
+  .pv--musician .pv__title h2 { font-size: 24px; }
+  .pv--musician .pv__title h2.is-long { font-size: 20px; }
+  .pv--musician .pv__head, .pv--musician.pv--loading .pv__head { margin-top: 12px; }
+  .pv--musician .pv__actions { gap: 8px; margin-top: 20px; }
+  .pv--musician .pv__actions .btn-app { min-height: var(--h-ctl, 44px); }
+  .pv__soc a { width: 44px; height: 44px; }
+  .pv__soc { gap: 0; margin-top: 8px; }
+  .pv__all { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; }
+}
+/* The narrowest phones: two full labels matter more than their icons. */
+@media (max-width: 379px) { .pv--musician .pv__actions .pv__ic { display: none; } }
+@media (min-width: 700px) and (max-width: 960px) {
+  .pv--musician { --pv-x: 32px; --pv-face: 112px; }
+  .pv--musician .pv__hero { padding-top: 12px; }
+  .pv--musician .pv__title h2 { font-size: 28px; }
+  .pv--musician .pv__title h2.is-long { font-size: 22px; }
+  .pv--musician .pv__actions { gap: 12px; margin-top: 24px; }
+}

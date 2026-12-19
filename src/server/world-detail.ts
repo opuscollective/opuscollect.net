@@ -55,6 +55,8 @@ export interface ProfileDetail {
   top?: { id: string; title: string; url: string; cover: string | null; line: string }[];
   /** Everything they are credited on. */
   worksTotal?: number;
+  /** True only when the signed-in viewer is this profile's owner. */
+  own?: boolean;
 }
 
 const LINK_LABEL: Record<string, string> = Object.fromEntries(SOCIALS.map((x) => [x.key, x.label]));
@@ -76,10 +78,14 @@ const platformOf = (url: string) => {
 
 interface DetailRow { owner_user_id: string; bio: string; cover_key: string | null; links: string; credits: string; achievements: string; portfolio: string }
 
-async function realDetail(env: Env, l: Listing): Promise<ProfileDetail | null> {
+/** The card names at most two credits on a work, then "+N more"; every credit is on the work's own page and the full profile. */
+export const creditLine = (roles: string[]) => roles.slice(0, 2).join(', ') + (roles.length > 2 ? ` +${roles.length - 2} more` : '');
+
+async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promise<ProfileDetail | null> {
   const db = env.DB;
   const r = await db.prepare("SELECT owner_user_id, bio, cover_key, links, credits, achievements, portfolio FROM profiles WHERE id = ? AND status = 'published'").bind(l.id).first<DetailRow>();
   if (!r) return null;
+  const own = !!viewerId && viewerId === r.owner_user_id;
   const rels = l.kind === 'musician' ? await profileReleases(db, r.owner_user_id).catch(() => []) : [];
   const rawLinks = parse<Record<string, unknown>>(r.links, {});
   const links: PreviewLink[] = LINK_KEYS.map((k) => ({ key: k, label: LINK_LABEL[k]!, url: safeUrl(rawLinks[k]) })).filter((x) => x.url);
@@ -116,15 +122,17 @@ async function realDetail(env: Env, l: Listing): Promise<ProfileDetail | null> {
       ...base,
       years: yearsLine(page?.since ?? 0) || undefined,
       top: ranked.slice(0, 3).map((x) => ({ id: x.id, title: x.title, url: '/r/' + x.id, cover: mediaUrl(x.coverKey),
-        line: [x.roles.filter((r) => r !== 'Primary Artist' || !x.own).join(', ') || RELEASE_KINDS[x.kind], x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),
+        line: [creditLine(x.roles.filter((r) => r !== 'Primary Artist' || !x.own)) || RELEASE_KINDS[x.kind], x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),
       worksTotal: rels.length,
       tagline: page?.tagline || undefined,
       song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,
       workedWith: seen.size ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
       groups: groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })),
       connections: await connectionCount(db, r.owner_user_id).catch(() => undefined),
+      // Their own card: nobody connects with themselves. The owner edits, or opens the page everyone else sees.
+      own: own || undefined,
       actions: {
-        primary: { label: 'Connect', href: l.href + '?connect=1' },
+        primary: own ? { label: 'Edit profile', href: '/account/profile' } : { label: 'Connect', href: l.href + '?connect=1' },
         profile: { label: 'View full profile', href: l.href },
       },
     };
@@ -208,6 +216,6 @@ export async function worldDetail(env: Env, id: string, viewerId?: string | null
   if (m[0]) await withProof(env, m);
   const l: Listing | undefined = m[0] ?? s[0] ?? c[0];
   if (!l) return null;
-  const detail = await realDetail(env, l);
+  const detail = await realDetail(env, l, viewerId);
   return detail ? { listing: l, detail } : null;
 }
