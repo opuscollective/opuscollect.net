@@ -52,7 +52,7 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
     <a class="mtop__b" href="/discover?focus=search" aria-label="Search Opus" data-mtop-search>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
     </a>
-    <a class="mtop__b" href="/account/world#for-you" aria-label="Notifications" data-mtop-bell>
+    <a class="mtop__b" href="/account/world#for-you" aria-label="Notifications" aria-haspopup="dialog" data-mtop-bell data-notes-open>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg>
       <b class="mtop__n" data-hdr-home hidden></b>
     </a>
@@ -180,14 +180,7 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
     if (inside && history.length > 1) { e.preventDefault(); history.back(); }
   });
 
-  // ---- The bell, on Home itself: show the list (or the line that says nothing is waiting) without a page load.
-  document.querySelector<HTMLAnchorElement>('[data-mtop-bell]')?.addEventListener('click', (e) => {
-    const you = document.getElementById('for-you');
-    if (!you) return;
-    e.preventDefault();
-    if (location.hash !== '#for-you') location.hash = 'for-you'; // history gets one step; :target draws the empty line
-    you.scrollIntoView({ block: 'start' });
-  });
+  // ---- The bell opens the notifications sheet (NotesSheet.astro, [data-notes-open]); its link is the fallback.
 
   // ---- Search: World's own search field, focused. Already in World, no page load.
   document.querySelector<HTMLAnchorElement>('[data-mtop-search]')?.addEventListener('click', (e) => {
