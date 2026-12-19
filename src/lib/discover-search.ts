@@ -30,7 +30,7 @@ export interface SearchResult { scope: Scope; q: string; hits: Hit[]; filters: s
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const MAX_Q = 80;
 
-const ALIASES: Partial<Record<Specialty, string[]>> = { vocalist: ['singer'], producer: ['beatmaker', 'music producer'], 'recording-artist': ['rapper'], 'audio-engineer': ['recording engineer'] };
+const ALIASES: Partial<Record<Specialty, string[]>> = { vocalist: ['singer'], producer: ['beatmaker', 'music producer'], 'recording-artist': ['rapper'], 'audio-engineer': ['recording engineer'], 'graphic-designer': ['gfx', 'graphics'], 'makeup-artist': ['mua', 'makeup'], 'motion-designer': ['animator'], hairstylist: ['hair'], 'fashion-designer': ['fashion'] };
 /** What the sentence reader may recognise, taken only from what Discover already holds. */
 function contextOf(all: DiscoverPage['all']): SoundContext {
   const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];

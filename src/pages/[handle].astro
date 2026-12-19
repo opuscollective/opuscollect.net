@@ -15,7 +15,7 @@ import FeedRow from '@/components/feed/FeedRow.astro';
 import SocialRow from '@/components/profile/SocialRow.astro';
 import { connectionMetros, homeMetroOf } from '@/server/progress';
 import { pageStyle } from '@/lib/page-style';
-import { SPECIALTIES, allSpecialties, toSpecialty, type Specialty } from '@/data/specialties';
+import { SPECIALTIES, allSpecialties, toSpecialty, isMusicSpecialty, type Specialty } from '@/data/specialties';
 import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
 import { PLACE_BY_ID } from '@/data/places';
 import { shortWhere } from '@/lib/place-short';
@@ -215,7 +215,9 @@ const todo = !isOwner ? [] : [
   !ownPhoto && { label: 'Portrait', hint: 'A photograph leads your page.', href: '/account/profile', cta: 'Add a photo' },
   !p.bio && { label: 'Bio', hint: 'A few lines on who you are and what you make.', href: '/account/profile', cta: 'Add a bio' },
   !page.since && { label: 'Creating since', hint: 'The year you started.', href: '/account/profile#pe-about', cta: 'Add the year' },
-  works.length + creditRows.length + p.credits.length === 0 && { label: 'Your work', hint: 'Search a song or project, then tap what you did.', href: '/works/add', cta: 'Add a work' },
+  primarySpec && !isMusicSpecialty(primarySpec) && photos.length === 0 && { label: 'Portfolio', hint: 'Your best pieces lead your page.', href: '/account/photos', cta: 'Add your work' },
+  primarySpec && !isMusicSpecialty(primarySpec) && p.portfolio.length === 0 && { label: 'Videos and links', hint: 'A reel, a lookbook or a site with your work.', href: '/account/profile#pe-credits', cta: 'Add a link' },
+  (!primarySpec || isMusicSpecialty(primarySpec)) && works.length + creditRows.length + p.credits.length === 0 && { label: 'Your work', hint: 'Search a song or project, then tap what you did.', href: '/works/add', cta: 'Add a work' },
   !leadPicked && works.length > 1 && { label: 'Lead work', hint: 'Your newest release opens your Collection. Pick another as your Featured work.', href: '/account/page', cta: 'Choose' },
   ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),
   offersOn && offers.length === 0 && { label: 'Services', hint: 'Paid work you offer.', href: '/services/new', cta: 'Add a service' },
@@ -253,6 +255,7 @@ const hasLinks = links.length > 0 || page.links.length > 0;
 const hasPeople = workedWith.length > 0;
 const showCities = rail && territory.length > 1;
 const showAbout = show('about') && hasMore;
+
 // Demos: what this viewer may hear, in the member's order (server rule: src/server/demos.ts profileDemos).
 const demoIdx = (id: string) => { const i = page.demoOrder.indexOf(id); return i < 0 ? 1e6 : i; };
 const demos = (DEMOS_ENABLED && viewer ? await profileDemos(db, ownerId, viewer).catch(() => []) : []).sort((a, b) => demoIdx(a.id) - demoIdx(b.id) || b.updatedAt - a.updatedAt);
@@ -276,10 +279,18 @@ const featLabel = featDemo ? 'Featured ' + kindLabel(featDemo.kind).toLowerCase(
 // Section rendering: an owner in edit mode gets hidden sections drawn (hidden) so the switches can preview them.
 const sec = (k: string) => editing || !page.hide.includes(k);
 const hid = (k: string) => page.hide.includes(k);
-const sideHas = (shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || showAbout || offers.length > 0 || (!!availShown && sec('availability'));
+// Portfolio profiles (Bogo 2026-12-19: "if they say they're a graphic designer, tailor it towards showing their portfolio"):
+// a creative whose Primary Specialty is not a music role leads the main column with their work, shown whole, and their
+// videos and links; the small Photos block leaves the side column. Music profiles are unchanged.
+const portfolioMode = !!primarySpec && !isMusicSpecialty(primarySpec);
+const showPortfolio = portfolioMode && shots.length > 0 && sec('photos');
+const showReel = portfolioMode && p.portfolio.length > 0 && show('about');
+const portfolioTitle = primarySpec === 'photographer' || primarySpec === 'model' ? 'Photos' : 'Portfolio';
+const sideAbout = showAbout && (p.achievements.length > 0 || p.collaborations.length > 0 || (p.portfolio.length > 0 && !showReel));
+const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || sideAbout || offers.length > 0 || (!!availShown && sec('availability'));
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
-const hasMain = (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit;
+const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit;
 const BIO_CLAMP = 320;
 // A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
@@ -318,7 +329,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={24} /></summary>
                 <div role="note">
                   <b>Opus Verified</b>
-                  <p>Given by Opus, one person at a time, for real work in music. It can’t be bought or applied for.</p>
+                  <p>Given by Opus, one person at a time, for real creative work. It can’t be bought or applied for.</p>
                 </div>
               </details>
             )}
@@ -485,6 +496,23 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             </div>
           )}
 
+          {showPortfolio && (
+            <section class="pf-sec" id="photos" aria-labelledby="h-portfolio" data-sec="photos" hidden={hid('photos')}>
+              <div class="pf-sec__h"><h2 id="h-portfolio">{portfolioTitle}</h2>{shots.length > 1 && <small>{shots.length}</small>}</div>
+              <ul class:list={['pfo', { 'pfo--one': shots.length === 1 }]} role="list">{shots.map((x, i) => (
+                <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Work ${i + 1} of ${shots.length}, open` : 'Open'}>
+                  <img src={x.url} alt={`Work by ${p.displayName}`} loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
+                </a></li>
+              ))}</ul>
+            </section>
+          )}
+          {showReel && (
+            <section class="pf-sec" id="reel" aria-labelledby="h-reel" data-sec="about" hidden={hid('about')}>
+              <div class="pf-sec__h"><h2 id="h-reel">{p.portfolio.length === 1 ? 'Featured work' : 'Videos and links'}</h2></div>
+              <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'lead' })} />
+            </section>
+          )}
+
           {/* Featured: one thing, said simply (Bogo 2026-12-14): artwork, type · year, title, artist, an optional line, Listen and View credits. */}
           {(featDemo || (featItem && (featCredit || show('works')))) && (
             <section class="pf-sec" id="featured" aria-labelledby="h-featured">
@@ -640,7 +668,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   : availShown.mode === 'connections-only' ? <p class="pf-av__l">Connect with {p.displayName.split(' ')[0]} to request a session.</p> : null}
               </section>
             )}
-            {shots.length > 0 && sec('photos') && (
+            {!portfolioMode && shots.length > 0 && sec('photos') && (
               <section class="pf-sec pf-sec--s" id="photos" aria-labelledby="h-photos" data-sec="photos" hidden={hid('photos')}>
                 <div class="pf-sec__h"><h2 id="h-photos">Photos</h2>{shots.length > 1 && <small>{shots.length}</small>}</div>
                 <ul class:list={['pf-ph', `pf-ph--${Math.min(shots.length, 3)}`]} role="list">{shots.slice(0, THUMBS).map((x, i) => (
@@ -651,13 +679,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 ))}</ul>
               </section>
             )}
-            {showAbout && (
+            {sideAbout && (
               <section class="pf-sec pf-sec--s" aria-labelledby="h-acc" data-sec="about" hidden={hid('about')}>
                 <div class="pf-sec__h"><h2 id="h-acc">Highlights</h2></div>
                 <div class="op-about">
                   {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
                   {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
-                  {p.portfolio.length > 0 && <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'row' })} />}
+                  {p.portfolio.length > 0 && !showReel && <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'row' })} />}
                 </div>
               </section>
             )}
@@ -801,7 +829,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-about:empty, .pf-main:empty { display: none; }
   .pf-body.no-main { grid-template-columns: minmax(0, var(--w-read)); grid-template-areas: 'about' 'side'; }
   .pf-body.no-main > .pf-main { display: none; }
-  .pf-body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main'; }
+  .pf-body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'about' 'main'; grid-template-rows: auto 1fr; row-gap: clamp(32px, 3.5vw, 48px); }
 
   /* About: the person's own words, then facts said once, then where else to find them. */
   .pf-bio p { margin: 0; font-size: var(--fs-body); line-height: 1.6; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
@@ -903,6 +931,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .crd--grid .crd__t b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
   .crd--grid .crd__role { max-width: none; margin-top: 4px; text-align: left; font-size: var(--fs-meta); color: var(--text-2); }
 
+  /* Portfolio (non-music creatives): the work leads, shown whole at its own shape, in even columns. */
+  .pfo { columns: 3 220px; column-gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .pfo li { break-inside: avoid; margin: 0 0 10px; }
+  .pfo a { display: block; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-sunken); cursor: zoom-in; }
+  .pfo img { display: block; width: 100%; height: auto; transition: opacity var(--m-fast, .2s); }
+  @media (hover: hover) { .pfo a:hover img { opacity: .9; } }
+  .pfo a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .pfo--one { columns: 1; max-width: 560px; }
+  @media (max-width: 640px) { .pfo { columns: 2; column-gap: 6px; } .pfo li { margin-bottom: 6px; } .pfo--one { columns: 1; } }
   /* Photos: square thumbnails, three across; one or two photos stay small, never a banner. The viewer shows each whole. */
   .pf-ph { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
   .pf-ph a { position: relative; display: block; aspect-ratio: 1; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-sunken); cursor: zoom-in; }

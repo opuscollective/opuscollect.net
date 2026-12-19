@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SPECIALTIES } from '@/data/specialties';
+import { SPECIALTIES, SPECIALTY_GROUPS, SPECIALTY_WORDS } from '@/data/specialties';
 import { GENRES } from '@/data/genres';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import SinceRow from '@/components/profile/SinceRow.astro';
@@ -66,8 +66,22 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
             <div class="form">
               <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" value={p?.displayName ?? ''} maxlength="80" required /></label>
               <div class="field"><span>What do you do?</span>
-                <div class="pe-pick" role="radiogroup" aria-label="Primary specialty" data-pick>
-                  {Object.entries(SPECIALTIES).map(([k, s]) => <button type="button" role="radio" aria-checked={p?.primarySpecialty === k ? "true" : "false"} data-v={k}>{s.label}</button>)}
+                <div class="specp" data-spec-picker>
+                  <input class="input specp__q" type="search" placeholder="Search, like makeup or GFX" aria-label="Search roles" autocomplete="off" enterkeyhint="search" data-spec-q />
+                  <div class="tabs specp__tabs" role="tablist" aria-label="Kinds of creative" data-spec-tabs>
+                    {SPECIALTY_GROUPS.map((g) => <button type="button" class="tabs__tab" role="tab" data-spec-tab={g.key}>{g.label}</button>)}
+                  </div>
+                  <div role="radiogroup" aria-label="Primary specialty" data-pick>
+                    {SPECIALTY_GROUPS.map((g) => (
+                      <div class="specp__g" data-spec-group={g.key}>
+                        <p class="specp__h">{g.label}</p>
+                        <div class="pe-pick">
+                          {g.items.map((k) => <button type="button" role="radio" aria-checked={p?.primarySpecialty === k ? "true" : "false"} data-v={k} data-spec={k} data-words={[SPECIALTIES[k].label, ...(SPECIALTY_WORDS[k] ?? [])].join(' | ')}>{SPECIALTIES[k].label}</button>)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p class="specp__none" data-spec-none hidden>Nothing by that name yet. Choose Other Creative under Other.</p>
                 </div>
                 <select class="select pe-pick__sel" name="primarySpecialty" required tabindex="-1" aria-hidden="true">
                   <option value="">Choose your main role</option>
@@ -120,8 +134,15 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
                 <div class="chipsel" data-chipsel>
                   <div class="chipsel__on" data-chipsel-on></div>
                   <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
-                <div class="chips" data-specialties>
-                  {Object.entries(SPECIALTIES).map(([k, s]) => <label class="chip"><input type="checkbox" value={k} checked={p?.specialties.includes(k as never)} /><span>{s.label}</span></label>)}
+                <div data-specialties>
+                  {SPECIALTY_GROUPS.map((g) => (
+                    <div class="specp__g specp__g--open">
+                      <p class="specp__h">{g.label}</p>
+                      <div class="chips">
+                        {g.items.map((k) => <label class="chip"><input type="checkbox" value={k} checked={p?.specialties.includes(k as never)} /><span>{SPECIALTIES[k].label}</span></label>)}
+                      </div>
+                    </div>
+                  ))}
                 </div>
                   </details>
                 </div>
@@ -287,6 +308,7 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
 <script>
   import { bindForm, values } from '@/scripts/form';
   import { prepareImage, cropPhoto } from '@/scripts/image';
+  import { initSpecPickers } from '@/scripts/spec-picker';
 
   type Row = Record<string, string>;
   const data = JSON.parse(document.getElementById('profile-data')!.textContent || 'null') as null | {
@@ -297,7 +319,9 @@ const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id))
   // Unsaved changes: said next to Save, cleared on save.
   const dirty = document.querySelector<HTMLElement>('[data-dirty]')!;
   const markDirty = () => { dirty.textContent = 'Unsaved changes'; dirty.classList.add('is-dirty'); };
-  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty);
+  const realEdit = (e: Event) => { if (!(e.target as HTMLElement).closest('[data-spec-q]')) markDirty(); };
+  form.addEventListener('input', realEdit); form.addEventListener('change', realEdit);
+  initSpecPickers(form);
   form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-pick] button, [data-add], .pe-row__x')) markDirty(); });
 
   // ----- primary specialty picker: big buttons that drive the real select -----

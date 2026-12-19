@@ -48,7 +48,7 @@ const OPTIONS = [
 const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
 
 ---
-<BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with musicians around the world." noindex assistant={false} messages={false} hideFooter>
+<BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with creatives around the world." noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
       {gated && !adminDoor ? (
         <div class="su__gate">

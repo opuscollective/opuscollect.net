@@ -98,6 +98,20 @@ const SPECIALTY_WORDS: [Specialty, string[]][] = [
   ['composer', ['composers?', 'scor(?:e|ing)']],
   ['arranger', ['arrangers?']],
   ['instrumentalist', ['instrumentalists?', 'session players?', 'musicians? who play', 'guitarists?', 'bassists?', 'drummers?', 'pianists?', 'keys players?', 'keyboardists?', 'violinists?', 'saxophonists?']],
+  ['makeup-artist', ['makeup artists?', 'muas?', 'makeup']],
+  ['graphic-designer', ['graphic designers?', 'gfx', 'graphics? artists?']],
+  ['motion-designer', ['motion designers?', 'animators?']],
+  ['fashion-designer', ['fashion designers?', 'clothing designers?']],
+  ['visual-artist', ['visual artists?', 'painters?', 'illustrators?']],
+  ['hairstylist', ['hairstylists?', 'hair stylists?', 'barbers?']],
+  ['stylist', ['stylists?', 'wardrobe']],
+  ['video-editor', ['video editors?', 'editors?', 'colorists?']],
+  ['photographer', ['photographers?']],
+  ['videographer', ['videographers?', 'video directors?']],
+  ['dancer', ['dancers?', 'choreographers?']],
+  ['model', ['models?']],
+  ['content-creator', ['content creators?', 'youtubers?']],
+  ['designer', ['designers?']],
   ['recording-artist', ['recording artists?', 'artists?', 'rappers?', 'mcs?', 'performers?']],
 ];
 
@@ -136,7 +150,7 @@ export function suggestionsFor(path: string): string[] {
   if (/^\/verified(\/|$)/.test(path)) return ['How do I get verified?', 'Show verified members', 'Find producers in Birmingham'];
   if (/^\/account(\/|$)/.test(path)) return ['Take me to my profile', 'What’s coming up?', 'My connections', 'Show my releases'];
   if (/^\/future(\/|$)/.test(path)) return ['Book a studio session', 'Start a release', 'Create an event'];
-  return ['Find producers in Birmingham', 'Explore recording studios', 'Discover musicians', 'How does Opus work?'];
+  return ['Find producers in Birmingham', 'Explore recording studios', 'Discover creatives', 'How does Opus work?'];
 }
 
 /** Turn a request into a Reply. Pure and synchronous: easy to test, easy to swap for a model later. */
@@ -159,7 +173,7 @@ export function respond(input: string, ctx: AssistantContext): Reply {
   }
   if (has(t, 'how does opus work', 'what is opus', 'how do i use opus', 'what can you do', 'what can i do', 'how does this work', 'how does it work') || (t === 'help' || t === 'help me')) {
     return {
-      text: 'Opus is where the independent music world finds each other. World is the directory of people and studios, Works holds your releases and credits, Network keeps your connections and bookings, and Opus Verified marks reviewed work. Ask me for a person, a studio or a page and I will take you there.',
+      text: 'Opus is where independent creatives find each other. World is the directory of people and studios, Works holds your releases and credits, Network keeps your connections and bookings, and Opus Verified marks reviewed work. Ask me for a person, a studio or a page and I will take you there.',
       suggestions: ['Find producers in Birmingham', 'Explore recording studios', 'Show my releases', 'How do I get verified?'],
     };
   }
@@ -229,7 +243,7 @@ export function respond(input: string, ctx: AssistantContext): Reply {
   }
   const peopleWord = has(t, 'people', 'musicians?', 'members?', 'talent', 'creatives?', 'collaborators?', 'someone', 'anyone');
   if (specialty || peopleWord || verified || collab) {
-    const label = specialty ? SPECIALTIES[specialty].plural : verified && !peopleWord ? 'Opus Verified members' : 'Musicians';
+    const label = specialty ? SPECIALTIES[specialty].plural : verified && !peopleWord ? 'Opus Verified members' : 'Creatives';
     return {
       text: `${label}${collab ? ' for hire' : ''}${where}. Opening World.`,
       action: { type: 'directory', kind: 'musician', specialty, city: city?.name, q: other, verified: verified || undefined, hire: collab || undefined },
