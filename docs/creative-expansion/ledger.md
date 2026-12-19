@@ -22,3 +22,13 @@ Lead: Opus 5.5 in this thread. Delegated work: Sonnet subagents for the audit, t
 - [ ] Copy pass from the audit
 - [ ] Portfolio layouts per discipline; World/Discover/Services
 - [ ] QA widths 320 to 1920, light and dark; preview PR
+
+## Profile design pass (Bogo 2026-12-19 21:50Z brief; Phase 2 foundation)
+- [x] Dark overlay found: the fixed top fade beside the rail (`body::before` in `signature.css`, 88% opaque) and the phone top bar's fade (`.mtop::after`) sat over the name and buttons while scrolling. Both are off on profile pages; the sticky tab bar is the edge there.
+- [x] Header stacked: Founder, name + Verified, @username, primary role, bio (3 lines, more), location to World. Banner at column width with the portrait overlapping half; no banner = portrait beside the identity on desktop.
+- [x] Actions: owner Edit profile / Availability / ···; member Connect (or Message when connected) / Message / Request session / ···. One filled button, the rest `.btn-app--soft`.
+- [x] Tabs Overview / Works / Library / Photos, only when not empty; sliding indicator, hash in the address, sticky.
+- [x] Featured: artwork with its own light, play in place (Apple preview), Listen and Credits; no card.
+- [x] Simplified: Achievements not drawn, extra specialties in About ("Also"), empty sections hidden. No data removed.
+- [x] Seven test profiles in `scripts/qa-profiles/gen-seed.py` (engineer, photographer, no photo, long name added); critique and QA by subagents; Chromium only.
+- [ ] Per-discipline portfolio layouts

@@ -76,6 +76,9 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 /* Quiet: an outline. */
 .btn-app--ghost, .px-btn--line, .ds-btn--ghost { background: none; color: var(--text); border-color: var(--line-strong); }
 @media (hover: hover) { .btn-app--ghost:hover, .px-btn--line:hover, .ds-btn--ghost:hover { background: var(--surface-hover); border-color: var(--line-strong); opacity: 1; } }
+/* Soft: a quiet filled secondary beside one primary (profile actions, Instagram-like). No outline. */
+.btn-app--soft { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); border-color: transparent; }
+@media (hover: hover) { .btn-app--soft:hover { background: color-mix(in srgb, var(--text) 13%, transparent); opacity: 1; } }
 /* Destructive: outlined, never filled. */
 .btn-app--danger { background: none; color: var(--danger); border-color: var(--danger-line); }
 @media (hover: hover) { .btn-app--danger:hover { background: var(--danger-soft); opacity: 1; } }
