@@ -33,7 +33,8 @@ const HOURLY = 30;
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 async function anonOf(env: Env, request: Request): Promise<string> {
-  const day = Math.floor(now() / DAY);
+  const t = now();
+  const day = Math.floor((t + zoneOffsetMs(HOME_ZONE, t)) / DAY);
   const key = 'ins:salt:' + day;
   let salt = await env.WAITLIST.get(key).catch(() => null);
   if (!salt) { salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer); await env.WAITLIST.put(key, salt, { expirationTtl: 2 * 86_400 }).catch(() => {}); }
