@@ -37,6 +37,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
       const gcur = await getPageConfig(env.WAITLIST, c.id, GROUP_SECTIONS);
       if (gb.bannerOnly === true) gb = { ...gcur, bannerY: gb.bannerY };
       else if (!('bannerY' in gb)) gb.bannerY = gcur.bannerY;
+      if (!('role' in gb)) gb.role = gcur.role;
       return json({ page: await savePageConfig(env.WAITLIST, c.id, gb, GROUP_SECTIONS) });
     }
     const p = await getMyProfile(env.DB, locals.user.id);
@@ -46,7 +47,8 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
     // Years making music is asked on its own (setup, the add-a-credit screen): only that one answer changes.
     if (body.sinceOnly === true) body = { ...cur0, since: body.since };
     else if (body.bannerOnly === true) body = { ...cur0, bannerY: body.bannerY };
-    else { if (!('since' in body)) body.since = cur0.since; if (!('bannerY' in body)) body.bannerY = cur0.bannerY; }
+    else if (body.roleOnly === true) body = { ...cur0, role: body.role };
+    else { if (!('since' in body)) body.since = cur0.since; if (!('bannerY' in body)) body.bannerY = cur0.bannerY; if (!('role' in body)) body.role = cur0.role; }
     // The full showcase is for Verified members. Picks and lines saved earlier are kept, never dropped,
     // so they return when the member is verified.
     if (!canShowcase(p.verification)) { const cur = await getPageConfig(env.WAITLIST, p.id); body.essentials = cur.essentials; body.notes = cur.notes; }

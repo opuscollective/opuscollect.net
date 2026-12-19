@@ -17,6 +17,7 @@ import type { MusicianListing, StudioListing, OrganizationListing, Listing, Stud
 import { money } from '@/lib/booking-time';
 import type { Specialty } from '@/data/specialties';
 import { backedOnly } from '@/lib/specialty-proof';
+import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { clanSampleClause, sampleAllowed } from '@/lib/sample-data';
 import { mediaUrl } from './profiles';
 
@@ -149,7 +150,7 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       genres: r.genres ? r.genres.split('|') : [],
       verification: r.verification === 'verified' ? 'verified' : 'none',
       forHire: HIRE_ENABLED && r.hire_n > 0,
-      highlight: firstAchievement(r.achievements),
+      highlight: SELF_ACHIEVEMENTS_SHOWN ? firstAchievement(r.achievements) : undefined,
     } satisfies MusicianListing;
   });
 }

@@ -22,6 +22,7 @@ import { shortWhere } from '@/lib/place-short';
 import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
 import { backing } from '@/server/specialty-proof';
 import { isBacked, proofAsk } from '@/lib/specialty-proof';
+import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { madeWith, profileReleases } from '@/server/releases';
@@ -92,8 +93,11 @@ const proof = await backing(db, ownerId, p.id);
 const primarySpec = toSpecialty(p.primarySpecialty) || null;
 const knownSpecs = [...new Set((p.specialties ?? []).map((x) => toSpecialty(x)).filter((x): x is Specialty => !!x))];
 const extraSpecs = primarySpec ? allSpecialties(primarySpec, knownSpecs).slice(1) : knownSpecs;
-const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: SPECIALTIES[s].label, ...proofAsk(s) })) : [];
-const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map((s) => SPECIALTIES[s].label);
+const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
+/** A role the member typed (Other Creative) reads as their own words. */
+const specLabel = (s: string) => (s === 'creative' && page.role ? page.role : SPECIALTIES[s]?.label ?? s);
+const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: specLabel(s), ...proofAsk(s) })) : [];
+const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map(specLabel);
 const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
@@ -124,7 +128,6 @@ const artistRow = artistLine((await readConnections(Astro.locals.runtime.env, ow
 // Services: paid offers on this profile, for members only. The owner also sees paused ones.
 const offersOn = await servicesReady(Astro.locals.runtime.env);
 const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
-const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
 // Signatures (the showcase, see src/lib/showcase.ts) lead the page; with none chosen, the latest work leads on its own. Then all work, by year.
 const picks = showcasePicks(page, canShowcase(p.verification));
 const essentials = (picks.full.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record).slice(0, 6);
@@ -200,7 +203,8 @@ const roleTabs = creditN > CREDITS_FIRST ? [...roleCount.entries()].sort((a, b) 
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
-const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
+const achievementsShown = SELF_ACHIEVEMENTS_SHOWN ? p.achievements : [];
+const hasMore = !!(achievementsShown.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
@@ -218,7 +222,7 @@ const todo = !isOwner ? [] : [
   !p.bio && { label: 'Bio', hint: 'A few lines on who you are and what you make.', href: '/account/profile', cta: 'Add a bio' },
   !page.since && { label: 'Creating since', hint: 'The year you started.', href: '/account/profile#pe-about', cta: 'Add the year' },
   primarySpec && !isMusicSpecialty(primarySpec) && photos.length === 0 && { label: 'Portfolio', hint: 'Your best pieces lead your page.', href: '/account/photos', cta: 'Add your work' },
-  primarySpec && !isMusicSpecialty(primarySpec) && p.portfolio.length === 0 && { label: 'Videos and links', hint: 'A reel, a lookbook or a site with your work.', href: '/account/profile#pe-credits', cta: 'Add a link' },
+  primarySpec && !isMusicSpecialty(primarySpec) && p.portfolio.length === 0 && { label: 'Videos and links', hint: 'A reel, a lookbook or a site with your work.', href: '/works/highlights', cta: 'Add a link' },
   (!primarySpec || isMusicSpecialty(primarySpec)) && works.length + creditRows.length + p.credits.length === 0 && { label: 'Your work', hint: 'Search a song or project, then tap what you did.', href: '/works/add', cta: 'Add a work' },
   !leadPicked && works.length > 1 && { label: 'Lead work', hint: 'Your newest release opens your Collection. Pick another as your Featured work.', href: '/account/page', cta: 'Choose' },
   ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),
@@ -288,7 +292,7 @@ const portfolioMode = !!primarySpec && !isMusicSpecialty(primarySpec);
 const showPortfolio = portfolioMode && shots.length > 0 && sec('photos');
 const showReel = portfolioMode && p.portfolio.length > 0 && show('about');
 const portfolioTitle = primarySpec === 'photographer' || primarySpec === 'model' ? 'Photos' : 'Portfolio';
-const sideAbout = showAbout && (p.achievements.length > 0 || p.collaborations.length > 0 || (p.portfolio.length > 0 && !showReel));
+const sideAbout = showAbout && (achievementsShown.length > 0 || p.collaborations.length > 0 || (p.portfolio.length > 0 && !showReel));
 const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || sideAbout || offers.length > 0 || (!!availShown && sec('availability'));
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
@@ -691,7 +695,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <section class="pf-sec pf-sec--s" aria-labelledby="h-acc" data-sec="about" hidden={hid('about')}>
                 <div class="pf-sec__h"><h2 id="h-acc">Highlights</h2></div>
                 <div class="op-about">
-                  {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
+                  {achievementsShown.length > 0 && <ul class="mp__list" role="list">{achievementsShown.map((a) => <li>{a}</li>)}</ul>}
                   {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
                   {p.portfolio.length > 0 && !showReel && <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'row' })} />}
                 </div>
