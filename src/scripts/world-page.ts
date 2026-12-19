@@ -1305,7 +1305,7 @@ export async function initWorld(root: HTMLElement) {
   }
   // Desktop: the card is an overview that fits its height without scrolling inside itself. Measured, not guessed: after
   // anything changes the card's size or the window's, the least important parts step aside one at a time (pv--fit1..4,
-  // world.css) until it fits. Phones keep everything in the sheet, which scrolls.
+  // world.css: the Demo, Services, the third work, then a smaller picture) until it fits. Phones keep everything in the sheet, which scrolls.
   const desk = matchMedia('(min-width: 961px)');
   const FIT_STEPS = 4;
   function fitPreview() {
