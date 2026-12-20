@@ -70,10 +70,10 @@ export function catalogue(root: HTMLElement) {
         // As the pane leaves, one wave across the whole discography: each cover lifts as the light passes it.
         const g = grid!.getBoundingClientRect();
         items.slice(0, added).forEach((it) => {
-          const art = it.querySelector<HTMLElement>('.sc-cat__art')!, r = art.getBoundingClientRect();
+          const art = it.querySelector<HTMLElement>('[data-mo=art]')!, r = art.getBoundingClientRect();
           const delay = ((r.left - g.left) / g.width + ((r.top - g.top) / Math.max(1, g.height)) * 0.6) * 420;
           anim(art, [{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.035)', offset: 0.4 }, { transform: 'none' }], 560, { delay, ease: 'ease-in-out' });
-          anim(it.querySelector('.sc-sheen i'), [{ transform: 'translateX(-130%)', opacity: 1 }, { transform: 'translateX(130%)', opacity: 1 }], 760, { delay, ease: EASE.inOut });
+          anim(it.querySelector('[data-mo=sheen]'), [{ transform: 'translateX(-130%)', opacity: 1 }, { transform: 'translateX(130%)', opacity: 1 }], 760, { delay, ease: EASE.inOut });
         });
       });
     };
@@ -87,10 +87,16 @@ export function catalogue(root: HTMLElement) {
     }
     // A gallery, not a deck: the covers pass through the middle of the discography one at a time, the one in the
     // centre large and its neighbours smaller and dimmer, then the row opens and each cover goes to its own place.
-    const g = q(root, 'grid')!.getBoundingClientRect(), gx = g.left + g.width / 2, gy = g.top + g.height / 2;
-    const first = items[0]!.querySelector<HTMLElement>('.sc-cat__art')!.getBoundingClientRect();
-    const size = Math.min(g.height * 0.62, g.width * 0.36), S = size / first.width;
-    const c0 = -1.4, c1 = added - 1, CAR = ROLL + added * PASS, OPEN = CAR + REST;
+    const g = q(root, 'grid')!.getBoundingClientRect(), gx = g.left + g.width / 2;
+    const first = items[0]!.querySelector<HTMLElement>('[data-mo=art]')!.getBoundingClientRect();
+    const size = Math.min(g.height * 0.62, g.width * 0.36, 240), S = size / first.width;
+    // A long discography is taller than the screen: the gallery stands in the part of it that is in view.
+    const top = Math.max(g.top, 0), seen = Math.max(0, Math.min(innerHeight, g.bottom) - top);
+    const gy = Math.max(g.top + size / 2 + 8, Math.min(g.top + g.height / 2, top + seen / 2));
+    const pass = Math.min(PASS, 1500 / Math.max(1, added)), step = Math.min(STEP, 700 / Math.max(1, added));
+    const c0 = -1.4, c1 = added - 1, CAR = ROLL + added * pass, OPEN = CAR + REST;
+    const popEl = q(root, 'pop');
+    if (popEl && g.height > innerHeight * 0.8) { popEl.style.placeItems = 'start center'; popEl.style.paddingTop = Math.max(0, gy - g.top - 130) + 'px'; }
     const centre = (t: number) => c0 + (c1 - c0) * (1 - Math.pow(1 - Math.min(1, Math.max(0, t / CAR)), 1.6));
     const place = (cx: number, cy: number, d: number, o?: number) => {
       const a = Math.abs(d), x = Math.sign(d) * size * (a <= 1 ? 0.9 * a : 0.9 + (a - 1) * 0.68);
@@ -99,10 +105,10 @@ export function catalogue(root: HTMLElement) {
         opacity: o ?? +(a < 1 ? 1 - 0.4 * a : Math.max(0, 0.6 * (1 - (a - 1) / 0.75))).toFixed(3),
       };
     };
-    items.forEach((it) => anim(it.querySelector('.sc-cat__art'), [{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent', offset: OPEN / (OPEN + 320) }, {}], OPEN + 320, { ease: 'linear' }));
+    items.forEach((it) => anim(it.querySelector('[data-mo=art]'), [{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent', offset: OPEN / (OPEN + 320) }, {}], OPEN + 320, { ease: 'linear' }));
     items.slice(0, added).forEach((it, i) => {
-      const art = it.querySelector<HTMLElement>('.sc-cat__art')!, img = art.querySelector('img')!, r = art.getBoundingClientRect();
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, go = OPEN + i * STEP, total = go + LAND;
+      const art = it.querySelector<HTMLElement>('[data-mo=art]')!, img = art.querySelector('img')!, r = art.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, go = OPEN + i * step, total = go + LAND;
       const frames: Keyframe[] = [];
       for (let t = 0; t <= CAR; t += 40) frames.push({ ...place(cx, cy, i - centre(t)), offset: t / total, easing: 'linear' });
       const end = i - c1, held = Math.max(end, -2.1), seen = place(cx, cy, end).opacity;
@@ -113,9 +119,9 @@ export function catalogue(root: HTMLElement) {
       it.setAttribute('data-in', ''); it.style.zIndex = String(40 - Math.round(Math.abs(end)));
       anim(img, frames, total, { ease: 'linear' });
       anim(it.querySelector('figcaption'), [{ opacity: 0 }, { opacity: 0, offset: (go + LAND * 0.5) / (total + 200) }, { opacity: 1 }], total + 200, { ease: 'linear' });
-      let pass = 0;
-      while (pass < CAR && centre(pass) < i - 0.25) pass += 10;
-      tl.at(pass, () => { // it reaches the middle: counted
+      let reach = 0;
+      while (reach < CAR && centre(reach) < i - 0.25) reach += 10;
+      tl.at(reach, () => { // it reaches the middle: counted
         text(q(root, 'count'), String(i + 1));
         haptic('tick');
         void line.to(null, { ms: 240, b: (i + 1) / result.found });
@@ -125,7 +131,7 @@ export function catalogue(root: HTMLElement) {
         anim(art, [{ transform: 'scale(1)' }, { transform: 'scale(0.95)', offset: 0.35 }, { transform: 'scale(1)' }], 300, { ease: 'ease-out' });
       });
     });
-    tl.at(OPEN + Math.max(0, added - 1) * STEP + LAND * 0.85, finish);
+    tl.at(OPEN + Math.max(0, added - 1) * step + LAND * 0.85, finish);
   }
   return { play, reset };
 }
@@ -151,7 +157,7 @@ export function profile(root: HTMLElement) {
     // The coin leaves the surface as it turns and comes down with weight: that landing is the "bang".
     anim(q(root, 'pic'), [{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.45 }, { transform: 'scale(0.95)', offset: 0.8 }, { transform: 'scale(1)' }], FLIP, { ease: 'ease-in-out' });
     anim(q(root, 'hit'), [{ transform: 'scale(1)', opacity: 0.7 }, { transform: 'scale(1.5)', opacity: 0 }], 620, { delay: FLIP * 0.8, ease: 'ease-out' });
-    const face = root.querySelector('.sc-pro__face--back');
+    const face = q(root, 'back');
     anim(face?.querySelector('.ok-ring'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.08 }, { strokeDasharray: '1 2', opacity: 1 }], RING, { delay: FLIP * 0.8, ease: EASE.inOut });
     anim(face?.querySelector('.ok-check'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.1 }, { strokeDasharray: '1 2', opacity: 1 }], CHECK, { delay: FLIP * 0.8 + RING - 40, ease: EASE.arrive });
     anim(face?.querySelector('svg'), [{ transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: 0.4 }, { transform: 'scale(1)' }], 420, { delay: FLIP * 0.8 + RING + CHECK - 120, ease: 'ease-out' });
@@ -296,4 +302,55 @@ export function session(root: HTMLElement) {
     tl.at(420, () => haptic('tick'));
   }
   return { start, end, reset };
+}
+
+// ======================================================================================================================
+// In the app (rollout 2026-12-20). The scenes above are the playground's; these play on the real pages, always from a
+// request's success branch or from a state the server has already confirmed.
+
+/** A connection request accepted where it is listed: the Line closes around their picture and the button says it. */
+export function connected(row: HTMLElement, btn: HTMLElement, name: string): void {
+  const face = row.querySelector<HTMLElement>('.person__pic');
+  const done = document.createElement('span');
+  done.className = 'mo-conn';
+  done.innerHTML = '<svg class="oc-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-7" pathLength="1"/></svg><span>Connected</span>';
+  btn.replaceWith(done);
+  say('Connected with ' + name + '.');
+  haptic('success');
+  if (face) {
+    face.classList.add('mo-ringed');
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ring.setAttribute('class', 'mo-ring'); ring.setAttribute('viewBox', '0 0 40 40'); ring.setAttribute('aria-hidden', 'true');
+    ring.innerHTML = '<circle cx="20" cy="20" r="18.5" pathLength="1" transform="rotate(-90 20 20)"/>';
+    face.append(ring);
+    anim(ring.querySelector('circle'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.08 }, { strokeDasharray: '1 2', opacity: 1 }], 560, { ease: EASE.inOut });
+    anim(face, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.55 }, { transform: 'scale(1)' }], 520, { delay: 420, ease: 'ease-out' });
+  }
+  anim(done.querySelector('path'), [{ strokeDasharray: '0 2', opacity: 0 }, { opacity: 1, offset: 0.1 }, { strokeDasharray: '1 2', opacity: 1 }], 260, { delay: 480, ease: EASE.arrive });
+  anim(done.querySelector('span'), [{ opacity: 0, transform: 'translateX(-4px)' }, { opacity: 1, transform: 'none' }], 300, { delay: 520 });
+}
+
+/** The Session the member just started: a red Line draws under the title and the Live mark answers it, once. */
+export function sessionLive(article: HTMLElement): void {
+  const title = article.querySelector<HTMLElement>('.os__title'), live = article.querySelector<HTMLElement>('.live-word');
+  if (!title || !live) return;
+  say('Session started. You are live.');
+  haptic('success');
+  if (mode() !== 'full') { fadeIn(live); return; }
+  const rule = document.createElement('i');
+  rule.className = 'mo-rule'; rule.setAttribute('aria-hidden', 'true');
+  title.append(rule);
+  const a = anim(rule, [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.55 }, { transform: 'scaleX(1)', opacity: 0 }], 1100, { ease: EASE.inOut, hold: true });
+  if (a) a.onfinish = () => rule.remove(); else rule.remove();
+  anim(live, [{ transform: 'scale(0.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 560, { delay: 420, ease: settle(0.35) });
+  anim(live.querySelector('i'), [{ boxShadow: '0 0 0 0 color-mix(in srgb, var(--now) 60%, transparent)' }, { boxShadow: '0 0 0 10px transparent' }], 900, { delay: 700, ease: 'ease-out' });
+}
+
+/** A Demo just published, on its own page: the waveform opens out of the flat line, then light crosses it once. */
+export function demoArrived(player: HTMLElement | null): void {
+  if (!player || mode() !== 'full') return;
+  const bars = player.querySelector<HTMLElement>('.dp__wave');
+  if (!bars) return;
+  anim(bars, [{ transform: 'scaleY(0.04)', opacity: 0.5 }, { opacity: 1, offset: 0.3 }, { transform: 'none', opacity: 1 }], 720, { delay: 120, ease: settle(0.3) });
+  anim(player.querySelector('.dp__play'), [{ transform: 'scale(0.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 520, { delay: 360, ease: settle(0.35) });
 }

@@ -60,7 +60,7 @@ const hostFirst = s.host.name.split(' ')[0];
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   {user && user.id !== s.host.userId && !s.past && s.status === 'open' && !s.inviteOnly && <RecentMark uid={user.id} kind="session" href={s.href} title={s.title} sub={s.host.name} img={s.host.photo} />}
   <section class="app">
-    <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined}>
+    <article class="os" data-session={s.id} data-live={liveNow ? '' : undefined} data-seat={seat.role}>
       <a class="os__back" href="/world?show=sessions"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Sessions</a>
       <div class="os__grid">
       <div class="os__main">
@@ -194,6 +194,8 @@ const hostFirst = s.host.name.split(' ')[0];
 </BaseLayout>
 
 <script>
+  import { sessionLive } from '@/scripts/motion/moments';
+  import { once } from '@/scripts/motion/core';
   import { personHtml } from '@/lib/person';
   import { liveFor } from '@/lib/session-room';
   // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
@@ -226,6 +228,9 @@ const hostFirst = s.host.name.split(' ')[0];
     const u = new URL(location.href);
     if (u.searchParams.has('call')) {
       u.searchParams.delete('call'); history.replaceState(null, '', u.pathname + u.search);
+      // Session started (motion language): the host who just started it sees the red Line and Live answer, once.
+      const art = document.querySelector<HTMLElement>('[data-session]');
+      if (art?.dataset.seat === 'host' && art.hasAttribute('data-live') && once('session-started:' + art.dataset.session)) sessionLive(art);
       const any = document.querySelector<HTMLAnchorElement>('a.os__dc[data-live]');
       if (any?.dataset.app) any.click(); else if (any && /^https:\/\/discord\.(gg|com)\//.test(any.href)) location.href = any.href;
     }

@@ -1,5 +1,5 @@
-/* The Opus motion language (proposal, 2026-12-15): tokens and the shared pieces. Rules: src/lib/motion-language.ts.
-   Loaded only by the motion playground (/lab/motion) until Bogo approves the rollout; then it joins global.css.
+/* The Opus motion language (2026-12-15, rolled out 2026-12-20): tokens and the shared pieces. Rules: src/lib/motion-language.ts.
+   Loaded on every page through global.css.
    These sit beside the --m-* tokens in tokens.css and follow the same Motion setting through --m-scale. */
 
 :root {
@@ -78,3 +78,63 @@ html[data-theme='dark'] {
 
 /* Read out, never seen. */
 .oc-say { position: fixed; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ======================================================================================================================
+   In the app (rollout 2026-12-20). Moments on real pages: src/scripts/motion/moments.ts (the in-app part at its end). */
+
+/* The green ring and check used by the bigger confirmations (the import's pane, the coin's back face). */
+.ok-fill { fill: var(--ok); stroke: none; opacity: 0.13; }
+.ok-ring, .ok-check { fill: none; stroke: var(--ok); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; }
+.ok-ring { stroke-width: 3; } .ok-check { stroke-width: 4; }
+
+/* Catalogue imported (Spotify import's last step): the discography, the quiet line above it, the pane that rises. */
+.mo-cat__status { position: relative; margin: 4px 0 2px; min-height: 30px; }
+.mo-cat__line { position: relative; height: 30px; }
+.mo-cat__words { position: absolute; inset: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding-left: 38px; }
+.mo-cat[data-state='partial'] .mo-cat__words, .mo-cat[data-state='none'] .mo-cat__words { position: static; padding: 0; }
+.mo-cat__words b { font-size: var(--fs-body); font-weight: var(--fw-title); }
+.mo-cat__words small { font-size: var(--fs-sub); color: var(--text-2); }
+.mo-cat__h { margin: 22px 0 14px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+.mo-cat__h span { font-weight: var(--fw-copy); color: var(--text-3); }
+.mo-cat__stage { position: relative; overflow-x: clip; }
+.mo-cat__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr)); gap: 18px 12px; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 480px) { .mo-cat__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; } }
+.mo-cat__it { position: relative; margin: 0; min-width: 0; }
+.mo-cat__art { position: relative; display: block; aspect-ratio: 1; border-radius: var(--r-xs); background: var(--fill-2); }
+.mo-cat__art img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); }
+.mo-cat__it:not([data-in]) img, .mo-cat__it:not([data-in]) figcaption { opacity: 0; }
+.mo-cat__it figcaption { margin-top: 7px; }
+.mo-cat__it b, .mo-cat__it small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-cat__it b { font-size: var(--fs-meta); font-weight: var(--fw-ui); }
+.mo-cat__it small { font-size: var(--fs-meta); color: var(--text-3); }
+.mo-sheen { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.mo-sheen i { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.42) 50%, transparent 65%); opacity: 0; }
+.mo-cat__pop { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+.mo-cat__tile { display: grid; justify-items: center; gap: 4px; width: min(100%, 300px); padding: 26px 22px 22px; border-radius: 28px; background: var(--ok-solid); box-shadow: var(--ok-shadow), inset 0 0 0 1px var(--ok-edge); text-align: center; }
+@supports ((-webkit-backdrop-filter: blur(2px)) or (backdrop-filter: blur(2px))) { .mo-cat__tile { background: var(--ok-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); } }
+.mo-cat__tile svg { width: 84px; height: 84px; margin-bottom: 12px; overflow: visible; }
+.mo-cat__tile .ok-ring { stroke-width: 4; } .mo-cat__tile .ok-check { stroke-width: 5.5; }
+.mo-cat__tile b { font-size: 1.25rem; font-weight: var(--fw-title); line-height: 1.2; letter-spacing: -0.012em; text-wrap: balance; }
+.mo-cat__tile small { font-size: var(--fs-sub); color: var(--text-2); }
+
+/* Profile completed: the portrait is a coin; its back face carries the green ring and check. */
+.mo-coin { --coin: #1b1b1c; --coin-hi: #343436; --coin-edge: rgba(255, 255, 255, 0.22); position: relative; display: block; width: var(--coin-d, 112px); height: var(--coin-d, 112px); perspective: 620px; }
+html[data-theme='light'] .mo-coin { --coin: #f1f1f2; --coin-hi: #fff; --coin-edge: rgba(0, 0, 0, 0.14); }
+.mo-coin__coin { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+.mo-coin__face { position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mo-coin__face > * { width: 100%; height: 100%; }
+.mo-coin__face--back { transform: rotateY(180deg); background: radial-gradient(120% 120% at 30% 20%, var(--coin-hi), var(--coin) 62%); box-shadow: inset 0 0 0 1px var(--coin-edge), inset 0 -10px 18px rgba(0, 0, 0, 0.12); }
+.mo-coin__face--back svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mo-coin__hit { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--ok); opacity: 0; pointer-events: none; }
+
+/* Connection accepted in a list: the ring closes around their picture; the button becomes the answer. */
+.mo-ringed { position: relative; }
+.mo-ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; pointer-events: none; }
+.mo-ring circle { fill: none; stroke: var(--ok); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1 2; }
+.mo-conn { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: var(--h-ctl-sm, 36px); padding: 0 4px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); }
+.mo-conn .oc-tick { color: var(--ok); }
+.oc-tick path { stroke-dasharray: 1 2; }
+
+/* Session started: one red rule under the title, drawn once. */
+.mo-rule { position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; border-radius: 1px; background: var(--now); transform-origin: left center; pointer-events: none; }
+.os__title:has(.mo-rule) { position: relative; }

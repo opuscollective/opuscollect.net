@@ -517,9 +517,12 @@ const bannerY = pageCfg?.bannerY ?? 50;
   let saved: string | null = null;
   try { saved = sessionStorage.getItem('opus.pe.saved'); sessionStorage.removeItem('opus.pe.saved'); } catch { /* fine */ }
   if (saved) setTimeout(() => {
-    if (saved === 'publish') toast('Saved and published');
+    // A completed edit gets the glass confirmation (motion language); a problem or an unpublish stays a plain line.
+    const glass = (t: string, sub = '') => (window as unknown as { opusConfirm?: (t: string, o?: { sub?: string }) => void }).opusConfirm?.(t, { sub });
+    if (saved === 'publish') glass('Your page is live');
     else if (saved === 'unpublish') toast('Page unpublished');
     else if (saved === 'photo-failed') toast('Saved, but the photo did not upload. Try it again.', true);
-    else toast(document.querySelector('.pe-state__dot.is-live') ? 'Saved' : 'Draft saved');
+    else if (document.querySelector('.pe-state__dot.is-live')) glass('Profile updated');
+    else glass('Draft saved', 'Only you can see it');
   }, 300);
 </script>

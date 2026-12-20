@@ -132,12 +132,14 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
       {step === 3 && profile && (
         <>
           <div class="st__live" data-live data-url={`https://opuscollect.net/${profile.handle}`}>
-            <span class="st__pic" aria-hidden="true"><Fragment set:html={facePic(mediaUrl(profile.photoKey), profile.displayName)} /></span>
+            <span class="st__pic mo-coin" data-mo="pic" aria-hidden="true"><i class="mo-coin__hit" data-mo="hit"></i><span class="mo-coin__coin" data-mo="coin"><span class="mo-coin__face"><Fragment set:html={facePic(mediaUrl(profile.photoKey), profile.displayName)} /></span><span class="mo-coin__face mo-coin__face--back" data-mo="back"><svg viewBox="0 0 100 100"><circle class="ok-ring" cx="50" cy="50" r="30" pathLength="1" transform="rotate(-90 50 50)" /><path class="ok-check" d="M38 51 L46.5 59.5 L63 42" pathLength="1" /></svg></span></span></span>
+            <div data-mo="live">
             <p class="st__hi">Welcome to Opus, {FIRST_NAME}.</p>
             <h1 class="au__t st__live-t">Your page is live.</h1>
             <p class="au__lead st__live-s">{PROFILE_LINK_NOTE}</p>
+            </div>
             <p class="st__live-u">opuscollect.net/{profile.handle}</p>
-            <div class="au__acts st__live-a">
+            <div class="au__acts st__live-a" data-mo="acts">
               <a class="btn-app btn-app--lg btn-app--block" href={`/${profile.handle}`}>View your page</a>
               <div class="st__live-2">
                 <button type="button" class="btn-app btn-app--ghost" data-copy>Copy link</button>
@@ -172,6 +174,8 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
 </BaseLayout>
 
 <script>
+  import { profile as coinMoment } from '@/scripts/motion/moments';
+  import { once } from '@/scripts/motion/core';
   import { status, values } from '@/scripts/form';
   import { cropPhoto } from '@/scripts/image';
 
@@ -313,6 +317,14 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
   document.querySelectorAll<HTMLAnchorElement>('[data-intent-pick], [data-intent-skip]').forEach((el) => el.addEventListener('click', () => {
     fetch('/api/intent', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: el.dataset.intentPick ?? 'skip' }) }).catch(() => {});
   }));
+  // Profile completed: the portrait turns over like a coin, the green ring closes, the check draws itself, it turns
+  // back. Only right after this member went live (or came back from the Releases step), once per page on this device.
+  {
+    const liveEl = document.querySelector<HTMLElement>('[data-live]');
+    let fresh = /[?&]releases=/.test(location.search);
+    try { fresh ||= Date.now() - Number(sessionStorage.getItem('opus.world.fresh') || 0) < 10 * 60_000; } catch { /* private mode */ }
+    if (liveEl && fresh && once('profile-completed:' + liveEl.dataset.url)) { liveEl.dataset.coin = ''; coinMoment(liveEl).play(); }
+  }
   // "Your page is live": copy and share the public link.
   const live = document.querySelector<HTMLElement>('[data-live]');
   if (live) {
@@ -354,6 +366,8 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
   .st__live { text-align: left; }
   .st__pic { display: block; margin-bottom: 22px; animation: st-pop var(--m-modal, 420ms) var(--m-ease, ease) both; }
   .st__pic :global(.person__pic) { --person: 112px; display: block; }
+  /* Profile completed plays the coin (motion language); the page's own entrance steps aside for it. */
+  .st__live[data-coin] .st__pic, .st__live[data-coin] .st__hi, .st__live[data-coin] .st__live-t { animation: none; }
   .st__hi { margin: 0 0 6px; font-size: var(--fs-body); color: var(--text-2); animation: st-rise var(--m-modal, 420ms) var(--m-ease, ease) .08s both; }
   .st__live-t { animation: st-rise var(--m-modal, 420ms) var(--m-ease, ease) .14s both; }
   .st__live-u { margin: 18px 0 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--fill); font-size: var(--fs-body); word-break: break-all; }

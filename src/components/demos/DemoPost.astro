@@ -504,6 +504,9 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
     });
   });
   import { carryOver, initPlayers } from '@/scripts/demo-player';
+  import { demoArrived } from '@/scripts/motion/moments';
+  import { once } from '@/scripts/motion/core';
+  import { confirm } from '@/scripts/motion/confirm';
   import { measure, problemWith, sendFile } from '@/scripts/demo-upload';
   initPlayers();
 
@@ -511,7 +514,16 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
   const toast: Toast = (t, o) => (window as unknown as { opusToast?: Toast }).opusToast?.(t, o);
   // A result that needs the page to reload is told after the reload.
   const told = sessionStorage.getItem('opus.demo.toast');
-  if (told) { sessionStorage.removeItem('opus.demo.toast'); toast(told); }
+  if (told) {
+    sessionStorage.removeItem('opus.demo.toast');
+    // Just published (motion language): the waveform opens out of the line and the glass confirmation says so, once.
+    const first = told === 'Published' || told === 'Saved. Only you can hear it.';
+    const pid = document.querySelector<HTMLElement>('[data-demo]')?.dataset.demo ?? '';
+    if (first && once('demo-published:' + pid)) {
+      demoArrived(document.querySelector<HTMLElement>('[data-demo] .dp'));
+      confirm(told === 'Published' ? 'Published' : 'Saved', { sub: told === 'Published' ? '' : 'Only you can hear it' });
+    } else toast(told);
+  }
 
   const root = document.querySelector<HTMLElement>('[data-demo]');
   if (root) {
