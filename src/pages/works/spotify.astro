@@ -69,9 +69,23 @@ const setup = live && Astro.url.searchParams.get('from') === 'start';
       </div>
 
       {/* 3. Done */}
-      <div class="state" data-step="done" hidden>
-        <h3 data-done-t></h3>
-        <p data-done-s></p>
+      <div data-step="done" hidden>
+        {/* Catalogue imported (the motion language): the covers pass through the middle like a gallery, spread into
+            their places, then the pane with the green check. Played only for releases the server saved. */}
+        <div class="mo-cat" data-done-cat data-state="idle">
+          <div class="mo-cat__status"><div class="mo-cat__line" data-mo="line"></div><div class="mo-cat__words" data-mo="words"><b data-mo="say"></b><small data-mo="sub"></small></div></div>
+          <h2 class="mo-cat__h">Discography <span data-mo="count"></span></h2>
+          <div class="mo-cat__stage">
+            <ul class="mo-cat__grid" data-mo="grid" role="list"></ul>
+            <div class="mo-cat__pop" data-mo="pop" aria-hidden="true">
+              <div class="mo-cat__tile" data-mo="tile">
+                <svg viewBox="0 0 100 100"><circle class="ok-fill" cx="50" cy="50" r="44" /><circle class="ok-ring" cx="50" cy="50" r="44" pathLength="1" transform="rotate(-90 50 50)" /><path class="ok-check" d="M31 52 L44 65 L70 37" pathLength="1" /></svg>
+                <b data-mo="pop-say"></b><small data-mo="pop-sub"></small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="sp__say" data-done-s></p>
         {setup ? <div class="state__acts"><a class="btn-app btn-app--lg" href="/start?releases=done">Continue</a></div> : <div class="state__acts">
           <a class="btn-app" href={live ? `/${profile.handle}` : '/works/mine'}>{live ? 'View your page' : 'My Works'}</a>
           <a class="btn-app btn-app--ghost" href="/works/add">Add credits on other music</a>
@@ -82,6 +96,8 @@ const setup = live && Astro.url.searchParams.get('from') === 'start';
 </BaseLayout>
 
 <script>
+  import { catalogue } from '@/scripts/motion/moments';
+  import { levelNow } from '@/scripts/motion/core';
   const root = document.querySelector<HTMLElement>('[data-sp]');
   if (root) {
     interface Artist { id: string; name: string; image: string | null; url?: string }
@@ -180,10 +196,23 @@ const setup = live && Astro.url.searchParams.get('from') === 'start';
       }
       busy = false; delete addBtn.dataset.busy;
       if (!ok) { label(); pickSay.textContent = 'Nothing was added. Try again in a moment.'; return; }
-      $('[data-done-t]').textContent = ok + (ok === 1 ? ' release is' : ' releases are') + (root.dataset.live ? ' on your profile' : ' saved');
-      $('[data-done-s]').textContent = failed ? failed + ' didn’t save. Add ' + (failed === 1 ? 'it' : 'them') + ' from search.' : root.dataset.live ? '' : 'They show once your profile is live.';
+      $('[data-done-s]').textContent = failed ? 'Add ' + (failed === 1 ? 'it' : 'them') + ' from search.' : root.dataset.live ? '' : 'They show once your profile is live.';
       $('[data-done-s]').hidden = !$('[data-done-s]').textContent;
+      // The discography as it now is: only what the server saved, in the order it was chosen.
+      const cat = $('[data-done-cat]'), saved = found.filter((_, i) => grid.querySelector<HTMLElement>('[data-i="' + i + '"]')?.dataset.state === 'done');
+      cat.querySelector('[data-mo=grid]')!.replaceChildren(...saved.map((w) => {
+        const li = el('li'), fig = el('figure', 'mo-cat__it'); fig.dataset.mo = 'it';
+        const art = el('span', 'mo-cat__art'); art.dataset.mo = 'art';
+        if (w.artwork) { const img = el('img'); img.src = w.artwork; img.alt = ''; img.decoding = 'async'; art.append(img); }
+        const sheen = el('i', 'mo-sheen'), light = el('i'); light.dataset.mo = 'sheen'; sheen.append(light); art.append(sheen);
+        const cap = el('figcaption'); cap.append(el('b', '', w.title), el('small', '', [KIND[w.kind] ?? '', w.releaseDate.slice(0, 4)].filter(Boolean).join(' · ')));
+        fig.append(art, cap); li.append(fig); return li;
+      }));
       step('done');
+      root.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior });
+      // Covers decode first, so the gallery never moves empty squares; a slow one does not hold the moment past a beat.
+      await Promise.race([Promise.all([...cat.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 900))]);
+      catalogue(cat).play({ found: total, added: ok, failed }, levelNow('catalogue-imported'));
     });
 
     // A member who already linked their page opens on its releases; everyone else on the search for their own name.

@@ -2,12 +2,14 @@
  * Shared interface behaviour, loaded on every page (BaseLayout): toasts and sheets. Styles: system.css.
  *   window.opusToast('Saved')                      a short confirmation, read out politely
  *   window.opusToast('Could not save', { error })   the same, for a failure
+ *   window.opusConfirm('Profile updated')           the centred glass confirmation, for a completion (motion language)
  *   <dialog class="sheet" id="x">                  opened by [data-sheet-open="x"], closed by [data-sheet-close],
  *                                                   a tap outside, Escape, or a downward swipe on phones
  * Every modal dialog on the site (however it is opened) is made to behave the same: the page behind does not scroll
  * and is where it was when the dialog closes, the browser's Back button closes it, and focus returns to the control
  * that opened it (`installModals`). The same scroll lock serves the navigation drawer (`lockScroll`).
  */
+import { confirm, confirmCarried } from '@/scripts/motion/confirm';
 import { clearRecent, noteRecent } from './recent';
 export interface ToastOptions { error?: boolean; ms?: number }
 
@@ -135,6 +137,9 @@ export function initUi(): void {
   // Signing out (any Sign out control) clears Home's "Jump back in" places kept on this device. Capture: before the sign-out handler navigates.
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-logout]')) clearRecent(); }, true);
   (window as unknown as { opusToast: typeof toast }).opusToast = toast;
+  (window as unknown as { opusConfirm: typeof confirm }).opusConfirm = confirm;
+  // A confirmation carried across a navigation (confirmNext): shown once on the next page, never on a refresh.
+  confirmCarried();
   // A message carried across a navigation: sessionStorage 'opus.toast' is shown once on the next page.
   try { const m = sessionStorage.getItem('opus.toast'); if (m) { sessionStorage.removeItem('opus.toast'); setTimeout(() => toast(m), 350); } } catch { /* private mode */ }
 

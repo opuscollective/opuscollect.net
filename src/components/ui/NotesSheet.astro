@@ -22,6 +22,7 @@
   import { esc } from '@/lib/html';
   import { NEEDS_ANSWER, safeHref } from '@/lib/notice';
   import { openSheet } from '@/scripts/ui';
+  import { connected } from '@/scripts/motion/moments';
 
   interface Item { id: string; kind: string; at: number; unread: boolean; who: { name: string; handle: string; photo: string | null }; line: string; act: string; href: string; connectionId: string | null; note: string; state: string }
   type W = Window & { opusGo?: (href: string) => boolean; opusToast?: (m: string, o?: { error?: boolean }) => void; __notesWired?: boolean };
@@ -105,8 +106,9 @@
           try {
             const r = await fetch('/api/connections/' + encodeURIComponent(acc.dataset.ntAccept || ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'accept' }) });
             if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'Could not accept.');
-            const b = document.createElement('span'); b.className = 'nts__done'; b.textContent = 'Connected';
-            acc.replaceWith(b);
+            const row = acc.closest<HTMLElement>('li');
+            if (row) connected(row, acc, row.querySelector('b')?.textContent?.trim() || 'them');
+            else { const b = document.createElement('span'); b.className = 'nts__done'; b.textContent = 'Connected'; acc.replaceWith(b); }
             window.dispatchEvent(new Event('opus:me-refresh'));
           } catch (err) {
             delete acc.dataset.busy; acc.disabled = false;

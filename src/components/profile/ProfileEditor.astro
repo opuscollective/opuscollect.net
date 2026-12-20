@@ -82,6 +82,7 @@ const doors = [
 </style>
 
 <script>
+  import { confirmNext } from '@/scripts/motion/confirm';
   const ed = document.querySelector<HTMLElement>('[data-ed]');
   if (ed) {
     const page = JSON.parse(ed.querySelector('[data-ed-page]')!.textContent || '{}') as Record<string, unknown> & { hide: string[] };
@@ -122,7 +123,7 @@ const doors = [
         const r = await fetch('/api/page', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...page, ...state() }) });
         const j = (await r.json().catch(() => ({}))) as { error?: string };
         if (!r.ok) { status.textContent = j.error || 'Couldn’t save. Try again.'; return; }
-        saved = true; location.href = '/' + ed.dataset.handle;
+        saved = true; confirmNext('Profile updated'); location.href = '/' + ed.dataset.handle;
       } catch { status.textContent = 'Couldn’t save. Check your connection and try again.'; }
       finally { delete save.dataset.busy; save.disabled = false; }
     });
