@@ -75,8 +75,10 @@
 .dmr__name { max-width: 100%; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .dmr__name::after { content: ''; position: absolute; inset: 0; }
 .dmr__name:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
-.dmr__meta { display: flex; flex-wrap: wrap; gap: 2px var(--s-3); margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
-.dmr__meta > span + span::before { content: '·'; margin-right: var(--s-3); }
+.dmr__meta { --dot: 18px; display: flex; flex-wrap: wrap; gap: 2px var(--dot); margin: 0 0 0 calc(var(--dot) * -1); padding-left: var(--dot); clip-path: inset(-4px 0 -4px var(--dot)); font-size: var(--fs-sub); color: var(--text-3); }
+/* The dot sits in the gap before each item; one that starts a wrapped line falls outside the clip, so no line opens with a dot. */
+.dmr__meta > span { position: relative; }
+.dmr__meta > span::before { content: '·'; position: absolute; right: 100%; width: var(--dot); text-align: center; }
 .dmr__vis { color: var(--text-2); font-weight: var(--fw-ui); }
 .dmr__vis--public { color: var(--text); }
 .dmr__wait { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-meta); font-weight: var(--fw-ui); text-decoration: none; white-space: nowrap; }
@@ -334,7 +336,7 @@
 .dm-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-3); }
 .dm-link .input { flex: 1 1 220px; min-width: 0; }
 .dm-link small { flex-basis: 100%; font-size: var(--fs-sub); color: var(--text-3); line-height: 1.45; }
-@media (max-width: 430px) { .dmr { grid-template-columns: minmax(0, 1fr) 44px; } .dmr__name, .dmr__go { min-height: 44px; } .dmr__go { width: 44px; } }
+@media (max-width: 430px) { .dmr { grid-template-columns: minmax(0, 1fr) 44px; } .dmr__go { width: 44px; height: 44px; margin: -13px -12px 0 0; justify-self: end; } }
 
 /* Demo page: owner tools behind one menu; listener asks side by side. */
 .dmp__more { position: relative; }

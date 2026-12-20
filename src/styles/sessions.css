@@ -51,7 +51,7 @@ html[data-motion='fluid'] .sx__live i, html[data-motion='fluid'] .live-word i { 
 .wses__h { display: flex; align-items: center; gap: 10px; margin: 32px 2px 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
 .wses__h small { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-3); }
 .wses__h .live-dot { width: 10px; height: 10px; }
-.wses__empty { margin-top: 20px; }
+.wses__empty { margin-top: clamp(32px, 10vh, 96px); padding-inline: 16px; }
 .wses__steps { display: grid; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: wst; }
 .wses__steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; counter-increment: wst; font-size: var(--fs-sub); color: var(--text-2); line-height: 1.4; }
 .wses__steps li::before { content: counter(wst); grid-row: 1 / 3; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--fill-2); color: var(--text); font-size: var(--fs-meta); font-weight: var(--fw-ui); }

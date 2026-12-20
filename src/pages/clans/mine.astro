@@ -36,10 +36,10 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
         </div>
       )}
 
-      <div class="panel" style="margin-top:16px">
-        <h2>Your groups</h2>
-        {mine.length ? (
-          <div class="cl-aff" style="margin-top:12px">
+      {mine.length ? (
+        <section class="pg-sec" style="margin-top:28px">
+          <div class="sec-head"><h2>Your groups</h2></div>
+          <div class="cl-aff">
             {mine.map((m) => (
               <div class="cl-aff__row" data-membership={m.clan.id}>
                 <a href={m.clan.href}>
@@ -50,8 +50,14 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
               </div>
             ))}
           </div>
-        ) : <p class="dim">No groups yet.</p>}
-      </div>
+        </section>
+      ) : (
+        <div class="state state--center state--plain cl-empty">
+          <span class="state__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.6-.3 1.3-.4 2-.4 2.2 0 3.9 1.4 4.4 4"/></svg></span>
+          <h3>Make music together</h3>
+          <p>A band, a collective, a crew. Start one, or join from an invite link.</p>
+        </div>
+      )}
     </div>
   </section>
 </BaseLayout>
@@ -82,6 +88,7 @@ const [invites, mine] = await Promise.all([myInvites(db, user.id), membershipsOf
 </script>
 
 <style>
+  .cl-empty { margin-top: clamp(48px, 12vh, 120px); }
   .cl-leave { min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: var(--fs-sub); color: var(--text-3); cursor: pointer; }
   .cl-leave:hover { color: var(--text); }
 </style>
