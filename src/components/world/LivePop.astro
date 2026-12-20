@@ -198,9 +198,9 @@
         if (kids.length) { list.replaceChildren(...kids); return; }
         if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
         // Nothing on: one line and the one action.
-        const st = el('div', 'state wses__empty');
+        const st = el('div', 'state state--center state--plain wses__empty');
         const ic = el('span', 'state__ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3M21 9v6" transform="translate(-1 0)"/></svg>';
-        st.append(ic, el('h3', '', 'Nothing live right now'));
+        st.append(ic, el('h3', '', 'Nothing live right now'), el('p', '', 'Start one and invite your people.'));
         const go = el('a', 'btn-app', 'Start session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
         list.replaceChildren(st);
       };

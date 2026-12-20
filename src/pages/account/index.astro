@@ -195,6 +195,18 @@ const about: Row[] = [
   </dialog>
 </BaseLayout>
 <script>
+  // The section in view is the lit row of the side list (desktop only; the list is not drawn on phones).
+  {
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.st__nav a')];
+    const secs = links.map((a) => document.querySelector<HTMLElement>(a.hash)).filter((x): x is HTMLElement => !!x);
+    if (links.length && secs.length && 'IntersectionObserver' in window) {
+      const seen = new Map<Element, boolean>();
+      const mark = () => { const on = secs.find((x) => seen.get(x)) ?? secs[0]; links.forEach((a) => a.setAttribute('aria-current', String(a.hash === '#' + on.id))); };
+      const io = new IntersectionObserver((es) => { es.forEach((e) => seen.set(e.target, e.isIntersecting)); mark(); }, { rootMargin: '-20% 0px -55% 0px' });
+      secs.forEach((x) => io.observe(x)); mark();
+    }
+  }
+
   import { bindForm } from '@/scripts/form';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; opusGuide?: { reset: () => Promise<void> | void } } }
   const pw = document.querySelector<HTMLFormElement>('[data-password]')!;
@@ -254,7 +266,8 @@ const about: Row[] = [
 <style>
   .st__top { margin-bottom: 24px; }
   .st__cols { display: grid; grid-template-columns: 200px minmax(0, 640px); gap: clamp(32px, 6vw, 88px); align-items: start; }
-  .st__nav { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 2px; }
+  .st__nav { position: sticky; top: calc(var(--edge-top, 24px) + 8px); align-self: start; display: flex; flex-direction: column; gap: 2px; margin-inline-start: -14px; }
+  .st__nav a[aria-current='true'] { background: var(--fill); color: var(--text); }
   .st__nav a { display: flex; align-items: center; min-height: var(--h-ctl); padding: 0 14px; border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); font-weight: var(--fw-ui); text-decoration: none; }
   .st__nav a:hover { background: var(--fill); color: var(--text); }
   .st__nav a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }

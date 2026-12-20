@@ -120,10 +120,10 @@ const cityList = cityNames.length <= 2 ? cityNames.join(' and ') : `${cityNames.
         {failed ? (
           <div class="state state--error"><h3>Events couldn’t be loaded just now</h3><p>Please try again in a moment.</p><div class="state__acts"><a class="btn-app btn-app--ghost" href="/events">Try again</a></div></div>
         ) : rest.length === 0 && events.length === 0 ? (
-          <div class="state">
-            <h3>No member events yet</h3>
-            
-            <div class="state__acts"><a class="btn-app" href={createHref}>Create an event</a></div>
+          <div class="state state--center state--plain ev-empty">
+            <span class="state__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+            <h3>Nothing on the calendar yet</h3>
+            <p>Shows, open mics and listening parties from members land here.</p>
           </div>
         ) : rest.length === 0 ? (
           <p class="ev-sub">Everything coming up is already above.</p>
