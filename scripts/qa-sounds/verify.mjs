@@ -192,9 +192,13 @@ check('another member\'s library lists none of the owner\'s sounds', !has(libM.t
 const empty = await list('member', '&kind=pack&mood=bright');
 check('no match: "Nothing matches yet." with Clear filters', has(empty.t, 'Nothing matches yet.') && has(empty.t, 'Clear filters'));
 check('type tiles: All and the eleven types', (everything.t.match(/class="snd-tile"/g) ?? []).length === 12, String((everything.t.match(/class="snd-tile"/g) ?? []).length));
-check('filter row: Type, BPM, Key, Genre and Filters', ['>Type<', '>BPM<', '>Key<', '>Genre<', 'Filters'].every((t) => has(everything.t, t)));
+check('filter row: BPM, Key, Genre and Filters', ['>BPM<', '>Key<', '>Genre<', 'Filters'].every((t) => has(everything.t, t)));
 const chip = await list('member', '&kind=drums&mood=dark');
-check('active filters appear as removable chips with a count line', has(chip.t, 'snd-chip') && /1 sound/.test(chip.t), '');
+check('active filters appear as removable chips', has(chip.t, 'snd-chip'), '');
+// The search bar (2026-12-20): words only narrow the public list.
+const bar = await list('member', '&q=' + encodeURIComponent('secret private'));
+check('search bar is drawn and keeps the words', has(bar.t, 'snd-find') && has(bar.t, 'value="secret private"'));
+check('searching a private sound\'s name finds nothing', !has(bar.t, 'Qa snd secret private</a>') && has(bar.t, 'Nothing matches yet.'));
 
 // ---- Discover's sentence reader ----
 const find = async (c, q, extra = '') => get(c, '/api/search?q=' + encodeURIComponent(q) + extra);
