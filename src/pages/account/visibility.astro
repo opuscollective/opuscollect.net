@@ -37,7 +37,7 @@ const cityShown = p.locationVisibility !== 'hidden';
         <h2 class="sec-head" id="vis-where">Where you are</h2>
         <div class="rows">
           <label class="rowi"><span class="rowi__t"><b>Show my city</b><small>Never more precise than the city.</small></span>
-            <span class="sw"><input type="checkbox" data-k="city" checked={cityShown} /><i aria-hidden="true"></i></span></label>
+            <span class="sw"><input type="checkbox" data-k="city" data-mode={cityShown ? p.locationVisibility : 'city'} checked={cityShown} /><i aria-hidden="true"></i></span></label>
           {canHide && <label class="rowi"><span class="rowi__t"><b>Show me in World</b><small>Off keeps you out of the directory and counts. Your link still works.</small></span>
             <span class="sw"><input type="checkbox" data-k="inWorld" checked={p.inWorld} /><i aria-hidden="true"></i></span></label>}
           <label class="rowi"><span class="rowi__t"><b>Show me on the map</b><small>Your pin sits at your city, never an address.</small></span>
@@ -77,7 +77,7 @@ const cityShown = p.locationVisibility !== 'hidden';
   document.querySelectorAll<HTMLInputElement>('[data-k]').forEach((i) => i.addEventListener('change', async () => {
     const city = box('city')!, map = box('showOnMap')!;
     map.disabled = !city.checked;
-    const body: Record<string, unknown> = { locationVisibility: city.checked ? 'city' : 'hidden', showOnMap: map.checked };
+    const body: Record<string, unknown> = { locationVisibility: city.checked ? (city.dataset.mode || 'city') : 'hidden', showOnMap: map.checked };
     const w = box('inWorld'); if (w) body.inWorld = w.checked;
     i.disabled = true;
     try { await post('/api/profile/visibility', body); toast('Saved'); }

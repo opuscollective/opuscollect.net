@@ -264,11 +264,16 @@ const GO = '<svg class="pe-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m
       };
     },
     onSuccess: async () => {
-      const post = (b: unknown) => fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).catch(() => null);
+      // Each extra save must really land: on a failure the page stays, says so, and keeps what was typed.
+      const post = (b: unknown) => fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.ok).catch(() => false);
       const sinceNow = form.querySelector<HTMLInputElement>('input[name="since"]')?.value ?? '';
-      if (sinceNow !== sinceStart) await post({ sinceOnly: true, since: Number(sinceNow) || 0 });
       const roleNow = specs?.state().role ?? '';
-      if (roleNow !== data.role) await post({ roleOnly: true, role: roleNow });
+      const okSince = sinceNow === sinceStart || await post({ sinceOnly: true, since: Number(sinceNow) || 0 });
+      const okRole = roleNow === data.role || await post({ roleOnly: true, role: roleNow });
+      if (!okSince || !okRole) {
+        window.opusToast?.(!okRole ? 'Your role didn’t save. Try again.' : 'Your starting year didn’t save. Try again.', { error: true });
+        return;
+      }
       leaving = true;
       try { sessionStorage.setItem('opus.pe.saved', '1'); } catch { /* fine */ }
       location.reload();
