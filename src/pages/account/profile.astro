@@ -251,7 +251,7 @@ const GO = '<svg class="pe-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m
   cancel.addEventListener('click', () => { leaving = true; location.reload(); });
 
   // ----- save -----
-  const sinceStart = form.querySelector<HTMLInputElement>('input[name="since"]')?.value ?? '';
+  let sinceStart = form.querySelector<HTMLInputElement>('input[name="since"]')?.value ?? '';
   bindForm(form, {
     url: '/api/profile',
     busyLabel: 'Saving…',
@@ -270,6 +270,9 @@ const GO = '<svg class="pe-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m
       const roleNow = specs?.state().role ?? '';
       const okSince = sinceNow === sinceStart || await post({ sinceOnly: true, since: Number(sinceNow) || 0 });
       const okRole = roleNow === data.role || await post({ roleOnly: true, role: roleNow });
+      // What did save becomes the new starting point, so a retry compares against what is really stored.
+      if (okSince) sinceStart = sinceNow;
+      if (okRole) data.role = roleNow;
       if (!okSince || !okRole) {
         window.opusToast?.(!okRole ? 'Your role didn’t save. Try again.' : 'Your starting year didn’t save. Try again.', { error: true });
         return;
