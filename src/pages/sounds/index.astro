@@ -41,7 +41,7 @@ try {
     [my, saved] = await Promise.all([listMyDemos(db, user), postOn ? listSaved(db, user) : Promise.resolve([] as DemoCard[])]);
     if (!asked) tab = my.mine.length || my.shared.length || my.asked.length || saved.length ? 'library' : 'explore';
   }
-  if (tab === 'explore') open = await listPublicDemos(db, user, { need: f.need, notMine: true, max: 60, filter: toFilter(f) });
+  if (tab === 'explore') open = await listPublicDemos(db, user, { need: f.need, notMine: !f.q, max: 60, filter: toFilter(f) });
 } catch (e) { console.error('sounds', e); failed = true; }
 
 const needsLine = (n: NeedKey[]) => n.map(needLabel).join(', ');
@@ -49,7 +49,8 @@ const player = (d: DemoCard) => d.link ? linkPlayerHtml({ url: d.link.url, provi
 const facts = (d: DemoCard) => [d.bpm ? d.bpm + ' BPM' : '', d.musicKey, d.genre, d.mood ? moodLabel(d.mood) : '', d.instrument ? instrumentLabel(d.instrument) : ''].filter(Boolean).join(' · ');
 const bg = (u: string) => 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")';
 const askedWord = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Not this time' } as const;
-const chips = activeChips(f);
+// The words typed stand in the search field itself, so they are not repeated as a chip.
+const chips = activeChips(f).filter((c) => c.drop[0] !== 'q');
 const curSp = new URLSearchParams(sp); curSp.set('tab', 'explore');
 const basePath = '/sounds';
 const q = (set: Record<string, string>) => { const n = new URLSearchParams(sp); n.set('tab', 'explore'); for (const [k, v] of Object.entries(set)) v ? n.set(k, v) : n.delete(k); return basePath + '?' + n.toString(); };
@@ -58,6 +59,7 @@ const chev = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 const down = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const x = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const sliders = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+const glass = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
 const wave = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg>';
 const keyNote = f.key ? parseKey(f.key)!.note : '', keyMode = f.key ? parseKey(f.key)!.mode : 'major';
 const bpmLabel = chips.find((c) => c.drop[0] === 'bpm_min')?.label ?? '';
@@ -70,6 +72,16 @@ const yoursCount = my ? my.mine.length : 0;
         <h1 class="pg-title">{W}</h1>
         <div class="pg-acts"><a class="btn-app" href="/sounds/new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Upload</a></div>
       </header>
+      {/* One search for public sounds (Bogo 2026-12-20). A plain GET form: it keeps the filters in use and lands on Explore. */}
+      <form class="snd-find" method="get" action="/sounds" role="search" data-find>
+        <input type="hidden" name="tab" value="explore" />
+        {tab === 'explore' && FILTER_PARAMS.filter((p) => p !== 'q' && sp.get(p)).map((p) => <input type="hidden" name={p} value={sp.get(p)} />)}
+        <label class="snd-find__f">
+          <Fragment set:html={glass} />
+          <input type="search" name="q" value={f.q} maxlength="60" placeholder={'Search ' + W.toLowerCase()} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label={'Search ' + W.toLowerCase()} />
+          {f.q && <a class="snd-find__x" data-nav href={hrefWithout('/sounds', curSp, ['q'])} aria-label="Clear search" set:html={x}></a>}
+        </label>
+      </form>
       <nav class="tabs" aria-label={W}>
         <a class="tabs__tab" data-nav href="/sounds?tab=explore" aria-current={tab === 'explore' ? 'page' : undefined}>Explore</a>
         <a class="tabs__tab" data-nav href="/sounds?tab=library" aria-current={tab === 'library' ? 'page' : undefined}>Your library{tab === 'library' && yoursCount > 0 && <span class="tabs__n">{yoursCount}</span>}</a>
@@ -273,6 +285,7 @@ const yoursCount = my ? my.mine.length : 0;
     document.querySelector<HTMLElement>('[data-view]')!.hidden = false;
     document.querySelector<HTMLElement>('[data-skel]')!.hidden = true;
   });
+  document.querySelector<HTMLFormElement>('[data-find]')?.addEventListener('submit', wait);
   const form = document.querySelector<HTMLFormElement>('[data-filters]');
   if (form) {
     form.addEventListener('submit', wait);

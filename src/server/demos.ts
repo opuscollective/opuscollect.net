@@ -16,7 +16,7 @@
 import { DEMOS_ENABLED, DEMO_AUDIO, DEMO_LIMITS as L, canDownloadFile, canSeeFile, demoAccess, isVisibility, isAudienceChoice, audienceOf, needLabel, parseNeeds, parsePeaks, sniffAudio, FILE_KINDS, NEEDS,
   demoPath, slugCandidates, slugOwns, slugWords, titleSlug, shortId, artSrc, ART_MAX_BYTES, SHORT_ID,
   type Audience, type DemoAccess, type NeedKey, type Visibility, type DemoSource } from '@/lib/demos';
-import { SOUNDS_ENABLED, isKind, kindOf, isSongKind, hasTempo, pickMood, pickInstrument, sameKey, normKey, type SoundKind } from '@/lib/sounds';
+import { SOUNDS_ENABLED, SOUND_KINDS, isKind, kindOf, isSongKind, hasTempo, pickMood, pickInstrument, sameKey, normKey, type SoundKind } from '@/lib/sounds';
 import { parseDemoLink, listenName, canEmbed, integration } from '@/lib/integrations';
 import { ImageFileError, stripJpeg } from '@/lib/image-strip';
 import { HttpError, audit, now, randomId, str } from './util';
@@ -761,8 +761,14 @@ export async function listPublicDemos(db: D1Database, viewer: SessionUser | null
   const genre = line(f.genre, 40).toLowerCase().replace(/[%_]/g, '');
   if (genre) add("LOWER(d.genre) LIKE '%' || ? || '%'", genre);
   if (f.needs) extra.push("d.needs <> ''");
-  const qq = line(f.q, 60).toLowerCase().replace(/[%_]/g, '');
-  if (qq) add("(LOWER(d.title) LIKE '%' || ? || '%' OR LOWER(d.context) LIKE '%' || ? || '%' OR LOWER(d.genre) LIKE '%' || ? || '%')", qq, qq, qq);
+  // Words (the Sounds search bar): every word must be found somewhere in the sound: its name, description, genre,
+  // mood, instrument, its type's name, or the name of who made it.
+  const typedOn = await soundsReady(db);
+  for (const w of line(f.q, 60).toLowerCase().replace(/[%_]/g, '').split(' ').filter(Boolean).slice(0, 6)) {
+    const cols = ['d.title', 'd.context', 'd.genre', 'pp.display_name', ...(typedOn ? ['d.mood', 'd.instrument'] : [])];
+    const kinds = typedOn && w.length > 2 ? SOUND_KINDS.filter((k) => (k.key + ' ' + k.label + ' ' + k.plural).toLowerCase().includes(w)).map((k) => k.key) : [];
+    add('(' + cols.map((c) => `LOWER(COALESCE(${c}, '')) LIKE '%' || ? || '%'`).join(' OR ') + (kinds.length ? ` OR d.kind IN (${kinds.map(() => '?').join(',')})` : '') + ')', ...cols.map(() => w), ...kinds);
+  }
   const wantKey = f.key && normKey(f.key) ? normKey(f.key) : '';
   // A key is free text in old rows, so it is compared in code (by its sound) over a bounded, newest-first set.
   const take = wantKey ? 300 : max;
