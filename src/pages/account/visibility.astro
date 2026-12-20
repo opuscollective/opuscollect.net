@@ -1,0 +1,99 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getMyProfile, missingForPublish } from '@/server/profiles';
+import { hasInWorld } from '@/server/schema';
+import '@/styles/app.css';
+export const prerender = false;
+
+/* Who can find the member's page (Bogo 2026-12-19: publishing and location privacy belong in Settings, not Edit profile). */
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/account/visibility');
+const db = Astro.locals.runtime.env.DB;
+const p = await getMyProfile(db, user.id);
+if (!p) return Astro.redirect('/start');
+const missing = missingForPublish(p, user.emailVerified);
+const canHide = await hasInWorld(db);
+const live = p.status === 'published';
+const cityShown = p.locationVisibility !== 'hidden';
+---
+<BaseLayout title="Profile visibility" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg pg--read vis">
+      <header class="pg-head"><h1 class="pg-title">Profile visibility</h1></header>
+
+      <section class="vis__sec" aria-labelledby="vis-page">
+        <h2 class="sec-head" id="vis-page">Your page</h2>
+        <div class="rows">
+          <div class="rowi vis__row">
+            <span class="rowi__t"><b>{live ? 'Published' : 'Draft'}</b><small>{live ? 'opuscollect.net/' + p.handle : missing.length ? 'To publish, add: ' + missing.join(', ') + '.' : 'Only you can see it.'}</small></span>
+            {live
+              ? <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-unpublish>Unpublish</button>
+              : <button class="btn-app btn-app--sm" type="button" data-publish disabled={missing.length > 0}>Publish</button>}
+          </div>
+        </div>
+      </section>
+
+      <section class="vis__sec" aria-labelledby="vis-where">
+        <h2 class="sec-head" id="vis-where">Where you are</h2>
+        <div class="rows">
+          <label class="rowi"><span class="rowi__t"><b>Show my city</b><small>Never more precise than the city.</small></span>
+            <span class="sw"><input type="checkbox" data-k="city" data-mode={cityShown ? p.locationVisibility : 'city'} checked={cityShown} /><i aria-hidden="true"></i></span></label>
+          {canHide && <label class="rowi"><span class="rowi__t"><b>Show me in World</b><small>Off keeps you out of the directory and counts. Your link still works.</small></span>
+            <span class="sw"><input type="checkbox" data-k="inWorld" checked={p.inWorld} /><i aria-hidden="true"></i></span></label>}
+          <label class="rowi"><span class="rowi__t"><b>Show me on the map</b><small>Your pin sits at your city, never an address.</small></span>
+            <span class="sw"><input type="checkbox" data-k="showOnMap" checked={p.showOnMap} disabled={!cityShown} /><i aria-hidden="true"></i></span></label>
+        </div>
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .vis { display: grid; gap: 28px; }
+  .vis__sec { display: grid; gap: 4px; }
+  .vis__row { cursor: default; }
+  .rows label.rowi { cursor: pointer; }
+  .sw { position: relative; flex: none; width: 52px; height: 32px; }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .sw input:disabled { cursor: default; }
+  .sw i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--line-strong); transition: background-color var(--m-hover) var(--m-ease); pointer-events: none; }
+  .sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 3px var(--shadow-c); transition: transform var(--m-hover) var(--m-ease); }
+  .sw input:checked + i { background: var(--text); }
+  .sw input:checked + i::after { transform: translateX(20px); }
+  .sw input:disabled + i { opacity: .4; }
+  .sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
+</style>
+
+<script>
+  import { confirmSheet } from '@/scripts/confirm-sheet';
+  const toast = (t: string, error = false) => window.opusToast?.(t, error ? { error: true } : undefined);
+  const post = async (url: string, body: unknown) => {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error ?? 'That didn’t save. Try again.');
+    return d;
+  };
+  const box = (k: string) => document.querySelector<HTMLInputElement>(`[data-k="${k}"]`);
+  document.querySelectorAll<HTMLInputElement>('[data-k]').forEach((i) => i.addEventListener('change', async () => {
+    const city = box('city')!, map = box('showOnMap')!;
+    map.disabled = !city.checked;
+    const body: Record<string, unknown> = { locationVisibility: city.checked ? (city.dataset.mode || 'city') : 'hidden', showOnMap: map.checked };
+    const w = box('inWorld'); if (w) body.inWorld = w.checked;
+    i.disabled = true;
+    try { await post('/api/profile/visibility', body); toast('Saved'); }
+    catch (e) { i.checked = !i.checked; toast((e as Error).message, true); }
+    finally { i.disabled = i === map ? !city.checked : false; }
+  }));
+  document.querySelector<HTMLButtonElement>('[data-publish]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.dataset.busy = '';
+    try { await post('/api/profile', { publishOnly: true }); try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } location.reload(); }
+    catch (er) { delete b.dataset.busy; toast((er as Error).message, true); }
+  });
+  document.querySelector<HTMLButtonElement>('[data-unpublish]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    if (!(await confirmSheet({ title: 'Unpublish your page?', text: 'You leave World and others can’t open your page until you publish it again. Nothing is deleted.', yes: 'Unpublish', danger: true }))) return;
+    b.dataset.busy = '';
+    try { await post('/api/profile/visibility', { unpublish: true }); location.reload(); }
+    catch (er) { delete b.dataset.busy; toast((er as Error).message, true); }
+  });
+</script>

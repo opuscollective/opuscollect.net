@@ -1,523 +1,354 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SPECIALTIES, SPECIALTY_GROUPS, SPECIALTY_WORDS } from '@/data/specialties';
 import { GENRES } from '@/data/genres';
+import { isMusicSpecialty } from '@/data/specialties';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import SinceRow from '@/components/profile/SinceRow.astro';
+import SpecialtySheet from '@/components/profile/SpecialtySheet.astro';
 import { getPageConfig } from '@/server/page-config';
 import { getMyProfile, missingForPublish, mediaUrl } from '@/server/profiles';
-import { hasInWorld } from '@/server/schema';
 import '@/styles/app.css';
 export const prerender = false;
 
+/*
+ * Edit profile is who you are (Bogo 2026-12-19, "Edit profile simplification"): photos, name, username, bio, city,
+ * what you do, genres when you make music, when you started, links. Credits and highlights live in Works
+ * (/works/highlights); publishing and who can find you live in Settings (/account/visibility). A save sends only these
+ * fields; the server keeps everything it is not sent.
+ */
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/profile');
-const profile = await getMyProfile(Astro.locals.runtime.env.DB, user.id);
-const missing = profile ? missingForPublish(profile, user.emailVerified) : null;
-const canHide = await hasInWorld(Astro.locals.runtime.env.DB);
-
-
-const p = profile;
-const since = p ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id)).since : 0;
+const p = await getMyProfile(Astro.locals.runtime.env.DB, user.id);
+if (!p) return Astro.redirect('/start');
+const missing = missingForPublish(p, user.emailVerified);
+const pageCfg = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
+const since = pageCfg.since ?? 0;
+const bannerY = pageCfg.bannerY ?? 50;
+const role = pageCfg.role ?? '';
+const linkCount = Object.values(p.links ?? {}).filter(Boolean).length + pageCfg.links.length;
+const music = [p.primarySpecialty, ...p.specialties].some((s) => s && isMusicSpecialty(s));
+const photo = p.photoKey ? mediaUrl(p.photoKey) : '';
+const cover = p.coverKey ? mediaUrl(p.coverKey) : '';
+const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.4-2h6.2l1.4 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg>';
+const GO = '<svg class="pe-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 ---
 <BaseLayout title="Edit profile" noindex assistant={false} messages={false}>
   <section class="app">
-    <div class="app__wrap app__wrap--wide pe" style="margin-inline:auto">
-      <header class="pe-head">
-        <div>
-          <h1 class="app__title">{p ? 'Edit your profile' : 'Four things. That’s all.'}</h1>
-          {!p && <p class="app__lead">Your name, what you do and where. A photo is optional.</p>}
-        </div>
-        <p class="pe-state" data-state>
-          {p?.status === 'published'
-            ? <span class="pe-state__dot is-live"></span>
-            : <span class="pe-state__dot"></span>}
-          <span data-state-text>{p?.status === 'published'
-            ? 'Published'
-            : missing && missing.length
-              ? 'Draft. To publish, add: ' + missing.join(', ') + '.'
-              : p ? 'Draft. Ready to publish.' : 'New profile. Nothing is public until you publish.'}</span>
-        </p>
+    <div class="pg pg--read pe">
+      <header class="pg-head">
+        <h1 class="pg-title">Edit profile</h1>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost btn-app--sm" href={`/${p.handle}`}>View profile</a></div>
       </header>
 
-      {!user.emailVerified && <p class="notice" style="margin-top:20px">You won’t appear in World until your email is confirmed. <a class="link" href="/account">Enter your code</a> whenever you’re ready; you can keep building your profile in the meantime.</p>}
-      {user.emailVerified && !user.emailConfirmed && p?.status === 'published' && <p class="notice" style="margin-top:20px"><a class="link" href="/account">Confirm your email to secure your account</a>. Your page stays live either way.</p>}
+      {!user.emailVerified && <p class="notice pe-note">You’re not in World until your email is confirmed. <a class="link" href="/account">Enter your code</a></p>}
+      {p.status !== 'published' && <p class="notice pe-note">Your page is a draft.{missing.length ? ' To publish, add: ' + missing.join(', ') + '.' : ''} <a class="link" href="/account/visibility">Publish it</a></p>}
 
-      {p?.status === 'published' && (
-        <div class="pe-live" data-live data-url={`https://opuscollect.net/${p.handle}`}>
-          <div class="pe-live__t"><b>Your page is live</b><span>opuscollect.net/{p.handle}</span></div>
-          <div class="pe-live__a">
-            <button type="button" class="btn-app btn-app--ghost" data-copy>Copy link</button>
-            <button type="button" class="btn-app btn-app--ghost" data-share hidden>Share</button>
-            <a class="btn-app btn-app--ghost" href={`/${p.handle}`} target="_blank" rel="noopener">View page</a>
-          </div>
-        </div>
-      )}
-      {p && p.status !== 'published' && <p class="app__lead" style="margin-top:14px"><a class="link" href="/works/mine?add=1">Add a song or release</a>: search for it and we fill in the details.</p>}
-
-      <form class="form pe-form" data-profile novalidate>
-        <nav class="pe-nav" aria-label="Sections">
-          <a href="#pe-you">You</a><a href="#pe-photos">Photos</a>{p && <><a href="#pe-about">About</a><a href="#pe-links">Links</a><a href="#pe-credits">Credits</a></>}
-        </nav>
-        <div class="pe-secs">
-        <section class="pe-sec" id="pe-you">
-          <header><h2>You</h2></header>
-          <div class="panel">
-            <div class="form">
-              <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" value={p?.displayName ?? ''} maxlength="80" required /></label>
-              <div class="field"><span>What do you do?</span>
-                <div class="specp" data-spec-picker>
-                  <input class="input specp__q" type="search" placeholder="Search, like makeup or GFX" aria-label="Search roles" autocomplete="off" enterkeyhint="search" data-spec-q />
-                  <div class="tabs specp__tabs" role="tablist" aria-label="Kinds of creative" data-spec-tabs>
-                    {SPECIALTY_GROUPS.map((g) => <button type="button" class="tabs__tab" role="tab" data-spec-tab={g.key}>{g.label}</button>)}
-                  </div>
-                  <div role="radiogroup" aria-label="Primary specialty" data-pick>
-                    {SPECIALTY_GROUPS.map((g) => (
-                      <div class="specp__g" data-spec-group={g.key}>
-                        <p class="specp__h">{g.label}</p>
-                        <div class="pe-pick">
-                          {g.items.map((k) => <button type="button" role="radio" aria-checked={p?.primarySpecialty === k ? "true" : "false"} data-v={k} data-spec={k} data-words={[SPECIALTIES[k].label, ...(SPECIALTY_WORDS[k] ?? [])].join(' | ')}>{SPECIALTIES[k].label}</button>)}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <p class="specp__none" data-spec-none hidden>Nothing by that name yet. Choose Other Creative under Other.</p>
-                </div>
-                <select class="select pe-pick__sel" name="primarySpecialty" required tabindex="-1" aria-hidden="true">
-                  <option value="">Choose your main role</option>
-                  {Object.entries(SPECIALTIES).map(([k, s]) => <option value={k} selected={p?.primarySpecialty === k}>{s.label}</option>)}
-                </select>
-              </div>
-              <label class="field"><span>Where are you?</span>
-                <PlaceSelect selected={p?.placeId ?? null} required />
-                <small>Only your city shows publicly, never an address.</small>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <section class="pe-sec" id="pe-photos">
-          <header><h2>Photos</h2></header>
-          <div class="panel">
-            <div class="pe-photos">
-              <div class="pe-photo">
-                <div class="pe-photo__img" data-photo-preview style={p?.photoKey ? `background-image:url(${mediaUrl(p.photoKey)})` : ''}>{!p?.photoKey && <span>No photo</span>}</div>
-                <label class="btn-app btn-app--ghost pe-file">{p?.photoKey ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-upload="photo" /></label>
-              </div>
-              <div class="pe-cover">
-                <div class="pe-cover__img" data-cover-preview style={p?.coverKey ? `background-image:url(${mediaUrl(p.coverKey)})` : ''}>{!p?.coverKey && <span>Banner</span>}</div>
-                <div class="row">
-                  <label class="btn-app btn-app--ghost pe-file">Upload banner<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="cover" /></label>
-                  {p?.coverKey && <button type="button" class="btn-app btn-app--ghost" data-remove="cover">Remove</button>}
-                </div>
+      <form class="pe-form" data-profile novalidate>
+        <section class="pe-hd" aria-label="Photos">
+          <div class="pe-bn" data-cover-preview data-banner-y={bannerY} data-src={cover} style={cover ? `background-image:url(${cover});background-position:50% ${bannerY}%` : ''}>
+            <div class="pe-cam pe-cam--bn">
+              <button type="button" class="pe-cam__b" aria-label={cover ? 'Change banner' : 'Add a banner'} aria-haspopup="menu" aria-expanded="false" data-cam="cover" set:html={CAM}></button>
+              <div class="menu pe-menu" role="menu" hidden data-menu="cover">
+                <label class="menu__row pe-file" role="menuitem">{cover ? 'Replace banner' : 'Upload banner'}<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="cover" /></label>
+                <button type="button" class="menu__row" role="menuitem" data-banner-move hidden={!cover}>Reposition</button>
+                <button type="button" class="menu__row pe-danger" role="menuitem" data-remove="cover" hidden={!cover}>Remove</button>
               </div>
             </div>
-            <p class="field__error" data-upload-status role="status" hidden></p>
           </div>
-        </section>
-
-        <details class="pe-more" open={!!p}>
-          <summary><span>Add more to your profile</span><small>Optional</small></summary>
-        <section class="pe-sec" id="pe-about">
-          <header><h2>About you</h2></header>
-          <div class="panel">
-            <div class="form">
-              <label class="field"><span>Profile address</span><input class="input" name="handle" value={p?.handle ?? ''} maxlength="30" placeholder="your-name" /><small>opuscollect.net/<b data-handle-preview>{p?.handle || 'your-name'}</b></small></label>
-              <label class="field"><span>Short biography</span>
-                <textarea class="textarea" name="bio" maxlength="1200" rows="5" placeholder="Who you are, what you make, and who you want to work with.">{p?.bio ?? ''}</textarea>
-                <small><span data-bio-count>{p?.bio.length ?? 0}</span> / 1200</small>
-              </label>
-              <div class="field"><span>When did you start creating? <span class="dim">(optional)</span></span>
-                <SinceRow since={since} />
+          <div class="pe-av-wrap">
+            <div class="pe-av" data-photo-preview style={photo ? `background-image:url(${photo})` : ''}></div>
+            <div class="pe-cam pe-cam--av">
+              <button type="button" class="pe-cam__b" aria-label={photo ? 'Change photo' : 'Add a photo'} aria-haspopup="menu" aria-expanded="false" data-cam="photo" set:html={CAM}></button>
+              <div class="menu pe-menu" role="menu" hidden data-menu="photo">
+                <label class="menu__row pe-file" role="menuitem">{photo ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-upload="photo" /></label>
+                <button type="button" class="menu__row pe-danger" role="menuitem" data-remove="photo" hidden={!photo}>Remove</button>
               </div>
-              <fieldset class="field"><legend>Additional specialties <span class="dim">(up to 6)</span></legend>
-                <div class="chipsel" data-chipsel>
-                  <div class="chipsel__on" data-chipsel-on></div>
-                  <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
-                <div data-specialties>
-                  {SPECIALTY_GROUPS.map((g) => (
-                    <div class="specp__g specp__g--open">
-                      <p class="specp__h">{g.label}</p>
-                      <div class="chips">
-                        {g.items.map((k) => <label class="chip"><input type="checkbox" value={k} checked={p?.specialties.includes(k as never)} /><span>{SPECIALTIES[k].label}</span></label>)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                  </details>
-                </div>
-              </fieldset>
-              <fieldset class="field"><legend>Genres <span class="dim">(up to 5)</span></legend>
-                <div class="chipsel" data-chipsel>
-                  <div class="chipsel__on" data-chipsel-on></div>
-                  <details class="chipsel__d"><summary class="btn-app btn-app--ghost btn-app--sm"><span data-chipsel-lbl>Choose</span></summary>
-                <div class="chips" data-genres>
-                  {GENRES.map((g) => <label class="chip"><input type="checkbox" value={g} checked={p?.genres.includes(g)} /><span>{g}</span></label>)}
-                </div>
-                  </details>
-                </div>
-              </fieldset>
             </div>
           </div>
+          <p class="field__error pe-up" data-upload-status role="status" hidden></p>
         </section>
 
-        <section class="pe-sec" id="pe-privacy">
-          <header><h2>Location and World</h2></header>
-          <div class="panel">
-            <div class="form">
-              <label class="field"><span>Public location</span>
-                <select class="select" name="locationVisibility">
-                  <option value="city" selected={!p || p.locationVisibility === 'city' || p.locationVisibility === 'metro' || p.locationVisibility === 'region'}>Show my city</option>
-                  <option value="hidden" selected={p?.locationVisibility === 'hidden'}>Don’t show my city (not on the map)</option>
-                </select>
-                <small>Never more precise than this.</small>
-              </label>
-              {canHide && <label class="check"><input type="checkbox" name="inWorld" checked={p ? p.inWorld : true} /> <span><b class="pe-b">Show me in World.</b> Off keeps you out of the directory, map and counts; your link still works.</span></label>}
-              <label class="check"><input type="checkbox" name="showOnMap" checked={p ? p.showOnMap : true} /> <span><b class="pe-b">Show me on the map.</b> Your pin sits at your city, never your address. Off: list results only.</span></label>
-            </div>
+        <section class="pe-g" aria-labelledby="pe-you">
+          <h2 class="pe-h" id="pe-you">You</h2>
+          <div class="pe-list">
+            <label class="field pe-f"><span>Name</span><input class="input" name="displayName" value={p.displayName} maxlength="80" required autocomplete="name" /></label>
+            <label class="field pe-f"><span>Username</span>
+              <span class="pe-at"><span aria-hidden="true">opuscollect.net/</span><input class="input" name="handle" value={p.handle} maxlength="30" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Username" /></span>
+            </label>
+            <label class="field pe-f pe-f--bio"><span>Bio</span>
+              <textarea class="textarea" name="bio" maxlength="1200" rows="3" placeholder="A line or two about you and your work.">{p.bio}</textarea>
+              <small class="pe-count" data-bio-count aria-live="polite"></small>
+            </label>
+            <div class="field pe-f"><span>City</span><PlaceSelect selected={p.placeId} required /></div>
           </div>
         </section>
 
-        <section class="pe-sec" id="pe-links">
-          <header><h2>Links</h2></header>
-          <div class="panel"><a class="btn-app btn-app--ghost" href="/account/page#links">{p ? 'Edit your links' : 'Add links after you save'}</a></div>
-        </section>
-
-        <section class="pe-sec" id="pe-credits">
-          <header><h2>Credits and highlights</h2></header>
-          <div class="panel pe-stack">
-            <div><h3>Professional credits</h3>
-              <div data-rows="credits" data-template="credit" class="pe-rows"></div>
-              <button type="button" class="btn-app btn-app--ghost" data-add="credits">Add a credit</button></div>
-            <div><h3>Notable achievements</h3>
-              <div data-rows="achievements" data-template="line" class="pe-rows"></div>
-              <button type="button" class="btn-app btn-app--ghost" data-add="achievements">Add an achievement</button></div>
-            <div><h3>Past collaborations</h3>
-              <div data-rows="collaborations" data-template="line" class="pe-rows"></div>
-              <button type="button" class="btn-app btn-app--ghost" data-add="collaborations">Add a collaboration</button></div>
-            <div><h3>Portfolio</h3>
-              <div data-rows="portfolio" data-template="portfolio" class="pe-rows"></div>
-              <button type="button" class="btn-app btn-app--ghost" data-add="portfolio">Add a link</button></div>
+        <section class="pe-g" aria-labelledby="pe-do">
+          <h2 class="pe-h" id="pe-do">What you do</h2>
+          <div class="pe-list">
+            <div class="field pe-f"><button type="button" class="pe-row" data-sheet-open="spec-sheet"><span>Roles</span><b data-spec-summary></b><Fragment set:html={GO} /></button><input type="hidden" name="primarySpecialty" value={p.primarySpecialty ?? ''} /></div>
+            <div class="field pe-f" data-genre-row hidden={!music}><button type="button" class="pe-row" data-sheet-open="genre-sheet"><span>Genres</span><b data-genre-summary></b><Fragment set:html={GO} /></button></div>
+            <div class="field pe-f pe-f--since"><span>Creating since</span><SinceRow since={since} /></div>
           </div>
         </section>
-        </details>
 
-        {p?.status === 'published' && (
-          <section class="pe-sec">
-            <header><h2>Visibility</h2></header>
-            <div class="panel"><button class="btn-app btn-app--ghost" type="button" data-intent="unpublish" data-unpublish>Unpublish page</button></div>
-          </section>
-        )}
-        </div>
+        <section class="pe-g" aria-labelledby="pe-ln">
+          <h2 class="pe-h" id="pe-ln">Links</h2>
+          <div class="pe-list">
+            <a class="pe-row" href="/account/page#links"><span>Links</span><b>{linkCount ? linkCount + (linkCount === 1 ? ' link' : ' links') : 'Add'}</b><Fragment set:html={GO} /></a>
+            <a class="pe-row" href="/account/connected"><span>Connected accounts</span><b></b><Fragment set:html={GO} /></a>
+          </div>
+        </section>
 
-        <div class="pe-actions">
+        <p class="pe-else">Credits, videos and links to your work are in <a class="link" href="/works/highlights">Works</a>. Who can find you is in <a class="link" href="/account/visibility">Settings</a>.</p>
+
+        <div class="pe-actions" data-actions hidden>
           <div data-status class="form-status pe-actions__status"></div>
-          <span class="pe-dirty" data-dirty role="status" aria-live="polite"></span>
-          {p && <a class="btn-app btn-app--ghost" href={`/${p.handle}`} target="_blank" data-preview>Preview</a>}
-          {p?.status === 'published'
-            ? <button class="btn-app" type="submit" data-intent="save">Save</button>
-            : <>
-                <button class="btn-app btn-app--ghost" type="submit" data-intent="save">Save draft</button>
-                <button class="btn-app" type="submit" data-intent="publish">Save and publish</button>
-              </>}
+          <button class="btn-app btn-app--ghost" type="button" data-cancel hidden>Cancel</button>
+          <button class="btn-app" type="submit" data-save disabled>Save</button>
         </div>
       </form>
     </div>
   </section>
-  <script type="application/json" id="profile-data" set:html={JSON.stringify(p ?? null).replace(/</g, '\\u003c')}></script>
+
+  <SpecialtySheet primary={p.primarySpecialty} extra={p.specialties} role={role} />
+  <dialog class="sheet" id="genre-sheet" aria-labelledby="genre-sheet-t">
+    <div class="sheet__head"><h2 id="genre-sheet-t">Genres</h2><button class="btn-app btn-app--sm" type="button" data-sheet-close>Done</button></div>
+    <div class="sheet__body">
+      <p class="pe-gn-hint">Up to five.</p>
+      <div class="sps__chips" data-genres>
+        {GENRES.map((g) => <button type="button" class="sps__chip" aria-pressed={p.genres.includes(g) ? 'true' : 'false'} data-genre={g}>{g}</button>)}
+      </div>
+    </div>
+  </dialog>
+  <script type="application/json" id="profile-data" set:html={JSON.stringify({ handle: p.handle, role }).replace(/</g, '\\u003c')}></script>
 </BaseLayout>
 
 <style>
-  .chipsel__on { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-  :global(.chipsel__pill) { min-height: var(--h-ctl); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
-  .chipsel__d > summary { list-style: none; cursor: pointer; }
-  .chipsel__d > summary::-webkit-details-marker { display: none; }
-  .chipsel__d[open] > summary { margin-bottom: 12px; }
-  @media (min-width: 641px) { .chipsel__on, .chipsel__d > summary { display: none; } .chipsel__d > :global(.chips) { margin: 0; } }
-
-  .pe-head, .pe-live { max-width: 1080px; }
-  .pe-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-  .pe-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sub); color: var(--text-2); max-width: 46ch; }
-  .pe-state__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); } .pe-state__dot.is-live { background: var(--live); }
-  .pe-live { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 24px; padding: 16px 20px; border-radius: var(--r-panel); background: var(--fill); }
-  .pe-live__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .pe-live__t b { font-weight: var(--fw-ui); } .pe-live__t span { font-size: var(--fs-sub); color: var(--text-2); word-break: break-all; }
-  .pe-live__a { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pe-form { margin-top: 28px; gap: 0; max-width: 1080px; }
-  .pe-nav { display: none; }
-  .pe-secs { display: grid; gap: clamp(28px, 4vw, 44px); }
-  .pe-more { display: grid; gap: clamp(28px, 4vw, 44px); }
-  .pe-more > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: var(--r-panel); background: var(--fill); cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
-  .pe-more > summary::-webkit-details-marker { display: none; }
-  .pe-more > summary small { font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
-  .pe-more[open] > summary { display: none; }
-  .pe-sec { display: grid; grid-template-columns: 1fr; gap: 14px; scroll-margin-top: 24px; }
-  .pe-sec > header h2 { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
-  .pe-sec > header p { margin: 4px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-3); max-width: 46ch; }
-  .pe-sec .panel + .panel { margin-top: 0; }
-  .pe-b { color: var(--text); font-weight: var(--fw-ui); }
-  .pe-stack { display: grid; gap: 28px; }
-  .pe-stack h3 { margin: 0; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
-  .pe-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-  .pe-pick button { min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); border: 0; box-shadow: inset 0 0 0 1px var(--line-strong); background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-ui); cursor: pointer; transition: background .18s, color .18s; }
-  .pe-pick button:hover { background: var(--surface-hover); color: var(--text); }
-  .pe-pick button[aria-checked='true'] { background: var(--text); box-shadow: none; color: var(--bg); }
-  .pe-pick button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .pe-pick__sel { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-  .pe-photos { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; align-items: start; }
-  .pe-photo, .pe-cover { display: flex; flex-direction: column; gap: 12px; }
-  .pe-photo__img { width: 160px; height: 160px; border-radius: 50%; }
-  .pe-cover__img { width: 100%; aspect-ratio: 4 / 1; border-radius: var(--r-md); }
-  .pe-photo__img, .pe-cover__img { display: grid; place-items: center; text-align: center; padding: 8px; background: var(--fill-2) center / cover no-repeat; color: var(--text-3); font-size: var(--fs-meta); }
-  .pe-file { position: relative; overflow: hidden; width: max-content; }
+  .pe { --pe-av: clamp(96px, 14vw, 120px); }
+  .pe-note { margin: 16px 0 0; }
+  .pe-form { display: grid; gap: clamp(28px, 4vw, 36px); margin-top: 24px; }
+  /* Photos, drawn like the profile's own header: the banner, the portrait over its lower edge. */
+  .pe-hd { position: relative; padding-bottom: calc(var(--pe-av) * .6); }
+  .pe-bn { position: relative; aspect-ratio: 4 / 1; border-radius: var(--r-lg); background: var(--fill) center / cover no-repeat; }
+  .pe-av-wrap { position: absolute; left: clamp(16px, 3vw, 24px); bottom: 0; width: var(--pe-av); height: var(--pe-av); }
+  .pe-av { width: 100%; height: 100%; border-radius: 50%; background: var(--fill-2) url('/icons/icon-192.png') center / 44% no-repeat; box-shadow: 0 0 0 4px var(--bg); }
+  .pe-av[style*='background-image'] { background-size: cover; }
+  .pe-cam { position: absolute; }
+  .pe-cam--bn { right: 12px; bottom: 12px; }
+  .pe-cam--av { right: -2px; bottom: -2px; }
+  .pe-cam__b { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .58); color: #fff; cursor: pointer; box-shadow: 0 0 0 2px var(--bg); transition: transform var(--m-hover) var(--m-ease); }
+  .pe-cam--bn .pe-cam__b { box-shadow: none; }
+  .pe-cam__b :global(svg) { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  .pe-cam__b:active { transform: scale(var(--m-press, .98)); }
+  .pe-cam__b:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .pe-menu { position: absolute; z-index: 5; right: 0; top: calc(100% + 6px); min-width: 196px; }
+  .pe-cam--bn .pe-menu { top: auto; bottom: calc(100% + 6px); }
+  .pe-cam--av .pe-menu { right: auto; left: 0; }
+  .pe-danger { color: var(--danger, #e5484d); }
+  .pe-file { position: relative; overflow: hidden; cursor: pointer; }
   .pe-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .pe-rows { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 12px; }
-  .pe-rows:empty { margin: 4px 0; }
-  .pe-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 32px; padding: 14px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); }
-  .pe-actions__status { flex: 1 1 100%; margin: 0; }
-  .pe-dirty { margin-right: auto; font-size: var(--fs-sub); color: var(--text-3); }
-  .pe-dirty.is-dirty { color: var(--text); }
-  @media (min-width: 961px) {
-    .pe-form { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 64px); align-items: start; }
-    .pe-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 24px; }
-    .pe-nav a { padding: 8px 12px; margin-left: -12px; border-radius: var(--r-sm); font-size: var(--fs-ui); color: var(--text-2); text-decoration: none; }
-    .pe-nav a:hover { background: var(--surface-hover); color: var(--text); }
-    .pe-actions { grid-column: 2; }
-    .pe-sec { grid-template-columns: 1fr; }
-  }
-  @media (min-width: 1560px) { .pe-sec { grid-template-columns: 220px minmax(0, 1fr); gap: 0 32px; } .pe-sec > header { padding-top: 4px; } }
-  @media (max-width: 600px) {
-    .pe-actions { margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); gap: 8px; }
-    .pe-actions .btn-app { min-height: 44px; flex: 1 1 40%; }
-    .pe-actions [data-intent="publish"] { flex-basis: 100%; order: -1; }
-    .pe-actions__status:empty, .pe-dirty:empty { display: none; }
-    .pe-dirty { flex: 1 1 100%; margin: 0; }
-  }
-  :global(.pe-row) { display: grid; gap: 8px; grid-template-columns: 1fr auto; align-items: center; }
-  :global(.pe-row--credit) { grid-template-columns: 2fr 1.2fr 1.4fr 0.7fr 2fr auto; }
-  :global(.pe-row--portfolio) { grid-template-columns: 1fr 2fr auto; }
-  :global(.pe-row .input) { min-height: 44px; font-size: var(--fs-sub); }
-  :global(.pe-row__x) { width: 44px; height: 44px; border: 0; box-shadow: inset 0 0 0 1px var(--line-strong); border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
-  :global(.pe-row__x:hover) { color: var(--text); }
-  @media (max-width: 720px) {
-    .pe-photos { grid-template-columns: 1fr; }
-    :global(.pe-row--credit), :global(.pe-row--portfolio) { grid-template-columns: 1fr 1fr; }
-    :global(.pe-row--credit .pe-row__x), :global(.pe-row--portfolio .pe-row__x) { justify-self: end; }
+  .pe-up { margin: 10px 0 0; }
+
+  .pe-g { display: grid; gap: 10px; }
+  .pe-h { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.01em; }
+  .pe-list { display: grid; }
+  .pe-f { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; gap: 6px 16px; margin: 0; padding: 10px 0; border-top: 1px solid var(--line-faint); }
+  .pe-list > :first-child { border-top: 0; }
+  .pe-f > span:first-child { font-size: var(--fs-sub); color: var(--text-2); }
+  .pe-f > span small { color: var(--text-3); font-size: var(--fs-meta); margin-left: 4px; }
+  .pe-f--bio { align-items: start; } .pe-f--bio > span:first-child { padding-top: 12px; }
+  .pe-f--since { align-items: start; } .pe-f--since > span:first-child { padding-top: 12px; }
+  .pe-f .textarea { min-height: 88px; resize: vertical; }
+  .pe-count { grid-column: 2; justify-self: end; font-size: var(--fs-meta); color: var(--text-3); }
+  .pe-count:empty { display: none; }
+  .pe-at { display: flex; align-items: center; border-radius: var(--r-sm); background: var(--fill); }
+  .pe-at > span { padding-left: 14px; color: var(--text-3); font-size: var(--fs-sub); white-space: nowrap; }
+  .pe-at .input { flex: 1; min-width: 0; padding-left: 2px; background: none; box-shadow: none; }
+  .pe-at:focus-within { outline: var(--focus-ring); outline-offset: 1px; }
+  .pe-at .input:focus-visible { outline: none; }
+  /* A row that opens a sheet or another page: name, value, chevron. */
+  .pe-row { grid-column: 1 / -1; display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 18px; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  .pe-list > .pe-row { padding: 10px 0; border-top: 1px solid var(--line-faint); min-height: 68px; }
+  .pe-list > .pe-row:first-child { border-top: 0; }
+  .pe-row > span { font-size: var(--fs-sub); color: var(--text-2); }
+  .pe-row > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-ui); }
+  .pe-row :global(.pe-go) { width: 18px; height: 18px; fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  @media (hover: hover) { .pe-row:hover > b { text-decoration: underline; text-underline-offset: 3px; } }
+  .pe-row:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
+  .pe-else { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .pe-gn-hint { margin: 0 0 12px; font-size: var(--fs-sub); color: var(--text-3); }
+
+  .pe-actions { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 72%, transparent); }
+  .pe-actions__status { flex: 1 1 auto; margin: 0; }
+  .pe-actions__status:empty { display: none; }
+  .pe-actions [data-save]:disabled { opacity: .4; cursor: default; }
+  .pe-actions [data-save].is-done::before { content: '✓ '; }
+  @media (max-width: 640px) {
+    .pe-f, .pe-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .pe-row { grid-template-columns: minmax(0, 1fr) auto 18px; }
+    .pe-row > b { text-align: right; max-width: 52vw; }
+    .pe-count { grid-column: 1; }
+    .pe-f--bio > span:first-child, .pe-f--since > span:first-child { padding-top: 0; }
+    .pe-actions .btn-app { flex: 1 1 40%; min-height: 44px; }
+    .pe-actions [data-save]:disabled { display: none; }
   }
 </style>
 
 <script>
   import { bindForm, values } from '@/scripts/form';
-  import { prepareImage, cropPhoto } from '@/scripts/image';
-  import { initSpecPickers } from '@/scripts/spec-picker';
+  import { prepareImage, cropPhoto, positionBanner } from '@/scripts/image';
+  import { initSpecSheet } from '@/scripts/spec-sheet';
+  import { isMusicSpecialty } from '@/data/specialties';
 
-  type Row = Record<string, string>;
-  const data = JSON.parse(document.getElementById('profile-data')!.textContent || 'null') as null | {
-    handle: string; credits: Row[]; achievements: string[]; collaborations: string[]; portfolio: Row[];
-  };
   const form = document.querySelector<HTMLFormElement>('[data-profile]')!;
-  const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
-  // Unsaved changes: said next to Save, cleared on save.
-  const dirty = document.querySelector<HTMLElement>('[data-dirty]')!;
-  const markDirty = () => { dirty.textContent = 'Unsaved changes'; dirty.classList.add('is-dirty'); };
-  const realEdit = (e: Event) => { if (!(e.target as HTMLElement).closest('[data-spec-q]')) markDirty(); };
-  form.addEventListener('input', realEdit); form.addEventListener('change', realEdit);
-  initSpecPickers(form);
-  form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-pick] button, [data-add], .pe-row__x')) markDirty(); });
+  const data = JSON.parse(document.getElementById('profile-data')!.textContent || '{}') as { handle: string; role: string };
+  const toast = (t: string, error = false) => window.opusToast?.(t, error ? { error: true } : undefined);
+  const save = form.querySelector<HTMLButtonElement>('[data-save]')!, cancel = form.querySelector<HTMLButtonElement>('[data-cancel]')!;
 
-  // ----- primary specialty picker: big buttons that drive the real select -----
-  const sel = form.querySelector<HTMLSelectElement>('select[name="primarySpecialty"]')!;
-  form.querySelectorAll<HTMLButtonElement>('[data-pick] button').forEach((b) => b.addEventListener('click', () => {
-    sel.value = b.dataset.v ?? ''; sel.dispatchEvent(new Event('change', { bubbles: true }));
-    form.querySelectorAll<HTMLButtonElement>('[data-pick] button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-  }));
-
-  // ----- repeatable rows -----
-  const TEMPLATES: Record<string, { cls: string; fields: [string, string, string][] }> = {
-    credit: { cls: 'pe-row pe-row--credit', fields: [['title', 'Release or song', '120'], ['role', 'Your role', '80'], ['artist', 'Artist', '120'], ['year', 'Year', '4'], ['url', 'Link (optional)', '500']] },
-    portfolio: { cls: 'pe-row pe-row--portfolio', fields: [['title', 'Title', '120'], ['url', 'https://…', '500']] },
-    line: { cls: 'pe-row', fields: [['value', '', '200']] },
+  // ----- roles and genres (sheets) -----
+  const genreRow = form.querySelector<HTMLElement>('[data-genre-row]')!;
+  const genreBox = document.querySelector<HTMLElement>('[data-genres]')!;
+  const genres = () => Array.from(genreBox.querySelectorAll<HTMLElement>('[aria-pressed="true"]')).map((b) => b.dataset.genre!);
+  const paintGenres = () => {
+    const g = genres();
+    form.querySelector('[data-genre-summary]')!.textContent = g.length ? g.slice(0, 2).join(', ') + (g.length > 2 ? ' +' + (g.length - 2) : '') : 'Add';
+    const full = g.length >= 5;
+    genreBox.querySelectorAll<HTMLButtonElement>('[data-genre]').forEach((b) => { b.disabled = full && b.getAttribute('aria-pressed') !== 'true'; });
   };
-  function addRow(host: HTMLElement, v: Row | string = {}) {
-    const t = TEMPLATES[host.dataset.template!]!;
-    const row = document.createElement('div');
-    row.className = t.cls;
-    for (const [k, ph, max] of t.fields) {
-      const i = document.createElement('input');
-      i.className = 'input'; i.dataset.k = k; i.placeholder = ph; i.maxLength = Number(max);
-      i.setAttribute('aria-label', ph || host.dataset.rows!);
-      i.value = typeof v === 'string' ? v : v[k] ?? '';
-      row.append(i);
-    }
-    const x = document.createElement('button');
-    x.type = 'button'; x.className = 'pe-row__x'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove');
-    x.addEventListener('click', () => row.remove());
-    row.append(x);
-    host.append(row);
-    return row;
-  }
-  document.querySelectorAll<HTMLElement>('[data-rows]').forEach((host) => {
-    const key = host.dataset.rows as 'credits' | 'achievements' | 'collaborations' | 'portfolio';
-    (data?.[key] ?? []).forEach((v) => addRow(host, v as Row | string));
+  genreBox.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-genre]');
+    if (!b || b.disabled) return;
+    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    paintGenres(); check();
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) => b.addEventListener('click', () => {
-    const host = document.querySelector<HTMLElement>(`[data-rows="${b.dataset.add}"]`)!;
-    addRow(host).querySelector('input')?.focus();
-  }));
-  const readRows = (key: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-rows="${key}"] > div`)).map((row) => {
-    const o: Row = {};
-    row.querySelectorAll<HTMLInputElement>('input').forEach((i) => (o[i.dataset.k!] = i.value.trim()));
-    return o;
+  paintGenres();
+  const specs = initSpecSheet(form, (s) => {
+    // Genres belong to music; for anyone else the row steps aside (what they saved before is kept).
+    genreRow.hidden = ![s.primary, ...s.extra].some((x) => x && isMusicSpecialty(x));
+    check();
   });
 
-  // ----- chip limits -----
-  function capChips(sel: string, max: number) {
-    const host = document.querySelector<HTMLElement>(sel)!;
-    const update = () => {
-      const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('input'));
-      const n = boxes.filter((b) => b.checked).length;
-      boxes.forEach((b) => (b.disabled = !b.checked && n >= max));
-    };
-    host.addEventListener('change', update); update();
-  }
-  // Phones: the chosen chips come first, the whole list sits behind "Choose" (desktop keeps the list open and hides the mirror).
-  const desktop = matchMedia('(min-width: 641px)');
-  document.querySelectorAll<HTMLElement>('[data-chipsel]').forEach((box) => {
-    const on = box.querySelector<HTMLElement>('[data-chipsel-on]')!, d = box.querySelector<HTMLDetailsElement>('details')!, lbl = box.querySelector<HTMLElement>('[data-chipsel-lbl]')!;
-    const paint = () => {
-      const picked = Array.from(box.querySelectorAll<HTMLInputElement>('.chips input:checked'));
-      on.replaceChildren(...picked.map((i) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'chipsel__pill';
-        b.textContent = (i.nextElementSibling?.textContent ?? i.value) + ' \u00d7'; b.setAttribute('aria-label', 'Remove ' + (i.nextElementSibling?.textContent ?? i.value));
-        b.addEventListener('click', () => { i.checked = false; i.dispatchEvent(new Event('change', { bubbles: true })); });
-        return b;
-      }));
-      on.hidden = !picked.length;
-      lbl.textContent = d.open ? 'Done' : picked.length ? 'Change' : 'Choose';
-    };
-    box.addEventListener('change', paint); d.addEventListener('toggle', paint);
-    const fit = () => { if (desktop.matches) d.open = true; paint(); };
-    desktop.addEventListener('change', fit); fit();
-  });
-  capChips('[data-specialties]', 6);
-  capChips('[data-genres]', 5);
-  // The primary specialty can't also be an additional one.
-  const primary = form.querySelector<HTMLSelectElement>('[name="primarySpecialty"]')!;
-  const syncPrimary = () => document.querySelectorAll<HTMLInputElement>('[data-specialties] input').forEach((b) => {
-    const isP = b.value === primary.value;
-    if (isP) b.checked = false;
-    b.closest('.chip')!.toggleAttribute('hidden', isP);
-  });
-  primary.addEventListener('change', syncPrimary); syncPrimary();
-
+  // ----- bio count -----
   const bio = form.querySelector<HTMLTextAreaElement>('[name="bio"]')!;
-  bio.addEventListener('input', () => (document.querySelector('[data-bio-count]')!.textContent = String(bio.value.length)));
-  const handle = form.querySelector<HTMLInputElement>('[name="handle"]')!;
-  handle.addEventListener('input', () => (document.querySelector('[data-handle-preview]')!.textContent = handle.value || 'your-name'));
+  const count = form.querySelector<HTMLElement>('[data-bio-count]')!;
+  const paintCount = () => { count.textContent = bio.value.length > 900 ? bio.value.length + ' / 1200' : ''; };
+  bio.addEventListener('input', paintCount); paintCount();
 
-  // ----- save / publish -----
-  let intent = 'save';
-  form.querySelectorAll<HTMLButtonElement>('[data-intent]').forEach((b) => b.addEventListener('click', () => { intent = b.dataset.intent!; if (b.hasAttribute('data-unpublish')) form.requestSubmit(); }));
-  let pendingPhoto: Blob | null = null;
-  const sinceStart = form.querySelector<HTMLInputElement>('input[name="since"]')?.value ?? '';
+  // ----- what changed: Save is lit only when something did, and leaving asks first -----
+  const snap = () => JSON.stringify([values(form), genres(), genreRow.hidden]);
+  let base = snap();
+  const isDirty = () => snap() !== base;
+  function check() {
+    const d = isDirty();
+    save.disabled = !d; cancel.hidden = !d; save.classList.remove('is-done');
+    const bar = form.querySelector<HTMLElement>('[data-actions]')!; bar.hidden = !d && !bar.querySelector('.form-status')?.textContent;
+  }
+  const later = () => setTimeout(check, 0);
+  ['input', 'change', 'click', 'keyup'].forEach((t) => form.addEventListener(t, later));
+  window.addEventListener('beforeunload', (e) => { if (isDirty() && !leaving) { e.preventDefault(); e.returnValue = ''; } });
+  let leaving = false;
+  cancel.addEventListener('click', () => { leaving = true; location.reload(); });
+
+  // ----- save -----
+  let sinceStart = form.querySelector<HTMLInputElement>('input[name="since"]')?.value ?? '';
   bindForm(form, {
     url: '/api/profile',
     busyLabel: 'Saving…',
-    body: (f) => buildBody(f, intent === 'publish' && pendingPhoto ? undefined : intent === 'publish' ? true : intent === 'unpublish' ? false : undefined),
-    onSuccess: async (d) => {
-      // New member with a photo chosen during setup: upload it now that the profile exists, then publish if asked.
-      try { sessionStorage.setItem('opus.pe.saved', intent); } catch { /* fine */ }
-      dirty.textContent = '';
-      // The starting year lives with the page settings; saved only when it changed (empty clears it).
+    body: (f) => {
+      const v = values(f);
+      let extra: string[] = []; try { extra = JSON.parse(String(v.specialties || '[]')); } catch { /* none */ }
+      return {
+        displayName: v.displayName, handle: v.handle, bio: v.bio, placeId: v.placeId, primarySpecialty: v.primarySpecialty, specialties: extra,
+        ...(genreRow.hidden ? {} : { genres: genres() }),
+      };
+    },
+    onSuccess: async () => {
+      // Each extra save must really land: on a failure the page stays, says so, and keeps what was typed.
+      const post = (b: unknown) => fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.ok).catch(() => false);
       const sinceNow = form.querySelector<HTMLInputElement>('input[name="since"]')?.value ?? '';
-      if (sinceNow !== sinceStart) await fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sinceOnly: true, since: Number(sinceNow) || 0 }) }).catch(() => null);
-      let dest = '/account/profile';
-      if (intent === 'publish') { try { sessionStorage.setItem('opus.world.fresh', String(Date.now())); } catch { /* fine */ } }
-      if (pendingPhoto) {
-        const r = await fetch('/api/profile/image?slot=photo', { method: 'POST', headers: { 'content-type': pendingPhoto.type }, body: pendingPhoto });
-        if (r.ok) window.dispatchEvent(new Event('opus:me-refresh'));
-        if (r.ok && intent === 'publish') {
-          const r2 = await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(buildBody(form, true)) });
-          if (!r2.ok) try { sessionStorage.setItem('opus.pe.saved', 'save'); } catch { /* fine */ }
-        } else if (!r.ok) { try { sessionStorage.setItem('opus.pe.saved', 'photo-failed'); } catch { /* fine */ } }
+      const roleNow = specs?.state().role ?? '';
+      const okSince = sinceNow === sinceStart || await post({ sinceOnly: true, since: Number(sinceNow) || 0 });
+      const okRole = roleNow === data.role || await post({ roleOnly: true, role: roleNow });
+      // What did save becomes the new starting point, so a retry compares against what is really stored.
+      if (okSince) sinceStart = sinceNow;
+      if (okRole) data.role = roleNow;
+      if (!okSince || !okRole) {
+        window.opusToast?.(!okRole ? 'Your role didn’t save. Try again.' : 'Your starting year didn’t save. Try again.', { error: true });
+        return;
       }
-      location.href = dest;
+      leaving = true;
+      try { sessionStorage.setItem('opus.pe.saved', '1'); } catch { /* fine */ }
+      location.reload();
     },
   });
-  function buildBody(f: HTMLFormElement, publish: boolean | undefined) {
-    {
-      const v = values(f);
-      const checked = (sel: string) => Array.from(document.querySelectorAll<HTMLInputElement>(`${sel} input:checked`)).map((i) => i.value);
-      return {
-        displayName: v.displayName, handle: v.handle, primarySpecialty: v.primarySpecialty, placeId: v.placeId, bio: v.bio,
-        showOnMap: v.showOnMap, inWorld: v.inWorld, locationVisibility: v.locationVisibility, specialties: checked('[data-specialties]'), genres: checked('[data-genres]'),
-        credits: readRows('credits'), portfolio: readRows('portfolio'),
-        achievements: readRows('achievements').map((r) => r.value), collaborations: readRows('collaborations').map((r) => r.value),
-        publish,
-      };
-    }
-  }
 
-  // ----- photos -----
-  const upEl = document.querySelector<HTMLElement>('[data-upload-status]')!;
-  // Results speak as toasts; a failure also stays beside the photos.
-  const upStatus = { set textContent(v: string) { const bad = !!v && !/^(Preparing|Uploading|Photo|Cover)/.test(v); upEl.hidden = !bad; upEl.textContent = bad ? v : ''; if (v && !/^(Preparing|Uploading)/.test(v)) toast(v, bad); } };
-  document.querySelectorAll<HTMLInputElement>('[data-upload]').forEach((input) => input.addEventListener('change', async () => {
+  // ----- photo menus -----
+  const closeMenus = () => form.querySelectorAll<HTMLElement>('[data-menu]').forEach((m) => { m.hidden = true; m.parentElement?.querySelector('[data-cam]')?.setAttribute('aria-expanded', 'false'); });
+  form.querySelectorAll<HTMLButtonElement>('[data-cam]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const m = form.querySelector<HTMLElement>(`[data-menu="${b.dataset.cam}"]`)!;
+    const open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open) m.querySelector<HTMLElement>('input, button:not([hidden])')?.focus();
+  }));
+  document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest?.('.pe-cam')) closeMenus(); });
+  form.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+
+  const upEl = form.querySelector<HTMLElement>('[data-upload-status]')!;
+  const say = (v: string, bad = false) => { upEl.hidden = !bad; upEl.textContent = bad ? v : ''; if (v) toast(v, bad); };
+  form.querySelectorAll<HTMLInputElement>('[data-upload]').forEach((input) => input.addEventListener('change', async () => {
     const file = input.files?.[0];
+    closeMenus();
     if (!file) return;
     const slot = input.dataset.upload as 'photo' | 'cover';
-    if (!data) {
-      if (slot === 'cover') { upStatus.textContent = 'Save your profile first, then add a banner.'; input.value = ''; return; }
-      // No profile yet: keep the cleaned photo here and upload it right after the first save.
-      try {
-        pendingPhoto = await cropPhoto(file, 800);
-        if (!pendingPhoto) { input.value = ''; return; }
-        const el = document.querySelector<HTMLElement>('[data-photo-preview]')!;
-        el.style.backgroundImage = `url(${URL.createObjectURL(pendingPhoto)})`; el.textContent = '';
-        upStatus.textContent = 'Photo ready. It uploads when you save.';
-      } catch (e) { upStatus.textContent = e instanceof Error ? e.message : 'That image could not be read.'; }
-      input.value = ''; return;
-    }
-    upStatus.textContent = 'Preparing image…';
     try {
-      // Re-encode in the browser: resizes, fixes orientation and drops all metadata (including GPS) before upload.
-      const blob = slot === 'photo' ? await cropPhoto(file, 800) : await prepareImage(file, 2000, 'free');
-      if (!blob) { upStatus.textContent = ''; return; }
-      upStatus.textContent = 'Uploading…';
+      // Re-encoded in the browser: resized, turned upright, and every bit of metadata (GPS too) dropped before upload.
+      const blob = slot === 'photo' ? await cropPhoto(file, 800) : await prepareImage(file, 2400, 'free');
+      if (!blob) return;
       const r = await fetch(`/api/profile/image?slot=${slot}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? 'Upload failed.');
-      const el = document.querySelector<HTMLElement>(slot === 'photo' ? '[data-photo-preview]' : '[data-cover-preview]')!;
-      el.style.backgroundImage = `url(${d.url})`; el.textContent = '';
-      if (slot === 'photo') window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: d.url } }));
-      upStatus.textContent = slot === 'photo' ? 'Photo updated.' : 'Cover updated.';
-    } catch (e) {
-      upStatus.textContent = e instanceof Error ? e.message : 'Upload failed.';
-    } finally { input.value = ''; }
+      const el = form.querySelector<HTMLElement>(slot === 'photo' ? '[data-photo-preview]' : '[data-cover-preview]')!;
+      el.style.backgroundImage = `url(${d.url})`;
+      form.querySelectorAll<HTMLElement>(`[data-remove="${slot}"]`).forEach((x) => { x.hidden = false; });
+      if (slot === 'photo') { window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: d.url } })); say('Photo updated'); }
+      else {
+        el.dataset.src = d.url;
+        form.querySelectorAll<HTMLElement>('[data-banner-move]').forEach((x) => { x.hidden = false; });
+        await saveBannerY(50); el.dataset.bannerY = '50'; el.style.backgroundPosition = '50% 50%';
+        say('Banner updated');
+        await moveBanner(50);
+      }
+    } catch (e) { say(e instanceof Error ? e.message : 'Upload failed.', true); }
+    finally { input.value = ''; }
   }));
-  document.querySelector<HTMLButtonElement>('[data-remove="cover"]')?.addEventListener('click', async (e) => {
-    const r = await fetch('/api/profile/image?slot=cover', { method: 'DELETE' });
-    if (r.ok) { const el = document.querySelector<HTMLElement>('[data-cover-preview]')!; el.style.backgroundImage = ''; el.textContent = 'Banner: a wide image across the top of your page'; (e.target as HTMLElement).remove(); }
-  });
-
-  // ----- "Your page is live": copy and share the public link -----
-  const live = document.querySelector<HTMLElement>('[data-live]');
-  if (live) {
-    const url = live.dataset.url!;
-    const copy = live.querySelector<HTMLButtonElement>('[data-copy]')!;
-    copy.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast('Could not copy the link.', true); }
-    });
-    const share = live.querySelector<HTMLButtonElement>('[data-share]')!;
-    if (navigator.share) { share.hidden = false; share.addEventListener('click', () => navigator.share({ url, title: 'My page on Opus' }).catch(() => {})); }
+  // Which band of the banner shows is kept with the page settings; the image itself is never cropped.
+  const saveBannerY = (y: number) => fetch('/api/page', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bannerOnly: true, bannerY: y }) }).catch(() => null);
+  async function moveBanner(start?: number) {
+    const el = form.querySelector<HTMLElement>('[data-cover-preview]')!;
+    if (!el.dataset.src) return;
+    const y = await positionBanner(el.dataset.src, start ?? Number(el.dataset.bannerY ?? 50));
+    if (y === null) return;
+    const r = await saveBannerY(y);
+    if (!r?.ok) { toast('Couldn’t save the position. Try again.', true); return; }
+    el.dataset.bannerY = String(y); el.style.backgroundPosition = `50% ${y}%`;
+    toast('Banner position saved');
   }
+  form.querySelector<HTMLButtonElement>('[data-banner-move]')?.addEventListener('click', () => { closeMenus(); void moveBanner(); });
+  form.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
+    closeMenus();
+    const slot = b.dataset.remove as 'photo' | 'cover';
+    const r = await fetch(`/api/profile/image?slot=${slot}`, { method: 'DELETE' });
+    if (!r.ok) { toast('Couldn’t remove it. Try again.', true); return; }
+    const el = form.querySelector<HTMLElement>(slot === 'photo' ? '[data-photo-preview]' : '[data-cover-preview]')!;
+    el.style.backgroundImage = '';
+    b.hidden = true;
+    if (slot === 'cover') { el.dataset.src = ''; el.dataset.bannerY = '50'; void saveBannerY(50); form.querySelectorAll<HTMLElement>('[data-banner-move]').forEach((x) => { x.hidden = true; }); toast('Banner removed'); }
+    else { window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: null } })); toast('Photo removed'); }
+  }));
 
-  // After a save the page reloads; the result is a toast.
+  base = snap(); check();
   let saved: string | null = null;
   try { saved = sessionStorage.getItem('opus.pe.saved'); sessionStorage.removeItem('opus.pe.saved'); } catch { /* fine */ }
-  if (saved) setTimeout(() => {
-    if (saved === 'publish') toast('Saved and published');
-    else if (saved === 'unpublish') toast('Page unpublished');
-    else if (saved === 'photo-failed') toast('Saved, but the photo did not upload. Try it again.', true);
-    else toast(document.querySelector('.pe-state__dot.is-live') ? 'Saved' : 'Draft saved');
-  }, 300);
+  if (saved) setTimeout(() => toast('Saved'), 250);
 </script>

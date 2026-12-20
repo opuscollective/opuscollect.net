@@ -9,6 +9,7 @@
  */
 import { CITIES, citySlug, type City } from '../data/cities.ts';
 import { SPECIALTIES, type Specialty } from '../data/specialties.ts';
+import { TAXONOMY } from '../data/taxonomy.ts';
 
 export interface AssistantContext {
   /** Current pathname, e.g. "/world/atlanta". */
@@ -115,8 +116,15 @@ const SPECIALTY_WORDS: [Specialty, string[]][] = [
   ['recording-artist', ['recording artists?', 'artists?', 'rappers?', 'mcs?', 'performers?']],
 ];
 
+/** Role names of two words or more, longest first, so "tattoo artist" is found before the bare "artist". */
+const LONG_NAMES = TAXONOMY.flatMap((s) => [s.label, s.plural].map((x) => [norm(x), s.id] as const)).filter(([n]) => n.includes(' ')).sort((a, b) => b[0].length - a[0].length);
+
 function findSpecialty(t: string): Specialty | undefined {
+  for (const [n, id] of LONG_NAMES) if (has(t, n)) return id;
   for (const [key, words] of SPECIALTY_WORDS) if (words.some((w) => has(t, w))) return key;
+  // Then any other role in the taxonomy, by its name or a word only it answers to ("mua", "dop").
+  for (const s of TAXONOMY) if ([s.label, s.plural].some((x) => has(t, norm(x)))) return s.id;
+  for (const s of TAXONOMY) if (s.words.some((w) => w.length > 2 && !TAXONOMY.some((o) => o !== s && o.words.includes(w)) && has(t, norm(w)))) return s.id;
   return undefined;
 }
 

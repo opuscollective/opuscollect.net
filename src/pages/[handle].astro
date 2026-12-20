@@ -22,6 +22,7 @@ import { shortWhere } from '@/lib/place-short';
 import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
 import { backing } from '@/server/specialty-proof';
 import { isBacked, proofAsk } from '@/lib/specialty-proof';
+import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { madeWith, profileReleases } from '@/server/releases';
@@ -86,14 +87,17 @@ const worldCity = p.locationVisibility === 'city' || p.locationVisibility === 'm
 // A specialty beyond the primary shows to others only once real work backs it (Bogo 2026-12-08); its owner still sees it, with what to add.
 const photos = await listGallery(db, p.id).catch(() => []);
 // Photos are thumbnails on the page (square, consistent) and whole, at full quality, in the viewer.
-const shots = photos;
+let shots = photos;
 const proof = await backing(db, ownerId, p.id);
 // A specialty key the catalogue no longer has (an old row) is skipped, never an error page.
 const primarySpec = toSpecialty(p.primarySpecialty) || null;
 const knownSpecs = [...new Set((p.specialties ?? []).map((x) => toSpecialty(x)).filter((x): x is Specialty => !!x))];
 const extraSpecs = primarySpec ? allSpecialties(primarySpec, knownSpecs).slice(1) : knownSpecs;
-const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: SPECIALTIES[s].label, ...proofAsk(s) })) : [];
-const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map((s) => SPECIALTIES[s].label);
+const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
+/** A role the member typed (Other Creative) reads as their own words. */
+const specLabel = (s: string) => (s === 'creative' && page.role ? page.role : SPECIALTIES[s]?.label ?? s);
+const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: specLabel(s), ...proofAsk(s) })) : [];
+const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map(specLabel);
 const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
@@ -124,7 +128,6 @@ const artistRow = artistLine((await readConnections(Astro.locals.runtime.env, ow
 // Services: paid offers on this profile, for members only. The owner also sees paused ones.
 const offersOn = await servicesReady(Astro.locals.runtime.env);
 const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? await listProfileServices(Astro.locals.runtime.env, p.id, isOwner, viewer?.id).catch(() => []) : [];
-const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
 // Signatures (the showcase, see src/lib/showcase.ts) lead the page; with none chosen, the latest work leads on its own. Then all work, by year.
 const picks = showcasePicks(page, canShowcase(p.verification));
 const essentials = (picks.full.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record).slice(0, 6);
@@ -133,7 +136,9 @@ const featuredWork = record.find((x) => x.id === picks.featured) ?? null;
 const essentialIds = new Set(essentials.map((x) => x.id));
 const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
 // The landing-page top (Bogo 2026-12-03, his own site as the reference): one large picture that fades into the page.
-const ownPhoto = photo ?? (p.coverKey ? mediaUrl(p.coverKey) : null);
+// The banner is its own picture now (Bogo 2026-12-19), never a stand-in for the portrait.
+const ownPhoto = photo;
+const banner = p.coverKey ? mediaUrl(p.coverKey) : null;
 const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includes(k);
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const founder = p.distinction === 'founder';
@@ -198,7 +203,8 @@ const roleTabs = creditN > CREDITS_FIRST ? [...roleCount.entries()].sort((a, b) 
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
-const hasMore = !!(p.achievements.length || p.collaborations.length || p.portfolio.length);
+const achievementsShown = SELF_ACHIEVEMENTS_SHOWN ? p.achievements : [];
+const hasMore = !!(achievementsShown.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
@@ -216,7 +222,7 @@ const todo = !isOwner ? [] : [
   !p.bio && { label: 'Bio', hint: 'A few lines on who you are and what you make.', href: '/account/profile', cta: 'Add a bio' },
   !page.since && { label: 'Creating since', hint: 'The year you started.', href: '/account/profile#pe-about', cta: 'Add the year' },
   primarySpec && !isMusicSpecialty(primarySpec) && photos.length === 0 && { label: 'Portfolio', hint: 'Your best pieces lead your page.', href: '/account/photos', cta: 'Add your work' },
-  primarySpec && !isMusicSpecialty(primarySpec) && p.portfolio.length === 0 && { label: 'Videos and links', hint: 'A reel, a lookbook or a site with your work.', href: '/account/profile#pe-credits', cta: 'Add a link' },
+  primarySpec && !isMusicSpecialty(primarySpec) && p.portfolio.length === 0 && { label: 'Videos and links', hint: 'A reel, a lookbook or a site with your work.', href: '/works/highlights', cta: 'Add a link' },
   (!primarySpec || isMusicSpecialty(primarySpec)) && works.length + creditRows.length + p.credits.length === 0 && { label: 'Your work', hint: 'Search a song or project, then tap what you did.', href: '/works/add', cta: 'Add a work' },
   !leadPicked && works.length > 1 && { label: 'Lead work', hint: 'Your newest release opens your Collection. Pick another as your Featured work.', href: '/account/page', cta: 'Choose' },
   ...unbacked.map((u) => ({ label: u.label, hint: `Shows to others once you add ${u.need}.`, href: u.href, cta: u.cta })),
@@ -235,19 +241,22 @@ const DG_FIRST = 8;
 // or it is the only release. Otherwise the discography speaks for itself.
 const featured = lead && (works.length === 1 || leadPicked || hasStory) ? lead : null;
 // The discography is everything they released (the featured work included, as on any artist page), once two or more exist.
-const discoList = works.length > 1 ? disco : [];
+// A sole release is not shown here while it is the Featured slot; when a Demo or a credit is featured instead it stays here.
+let discoList = works.length > 1 ? disco : [];
 // Photos: square thumbnails in the side column, six at most; the viewer opens them all at full quality.
 const THUMBS = 6;
 // Facts in the side column, each said once on the page.
 // The header says where they are (Bogo 2026-12-14: no duplicated location, no flags); About carries everything else once.
+// The header names the one profession they lead with; the rest wait in the expanded About (Bogo 2026-12-19).
 const facts = [
-  roles.length > 1 ? { k: 'Specialties', v: roles.join(', '), href: null } : null,
   page.since > 0 ? { k: CREATING_LABEL, v: String(page.since), href: null } : null,
   p.genres.length ? { k: 'Genres', v: p.genres.slice(0, 4).join(', '), href: null } : null,
   clans.length ? { k: 'Affiliations', v: clans.map((m) => m.clan.name).join(', '), href: clans.length === 1 ? clans[0]!.clan.href : null } : null,
+  p.collaborations.length && show('about') ? { k: 'Worked with', v: p.collaborations.slice(0, 6).join(', '), href: null } : null,
 ].filter(Boolean) as { k: string; v: string; href: string | null }[];
 // Expanded info, behind "More about": where they are this week and when they joined Opus.
 const factsMore = [
+  roles.length > 1 ? { k: 'Also', v: roles.slice(1).join(', '), href: null } : null,
   awayCity ? { k: 'Now in', v: awayCity.name, href: cityHref(awayCity.name) } : null,
   joined ? { k: 'On Opus since', v: joined, href: null } : null,
 ].filter(Boolean) as { k: string; v: string; href: string | null }[];
@@ -273,12 +282,15 @@ const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id ===
 const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
 const featRel = featDemo || featCredit ? null : featured;
 const featItem = featRel ?? featCredit;
+if (works.length === 1 && !featRel) discoList = disco;
 const featKind = featItem ? [RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featItem.year].filter(Boolean).join(' · ') : '';
 const featBy = featItem ? (featCredit ? [featItem.artist, featItem.roles.join(', ')].filter(Boolean).join(' · ') : featItem.artist || p.displayName) : '';
 const featLabel = featDemo ? 'Featured ' + kindLabel(featDemo.kind).toLowerCase() : featCredit ? 'Featured' : works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release';
 // Section rendering: an owner in edit mode gets hidden sections drawn (hidden) so the switches can preview them.
 const sec = (k: string) => editing || !page.hide.includes(k);
 const hid = (k: string) => page.hide.includes(k);
+// Hidden photos never reach a visitor's page, not even the viewer's list (the owner's edit mode still previews them).
+if (!sec('photos')) shots = [];
 // Portfolio profiles (Bogo 2026-12-19: "if they say they're a graphic designer, tailor it towards showing their portfolio"):
 // a creative whose Primary Specialty is not a music role leads the main column with their work, shown whole, and their
 // videos and links; the small Photos block leaves the side column. Music profiles are unchanged.
@@ -286,14 +298,37 @@ const portfolioMode = !!primarySpec && !isMusicSpecialty(primarySpec);
 const showPortfolio = portfolioMode && shots.length > 0 && sec('photos');
 const showReel = portfolioMode && p.portfolio.length > 0 && show('about');
 const portfolioTitle = primarySpec === 'photographer' || primarySpec === 'model' ? 'Photos' : 'Portfolio';
-const sideAbout = showAbout && (p.achievements.length > 0 || p.collaborations.length > 0 || (p.portfolio.length > 0 && !showReel));
+const sideAbout = showAbout && (achievementsShown.length > 0 || (p.portfolio.length > 0 && !showReel));
 const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || sideAbout || offers.length > 0 || (!!availShown && sec('availability'));
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
 const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit;
 const BIO_CLAMP = 320;
-// A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
+// ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
+// The header carries the bio (the tagline stands in when there is no bio); About keeps the facts.
+const aboutShown = facts.length > 0 || hasLinks || !!artistRow || factsMore.some((f) => f.k !== 'On Opus since');
+const headBio = (p.bio || page.tagline || '').trim();
+const HEAD_BIO = 190;
+// Tabs, only for what has something in it (Bogo: "Avoid adding tabs that lead to empty or unfinished experiences").
+const worksN = (show('works') ? works.length : 0) + (show('credits') ? creditN : 0);
+const photosTitle = portfolioMode ? portfolioTitle : 'Photos';
+const tabs = [
+  { id: 'overview', label: 'Overview' },
+  ...(worksN >= 2 || (worksN === 1 && !featItem) ? [{ id: 'works', label: 'Works' }] : []),
+  ...(demos.length > 0 && sec('demos') ? [{ id: 'library', label: 'Library' }] : []),
+  ...(shots.length > 0 && sec('photos') ? [{ id: 'photos', label: photosTitle }] : []),
+];
+const tabbed = tabs.length > 1;
+const hasTab = (id: string) => tabs.some((t) => t.id === id);
+// Overview: a curated introduction. A few of each, never the whole list, never the featured work twice.
+const OV_WORKS = 4, OV_CREDITS = 3, OV_SOUNDS = 3, OV_PHOTOS = 6;
+const ovDisco = discoList.filter((x) => x.id !== featItem?.id).slice(0, OV_WORKS);
+const ovCredits = creditRows.filter((x) => x.id !== featItem?.id);
+const ovCreditGrid = creditGrid && ovDisco.length === 0;
+const ovCreditList = ovCreditGrid ? ovCredits.slice(0, OV_WORKS) : ovCredits.slice(0, OV_CREDITS);
+const ovSounds = demos.filter((d) => d.id !== featDemo?.id).slice(0, OV_SOUNDS);
+// A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 // Structured data for search engines: who this is, and only what the page itself shows (published profiles only).
 const ld = p.status === 'published' && !asVisitor ? JSON.stringify({
   '@context': 'https://schema.org', '@type': 'ProfilePage',
@@ -310,23 +345,90 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
-    <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />
-    <div class:list={['op', { 'is-editing': editing }]}>
-      {/* Identity: the person first. A round portrait, the name as the largest type on the page, what they do, where
-          they are, and the actions, all read in one glance. Everything else about them lives in the side column. */}
-      <header class:list={['pf-hd', { 'has-tag': !!page.tagline }]}>
-        <div class:list={['pf-hd__av', { 'is-art': !ownPhoto && !!hero, 'st-blank': !hero }]} style={`view-transition-name:pf-${p.handle}`}>
-          {hero
-            ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="168" height="168" decoding="async" fetchpriority="high" />
-            : <span class="sr-only">No photo yet</span>}
+    {!banner && <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />}
+    <div class:list={['op', { 'is-editing': editing, 'has-banner': !!banner }]}>
+      {/* The member's own banner, shown sharp and whole across the top; they choose which band shows (bannerY). */}
+      {banner && (
+        <div class="pf-bn">
+          <img src={banner} alt="" width="1600" height="400" decoding="async" fetchpriority="high" style={`object-position:50% ${page.bannerY}%`} />
+        </div>
+      )}
+      {/* Identity, stacked (Bogo 2026-12-19): Founder, the name with its check, @username, the one profession, the bio,
+          then where they are as a quiet door into World. The portrait overlaps the banner; actions sit beside it on
+          desktop and as one row under the identity on phones. */}
+      <header class:list={['pf-hd', { 'has-bn': !!banner, 'has-req': !editing && !isOwner && !!viewer && canRequest }]}>
+        <div class="pf-hd__top">
+          <div class:list={['pf-hd__av', { 'is-art': !ownPhoto && !!hero, 'st-blank': !hero }]} data-pid={p.id} data-face style={`view-transition-name:pf-${p.handle}`}>
+            {hero
+              ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="160" height="160" decoding="async" fetchpriority={banner ? "auto" : "high"} />
+              : <span class="sr-only">No photo yet</span>}
+          </div>
+          <div class:list={['pf-hd__act', { 'is-ed': editing }]}>
+            {editing ? (
+              <>
+                <a class="btn-app btn-app--soft" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
+                <button class="btn-app" type="button" data-ed-save>Save</button>
+              </>
+            ) : isOwner ? (
+              <>
+                <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
+                {reqReady && <a class="btn-app btn-app--soft" href="/account/availability">Availability</a>}
+                <details class="mp__more">
+                  <summary class="pf-more" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
+                  <div>
+                    <button type="button" class="mp__more-plain" data-share data-guide="share-own">Share profile</button>
+                    {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
+                    <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
+                    {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
+                  </div>
+                </details>
+              </>
+            ) : !viewer ? (
+              <>
+                {/* A visitor gets one way in; connecting and messaging are for members. */}
+                <a class="btn-app" href="/sign-up">Join Opus</a>
+                <a class="btn-app btn-app--soft" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
+              </>
+            ) : (
+              <>
+                {/* One primary: Connect, or Message once connected. Message and Request session stay quiet beside it. */}
+                {rel?.state === 'connected' ? (
+                  <button class="btn-app pf-msg" type="button" data-message-handle={p.handle}>Message</button>
+                ) : rel?.state === 'none' ? (
+                  <>
+                    <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
+                    <button class="btn-app btn-app--soft pf-msg pf-msg--ico" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message" title="Connect first to message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
+                  </>
+                ) : rel?.state === 'sent' ? (
+                  <button class="btn-app btn-app--soft pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
+                ) : rel?.state === 'received' ? (
+                  <>
+                    <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
+                    <button class="btn-app btn-app--soft" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+                  </>
+                ) : null}
+                {canRequest && <button class="btn-app btn-app--soft" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog" aria-label="Request session"><span>Request<span class="pf-s"> session</span></span></button>}
+                <details class="mp__more">
+                  <summary class="pf-more" aria-label="More actions"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
+                  <div>
+                    <button type="button" class="mp__more-plain" data-share>Share profile</button>
+                    {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
+                    {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
+                    <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+                    <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
+                  </div>
+                </details>
+              </>
+            )}
+          </div>
         </div>
         <div class="pf-hd__id">
           {founder && <p class="pf-hd__over"><FounderMark /></p>}
-          <h1 class:list={['pf-hd__name', { 'is-long': p.displayName.length > 22, 'is-xlong': p.displayName.length > 34 }]}>
+          <h1 class:list={['pf-hd__name', { 'is-long': p.displayName.length > 24, 'is-xlong': p.displayName.length > 36 }]}>
             <span>{p.displayName}</span>
             {p.verification === 'verified' && (
               <details class="mp__vf">
-                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={24} /></summary>
+                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={20} /></summary>
                 <div role="note">
                   <b>Opus Verified</b>
                   <p>Given by Opus, one person at a time, for real creative work. It can’t be bought or applied for.</p>
@@ -334,14 +436,20 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </details>
             )}
           </h1>
-          {/* One line: the one profession they lead with, then where they are (Bogo 2026-12-14). Other specialties live in About. */}
-          {(roles[0] || where) && (
-            <p class="pf-hd__roles">
-              {roles[0] && <span class="is-main">{roles[0]}</span>}
-              {where && (worldCity ? <a href={cityHref(worldCity)}>{where}</a> : <span>{where}</span>)}
+          <p class="pf-hd__user">@{p.handle}</p>
+          {roles[0] && <p class="pf-hd__role">{roles[0]}</p>}
+          {headBio && (
+            <div class:list={['pf-hd__bio', { 'is-long': headBio.length > HEAD_BIO }]} data-hbio>
+              <p>{headBio}</p>
+              {headBio.length > HEAD_BIO && <button type="button" class="pf-hd__bmore" data-hbio-more aria-expanded="false">more</button>}
+            </div>
+          )}
+          {where && (
+            <p class="pf-hd__loc">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>
+              {worldCity ? <a href={cityHref(worldCity)} title={`${worldCity} in World`}>{where}</a> : <span>{where}</span>}
             </p>
           )}
-          {page.tagline && <p class="pf-hd__tag">{page.tagline}</p>}
           {(shared.mutualCount > 0 || shared.works.length > 0) && (
             <div class="mp__shared">
               {shared.mutuals.length > 0 && <Fragment set:html={facesHtml(shared.mutuals)} />}
@@ -353,65 +461,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 {shared.works.length > 0 && <>Together on {shared.works.slice(0, 2).map((w, i) => <>{i > 0 && ', '}<b>{w.title}</b></>)}{shared.works.length > 2 && ` and ${shared.works.length - 2} more`}</>}
               </p>
             </div>
-          )}
-        </div>
-        <div class:list={['pf-hd__act', { 'has-req': !editing && !isOwner && !!viewer && canRequest, 'is-ed': editing }]}>
-          {editing ? (
-            <>
-              <a class="btn-app btn-app--ghost" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
-              <button class="btn-app" type="button" data-ed-save>Save</button>
-            </>
-          ) : isOwner ? (
-            <>
-              <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
-              {reqReady && <a class="btn-app btn-app--ghost" href="/account/availability">Availability</a>}
-              <details class="mp__more">
-                <summary aria-label="More">···</summary>
-                <div>
-                  <button type="button" class="mp__more-plain" data-share data-guide="share-own">Share</button>
-                  {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
-                  <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
-                  {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
-                </div>
-              </details>
-            </>
-          ) : !viewer ? (
-            <>
-              {/* A visitor gets one way in; connecting and messaging are for members. */}
-              <a class="btn-app" href="/sign-up">Join Opus</a>
-              <a class="btn-app btn-app--ghost" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
-            </>
-          ) : (
-            <>
-              {/* Visitor: Request session (when they publish availability), Message, Connect, More (Bogo 2026-12-14). */}
-              {canRequest && <button class="btn-app" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog" aria-label="Request session"><span>Request<span class="pf-s"> session</span></span></button>}
-              {rel?.state === 'connected' ? (
-                <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-message-handle={p.handle} aria-label="Message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
-              ) : rel?.state === 'none' ? (
-                <>
-                  <button class="btn-app btn-app--ghost" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
-                  <button class:list={['btn-app', { 'btn-app--ghost': canRequest }]} type="button" data-connect-open aria-haspopup="dialog">Connect</button>
-                </>
-              ) : rel?.state === 'sent' ? (
-                <button class="btn-app btn-app--ghost pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
-              ) : rel?.state === 'received' ? (
-                <>
-                  <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-                  {!canRequest && <button class="btn-app btn-app--ghost" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>}
-                </>
-              ) : null}
-              <details class="mp__more">
-                <summary aria-label="More actions">···</summary>
-                <div>
-                  <button type="button" class="mp__more-plain" data-share>Share</button>
-                  {rel?.state === 'received' && canRequest && <button type="button" class="mp__more-plain" data-conn-act="decline" data-conn-id={rel.id}>Decline request</button>}
-                  {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
-                  {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
-                  <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
-                  <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
-                </div>
-              </details>
-            </>
           )}
         </div>
       </header>
@@ -449,214 +498,275 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         </dialog>
       )}
 
-      <div class:list={['pf-body', { 'no-main': !hasMain, 'no-side': !hasSide }]}>
-        {/* About comes first in reading order (right after the name on phones); on desktop it heads the side column. */}
-        {(p.bio || facts.length > 0 || factsMore.length > 0 || hasLinks) && (
-          <aside class="pf-about" aria-label={`About ${p.displayName}`} data-about>
-            <h2 class="pf-about__h">About</h2>
-            {p.bio && (
-              <div class:list={['pf-bio', { 'is-long': p.bio.length > BIO_CLAMP }]} data-bio>
-                <p>{p.bio}</p>
-              </div>
-            )}
-            {facts.length > 0 && (
-              <dl class="pf-facts">{facts.map((f) => (
-                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
-              ))}</dl>
-            )}
-            {artistRow && (
-              <p class="pf-artist">
-                <i class="sp-mark" aria-hidden="true"></i>
-                <a href={artistRow.href} target="_blank" rel="noopener nofollow">{artistRow.name}</a>
-                <small>{artistRow.state}</small>
-              </p>
-            )}
-            {factsMore.length > 0 && (
-              <dl class="pf-facts pf-facts--more" data-facts-more hidden>{factsMore.map((f) => (
-                <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
-              ))}</dl>
-            )}
-            {(p.bio.length > BIO_CLAMP || factsMore.length > 0) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
-            {hasLinks && (
-              <div class="pf-links">
-                {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={20} /></div>}
-                {page.links.length > 0 && <ul role="list">{page.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener nofollow ugc"><span>{l.label}</span><i aria-hidden="true">↗</i></a></li>)}</ul>}
-              </div>
-            )}
-          </aside>
-        )}
-
+      {tabbed && (
+        <nav class="ptabs" aria-label="Profile">
+          <div class="ptabs__in" role="tablist" data-ptabs>
+            {tabs.map((t, i) => <button type="button" role="tab" class="ptabs__t" id={'tab-' + t.id} aria-controls={'pan-' + t.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-ptab={t.id}><span>{t.label}</span></button>)}
+            <i class="ptabs__ind" aria-hidden="true" data-ptab-ind></i>
+          </div>
+        </nav>
+      )}
+      <div class:list={['pf-body', { 'no-side': !sideHas && !aboutShown }]} data-pf-body>
         <div class="pf-main">
-          {live && (
-            <div class="pvp pf-live" role="status">
-              <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>{live.hosting ? 'Hosting' : 'In Session'}</p>
-              {live.masked ? <p class="pvp__t">Private Session</p> : <a class="pvp__t" href={live.href}>{live.title}</a>}
-              {!live.masked && <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}{live.private ? ' · Private' : liveLocked ? ' · Locked' : ''}</span></div>}
-              {liveAct && <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>}
-            </div>
-          )}
-
-          {showPortfolio && (
-            <section class="pf-sec" id="photos" aria-labelledby="h-portfolio" data-sec="photos" hidden={hid('photos')}>
-              <div class="pf-sec__h"><h2 id="h-portfolio">{portfolioTitle}</h2>{shots.length > 1 && <small>{shots.length}</small>}</div>
-              <ul class:list={['pfo', { 'pfo--one': shots.length === 1 }]} role="list">{shots.map((x, i) => (
-                <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Work ${i + 1} of ${shots.length}, open` : 'Open'}>
-                  <img src={x.url} alt={`Work by ${p.displayName}`} loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
-                </a></li>
-              ))}</ul>
-            </section>
-          )}
-          {showReel && (
-            <section class="pf-sec" id="reel" aria-labelledby="h-reel" data-sec="about" hidden={hid('about')}>
-              <div class="pf-sec__h"><h2 id="h-reel">{p.portfolio.length === 1 ? 'Featured work' : 'Videos and links'}</h2></div>
-              <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'lead' })} />
-            </section>
-          )}
-
-          {/* Featured: one thing, said simply (Bogo 2026-12-14): artwork, type · year, title, artist, an optional line, Listen and View credits. */}
-          {(featDemo || (featItem && (featCredit || show('works')))) && (
-            <section class="pf-sec" id="featured" aria-labelledby="h-featured">
-              <div class="pf-sec__h"><h2 id="h-featured">{featLabel}</h2></div>
-              {featDemo ? (
-                <div class="ft ft--demo">
-                  <div class="ft__t">
-                    <small class="ft__k">{kindLabel(featDemo.kind)}{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</small>
-                    <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={featDemo.href}>{featDemo.title}</a></h3>
-                    <p class="ft__by">{p.displayName}</p>
-                    {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
-                    <Fragment set:html={featDemo.link ? linkPlayerHtml({ url: featDemo.link.url, provider: featDemo.link.provider, name: featDemo.link.name, title: featDemo.title, size: 'lg' }) : playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
-                  </div>
-                </div>
-              ) : featItem && (
-                <div class="ft">
-                  <a class="ft__c" href={`/r/${featItem.id}`} aria-label={`${featItem.title}, open`}>
-                    {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="212" height="212" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                  </a>
-                  <div class="ft__t">
-                    <h3 class:list={{ 'is-long': featItem.title.length > 36 }}><a href={`/r/${featItem.id}`}>{featItem.title}</a></h3>
-                    {featKind && <small class="ft__k">{featKind}</small>}
-                    {featBy && <p class="ft__by">{featBy}</p>}
-                    {featItem.about && <p class="ft__about">{featItem.about}</p>}
-                    <div class="ft__acts">
-                      {featItem.listen[0] && <a class="btn-app btn-app--sm" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Listen</a>}
-                      <a class="btn-app btn-app--ghost btn-app--sm" href={`/r/${featItem.id}`}>View credits</a>
+          <div class="pf-pan is-on" id="pan-overview" role={tabbed ? 'tabpanel' : undefined} aria-labelledby={tabbed ? 'tab-overview' : undefined} data-pan="overview">
+            {live && (
+              <div class="pvp pf-live" role="status">
+                <p class="pvp__k"><i class="pvp__dot" aria-hidden="true"></i>{live.hosting ? 'Hosting' : 'In Session'}</p>
+                {live.masked ? <p class="pvp__t">Private Session</p> : <a class="pvp__t" href={live.href}>{live.title}</a>}
+                {!live.masked && <div class="pvp__row"><Fragment set:html={facesHtml(live.faces, 4)} /><span class="pvp__l">{presenceLine(live)}{live.private ? ' · Private' : liveLocked ? ' · Locked' : ''}</span></div>}
+                {liveAct && <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>}
+              </div>
+            )}
+            {showPortfolio && (
+              <section class="pf-sec" aria-label={portfolioTitle} data-sec="photos" hidden={hid('photos')}>
+                <ul class:list={['pfo', { 'pfo--one': shots.length === 1 }]} role="list">{shots.slice(0, OV_PHOTOS).map((x, i) => (
+                  <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Work ${i + 1} of ${shots.length}, open` : 'Open'}>
+                    <img src={x.url} alt={`Work by ${p.displayName}`} loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
+                  </a></li>
+                ))}</ul>
+                {shots.length > OV_PHOTOS && hasTab('photos') && <button type="button" class="pf-all" data-goto="photos">See all {shots.length}</button>}
+              </section>
+            )}
+            {showReel && (
+              <section class="pf-sec" id="reel" aria-labelledby="h-reel" data-sec="about" hidden={hid('about')}>
+                <div class="pf-sec__h"><h2 id="h-reel">{p.portfolio.length === 1 ? 'Featured work' : 'Videos and links'}</h2></div>
+                <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'lead' })} />
+              </section>
+            )}
+            {(featDemo || (featItem && (featCredit || show('works')))) && (
+              <section class="pf-sec ft-sec" id="featured" aria-label={featLabel}>
+                {featDemo ? (
+                  <div class="ft ft--demo">
+                    <div class="ft__t">
+                      <p class="ft__lbl">{featLabel}{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</p>
+                      <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={featDemo.href}>{featDemo.title}</a></h3>
+                      <p class="ft__by">{p.displayName}</p>
+                      {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
+                      <Fragment set:html={featDemo.link ? linkPlayerHtml({ url: featDemo.link.url, provider: featDemo.link.provider, name: featDemo.link.name, title: featDemo.title, size: 'lg' }) : playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
                     </div>
                   </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Demos: a tracklist (Bogo 2026-12-14). Only what this viewer may hear is here; the server decides (profileDemos). */}
-          {demos.length > 0 && sec('demos') && (
-            <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" hidden={hid('demos')}>
-              <div class="pf-sec__h"><h2 id="h-demos">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
-              {demoKinds.length > 1 && (
-                <div class="snd-pchips" role="group" aria-label="Type" data-dkinds>
-                  <button type="button" aria-pressed="true" data-dkind="">All</button>
-                  {demoKinds.map((k) => <button type="button" aria-pressed="false" data-dkind={k}>{kindPlural(k)}</button>)}
-                </div>
-              )}
-              <ol class="dtl" role="list">{demos.map((d, i) => (
-                <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id} data-dkind-of={d.kind}>
-                  <div class="dtl__t">
-                    <a href={d.href}><b>{d.title}</b></a>
-                    <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
-                    {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
-                  </div>
-                  <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
-                  <details class="mp__more dtl__more">
-                    <summary aria-label={`More for ${d.title}`}>···</summary>
-                    <div>
-                      <a class="mp__more-link" href={d.href}>Open</a>
-                      {isOwner ? (
-                        <>
-                          <button type="button" class="mp__more-plain" data-demo-feature={d.id}>{featDemo?.id === d.id ? 'Stop featuring' : 'Feature on profile'}</button>
-                          {demos.length > 1 && i > 0 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="-1">Move up</button>}
-                          {demos.length > 1 && i < demos.length - 1 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="1">Move down</button>}
-                          <a class="mp__more-link" href={d.href + '#settings'}>Edit, visibility and audio</a>
-                        </>
-                      ) : (
-                        <>
-                          {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request a session on this</button>}
-                          <button type="button" class="mp__more-plain" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>
-                        </>
-                      )}
+                ) : featItem && (
+                  <div class="ft">
+                    <div class="ft__c">
+                      {featItem.cover && <span class="ft__glow" aria-hidden="true" style={`background-image:url(${featItem.cover})`}></span>}
+                      <a class="ft__art" href={`/r/${featItem.id}`} aria-label={`${featItem.title}, open`} tabindex="-1">
+                        {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="260" height="260" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                      </a>
+                      <button type="button" class="ft__play" data-play={featItem.id} aria-label={`Play a preview of ${featItem.title}`}>
+                        <svg class="ft__i-play" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+                        <svg class="ft__i-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+                      </button>
                     </div>
-                  </details>
-                </li>
-              ))}</ol>
-              {demos.length > 5 && <button class="pf-all" type="button" data-all-demos>Show all {demos.length}</button>}
-            </section>
-          )}
-
-          {mainOrder.map((key) => key === 'works' ? sec('works') && discoList.length > 0 && (
-            <section class="pf-sec" id="works" aria-labelledby="h-works" data-sec="works" hidden={hid('works')}>
-              <div class="pf-sec__h"><h2 id="h-works">Discography</h2><small>{discoList.length}</small></div>
-              {kindTabs.length > 0 && (
-                <div class="pf-flt" role="group" aria-label="Show by type" data-kind-filter>
-                  <button type="button" aria-pressed="true" data-kind="">All</button>
-                  {kindTabs.map(([k, n]) => <button type="button" aria-pressed="false" data-kind={k}>{KIND_PLURAL[k]} <i>{n}</i></button>)}
-                </div>
-              )}
-              <ul class="dg" role="list" data-works>{discoList.map((x, i) => (
-                <li class:list={{ 'is-more': i >= DG_FIRST }} data-kind={x.k}>
-                  <a href={`/r/${x.id}`}>
+                    <div class="ft__t">
+                      <p class="ft__lbl">{featLabel}</p>
+                      <h3 class:list={{ 'is-long': featItem.title.length > 36 }}><a href={`/r/${featItem.id}`}>{featItem.title}</a></h3>
+                      {featBy && <p class="ft__by">{featBy}</p>}
+                      {featKind && <p class="ft__k">{featKind}</p>}
+                      {featItem.about && <p class="ft__about">{featItem.about}</p>}
+                      <div class="ft__acts">
+                        {featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc">{featItem.listen[0].label === 'Listen' ? 'Listen' : 'Listen on ' + featItem.listen[0].label}<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>}
+                        <a class="ft__cr" href={`/r/${featItem.id}`}>Credits</a>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+            {ovSounds.length > 0 && sec('demos') && (
+              <section class="pf-sec" aria-labelledby="h-ov-snd" data-sec="demos" hidden={hid('demos')}>
+                <div class="pf-sec__h"><h2 id="h-ov-snd">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > ovSounds.length && hasTab('library') && <button type="button" class="pf-see" data-goto="library">See all</button>}</div>
+                <ol class="dtl dtl--ov" role="list">{ovSounds.map((d) => (
+                  <li class="dtl__row">
+                    <div class="dtl__t">
+                      <a href={d.href}><b>{d.title}</b></a>
+                      <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
+                    </div>
+                    <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
+                  </li>
+                ))}</ol>
+              </section>
+            )}
+            {ovDisco.length > 0 && sec('works') && (
+              <section class="pf-sec" aria-labelledby="h-ov-dg" data-sec="works" hidden={hid('works')}>
+                <div class="pf-sec__h"><h2 id="h-ov-dg">Discography</h2>{hasTab('works') && <button type="button" class="pf-see" data-goto="works">See all</button>}</div>
+                <ul class="dg dg--ov" role="list">{ovDisco.map((x) => (
+                  <li><a href={`/r/${x.id}`}>
                     {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
                     <b>{x.title}</b>
                     <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
-                  </a>
-                </li>
-              ))}</ul>
-              {discoList.length > DG_FIRST && <button class="pf-all" type="button" data-all-works>Show all {discoList.length}</button>}
-            </section>
-          ) : sec('credits') && creditN > 0 && (
-            <section class="pf-sec" id="credits" aria-labelledby="h-credits" data-sec="credits" hidden={hid('credits')}>
-              <div class="pf-sec__h"><h2 id="h-credits">Credits</h2><small>{creditN}</small></div>
-              {roleTabs.length > 1 && (
-                <div class="pf-flt" role="group" aria-label="Show by role" data-role-filter>
-                  <button type="button" aria-pressed="true" data-role="">All</button>
-                  {roleTabs.map(([r, n]) => <button type="button" aria-pressed="false" data-role={r}>{r} <i>{n}</i></button>)}
-                </div>
-              )}
-              <ul class:list={['crd', { 'crd--grid': creditGrid }]} role="list" data-credits>
-                {creditRows.map((x, i) => (
-                  <li class:list={{ 'is-more': i >= CREDITS_FIRST }} data-roles={x.roles.join('|')}><a href={`/r/${x.id}`}>
-                    {x.cover ? <img class="pf-art crd__art" src={x.cover} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <span class="pf-art crd__art st-blank" aria-hidden="true"></span>}
-                    <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
-                    <span class="crd__role">{x.roles.join(', ')}</span>
                   </a></li>
-                ))}
-                {p.credits.map((c, i) => {
-                  const inner = <><span class="pf-art crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
-                  return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }} data-roles={c.role}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
-                })}
-              </ul>
-              {creditN > CREDITS_FIRST && <button class="pf-all" type="button" data-all-credits>Show all {creditN}</button>}
-            </section>
-          ))}
-
-          {ahead.length > 0 && (
-            <section class="pf-sec" aria-labelledby="h-ahead">
-              <div class="pf-sec__h"><h2 id="h-ahead">Coming up</h2></div>
-              <ul class="act" role="list">{ahead.map((f) => (
-                <li><a href={f.href}>
-                  <span class:list={['act__i', 'pf-art', { 'is-round': f.round, 'st-blank': !f.image }]} style={f.image ? `background-image:url(${f.image})` : ''}></span>
-                  <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
+                ))}</ul>
+              </section>
+            )}
+            {ovCreditList.length > 0 && sec('credits') && (
+              <section class="pf-sec" aria-labelledby="h-ov-cr" data-sec="credits" hidden={hid('credits')}>
+                <div class="pf-sec__h"><h2 id="h-ov-cr">Credits</h2>{hasTab('works') && creditN > ovCreditList.length && <button type="button" class="pf-see" data-goto="works">See all {creditN}</button>}</div>
+                <ul class:list={['crd', { 'crd--grid': ovCreditGrid }]} role="list">
+                  {ovCreditList.map((x) => (
+                    <li><a href={`/r/${x.id}`}>
+                      {x.cover ? <img class="pf-art crd__art" src={x.cover} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <span class="pf-art crd__art st-blank" aria-hidden="true"></span>}
+                      <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
+                      <span class="crd__role">{x.roles.join(', ')}</span>
+                    </a></li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {ahead.length > 0 && (
+              <section class="pf-sec" aria-labelledby="h-ahead">
+                <div class="pf-sec__h"><h2 id="h-ahead">Coming up</h2></div>
+                <ul class="act" role="list">{ahead.map((f) => (
+                  <li><a href={f.href}>
+                    <span class:list={['act__i', 'pf-art', { 'is-round': f.round, 'st-blank': !f.image }]} style={f.image ? `background-image:url(${f.image})` : ''}></span>
+                    <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
+                  </a></li>
+                ))}</ul>
+              </section>
+            )}
+            {stream.length > 0 && sec('posts') && (
+              <section class="pf-sec" id="feed" aria-labelledby="h-feed" data-sec="posts" hidden={hid('posts')}>
+                <div class="pf-sec__h"><h2 id="h-feed">Posts</h2></div>
+                <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
+              </section>
+            )}
+          </div>
+        {hasTab('works') && (
+          <div class="pf-pan" id="pan-works" role="tabpanel" aria-labelledby="tab-works" data-pan="works" hidden>
+            {mainOrder.map((key) => key === 'works' ? sec('works') && discoList.length > 0 && (
+              <section class="pf-sec" id="works" aria-labelledby="h-works" data-sec="works" hidden={hid('works')}>
+                <div class="pf-sec__h"><h2 id="h-works">Discography</h2><small>{discoList.length}</small></div>
+                {kindTabs.length > 0 && (
+                  <div class="pf-flt" role="group" aria-label="Show by type" data-kind-filter>
+                    <button type="button" aria-pressed="true" data-kind="">All</button>
+                    {kindTabs.map(([k, n]) => <button type="button" aria-pressed="false" data-kind={k}>{KIND_PLURAL[k]} <i>{n}</i></button>)}
+                  </div>
+                )}
+                <ul class="dg" role="list" data-works>{discoList.map((x, i) => (
+                  <li class:list={{ 'is-more': i >= DG_FIRST }} data-kind={x.k}>
+                    <a href={`/r/${x.id}`}>
+                      {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                      <b>{x.title}</b>
+                      <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
+                    </a>
+                  </li>
+                ))}</ul>
+                {discoList.length > DG_FIRST && <button class="pf-all" type="button" data-all-works>Show all {discoList.length}</button>}
+              </section>
+            ) : sec('credits') && creditN > 0 && (
+              <section class="pf-sec" id="credits" aria-labelledby="h-credits" data-sec="credits" hidden={hid('credits')}>
+                <div class="pf-sec__h"><h2 id="h-credits">Credits</h2><small>{creditN}</small></div>
+                {roleTabs.length > 1 && (
+                  <div class="pf-flt" role="group" aria-label="Show by role" data-role-filter>
+                    <button type="button" aria-pressed="true" data-role="">All</button>
+                    {roleTabs.map(([r, n]) => <button type="button" aria-pressed="false" data-role={r}>{r} <i>{n}</i></button>)}
+                  </div>
+                )}
+                <ul class:list={['crd', { 'crd--grid': creditGrid }]} role="list" data-credits>
+                  {creditRows.map((x, i) => (
+                    <li class:list={{ 'is-more': i >= CREDITS_FIRST }} data-roles={x.roles.join('|')}><a href={`/r/${x.id}`}>
+                      {x.cover ? <img class="pf-art crd__art" src={x.cover} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <span class="pf-art crd__art st-blank" aria-hidden="true"></span>}
+                      <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
+                      <span class="crd__role">{x.roles.join(', ')}</span>
+                    </a></li>
+                  ))}
+                  {p.credits.map((c, i) => {
+                    const inner = <><span class="pf-art crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
+                    return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }} data-roles={c.role}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
+                  })}
+                </ul>
+                {creditN > CREDITS_FIRST && <button class="pf-all" type="button" data-all-credits>Show all {creditN}</button>}
+              </section>
+            ))}
+          </div>
+        )}
+        {hasTab('library') && (
+          <div class="pf-pan" id="pan-library" role="tabpanel" aria-labelledby="tab-library" data-pan="library" hidden>
+            {/* Demos: a tracklist (Bogo 2026-12-14). Only what this viewer may hear is here; the server decides (profileDemos). */}
+            {demos.length > 0 && sec('demos') && (
+              <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" hidden={hid('demos')}>
+                <div class="pf-sec__h"><h2 id="h-demos">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
+                {demoKinds.length > 1 && (
+                  <div class="snd-pchips" role="group" aria-label="Type" data-dkinds>
+                    <button type="button" aria-pressed="true" data-dkind="">All</button>
+                    {demoKinds.map((k) => <button type="button" aria-pressed="false" data-dkind={k}>{kindPlural(k)}</button>)}
+                  </div>
+                )}
+                <ol class="dtl" role="list">{demos.map((d, i) => (
+                  <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id} data-dkind-of={d.kind}>
+                    <div class="dtl__t">
+                      <a href={d.href}><b>{d.title}</b></a>
+                      <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
+                      {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
+                    </div>
+                    <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
+                    <details class="mp__more dtl__more">
+                      <summary aria-label={`More for ${d.title}`}>···</summary>
+                      <div>
+                        <a class="mp__more-link" href={d.href}>Open</a>
+                        {isOwner ? (
+                          <>
+                            <button type="button" class="mp__more-plain" data-demo-feature={d.id}>{featDemo?.id === d.id ? 'Stop featuring' : 'Feature on profile'}</button>
+                            {demos.length > 1 && i > 0 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="-1">Move up</button>}
+                            {demos.length > 1 && i < demos.length - 1 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="1">Move down</button>}
+                            <a class="mp__more-link" href={d.href + '#settings'}>Edit, visibility and audio</a>
+                          </>
+                        ) : (
+                          <>
+                            {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request a session on this</button>}
+                            <button type="button" class="mp__more-plain" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>
+                          </>
+                        )}
+                      </div>
+                    </details>
+                  </li>
+                ))}</ol>
+                {demos.length > 5 && <button class="pf-all" type="button" data-all-demos>Show all {demos.length}</button>}
+              </section>
+            )}
+          </div>
+        )}
+        {hasTab('photos') && (
+          <div class="pf-pan" id="pan-photos" role="tabpanel" aria-labelledby="tab-photos" data-pan="photos" hidden>
+            <section class="pf-sec" aria-label={photosTitle} data-sec="photos" hidden={hid('photos')}>
+              <ul class:list={['pfo', 'pfo--all', { 'pfo--one': shots.length === 1 }]} role="list">{shots.map((x, i) => (
+                <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Photo ${i + 1} of ${shots.length}, open` : 'Open photo'}>
+                  <img src={x.url} alt={`Work by ${p.displayName}`} loading="lazy" decoding="async" />
                 </a></li>
               ))}</ul>
             </section>
-          )}
-          {stream.length > 0 && sec('posts') && (
-            <section class="pf-sec" id="feed" aria-labelledby="h-feed" data-sec="posts" hidden={hid('posts')}>
-              <div class="pf-sec__h"><h2 id="h-feed">Posts</h2></div>
-              <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
-            </section>
-          )}
+          </div>
+        )}
         </div>
-
-        {sideHas && (
-          <div class="pf-side">
+        <div class="pf-side">
+            {aboutShown && (
+              <section class="pf-about pf-sec pf-sec--s" aria-label={`About ${p.displayName}`} data-about>
+                <div class="pf-sec__h"><h2>About</h2></div>
+                {facts.length > 0 && (
+                  <dl class="pf-facts">{facts.map((f) => (
+                    <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
+                  ))}</dl>
+                )}
+                {artistRow && (
+                  <p class="pf-artist">
+                    <i class="sp-mark" aria-hidden="true"></i>
+                    <a href={artistRow.href} target="_blank" rel="noopener nofollow">{artistRow.name}</a>
+                    <small>{artistRow.state}</small>
+                  </p>
+                )}
+                {factsMore.length > 0 && (
+                  <dl class="pf-facts pf-facts--more" data-facts-more hidden={facts.length > 0 || hasLinks}>{factsMore.map((f) => (
+                    <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
+                  ))}</dl>
+                )}
+                {factsMore.length > 0 && (facts.length > 0 || hasLinks) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
+                {hasLinks && (
+                  <div class="pf-links">
+                    {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={20} /></div>}
+                    {page.links.length > 0 && <ul role="list">{page.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener nofollow ugc"><span>{l.label}</span><i aria-hidden="true">↗</i></a></li>)}</ul>}
+                  </div>
+                )}
+              </section>
+            )}
             {/* Availability: only what they published, never why a time is taken (Bogo 2026-12-14). */}
             {availShown && sec('availability') && (
               <section class="pf-sec pf-sec--s" id="availability" aria-labelledby="h-avail" data-sec="availability" hidden={hid('availability')}>
@@ -683,7 +793,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <section class="pf-sec pf-sec--s" aria-labelledby="h-acc" data-sec="about" hidden={hid('about')}>
                 <div class="pf-sec__h"><h2 id="h-acc">Highlights</h2></div>
                 <div class="op-about">
-                  {p.achievements.length > 0 && <ul class="mp__list" role="list">{p.achievements.map((a) => <li>{a}</li>)}</ul>}
+                  {achievementsShown.length > 0 && <ul class="mp__list" role="list">{achievementsShown.map((a) => <li>{a}</li>)}</ul>}
                   {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
                   {p.portfolio.length > 0 && !showReel && <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'row' })} />}
                 </div>
@@ -719,9 +829,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 ))}</ul>
               </section>
             )}
-          </div>
-        )}
+        </div>
       </div>
+      <script is:inline set:html={'(function(){var h=location.hash.slice(1);if(!h||h===\'overview\')return;var o=document.currentScript&&document.currentScript.closest(\'.op\');if(!o||!o.querySelector(\'[data-pan="\'+h+\'"]\'))return;o.setAttribute(\'data-tab0\',h);o.dataset.tab=h;o.querySelectorAll(\'[data-pan]\').forEach(function(p){p.hidden=p.dataset.pan!==h;});o.querySelectorAll(\'[data-ptab]\').forEach(function(b){b.setAttribute(\'aria-selected\',String(b.dataset.ptab===h));});})();'}></script>
       {canRequest && avail && <RequestSession handle={p.handle} name={p.displayName} avail={avail}
         refs={[...demos.filter((d) => d.audience === 'public' || d.audience === 'connections').map((d) => ({ v: 'demo:' + d.id, label: d.title + ' (demo)' })), ...works.slice(0, 20).map((x) => ({ v: 'work:' + x.id, label: x.title }))]} />}
       {shots.length > 0 && (
@@ -761,35 +871,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp-preview b { color: var(--text); font-weight: var(--fw-ui); }
 
   /* ── Identity ── portrait, name, roles, place, actions. */
-  .pf-hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'av id act'; align-items: center; column-gap: clamp(24px, 3vw, 44px); }
-  .pf-hd__av { grid-area: av; position: relative; width: clamp(128px, 11.5vw, 168px); aspect-ratio: 1; border-radius: 50%; }
-  .pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: 50%; }
-  .pf-hd__av.is-art img { border-radius: var(--r-md); }
-  .pf-hd__av.is-art { border-radius: var(--r-md); }
-  .pf-hd__av.st-blank { border-radius: 50%; }
-  .pf-hd__av.st-blank::before { width: 30%; max-width: 48px; }
-  .is-founder .pf-hd__av:not(.is-art)::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px color-mix(in oklab, #c99a3c 70%, transparent); pointer-events: none; }
-  .pf-hd__add { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-meta); font-weight: var(--fw-ui); text-decoration: none; white-space: nowrap; }
-  .pf-hd__id { grid-area: id; min-width: 0; }
-  .pf-hd__over { margin: 0 0 10px; }
-  .pf-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; background: none; letter-spacing: .18em; }
-  .pf-hd__name { display: flex; align-items: center; gap: 12px; margin: 0; font-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.5rem); font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.02; }
-  .pf-hd__name.is-long { font-size: clamp(2rem, 1.3rem + 1.9vw, 2.75rem); }
-  .pf-hd__name.is-xlong { font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.25rem); }
-  .pf-hd__name > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
-  .pf-hd__roles { display: flex; flex-wrap: wrap; margin: 12px 0 0; font-size: clamp(16px, .9rem + .35vw, 19px); line-height: 1.35; color: var(--text-2); }
-  .pf-hd__roles .is-main { color: var(--text); font-weight: var(--fw-ui); }
-  .pf-hd__roles > :not(:last-child)::after { content: '·'; margin: 0 .5em; color: var(--text-3); font-weight: 400; }
-  @media (max-width: 960px) { .pf-hd__roles a { display: inline-flex; align-items: center; min-height: var(--h-ctl); margin-block: -12px; } }
-  .pf-hd__roles a { color: inherit; text-decoration: none; } .pf-hd__roles a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
-  .pf-hd__meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 8px 0 0; font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .pf-hd__meta:empty { display: none; }
-  .pf-hd__meta > :not(:last-child)::after { content: '·'; margin: 0 .6em; color: var(--text-3); }
-  .pf-hd__meta a { color: var(--text-2); text-decoration: none; } .pf-hd__meta a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .pf-hd__tag { margin: 10px 0 0; max-width: 46ch; font-size: var(--fs-body); line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
   .pf-ico { display: none; }
-  .pf-hd__act { grid-area: act; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
-  .pf-hd__act > :global(.btn-app) { white-space: nowrap; }
   .mp__state { /* kept for older markup */ display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
   .mp__state::before { content: ''; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
   .pf-note { margin-top: 24px; }
@@ -822,14 +904,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
   /* ── Body: the work (main) and the person (side). On desktop About heads the side column and the main column spans
      both side rows, so the reading order on phones (About, the work, the rest) is the DOM order. */
-  .pf-body { display: grid; grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr); grid-template-areas: 'main about' 'main side'; grid-template-rows: auto 1fr; column-gap: var(--col-gap); margin-top: clamp(40px, 4.5vw, 64px); }
-  .pf-about { grid-area: about; display: grid; gap: 24px; align-content: start; min-width: 0; }
-  .pf-main { grid-area: main; display: grid; gap: clamp(44px, 4.5vw, 64px); align-content: start; min-width: 0; }
-  .pf-side { grid-area: side; display: grid; gap: 40px; align-content: start; min-width: 0; margin-top: 40px; }
-  .pf-about:empty, .pf-main:empty { display: none; }
-  .pf-body.no-main { grid-template-columns: minmax(0, var(--w-read)); grid-template-areas: 'about' 'side'; }
-  .pf-body.no-main > .pf-main { display: none; }
-  .pf-body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'about' 'main'; grid-template-rows: auto 1fr; row-gap: clamp(32px, 3.5vw, 48px); }
 
   /* About: the person's own words, then facts said once, then where else to find them. */
   .pf-bio p { margin: 0; font-size: var(--fs-body); line-height: 1.6; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
@@ -870,19 +944,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-live { max-width: 520px; margin: 0; }
 
   /* Featured: one work beside its story, at a size that leaves the page in balance. */
-  .ft { display: grid; grid-template-columns: clamp(168px, 17.5vw, 212px) minmax(0, 1fr); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
-  .ft__c { display: block; }
-  .ft__c .pf-art { transition: transform var(--m-fast, .2s) ease; } .ft__c:hover .pf-art { transform: translateY(-2px); }
-  .ft__t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-  .ft__k { margin-top: 8px; font-size: var(--fs-sub); color: var(--text-3); }
-  .ft__t h3 { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem); font-weight: var(--fw-display); letter-spacing: -0.03em; line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; }
-  .ft__t h3.is-long { font-size: clamp(1.25rem, 1rem + .6vw, 1.5rem); line-height: 1.2; }
-  .ft__t h3 a { color: inherit; text-decoration: none; } .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .ft__by { margin: 2px 0 0; font-size: var(--fs-ui); color: var(--text-2); }
-  .ft__about { margin: 12px 0 0; max-width: 52ch; font-size: var(--fs-ui); line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  .ft__meta { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 100%; margin-top: 16px; font-size: var(--fs-sub); }
-  .ft__meta > :global(*) { max-width: 100%; }
-  .ft__ls { display: flex; flex-wrap: wrap; gap: 8px; }
   .pf-listen { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; white-space: nowrap; }
   .pf-listen i { font-style: normal; color: var(--text-3); } .pf-listen:hover { background: var(--surface-hover); }
   .pf-listen:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -1026,19 +1087,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   /* Tablet: the header keeps its line, the actions move under the name; the two columns hold down to 900px. */
 
   /* 2026-12-14 refinement: Featured actions, the Demos tracklist, Availability, About heading. */
-  .ft__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-  .ft__acts :global(.btn-app) { gap: 6px; }
-  .ft--demo { grid-template-columns: minmax(0, 1fr); }
-  .ft--demo .ft__t { align-items: stretch; }
-  .ft--demo .ft__k { margin-top: 0; order: -1; margin-bottom: 6px; }
-  .ft--demo :global(.dp) { margin-top: 18px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'play wave time'; gap: 16px; }
-  .ft--demo :global(.dp__wave) { height: 64px; margin: 0; }
-  .ft--demo :global(.dp__play) { width: 52px; height: 52px; } .ft--demo :global(.dp__play svg) { width: 22px; height: 22px; }
-  .ft--demo :global(.dp__time) { font-size: var(--fs-sub); font-weight: 400; letter-spacing: 0; }
   .pf-about__h { margin: 0 0 -8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
   .pf-facts--more[hidden] { display: none; }
   .pf-facts + .pf-facts--more { margin-top: -24px; } .pf-facts + .pf-facts--more > div:first-child { border-top: 0; }
-  .pf-about > .pf-bio__more { justify-self: start; margin-top: -12px; }
   .mp__more-note { display: block; padding: 8px 12px 6px; font-size: var(--fs-meta); color: var(--text-3); }
   .dtl { margin: 0; padding: 0; list-style: none; }
   .dtl__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1.15fr) auto 36px; align-items: center; column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
@@ -1063,71 +1114,25 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-av__go { margin-top: 14px; }
   .pf-sec[hidden] { display: none; }
   @media (max-width: 1180px) {
-    .pf-hd { grid-template-areas: 'av id' 'av act'; grid-template-columns: auto minmax(0, 1fr); row-gap: 18px; }
-    .pf-hd__id { align-self: end; } .pf-hd__act { align-self: start; }
   }
   @media (max-width: 900px) {
     /* One column: About, then the work, then the rest, the side parts two across where they fit. */
-    .pf-body, .pf-body.no-main, .pf-body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'about' 'main' 'side'; grid-template-rows: none; }
-    .pf-about { margin-bottom: 48px; }
-    .pf-about { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
     .pf-bio { grid-row: span 2; }
-    .pf-side { margin-top: 56px; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 44px; }
-    .pf-body.no-main .pf-side { margin-top: 0; }
   }
   /* Phones: their own composition. The portrait and name side by side, the actions one row across, then everything stacked. */
   @media (max-width: 640px) {
     .op { padding-top: 20px; padding-bottom: 48px; }
-    .pf-hd { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'av' 'id' 'act'; row-gap: 0; }
-    .pf-hd__av { width: 96px; margin-bottom: 18px; }
-    .pf-hd__over { margin-bottom: 8px; }
-    .pf-hd__name { font-size: clamp(2rem, 9vw, 2.5rem); gap: 8px; }
-    .pf-hd__name.is-long { font-size: clamp(1.625rem, 7vw, 2rem); } .pf-hd__name.is-xlong { font-size: 1.5rem; }
-    .pf-hd__name :global(svg) { width: 22px; height: 22px; }
-    .pf-hd__roles { margin-top: 8px; font-size: var(--fs-body); }
-    .pf-hd__meta { margin-top: 6px; }
-    .pf-hd__act { margin-top: 20px; }
     /* The Verified note opens across the identity block, never past the screen edge. */
-    .pf-hd__id { position: relative; } .mp__vf { position: static; } .mp__vf > div { top: calc(100% + 8px); right: 0; width: auto; z-index: 7; }
-    .pf-hd__act { flex-wrap: nowrap; }
-    .pf-hd__act > :global(.btn-app) { flex: 1 1 0; min-width: min-content; min-height: var(--h-ctl); padding-inline: 10px; }
-    .pf-hd__act > :global(.btn-app[data-sheet-open='rq-sheet']) { flex: 2 1 0; }
     /* With Request session in the row, Message becomes its icon so Request, Connect and the overflow share one line. */
-    .pf-hd__act.has-req .pf-lbl { display: none; }
-    .pf-hd__act.has-req .pf-ico { display: block; }
-    @media (max-width: 359px) { .pf-hd__act.has-req .pf-s { display: none; } }
-    .pf-hd__act > :global(.btn-app.pf-req) { flex: 1 1 0; }
-    .pf-hd__act > :global(.btn-app > span) { white-space: nowrap; }
-    .pf-hd__act > .mp__more { flex: 0 0 var(--h-ctl); }
-    .pf-hd__act.has-req > :global(.btn-app[aria-label='Message']) { flex: 0 0 var(--h-ctl); padding: 0; }
     /* Editing: Save and Cancel stand on the tab bar, always in reach (the form below has matching bottom room). */
-    .pf-hd__act.is-ed { position: fixed; left: 0; right: 0; z-index: 30; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); margin: 0; padding: 10px var(--gutter, 20px); background: var(--bg); border-top: 1px solid var(--line); }
-    :global(html.kb-open) .pf-hd__act.is-ed { bottom: 0; }
     .op.is-editing { padding-bottom: calc(var(--tabs-h, 0px) + 96px + env(safe-area-inset-bottom)); }
-    .pf-hd__add { bottom: -10px; font-size: 12px; min-height: 26px; padding: 0 10px; }
-    .pf-body { margin-top: 28px; }
-    .pf-about, .pf-side { grid-template-columns: minmax(0, 1fr); }
-    .pf-about { gap: 20px; margin-bottom: 40px; }
     .pf-bio { grid-row: auto; }
-    .pf-main { gap: 44px; }
-    .pf-side { margin-top: 44px; gap: 40px; }
     .pf-sec__h { margin-bottom: 16px; } .pf-sec__h h2 { font-size: var(--fs-sec); }
     /* Featured on phones: a small cover beside the title; the story and where to listen run the full width under both. */
-    .ft { grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; }
-    .ft__c { grid-row: 1 / 4; }
-    .ft__t { display: contents; }
-    .ft__k, .ft__t h3, .ft__by { grid-column: 2; }
-    .ft__t h3 { grid-row: 1; padding-top: 4px; } .ft__k { grid-row: 2; margin-top: 4px; } .ft__by { grid-row: 3; }
-    .ft__t h3 { font-size: 1.375rem; } .ft__t h3.is-long { font-size: 1.125rem; }
-    .ft__t h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
-    .ft__about, .ft__acts { grid-column: 1 / -1; }
-    .ft--demo .ft__t { display: flex; } .ft--demo :global(.dp) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'play wave' 'time time'; row-gap: 6px; } .ft--demo :global(.dp__time) { justify-self: end; }
     .dtl__row { grid-template-columns: 40px minmax(0, 1fr) auto 36px; column-gap: 12px; row-gap: 6px; }
     .dtl__row :global(.dp__wave) { grid-column: 2 / 4; grid-row: 2; height: 28px; } .dtl__row :global(.dp__time) { grid-column: 3; } .dtl__more { grid-column: 4; }
     .dtl__row :global(.dp__time) { white-space: nowrap; font-size: var(--fs-meta); } .dtl__row :global(.dp__err) { grid-row: 3; }
     .dtl__row:not(:has([data-state='playing'], [data-state='paused'], [data-state='loading'])) :global(.dp__wave) { display: none; }
-    .ft__about { margin-top: 16px; -webkit-line-clamp: 4; }
-    .ft__meta { margin-top: 14px; }
     /* The discography is one swipe row on phones: covers at a collectible size, the whole list a flick away. */
     .dg { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 136px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 6px; scrollbar-width: none; }
     .dg::-webkit-scrollbar { display: none; }
@@ -1147,6 +1152,177 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   }
   @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i { transition: none !important; } }
   @media (max-width: 430px) { .pf-bio__more, .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } .pf-bio__more { display: inline-flex; align-items: center; } summary[aria-label^="Opus Verified"] { display: inline-grid; place-items: center; min-width: var(--h-ctl); min-height: var(--h-ctl); margin: -10px; } }
+
+  /* Banner (Bogo 2026-12-19): the member's own wide image above the header. Sharp, never blurred or washed; the
+     portrait overlaps its lower edge on a ring of the page colour. With no banner the page keeps its artwork light. */
+  /* The banner starts below the page's top edge, so the band that content scrolls under never fades it. */
+  @media (max-width: 640px) {
+  }
+
+  /* ───────── Profile pass (Bogo 2026-12-19: "a serious design pass at the entire Opus profile experience") ─────────
+     Identity stacked under the portrait, which overlaps the banner; actions beside the portrait on desktop and in one
+     row under the identity on phones; one tab bar (Overview, Works, Library, Photos: only what has something in it);
+     the work in a wide column, the person beside it. One primary action, quiet filled secondaries, no outlines. */
+  .op { --pf-av: 136px; --pf-in: 0px; }
+  /* The fixed top edge was a near-opaque band: the name and the buttons scrolled under a dark bar (Bogo's screenshot).
+     On the profile the sticky tab bar is the edge; the band is not drawn. */
+  :global(html.is-signed-in:has(.op)) :global(body)::before, :global(html.is-signed-in:has(.op) .mtop)::after { content: none; }
+  /* The banner is the column's width: the portrait, the name, the tabs and the work share one left line. */
+  .pf-bn { position: relative; height: clamp(160px, 16vw, 240px); overflow: hidden; border-radius: var(--r-lg); background: var(--fill); }
+  .pf-bn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .pf-hd { display: block; }
+  .pf-hd__top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-inline: var(--pf-in); }
+  .pf-hd.has-bn .pf-hd__top { margin-top: calc(var(--pf-av) * -0.5); }
+  .pf-hd__av { position: relative; flex: none; width: var(--pf-av); aspect-ratio: 1; border-radius: 50%; background: var(--fill); box-shadow: 0 0 0 4px var(--bg); }
+  .pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: inherit; }
+  .pf-hd__av.is-art { border-radius: var(--r-lg); }
+  .pf-hd__av.st-blank::before { width: 30%; max-width: 44px; }
+  .is-founder .pf-hd__av:not(.is-art) { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5.5px color-mix(in oklab, #c99a3c 75%, transparent); }
+  .pf-hd__av :global(.st-dot) { right: 8%; bottom: 8%; width: 18px; height: 18px; box-shadow: 0 0 0 3px var(--bg); }
+  .pf-hd__act { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; }
+  .pf-hd__act > :global(.btn-app) { min-height: 38px; padding: 0 18px; font-size: var(--fs-sub); white-space: nowrap; }
+  .pf-hd__act .mp__more summary.pf-more { width: 38px; height: 38px; box-shadow: none; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
+  @media (hover: hover) { .pf-hd__act .mp__more summary.pf-more:hover { background: color-mix(in srgb, var(--text) 13%, transparent); } }
+  .pf-hd__act .mp__more summary.pf-more:active { transform: scale(var(--m-press, .98)); }
+  .pf-hd__id { min-width: 0; max-width: 620px; margin-top: 14px; padding-inline: var(--pf-in); }
+  .pf-hd__over { margin: 0 0 4px; }
+  .pf-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; background: none; font-size: 11px; letter-spacing: .16em; }
+  .pf-hd__name { display: flex; align-items: center; gap: 8px; margin: 0; font-size: clamp(28px, 1.35rem + .8vw, 34px); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.12; }
+  .pf-hd__name.is-long { font-size: clamp(26px, 1.25rem + .6vw, 30px); }
+  .pf-hd__name.is-xlong { font-size: clamp(23px, 1.15rem + .4vw, 26px); }
+  .pf-hd__name > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+  .pf-hd__name .mp__vf { flex: none; }
+  .pf-hd__user { margin: 2px 0 0; font-size: var(--fs-body); color: var(--text-3); overflow-wrap: anywhere; }
+  .pf-hd__role { margin: 12px 0 0; font-size: var(--fs-body); font-weight: var(--fw-ui); color: var(--text); }
+  .pf-hd__bio { margin-top: 6px; max-width: 58ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+  .pf-hd__bio p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
+  .pf-hd__bio.is-long:not(.is-open) p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pf-hd__bmore { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--fw-ui); cursor: pointer; }
+  .pf-hd__bmore:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-hd__loc { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .pf-hd__loc svg { flex: none; }
+  .pf-hd__loc a { color: inherit; text-decoration: none; transition: color var(--m-hover) var(--m-ease); }
+  .pf-hd__loc a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .pf-hd .mp__shared { margin-top: 14px; }
+  /* No banner: the portrait stands beside the identity (Instagram's composition), actions at the name's height. */
+  @media (min-width: 641px) {
+    .pf-hd:not(.has-bn) { --pf-av: 120px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'av id act'; column-gap: clamp(24px, 3vw, 36px); align-items: start; }
+    .pf-hd:not(.has-bn) .pf-hd__top { display: contents; }
+    .pf-hd:not(.has-bn) .pf-hd__av { grid-area: av; }
+    .pf-hd:not(.has-bn) .pf-hd__id { grid-area: id; margin-top: 6px; }
+    .pf-hd:not(.has-bn) .pf-hd__act { grid-area: act; padding: 0; margin-top: 6px; }
+  }
+
+  /* Tabs: one quiet bar, the current one marked by a line that glides. Sticky, so it is the page's edge. */
+  .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 28px; box-shadow: inset 0 -1px 0 var(--line-faint); transition: background-color var(--m-control) var(--m-ease); }
+  /* Only once it is holding the top does the bar take the page colour, so it never cuts across the artwork's light. */
+  .ptabs.is-stuck { background: var(--bg); }
+  .ptabs__in { position: relative; display: flex; gap: 32px; }
+  .ptabs__t { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
+  @media (hover: hover) { .ptabs__t:hover { color: var(--text-2); } }
+  .ptabs__t[aria-selected='true'] { color: var(--text); }
+  .ptabs__t:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: var(--r-sm); }
+  .ptabs__ind { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; border-radius: 2px; background: var(--text); transform-origin: 0 0; transform: scaleX(0); pointer-events: none; }
+  .ptabs__ind.is-ready { transition: transform var(--m-control) var(--m-ease); }
+  .pf-pan { display: grid; gap: clamp(40px, 4vw, 56px); align-content: start; min-width: 0; }
+  .pf-pan[hidden] { display: none; }
+  .op[data-tab='photos'] .pf-side [data-sec='photos'] { display: none; }
+  .pf-pan.is-in { animation: pf-in var(--m-control) var(--m-ease) both; }
+  @keyframes pf-in { from { opacity: 0; transform: translateY(6px); } }
+
+  /* Body: the work, and the person beside it. */
+  .pf-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); column-gap: var(--col-gap); align-items: start; margin-top: 36px; }
+  .op:not(:has(.ptabs)) .pf-body { margin-top: 44px; }
+  .pf-body.no-side { grid-template-columns: minmax(0, 1fr); }
+  .pf-main { min-width: 0; }
+  .pf-main:not(:has(.pf-pan > *)) { display: none; }
+  .pf-side { display: grid; gap: 36px; align-content: start; min-width: 0; }
+  .pf-side:not(:has(> *)) { display: none; }
+  .pf-body:has(.pf-main:not(:has(.pf-pan > *))) { grid-template-columns: minmax(0, var(--w-read)); }
+  .pf-about { display: grid; gap: 18px; align-content: start; }
+  .pf-about .pf-sec__h { margin-bottom: -2px; }
+  .pf-see { margin-left: auto; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
+  .pf-see:hover { color: var(--text); }
+  @media (min-width: 641px) { .dg--ov { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  /* Featured: the artwork leads, its own colour behind it like light, the words beside it, playback on the art. */
+  .ft { display: grid; grid-template-columns: clamp(200px, 20vw, 260px) minmax(0, 1fr); gap: clamp(24px, 3vw, 40px); align-items: center; }
+  .ft__c { position: relative; isolation: isolate; }
+  .ft__glow { position: absolute; z-index: -1; inset: 14% 8% -8%; border-radius: var(--r-md); background: center / cover no-repeat; filter: blur(30px) saturate(1.25); opacity: .55; transform: translateZ(0); pointer-events: none; }
+  :global([data-theme='light']) .ft__glow { opacity: .4; }
+  .ft__art { display: block; }
+  .ft__art .pf-art { border-radius: var(--r-sm); }
+  .ft__play { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / .28); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) ease; }
+  .ft__play:active { transform: scale(.94); }
+  .ft__play:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  .ft__play[aria-busy='true'] { opacity: .7; }
+  .ft__i-pause, .ft__play[data-playing] .ft__i-play { display: none; }
+  .ft__play[data-playing] .ft__i-pause { display: block; }
+  .ft__t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .ft__lbl { margin: 0 0 8px; font-size: var(--fs-sub); color: var(--text-3); }
+  .ft__t h3 { margin: 0; font-size: clamp(26px, 1.2rem + 1vw, 34px); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
+  .ft__t h3.is-long { font-size: clamp(20px, 1rem + .5vw, 24px); line-height: 1.2; }
+  .ft__t h3 a { color: inherit; text-decoration: none; }
+  .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .ft__by { margin: 6px 0 0; font-size: var(--fs-body); color: var(--text); }
+  .ft__k { margin: 2px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .ft__about { margin: 14px 0 0; max-width: 48ch; font-size: var(--fs-sub); line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ft__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 20px; }
+  .ft__acts :global(.btn-app) { gap: 6px; }
+  .ft__cr { display: inline-flex; align-items: center; min-height: 36px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); text-decoration: none; transition: color var(--m-hover) var(--m-ease); }
+  .ft__cr:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .ft--demo { grid-template-columns: minmax(0, 1fr); }
+  .ft--demo .ft__t { align-items: stretch; }
+  .ft--demo :global(.dp) { margin-top: 18px; }
+
+  /* Menus and the Verified note open with one small step, from where they were pressed. */
+  .mp__more[open] > div, .mp__vf[open] > div { animation: pf-pop var(--m-control) var(--m-ease) both; transform-origin: top right; }
+  @keyframes pf-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+  :global(dialog.lbx[open]) { animation: pf-fade var(--m-modal) var(--m-ease) both; }
+  :global(dialog.lbx[open] .lbx__fig img) { animation: pf-zoom var(--m-modal) var(--m-ease) both; }
+  @keyframes pf-fade { from { opacity: 0; } }
+  @keyframes pf-zoom { from { opacity: 0; transform: scale(.97); } }
+
+  /* Tablet: one column; the person's column follows the work, two across, on Overview only. */
+  @media (max-width: 960px) {
+    .pf-bn { height: auto; aspect-ratio: 4 / 1; }
+    .op { --pf-av: 112px; }
+    .pf-body, .pf-body.no-side { grid-template-columns: minmax(0, 1fr); row-gap: 48px; }
+    .pf-side { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 40px; }
+    .op[data-tab]:not([data-tab='overview']) .pf-side { display: none; }
+    .ptabs { top: var(--hdr-h, 0px); }
+    :global(html:not(.is-signed-in)) .ptabs { top: 0; }
+  }
+  /* Phones: the banner runs edge to edge, the portrait overlaps it, the identity stacks under it, then one row of
+     actions, then the tabs, which stick under the top bar. */
+  @media (max-width: 640px) {
+    .op { --pf-av: 84px; }
+    .op.has-banner { padding-top: 0; }
+    .pf-bn { height: auto; aspect-ratio: 3 / 1; margin-inline: calc(var(--gutter) * -1); border-radius: 0; }
+    .pf-hd { display: grid; grid-template-areas: 'av' 'id' 'act'; }
+    .pf-hd__top { display: contents; }
+    .pf-hd__av { grid-area: av; }
+    .pf-hd.has-bn .pf-hd__av { margin-top: calc(var(--pf-av) * -0.5); }
+    .pf-hd__id { grid-area: id; margin-top: 12px; }
+    .pf-hd__act { grid-area: act; margin-top: 18px; padding: 0; }
+    .pf-hd__act > :global(.btn-app) { position: relative; flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 10px; }
+    .pf-hd__act > :global(.btn-app)::after { content: ''; position: absolute; inset: -2px 0; }
+    .pf-hd__act .mp__more summary.pf-more { width: 40px; height: 40px; }
+    .pf-hd.has-req .pf-msg--ico { flex: 0 0 40px; padding: 0; }
+    .pf-hd.has-req .pf-msg--ico .pf-lbl { display: none; }
+    .pf-hd.has-req .pf-msg--ico .pf-ico { display: block; }
+    .pf-hd__name { font-size: 26px; } .pf-hd__name.is-long { font-size: 24px; } .pf-hd__name.is-xlong { font-size: 22px; }
+    .ptabs { margin: 24px calc(var(--gutter) * -1) 0; padding-inline: var(--gutter); }
+    .ptabs__in { gap: 0; }
+    .ptabs__t { flex: 1 1 0; min-height: 48px; }
+    .pf-body { margin-top: 28px; row-gap: 44px; }
+    .pf-side { grid-template-columns: minmax(0, 1fr); }
+    .pf-pan { gap: 44px; }
+    .ft { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .ft__c { width: min(62vw, 240px); }
+    .ft__t h3 { font-size: 26px; }
+  }
+  @media (max-width: 359px) { .pf-s { display: none; } }
 </style>
 
 <script>
@@ -1158,6 +1334,65 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import '@/scripts/feedback-vote.ts';
   import '@/scripts/posts.ts';
   import { bindForm } from '@/scripts/form';
+  import '@/scripts/play-preview';
+  import { decorate, watchLive } from '@/scripts/live-status';
+  // The portrait carries the same Online dot and In Session ring as every other picture of a person.
+  const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
+  if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
+  // Tabs (Bogo 2026-12-19): Overview, Works, Library, Photos. The page never reloads; the address keeps the tab
+  // (#works) so a shared link and Back land on it; the line under the current tab glides to the next one.
+  const op = document.querySelector<HTMLElement>('.op');
+  const bar = document.querySelector<HTMLElement>('[data-ptabs]');
+  if (op && bar) {
+    const btns = [...bar.querySelectorAll<HTMLButtonElement>('[data-ptab]')];
+    const ind = bar.querySelector<HTMLElement>('[data-ptab-ind]');
+    const nav = bar.closest<HTMLElement>('.ptabs');
+    const place = () => {
+      const on = btns.find((b) => b.getAttribute('aria-selected') === 'true'); const lab = on?.firstElementChild as HTMLElement | null;
+      if (!on || !lab || !ind) return;
+      const x = on.offsetLeft + lab.offsetLeft;
+      ind.style.width = '100px'; ind.style.transform = `translateX(${x}px) scaleX(${lab.offsetWidth / 100})`;
+    };
+    const pick = (id: string, how: 'init' | 'tap' | 'pop' = 'tap') => {
+      const b = btns.find((x) => x.dataset.ptab === id) ?? btns[0]!; id = b.dataset.ptab!;
+      btns.forEach((x) => { const on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+      document.querySelectorAll<HTMLElement>('[data-pan]').forEach((pn) => {
+        const on = pn.dataset.pan === id; const was = !pn.hidden;
+        pn.hidden = !on; pn.classList.toggle('is-on', on);
+        if (on && !was && how === 'tap') { pn.classList.remove('is-in'); void pn.offsetWidth; pn.classList.add('is-in'); }
+      });
+      op.dataset.tab = id;
+      place();
+      if (how === 'tap') {
+        // Keep the reader's place: only when the bar is stuck does the new tab start at its top.
+        const top = nav!.getBoundingClientRect().top, stick = parseFloat(getComputedStyle(nav!).top) || 0;
+        const hd = document.querySelector<HTMLElement>('.pf-hd');
+        if (hd && top <= stick + 1) window.scrollTo({ top: window.scrollY + hd.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(nav!).marginTop) || 0) - stick, behavior: 'instant' as ScrollBehavior });
+        const url = location.pathname + location.search + (id === 'overview' ? '' : '#' + id);
+        history.replaceState(history.state, '', url);
+      }
+    };
+    bar.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLButtonElement>('[data-ptab]'); if (b) pick(b.dataset.ptab!); });
+    bar.addEventListener('keydown', (e) => {
+      const i = btns.findIndex((b) => b === document.activeElement); if (i < 0) return;
+      const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1 : -2;
+      if (j === -2) return; e.preventDefault(); const t = btns[(j + btns.length) % btns.length]!; t.focus(); pick(t.dataset.ptab!);
+    });
+    document.querySelectorAll<HTMLElement>('[data-goto]').forEach((g) => g.addEventListener('click', () => {
+      pick(g.dataset.goto!); nav!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }));
+    pick(op.getAttribute('data-tab0') || location.hash.slice(1) || 'overview', 'init');
+    window.addEventListener('hashchange', () => pick(location.hash.slice(1) || 'overview', 'pop'));
+    requestAnimationFrame(() => ind?.classList.add('is-ready'));
+    let rz = 0; window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(place); });
+    let sf = 0; const stuck = () => { sf = 0; const t = parseFloat(getComputedStyle(nav!).top) || 0; nav!.classList.toggle('is-stuck', nav!.getBoundingClientRect().top <= t + 0.5 && window.scrollY > 0); };
+    window.addEventListener('scroll', () => { if (!sf) sf = requestAnimationFrame(stuck); }, { passive: true }); stuck();
+    document.fonts?.ready.then(place);
+  }
+  // A long bio shows three lines in the header; "more" opens the rest in place.
+  document.querySelector<HTMLButtonElement>('[data-hbio-more]')?.addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.closest('[data-hbio]')?.classList.add('is-open'); b.remove();
+  });
   document.querySelector<HTMLButtonElement>('[data-all-credits]')?.addEventListener('click', (e) => { document.querySelector('[data-credits]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   document.querySelector<HTMLButtonElement>('[data-all-works]')?.addEventListener('click', (e) => { document.querySelector('[data-works]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   // Photos open full screen, one at a time: arrows, swipe, Escape, and the picture at its own shape. Native <dialog>,
@@ -1182,7 +1417,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     lbx.querySelector('[data-lbx-close]')?.addEventListener('click', () => lbx.close());
     lbx.addEventListener('click', (e) => { if (e.target === lbx || (e.target as Element).classList.contains('lbx__fig')) lbx.close(); });
     lbx.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(at + 1); else if (e.key === 'ArrowLeft') show(at - 1); });
-    lbx.addEventListener('close', () => { from?.focus({ preventScroll: true }); });
+    lbx.addEventListener('close', () => { const f = from; setTimeout(() => f?.focus({ preventScroll: true }), 0); });
     let x0 = 0, y0 = 0;
     lbx.addEventListener('touchstart', (e) => { x0 = e.touches[0]!.clientX; y0 = e.touches[0]!.clientY; }, { passive: true });
     lbx.addEventListener('touchend', (e) => {
@@ -1235,12 +1470,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   // Sounds of several types: chips narrow the tracklist here, in the page; nothing is asked of the server.
   document.querySelector('[data-dkinds]')?.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-dkind]'); if (!b) return;
-    const k = b.dataset.dkind!, list = document.querySelector('.dtl');
+    const k = b.dataset.dkind!, list = document.querySelector('.dtl:not(.dtl--ov)');
     b.parentElement!.querySelectorAll('[data-dkind]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     list?.classList.toggle('is-filtered', !!k);
     list?.querySelectorAll<HTMLElement>('.dtl__row').forEach((r) => { r.hidden = !!k && r.dataset.dkindOf !== k; });
   });
-  document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
+  document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl:not(.dtl--ov)')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   // The owner's Demo row menu: feature one on the profile, or move it. Both are page settings (POST /api/page); the page reloads on the result.
   document.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-demo-feature], [data-demo-move]'); if (!b || b.dataset.busy !== undefined) return;
@@ -1251,7 +1486,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       const next = { ...cur.page };
       if (b.dataset.demoFeature) next.featured = cur.page.featured === 'demo:' + b.dataset.demoFeature ? null : 'demo:' + b.dataset.demoFeature;
       else {
-        const ids = [...document.querySelectorAll<HTMLElement>('[data-demo]')].map((n) => n.dataset.demo!), i = ids.indexOf(b.dataset.demoMove!), j = i + Number(b.dataset.dir);
+        const ids = [...document.querySelectorAll<HTMLElement>('[data-pan="library"] [data-demo], [data-pan="overview"] .dtl:not(.dtl--ov) [data-demo]')].map((n) => n.dataset.demo!), i = ids.indexOf(b.dataset.demoMove!), j = i + Number(b.dataset.dir);
         if (i < 0 || j < 0 || j >= ids.length) return;
         [ids[i], ids[j]] = [ids[j]!, ids[i]!]; next.demoOrder = ids;
       }

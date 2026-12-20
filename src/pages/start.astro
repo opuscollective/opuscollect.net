@@ -7,7 +7,7 @@
  * Then: "Your page is live", with the next things to do.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SPECIALTIES, SPECIALTY_GROUPS, SPECIALTY_WORDS } from '@/data/specialties';
+import { SPECIALTIES, SPECIALTY_GROUPS, SPECIALTY_WORDS, isMusicSpecialty } from '@/data/specialties';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import SinceRow from '@/components/profile/SinceRow.astro';
@@ -43,7 +43,9 @@ const since = profile ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, 
 // The Releases step: asked once after the page goes live, while Spotify's catalogue is on. KV relstep:<userId> is
 // 'done' or 'later'; a member who already linked their artist page has been through it.
 const env = Astro.locals.runtime.env;
-const relOn = artistLinkOn(env);
+// Only for someone who makes music (Bogo 2026-12-19: Opus is for every creative; a makeup artist has no Spotify releases).
+const makesMusic = !profile || [profile.primarySpecialty, ...profile.specialties].some((x) => x && isMusicSpecialty(x));
+const relOn = artistLinkOn(env) && makesMusic;
 const relAnswer = Astro.url.searchParams.get('releases');
 if (live && relOn && (relAnswer === 'later' || relAnswer === 'done')) {
   await env.WAITLIST.put('relstep:' + user.id, relAnswer).catch(() => {});
@@ -88,7 +90,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
                 <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-photo-btn>{profile?.photoKey ? 'Change photo' : 'Choose a photo'}</button>
               </div>
             </div>
-            <label class="field"><span>Artist or professional name</span><input class="input" name="displayName" maxlength="80" required autocomplete="nickname" value={profile?.displayName ?? dcName} /></label>
+            <label class="field"><span>Name</span><input class="input" name="displayName" maxlength="80" required autocomplete="nickname" value={profile?.displayName ?? dcName} /></label>
             <fieldset class="field st__roles"><legend>What do you do?</legend>
               <div class="specp" data-spec-picker>
                 <input class="input specp__q" type="search" placeholder="Search, like makeup or GFX" aria-label="Search roles" autocomplete="off" enterkeyhint="search" data-spec-q />
@@ -105,7 +107,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
                     </div>
                   ))}
                 </div>
-                <p class="specp__none" data-spec-none hidden>Nothing by that name yet. Choose Other Creative under Other.</p>
+                <p class="specp__none" data-spec-none hidden>Not listed? Choose Other Creative under Other, then name it in Edit profile.</p>
               </div>
             </fieldset>
             <label class="field"><span>Where are you based?</span>
