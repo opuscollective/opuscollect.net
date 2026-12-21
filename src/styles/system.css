@@ -76,6 +76,9 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 /* Quiet: an outline. */
 .btn-app--ghost, .px-btn--line, .ds-btn--ghost { background: none; color: var(--text); border-color: var(--line-strong); }
 @media (hover: hover) { .btn-app--ghost:hover, .px-btn--line:hover, .ds-btn--ghost:hover { background: var(--surface-hover); border-color: var(--line-strong); opacity: 1; } }
+/* Soft: a quiet filled secondary beside one primary (profile actions, Instagram-like). No outline. */
+.btn-app--soft { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); border-color: transparent; }
+@media (hover: hover) { .btn-app--soft:hover { background: color-mix(in srgb, var(--text) 13%, transparent); opacity: 1; } }
 /* Destructive: outlined, never filled. */
 .btn-app--danger { background: none; color: var(--danger); border-color: var(--danger-line); }
 @media (hover: hover) { .btn-app--danger:hover { background: var(--danger-soft); opacity: 1; } }
@@ -347,3 +350,16 @@ a, button, summary, label, select, input, textarea, [role='button'], [role='tab'
 
 /* Touch: no browser tap flash (it painted rows and chips light blue) and no sticky hover (QA D5); hover rules above are for pointers that hover. */
 label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -webkit-tap-highlight-color: transparent; }
+
+/* The grouped specialty picker (spec-picker.ts): search, one group at a time behind tabs, every group while searching. */
+.specp { display: grid; gap: 4px; margin-top: 6px; }
+.specp__q { margin-bottom: 4px; }
+.specp__tabs { margin: 0 0 14px; gap: 20px; }
+.specp__tabs .tabs__tab { font-size: var(--fs-sub); }
+.specp.is-searching .specp__tabs { display: none; }
+.specp__g[hidden] { display: none; }
+.specp__h { display: none; margin: 0 0 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-3); }
+.specp__g.is-search + .specp__g.is-search, .specp__g--open + .specp__g--open { margin-top: 16px; }
+.specp__g.is-search .specp__h, .specp__g--open .specp__h { display: block; }
+.specp [data-spec][hidden] { display: none; }
+.specp__none { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }

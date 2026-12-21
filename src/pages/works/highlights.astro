@@ -1,0 +1,177 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getMyProfile } from '@/server/profiles';
+import { HIGHLIGHT_MAX } from '@/lib/highlights';
+import '@/styles/app.css';
+export const prerender = false;
+
+/*
+ * Highlights and credits (Bogo 2026-12-19: credits and portfolio management belong in Works, not Edit profile).
+ * Videos and links to work (the profile's Highlights), credits typed by hand for work that is not on Opus, and people
+ * worked with. The same stored fields as before; only what is sent changes (/api/profile/extras).
+ */
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/works/highlights');
+const p = await getMyProfile(Astro.locals.runtime.env.DB, user.id);
+if (!p) return Astro.redirect('/start');
+const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.collaborations };
+---
+<BaseLayout title="Highlights and credits" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg pg--read hl">
+      <header class="pg-head">
+        <h1 class="pg-title">Highlights and credits</h1>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost btn-app--sm" href={`/${p.handle}`}>View profile</a></div>
+      </header>
+
+      <form class="hl__form" data-hl novalidate>
+        <section class="hl__sec" aria-labelledby="hl-links">
+          <div class="hl__head"><h2 class="sec-head" id="hl-links">Videos and links</h2><span class="hl__n" data-n="portfolio"></span></div>
+          <p class="hl__say">A reel, a lookbook, a music video, a site. The first one leads on your profile.</p>
+          <div class="hl__rows" data-rows="portfolio"></div>
+          <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-add="portfolio">Add a link</button>
+        </section>
+
+        <section class="hl__sec" aria-labelledby="hl-credits">
+          <h2 class="sec-head" id="hl-credits">Credits</h2>
+          <p class="hl__say">Work that isn’t on Opus yet. Songs are better added in <a class="link" href="/works/add">Add a work</a>.</p>
+          <div class="hl__rows" data-rows="credits"></div>
+          <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-add="credits">Add a credit</button>
+        </section>
+
+        <section class="hl__sec" aria-labelledby="hl-with">
+          <h2 class="sec-head" id="hl-with">Worked with</h2>
+          <div class="hl__rows" data-rows="collaborations"></div>
+          <button type="button" class="btn-app btn-app--ghost btn-app--sm" data-add="collaborations">Add a name</button>
+        </section>
+
+        <div class="pe-actions hl__actions">
+          <div data-status class="form-status"></div>
+          <button class="btn-app" type="submit" data-save disabled>Save</button>
+        </div>
+      </form>
+    </div>
+  </section>
+  <script type="application/json" id="hl-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} data-max={HIGHLIGHT_MAX}></script>
+</BaseLayout>
+
+<style>
+  .hl__form { display: grid; gap: 36px; margin-top: 24px; }
+  .hl__sec { display: grid; gap: 10px; justify-items: start; }
+  .hl__head { display: flex; align-items: baseline; gap: 10px; }
+  .hl__n { font-size: var(--fs-meta); color: var(--text-3); }
+  .hl__say { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .hl__rows { display: grid; gap: 8px; width: 100%; }
+  .hl__rows:empty { display: none; }
+  :global(.hl-row) { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px; border-radius: var(--r-md); background: var(--fill); }
+  :global(.hl-row__f) { display: grid; gap: 8px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); }
+  :global(.hl-row .input) { min-height: 44px; background: var(--fill-2); }
+  :global(.hl-row__b) { display: flex; gap: 2px; }
+  :global(.hl-row__b button) { width: 40px; height: 44px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font: inherit; cursor: pointer; }
+  :global(.hl-row__b button:disabled) { opacity: .3; cursor: default; }
+  @media (hover: hover) { :global(.hl-row__b button:not(:disabled):hover) { background: var(--fill-2); color: var(--text); } }
+  :global(.hl-row__b button:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
+  .hl__actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 72%, transparent); }
+  .hl__actions .form-status { flex: 1; margin: 0; } .hl__actions .form-status:empty { display: none; }
+  .hl__actions [data-save]:disabled { opacity: .4; cursor: default; }
+  @media (max-width: 640px) { :global(.hl-row__f) { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  type Row = Record<string, string | boolean>;
+  const el = document.getElementById('hl-data')!;
+  const data = JSON.parse(el.textContent || '{}') as { portfolio: Row[]; credits: Row[]; collaborations: string[] };
+  const MAX = Number(el.dataset.max || 12);
+  const form = document.querySelector<HTMLFormElement>('[data-hl]')!;
+  const save = form.querySelector<HTMLButtonElement>('[data-save]')!;
+  const toast = (t: string, error = false) => window.opusToast?.(t, error ? { error: true } : undefined);
+  const FIELDS: Record<string, { cols: number; f: [string, string, number][] }> = {
+    portfolio: { cols: 2, f: [['title', 'Title', 120], ['url', 'https://', 500]] },
+    credits: { cols: 2, f: [['title', 'Project', 120], ['role', 'What you did', 80], ['artist', 'For', 120], ['year', 'Year', 4]] },
+    collaborations: { cols: 1, f: [['value', 'Name', 120]] },
+  };
+  const LIMIT: Record<string, number> = { portfolio: MAX, credits: 30, collaborations: 20 };
+  const host = (k: string) => form.querySelector<HTMLElement>(`[data-rows="${k}"]`)!;
+
+  function row(k: string, v: Row | string = {}) {
+    const spec = FIELDS[k]!;
+    const r = document.createElement('div'); r.className = 'hl-row';
+    // Fields this screen does not show (a caption, the pin, a credit's link) ride along unchanged.
+    r.dataset.keep = JSON.stringify(typeof v === 'string' ? {} : v);
+    const f = document.createElement('div'); f.className = 'hl-row__f'; f.style.setProperty('--cols', String(spec.cols));
+    for (const [name, ph, max] of spec.f) {
+      const i = document.createElement('input'); i.className = 'input'; i.dataset.k = name; i.placeholder = ph; i.maxLength = max;
+      i.setAttribute('aria-label', ph === 'https://' ? 'Link' : ph);
+      if (name === 'url') { i.type = 'url'; i.inputMode = 'url'; }
+      if (name === 'year') i.inputMode = 'numeric';
+      i.value = typeof v === 'string' ? v : String(v[name] ?? '');
+      f.append(i);
+    }
+    const b = document.createElement('div'); b.className = 'hl-row__b';
+    const btn = (t: string, label: string, act: string) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.setAttribute('aria-label', label); x.dataset.act = act; return x; };
+    if (k === 'portfolio') b.append(btn('↑', 'Move up', 'up'), btn('↓', 'Move down', 'down'));
+    b.append(btn('×', 'Remove', 'rm'));
+    r.append(f, b);
+    host(k).append(r);
+    return r;
+  }
+  function paint() {
+    for (const k of Object.keys(FIELDS)) {
+      const rows = Array.from(host(k).children) as HTMLElement[];
+      rows.forEach((r, i) => {
+        const up = r.querySelector<HTMLButtonElement>('[data-act="up"]'), down = r.querySelector<HTMLButtonElement>('[data-act="down"]');
+        if (up) up.disabled = i === 0; if (down) down.disabled = i === rows.length - 1;
+      });
+      const add = form.querySelector<HTMLButtonElement>(`[data-add="${k}"]`)!; add.hidden = rows.length >= LIMIT[k]!;
+      const n = form.querySelector<HTMLElement>(`[data-n="${k}"]`); if (n) n.textContent = rows.length ? rows.length + ' of ' + LIMIT[k] : '';
+    }
+  }
+  const read = (k: string) => (Array.from(host(k).children) as HTMLElement[]).map((r) => {
+    const o: Row = JSON.parse(r.dataset.keep || '{}');
+    r.querySelectorAll<HTMLInputElement>('input').forEach((i) => { o[i.dataset.k!] = i.value.trim(); });
+    return o;
+  });
+  const body = () => ({
+    portfolio: read('portfolio').filter((r) => r.url),
+    credits: read('credits').filter((r) => r.title),
+    collaborations: read('collaborations').map((r) => String(r.value ?? '')).filter(Boolean),
+  });
+  data.portfolio.forEach((v) => row('portfolio', v));
+  data.credits.forEach((v) => row('credits', v));
+  data.collaborations.forEach((v) => row('collaborations', v));
+  paint();
+  let base = JSON.stringify(body());
+  const half = () => read('portfolio').some((r) => r.title && !r.url) || read('credits').some((r) => !r.title && !!(r.role || r.artist || r.year));
+  const dirty = () => half() || JSON.stringify(body()) !== base;
+  const check = () => { save.disabled = !dirty(); };
+  form.addEventListener('input', check);
+  form.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const add = t.closest<HTMLElement>('[data-add]');
+    if (add) { row(add.dataset.add!).querySelector('input')?.focus(); paint(); check(); return; }
+    const act = t.closest<HTMLButtonElement>('[data-act]');
+    if (!act) return;
+    const r = act.closest<HTMLElement>('.hl-row')!;
+    if (act.dataset.act === 'rm') r.remove();
+    else if (act.dataset.act === 'up' && r.previousElementSibling) r.parentElement!.insertBefore(r, r.previousElementSibling);
+    else if (act.dataset.act === 'down' && r.nextElementSibling) r.parentElement!.insertBefore(r.nextElementSibling, r);
+    paint(); check();
+  });
+  let leaving = false;
+  window.addEventListener('beforeunload', (e) => { if (dirty() && !leaving) { e.preventDefault(); e.returnValue = ''; } });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const bad = read('portfolio').find((r) => r.url && !/^https?:\/\/\S+\.\S+/.test(String(r.url)));
+    if (bad) { toast('Check the link: it should start with https://', true); return; }
+    if (read('portfolio').some((r) => r.title && !r.url)) { toast('Add a link to each highlight, or remove the row.', true); return; }
+    if (read('credits').some((r) => !r.title && (r.role || r.artist || r.year))) { toast('Name the project on each credit, or remove the row.', true); return; }
+    save.disabled = true; save.dataset.busy = '';
+    try {
+      const r = await fetch('/api/profile/extras', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body()) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? 'That didn’t save. Try again.');
+      base = JSON.stringify(body()); toast('Saved');
+    } catch (er) { toast((er as Error).message, true); save.disabled = false; }
+    finally { delete save.dataset.busy; check(); }
+  });
+</script>

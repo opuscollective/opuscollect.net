@@ -9,7 +9,10 @@ let audio: HTMLAudioElement | null = null;
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let current: HTMLElement | null = null;
 const known = new Map<string, string | null>();
-const stop = () => { audio?.pause(); current?.removeAttribute('data-playing'); current = null; };
+// A player drawn beside the button (the profile's Featured block) follows along through these events on the button:
+// `opus:preview-time` { t, d, url, playing } while it plays and once more when it stops.
+const tell = (b: HTMLElement | null, playing: boolean, url = '') => b?.dispatchEvent(new CustomEvent('opus:preview-time', { bubbles: true, detail: { t: audio?.currentTime ?? 0, d: Number.isFinite(audio?.duration) ? audio!.duration : 0, url, playing } }));
+const stop = () => { audio?.pause(); const was = current; current?.removeAttribute('data-playing'); current = null; tell(was, false); };
 
 document.addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-play]');
@@ -44,7 +47,14 @@ document.addEventListener('click', async (e) => {
   audio.onended = () => { if (current) stop(); };
   audio.src = url;
   current = b; b.setAttribute('data-playing', '');
+  audio.ontimeupdate = audio.onloadedmetadata = () => { if (current === b) tell(b, true, url); };
   audio.play().catch(stop);
+});
+// Seeking from that player: { id, ratio } moves the sound that is playing for that work.
+document.addEventListener('opus:preview-seek', (e) => {
+  const d = (e as CustomEvent<{ id: string; ratio: number }>).detail;
+  if (!audio || !current || current.dataset.play !== d?.id || !Number.isFinite(audio.duration)) return;
+  audio.currentTime = Math.max(0, Math.min(1, d.ratio)) * audio.duration;
 });
 // Leaving the card stops the sound.
 document.addEventListener('opus:preview-close', stop);

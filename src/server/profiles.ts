@@ -131,8 +131,8 @@ export interface SaveInput {
 export function missingForPublish(p: ProfileData, emailVerified: boolean): string[] {
   const m: string[] = [];
   if (!emailVerified) m.push('Confirm your email address');
-  if (!p.displayName) m.push('Artist or professional name');
-  if (!p.primarySpecialty) m.push('Primary specialty');
+  if (!p.displayName) m.push('Name');
+  if (!p.primarySpecialty) m.push('Main role');
   if (!p.placeId) m.push('City');
   return m;
 }
@@ -151,35 +151,68 @@ export async function saveLinks(db: D1Database, profileId: string, input: unknow
   return links;
 }
 
+const cleanCredits = (v: unknown): Credit[] => list(v, 30).map((c) => {
+  const o = (c ?? {}) as Record<string, unknown>;
+  return { title: str(o.title, 120), role: str(o.role, 80), artist: str(o.artist, 120), year: str(o.year, 4).replace(/\D/g, ''), url: cleanUrl(o.url, null) };
+}).filter((c) => c.title);
+const cleanCollaborations = (v: unknown) => list(v, 20).map((a) => str(a, 120)).filter(Boolean);
+
+/** Works > Highlights and credits: the typed credits, videos and links, and past collaborations. Only what is sent changes. */
+export async function saveExtras(db: D1Database, user: SessionUser, body: { credits?: unknown; portfolio?: unknown; collaborations?: unknown }) {
+  await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
+  const p = await getMyProfile(db, user.id);
+  if (!p) throw new HttpError(404, 'Set up your profile first.');
+  const credits = body.credits === undefined ? p.credits : cleanCredits(body.credits);
+  const portfolio = body.portfolio === undefined ? p.portfolio : cleanHighlights(body.portfolio);
+  const collaborations = body.collaborations === undefined ? p.collaborations : cleanCollaborations(body.collaborations);
+  await db.prepare('UPDATE profiles SET credits = ?, portfolio = ?, collaborations = ?, updated_at = ? WHERE id = ?')
+    .bind(JSON.stringify(credits), JSON.stringify(portfolio), JSON.stringify(collaborations), now(), p.id).run();
+  return { credits, portfolio, collaborations };
+}
+
+/** Settings > Profile visibility: city shown or not, on the map, in World. Publishing goes through publishProfile / unpublish. */
+export async function saveVisibility(db: D1Database, user: SessionUser, body: { locationVisibility?: unknown; showOnMap?: unknown; inWorld?: unknown; unpublish?: unknown }) {
+  await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
+  const p = await getMyProfile(db, user.id);
+  if (!p) throw new HttpError(404, 'Set up your profile first.');
+  const vis = toVisibility(body.locationVisibility, p.locationVisibility);
+  const map = typeof body.showOnMap === 'boolean' ? body.showOnMap : p.showOnMap;
+  const status = body.unpublish === true ? 'draft' : p.status;
+  await db.prepare('UPDATE profiles SET location_visibility = ?, show_on_map = ?, status = ?, updated_at = ? WHERE id = ?').bind(vis, map ? 1 : 0, status, now(), p.id).run();
+  if (typeof body.inWorld === 'boolean' && (await hasInWorld(db))) await db.prepare('UPDATE profiles SET in_world = ? WHERE id = ?').bind(body.inWorld ? 1 : 0, p.id).run();
+  if (status !== p.status) await audit(db, user.id, 'profile.unpublished', { id: p.id });
+  return { locationVisibility: vis, showOnMap: map, inWorld: typeof body.inWorld === 'boolean' ? body.inWorld : p.inWorld, status };
+}
+
 export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) {
   const db = env.DB;
   await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
   const existing = await getMyProfile(db, user.id);
 
   const displayName = str(body.displayName, 80);
-  if (!displayName) throw new HttpError(400, 'Add your artist or professional name.', 'displayName');
+  if (!displayName) throw new HttpError(400, 'Add your name.', 'displayName');
 
   const primary = typeof body.primarySpecialty === 'string' && (SPECIALTY_KEYS as readonly string[]).includes(body.primarySpecialty) ? (body.primarySpecialty as Specialty) : null;
   if (!primary) throw new HttpError(400, 'Choose your primary specialty.', 'primarySpecialty');
-  const additional = [...new Set(list(body.specialties, 12).filter((s): s is Specialty => typeof s === 'string' && (SPECIALTY_KEYS as readonly string[]).includes(s) && s !== primary))].slice(0, 6);
+  // Anything a save leaves out keeps what is stored (Edit profile no longer sends credits, highlights or privacy; those
+  // have their own places), so moving a field to another screen never erases it.
+  const keep = <T,>(k: keyof SaveInput, cur: T | undefined, fresh: () => T): T => (body[k] === undefined && existing && cur !== undefined ? cur : fresh());
+  const additional = keep('specialties', existing?.specialties.filter((s) => s !== body.primarySpecialty), () => [...new Set(list(body.specialties, 12).filter((s): s is Specialty => typeof s === 'string' && (SPECIALTY_KEYS as readonly string[]).includes(s) && s !== primary))].slice(0, 6));
 
-  const genres = [...new Set(list(body.genres, 20).filter((g): g is string => typeof g === 'string' && (GENRES as readonly string[]).includes(g)))].slice(0, 5);
+  const genres = keep('genres', existing?.genres, () => [...new Set(list(body.genres, 20).filter((g): g is string => typeof g === 'string' && (GENRES as readonly string[]).includes(g)))].slice(0, 5));
 
   const placeId = str(body.placeId, 80) || null;
   if (placeId && !(await ensurePlace(env, placeId))) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
 
-  const bio = str(body.bio, 1200);
+  const bio = keep('bio', existing?.bio, () => str(body.bio, 1200));
 
   // Social links are edited in Customize page (one place). A save that doesn't send them keeps what is there.
   const links = body.links === undefined && existing ? existing.links : cleanLinks(body.links);
 
-  const credits: Credit[] = list(body.credits, 30).map((c) => {
-    const o = (c ?? {}) as Record<string, unknown>;
-    return { title: str(o.title, 120), role: str(o.role, 80), artist: str(o.artist, 120), year: str(o.year, 4).replace(/\D/g, ''), url: cleanUrl(o.url, null) };
-  }).filter((c) => c.title);
-  const achievements = list(body.achievements, 12).map((a) => str(a, 200)).filter(Boolean);
-  const collaborations = list(body.collaborations, 20).map((a) => str(a, 120)).filter(Boolean);
-  const portfolio: PortfolioItem[] = cleanHighlights(body.portfolio);
+  const credits: Credit[] = keep('credits', existing?.credits, () => cleanCredits(body.credits));
+  const achievements = keep('achievements', existing?.achievements, () => list(body.achievements, 12).map((a) => str(a, 200)).filter(Boolean));
+  const collaborations = keep('collaborations', existing?.collaborations, () => cleanCollaborations(body.collaborations));
+  const portfolio: PortfolioItem[] = keep('portfolio', existing?.portfolio, () => cleanHighlights(body.portfolio));
 
   // Handle: user-chosen or derived from the name; must be unique.
   // A derived address (setup has no address field) never fails: a short, reserved or taken one gets a short tail.
@@ -215,7 +248,7 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   const t = now();
   const id = existing?.id ?? randomId();
   const openToCollab = 1; // Everyone on Opus is open to connect. The column is kept but no longer used.
-  const showOnMap = body.showOnMap === false ? 0 : 1;
+  const showOnMap = body.showOnMap === undefined && existing ? (existing.showOnMap ? 1 : 0) : body.showOnMap === false ? 0 : 1;
   const vis = toVisibility(body.locationVisibility, existing?.locationVisibility);
   const build = (handle: string) => {
   const stmts: D1PreparedStatement[] = [];
