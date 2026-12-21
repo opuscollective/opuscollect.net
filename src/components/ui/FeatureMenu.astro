@@ -1,0 +1,173 @@
+---
+/**
+ * Right-click (or press and hold on a phone) a feature: Leave feedback, Report a problem, and on a page that has
+ * one, the existing Report (Bogo 2026-12-21). Members only. The note goes to "Tell us" (/api/help, member_feedback)
+ * with the page and the feature's name; nothing new is stored. Links, pictures, fields, media, the map, selected
+ * text and Shift + right-click keep the browser's own menu. Rules: src/lib/feature-menu.ts.
+ */
+---
+<div class="menu fmenu" data-fmenu popover="manual" role="menu" tabindex="-1" aria-label="This feature">
+  <p class="fmenu__what" data-fmenu-what></p>
+  <button class="menu__row" type="button" role="menuitem" data-fmenu-act="idea">Leave feedback</button>
+  <button class="menu__row" type="button" role="menuitem" data-fmenu-act="problem">Report a problem</button>
+  <button class="menu__row" type="button" role="menuitem" data-fmenu-act="report" hidden></button>
+</div>
+<dialog class="sheet" id="fnote" aria-labelledby="fnote-t">
+  <form data-fnote novalidate>
+    <header class="sheet__head"><h2 id="fnote-t" data-fnote-title></h2></header>
+    <div class="sheet__body">
+      <p class="fnote__where" data-fnote-where></p>
+      <label class="field"><span class="sr-only">Message</span>
+        <textarea class="input" name="body" rows="4" maxlength="2000" required></textarea>
+      </label>
+      <p class="fnote__err" data-fnote-err role="alert" hidden></p>
+    </div>
+    <footer class="sheet__foot">
+      <button class="btn-app btn-app--ghost" type="button" data-sheet-close>Cancel</button>
+      <button class="btn-app" type="submit">Send</button>
+    </footer>
+  </form>
+</dialog>
+<script>
+  import { NATIVE_MENU, READING_TEXT, featureName, pageTag } from '@/lib/feature-menu';
+  declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; __fmenu?: boolean } }
+
+  const menu = document.querySelector<HTMLElement>('[data-fmenu]');
+  const sheet = document.querySelector<HTMLDialogElement>('#fnote');
+  // The shell is drawn once and outlives page changes: wire once.
+  if (menu && sheet && !window.__fmenu && typeof menu.showPopover === 'function') {
+    window.__fmenu = true;
+    const what = menu.querySelector<HTMLElement>('[data-fmenu-what]')!;
+    const reportRow = menu.querySelector<HTMLButtonElement>('[data-fmenu-act="report"]')!;
+    const form = sheet.querySelector<HTMLFormElement>('[data-fnote]')!;
+    const area = form.querySelector<HTMLTextAreaElement>('textarea')!;
+    const err = form.querySelector<HTMLElement>('[data-fnote-err]')!;
+    let feature = '', kind: 'idea' | 'problem' = 'idea', isOpen = false;
+
+    const member = () => document.documentElement.classList.contains('is-signed-in');
+    const text = (el: Element | null | undefined) => featureName(el?.textContent);
+
+    /** The name of what was pressed: its own label, else the nearest heading above it, else the page. */
+    const featureOf = (el: Element): string => {
+      for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
+        const own = featureName(n.getAttribute('data-feature'));
+        if (own) return own;
+        if (n.matches('section, nav, aside, dialog, form, article, [role="dialog"], [role="region"], [role="tabpanel"]')) {
+          const label = featureName(n.getAttribute('aria-label')) || text(document.getElementById(n.getAttribute('aria-labelledby') || ''));
+          if (label) return label;
+        }
+        const h = text(n.querySelector(':scope > :is(h1, h2, h3), :scope > :is(header, .sec-head, .pg-head, .sheet__head) :is(h1, h2, h3)'));
+        if (h) return h;
+      }
+      return text(document.querySelector('#main h1')) || featureName(document.title.split(/[|·—]/)[0]);
+    };
+
+    const close = () => { if (isOpen) { isOpen = false; try { menu.hidePopover(); } catch { /* already closed */ } } };
+    const open = (el: Element, x: number, y: number, keys = false) => {
+      feature = featureOf(el);
+      what.textContent = feature;
+      // The page's own Report (a person, a release, a sound, a session) is offered here too: the same dialog.
+      const rep = document.querySelector<HTMLElement>('#main [data-report-kind][data-report-id]');
+      reportRow.hidden = !rep;
+      if (rep) reportRow.textContent = 'Report ' + (featureName(rep.dataset.reportName) || 'this');
+      menu.style.left = '0px'; menu.style.top = '0px';
+      close(); menu.showPopover(); isOpen = true;
+      const r = menu.getBoundingClientRect(), pad = 8;
+      menu.style.left = Math.max(pad, Math.min(x, innerWidth - r.width - pad)) + 'px';
+      menu.style.top = Math.max(pad, Math.min(y, innerHeight - r.height - pad)) + 'px';
+      // A pointer opens it with nothing lit; the keyboard starts on the first row.
+      (keys ? menu.querySelector<HTMLElement>('.menu__row:not([hidden])') : menu)?.focus({ preventScroll: true });
+    };
+
+    const ours = (t: EventTarget | null): Element | null => {
+      const el = t instanceof Element ? t : null;
+      if (!el || !member() || menu.contains(el) || el.closest(NATIVE_MENU)) return null;
+      return el;
+    };
+
+    document.addEventListener('contextmenu', (e) => {
+      if (isOpen && menu.contains(e.target as Node)) { e.preventDefault(); return; }
+      const el = ours(e.target);
+      const sel = getSelection();
+      if (!el || e.shiftKey || (sel && !sel.isCollapsed)) { close(); return; }
+      e.preventDefault();
+      // Opened from the keyboard there is no pointer: stand at the element.
+      const b = el.getBoundingClientRect();
+      const at = e.clientX || e.clientY ? [e.clientX, e.clientY] : [b.left + 12, b.bottom];
+      open(el, at[0], at[1], !(e.clientX || e.clientY));
+    });
+
+    // Phones: iOS has no contextmenu event, so a held finger is timed here. A moved finger is a scroll.
+    let hold = 0, sx = 0, sy = 0;
+    const drop = () => { clearTimeout(hold); hold = 0; };
+    document.addEventListener('touchstart', (e) => {
+      drop();
+      if (e.touches.length !== 1) return;
+      const el = ours(e.target);
+      if (!el || el.closest(READING_TEXT)) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      hold = window.setTimeout(() => {
+        hold = 0;
+        if (isOpen) return; // Android already sent contextmenu
+        getSelection()?.removeAllRanges();
+        open(el, sx, sy - 12);
+        // The finger lifting must not press what is under it.
+        const eat = (c: Event) => { c.preventDefault(); c.stopPropagation(); };
+        document.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => document.removeEventListener('click', eat, { capture: true }), 900);
+      }, 520);
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (hold && t && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) drop(); }, { passive: true });
+    document.addEventListener('touchend', drop, { passive: true });
+    document.addEventListener('touchcancel', drop, { passive: true });
+
+    document.addEventListener('pointerdown', (e) => { if (isOpen && !menu.contains(e.target as Node)) close(); }, true);
+    document.addEventListener('scroll', () => { drop(); close(); }, { capture: true, passive: true });
+    window.addEventListener('resize', close);
+    window.addEventListener('blur', close);
+    window.addEventListener('opus:going', close);
+    menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const rows = [...menu.querySelectorAll<HTMLElement>('.menu__row:not([hidden])')];
+      const i = rows.indexOf(document.activeElement as HTMLElement);
+      rows[(i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
+    });
+
+    menu.addEventListener('click', (e) => {
+      const act = (e.target as Element).closest<HTMLElement>('[data-fmenu-act]')?.dataset.fmenuAct;
+      if (!act) return;
+      close();
+      if (act === 'report') { document.querySelector<HTMLElement>('#main [data-report-kind][data-report-id]')?.click(); return; }
+      kind = act === 'problem' ? 'problem' : 'idea';
+      sheet.querySelector('[data-fnote-title]')!.textContent = kind === 'problem' ? 'Report a problem' : 'Leave feedback';
+      sheet.querySelector('[data-fnote-where]')!.textContent = feature;
+      area.placeholder = kind === 'problem' ? 'What happened?' : 'What would make this better?';
+      form.reset(); err.hidden = true;
+      sheet.showModal();
+      area.focus();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      if (btn.disabled) return;
+      btn.disabled = true; btn.dataset.busy = ''; err.hidden = true;
+      const r = await fetch('/api/help', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, body: area.value, page: pageTag(location.pathname, feature) }) }).catch(() => null);
+      btn.disabled = false; delete btn.dataset.busy;
+      if (r?.ok) { sheet.close(); window.opusToast?.('Sent. Thank you'); return; }
+      const d = r ? await r.json().catch(() => ({})) as { error?: string } : {};
+      err.textContent = d.error ?? 'Couldn’t send. Check your connection and try again.'; err.hidden = false;
+    });
+  }
+</script>
+<style is:global>
+  .fmenu { position: fixed; inset: auto; margin: 0; min-width: 208px; max-width: min(280px, calc(100vw - 16px)); border: 0; color: var(--text); }
+  .fmenu:not(:popover-open) { display: none; }
+  .fmenu:focus { outline: none; }
+  .fmenu__what { margin: 0; padding: 8px 12px 6px; font-size: var(--fs-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (pointer: coarse) { .fmenu .menu__row { min-height: var(--h-ctl); } }
+  .fnote__where { margin: 0 0 12px; font-size: var(--fs-sub); color: var(--text-3); }
+  .fnote__err { margin: 8px 0 0; font-size: var(--fs-sub); color: var(--danger, #e5484d); }
+</style>

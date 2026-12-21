@@ -12,6 +12,7 @@ import Assistant from '@/components/assistant/Assistant.astro';
 import Messages from '@/components/messages/Messages.astro';
 import ReportDialog from '@/components/ui/ReportDialog.astro';
 import NotesSheet from '@/components/ui/NotesSheet.astro';
+import FeatureMenu from '@/components/ui/FeatureMenu.astro';
 // One continuous app for members: the book-keeping that lets a page be left and reached without a reload (see the file).
 import softBoot from '@/scripts/soft-boot.js?raw';
 const boot = softBoot.replace(/\/\*[\s\S]*?\*\//, '').trim();
@@ -157,6 +158,7 @@ const ogImage = new URL(image, SITE.url).href;
     {HAPPENING_ENABLED && <HappeningPop />}
     <ReportDialog />
     <NotesSheet />
+    <FeatureMenu />
     <script>
       import { initMotion } from '@/scripts/motion-control';
       import { motion } from '@/lib/motion';
