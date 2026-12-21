@@ -25,7 +25,7 @@ import { isBacked, proofAsk } from '@/lib/specialty-proof';
 import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, connectionCount, overlap } from '@/server/overlap';
-import { contributors, madeWith, profileReleases } from '@/server/releases';
+import { madeWith, profileReleases } from '@/server/releases';
 import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
 import { getPageConfig } from '@/server/page-config';
 import { CREATING_LABEL } from '@/lib/creating';
@@ -49,7 +49,9 @@ import { isBlockedEitherWay } from '@/server/connections';
 import '@/styles/demos.css';
 import { artistLine } from '@/lib/connected';
 import { readConnections } from '@/server/connected';
-import { highlightsHtml } from '@/lib/highlights';
+import { highlightId, highlightsHtml, recognise } from '@/lib/highlights';
+import { soundCover } from '@/lib/sound-cover';
+import { knownNoPreview } from '@/server/works-lookup';
 import '@/styles/highlights.css';
 import '@/styles/app.css';
 import '@/styles/portraits.css';
@@ -284,12 +286,19 @@ const nextFree = avail?.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US',
 const demoKinds = SOUND_KINDS.map((k) => k.key).filter((k) => demos.some((d) => d.kind === k));
 const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;
 const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
-const featRel = featDemo || featCredit ? null : featured;
+// A highlight (a reel, a film, a press piece) or nothing at all (Bogo 2026-12-21: "Let creatives choose whether to feature a release at all").
+const featHl = page.featured?.startsWith('hl:') ? p.portfolio.find((h) => highlightId(h.url) === page.featured!.slice(3) && recognise(h.url)) ?? null : null;
+const featOff = page.featured === 'none';
+const featRel = featDemo || featCredit || featHl || featOff ? null : works.find((x) => x.id === page.featured) ?? featured;
+// What is featured is not listed a second time under Highlights.
+const reel = p.portfolio.filter((h) => h !== featHl);
 const featItem = featRel ?? featCredit;
 if (works.length === 1 && !featRel) discoList = disco;
-const featKind = featItem ? [RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featItem.year].filter(Boolean).join(' · ') : '';
-const featBy = featItem ? (featCredit ? [featItem.artist, featItem.roles.join(', ')].filter(Boolean).join(' · ') : featItem.artist || p.displayName) : '';
-const featLabel = featDemo ? 'Featured ' + kindLabel(featDemo.kind).toLowerCase() : featCredit ? 'Featured' : works.length === 1 ? 'Release' : leadPicked ? 'Featured' : 'Latest release';
+// One secondary line. The artist is named only when the work is someone else's.
+const featLine = featItem ? [featCredit ? featItem.artist : null, RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featCredit ? featItem.roles.slice(0, 2).join(', ') : featItem.year].filter(Boolean).join(' · ') : '';
+const featLabel = featRel && !page.featured && !leadPicked && works.length > 1 ? 'Latest release' : 'Featured';
+// A work the catalogue is already known not to have opens on its listening link; nothing says what is missing.
+const featNoPlay = featItem ? await knownNoPreview(env, featItem.id) : false;
 // Section rendering: an owner in edit mode gets hidden sections drawn (hidden) so the switches can preview them.
 const sec = (k: string) => editing || !page.hide.includes(k);
 const hid = (k: string) => page.hide.includes(k);
@@ -300,13 +309,13 @@ if (!sec('photos')) shots = [];
 // videos and links; the small Photos block leaves the side column. Music profiles are unchanged.
 const portfolioMode = !!primarySpec && !isMusicSpecialty(primarySpec);
 const showPortfolio = portfolioMode && shots.length > 0 && sec('photos');
-const showReel = portfolioMode && p.portfolio.length > 0 && show('about');
+const showReel = portfolioMode && reel.length > 0 && show('about');
 const portfolioTitle = primarySpec === 'photographer' || primarySpec === 'model' ? 'Photos' : 'Portfolio';
-const sideAbout = showAbout && (achievementsShown.length > 0 || (p.portfolio.length > 0 && !showReel));
+const sideAbout = showAbout && (achievementsShown.length > 0 || (reel.length > 0 && !showReel));
 const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || sideAbout || offers.length > 0 || (!!availShown && sec('availability'));
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
-const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit;
+const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit || !!featHl;
 const BIO_CLAMP = 320;
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
 // ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
@@ -326,9 +335,6 @@ const tabs = [
 ];
 const tabbed = tabs.length > 1;
 const hasTab = (id: string) => tabs.some((t) => t.id === id);
-// Featured: who made it, as people. A name is a link only for a confirmed member (never matched by name); the profile's own name is left out.
-const featCrew = featItem && viewer ? (await contributors(db, featItem.id).catch(() => [])).filter((c) => c.handle !== p.handle && c.name.trim().toLowerCase() !== p.displayName.trim().toLowerCase()) : [];
-const FT_CREW = 3;
 // Overview: a curated introduction. A few of each, never the whole list, never the featured work twice.
 const OV_WORKS = 4, OV_CREDITS = 3, OV_SOUNDS = 3, OV_PHOTOS = 6;
 const ovDisco = discoList.filter((x) => x.id !== featItem?.id).slice(0, OV_WORKS);
@@ -337,6 +343,9 @@ const ovCreditGrid = creditGrid && ovDisco.length === 0;
 const ovCreditList = ovCreditGrid ? ovCredits.slice(0, OV_WORKS) : ovCredits.slice(0, OV_CREDITS);
 // Only hand-typed credits: they stand in, so the work is still on the first tab.
 const ovTyped = ovCreditList.length === 0 ? p.credits.slice(0, OV_CREDITS) : [];
+// The featured release and the discography read as one thing, so nothing stands between them; a chosen sound or
+// highlight is followed by the member's sounds first. What the member chose leads even a portfolio page.
+const ovOrder: string[] = [...(page.featured && !featOff ? ['feat', 'portfolio', 'reel'] : ['portfolio', 'reel', 'feat']), ...(featItem ? ['works', 'sounds'] : ['sounds', 'works'])];
 const ovSounds = demos.filter((d) => d.id !== featDemo?.id).slice(0, OV_SOUNDS);
 // A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 // Structured data for search engines: who this is, and only what the page itself shows (published profiles only).
@@ -355,7 +364,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
-    {!banner && <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />}
+    <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />
     <div class:list={['op', { 'is-editing': editing, 'has-banner': !!banner }]}>
       {/* The member's own banner, shown sharp and whole across the top; they choose which band shows (bannerY). */}
       {banner && (
@@ -476,6 +485,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       {editing && <ProfileEditor handle={p.handle} page={page} todo={todo} reqReady={reqReady}
         releases={works.map((x) => ({ id: x.id, title: x.title, sub: [RELEASE_KINDS[(kindOf.get(x.id) ?? 'single') as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ') }))}
         credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
+        highlights={p.portfolio.filter((h) => recognise(h.url)).map((h) => ({ id: highlightId(h.url), title: h.title || recognise(h.url)!.source, sub: recognise(h.url)!.source }))}
         demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
         sections={([['demos', 'Sounds', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0], ['cities', 'Cities', showCities]] as [string, string, boolean][]).filter((x) => x[2] || page.hide.includes(x[0])).map((x) => [x[0], x[1]])} />}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
@@ -526,7 +536,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 {liveAct && <a class="btn-app btn-app--ghost btn-app--sm pvp__go" href={live.href}>{liveAct.label}</a>}
               </div>
             )}
-            {showPortfolio && (
+            {ovOrder.map((k) => k === 'portfolio' ? showPortfolio && (
               <section class="pf-sec" aria-label={portfolioTitle} data-sec="photos" hidden={hid('photos')}>
                 <ul class:list={['pfo', { 'pfo--one': shots.length === 1 }]} role="list">{shots.slice(0, OV_PHOTOS).map((x, i) => (
                   <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Work ${i + 1} of ${shots.length}, open` : 'Open'}>
@@ -535,23 +545,24 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 ))}</ul>
                 {shots.length > OV_PHOTOS && hasTab('photos') && <button type="button" class="pf-all" data-goto="photos">See all {shots.length}</button>}
               </section>
-            )}
-            {showReel && (
+            )
+            : k === 'reel' ? showReel && (
               <section class="pf-sec" id="reel" aria-labelledby="h-reel" data-sec="about" hidden={hid('about')}>
-                <div class="pf-sec__h"><h2 id="h-reel">{p.portfolio.length === 1 ? 'Featured work' : 'Videos and links'}</h2></div>
-                <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'lead' })} />
+                <div class="pf-sec__h"><h2 id="h-reel">{reel.length === 1 && !featHl ? 'Featured work' : 'Videos and links'}</h2></div>
+                <div class="hlsw" data-hl-host set:html={highlightsHtml(reel, { layout: 'lead' })} />
               </section>
-            )}
-            {(featDemo || (featItem && (featCredit || show('works')))) && (
-              <section class="pf-sec ft-sec" id="featured" aria-label={featLabel}>
-                {featDemo ? (
+            )
+            : k === 'feat' ? (featDemo || featHl || (featItem && (featCredit || show('works')))) && (
+              <section class:list={['pf-sec', 'ft-sec', { 'ft-sec--hl': !!featHl }]} id="featured" aria-label={featLabel}>
+                {featHl ? (
+                  <div class="hlsw" data-hl-host set:html={highlightsHtml([{ ...featHl, pinned: true }], { layout: 'lead' })} />
+                ) : featDemo ? (
                   <div class="ft ft--demo">
+                    <a class="ft__art" href={featDemo.href} aria-label={`${featDemo.title}, open`} tabindex="-1"><img class="pf-art" src={soundCover(featDemo)} alt="" width="210" height="210" decoding="async" /></a>
                     <div class="ft__t">
-                      <p class="ft__lbl">{featLabel}{featDemo.seeking ? ' · Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : ''}</p>
                       <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={featDemo.href}>{featDemo.title}</a></h3>
-                      <p class="ft__by">{p.displayName}</p>
-                      {featDemo.context && <p class="ft__about">{featDemo.context}</p>}
-                      <Fragment set:html={featDemo.link ? linkPlayerHtml({ url: featDemo.link.url, provider: featDemo.link.provider, name: featDemo.link.name, title: featDemo.title, size: 'lg' }) : playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'lg' })} />
+                      <p class="ft__by">{[kindLabel(featDemo.kind), featDemo.seeking && featDemo.needs.length ? 'Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : null].filter(Boolean).join(' · ')}</p>
+                      <Fragment set:html={featDemo.link ? linkPlayerHtml({ url: featDemo.link.url, provider: featDemo.link.provider, name: featDemo.link.name, title: featDemo.title, size: 'sm' }) : playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'sm' })} />
                     </div>
                   </div>
                 ) : featItem && (
@@ -559,33 +570,28 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   <div class="ft">
                     {featItem.cover && <span class="ft__amb" aria-hidden="true"><img src={featItem.cover} alt="" width="64" height="64" decoding="async" /></span>}
                     <a class="ft__art" href={`/r/${featItem.id}`} aria-label={`${featItem.title}, open`} tabindex="-1">
-                      {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="320" height="320" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                      {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="210" height="210" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
                     </a>
                     <div class="ft__t">
-                      <p class="ft__lbl">{featLabel}</p>
                       <h3 class:list={{ 'is-long': featItem.title.length > 36 }}><a href={`/r/${featItem.id}`}>{featItem.title}</a></h3>
-                      <p class="ft__by">{[featBy, featKind].filter(Boolean).join(' · ')}</p>
-                      {featItem.about && <p class="ft__about">{featItem.about}</p>}
-                      <div class="ft__bar">
-                        <button type="button" class="ft__play" data-play={featItem.id} aria-label={`Play a preview of ${featItem.title}`}>
-                          <svg class="ft__i-play" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
-                          <svg class="ft__i-pause" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+                      <p class="ft__by">{featLine}</p>
+                      <div class="ft__bar" data-ft-bar>
+                        <button type="button" class="ft__play" data-play={featItem.id} data-noplay={featNoPlay ? '' : undefined} disabled={featNoPlay} aria-label={`Play a preview of ${featItem.title}`}>
+                          <svg class="ft__i-play" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+                          <svg class="ft__i-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
                         </button>
-                        <div class="ft__wave" data-ft-wave role="slider" tabindex="0" aria-label="Position in the preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
-                        <span class="ft__time" data-ft-time>Preview</span>
-                        <span class="ft__none">No preview for this one</span>
-                      </div>
-                      {featCrew.length > 0 && (
-                        <ul class="ft__crew" role="list" aria-label="Credits">
-                          {featCrew.slice(0, FT_CREW).map((c) => <li>{c.handle ? <a href={`/${c.handle}`}><b>{c.name}</b> <small>{c.roles[0]}</small></a> : <span><b>{c.name}</b> <small>{c.roles[0]}</small></span>}</li>)}
-                          <li><a class="ft__cr" href={`/r/${featItem.id}`}>{featCrew.length > FT_CREW ? `All ${featCrew.length + 1} credits` : 'All credits'}</a></li>
-                        </ul>
-                      )}
-                      <div class="ft__acts">
-                        <button type="button" class="btn-app btn-app--soft btn-app--sm" data-ft-tracks aria-expanded="false" aria-controls="ft-list">Tracklist<svg class="ft__chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-                        <button type="button" class="btn-app btn-app--soft btn-app--sm" data-ft-share={`/r/${featItem.id}`} data-title={featItem.title}>Share</button>
-                        {featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc">{featItem.listen[0].label === 'Listen' ? 'Listen' : featItem.listen[0].label}<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>}
-                        {featCrew.length === 0 && <a class="ft__cr ft__cr--b" href={`/r/${featItem.id}`}>Credits</a>}
+                        {featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm ft__ext" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc">{featItem.listen[0].label === 'Listen' ? 'Listen' : `Listen on ${featItem.listen[0].label}`}</a>}
+                        <details class="mp__more ft__more">
+                          <summary class="pf-more" aria-label={`More for ${featItem.title}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
+                          <div>
+                            <button type="button" class="mp__more-plain" data-ft-tracks aria-expanded="false" aria-controls="ft-list">Tracklist</button>
+                            <a class="mp__more-link" href={`/r/${featItem.id}`}>Credits</a>
+                            {featItem.listen.map((l, i) => <a class:list={['mp__more-link', { 'ft__l0': i === 0 }]} href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label === 'Listen' ? 'Listen' : `Listen on ${l.label}`}</a>)}
+                            <button type="button" class="mp__more-plain" data-ft-share={`/r/${featItem.id}`} data-title={featItem.title}>Share</button>
+                          </div>
+                        </details>
+                        <div class="ft__wave" data-ft-wave role="slider" tabindex="-1" aria-label="Position in the preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
+                        <span class="ft__time" data-ft-time></span>
                       </div>
                     </div>
                   </div>
@@ -593,8 +599,20 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   </div>
                 )}
               </section>
-            )}
-            {ovSounds.length > 0 && sec('demos') && (
+            )
+            : k === 'works' ? ovDisco.length > 0 && sec('works') && (
+              <section class="pf-sec" aria-labelledby="h-ov-dg" data-sec="works" hidden={hid('works')}>
+                <div class="pf-sec__h"><h2 id="h-ov-dg">Discography</h2>{hasTab('works') && <button type="button" class="pf-see" data-goto="works">See all</button>}</div>
+                <ul class="dg dg--ov" role="list">{ovDisco.map((x) => (
+                  <li><a href={`/r/${x.id}`}>
+                    {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
+                    <b>{x.title}</b>
+                    <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
+                  </a></li>
+                ))}</ul>
+              </section>
+            )
+            : k === 'sounds' ? ovSounds.length > 0 && sec('demos') && (
               <section class="pf-sec" aria-labelledby="h-ov-snd" data-sec="demos" hidden={hid('demos')}>
                 <div class="pf-sec__h"><h2 id="h-ov-snd">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > ovSounds.length && hasTab('library') && <button type="button" class="pf-see" data-goto="library">See all</button>}</div>
                 <ol class="dtl dtl--ov" role="list">{ovSounds.map((d) => (
@@ -607,19 +625,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                   </li>
                 ))}</ol>
               </section>
-            )}
-            {ovDisco.length > 0 && sec('works') && (
-              <section class="pf-sec" aria-labelledby="h-ov-dg" data-sec="works" hidden={hid('works')}>
-                <div class="pf-sec__h"><h2 id="h-ov-dg">Discography</h2>{hasTab('works') && <button type="button" class="pf-see" data-goto="works">See all</button>}</div>
-                <ul class="dg dg--ov" role="list">{ovDisco.map((x) => (
-                  <li><a href={`/r/${x.id}`}>
-                    {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                    <b>{x.title}</b>
-                    <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
-                  </a></li>
-                ))}</ul>
-              </section>
-            )}
+            )
+            : null)}
             {ovCreditList.length + ovTyped.length > 0 && sec('credits') && (
               <section class="pf-sec" aria-labelledby="h-ov-cr" data-sec="credits" hidden={hid('credits')}>
                 <div class="pf-sec__h"><h2 id="h-ov-cr">Credits</h2>{hasTab('works') && creditN > ovCreditList.length + ovTyped.length && <button type="button" class="pf-see" data-goto="works">See all {creditN}</button>}</div>
@@ -828,8 +835,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 <div class="op-about">
                   {achievementsShown.length > 0 && <ul class="mp__list" role="list">{achievementsShown.map((a) => <li>{a}</li>)}</ul>}
                   {p.collaborations.length > 0 && <p class="op-about__g">{p.collaborations.join(' · ')}</p>}
-                  {p.portfolio.length > 0 && !showReel && <div class="hlsw" data-hl-host set:html={highlightsHtml(p.portfolio, { layout: 'row' })} />}
-                  {p.portfolio.length > HL_FIRST && !showReel && <button class="pf-all hl-all" type="button" data-all-hl>Show all {p.portfolio.length}</button>}
+                  {reel.length > 0 && !showReel && <div class="hlsw" data-hl-host set:html={highlightsHtml(reel, { layout: 'row' })} />}
+                  {reel.length > HL_FIRST && !showReel && <button class="pf-all hl-all" type="button" data-all-hl>Show all {reel.length}</button>}
                 </div>
               </section>
             )}
@@ -956,7 +963,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .pf-facts a { color: inherit; text-decoration: none; } .pf-facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .pf-links { display: grid; gap: 8px; }
-  .pf-links .mp__soc :global(.soc) { justify-content: flex-start; gap: 12px; margin: 0; padding: 0; }
+  /* Plain marks on one line, no rings; the first one's drawing stands on the column's left edge. */
+  .pf-links .mp__soc :global(.soc) { justify-content: flex-start; gap: 0; margin: 0 0 0 -10px; padding: 0; }
+  .pf-links .mp__soc :global(.soc a) { width: 40px; box-shadow: none; }
   .pf-links ul { margin: 0; padding: 0; list-style: none; }
   .pf-links li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--text); font-size: var(--fs-ui); text-decoration: none; }
   .pf-links li a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1202,6 +1211,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
      row under the identity on phones; one tab bar (Overview, Works, Library, Photos: only what has something in it);
      the work in a wide column, the person beside it. One primary action, quiet filled secondaries, no outlines. */
   .op { --pf-av: 116px; --pf-in: 0px; }
+  /* Secondary text stands on the artwork's light here, so both greys are a step stronger than on a plain page. */
+  .op { --text-2: #3a3a3a; --text-3: #555555; }
+  :global([data-theme='dark']) .op { --text-2: #cacaca; --text-3: #adadad; }
+  @media (prefers-color-scheme: dark) { :global(html:not([data-theme])) .op { --text-2: #cacaca; --text-3: #adadad; } }
   @media (min-width: 961px) { .op.has-banner { padding-top: 24px; } }
   /* The fixed top edge was a near-opaque band: the name and the buttons scrolled under a dark bar (Bogo's screenshot).
      On the profile the sticky tab bar is the edge; the band is not drawn. */
@@ -1295,50 +1308,44 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-see:hover { color: var(--text); }
   @media (min-width: 641px) { .dg--ov { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-  /* Featured: the artwork leads, its own colour behind it like light, the words beside it, playback on the art. */
-  .ft { position: relative; isolation: isolate; display: grid; grid-template-columns: clamp(220px, 23vw, 300px) minmax(0, 1fr); gap: clamp(24px, 2.6vw, 36px); align-items: center; }
-  /* The record's own light: its artwork, blurred, standing behind the whole block and gone before its edges. A little stronger while it plays. */
-  .ft__amb { position: absolute; z-index: -1; inset: -36px -28px -44px; pointer-events: none; opacity: .5; transition: opacity 600ms var(--m-ease);
-    -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent); mask-image: radial-gradient(closest-side, #000 20%, transparent); }
-  .ft__amb img { display: block; width: 100%; height: 100%; object-fit: cover; filter: blur(44px) saturate(1.35); transform: translateZ(0); }
-  :global([data-theme='light']) .ft__amb { opacity: .38; }
-  .ftx[data-playing] .ft__amb { opacity: .72; }
-  :global([data-theme='light']) .ftx[data-playing] .ft__amb { opacity: .56; }
+  /* Featured (Bogo 2026-12-21: "do less"; the creative first, their work second): a cover about 30% smaller, a title in
+     the size of a heading, one line, one control and one menu. The waveform appears only while it plays. */
+  .ft { position: relative; isolation: isolate; display: grid; grid-template-columns: clamp(156px, 16vw, 208px) minmax(0, 1fr); gap: clamp(20px, 2vw, 28px); align-items: center; }
+  .ft__amb { position: absolute; z-index: -1; inset: -28px -20px -32px; pointer-events: none; opacity: .3; transition: opacity 600ms var(--m-ease);
+    -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent); mask-image: radial-gradient(closest-side, #000 10%, transparent); }
+  .ft__amb img { display: block; width: 100%; height: 100%; object-fit: cover; filter: blur(44px) saturate(1.2); transform: translateZ(0); }
+  :global([data-theme='light']) .ft__amb { opacity: .24; }
+  .ftx[data-playing] .ft__amb { opacity: .44; }
+  :global([data-theme='light']) .ftx[data-playing] .ft__amb { opacity: .36; }
   .ft__art { display: block; }
-  .ft__art .pf-art { border-radius: var(--r-md); box-shadow: 0 18px 44px -18px rgb(0 0 0 / .45); }
+  .ft__art .pf-art { border-radius: var(--r-md); }
   .ft__t { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-  .ft__lbl { margin: 0 0 6px; font-size: var(--fs-sub); color: var(--text-2); }
-  .ft__t h3 { margin: 0; font-size: clamp(32px, 1.3rem + 1.5vw, 44px); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.04; overflow-wrap: anywhere; text-wrap: balance; }
-  .ft__t h3.is-long { font-size: clamp(22px, 1rem + .7vw, 28px); line-height: 1.15; letter-spacing: -0.025em; }
+  .ft__t h3 { margin: 0; font-size: 1.5rem; font-weight: var(--fw-ui); letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+  .ft__t h3.is-long { font-size: 1.25rem; line-height: 1.25; }
   .ft__t h3 a { color: inherit; text-decoration: none; }
-  .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-  .ft__by { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
-  .ft__about { margin: 10px 0 0; max-width: 48ch; font-size: var(--fs-sub); line-height: 1.55; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .ft__bar { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
-  .ft__play { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) ease; }
+  .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  .ft__by { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .ft__bar { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; }
+  .ft__play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) ease; }
   .ft__play:active { transform: scale(var(--m-press, .98)); }
   .ft__play:focus-visible, .ft__wave:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   .ft__play[aria-busy='true'] { opacity: .7; }
   .ft__i-pause, .ft__play[data-playing] .ft__i-play { display: none; }
   .ft__play[data-playing] .ft__i-pause { display: block; }
-  .ft__wave { flex: 1 1 0; min-width: 0; height: 44px; border-radius: var(--r-xs); color: var(--text); cursor: pointer; touch-action: pan-y; }
+  .ft__more summary.pf-more { width: 44px; height: 44px; box-shadow: none; color: var(--text-2); }
+  .ft__more > div { left: 0; right: auto; }
+  .ft__wave { flex: 1 1 0; min-width: 0; height: 36px; margin-left: 4px; border-radius: var(--r-xs); color: var(--text); cursor: pointer; touch-action: pan-y; }
   .ft__wave canvas { display: block; width: 100%; height: 100%; }
   .ft__time { flex: none; min-width: 5.6em; text-align: right; font-size: var(--fs-meta); color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .ft__none { display: none; font-size: var(--fs-sub); color: var(--text-2); }
-  .ft__bar:has([data-noplay]) :is(.ft__play, .ft__wave, .ft__time) { display: none; }
-  .ft__bar:has([data-noplay]) .ft__none { display: block; }
-  .ft__crew { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 14px 0 0; padding: 0; list-style: none; font-size: var(--fs-sub); }
-  .ft__crew li > * { display: inline-flex; align-items: baseline; gap: 6px; min-height: 28px; padding-block: 4px; color: var(--text); text-decoration: none; }
-  .ft__crew b { font-weight: var(--fw-ui); } .ft__crew small { font-size: var(--fs-meta); color: var(--text-2); }
-  .ft__crew a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-  .ft__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-  .ft__acts :global(.btn-app) { gap: 6px; }
-  .ft__chev { transition: transform var(--m-control) var(--m-ease); }
-  [data-ft-tracks][aria-expanded='true'] .ft__chev { transform: rotate(180deg); }
-  .ft__cr { font-weight: var(--fw-ui); transition: color var(--m-hover) var(--m-ease); }
-  .ft__crew li > .ft__cr { color: var(--text-2); }
-  .ft__cr--b { display: inline-flex; align-items: center; min-height: 36px; padding-inline: 0; font-size: var(--fs-sub); color: var(--text-2); text-decoration: none; }
-  .ft__cr:hover, .ft__crew li > .ft__cr:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .ft__wave, .ft__time { opacity: 0; visibility: hidden; transition: opacity var(--m-control) var(--m-ease); }
+  .ftx[data-started] :is(.ft__wave, .ft__time) { opacity: 1; visibility: visible; }
+  /* No clip in the catalogue: where to listen stands in for the play control. Until that is known neither is drawn. */
+  .ft__ext, .ft__bar:has([data-noplay]) :is(.ft__play, .ft__wave, .ft__time) { display: none; }
+  .ft__bar:has([data-noplay]) .ft__ext { display: inline-flex; }
+  .ft__bar:has([data-noplay]) .ft__l0 { display: none; }
+  .ft__bar[data-asking] .ft__play { opacity: 0; }
+  /* The discography carries on from the featured release: closer, and at the same quiet weight. */
+  .ft-sec:not(.ft-sec--hl) + [data-sec='works'] { margin-top: -12px; }
   /* The track list opens under the block, on the page. */
   .ft__list { margin-top: 24px; animation: pf-in var(--m-control) var(--m-ease) both; }
   .ft__list[hidden] { display: none; }
@@ -1358,9 +1365,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .hl-all { display: inline-flex; margin-top: 14px; }
   }
   .op-about :global(.hls--row > .hl:only-child) { flex-basis: 100%; }
-  .ft--demo { grid-template-columns: minmax(0, 1fr); }
-  .ft--demo .ft__t { align-items: stretch; }
-  .ft--demo :global(.dp) { margin-top: 18px; }
+  .ft--demo :global(.dp) { margin-top: 14px; }
 
   /* Menus and the Verified note open with one small step, from where they were pressed. */
   .mp__more[open] > div, .mp__vf[open] > div { animation: pf-pop var(--m-control) var(--m-ease) both; transform-origin: top right; }
@@ -1402,9 +1407,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .pf-body { margin-top: 28px; row-gap: 44px; }
     .pf-side { grid-template-columns: minmax(0, 1fr); }
     .pf-pan { gap: 44px; }
-    .ft { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    .ft__amb { inset: -20px calc(var(--gutter) * -1) -28px; }
-    .ft__acts :global(.btn-app), .ft__cr--b { min-height: var(--h-ctl); } .ft__crew li > * { min-height: var(--h-ctl); }
+    .ft { grid-template-columns: clamp(112px, 34vw, 136px) minmax(0, 1fr); gap: 16px; }
+    .ft__t h3 { font-size: 1.25rem; } .ft__t h3.is-long { font-size: 1.0625rem; }
+    .ft__bar { margin-top: 8px; } .ft__ext { min-height: var(--h-ctl); } .ft__time { display: none; }
   }
 </style>
 
@@ -1522,7 +1527,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   // The "···" menu: a menu on desktop, a bottom sheet on phones (its items move into the sheet and back).
   document.querySelectorAll<HTMLDetailsElement>('details.mp__more').forEach((d) => {
     const menu = d.querySelector<HTMLElement>(':scope > div'); if (!menu) return;
-    menu.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-sheet-open]')) d.open = false; });
+    menu.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-sheet-open], [data-ft-tracks], [data-ft-share]')) d.open = false; });
     d.addEventListener('toggle', () => { if (d.open && !matchMedia('(max-width: 600px)').matches) { const close = (e: Event) => { if (!d.contains(e.target as Node)) { d.open = false; document.removeEventListener('click', close); } }; setTimeout(() => document.addEventListener('click', close), 0); } });
     d.querySelector('summary')?.addEventListener('click', (e) => {
       if (!matchMedia('(max-width: 600px)').matches) return;
@@ -1531,7 +1536,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       dlg.innerHTML = '<div class="sheet__head"><h2>More</h2><button type="button" class="icon-btn" data-sheet-close aria-label="Close">×</button></div><div class="sheet__body mp__sheet"></div>';
       const body = dlg.querySelector('.sheet__body')!; while (menu.firstChild) body.append(menu.firstChild);
       document.body.append(dlg); dlg.showModal();
-      dlg.addEventListener('click', (ev) => { const t = ev.target as HTMLElement; if (t === dlg || t.closest('[data-sheet-close]') || t.closest('.mp__sheet a, .mp__sheet button[data-report-kind]')) dlg.close(); });
+      dlg.addEventListener('click', (ev) => { const t = ev.target as HTMLElement; if (t === dlg || t.closest('[data-sheet-close]') || t.closest('.mp__sheet a, .mp__sheet button:is([data-report-kind], [data-ft-tracks], [data-ft-share])')) dlg.close(); });
       // One sheet at a time: More leaves (and gives its history step back) before the sheet it leads to opens.
       body.addEventListener('click', (ev) => {
         const btn = (ev.target as Element).closest<HTMLElement>('[data-sheet-open]'); if (!btn) return;

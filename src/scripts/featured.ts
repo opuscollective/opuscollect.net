@@ -4,6 +4,7 @@
  * (never drawn from nothing: a clip it cannot read stays a line), the track list opened in place, and Share.
  * The sound itself is `play-preview.ts` (Apple's 30-second preview); this only listens to it.
  */
+import { prime } from '@/scripts/play-preview';
 const fmt = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -60,6 +61,8 @@ export function initFeatured(): void {
   root.addEventListener('opus:preview-time', (e) => {
     const d = (e as CustomEvent<{ t: number; d: number; url: string; playing: boolean }>).detail;
     root.toggleAttribute('data-playing', d.playing);
+    // The seek line and the times appear with the first sound, not before it.
+    if (d.playing && !root.hasAttribute('data-started')) { root.setAttribute('data-started', ''); wave?.setAttribute('tabindex', '0'); }
     if (d.d > 0) { ratio = d.t / d.d; if (time) time.textContent = fmt(d.t) + ' / ' + fmt(d.d); wave?.setAttribute('aria-valuenow', String(Math.round(ratio * 100))); wave?.setAttribute('aria-valuetext', fmt(d.t) + ' of ' + fmt(d.d)); }
     if (d.url) void measure(d.url);
     draw();
@@ -79,6 +82,15 @@ export function initFeatured(): void {
   });
   if (wave && 'ResizeObserver' in window) new ResizeObserver(draw).observe(wave);
   draw();
+
+  // Is there a clip? Asked before the tap; the control waits (at most a moment) so it never turns into something else under the finger.
+  const pb = root.querySelector<HTMLElement>('[data-play]'), bar = root.querySelector<HTMLElement>('[data-ft-bar]');
+  if (pb && bar && !pb.hasAttribute('data-noplay')) {
+    bar.setAttribute('data-asking', '');
+    const shown = () => bar.removeAttribute('data-asking');
+    const t = setTimeout(shown, 1200);
+    void prime(pb).finally(() => { clearTimeout(t); shown(); });
+  }
 
   // Track list, opened in place. Asked for once, on the first press.
   const tb = root.querySelector<HTMLButtonElement>('[data-ft-tracks]'), list = root.querySelector<HTMLElement>('[data-ft-list]');

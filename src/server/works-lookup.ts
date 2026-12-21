@@ -155,6 +155,8 @@ export async function searchArtists(q: string): Promise<{ name: string; genre: s
  */
 export interface PreviewAsk { title: string; artist: string; song?: string; album?: string }
 /** `ask` comes back when Apple didn't answer the Worker: the browser asks Apple itself with it (play-preview.ts). */
+/** True only when the catalogue has already said it has no clip for this work (remembered for a day). Never asks anyone. */
+export const knownNoPreview = async (env: Env, releaseId: string): Promise<boolean> => (await env.WAITLIST.get(`pv2:${releaseId}`).catch(() => null)) === '';
 export async function previewFor(env: Env, releaseId: string): Promise<string> { return (await previewOrAsk(env, releaseId)).url; }
 export async function previewOrAsk(env: Env, releaseId: string): Promise<{ url: string; ask?: PreviewAsk }> {
   if (!/^[\w-]{1,40}$/.test(releaseId)) return { url: '' };

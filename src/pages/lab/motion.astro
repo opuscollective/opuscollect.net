@@ -326,7 +326,7 @@ const rest = [
         const c = el.closest<HTMLElement>('[data-confirm]');
         if (c) return confirm(c.dataset.confirm!, { tone: state.tone as 'ok' | 'silver', hold: Number(state.hold) });
         const m = el.closest<HTMLElement>('[data-micro]');
-        if (m && !m.hasAttribute('data-done')) { m.setAttribute('data-busy', ''); setTimeout(() => inline(m, m.dataset.micro), 320); }
+        if (m && !m.hasAttribute('data-said')) { m.setAttribute('data-busy', ''); setTimeout(() => inline(m, m.dataset.micro), 320); }
       });
     </script>
 

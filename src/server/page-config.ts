@@ -55,8 +55,8 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
   const keys = Object.keys(sections);
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const tagline = String(o.tagline ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
-  // A release id, or `demo:<id>` when the member features an unfinished song (Bogo 2026-12-14).
-  const featured = typeof o.featured === 'string' && /^(demo:)?[\w-]{1,40}$/.test(o.featured) ? o.featured : null;
+  // A release id, `demo:<id>` for a sound, `hl:<id>` for a highlight, or `none`: nothing is featured (Bogo 2026-12-21). null = automatic.
+  const featured = typeof o.featured === 'string' && /^(demo:|hl:)?[\w-]{1,40}$/.test(o.featured) ? o.featured : null;
   const links: PageLink[] = [];
   for (const l of Array.isArray(o.links) ? o.links : []) {
     const r = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>;
