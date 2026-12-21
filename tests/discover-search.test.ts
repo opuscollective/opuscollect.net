@@ -84,3 +84,14 @@ test('"female" is never read as a fact', () => {
   const r = searchDiscover(library, '', 'female vocalists in London', 'all', 30, true);
   assert.ok(!r.chips.some((c) => /female/i.test(c.label)));
 });
+
+test('sound words stay sounds; job titles stay people', () => {
+  for (const q of ['loops', 'drum loops', 'samples', 'sample pack', 'remix', 'vocal samples', 'piano loop'])
+    assert.equal(searchDiscover(all, '', q, 'all', 30, true).suggested, 'demos', q);
+  for (const q of ['guitar', 'drums', 'bass', 'keys', 'vocals', 'synth'])
+    assert.notEqual(searchDiscover(all, '', q, 'all', 30, true).suggested, 'people', q);
+  for (const q of ['producers', 'singers', 'rapper', 'film producer', 'mua'])
+    assert.equal(searchDiscover(all, '', q, 'all', 30, true).suggested, 'people', q);
+  assert.ok(searchDiscover(all, '', 'producers', 'people').hits.some((h) => h.title === 'Dré Halston'));
+  assert.equal(searchDiscover(all, '', 'film producer', 'all').chips[0]?.label, 'Film Producer');
+});

@@ -327,7 +327,7 @@ const tabs = [
 const tabbed = tabs.length > 1;
 const hasTab = (id: string) => tabs.some((t) => t.id === id);
 // Featured: who made it, as people. A name is a link only for a confirmed member (never matched by name); the profile's own name is left out.
-const featCrew = featItem ? (await contributors(db, featItem.id).catch(() => [])).filter((c) => c.handle !== p.handle && c.name.trim().toLowerCase() !== p.displayName.trim().toLowerCase()) : [];
+const featCrew = featItem && viewer ? (await contributors(db, featItem.id).catch(() => [])).filter((c) => c.handle !== p.handle && c.name.trim().toLowerCase() !== p.displayName.trim().toLowerCase()) : [];
 const FT_CREW = 3;
 // Overview: a curated introduction. A few of each, never the whole list, never the featured work twice.
 const OV_WORKS = 4, OV_CREDITS = 3, OV_SOUNDS = 3, OV_PHOTOS = 6;
@@ -335,6 +335,8 @@ const ovDisco = discoList.filter((x) => x.id !== featItem?.id).slice(0, OV_WORKS
 const ovCredits = creditRows.filter((x) => x.id !== featItem?.id);
 const ovCreditGrid = creditGrid && ovDisco.length === 0;
 const ovCreditList = ovCreditGrid ? ovCredits.slice(0, OV_WORKS) : ovCredits.slice(0, OV_CREDITS);
+// Only hand-typed credits: they stand in, so the work is still on the first tab.
+const ovTyped = ovCreditList.length === 0 ? p.credits.slice(0, OV_CREDITS) : [];
 const ovSounds = demos.filter((d) => d.id !== featDemo?.id).slice(0, OV_SOUNDS);
 // A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
 // Structured data for search engines: who this is, and only what the page itself shows (published profiles only).
@@ -618,9 +620,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 ))}</ul>
               </section>
             )}
-            {ovCreditList.length > 0 && sec('credits') && (
+            {ovCreditList.length + ovTyped.length > 0 && sec('credits') && (
               <section class="pf-sec" aria-labelledby="h-ov-cr" data-sec="credits" hidden={hid('credits')}>
-                <div class="pf-sec__h"><h2 id="h-ov-cr">Credits</h2>{hasTab('works') && creditN > ovCreditList.length && <button type="button" class="pf-see" data-goto="works">See all {creditN}</button>}</div>
+                <div class="pf-sec__h"><h2 id="h-ov-cr">Credits</h2>{hasTab('works') && creditN > ovCreditList.length + ovTyped.length && <button type="button" class="pf-see" data-goto="works">See all {creditN}</button>}</div>
                 <ul class:list={['crd', { 'crd--grid': ovCreditGrid }]} role="list">
                   {ovCreditList.map((x) => (
                     <li><a href={`/r/${x.id}`}>
@@ -629,6 +631,10 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                       <span class="crd__role">{x.roles.join(', ')}</span>
                     </a></li>
                   ))}
+                  {ovTyped.map((c) => {
+                    const inner = <><span class="pf-art crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
+                    return <li>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
+                  })}
                 </ul>
               </section>
             )}

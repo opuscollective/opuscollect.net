@@ -35,6 +35,14 @@ export interface Hit { key: string; type: Exclude<Scope, 'all'>; title: string; 
 /** `chips` are the facts read from the typed sentence (each with the words to take out); `suggested` is where they belong. */
 export interface SearchResult { scope: Scope; q: string; hits: Hit[]; filters: string[]; total: number; chips: QueryChip[]; suggested: Exclude<Scope, 'all'> | null }
 
+/** A word that is a sound type or an instrument on its own ("loops", "samples", "drums") belongs to Sounds, never to a job title. */
+const isSoundWord = (w: string) => { const r = parseSoundQuery(w); return !r.rest && !!(r.facts.kinds || r.facts.instrument); };
+const ROLE_WORDS = [
+  ...TAXONOMY.filter((s) => s.id !== 'creative').map((s) => ({ key: s.id, label: s.label, words: [s.label.toLowerCase(), ...s.words.filter((w) => ONLY_ONE(w) && !isSoundWord(w))] })),
+  // "producer" alone means a music producer here; it comes last so "film producer" is read first.
+  { key: 'producer', label: 'Music Producer', words: ['producer'] },
+];
+
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const MAX_Q = 80;
 
@@ -45,7 +53,7 @@ function contextOf(all: DiscoverPage['all']): SoundContext {
   return {
     cities: uniq([...all.people.map((p) => p.city), ...all.studios.map((x) => x.city), ...all.sessions.map((x) => x.city), ...all.demos.map((x) => x.ownerCity)]).filter((c) => c.length > 2),
     genres: uniq([...all.people.flatMap((p) => p.genres), ...all.demos.map((x) => x.genre)]),
-    specialties: TAXONOMY.filter((s) => s.id !== 'creative').map((s) => ({ key: s.id, label: s.label, words: [s.label.toLowerCase(), ...s.words.filter(ONLY_ONE)] })),
+    specialties: ROLE_WORDS,
   };
 }
 const priceOf = (s: string | undefined) => { const m = /\$\s*(\d[\d,]*)/.exec(s ?? ''); return m ? Number(m[1]!.replace(/,/g, '')) : null; };

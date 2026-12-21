@@ -141,7 +141,8 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
   data.collaborations.forEach((v) => row('collaborations', v));
   paint();
   let base = JSON.stringify(body());
-  const dirty = () => JSON.stringify(body()) !== base;
+  const half = () => read('portfolio').some((r) => r.title && !r.url) || read('credits').some((r) => !r.title && !!(r.role || r.artist || r.year));
+  const dirty = () => half() || JSON.stringify(body()) !== base;
   const check = () => { save.disabled = !dirty(); };
   form.addEventListener('input', check);
   form.addEventListener('click', (e) => {
@@ -162,6 +163,8 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
     e.preventDefault();
     const bad = read('portfolio').find((r) => r.url && !/^https?:\/\/\S+\.\S+/.test(String(r.url)));
     if (bad) { toast('Check the link: it should start with https://', true); return; }
+    if (read('portfolio').some((r) => r.title && !r.url)) { toast('Add a link to each highlight, or remove the row.', true); return; }
+    if (read('credits').some((r) => !r.title && (r.role || r.artist || r.year))) { toast('Name the project on each credit, or remove the row.', true); return; }
     save.disabled = true; save.dataset.busy = '';
     try {
       const r = await fetch('/api/profile/extras', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body()) });

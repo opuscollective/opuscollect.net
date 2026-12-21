@@ -204,7 +204,7 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) 
   const placeId = str(body.placeId, 80) || null;
   if (placeId && !(await ensurePlace(env, placeId))) throw new HttpError(400, 'Choose a city from the list.', 'placeId');
 
-  const bio = str(body.bio, 1200);
+  const bio = keep('bio', existing?.bio, () => str(body.bio, 1200));
 
   // Social links are edited in Customize page (one place). A save that doesn't send them keeps what is there.
   const links = body.links === undefined && existing ? existing.links : cleanLinks(body.links);
