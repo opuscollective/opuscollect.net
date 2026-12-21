@@ -74,7 +74,7 @@ html[data-theme='dark'] {
 
 /* ---- The inline answer for routine actions: the pressed button says it, with a small drawn tick. */
 .oc-tick { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-[data-done] { pointer-events: none; }
+[data-said] { pointer-events: none; }
 
 /* Read out, never seen. */
 .oc-say { position: fixed; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

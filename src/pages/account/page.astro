@@ -74,6 +74,8 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
         {(clan || !showcase) && (<label class="field"><span>Featured work</span>
           <select class="input" name="featured" aria-label="Featured work">
             <option value="">{record.length ? 'My latest (automatic)' : 'Nothing yet. Add a work first'}</option>
+            <option value="none" selected={page.featured === 'none'}>Nothing</option>
+            {page.featured && page.featured !== 'none' && !record.some((r) => r.id === page.featured) && <option value={page.featured} selected>Chosen in Edit profile</option>}
             {record.map((r) => <option value={r.id} selected={page.featured === r.id}>{r.title}</option>)}
           </select>
           

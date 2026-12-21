@@ -6,10 +6,10 @@
  */
 import type { PageConfig } from '@/server/page-config';
 interface Pick { id: string; title: string; sub: string }
-interface Props { handle: string; page: PageConfig; todo: { label: string; hint: string; href: string; cta: string }[]; reqReady: boolean; releases: Pick[]; credits: Pick[]; demos: Pick[]; sections: string[][] }
-const { handle, page, todo, reqReady, releases, credits, demos, sections } = Astro.props;
+interface Props { handle: string; page: PageConfig; todo: { label: string; hint: string; href: string; cta: string }[]; reqReady: boolean; releases: Pick[]; credits: Pick[]; demos: Pick[]; highlights: Pick[]; sections: string[][] }
+const { handle, page, todo, reqReady, releases, credits, demos, highlights, sections } = Astro.props;
 const doors = [
-  { t: 'Identity', s: 'Name, photo, profession, city, bio', href: '/account/profile' },
+  { t: 'Identity', s: 'Name, photo, banner, profession, city, bio', href: '/account/profile' },
   { t: 'Photos', s: 'Add, remove', href: '/account/photos' },
   { t: 'Releases and credits', s: 'Add or correct your work', href: '/works/mine' },
   { t: 'Sounds', s: 'Upload, replace audio, visibility', href: '/sounds' },
@@ -27,8 +27,10 @@ const doors = [
       <label class="field"><span>Featured</span>
         <select class="input" name="featured" data-ed-in>
           <option value="" selected={!page.featured}>Latest release (automatic)</option>
+          <option value="none" selected={page.featured === 'none'}>Nothing</option>
           {releases.length > 0 && <optgroup label="Releases">{releases.map((x) => <option value={x.id} selected={page.featured === x.id}>{x.title}{x.sub ? ' · ' + x.sub : ''}</option>)}</optgroup>}
           {demos.length > 0 && <optgroup label="Sounds">{demos.map((x) => <option value={'demo:' + x.id} selected={page.featured === 'demo:' + x.id}>{x.title} · {x.sub}</option>)}</optgroup>}
+          {highlights.length > 0 && <optgroup label="Highlights">{highlights.map((x) => <option value={'hl:' + x.id} selected={page.featured === 'hl:' + x.id}>{x.title}{x.sub !== x.title ? ' · ' + x.sub : ''}</option>)}</optgroup>}
           {credits.length > 0 && <optgroup label="Contributions">{credits.map((x) => <option value={x.id} selected={page.featured === x.id}>{x.title}{x.sub ? ' · ' + x.sub : ''}</option>)}</optgroup>}
         </select>
       </label>

@@ -83,12 +83,12 @@ export function inline(btn: HTMLElement | null, text = 'Saved', ms = 1500): void
   const html = was?.html ?? btn.innerHTML, w = was?.w ?? btn.style.minWidth;
   btn.style.minWidth = btn.offsetWidth + 'px';
   btn.removeAttribute('data-busy');
-  btn.setAttribute('data-done', '');
+  btn.setAttribute('data-said', '');
   btn.innerHTML = '<svg class="oc-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-7" pathLength="1"/></svg><span></span>';
   btn.querySelector('span')!.textContent = text;
   say(text);
   anim(btn.querySelector('path'), [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], 220, { delay: 40 });
   anim(btn.querySelector('span'), [{ opacity: 0 }, { opacity: 1 }], 180);
-  const t = window.setTimeout(() => { btn.innerHTML = html; btn.style.minWidth = w; btn.removeAttribute('data-done'); restoring.delete(btn); }, ms);
+  const t = window.setTimeout(() => { btn.innerHTML = html; btn.style.minWidth = w; btn.removeAttribute('data-said'); restoring.delete(btn); }, ms);
   restoring.set(btn, { html, t, w });
 }

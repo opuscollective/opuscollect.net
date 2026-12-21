@@ -12,6 +12,12 @@
  */
 import { esc } from './html.ts';
 
+/** A short, stable name for a highlight, from its link: how the profile remembers which one is featured (`hl:<id>`). */
+export function highlightId(url: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < url.length; i++) h = Math.imul(h ^ url.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+}
 export interface HighlightItem { title: string; url: string; caption?: string; pinned?: boolean }
 
 export const HIGHLIGHT_MAX = 12;

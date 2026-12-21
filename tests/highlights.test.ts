@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanHighlights, highlightCard, highlightsHtml, move, ordered, parseStart, parseYouTube, recognise, youtubeEmbed, youtubeError, youtubeStills, youtubeWatch } from '../src/lib/highlights.ts';
+import { highlightId, cleanHighlights, highlightCard, highlightsHtml, move, ordered, parseStart, parseYouTube, recognise, youtubeEmbed, youtubeError, youtubeStills, youtubeWatch } from '../src/lib/highlights.ts';
 
 const MORNING_AUX = 'https://www.youtube.com/live/29JN6ZOXIrw';
 
@@ -100,4 +100,11 @@ test('drawing: nothing a member typed becomes markup, and an empty list draws no
 test('why a player refused', () => {
   assert.equal(youtubeError(150).reason, 'restricted'); assert.equal(youtubeError(101).reason, 'restricted');
   assert.equal(youtubeError(100).reason, 'unavailable'); assert.equal(youtubeError(5).reason, 'failed');
+});
+
+test('a featured highlight is remembered by its link: the same id every time, and a safe page setting', () => {
+  const a = highlightId('https://youtu.be/dQw4w9WgXcQ');
+  assert.equal(a, highlightId('https://youtu.be/dQw4w9WgXcQ'));
+  assert.notEqual(a, highlightId('https://youtu.be/dQw4w9WgXcR'));
+  assert.match('hl:' + a, /^(demo:|hl:)?[\w-]{1,40}$/);
 });

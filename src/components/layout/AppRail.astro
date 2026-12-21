@@ -86,8 +86,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
     <span class="rail__l" data-rail-name>Profile</span>
   </a>
-  {/* Discord sits under the member's own row, the way Discord users expect (Bogo 2026-12-03): "Connect Discord" until
-      it is linked, then their Discord username with a sage dot. */}
+  {/* Discord sits under the member's own row: "Connect Discord" until it is linked, then "Discord" with a sage dot.
+      Their username is in the tooltip only: a second name under their own read as a duplicate (Bogo 2026-12-21). */}
   {discord && <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
     <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
     <span class="rail__l" data-rail-dc-l>Connect Discord</span>
@@ -234,7 +234,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
     document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
     const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
-    if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord || 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
+    if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord ? 'Discord' : 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
     // Any other "Connect Discord" on the page (World's Sessions) follows the same fact.
     document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
   };
