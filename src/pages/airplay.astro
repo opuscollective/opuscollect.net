@@ -1,7 +1,6 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import NotOpen from '@/components/layout/NotOpen.astro';
+// Airplay is not built. Nothing unfinished is shown (Bogo 2026-12-21: no "Coming soon" anywhere), so the
+// address leads to Discover until the feature exists.
+export const prerender = false;
+return Astro.redirect('/discover', 302);
 ---
-<BaseLayout title="Airplay" description="Airplay on Opus is not open yet." noindex>
-  <NotOpen title="Airplay" what="Independent artists to radio hosts and curators." next={{ href: '/works/mine', label: 'Go to your Works' }} />
-</BaseLayout>

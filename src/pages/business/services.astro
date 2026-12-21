@@ -16,7 +16,7 @@ const detail = (s: Service) => [s.mode === 'session' ? len(s.durationMin) + ' se
 const len = (m: number) => (m % 60 ? (Math.floor(m / 60) ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min' : m / 60 + ' h');
 ---
 <BusinessShell title="Services" section="services" studio={studio} pending={pending}
-  lead="You and the customer arrange payment. Payments through Opus are coming soon.">
+  lead="You and the customer arrange payment. Opus does not handle it.">
   <button slot="actions" type="button" class="btn-app" data-open="new">Add a service</button>
 
   <div class="panel">

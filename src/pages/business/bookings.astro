@@ -25,7 +25,7 @@ const tile = (ms: number | null) => (ms ? { m: new Intl.DateTimeFormat('en-US', 
 const SOURCE: Record<string, string> = { directory: 'World', link: 'Booking link', direct: 'Direct' };
 ---
 <BusinessShell title="Bookings" section="bookings" studio={studio} pending={pending}
-  lead="Payments through Opus are coming soon.">
+  lead="You and the customer arrange payment. Opus does not handle it.">
   <div class="panel">
     <div class="tabs" role="tablist">
       {TABS.map((tb, i) => <button class="tabs__tab" role="tab" id={`tab-${tb.key}`} aria-controls={`pane-${tb.key}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={tb.key}>{tb.label}<span class="tabs__n">{groups[tb.key].length}</span></button>)}

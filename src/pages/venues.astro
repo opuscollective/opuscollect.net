@@ -1,7 +1,6 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import NotOpen from '@/components/layout/NotOpen.astro';
+// Venues is not built. Nothing unfinished is shown (Bogo 2026-12-21: no "Coming soon" anywhere), so the
+// address leads to Discover until the feature exists.
+export const prerender = false;
+return Astro.redirect('/discover', 302);
 ---
-<BaseLayout title="Venues" description="Venue pages on Opus are not open yet." noindex>
-  <NotOpen title="Venues" what="Pages for rooms and stages." next={{ href: '/events', label: 'Explore events' }} />
-</BaseLayout>

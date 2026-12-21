@@ -194,9 +194,6 @@ export function respond(input: string, ctx: AssistantContext): Reply {
   if (has(t, 'how do credits work', 'credits')) {
     return { text: 'Add everyone who worked on a release. When they are on Opus, they confirm their credit and it shows on both profiles.', action: { type: 'page', page: 'music' }, offer: 'Open Works' };
   }
-  if (has(t, 'charts?', 'rankings?', 'top artists?')) {
-    return { text: 'Charts is still in development: city-by-city charts with no pay-to-rank. There are no live rankings yet.', action: { type: 'page', page: 'charts' }, offer: 'See what’s coming' };
-  }
 
   // ----- Not available yet: say so, never pretend -----
   if (has(t, 'messages?', 'message', 'dm', 'inbox', 'chat with')) {
@@ -229,8 +226,6 @@ export function respond(input: string, ctx: AssistantContext): Reply {
   if (has(t, 'collective', 'community')) return { text: 'Opening the Collective.', action: { type: 'page', page: 'collective' } };
   if (has(t, 'create an event', 'new event', 'host an event', 'make an event', 'post an event')) return { text: 'Opening Create an event.', action: { type: 'page', page: 'newEvent' } };
   if (has(t, 'our future', 'events near', 'whats happening', 'what is happening')) return { text: 'Opening Our Future: public events coming up.', action: { type: 'page', page: 'ourFuture' } };
-  if (has(t, 'venues?', 'stage')) return { text: 'Opening Venues. It’s coming soon; here’s what it will do.', action: { type: 'page', page: 'venues' } };
-  if (has(t, 'airplay', 'radio')) return { text: 'Opening Airplay. It’s coming soon; here’s what it will do.', action: { type: 'page', page: 'airplay' } };
   if (has(t, 'events?')) return { text: 'Opening events.', action: { type: 'page', page: 'events' } };
   if (has(t, 'releases', 'listen', 'new music')) return { text: 'Opening releases on Opus.', action: { type: 'page', page: 'releases' } };
   if (has(t, 'network')) return { text: 'Opening Network.', action: { type: 'page', page: 'network' } };

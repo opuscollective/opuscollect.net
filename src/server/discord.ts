@@ -140,7 +140,7 @@ export async function myServersWithIcons(env: Env, userId: string): Promise<Disc
 
 /** Step 1: where to send the member. The state is single use, ten minutes, and belongs to this member. */
 export async function connectUrl(env: Env, user: SessionUser, origin: string): Promise<string> {
-  if (!discordOn(env) || !(await externalReady(env.DB))) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  if (!discordOn(env) || !(await externalReady(env.DB))) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   await publishedMember(env.DB, user.id);
   await limit(env.DB, `discord-connect:${user.id}`, 10, 3_600_000);
   if ((await myServers(env.DB, user.id)).length >= MAX_SERVERS) throw new HttpError(400, `Up to ${MAX_SERVERS} servers for now.`);
@@ -152,7 +152,7 @@ export async function connectUrl(env: Env, user: SessionUser, origin: string): P
 
 /** Step 3: Discord sent the member back. Returns the server's name. Trusts only Discord's own answer about which server. */
 export async function completeConnect(env: Env, user: SessionUser, code: string, state: string, origin: string): Promise<string> {
-  if (!discordOn(env) || !(await externalReady(env.DB))) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  if (!discordOn(env) || !(await externalReady(env.DB))) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   const key = `discord:state:${str(state, 80)}`;
   const owner = state ? await env.WAITLIST.get(key) : null;
   if (!owner || owner !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
@@ -182,7 +182,7 @@ export async function completeConnect(env: Env, user: SessionUser, code: string,
 /** disconnect | place (with `where`: 'city' = the member's own city, 'global' = worldwide). The owner only. */
 export async function actOnServer(env: Env, user: SessionUser, guildId: unknown, action: unknown, where: unknown) {
   const db = env.DB;
-  if (!(await externalReady(db))) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  if (!(await externalReady(db))) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   const id = str(guildId, 30);
   const row = await db.prepare('SELECT * FROM discord_servers WHERE guild_id = ? AND owner_user_id = ?').bind(id, user.id).first<ServerRow>();
   if (!row) throw new HttpError(404, 'That server isn’t connected.');

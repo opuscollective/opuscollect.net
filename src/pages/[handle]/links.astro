@@ -62,7 +62,7 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
       {featured && (
         <a class="lk__feat" href={`/r/${featured.id}`}>
           <span class="lk__cover" style={featured.coverKey ? `background-image:url(${mediaUrl(featured.coverKey)})` : ''}></span>
-          <span><small>{featured.released ? 'Out now' : 'Coming soon'} · {RELEASE_KINDS[featured.kind]}</small><b>{featured.title}</b></span>
+          <span><small>{featured.released ? 'Out now' : 'Upcoming'} · {RELEASE_KINDS[featured.kind]}</small><b>{featured.title}</b></span>
           <i aria-hidden="true">→</i>
         </a>
       )}
