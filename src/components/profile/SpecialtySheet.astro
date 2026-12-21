@@ -1,0 +1,77 @@
+---
+/**
+ * The one place a member chooses what they do (Edit profile, setup): their main role, the others, search with the words
+ * people really use ("MUA", "cover art"), browsing by discipline, suggestions, and a role of their own when theirs is
+ * not listed. Drawn by src/scripts/spec-sheet.ts from the taxonomy, so the list is never repeated in HTML.
+ * The sheet only changes the hidden inputs `primarySpecialty`, `specialties` (JSON) and `role` in the page's form, and
+ * the summary row ([data-spec-summary]); saving stays the form's job.
+ */
+interface Props { id?: string; primary?: string | null; extra?: string[]; role?: string; max?: number }
+const { id = 'spec-sheet', primary = '', extra = [], role = '', max = 6 } = Astro.props;
+---
+<dialog class="sheet sheet--wide sps" id={id} aria-labelledby={id + '-t'} data-spec-sheet data-primary={primary ?? ''} data-extra={JSON.stringify(extra)} data-role={role} data-max={max}>
+  <div class="sheet__head">
+    <h2 id={id + '-t'}>What you do</h2>
+    <button class="btn-app btn-app--sm" type="button" data-sheet-close>Done</button>
+  </div>
+  <div class="sheet__body sps__body">
+    <section class="sps__sec" aria-label="Your roles">
+      <ul class="sps__mine" data-sps-mine></ul>
+      <p class="sps__hint" data-sps-hint></p>
+    </section>
+    <div class="sps__find">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input class="input" type="search" placeholder="Search, like MUA, cover art or producer" aria-label="Search roles" autocomplete="off" enterkeyhint="search" data-sps-q />
+    </div>
+    <div data-sps-results hidden></div>
+    <div data-sps-browse>
+      <section class="sps__sec" data-sps-suggest-wrap hidden>
+        <h3 class="sps__h">Often added</h3>
+        <div class="sps__chips" data-sps-suggest></div>
+      </section>
+      <section class="sps__sec">
+        <h3 class="sps__h">Browse</h3>
+        <div class="tabs sps__tabs" role="tablist" aria-label="Kinds of creative" data-sps-tabs></div>
+        <div class="sps__chips" data-sps-list></div>
+        <button class="sps__more" type="button" data-sps-more hidden></button>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<style is:global>
+  .sps__body { display: grid; gap: 20px; align-content: start; }
+  .sps__sec { display: grid; gap: 10px; }
+  [data-sps-browse] { display: grid; gap: 20px; }
+  [data-sps-browse][hidden] { display: none; }
+  .sps__h { margin: 0; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); }
+  .sps__mine { display: grid; margin: 0; padding: 0; list-style: none; border-radius: var(--r-panel); background: var(--fill); overflow: hidden; }
+  .sps__mine:empty { display: none; }
+  .sps__row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 16px; color: var(--text); }
+  .sps__row + .sps__row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--line-faint); }
+  .sps__row b { flex: 1; min-width: 0; font-weight: var(--fw-ui); font-size: var(--fs-body); }
+  .sps__main { flex: none; padding: 3px 10px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-meta); font-weight: var(--fw-ui); }
+  .sps__mk, .sps__x { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); cursor: pointer; }
+  .sps__x { width: 44px; padding: 0; display: grid; place-items: center; }
+  .sps__x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  @media (hover: hover) { .sps__mk:hover, .sps__x:hover { background: var(--fill-2); color: var(--text); } }
+  .sps__mk:focus-visible, .sps__x:focus-visible, .sps__chip:focus-visible, .sps__more:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .sps__hint { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
+  .sps__hint:empty { display: none; }
+  .sps__find { position: relative; }
+  .sps__find svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; translate: 0 -50%; fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
+  .sps__find .input { padding-left: 42px; }
+  .sps__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sps__chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text); font: inherit; font-size: var(--fs-sub); cursor: pointer; }
+  .sps__chip[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+  .sps__chip small { color: var(--text-3); font-size: var(--fs-meta); }
+  .sps__chip[aria-pressed='true'] small { color: inherit; opacity: .7; }
+  @media (hover: hover) { .sps__chip:not([aria-pressed='true']):hover { background: var(--fill-2); } }
+  .sps__chip:disabled { opacity: .45; cursor: default; }
+  .sps__tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .sps__tabs::-webkit-scrollbar { display: none; }
+  .sps__tabs .tabs__tab { flex: none; }
+  .sps__more { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .sps__res { display: grid; gap: 8px; }
+  .sps__none { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
+</style>

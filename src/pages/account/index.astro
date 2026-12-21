@@ -33,6 +33,7 @@ const svcOn = await servicesReady(Astro.locals.runtime.env).catch(() => false);
 type Row = { label: string; href: string; icon: string; hint?: string };
 const yourWork: Row[] = [
   { label: 'Works', href: '/works/mine', icon: 'disc' },
+  { label: 'Highlights and credits', href: '/works/highlights', icon: 'link' },
   ...(svcOn ? [{ label: 'Services', href: '/services', icon: 'services' }] : []),
   { label: 'Studios', href: '/business', icon: 'studio' },
   { label: 'Bookings', href: '/account/bookings', icon: 'calendar' },
@@ -83,7 +84,8 @@ const about: Row[] = [
             <ul class="rows" role="list">
               {profile ? (
                 <>
-                  <li><a class="rowi" href="/account/profile"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.user} /><span class="rowi__t"><b>Edit profile</b><small>{profile.status === 'published' ? 'Public in World' : 'Draft, only you can see it'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  <li><a class="rowi" href="/account/profile"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.user} /><span class="rowi__t"><b>Edit profile</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                  <li><a class="rowi" href="/account/visibility"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.shield} /><span class="rowi__t"><b>Profile visibility</b><small>{profile.status === 'published' ? 'Published' : 'Draft'}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
                   <li><a class="rowi" href={`/${profile.handle}`}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.link} /><span class="rowi__t"><b>View my page</b><small>opuscollect.net/{profile.handle}</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
                 </>
               ) : (

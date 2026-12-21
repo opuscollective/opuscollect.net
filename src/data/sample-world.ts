@@ -51,10 +51,13 @@ const SPECIALTY_CYCLE: Specialty[][] = [
   ['producer', 'mixing-engineer'], ['vocalist', 'songwriter'], ['dj', 'producer'], ['instrumentalist'],
   ['mastering-engineer', 'mixing-engineer'], ['composer', 'arranger'],
 ];
-const LABEL: Record<Specialty, string> = {
+const LABEL: Record<string, string> = {
   'recording-artist': 'Artist', vocalist: 'Vocalist', songwriter: 'Writer', producer: 'Producer', 'audio-engineer': 'Engineer',
   'mixing-engineer': 'Mixer', 'mastering-engineer': 'Mastering', dj: 'DJ', instrumentalist: 'Player', composer: 'Composer', arranger: 'Arranger',
   photographer: 'Photographer', videographer: 'Videographer', creative: 'Creative',
+  'visual-artist': 'Artist', 'graphic-designer': 'Designer', 'motion-designer': 'Motion', designer: 'Designer', 'fashion-designer': 'Fashion',
+  stylist: 'Stylist', 'makeup-artist': 'Makeup', hairstylist: 'Hair', model: 'Model', 'video-editor': 'Editor', dancer: 'Dancer', actor: 'Actor',
+  writer: 'Writer', 'content-creator': 'Creator',
 };
 
 const musicians: MusicianListing[] = [];

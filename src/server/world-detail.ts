@@ -4,6 +4,7 @@
  * queries as /api/world, so a preview can never reveal more than the directory does.
  * Never selects private fields (studio address, email, owner).
  */
+import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { SOCIALS } from '@/data/socials';
 import { connectionCount } from './messages';
 import type { Listing } from '@/types/directory';
@@ -103,7 +104,7 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
           meta: [x.artist && !x.own ? x.artist : '', x.roles.join(', '), RELEASE_KINDS[x.kind], x.released ? x.releaseDate?.slice(0, 4) ?? '' : x.releaseDate ? 'Coming' : ''].filter(Boolean).join(' · '),
         }))
       : [],
-    achievements: parse<string[]>(r.achievements, []).filter((a) => typeof a === 'string').slice(0, 4),
+    achievements: SELF_ACHIEVEMENTS_SHOWN ? parse<string[]>(r.achievements, []).filter((a) => typeof a === 'string').slice(0, 4) : [],
     services: [] as PreviewService[], equipment: [] as string[], projects: [] as string[],
   };
   if (l.kind === 'musician') {

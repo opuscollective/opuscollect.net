@@ -41,19 +41,23 @@ add("DELETE FROM profiles WHERE id LIKE 'qa-p-%';")
 
 # ---------- profiles ----------
 PEOPLE = {}  # handle -> dict
-def person(handle, name, spec, extra_specs=(), place='us-al-birmingham', bio='', photo=None, genres=(), links=None, founder=False, login=False, mins=0):
+def person(handle, name, spec, extra_specs=(), place='us-al-birmingham', bio='', photo=None, genres=(), links=None, founder=False, login=False, mins=0, banner=None):
     PEOPLE[handle] = dict(handle=handle, name=name, spec=spec, extra=list(extra_specs), place=place, bio=bio, photo=photo, genres=list(genres), links=links or {}, founder=founder, login=login)
     u, p = uid(handle), pid(handle)
     t = NOW - (400 - mins) * DAY
     add(f"INSERT INTO users (id,email,password_hash,email_verified_at,role,created_at,updated_at) VALUES ({q(u)},{q(handle + '@test.local')},{q(OWNER_HASH if login else NOLOGIN)},{t},'member',{t},{t});")
     pkey = None
-    if photo:
+    if photo is not None:
         pkey = f'p/{p}/photo-qa{handle.replace("-", "")[:10]}.jpg'
         media.append((pkey, f'portrait-{photo:02d}.jpg'))
+    bkey = None
+    if banner:
+        bkey = f'p/{p}/cover-qa{handle.replace("-", "")[:10]}.jpg'
+        media.append((bkey, banner))
     dist = "'founder'" if founder else 'NULL'
     ver = 'verified' if founder else 'none'
-    add(f"INSERT INTO profiles (id,kind,owner_user_id,handle,display_name,primary_specialty,bio,place_id,photo_key,open_to_collab,links,status,verification,verified_at,created_at,updated_at,location_visibility,distinction) VALUES "
-        f"({q(p)},'musician',{q(u)},{q(handle)},{q(name)},{q(spec)},{q(bio)},{q(place)},{q(pkey)},1,{js(links or {})},'published',{q(ver)},{t if founder else 'NULL'},{t},{t},'city',{dist});")
+    add(f"INSERT INTO profiles (id,kind,owner_user_id,handle,display_name,primary_specialty,bio,place_id,photo_key,cover_key,open_to_collab,links,status,verification,verified_at,created_at,updated_at,location_visibility,distinction) VALUES "
+        f"({q(p)},'musician',{q(u)},{q(handle)},{q(name)},{q(spec)},{q(bio)},{q(place)},{q(pkey)},{q(bkey)},1,{js(links or {})},'published',{q(ver)},{t if founder else 'NULL'},{t},{t},'city',{dist});")
     for s in [spec] + list(extra_specs):
         add(f"INSERT INTO profile_specialties (profile_id,specialty,is_primary) VALUES ({q(p)},{q(s)},{1 if s == spec else 0});")
     for g in genres:
@@ -63,7 +67,7 @@ def person(handle, name, spec, extra_specs=(), place='us-al-birmingham', bio='',
 
 BOGO_BIO = ("Producer and recording artist from Birmingham, Alabama. I make records that sit between Southern soul, Memphis rap and late-night R&B, "
             "and I spend most weeks in the studio with other people's songs. Founder of Opus. (Test stand-in profile.)")
-person('bogo-fixture', 'Bogo Fixture', 'producer', ['recording-artist', 'songwriter'], bio=BOGO_BIO, photo=0, genres=['Hip-Hop', 'R&B', 'Soul'], founder=True, login=True, mins=390,
+person('bogo-fixture', 'Bogo Fixture', 'producer', ['recording-artist', 'songwriter'], bio=BOGO_BIO, photo=0, genres=['Hip-Hop', 'R&B', 'Soul'], founder=True, login=True, mins=390, banner='banner-fx.jpg',
        links={'instagram': 'https://instagram.com/bogofixture', 'tiktok': 'https://www.tiktok.com/@bogofixture', 'youtube': 'https://youtube.com/@bogofixture',
               'spotify': 'https://open.spotify.com/artist/qa-bogo', 'appleMusic': 'https://music.apple.com/us/artist/bogo-fixture/1', 'soundcloud': 'https://soundcloud.com/bogofixture', 'website': 'https://example.com/bogo'})
 person('new-test', 'Nia Newcomer', 'vocalist', photo=None, mins=1)
@@ -77,6 +81,12 @@ LONG_NAME = 'Alexandria Montgomery-Vanderbilt Okonkwo-Fitzgerald'
 person('long-test', LONG_NAME, 'recording-artist', ['songwriter'], place='us-tn-nashville', bio='An artist with a very long name and a very long list of collaborators. This profile exists to test wrapping, truncation and crowded credit lines. ' * 2, photo=6, genres=['Alternative', 'Folk', 'Indie'], mins=200)
 person('photo-test', 'Pico Photogenic', 'photographer', ['recording-artist'], bio='Image-led profile: one photograph in the gallery, a couple of releases.', photo=7, genres=['Indie'], mins=60)
 person('demos-test', 'Demi Demos', 'producer', bio='Works in unfinished music. Nothing released yet, a lot of sketches. Happy to hear them out loud with the right person.', photo=12, genres=['Electronic', 'Pop'], mins=45, login=True)
+# 2026-12-19 profile design pass: the seven cases Bogo named
+person('engineer-test', 'Eli Engineer', 'mixing-engineer', ['recording-engineer', 'mastering-engineer'], place='us-ga-atlanta', bio='Mix and mastering engineer. Two rooms in Atlanta, remote sessions everywhere else.', photo=9, genres=['Hip-Hop', 'R&B', 'Pop'], mins=330)
+person('lens-test', 'Lena Lens', 'photographer', ['creative-director'], place='us-ny-new-york', bio='Portrait and album-cover photographer. Film when I can, digital when I must.', photo=10, mins=210, banner='banner-fx.jpg',
+       links={'instagram': 'https://instagram.com/lenalens', 'website': 'https://example.com/lena'})
+person('bare-test', 'Rowan Bare', 'songwriter', bio='Writing songs for other people since high school.', photo=None, genres=['Pop'], mins=40)
+person('alexandriamontgomeryvanderbilt', 'Alexandria Montgomery-Vanderbilt Okonkwo', 'recording-artist', ['songwriter'], place='us-tn-nashville', bio='Long name, long username: here to test wrapping.', photo=6, genres=['Folk'], mins=150)
 COLLABS = [('ines-calder-test', 'Ines Calder', 'mixing-engineer', 8), ('tomas-reyes-test', 'Tomas Reyes', 'mastering-engineer', 9),
            ('keisha-bell-test', 'Keisha Bell', 'vocalist', 10), ('oren-vale-test', 'Oren Vale', 'instrumentalist', 11), ('mina-sato-test', 'Mina Sato', 'producer', 12)]
 for h, n, s, ph in COLLABS:
@@ -174,6 +184,18 @@ for i in range(24):
 
 # f. writer-test: no releases (profile photo only)
 
+# f2. engineer-test: 30 credits on others' releases, mostly mixing and mastering
+EROLES = [['mixing-engineer'], ['mastering-engineer'], ['mixing-engineer', 'mastering-engineer'], ['recording-engineer'], ['mixing-engineer'], ['recording-engineer', 'mixing-engineer']]
+for i in range(30):
+    k = ['single', 'album', 'ep', 'single', 'single', 'mixtape'][i % 6]
+    r = ext_release((i + 2) % 10, f'{WORDS_A[(i * 7 + 2) % 20]} {WORDS_B[(i * 5 + 1) % 20]}', k, f'{2019 + i // 5}-{(i * 7) % 12 + 1:02d}-{(i * 5) % 27 + 1:02d}', cover=(i * 5 + 3) % 24 if i % 7 != 6 else None, ntracks={'single': 1, 'ep': 5, 'album': 11, 'mixtape': 13}[k], genres=['Hip-Hop'])
+    for role in EROLES[i % len(EROLES)]: credit(r, role, uid('engineer-test'), PEOPLE['engineer-test']['name'], 'confirmed')
+# bare-test: two credits, nothing else
+for i in range(2):
+    r = ext_release(i + 5, f'{WORDS_B[(i * 4 + 2) % 20]} {WORDS_A[(i * 3 + 9) % 20]}', 'single', f'2026-0{i + 4}-12', cover=None, ntracks=1)
+    credit(r, 'songwriter', uid('bare-test'), PEOPLE['bare-test']['name'], 'confirmed')
+own('alexandriamontgomeryvanderbilt', 'Porch Songs', 'ep', '2026-05-01', cover=19, ntracks=5, genres=['Folk'])
+
 # g. multi-test: releases and credits
 for i, (t, k, d) in enumerate([('Dial Tone', 'ep', '2026-06-05'), ('Floor Filler', 'single', '2025-09-19'), ('Mara at Midnight', 'album', '2024-11-08'), ('B-Sides for the Basement', 'mixtape', '2023-02-14')]):
     own('multi-test', t, k, d, cover=12 + i, ntracks={'ep': 5, 'single': 1, 'album': 10, 'mixtape': 12}[k], genres=['House', 'Neo-Soul'], links=LINKS_SP(f'qa-multi-{i}') if i < 2 else {})
@@ -209,6 +231,7 @@ def gallery(handle, files):
         add(f"INSERT INTO profile_gallery (id,profile_id,key,sort,created_at) VALUES ({q(nid('qa-g-'))},{q(pid(handle))},{q(key)},{i},{NOW - 50 * DAY + i});")
 gallery('bogo-fixture', ['gallery-0-32.jpg', 'gallery-1-23.jpg', 'gallery-2-11.jpg', 'gallery-3-169.jpg', 'gallery-4-32.jpg'])
 gallery('photo-test', ['gallery-5-23.jpg'])
+gallery('lens-test', [f'fx-{i}.jpg' for i in range(8)])
 
 # ---------- connections ----------
 for i, h in enumerate(['multi-test', 'ines-calder-test', 'mina-sato-test', 'producer-test']):

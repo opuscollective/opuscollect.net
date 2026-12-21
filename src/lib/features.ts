@@ -89,3 +89,6 @@ export const PRIVATE_EARLY_ACCESS = true;
  * Rules: src/lib/private-access.ts `publicProfileRequest`; enforced in src/server/private-gate.ts.
  */
 export const PUBLIC_PROFILE_LINKS = false;
+
+/** Achievements a member typed about themselves (Bogo 2026-12-19: recognition is deferred, no self-awarded distinctions). The data is kept; nothing draws it. */
+export const SELF_ACHIEVEMENTS_SHOWN = false;

@@ -9,6 +9,14 @@
  */
 import type { DiscoverPage } from '@/server/discover';
 import { SPECIALTIES, type Specialty } from '../data/specialties.ts';
+import { TAXONOMY } from '../data/taxonomy.ts';
+
+/** Search words that name exactly one specialty ("mua", "gfx"); words shared by several ("design", "artist") are left as plain words. */
+const ONLY_ONE = (() => {
+  const n = new Map<string, number>();
+  for (const s of TAXONOMY) for (const w of new Set([s.label.toLowerCase(), ...s.words])) n.set(w, (n.get(w) ?? 0) + 1);
+  return (w: string) => n.get(w) === 1;
+})();
 import { instrumentLabel, kindLabel, moodLabel, parseSoundQuery, sameKey, type QueryChip, type SoundContext, type SoundFacts } from './sounds.ts';
 
 export const SCOPES = [
@@ -30,14 +38,14 @@ export interface SearchResult { scope: Scope; q: string; hits: Hit[]; filters: s
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const MAX_Q = 80;
 
-const ALIASES: Partial<Record<Specialty, string[]>> = { vocalist: ['singer'], producer: ['beatmaker', 'music producer'], 'recording-artist': ['rapper'], 'audio-engineer': ['recording engineer'] };
+
 /** What the sentence reader may recognise, taken only from what Discover already holds. */
 function contextOf(all: DiscoverPage['all']): SoundContext {
   const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
   return {
     cities: uniq([...all.people.map((p) => p.city), ...all.studios.map((x) => x.city), ...all.sessions.map((x) => x.city), ...all.demos.map((x) => x.ownerCity)]).filter((c) => c.length > 2),
     genres: uniq([...all.people.flatMap((p) => p.genres), ...all.demos.map((x) => x.genre)]),
-    specialties: (Object.keys(SPECIALTIES) as Specialty[]).filter((k) => k !== 'creative').map((k) => ({ key: k, label: SPECIALTIES[k].label, words: [SPECIALTIES[k].label.toLowerCase(), ...(ALIASES[k] ?? [])] })),
+    specialties: TAXONOMY.filter((s) => s.id !== 'creative').map((s) => ({ key: s.id, label: s.label, words: [s.label.toLowerCase(), ...s.words.filter(ONLY_ONE)] })),
   };
 }
 const priceOf = (s: string | undefined) => { const m = /\$\s*(\d[\d,]*)/.exec(s ?? ''); return m ? Number(m[1]!.replace(/,/g, '')) : null; };

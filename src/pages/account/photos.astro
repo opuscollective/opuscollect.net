@@ -6,6 +6,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { PHOTOS_MAX, getMyProfile, listGallery } from '@/server/profiles';
+import { isMusicSpecialty, toSpecialty } from '@/data/specialties';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -15,18 +16,22 @@ const db = Astro.locals.runtime.env.DB;
 const profile = await getMyProfile(db, user.id);
 if (!profile) return Astro.redirect('/start');
 const photos = await listGallery(db, profile.id).catch(() => []);
+// A creative whose main role is not music keeps their portfolio here (Bogo 2026-12-19); the page says so.
+const spec = toSpecialty(profile.primarySpecialty);
+const folio = !!spec && !isMusicSpecialty(spec) && spec !== 'photographer' && spec !== 'model';
+const title = folio ? 'Portfolio' : 'Photos';
 ---
-<BaseLayout title="Photos" noindex assistant={false}>
+<BaseLayout title={title} noindex assistant={false}>
   <section class="app">
     <div class="app__wrap app__wrap--wide ph" data-ph data-max={PHOTOS_MAX}>
       <a class="ph__back" href={`/${profile.handle}#photos`}>‹ {profile.displayName}</a>
-      <h1 class="app__title">Photos</h1>
+      <h1 class="app__title">{title}</h1>
       <div class="ph__bar">
-        <label class="btn-app ph__add"><input type="file" accept="image/*" multiple hidden data-pick />Add photos</label>
+        <label class="btn-app ph__add"><input type="file" accept="image/*" multiple hidden data-pick />{folio ? 'Add work' : 'Add photos'}</label>
         <span class="ph__n" data-n>{photos.length} / {PHOTOS_MAX}</span>
       </div>
       <p class="ph__say" data-say role="status" aria-live="polite"></p>
-      <p class="ph__empty" data-empty hidden={photos.length > 0}>No photos yet.</p>
+      <p class="ph__empty" data-empty hidden={photos.length > 0}>{folio ? 'Nothing here yet. Add your best pieces.' : 'No photos yet.'}</p>
       <ul class="ph__grid" role="list" data-grid>{photos.map((x) => (
         <li data-id={x.id}><img src={x.url} alt="" loading="lazy" /><button type="button" data-rm aria-label="Remove photo">×</button></li>
       ))}</ul>
