@@ -93,7 +93,7 @@ const body = (o: unknown) => JSON.stringify(o);
               <div><dt>Revisions</dt><dd>{revisionsLabel(p.revisions)}</dd></div>
             </dl>
             {p.scope && <p class="sv-text">{p.scope}</p>}
-            <label class="sv-check"><input type="checkbox" data-agree /><span>I agree to the scope, price and dates below, and to the <a class="link" href="/legal/terms" target="_blank" rel="noopener">service terms</a>.{!pay.on && ' Payments through Opus are coming soon: until then ' + first + ' and I arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</span></label>
+            <label class="sv-check"><input type="checkbox" data-agree /><span>I agree to the scope, price and dates below, and to the <a class="link" href="/legal/terms" target="_blank" rel="noopener">service terms</a>.{!pay.on && ' ' + first + ' and I arrange payment directly, outside Opus, and Opus does not handle, protect or guarantee it.'}</span></label>
           </div>
         )}
         {ok('deliver') && (

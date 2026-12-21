@@ -119,7 +119,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
                     <a class="btn-app" href="/services">Find a professional</a>
         </div>
       ))}
-      {!payOn && <p class="notice sv-soon">Payments through Opus are coming soon. You two arrange payment yourselves.</p>}
+      {!payOn && <p class="notice sv-soon">You two arrange payment yourselves. Opus does not handle it.</p>}
     </div>
   </section>
 </BaseLayout>

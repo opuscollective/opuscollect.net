@@ -99,7 +99,7 @@ async function member(db: D1Database, user: SessionUser) {
 const DAILY_SESSIONS = 20;
 
 export async function createSession(env: Env, user: SessionUser, body: Record<string, unknown>, opts: { /** A voice channel the host is already in (a call started inside the Discord server). */ channel?: string } = {}) {
-  if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions open here soon.');
+  if (!(await sessionsReady(env.DB))) throw new HttpError(503, 'Sessions aren’t available right now.');
   const me = await member(env.DB, user);
   // The cap counts sessions actually opened in the last day (index open_sessions_host), not attempts: a form sent back
   // for a missing title or a past time costs nothing.
@@ -135,7 +135,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   // Remote Sessions run only in the Opus Collective Discord (Bogo 2026-12-18: "you shouldn't be able to make a meeting
   // for anything outside of Opus's Discord"). No outside call link is accepted, whatever the form sends.
   const inDiscord = remote;
-  if (remote && !linkOn(env)) throw new HttpError(503, 'Remote Sessions run in the Opus Collective Discord. It opens here soon.', 'where');
+  if (remote && !linkOn(env)) throw new HttpError(503, 'Remote Sessions run in the Opus Collective Discord, which isn’t available right now.', 'where');
   if (remote) body.address = DISCORD_INVITE;
   // Sessions held in the Opus Discord need the host's Discord connected and the host in the Opus server (checked with Discord).
   if (inDiscord) await requireDiscord(env, user.id);
@@ -345,7 +345,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   if (s.status !== 'open' || s.past) throw new HttpError(409, 'This session is closed.');
   if (action === 'invite') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
-    if (!(await invitesReady(db))) throw new HttpError(503, 'Invites open here soon.');
+    if (!(await invitesReady(db))) throw new HttpError(503, 'Invites aren’t available right now.');
     await invite(env, s.id, user.id, str(target, 60), t, s.title);
     return { ok: true };
   }

@@ -53,7 +53,7 @@ async function target(db: D1Database, kind: ReportKind, raw: string): Promise<Ta
 
 export async function report(env: Env, user: SessionUser, body: { kind?: unknown; id?: unknown; reason?: unknown; note?: unknown }, origin: string) {
   const db = env.DB;
-  if (!(await hasTable(db, 'reports'))) throw new HttpError(503, 'Reporting opens here soon. Message Opus on Instagram @opuscollect_ in the meantime.');
+  if (!(await hasTable(db, 'reports'))) throw new HttpError(503, 'Reporting isn’t available right now. Message Opus on Instagram @opuscollect_ in the meantime.');
   const kind = str(body.kind, 20) as ReportKind;
   const reason = str(body.reason, 30) as ReportReason;
   if (!REPORT_KINDS.includes(kind)) throw new HttpError(400, 'That can’t be reported here.');

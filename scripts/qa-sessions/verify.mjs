@@ -104,7 +104,7 @@ console.log('\n--- Discord off ---');
   check('new session page does not demand Discord', !n.t.includes('data-needs-link'));
   const a = await get(B, '/account/discord');
   eq('/account/discord loads', a.s, 200);
-  check('/account/discord says it opens soon (no Connect button)', a.t.includes('Opens here soon') && !a.t.includes('href="/api/discord/link"'));
+  check('/account/discord says Not connected (no Connect button)', a.t.includes('Not connected') && !a.t.includes('href="/api/discord/link"'));
   const l = await get(B, '/api/discord/link?next=/sessions/new');
   check('connect without keys lands on /account/discord with a plain note', l.s === 303 && /\/account\/discord\?note=/.test(l.h.location ?? ''), `${l.s} ${l.h.location}`);
   const lo = await get(S, '/api/discord/login');

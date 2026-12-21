@@ -54,7 +54,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     <div class="osn">
       <h1 class="app__title">{remote ? 'Start session' : kind && more ? 'In-person session' : 'Open session'}</h1>
       {kind && more && ready && live && <a class="osn__alt osn__back" href={remote ? '/sessions/new?kind=place' : '/sessions/new'}>{remote ? 'In person instead' : 'Remote instead'}</a>}
-      {!ready ? <p class="notice" style="margin-top:24px">Sessions open here soon.</p>
+      {!ready ? <p class="notice" style="margin-top:24px">Sessions aren’t available right now.</p>
       : !live ? (
         <div class="panel" style="margin-top:24px">
           <h2>Publish your profile to start</h2>
@@ -113,7 +113,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
             : !dcOn
             /* Remote Sessions run only in the Opus Collective Discord (Bogo 2026-12-18): no outside call link, ever. Not set up here = it says so and nothing starts. */
             ? <div data-where="remote" data-needs-link data-off>
-                <div class="osn__dcon" data-dc><i class="dc-mark" aria-hidden="true"></i><span><b>Opus Collective</b><small>Remote Sessions open here soon</small></span></div>
+                <div class="osn__dcon" data-dc><i class="dc-mark" aria-hidden="true"></i><span><b>Opus Collective</b><small>Remote Sessions aren’t available right now</small></span></div>
               </div>
             : <div data-where="remote" data-discord={DISCORD_INVITE} data-needs-link={dcOn && !dcMine ? '' : undefined}>
               {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
@@ -283,7 +283,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
-      if (remote && rem?.hasAttribute('data-needs-link')) { err.textContent = rem.hasAttribute('data-off') ? 'Remote Sessions run in the Opus Collective Discord. It opens here soon.' : 'Connect Discord to start. Remote Sessions run in the Opus Collective Discord.'; return; }
+      if (remote && rem?.hasAttribute('data-needs-link')) { err.textContent = rem.hasAttribute('data-off') ? 'Remote Sessions run in the Opus Collective Discord, which isn’t available right now.' : 'Connect Discord to start. Remote Sessions run in the Opus Collective Discord.'; return; }
       const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
         where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? '' : studio ? '' : val('address'),
         visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '' };

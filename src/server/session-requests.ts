@@ -27,7 +27,7 @@ export function sessionRequestsReady(db: D1Database): Promise<boolean> {
   ready ??= Promise.all([hasTable(db, 'session_requests'), hasTable(db, 'session_holds'), sessionsReady(db), invitesReady(db)]).then((r) => r.every(Boolean)).catch(() => false);
   return ready.then((ok) => { if (!ok) ready = null; return ok; });
 }
-const need = async (db: D1Database) => { if (!(await sessionRequestsReady(db))) throw new HttpError(503, 'Session requests open here soon.'); };
+const need = async (db: D1Database) => { if (!(await sessionRequestsReady(db))) throw new HttpError(503, 'Session requests aren’t available right now.'); };
 
 interface Row extends RequestRow {
   id: string; type: string; mode: 'remote' | 'in_person'; minutes: number; timezone: string; place_id: string; location: string; details: string;

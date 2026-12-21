@@ -12,7 +12,7 @@ import { HttpError, now, randomId, str } from './util';
 const KINDS = ['problem', 'idea', 'other'];
 
 export async function sendNote(env: Env, userId: string, body: { kind?: unknown; body?: unknown; page?: unknown }, origin: string) {
-  if (!(await hasTable(env.DB, 'member_feedback'))) throw new HttpError(503, 'This opens here soon. Message Opus on Instagram @opuscollect_ in the meantime.');
+  if (!(await hasTable(env.DB, 'member_feedback'))) throw new HttpError(503, 'This isn’t available right now. Message Opus on Instagram @opuscollect_ in the meantime.');
   const text = str(body.body, 2000);
   if (text.length < 5) throw new HttpError(400, 'Say a little more so we can act on it.', 'body');
   await limit(env.DB, `note:${userId}`, 15, 24 * 3_600_000);

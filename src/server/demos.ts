@@ -262,7 +262,7 @@ async function freshId(db: D1Database): Promise<string> {
  */
 export async function createDemo(env: Env, user: SessionUser, body: Record<string, unknown>) {
   const db = env.DB;
-  if (!(await demosReady(db))) throw new HttpError(503, 'Demos open here soon.');
+  if (!(await demosReady(db))) throw new HttpError(503, 'Sounds aren’t available right now.');
   mustBeMember(user, 'adding a demo');
   const isLink = body.source === 'link';
   let link: { url: string; provider: string } | null = null;
