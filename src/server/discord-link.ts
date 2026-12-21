@@ -45,7 +45,7 @@ export const guildId = (env: Env) => (env.DISCORD_VOICE_GUILD_ID ?? '').replace(
 export const linkOn = (env: Env) => discordOn(env) && SNOWFLAKE.test(guildId(env));
 /**
  * Whether Discord is configured here, for the layout: every Discord entry point (the rail, the drawer, Settings, the
- * Sessions panel) is drawn only when this is true, so no button leads to "Opens here soon". False on a prerendered
+ * Sessions panel) is drawn only when this is true, so no button leads to a dead end. False on a prerendered
  * page, where there is no Worker environment to ask.
  */
 export const discordShown = (locals: { runtime?: { env?: Env } }): boolean => { try { const env = locals.runtime?.env; return !!env && linkOn(env); } catch { return false; } };
@@ -73,7 +73,7 @@ export async function myDiscord(env: Env, userId: string): Promise<MyDiscord | n
 
 /** Step 1: Discord's own consent screen. Asks for their name and to add them to the Opus server, nothing else. */
 export async function linkUrl(env: Env, user: SessionUser, origin: string, next: unknown): Promise<string> {
-  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   // A Discord connected to an account whose email was never confirmed would still sign in to it after the address's
   // real owner took the account back with Forgot password: so connecting waits for a confirmed email.
   if (!user.emailConfirmed) throw new HttpError(403, 'Confirm your email first, then connect Discord.');
@@ -129,7 +129,7 @@ async function linked(env: Env): Promise<[string, string][]> {
 
 /** Step 2: Discord sent them back. Who they are comes only from Discord's answer. Returns where to go next. */
 export async function completeLink(env: Env, user: SessionUser, code: string, state: string, origin: string): Promise<string> {
-  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord opens here soon.');
+  if (!linkOn(env)) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   const key = `discord:lstate:${str(state, 80)}`;
   const held = state ? await env.WAITLIST.get<{ u?: string; next: string }>(key, 'json') : null;
   if (!held || held.u !== user.id) throw new HttpError(400, 'That link expired. Tap Connect again.');
@@ -161,7 +161,7 @@ export async function setAuto(env: Env, user: SessionUser, on: boolean) {
  * `browser` is a random value also kept in a cookie, so the answer only counts in the browser that asked.
  */
 export async function loginUrl(env: Env, origin: string, next: unknown, browser: string, ip: string, consent = false): Promise<string> {
-  if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
+  if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in isn’t available right now.');
   await limit(env.DB, `discord-login:ip:${ip}`, 20, 3_600_000);
   const state = randomId(24);
   await env.WAITLIST.put(`discord:lstate:${state}`, JSON.stringify({ login: browser, next: safeNext(next, ''), ...(consent ? { ok: true } : {}) }), { expirationTtl: 600 });
@@ -182,7 +182,7 @@ export async function isLoginState(env: Env, state: string): Promise<boolean> {
  * that email first never proved it was theirs.
  */
 export async function completeLogin(env: Env, code: string, state: string, origin: string, browser: string, cookies?: AstroCookies): Promise<{ userId: string; next: string; created: boolean }> {
-  if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in opens here soon.');
+  if (!linkOn(env)) throw new HttpError(503, 'Discord sign-in isn’t available right now.');
   const key = `discord:lstate:${str(state, 80)}`;
   const held = state ? await env.WAITLIST.get<{ login?: string; next: string; ok?: boolean }>(key, 'json') : null;
   if (!held?.login || !browser || held.login !== browser) throw new HttpError(400, 'That link expired. Try again.');

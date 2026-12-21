@@ -123,7 +123,7 @@ export async function invitesLeft(db: D1Database, user: SessionUser): Promise<nu
 
 export async function createInvite(env: Env, user: SessionUser, body: { note?: unknown; uses?: unknown; days?: unknown }) {
   const db = env.DB;
-  if (!(await hasTable(db, 'access_invites'))) throw new HttpError(503, 'Invitations open here soon.');
+  if (!(await hasTable(db, 'access_invites'))) throw new HttpError(503, 'Invitations aren’t available right now.');
   const admin = user.role === 'admin';
   const uses = admin ? Math.min(500, Math.max(1, Math.round(Number(body.uses) || 1))) : 1;
   const left = await invitesLeft(db, user);

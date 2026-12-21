@@ -48,7 +48,7 @@ const first = s.by.name.split(' ')[0];
           <label class="field"><span>Your project</span><textarea class="textarea" name="brief" maxlength="1500" placeholder="What you’re making, what you need, and when you need it."></textarea></label>
           <div data-status class="form-status"></div>
           <button class="btn-app btn-app--lg btn-app--block" type="submit">Send</button>
-          <p class="sv-fine">Asking is free. {first} replies with a proposal and nothing starts unless you accept.{!pay.on && ' Payments through Opus are coming soon. You two arrange payment yourselves; Opus does not handle, protect or guarantee it.'}</p>
+          <p class="sv-fine">Asking is free. {first} replies with a proposal and nothing starts unless you accept.{!pay.on && ' You two arrange payment yourselves; Opus does not handle, protect or guarantee it.'}</p>
         </form>
       ) : <div class="sv-ask"><h2>Paused</h2><p class="sv-fine">{first} is not taking requests for this right now.</p></div>}
       </aside>

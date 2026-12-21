@@ -1,7 +1,6 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import NotOpen from '@/components/layout/NotOpen.astro';
+// Charts is not built. Nothing unfinished is shown (Bogo 2026-12-21: no "Coming soon" anywhere), so the
+// address leads to Discover until the feature exists.
+export const prerender = false;
+return Astro.redirect('/discover', 302);
 ---
-<BaseLayout title="Charts" description="Opus Charts are not open yet." noindex>
-  <NotOpen title="Charts" what="City rankings from real Opus activity." next={{ href: '/discover', label: 'Go to Discover' }} />
-</BaseLayout>

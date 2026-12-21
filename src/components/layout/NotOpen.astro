@@ -1,17 +1,17 @@
 ---
 /**
- * One calm state for a surface that is planned and not open yet: what it is, that it is not open, one real next step.
- * Used for pages still reachable by address (Charts, Airplay, Venues, Verified). Never linked from navigation.
+ * One calm state for a page with nothing to do on it: what it is, one real next step. Used by Verified only
+ * (Charts, Airplay and Venues redirect to Discover: nothing unfinished is shown, Bogo 2026-12-21).
  */
 import '@/styles/app.css';
-interface Props { title: string; what: string; next: { href: string; label: string } }
-const { title, what, next } = Astro.props;
+interface Props { title: string; head: string; what: string; next: { href: string; label: string } }
+const { title, head, what, next } = Astro.props;
 ---
 <section class="app">
   <div class="pg pg--read">
     <header class="pg-head"><div><h1 class="pg-title">{title}</h1></div></header>
     <div class="state">
-      <h2>Not open yet</h2>
+      <h2>{head}</h2>
       <p>{what}</p>
       <div class="state__acts"><a class="btn-app" href={next.href}>{next.label}</a></div>
     </div>
