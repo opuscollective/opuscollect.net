@@ -61,7 +61,7 @@
 /* ---- where you are, desktop: polished metal behind the icon, no filled row ---- */
 @media (min-width: 961px) {
   html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand), html.is-signed-in .rail .rail__i--deskon { background: none; }
-  html.is-signed-in .rail .rail__ic > * { position: relative; z-index: 1; }
+  html.is-signed-in .rail .rail__ic > :not(.rail__b) { position: relative; z-index: 1; }
   html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic::before,
   html.is-signed-in .rail .rail__i--deskon .rail__ic::before { content: ''; position: absolute; inset: 5px 6px; border-radius: 12px; background: var(--sig-metal); box-shadow: var(--sig-metal-edge); }
   html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic svg:not(.opus-mark),

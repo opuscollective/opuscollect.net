@@ -14,6 +14,13 @@ export interface Overlap {
 
 export const NO_OVERLAP: Overlap = { connected: false, mutualCount: 0, mutuals: [], works: [] };
 
+/** How many people a member is connected to: accepted connections, each counted once. */
+export async function connectionCount(db: D1Database, userId: string): Promise<number> {
+  const r = await db.prepare("SELECT COUNT(DISTINCT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END) AS n FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'")
+    .bind(userId).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
 export async function overlap(db: D1Database, viewerId: string, ownerId: string): Promise<Overlap> {
   if (!viewerId || !ownerId || viewerId === ownerId) return NO_OVERLAP;
   const both = `WITH mine AS (SELECT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'),

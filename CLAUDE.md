@@ -340,7 +340,19 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **Picker** (`src/scripts/spec-picker.ts`, `.specp` in `system.css`): a search field and one group at a time behind tabs, used for the main role on `/start` and Edit profile; additional specialties are the same chips under group headings. World's filter groups them with `<optgroup>`.
 - **Portfolio profiles** (`portfolioMode` in `[handle].astro`): when the Primary Specialty is not a music role, the main column opens with the member's uploaded work shown whole in even columns (`.pfo`, "Portfolio", "Photos" for photographers and models), then their videos and links (highlights) at size; the small side Photos block is not drawn. `/account/photos` is titled Portfolio for them. Music profiles are unchanged. Non-music specialties are backed by portfolio uploads (`specialty-proof.ts`).
 
+## Profile: locked architecture (Bogo 2026-12-21: "I wouldn't authorize another fundamental redesign. I'd lock in this architecture and move into precision refinement"; preview PR, not in production)
+- Where this differs from any profile text above or below, this wins. Keep: banner, stacked identity, gold Founder, verification, online dot, two columns, minimal side bar. Refine; do not redesign.
+- **Header**: compact; under the city one line "N Connections · N Mutuals" (`connectionCount`, `overlap.ts`; accepted connections only, not drawn at 0 for visitors). Visitor actions are exactly Connect, Message, "···"; Request session is in "···" and in the Availability section.
+- **Tabs** centred: Overview, Works, Library, Photos. **Library = the member's Sounds**, through the same access rule as `/sounds`; others see the tab once it holds something they may hear, the owner always.
+- **Featured** (`.ftx`, `src/scripts/featured.ts`): the artwork's own glow, one play button, a waveform measured from the preview clip in the browser (a plain line until it is measured, never invented), up to three credits as links then "All N credits", Tracklist in place (`GET /api/works/<id>/tracks`), Share. Playback is the catalogue's preview clip, not the whole song. **Save for a release does not exist** (only Sounds can be saved): it needs a table, so ask Bogo first.
+- Section headings 20px / 600 in both columns. Photos lay out by count (`pf-ph--1..6`). Highlights use the full width of the side column.
+- **Messages is on the desktop rail again**, with the unread count (his word 2026-12-21: "Still too discreet. Move primary messaging access into the sidebar with an unread indicator"; supersedes 2026-12-19). The round button only closes an open inbox.
+- The page-bottom fade (`body::after`) is off on desktop profiles: it washed a white band across whatever stood at the window's foot.
+- `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
+
 # Part 2 — Reference and decision history
+
+- 2026-12-21: Bogo rated the profile 8/10 and locked its architecture (Part 1 "Profile: locked architecture"). My choices: Library means Sounds, Request session inside "···", three credits in Featured, removing the bottom fade on profiles only. Checked in local Chromium only (1440, 390) with a test tone; real previews, Safari and a real iPhone not checked.
 
 - 2026-12-20: Bogo: "Roll it out". The motion language moved from the playground into the product (Part 1, "Motion language"). My choices: which save results get the glass tile (publish, profile saves, Demo publish) and which stay toasts; the connection ring and the session's red rule are my in-app forms of his playground moments. Checked in local Chromium only (import at 390 and 1440, full and partial).
 
