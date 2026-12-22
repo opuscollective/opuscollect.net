@@ -186,7 +186,7 @@ async function behaviours(browser, st, w, h) {
     ok('Back closes drawer', await p.evaluate(() => document.querySelector('[data-drawer]').hidden), p.url().replace(BASE, ''));
     ok('focus returns to menu button', await p.evaluate(() => document.activeElement?.hasAttribute('data-drawer-open')));
     ok('page where it was after drawer', Math.abs((await p.evaluate(() => scrollY)) - y0) <= 2, `${y0} -> ${await p.evaluate(() => scrollY)}`);
-  } else ok('drawer present', false, 'no menu button on /account/world');
+  } else ok('no drawer (one navigation on phones since 2026-12-18)', await p.evaluate(() => !document.querySelector('[data-drawer]')));
   // A sheet: the report dialog is on every page.
   await p.goto(BASE + '/bogo-fixture', { waitUntil: 'load' }); await p.waitForTimeout(900);
   await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(150);

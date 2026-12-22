@@ -1,58 +1,46 @@
 ---
 /**
  * The member's phone shell (Bogo 2026-12-12: "a native consumer application rather than a responsive desktop website").
- * Three parts, at 960px and under, for signed-in members only (visitors keep the marketing header; desktop keeps the rail):
- *  1. One top bar: the menu (or Back on a deeper page), the page's name, Search and Messages. It replaces the site header.
- *  2. The tab bar along the bottom (`AppRail.astro`): Home, Discover, World, Sounds (was Demos), Sessions, each with its label.
- *  3. A drawer from the left: the member's identity, one short list of places, quieter rows, Sign out (`MEMBER_DRAWER` in site.ts).
+ * Two parts, at 960px and under, for signed-in members only (visitors keep the marketing header; desktop keeps the rail):
+ *  1. One compact top bar: the member's picture on the left (Back on a deeper page), the Opus symbol in the middle (the
+ *     page's name on a deeper page), the bell and Messages on the right. It replaces the site header. Search is Discover's.
+ *  2. The floating glass tab bar (`AppRail.astro`): Home, Discover, World, Sounds, Sessions. It is the ONE navigation
+ *     (Bogo 2026-12-18: "Remove the mobile sidebar and hamburger menu entirely"). There is no drawer: what it held
+ *     (profile, Network, Works, Studios, Settings, Invite, Help, Sign out) is behind the member's picture, `/account`.
  * Notifications stay one list, Home's "For you": the bell up here is its door and carries its count on phones.
  * Messages is the inbox icon beside it.
  * The bar's title follows the large-title habit of phone apps: while the page's own heading is on screen the bar stays
  * quiet, and it names the page once that heading has scrolled away, so a title is never shown twice.
  */
 import OpusMark from '../ui/OpusMark.astro';
-import { MEMBER_DRAWER, NAV_ICONS } from '@/data/site';
-import { DISCOVER_ENABLED } from '@/lib/features';
 import { SOUNDS_ENABLED } from '@/lib/sounds';
 
 interface Props { title?: string; discord?: boolean }
-const { title, discord = false } = Astro.props;
+const { title } = Astro.props;
 // A page shown in place of another (Home before the feed's tables exist) is named by the address that was asked for.
 const path = (Astro.originPathname || Astro.url.pathname).replace(/\/$/, '') || '/';
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
-// The pages a tab opens: they carry the menu. Everything deeper carries Back.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/account/yours': 'Your Opus', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
+// The pages a tab opens carry no Back. Everything deeper does.
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
 const root = ROOTS[path];
-// The wordmark stands in the top bar on the page a member lands on: Home.
-const isHome = path === '/account/world';
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
 const parent = under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
   : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/account/world' : '/world';
 const label = root ?? title ?? 'Opus';
-// A drawer row is lit on its own page and the pages under it; Settings (`/account`) only on itself, since Home lives under it too.
-const here = (href: string) => { const h = href.split('?')[0]!; return h !== '/me' && !href.includes('?') && (path === h || (h !== '/account' && under(h))); };
-
-const show = (l: { when?: string; discord?: boolean }) => (l.when !== 'discover' || DISCOVER_ENABLED) && (!l.discord || discord);
-const places = MEMBER_DRAWER.places.filter(show);
-const quiet = MEMBER_DRAWER.quiet.filter(show);
 ---
 <header class="mtop" data-mtop>
-  {/* Both faces of each end are always here and one is hidden, so the bar can follow a change of page without a reload
+  {/* Every face of each part is always here and one is hidden, so the bar can follow a change of page without a reload
       (src/scripts/soft-nav.ts) and keep its handlers and counts. */}
-  <button class="mtop__b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mdrawer" aria-haspopup="dialog" data-drawer-open hidden={!root}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    <b class="mtop__n mtop__n--dot" data-hdr-ses hidden></b>
-  </button>
-  <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
-  </a>
-  <a class="mtop__t mtop__brand" href="/account/world" aria-label="Opus Collective" hidden={!isHome}><OpusMark size={22} /><span class="wordmark">Opus Collective</span></a>
-  <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true" hidden={isHome}>{label}</p>
-  <div class="mtop__r">
-    <a class="mtop__b" href="/discover?focus=search" aria-label="Search Opus" data-mtop-search>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
+  <div class="mtop__l">
+    <a class="mtop__b mtop__me" href="/account" aria-label="You: profile and settings" data-mtop-me hidden={!root}><span class="rail__face st-blank" data-rail-face></span></a>
+    <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
     </a>
+  </div>
+  <a class="mtop__t mtop__brand" href="/account/world" aria-label="Opus Collective" hidden={!root}><OpusMark size={24} /></a>
+  <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true" hidden={!!root}>{label}</p>
+  <div class="mtop__r">
     <a class="mtop__b" href="/account/yours#for-you" aria-label="Notifications" aria-haspopup="dialog" data-mtop-bell data-notes-open>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg>
       <b class="mtop__n" data-hdr-home hidden></b>
@@ -64,114 +52,10 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   </div>
 </header>
 
-<div class="mdr" id="mdrawer" data-drawer hidden>
-  <div class="mdr__scrim" data-drawer-close></div>
-  <aside class="mdr__panel" role="dialog" aria-modal="true" aria-label="Menu" tabindex="-1" data-drawer-panel>
-    <div class="mdr__top">
-      <a class="mdr__me" href="/me">
-        <span class="rail__face st-blank" data-rail-face></span>
-        <span class="mdr__who"><b data-rail-name>Your profile</b><small>Profile</small></span>
-      </a>
-      <button class="mtop__b mdr__x" type="button" aria-label="Close menu" data-drawer-close>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
-    <nav class="mdr__nav" aria-label="Menu">
-      {[places, quiet].map((links, i) => (
-        <ul role="list" class:list={{ 'mdr__quiet': i === 1 }}>
-          {links.map((l) => (
-            <li hidden={l.services ? true : undefined} data-svc-row={l.services ? '' : undefined}><a href={l.href} aria-current={here(l.href) ? 'page' : undefined} data-drawer-dc={l.discord ? '' : undefined}>
-              {l.discord ? <i class="dc-mark mdr__ic" aria-hidden="true"></i> : <svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} />}
-              <span>{l.label}</span>
-              {l.discord && <small data-drawer-dc-l>Connect</small>}
-            </a></li>
-          ))}
-        </ul>
-      ))}
-      {/* While Sessions has a tab, its invitations and requests are one quiet row here only when something is waiting. */}
-      <ul role="list" class="mdr__wait"><li hidden><a href="/world?show=sessions" data-hdr-ses-link><svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.wave} /><span>Session requests</span><b class="mtop__n mdr__n" data-hdr-ses hidden></b></a></li></ul>
-    </nav>
-    <div class="mdr__foot">
-      <button type="button" class="mdr__out" data-logout><svg class="mdr__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.out} /><span>Sign out</span></button>
-    </div>
-  </aside>
-</div>
-
 <script>
-  import { lockScroll, unlockScroll, pinnedClearance } from '@/scripts/ui';
+  import { pinnedClearance } from '@/scripts/ui';
   const root = document.documentElement;
   const phone = matchMedia('(max-width: 960px)');
-  const drawer = document.querySelector<HTMLElement>('[data-drawer]');
-  const panel = drawer?.querySelector<HTMLElement>('[data-drawer-panel]');
-  const opener = document.querySelector<HTMLButtonElement>('[data-drawer-open]');
-
-  // ---- The drawer. Back (the button, the swipe, Android's key) closes it; a place chosen in it replaces its history
-  // entry, so Back from that place returns to where the member was, never to an open menu.
-  if (drawer && panel) {
-    const rest = () => [document.querySelector<HTMLElement>('main'), document.querySelector<HTMLElement>('[data-rail]'), document.querySelector<HTMLElement>('[data-mtop]')];
-    const isOpen = () => !drawer.hidden;
-    let timer = 0;
-    const open = () => {
-      if (isOpen() || !phone.matches) return;
-      clearTimeout(timer);
-      drawer.hidden = false;
-      void panel.offsetWidth; // start the slide from its closed place
-      drawer.classList.add('is-open'); root.classList.add('mdr-open'); lockScroll();
-      rest().forEach((el) => el?.setAttribute('inert', ''));
-      opener?.setAttribute('aria-expanded', 'true');
-      history.pushState({ ...(history.state ?? {}), mdr: 1 }, '');
-      panel.focus({ preventScroll: true });
-    };
-    const shut = (focus = true) => {
-      if (!isOpen()) return;
-      drawer.classList.remove('is-open'); root.classList.remove('mdr-open'); unlockScroll();
-      rest().forEach((el) => el?.removeAttribute('inert'));
-      opener?.setAttribute('aria-expanded', 'false');
-      clearTimeout(timer);
-      const done = () => { clearTimeout(timer); panel.removeEventListener('transitionend', onEnd); if (!drawer.classList.contains('is-open')) drawer.hidden = true; };
-      const onEnd = (ev: TransitionEvent) => { if (ev.target === panel && ev.propertyName === 'transform') done(); };
-      panel.addEventListener('transitionend', onEnd);
-      timer = window.setTimeout(done, 420); // fallback when no transition runs (reduced motion, hidden tab)
-      if (focus) opener?.focus({ preventScroll: true });
-    };
-    const close = () => { if (!isOpen()) return; if (history.state?.mdr) history.back(); else shut(); };
-    opener?.addEventListener('click', open);
-    drawer.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', close));
-    addEventListener('popstate', () => shut());
-    addEventListener('pageshow', (e) => { if (e.persisted) { shut(false); drawer.hidden = true; } });
-    phone.addEventListener('change', () => { if (!phone.matches) close(); });
-    drawer.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-      if (e.key !== 'Tab') return;
-      const f = [...panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')].filter((n) => n.offsetParent !== null);
-      const first = f[0], last = f[f.length - 1];
-      if (!first || !last) return;
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
-    // A place in the drawer: go there in the drawer's own history entry.
-    panel.addEventListener('click', (e) => {
-      const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
-      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
-      e.preventDefault();
-      const rep = !!history.state?.mdr;
-      // Without a reload where that is possible (src/scripts/soft-nav.ts): the drawer goes away as the place arrives.
-      if ((window as unknown as { opusGo?: (h: string, o?: { replace?: boolean }) => boolean }).opusGo?.(a.href, { replace: rep })) { shut(false); return; }
-      if (rep) location.replace(a.href); else location.assign(a.href);
-    });
-    // A swipe to the left puts it away, the way a drawer is expected to.
-    let x0 = 0, y0 = 0;
-    panel.addEventListener('touchstart', (e) => { x0 = e.touches[0]!.clientX; y0 = e.touches[0]!.clientY; }, { passive: true });
-    panel.addEventListener('touchend', (e) => { const t = e.changedTouches[0]!; if (x0 - t.clientX > 64 && Math.abs(t.clientY - y0) < 48) close(); }, { passive: true });
-    // Discord: "Connect" until it is linked, then the member's Discord name.
-    const dc = (name: string | null | undefined) => { const l = panel.querySelector<HTMLElement>('[data-drawer-dc-l]'); if (l) l.textContent = name || 'Connect'; };
-    try { const saved = localStorage.getItem('opus.rail.me'); if (saved) dc((JSON.parse(saved) as { discord?: string | null }).discord); } catch { /* private window */ }
-    addEventListener('opus:me', (e) => dc((e as CustomEvent<{ discord: string | null }>).detail.discord));
-    // Services shows only where the server says it is on (the tables exist and, on production, it is switched on).
-    const svc = (on: unknown) => document.querySelectorAll<HTMLElement>('[data-svc-row]').forEach((r) => { r.hidden = on !== true; });
-    try { const saved = localStorage.getItem('opus.rail.me'); if (saved) svc((JSON.parse(saved) as { services?: boolean }).services); } catch { /* private window */ }
-    addEventListener('opus:me', (e) => svc((e as CustomEvent<{ services?: boolean }>).detail.services));
-  }
 
   // ---- Back: the page the member came from, when there is one inside Opus; else the place this page belongs to.
   document.querySelector<HTMLAnchorElement>('[data-mtop-back]')?.addEventListener('click', (e) => {
@@ -182,16 +66,6 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   });
 
   // ---- The bell opens the notifications sheet (NotesSheet.astro, [data-notes-open]); its link is the fallback.
-
-  // ---- Search: World's own search field, focused. Already in World, no page load.
-  document.querySelector<HTMLAnchorElement>('[data-mtop-search]')?.addEventListener('click', (e) => {
-    const q = document.querySelector<HTMLInputElement>('.world [data-q]');
-    if (!q || !phone.matches) return;
-    e.preventDefault();
-    // In Sessions the field is put away: go back to World first (that is a step back in history), then focus.
-    if (document.querySelector('[data-world]')?.hasAttribute('data-sessions')) { window.dispatchEvent(new CustomEvent('opus:sessions', { detail: false })); setTimeout(() => q.focus(), 220); }
-    else q.focus();
-  });
 
   // ---- The title: quiet while the page's own heading is on screen, shown once it has scrolled under the bar.
   const t = document.querySelector<HTMLElement>('[data-mtop-title]');
@@ -253,7 +127,7 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
   };
   addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null;
-    if (!phone.matches || !el?.getBoundingClientRect || el.closest('[data-rail], [data-mtop], [data-drawer], .om, dialog')) return;
+    if (!phone.matches || !el?.getBoundingClientRect || el.closest('[data-rail], [data-mtop], .om, dialog')) return;
     lastFocus = el;
     clear();
     if (typing()) setTimeout(clear, 320); // once the keyboard has risen
@@ -262,70 +136,30 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
 </script>
 
 <style is:global>
-  .mtop, .mdr { display: none; }
+  .mtop { display: none; }
 
   @media (max-width: 960px) {
     /* One top bar for members: the site header steps aside. The bar's height includes the notch when Opus runs from the home screen. */
     html.is-signed-in { --hdr-h: calc(52px + env(safe-area-inset-top)); }
     .is-signed-in .hdr { display: none !important; }
     .is-signed-in body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
-    .is-signed-in .mtop { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px; position: sticky; top: 0; z-index: var(--z-header);
+    .is-signed-in .mtop { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; position: sticky; top: 0; z-index: var(--z-header);
       height: var(--hdr-h); padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
       background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); border-bottom: 1px solid var(--line-faint); }
     .mtop__b { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .mtop__b:active { background: var(--nav-hover); }
     .mtop__b:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
     .mtop__b svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
-    .mtop__t { margin: 0; min-width: 0; padding-left: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 17px; font-weight: var(--fw-title, 600); letter-spacing: -0.015em;
+    .mtop__b[hidden], .mtop__t[hidden] { display: none; }
+    .mtop__l { display: flex; align-items: center; min-width: 0; }
+    .mtop__me .rail__face { width: 30px; height: 30px; }
+    .mtop__t { grid-column: 2; margin: 0; min-width: 0; max-width: 56vw; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 17px; font-weight: var(--fw-title, 600); letter-spacing: -0.015em;
       transition: opacity var(--m-hover, .16s) var(--m-ease, ease), transform var(--m-hover, .16s) var(--m-ease, ease); }
     .mtop__t.is-quiet { opacity: 0; transform: translateY(4px); }
-    .mtop__brand { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; text-decoration: none; }
-    .mtop__brand .wordmark { font-size: 12px; letter-spacing: 0.130em; white-space: nowrap; }
-    @media (max-width: 379px) { .mtop__brand .wordmark { display: none; } }
-    .mtop__r { display: flex; align-items: center; }
+    .mtop__brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; text-decoration: none; }
+    .mtop__r { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; }
     .mtop__n { position: absolute; top: 4px; right: 2px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
     .mtop__n[hidden] { display: none; }
-    /* On the menu button a waiting session invite is a dot, not a second number. */
-    .mtop__n--dot { top: 9px; right: 8px; min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; }
-
-    /* The drawer. */
-    .is-signed-in .mdr:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 90; }
-    .mdr__scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .46); opacity: 0; transition: opacity .24s var(--m-ease, ease); touch-action: none; }
-    .mdr__panel { position: absolute; inset: 0 auto 0 0; display: flex; flex-direction: column; width: min(86vw, 340px); padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
-      background: var(--bg); border-right: 1px solid var(--line-faint); box-shadow: var(--shadow-pop); outline: 0; overflow: hidden; transform: translateX(-102%); transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
-    .mdr.is-open .mdr__scrim { opacity: 1; }
-    .mdr.is-open .mdr__panel { transform: none; }
-    html[data-motion='off'] .mdr__panel, html[data-motion='off'] .mdr__scrim, html[data-motion='reduced'] .mdr__panel { transition-duration: .01s; }
-    .mdr__top { display: flex; align-items: center; gap: 4px; padding: 10px 6px 10px 16px; border-bottom: 1px solid var(--line-faint); }
-    .mdr__me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--text); text-decoration: none; }
-    .mdr__me .rail__face { flex: none; width: 48px; height: 48px; }
-    .mdr__who { display: grid; min-width: 0; }
-    .mdr__who b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
-    .mdr__who small { font-size: 13.500px; color: var(--text-2); }
-    /* The identity stays at the top and Sign out at the foot; the places between them scroll. */
-    .mdr__nav { flex: 1; min-height: 0; padding: 6px 8px 10px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-    .mdr__top, .mdr__foot { flex: none; }
-    @media (max-height: 520px) { .mdr__panel { overflow-y: auto; overscroll-behavior: contain; } .mdr__nav { flex: none; overflow: visible; } }
-    /* The places: the More menu's pitch (56px rows, a 24px line icon, 16px labels), no group headings. */
-    .mdr__nav ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-    .mdr__nav ul + ul { margin-top: 8px; }
-    .mdr__nav a, .mdr__out { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; }
-    .mdr__nav a:active, .mdr__out:active { background: var(--nav-hover); }
-    .mdr__nav a[aria-current] { background: color-mix(in srgb, var(--text) 7%, transparent); font-weight: 600; }
-    .mdr__nav a:focus-visible, .mdr__me:focus-visible, .mdr__out:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-    .mdr__nav a span, .mdr__out span { flex: 1; min-width: 0; }
-    .mdr__nav a small { max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.500px; font-weight: 400; color: var(--text-2); }
-    .mdr__ic { flex: none; width: 24px; height: 24px; color: currentColor; }
-    svg.mdr__ic { fill: none; stroke: currentColor; stroke-width: 1.750; stroke-linecap: round; stroke-linejoin: round; }
-    i.mdr__ic { color: var(--dc); font-size: 24px; }
-    /* Invite and Help are quieter: the same pitch, softer ink, one hairline above them. */
-    .mdr__quiet { padding-top: 8px; border-top: 1px solid var(--line-faint); }
-    .mdr__quiet a { color: var(--text-2); }
-    .mdr__n { position: static; box-shadow: none; }
-    .mdr__wait { margin-top: 8px !important; }
-    .mdr__wait:not(:has(li:not([hidden]))) { display: none; }
-    .mdr__foot { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-faint); }
-
     /* Typing: the tab bar steps aside (see the script). */
     html.kb-open .rail { display: none !important; }
 
