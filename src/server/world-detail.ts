@@ -129,7 +129,8 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
       song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,
       workedWith: seen.size ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
       groups: groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })),
-      connections: await connectionCount(db, r.owner_user_id).catch(() => undefined),
+      // The count is the member's to show: with Connections switched off on their page nobody else is sent it.
+      connections: own || (page && !page.hide.includes('connections')) ? await connectionCount(db, r.owner_user_id).catch(() => undefined) : undefined,
       // Their own card: nobody connects with themselves. The owner edits, or opens the page everyone else sees.
       own: own || undefined,
       actions: {

@@ -27,6 +27,7 @@ export { checkRef, type Attachable, type FeedRef };
 import { revokedOwners } from './directory';
 import { mediaUrl } from './profiles';
 import { notify } from './notify';
+import { track } from './track';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, randomId, str } from './util';
@@ -227,7 +228,7 @@ export async function getPostView(env: Env, viewer: SessionUser, id: string): Pr
 /* ---------- answering a post ---------- */
 
 /** The post, when this member may answer it: it is up, its author is published, and nobody is blocked. */
-async function reachable(env: Env, viewer: SessionUser, id: unknown): Promise<{ id: string; user_id: string }> {
+export async function reachable(env: Env, viewer: SessionUser, id: unknown): Promise<{ id: string; user_id: string }> {
   const db = env.DB;
   if (!(await socialReady(db))) throw new HttpError(503, 'The feed isn’t available right now.');
   // Reading the feed is for confirmed members, the same bar as the public Sounds list.
@@ -254,7 +255,7 @@ export async function setLike(env: Env, user: SessionUser, id: unknown, on: unkn
     // The row and the stored count change together, and the count is counted, never stepped: two taps at once, or a
     // request that fails half-way, cannot leave it wrong.
     const [made] = await db.batch([db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)').bind(p.id, user.id, now()), LIKES(db, p.id)]);
-    if (made?.meta.changes) await notify(env, p.user_id, 'post_like', user.id, p.id, { href: postHref(p.id) }, { once: true });
+    if (made?.meta.changes) { await notify(env, p.user_id, 'post_like', user.id, p.id, { href: postHref(p.id) }, { once: true }); await track(env, user.id, 'post_liked'); }
   } else {
     await db.batch([db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?').bind(p.id, user.id), LIKES(db, p.id)]);
   }
@@ -267,7 +268,8 @@ export async function setSave(env: Env, user: SessionUser, id: unknown, on: unkn
   if (on) {
     const p = await reachable(env, user, id);
     await limit(db, `save:${user.id}`, 500, DAY);
-    await db.prepare('INSERT OR IGNORE INTO post_saves (user_id, post_id, created_at) VALUES (?, ?, ?)').bind(user.id, p.id, now()).run();
+    const made = await db.prepare('INSERT OR IGNORE INTO post_saves (user_id, post_id, created_at) VALUES (?, ?, ?)').bind(user.id, p.id, now()).run();
+    if (made.meta.changes) await track(env, user.id, 'post_saved');
   } else {
     if (!(await socialReady(db))) throw new HttpError(503, 'The feed isn’t available right now.');
     await db.prepare('DELETE FROM post_saves WHERE user_id = ? AND post_id = ?').bind(user.id, str(id, 60)).run();
@@ -319,6 +321,7 @@ export async function addComment(env: Env, user: SessionUser, postId: unknown, b
   ]);
   const href = postHref(p.id);
   await notify(env, p.user_id, 'post_comment', user.id, p.id, { href });
+  await track(env, user.id, 'post_commented');
   if (parent && parent.user_id !== p.user_id) await notify(env, parent.user_id, 'post_reply', user.id, p.id, { href });
   const me = await db.prepare(`SELECT ${MEMBER_COLS} FROM profiles p WHERE p.owner_user_id = ? AND p.kind = 'musician' AND p.status = 'published'`).bind(user.id).first<MemberRow>();
   const n = await db.prepare('SELECT comment_count AS n FROM posts WHERE id = ?').bind(p.id).first<{ n: number }>();
@@ -360,6 +363,7 @@ export async function setFollow(env: Env, user: SessionUser, handle: unknown, on
     const me = await db.prepare("SELECT handle FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first<{ handle: string }>();
     await notify(env, target.owner_user_id, 'follow', user.id, user.id, { href: me ? '/' + me.handle : undefined }, { once: true });
     await audit(db, user.id, 'follow.add');
+    await track(env, user.id, 'follow_added');
   }
   return { following: true };
 }

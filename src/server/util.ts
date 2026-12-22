@@ -60,3 +60,28 @@ export async function audit(db: D1Database, userId: string | null, action: strin
   // Before migration 0030 the table isn't there: the insert fails quietly and nothing else is affected.
   if (ev) await db.prepare('INSERT INTO product_events (user_id, name, at) VALUES (?, ?, ?)').bind(userId, ev, now()).run().catch(() => {});
 }
+
+/**
+ * The body of an upload, never more than `max` bytes of it read (about twice that in memory while the pieces are joined). A declared length over the limit is refused before
+ * anything is read; a body with no declared length (chunked) is read in pieces and dropped the moment it passes the
+ * limit, so nobody can make the Worker hold a large file by leaving the length out.
+ */
+export async function readCapped(request: Request, max: number, tooBig: string): Promise<Uint8Array> {
+  const declared = Number(request.headers.get('content-length') ?? NaN);
+  if (declared > max) throw new HttpError(413, tooBig);
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => undefined); throw new HttpError(413, tooBig); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.byteLength; }
+  return out;
+}

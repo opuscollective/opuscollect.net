@@ -73,6 +73,7 @@ const ICON: Record<string, string> = {
   network: '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/>',
   services: '<rect x="3.500" y="7.500" width="17" height="12" rx="2"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 13h17"/>',
   city: GLYPH.pin!,
+  following: '<circle cx="9.500" cy="8" r="3.500"/><path d="M3 20c.600-3.600 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500M18.500 8v6M15.500 11h6"/>',
   saved: '<path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-4.200L6 20V5.500a1 1 0 0 1 1-1z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
 };
@@ -84,7 +85,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
   { k: 'studio', t: 'Studios', href: '/business' },
   { k: 'groups', t: 'Groups', href: '/clans/mine' },
   { k: 'city', t: 'Cities', href: '/world/cities' },
-  ...(social ? [{ k: 'saved', t: 'Saved posts', href: '/account/world?tab=saved' }] : []),
+  ...(social ? [{ k: 'saved', t: 'Saved', href: '/account/world?tab=saved' }, { k: 'following', t: 'Following', href: '/account/following' }] : []),
   { k: 'settings', t: 'Settings', href: '/account' },
 ];
 ---

@@ -9,7 +9,7 @@ import { SOCIALS, SOCIAL_KEYS, expandHandle, type SocialKey } from '@/data/socia
 import { RESERVED, checkUsername } from '@/server/usernames';
 import { SPECIALTY_KEYS, type Specialty } from '@/data/specialties';
 import { GENRES } from '@/data/genres';
-import { HttpError, audit, now, randomId, str } from './util';
+import { HttpError, audit, now, randomId, readCapped, str } from './util';
 import { limit } from './ratelimit';
 import { ImageFileError, stripJpeg, stripWebp } from '@/lib/image-strip';
 import type { SessionUser } from './session';
@@ -340,11 +340,8 @@ export async function uploadImage(env: Env, user: SessionUser, request: Request,
 
 /** Reads an uploaded image, checks its real bytes, and strips all metadata (including GPS). */
 export async function cleanUpload(request: Request): Promise<{ clean: Uint8Array; ext: string; type: string }> {
-  const len = Number(request.headers.get('content-length') || 0);
-  if (len > MAX_BYTES) throw new HttpError(413, 'Images must be 5 MB or smaller.');
   const type = (request.headers.get('content-type') || '').split(';')[0]!.trim();
-  const raw = new Uint8Array(await request.arrayBuffer());
-  if (raw.length > MAX_BYTES) throw new HttpError(413, 'Images must be 5 MB or smaller.');
+  const raw = await readCapped(request, MAX_BYTES, 'Images must be 5 MB or smaller.');
   if (raw.length < 100) throw new HttpError(400, 'That image is empty.');
   // Check the actual bytes, not just the declared type.
   if (raw[0] === 0xff && raw[1] === 0xd8 && type === 'image/jpeg') return { clean: stripJpegMetadata(raw), ext: 'jpg', type };

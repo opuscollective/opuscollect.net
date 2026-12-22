@@ -67,7 +67,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 2h-15z"/><path d="M10 21h4"/></svg>
         {waiting > 0 && <i aria-hidden="true"></i>}
       </a>
-      <a class="hj-top__me" href="/me" aria-label="Your profile"><Fragment set:html={facePic(photo)} /></a>
+      <a class="hj-top__me" href="/account/yours" aria-label="Your Opus: requests, saved posts and your places" title="Your Opus"><Fragment set:html={facePic(photo)} /></a>
     </div>
     <div class="pg fd" data-feed>
       <div class="fd__main">
@@ -75,8 +75,11 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
         {tab === 'saved' ? (
           <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
         ) : (
-          <div class="fd-tabs" role="tablist" aria-label="Feed">
-            {TABS.map((x) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={tab === x.k ? 'true' : 'false'} tabindex={tab === x.k ? 0 : -1} data-feed-tab={x.k}>{x.t}</button>)}
+          <div class="fd-tabs">
+            <div class="fd-tabs__l" role="tablist" aria-label="Feed">
+              {TABS.map((x) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={tab === x.k ? 'true' : 'false'} tabindex={tab === x.k ? 0 : -1} data-feed-tab={x.k}>{x.t}</button>)}
+            </div>
+            {canPost && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PLUS} />}
           </div>
         )}
         {tab !== 'saved' && (canPost
@@ -135,11 +138,10 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
           </section>
         )}
         <nav class="fd-doors" aria-label="More">
-          <a href="/account/world?tab=saved">Saved</a><a href="/account/following">Following</a><a href="/network">Connections</a><button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>
+          <a href="/account/yours">Your Opus</a><a href="/account/world?tab=saved">Saved</a><a href="/account/following">Following</a><a href="/network">Connections</a><button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>
         </nav>
       </aside>
     </div>
-    {canPost && tab !== 'saved' && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PLUS} />}
   </section>
   <FeedKit photo={photo} composer={canPost} />
   <dialog class="sheet" id="fd-how" aria-labelledby="fd-how-h">

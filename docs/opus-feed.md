@@ -120,3 +120,41 @@ Assumptions per daily active member: 6 visits, 3 feed pages each, about 150 Work
 6. Add to Home Screen, open from the icon: signed in, no browser bars, safe areas respected at the top and above the tab bar, audio continues across pages.
 7. Rotate to landscape and back; nothing overlaps.
 8. Like, repost and save respond at once; double taps do not double count.
+
+
+## 10. Release readiness after the product review (2026-12-22, 1:05 PM CT)
+
+Bogo's review: direction approved, production pending eight blockers. Evidence for each. "Local" means a local build with a local database in Chromium; "preview D1" and "production D1" are the real Cloudflare databases, queried directly.
+
+| Blocker | State | Evidence |
+| --- | --- | --- |
+| Deployed preview and real D1 behaviour | Partly | Preview D1 queried: migration 0050 recorded, the four new tables, `posts.activity` and the index `posts_activity_once` are there. Cloudflare's preview build of the branch succeeds. The preview site itself cannot be opened from the build sandbox: Bogo's device pass (section 9) is the check. |
+| Real iPhone Safari and installed PWA | Open, his | Cannot be done from here. Checklist in section 9. |
+| Moderated media by direct address | Fixed | Post pictures were public by address. They are now served only to a signed-in member who may read the post (`src/pages/media/[...key].ts`: `getPost`, and `reachable` for feed posts), privately cached; a hidden or deleted post answers 404 to everyone, its author too. Audio already went through the rule. A hidden post's audio no longer counts against the 500 MB allowance. `verify-release.mjs` section 1 (13 checks). |
+| Reposting from unpublished profiles | Fixed | The reposter must be confirmed and published (`poster`); the original must pass `reachable` (visible, author published and not revoked, no block either way). `verify-release.mjs` section 2 (6 checks). |
+| Existing posts that become visible | Nothing to review | Production D1, read only, 2026-12-22: `posts` 0 rows, `post_media` 0 rows. Nothing existing can appear. |
+| Upload limits, oversized files, missing length | Fixed | `readCapped` (util.ts) reads with a ceiling whether or not a length is declared: audio 10 MB, pictures 5 MB (every image upload on the site). The 500 MB allowance is counted from the real size. `verify-release.mjs` section 3 (9 checks: declared oversize, undeclared oversize, empty, allowance with no length, not-a-picture). |
+| Writes with no Origin header | Confirmed and tightened | A foreign `Origin` is refused (403). With no `Origin`, the browser's `Sec-Fetch-Site` is read and anything but same-origin is refused. A request with neither is not from a browser page; the session cookie is `SameSite=Lax`, so no other site can make a member's browser send it on a write. `verify-release.mjs` section 4 (6 checks). |
+| Migration and rollback on preview | Shown | From scratch (all migrations in order, two older post rows in place): rows kept, counts 0, nothing lost; a second run of 0050 stops at its first statement and changes nothing. Rollback drill on the preview D1 with three temporary rows: the rollback statement took the two wordless audio / shared posts off the feed and left the text post, the restore put them back, the rows were deleted. Order for production: apply 0050, then merge. To undo: set `FEED_ENABLED = false` (Home, profiles and the posts API return to before; the new tables stay unused), after running the statement in section 7. |
+
+Also done in this pass
+- **Personal space**: Saved, Following, Requests and the member's places are in **Your Opus** (`/account/yours`), not Settings. Doors: the member's picture at the top right of Home, the first drawer row on phones (where the Home row stood before Home became the feed), the right column on wide screens, the bell's fallback. No new rail item or tab.
+- **Connection visibility**: a Connections switch in Edit profile's sections. Off = nobody else is sent the faces or the count, on the profile or the World card; mutual connections are still shown to the people who share them.
+- **Phone compose button** is in the tabs' row; nothing floats over posts or the player.
+- **Counts for participation** (`product_events`: member, name, time; nothing about which post, whose, or what was seen or played): `post_published`, `post_liked`, `post_commented`, `post_reposted`, `post_saved`, `follow_added`, beside the existing `connection_sent`, `connection_accepted`, `session_started`, `demo_request`. A repeated like adds a row: read them as distinct members per week. Not built: an Insights view of these, and attribution of a connection or Session to the post it came from (needs a decision on what is acceptable to keep).
+- Independent review of this pass: one blocker (the World card API still returned a hidden connection count), fixed; its other findings fixed (text posts were not counted, pictures now follow the post's full rule, repost errors no longer hidden).
+
+Kept for after the first release, by his instruction (no video, no automatic activity)
+- Actionable creative objects as the feed's direction; Library sound publishing first, then collaborations, Sessions, releases, confirmed credits, paid opportunities. Before any activity is switched on: member-controlled publishing and opt-out, visibility enforcement, duplicate prevention (the unique index exists), eligibility checks in `postActivity`, a ranking cap per kind.
+- Complementary specialties in For You (a vocalist shown producers), as a second small weight beside "same specialty".
+- One player for the whole platform: Sounds pages, profile tracklists and Apple previews move onto the shell player (`window.opusPlayer`).
+- Connection requests stay independent of message acceptance (unchanged; nothing in this work ties them).
+
+Unresolved limitations
+- Not verified anywhere real: iOS Safari, the installed PWA, a real iPhone, the deployed preview over the network.
+- Never run against real D1 under load; the preview database is nearly empty.
+- An empty filtered page can show the empty state above later posts; Following walks recent posts (fine at this size).
+- A picture already downloaded stays in that browser's cache for up to five minutes after a removal.
+- If the page settings cannot be read, the Connections switch is treated as on.
+
+Checks, final build: unit tests 428; `verify.mjs` 62; `verify-pre.mjs` 131; `verify-more.mjs` 25; `verify-release.mjs` 38; `shoot.mjs` 24. All pass.

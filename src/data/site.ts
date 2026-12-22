@@ -193,6 +193,9 @@ export const MEMBER_MORE = [
 type DrawerLink = { label: string; href: string; icon: string; when?: 'discover'; discord?: boolean; services?: boolean };
 export const MEMBER_DRAWER: { places: DrawerLink[]; quiet: DrawerLink[] } = {
   places: [
+    // The member's personal space (requests, saved posts, following, their places): Home is the feed, so this row
+    // stands where the Home row stood. Product review 2026-12-22: personal activity is not a setting.
+    { label: 'Your Opus', href: '/account/yours', icon: 'user' },
     // Network left the phone tab bar (Bogo 2026-12-14); it leads the drawer, and is on Home and profiles.
     { label: 'Network', href: '/network', icon: 'network' },
     { label: 'Works', href: '/works/mine', icon: 'disc' },

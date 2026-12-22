@@ -15,7 +15,8 @@ import { cleanUpload, mediaUrl } from './profiles';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { notify } from './notify';
-import { HttpError, now, randomId, str } from './util';
+import { track as countEvent } from './track';
+import { HttpError, now, randomId, readCapped, str } from './util';
 
 /** Whether migration 0050 (audio, references, stored counts) has reached this database. */
 let social: Promise<boolean> | null = null;
@@ -193,6 +194,8 @@ export async function createPost(env: Env, user: SessionUser, body: Record<strin
   } else {
     await db.prepare('INSERT INTO posts (id, user_id, body, session_id, on_feed, status, created_at) VALUES (?, ?, ?, NULL, 1, ?, ?)').bind(id, user.id, words, draft ? 'draft' : 'visible', now()).run();
   }
+  // Words alone, or a shared thing, are up at once; a post waiting for a file is counted when it is published.
+  if (!draft) await countEvent(env, user.id, 'post_published');
   return { id, draft };
 }
 
@@ -212,7 +215,7 @@ export async function addPicture(env: Env, user: SessionUser, id: string, reques
   await limit(db, `postpic:${user.id}`, 80, 3_600_000);
   const { clean, ext, type } = await cleanUpload(request);
   const key = `po/${id}/pic-${randomId(12)}.${ext}`;
-  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined);
+  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'private, max-age=300' } }).then(() => undefined);
   await db.prepare('INSERT INTO post_media (id, post_id, key, position, created_at) VALUES (?, ?, ?, ?, ?)').bind(randomId(), id, key, n, now()).run();
   return { ok: true };
 }
@@ -231,14 +234,15 @@ export async function addAudio(env: Env, user: SessionUser, id: string, request:
   const mime = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
   const ext = DEMO_AUDIO[mime];
   if (!ext) throw new HttpError(415, 'Audio only: MP3, M4A, WAV, FLAC, AIFF or OGG.');
-  const declared = Number(request.headers.get('content-length') ?? 0);
-  if (declared > FEED.audioMaxBytes) throw new HttpError(413, 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
+  const tooBig = 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.';
   await limit(db, `postaudio:${user.id}`, 30, 86_400_000);
-  // One allowance for all the audio a member keeps on posts, like the one for Sounds.
-  const held = (await db.prepare('SELECT COALESCE(SUM(audio_bytes), 0) AS n FROM posts WHERE user_id = ? AND audio_key IS NOT NULL').bind(user.id).first<{ n: number }>())?.n ?? 0;
-  if (held + declared > FEED.audioAccountBytes) throw new HttpError(413, 'You’ve reached the audio allowance for posts. Delete an older audio post to add another.');
-  const buf = new Uint8Array(await request.arrayBuffer());
-  if (!buf.byteLength || buf.byteLength > FEED.audioMaxBytes) throw new HttpError(413, 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
+  // Read with a ceiling: a file over the limit is dropped whether or not it declared its length.
+  const buf = await readCapped(request, FEED.audioMaxBytes, tooBig);
+  if (!buf.byteLength) throw new HttpError(400, 'That file is empty.');
+  // One allowance for all the audio a member keeps on posts, like the one for Sounds; counted from the real size.
+  // A post a moderator hid keeps its file for the record and no longer counts.
+  const held = (await db.prepare("SELECT COALESCE(SUM(audio_bytes), 0) AS n FROM posts WHERE user_id = ? AND audio_key IS NOT NULL AND status != 'removed'").bind(user.id).first<{ n: number }>())?.n ?? 0;
+  if (held + buf.byteLength > FEED.audioAccountBytes) throw new HttpError(413, 'You’ve reached the audio allowance for posts. Delete an older audio post to add another.');
   if (!sniffAudio(buf.subarray(0, 64), ext)) throw new HttpError(415, 'That file isn’t audio we can play.');
   const key = `po/${id}/audio-${randomId(12)}.${ext}`;
   await env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime, cacheControl: 'private, no-store' } });
@@ -256,6 +260,8 @@ export async function publishPost(env: Env, user: SessionUser, id: string) {
     if (au?.audio_ms && !au.audio_key) { await removePost(env, user, id); throw new HttpError(400, 'The audio didn’t upload. Try again.'); }
     if (!n && !p.body && !au?.audio_key) { await removePost(env, user, id); throw new HttpError(400, 'The picture didn’t upload. Try again.'); }
     await db.prepare("UPDATE posts SET status = 'visible', created_at = ? WHERE id = ?").bind(now(), id).run();
+    // Only what goes to the feed is counted: a note kept inside a Session is not participation in the feed.
+    if (!p.session_id) await countEvent(env, user.id, 'post_published');
   }
   return { ok: true, id };
 }
@@ -289,8 +295,11 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
     return { reposted: false, reposts: postId ? await count(postId) : undefined };
   }
   if (had) return { reposted: true, reposts: postId ? await count(postId) : undefined };
+  // With the feed on, a post can be reposted only by someone who may see it: the same rule as every other action
+  // (visible, its author published and not revoked, nobody blocked either way).
   const owner = postId
-    ? await db.prepare(`SELECT o.user_id FROM posts o WHERE o.id = ? AND ${ORIGINAL} AND o.on_feed = 1`).bind(id).first<{ user_id: string }>()
+    ? (await (await import('./feed')).socialReady(db)) ? await (await import('./feed')).reachable(env, user, id)
+      : await db.prepare(`SELECT o.user_id FROM posts o WHERE o.id = ? AND ${ORIGINAL} AND o.on_feed = 1`).bind(id).first<{ user_id: string }>()
     : (await feedbackReady(db)) ? await db.prepare("SELECT user_id FROM feedback_tracks WHERE id = ? AND status = 'open'").bind(id).first<{ user_id: string }>() : null;
   if (!owner) throw new HttpError(404, 'That isn’t available.');
   if (owner.user_id === user.id) throw new HttpError(400, 'It’s already on your feed.');
@@ -299,7 +308,7 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
   const ins = db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now());
   if (rich && postId) {
     const [made] = await db.batch([ins, REPOSTS(db, postId)]);
-    if (made?.meta.changes) await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId }, { once: true });
+    if (made?.meta.changes) { await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId }, { once: true }); await countEvent(env, user.id, 'post_reposted'); }
   } else await ins.run();
   return { reposted: true, reposts: postId ? await count(postId) : undefined };
 }

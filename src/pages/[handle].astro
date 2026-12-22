@@ -112,12 +112,15 @@ const feedOn = await socialReady(db).catch(() => false);
 const social = feedOn && !!viewer;
 const canFollow = social && !isOwner && p.status === 'published' && !!rel && rel.state !== 'blocked' && rel.state !== 'unavailable';
 const { following, followsYou } = canFollow ? await followState(db, viewer!.id, ownerId).catch(() => ({ following: false, followsYou: false })) : { following: false, followsYou: false };
-const faces = social && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
+// The member decides whether others see who they are connected to (Edit profile, Sections). The rule is applied here,
+// on the server: with it off, nobody else is sent the faces or the count.
+const cxOpen = isOwner || !page.hide.includes('connections');
+const faces = social && cxOpen && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
 // Under the location: how many people they are connected to, and how many of those the viewer knows. Real accepted
 // connections only, for members only. Nobody else is shown a zero; the owner sees theirs, as the door to their Network.
-const connN = viewer ? await connectionCount(db, ownerId).catch(() => 0) : 0;
+const connN = viewer && cxOpen ? await connectionCount(db, ownerId).catch(() => 0) : 0;
 // The member's record: releases they put out, plus releases where they confirmed a credit.
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
@@ -516,7 +519,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
         highlights={p.portfolio.filter((h) => recognise(h.url)).map((h) => ({ id: highlightId(h.url), title: h.title || recognise(h.url)!.source, sub: recognise(h.url)!.source }))}
         demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
-        sections={([['demos', 'Sounds', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0 || hasPosts], ['cities', 'Cities', showCities]] as [string, string, boolean][]).filter((x) => !(feedOn && x[0] === 'cities') && (x[2] || page.hide.includes(x[0]))).map((x) => [x[0], x[1]])} />}
+        sections={([['demos', 'Sounds', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0 || hasPosts], ['cities', 'Cities', showCities], ['connections', 'Connections', social]] as [string, string, boolean][]).filter((x) => !(feedOn && x[0] === 'cities') && (x[2] || page.hide.includes(x[0]))).map((x) => [x[0], x[1]])} />}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
@@ -915,7 +918,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </section>
             )}
             {faces.length > 0 && (
-              <section class="pf-sec pf-sec--s" aria-labelledby="h-cx">
+              <section class="pf-sec pf-sec--s" aria-labelledby="h-cx" data-sec="connections" hidden={hid('connections')}>
                 <div class="pf-sec__h"><h2 id="h-cx">Connections</h2>{shared.mutualCount > 0 && <small>{shared.mutualCount} mutual</small>}</div>
                 <ul class="pf-cx" role="list" data-cx>{faces.map((f) => (
                   <li data-pid={f.pid}><a href={'/' + f.handle} aria-label={f.name} title={f.name}><Fragment set:html={facePic(f.photo, '', true)} /></a></li>

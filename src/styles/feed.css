@@ -29,14 +29,16 @@
 .fd-new__go { flex: none; display: inline-flex; align-items: center; height: var(--h-ctl-sm); padding: 0 16px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); }
 .fd-new:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
 
-/* Phones: one round button above the tab bar. */
+/* Phones: New post is one quiet round button at the end of the tabs' row. It stays with the tabs, so it never
+   stands over a post, the player or the tab bar (it used to float over the feed). */
+.fd-tabs__l { display: contents; }
 .fd-fab { display: none; }
 @media (max-width: 960px) {
-  .fd-fab { position: fixed; z-index: 44; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 16px); display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), bottom var(--m-control) var(--m-ease); }
-  .fd-fab:active { transform: scale(0.94); }
-  .fd-fab svg { width: 24px; height: 24px; }
-  html.has-player .fd-fab { bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 80px); }
-  html.kb-open .fd-fab { display: none; }
+  .fd-tabs:has(.fd-fab) { padding-inline: 60px; }
+  .fd-fab { position: absolute; right: 12px; top: 3px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
+  .fd-fab:active { transform: scale(var(--m-press, 0.98)); }
+  .fd-fab:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .fd-fab svg { width: 20px; height: 20px; }
   .fd-new { display: none; }
 }
 
@@ -310,6 +312,5 @@ dialog.fpv[open] { display: grid; place-items: center; }
 .fd-sec h2 { display: flex; align-items: center; gap: 8px; }
 .fd-row__live { font-weight: var(--fw-ui); }
 /* The round button and toasts stand clear of the player when it is up. */
-@media (max-width: 960px) { html.has-player .fd-fab { bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 84px); } }
 /* The page's bottom fade washed a band across pictures in the feed: off on Home and a post's page from the desktop up. */
 @media (min-width: 961px) { html.is-signed-in:has(.fd) body::after, html.is-signed-in:has(.fpg) body::after { content: none; } }
