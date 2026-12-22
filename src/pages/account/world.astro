@@ -22,7 +22,8 @@ export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/world');
 const env = Astro.locals.runtime.env;
-if (!(await socialReady(env.DB).catch(() => false))) return Astro.rewrite('/account/yours');
+// The feed is for confirmed members; anyone else keeps the older Home, which tells them what to do next.
+if (!user.emailVerified || !(await socialReady(env.DB).catch(() => false))) return Astro.rewrite('/account/yours');
 
 const t = Date.now();
 const asked = Astro.url.searchParams.get('tab');
@@ -52,7 +53,7 @@ if (people.length) {
 
 const EMPTY = {
   'for-you': '<div class="state state--plain fd-empty"><h2>Be the beginning.</h2><p>Nothing has been posted yet.</p>' + (canPost ? '<div class="state__acts"><button class="btn-app" type="button" data-sheet-open="fd-new">New post</button></div>' : '') + '</div>',
-  following: '<div class="state state--plain fd-empty"><h2>Follow people to fill this.</h2><p>Posts from the people you follow, newest first.</p><div class="state__acts"><a class="btn-app" href="/discover">Find creatives</a></div></div>',
+  following: '<div class="state state--plain fd-empty"><h2>Follow people to fill this.</h2><p>Posts from the people you follow, newest first. Following is one-way; connecting is mutual.</p><div class="state__acts"><a class="btn-app" href="/discover">Find creatives</a></div></div>',
   saved: '<div class="state state--plain fd-empty"><h2>Nothing saved yet.</h2><p>Save a post to keep it here. Only you see this.</p></div>',
 };
 const ERR = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Something went wrong on our side.</p><div class="state__acts"><a class="btn-app" href="/account/world">Try again</a></div></div>';
@@ -90,7 +91,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
               set:html={tab === x.k ? (failed ? ERR : html || EMPTY[x.k as 'for-you' | 'following']) : ''} />
           ))}
         <div class="fd-more" data-feed-more hidden>Loading</div>
-        <p class="fd-end" data-feed-end hidden>You’re caught up.</p>
+        <p class="fd-end" data-feed-end hidden>You’re caught up.{tab === 'for-you' && <button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>}</p>
       </div>
 
       <aside class="fd__side" aria-label="Around Opus">
@@ -113,7 +114,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
             <ul class="fd-rows" role="list">
               {people.map((p) => (
                 <li class="fd-row">
-                  <a href={p.href}><Fragment set:html={facePic(p.photo)} /><span class="fd-row__t"><b>{p.name}</b><span>{[p.specialtyLabel, p.city].filter(Boolean).join(' · ')}</span></span></a>
+                  <a href={p.href}><Fragment set:html={facePic(p.photo)} /><span class="fd-row__t"><b>{p.name}</b><span>{p.specialtyLabel || p.city}</span></span></a>
                   <button class="fd-follow" type="button" data-follow data-handle={p.handle} aria-pressed={followed.has(p.userId) ? 'true' : 'false'}>{followed.has(p.userId) ? 'Following' : 'Follow'}</button>
                 </li>
               ))}
@@ -134,13 +135,27 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
           </section>
         )}
         <nav class="fd-doors" aria-label="More">
-          <a href="/account/yours">Your Opus</a><a href="/account/world?tab=saved">Saved</a><a href="/discover">Discover</a><a href="/network">Network</a>
+          <a href="/account/world?tab=saved">Saved</a><a href="/account/following">Following</a><a href="/network">Connections</a><button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>
         </nav>
       </aside>
     </div>
     {canPost && tab !== 'saved' && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PLUS} />}
   </section>
   <FeedKit photo={photo} composer={canPost} />
+  <dialog class="sheet" id="fd-how" aria-labelledby="fd-how-h">
+    <header class="sheet__head"><h2 id="fd-how-h">How For You works</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="sheet__body fd-how">
+      <p>For You orders recent posts with a few plain rules. Nothing is learned from what you look at, and nothing about it is stored.</p>
+      <ul>
+        <li>People you follow and your connections come first.</li>
+        <li>Then people who share your specialty, your sound or your city.</li>
+        <li>Replies, likes and reposts count for more from a small account than from a large one.</li>
+        <li>Newer posts lead. One place in five is kept for someone new or little known.</li>
+        <li>Nobody appears more than twice in a row.</li>
+      </ul>
+      <p>Following is only the people you follow, newest first.</p>
+    </div>
+  </dialog>
 </BaseLayout>
 
 <script>

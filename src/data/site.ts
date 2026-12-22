@@ -168,6 +168,7 @@ export const NAV_ICONS: Record<string, string> = {
   back: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   go: '<path d="m9.500 5.500 6.500 6.500-6.500 6.500"/>',
   wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
+  bookmark: '<path d="M6.500 4h11v16.500L12 16.300l-5.500 4.200z"/>',
 };
 
 /** A member's "More": the one list behind the rail's More button on desktop (Bogo 2026-12-14: the menu was cluttered; it is
@@ -193,7 +194,6 @@ type DrawerLink = { label: string; href: string; icon: string; when?: 'discover'
 export const MEMBER_DRAWER: { places: DrawerLink[]; quiet: DrawerLink[] } = {
   places: [
     // Network left the phone tab bar (Bogo 2026-12-14); it leads the drawer, and is on Home and profiles.
-    { label: 'Your Opus', href: '/account/yours', icon: 'user' },
     { label: 'Network', href: '/network', icon: 'network' },
     { label: 'Works', href: '/works/mine', icon: 'disc' },
     // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).

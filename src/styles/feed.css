@@ -44,6 +44,7 @@
 .fd-more { display: grid; place-items: center; min-height: 72px; color: var(--text-3); font-size: var(--fs-sub); }
 .fd-more[hidden] { display: none; }
 .fd-end { padding: 28px 0 8px; text-align: center; color: var(--text-3); font-size: var(--fs-sub); }
+.fd-end button { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 12px; border: 0; background: none; color: var(--text-3); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .fd-empty { margin-top: 28px; }
 
 /* ---------- The right column ---------- */
@@ -63,11 +64,15 @@
 .fd-follow:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 @media (hover: hover) { .fd-follow:hover { background: var(--fill-2); } }
 .fd-doors { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line-faint); }
-.fd-doors a { display: inline-flex; align-items: center; min-height: 32px; color: var(--text-3); font-size: var(--fs-meta); text-decoration: none; }
-@media (hover: hover) { .fd-doors a:hover { color: var(--text); } }
+.fd-doors button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.fd-doors a, .fd-doors button { display: inline-flex; align-items: center; min-height: 32px; color: var(--text-3); font-size: var(--fs-meta); text-decoration: none; }
+@media (hover: hover) { .fd-doors a:hover, .fd-doors button:hover { color: var(--text); } }
+.fd-how { display: grid; gap: 12px; color: var(--text-2); font-size: var(--fs-body); line-height: 1.5; }
+.fd-how p, .fd-how ul { margin: 0; }
+.fd-how ul { display: grid; gap: 8px; padding-left: 20px; color: var(--text); }
 
 /* ---------- A post ---------- */
-.fp { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 16px 0 8px; border-bottom: 1px solid var(--line-faint); }
+.fp { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 18px 0 8px; border-bottom: 1px solid var(--line-faint); }
 .fp > * { grid-column: 2; min-width: 0; }
 .fp__face { grid-column: 1; grid-row: 1 / span 8; align-self: start; display: block; width: 40px; height: 40px; }
 .fp__face .person__pic { display: block; width: 40px; height: 40px; border-radius: 50%; background-size: cover; background-position: center 25%; }
@@ -88,13 +93,10 @@
 .fp__more .menu__row { white-space: nowrap; }
 .fp__body { margin-top: 2px; color: var(--text); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fp__body a { color: var(--text); text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 2px; }
-.fp__media { margin-top: 10px; display: grid; gap: 8px; }
-.fp__why { margin: 8px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
-.fp__open { justify-self: start; color: var(--text-2); font-size: var(--fs-meta); text-decoration: none; }
-@media (hover: hover) { .fp__open:hover { color: var(--text); } }
+.fp__media { margin-top: 12px; display: grid; gap: 8px; }
 
 /* Pictures: one whole, two side by side, three as one and two, four as a square. */
-.fp__pics { display: grid; gap: 2px; border-radius: var(--r-lg); overflow: hidden; }
+.fp__pics { display: grid; gap: 2px; border-radius: var(--r-panel, 16px); overflow: hidden; }
 .fp__pic { display: block; padding: 0; border: 0; background: var(--fill); cursor: zoom-in; overflow: hidden; }
 .fp__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .fp__pic:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
@@ -106,7 +108,7 @@
 .fp__pics--4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 16 / 11; }
 
 /* Answers: one row of quiet icons; a count only when there is one. */
-.fp__acts { display: flex; align-items: center; justify-content: space-between; max-width: 420px; margin: 4px 0 0 -10px; }
+.fp__acts { display: flex; align-items: center; justify-content: space-between; max-width: 420px; margin: 8px 0 0 -10px; }
 .fp__act { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
 span.fp__act { cursor: default; opacity: 0.45; }
 .fp__act svg { width: 19px; height: 19px; flex: none; }
@@ -120,39 +122,75 @@ button.fp__act:active { transform: scale(0.92); }
 .fp__act--save[aria-pressed='true'] .fp__mark { fill: currentColor; }
 .fp__n:empty { display: none; }
 
-/* A sound that plays in place: its cover carries the play control, the measured waveform is the seek bar. */
-.fa { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.fa__cover { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--r-md); background: var(--fill-2) center / cover no-repeat; cursor: pointer; overflow: hidden; }
-.fa__ctl { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #0a0a0a; box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); transition: transform var(--m-hover) var(--m-ease); }
-.fa__cover:active .fa__ctl { transform: scale(0.94); }
-.fa__cover:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+/*
+ * A sound that plays in place: the feed's signature object. Artwork, name, one play control, and the measured waveform
+ * as the seek bar, on one quiet panel lit by the artwork's own colours (a still layer clipped to its own panel, never
+ * animated). Playback itself belongs to the shell's player, so it carries on from page to page.
+ */
+.fa, .fr { position: relative; isolation: isolate; display: grid; align-items: center; gap: 16px; padding: 12px; border-radius: var(--r-panel, 16px); background: var(--fill); overflow: hidden; }
+.fa::before, .fr::before { content: ''; position: absolute; z-index: -1; inset: -40%; background: var(--fa-art, none) center / cover no-repeat; filter: blur(44px) saturate(1.6); opacity: 0.26; transition: opacity var(--m-modal, 230ms) var(--m-ease); pointer-events: none; }
+[data-theme='dark'] .fa::before, [data-theme='dark'] .fr::before { opacity: 0.42; }
+.fa[data-state='playing']::before, .fa[data-state='loading']::before { opacity: 0.36; }
+[data-theme='dark'] .fa[data-state='playing']::before, [data-theme='dark'] .fa[data-state='loading']::before { opacity: 0.6; }
+.fa { grid-template-columns: 96px minmax(0, 1fr); }
+.fa__cover, .fr__cover { width: 96px; height: 96px; padding: 0; border: 0; border-radius: var(--r-md); background: var(--fill-2) center / cover no-repeat; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); }
+.fa__cover { cursor: pointer; }
+.fa__t { min-width: 0; display: grid; gap: 14px; padding-right: 4px; }
+.fa__title { display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
+.fa__title a { min-width: 0; color: inherit; text-decoration: none; }
+.fa__title b { display: block; min-width: 0; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa__title span { min-width: 0; color: var(--text-2); font-size: var(--fs-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (hover: hover) { .fa__title a:hover b { text-decoration: underline; } }
+.fa__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.fa__ctl { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
+.fa__ctl:active { transform: scale(var(--m-press, 0.96)); }
+.fa__ctl:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .fa__ctl svg { width: 18px; height: 18px; }
 .fa__i-pause { display: none; }
 .fa[data-state='playing'] .fa__i-pause { display: block; }
 .fa[data-state='playing'] .fa__i-play { display: none; }
 .fa[data-state='loading'] .fa__ctl { opacity: 0.6; }
-.fa__t { min-width: 0; display: grid; gap: 6px; }
-.fa__title { display: flex; align-items: baseline; gap: 8px; min-width: 0; line-height: 1.3; }
-.fa__title b { min-width: 0; font-size: var(--fs-sub); font-weight: var(--fw-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fa__title span { flex: none; max-width: 50%; color: var(--text-3); font-size: var(--fs-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fa__wave { position: relative; height: 32px; cursor: pointer; touch-action: none; }
-.fa__wave::after { content: ''; position: absolute; inset: -6px 0; } /* the seek area is 44px tall whatever is drawn */
+.fa__wave { position: relative; height: 34px; cursor: pointer; touch-action: pan-y; }
+.fa__wave::after { content: ''; position: absolute; inset: -5px 0; } /* the seek area is 44px tall whatever is drawn */
 .fa__wave:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-xs); }
 .fa__bars { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fa__bars path { fill: none; stroke: var(--text-3); stroke-width: 1.4; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.55; }
-.fa__bars--on path { stroke: var(--text); opacity: 1; }
-.fa__line { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--line); }
+.fa__bars--n { display: none; }
+.fa__bars path { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.4; }
+.fa__bars--on path { opacity: 1; }
+.fa__line { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: color-mix(in srgb, var(--text) 24%, transparent); }
 .fa__line.fa__bars--on { background: var(--text); }
 .fa__on { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); pointer-events: none; }
-.fa__time { color: var(--text-3); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.fa__time { min-width: 4ch; text-align: right; color: var(--text-2); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 
-/* A shared release: its cover and two lines. */
-.fr { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-.fr__cover { width: 64px; height: 64px; border-radius: var(--r-md); background: var(--fill-2) center / cover no-repeat; }
+/* Anything else a post points at (a release today; a Session, a credit, an opportunity later): cover and two lines. */
+.fr { grid-template-columns: 72px minmax(0, 1fr) auto; color: inherit; text-decoration: none; }
+.fr__cover { width: 72px; height: 72px; }
 .fr__t { min-width: 0; display: grid; gap: 2px; line-height: 1.3; }
-.fr__t b { font-size: var(--fs-sub); font-weight: var(--fw-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr__t b { font-size: var(--fs-body); font-weight: var(--fw-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr__t span { color: var(--text-2); font-size: var(--fs-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (hover: hover) { .fr:hover b { text-decoration: underline; } }
+@media (max-width: 640px) {
+  .fa { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .fa__cover { width: 76px; height: 76px; }
+  .fa__t { gap: 8px; }
+  .fa__row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .fa__ctl { width: 44px; height: 44px; }
+  .fa__bars--w { display: none; }
+  .fa__bars--n { display: block; }
+  .fa__bars path { stroke-width: 1.5; }
+  /* A repost's line pushes the post down a row; its menu follows. */
+  .fp:has(> .fp__via) .fp__more { top: 36px; }
+  .fpg__back { display: none; }
+}
+@media (max-width: 360px) {
+  .fa { grid-template-columns: 60px minmax(0, 1fr); }
+  .fa__cover { width: 60px; height: 60px; }
+  .fa__row { grid-template-columns: 44px minmax(0, 1fr); }
+  .fa__time { display: none; }
+}
+/* Comments in the sheet: the field stays in reach at the foot while the list scrolls. */
+dialog.sheet .fcs__form { position: sticky; bottom: 0; z-index: 2; margin: 0 -24px -20px; padding: 12px 24px calc(16px + env(safe-area-inset-bottom)); background: var(--surface-raised); }
+dialog.sheet .fcs__to { position: sticky; bottom: 68px; z-index: 2; margin: 0 -24px; padding: 8px 24px; background: var(--surface-raised); }
 
 /* Loading: the shape of a post. */
 .fp--skel { padding-bottom: 20px; }
@@ -165,7 +203,7 @@ button.fp__act:active { transform: scale(0.92); }
   .fp { column-gap: 10px; padding-top: 14px; }
   .fp__face { grid-row: 1; }
   .fp:has(> .fp__via) .fp__face { grid-row: 2; }
-  .fp__body, .fp__media, .fp__why, .fp__acts { grid-column: 1 / -1; }
+  .fp__body, .fp__media, .fp__acts { grid-column: 1 / -1; }
   .fp__body { margin-top: 10px; }
   .fp__head { flex-wrap: wrap; align-content: center; min-height: 40px; row-gap: 0; }
   .fp__name { flex: 1 1 100%; max-width: calc(100% - 40px); }
@@ -273,3 +311,5 @@ dialog.fpv[open] { display: grid; place-items: center; }
 .fd-row__live { font-weight: var(--fw-ui); }
 /* The round button and toasts stand clear of the player when it is up. */
 @media (max-width: 960px) { html.has-player .fd-fab { bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 84px); } }
+/* The page's bottom fade washed a band across pictures in the feed: off on Home and a post's page from the desktop up. */
+@media (min-width: 961px) { html.is-signed-in:has(.fd) body::after, html.is-signed-in:has(.fpg) body::after { content: none; } }

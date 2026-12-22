@@ -16,13 +16,14 @@
 import { FEED, cleanText, decodeCursor, encodeCursor, rankFeed, type Candidate, type Cursor, type FeedTab } from '@/lib/feed';
 import { FEED_ENABLED } from '@/lib/features';
 import { DEMO_AUDIO, parsePeaks } from '@/lib/demos';
-import { soundCover } from '@/lib/sound-cover';
+import { isLiveActivity, activityLine, ACTIVITIES, type ActivityKey } from '@/lib/activity';
 import { SPECIALTIES } from '@/data/specialties';
 
 const labelOf = (k: string): string => (SPECIALTIES as Record<string, { label: string } | undefined>)[k]?.label ?? '';
 import { MEMBER_COLS, MEMBER_JOIN, NOT_BLOCKED, member, type FeedbackMember, type MemberRow } from './feedback';
 import { postsReady } from './posts';
-import { publicDemoCards } from './demos';
+import { attachablesOf, checkRef, resolveRefs, type Attachable, type FeedRef } from './feed-refs';
+export { checkRef, type Attachable, type FeedRef };
 import { revokedOwners } from './directory';
 import { mediaUrl } from './profiles';
 import { notify } from './notify';
@@ -36,16 +37,17 @@ let ready: Promise<boolean> | null = null;
 /** Whether migration 0050 has reached this database and the feed is switched on. */
 export function socialReady(db: D1Database): Promise<boolean> {
   if (!FEED_ENABLED) return Promise.resolve(false);
-  ready ??= (async () => (await postsReady(db)) && !!(await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'post_comments'").first()) && !!(await db.prepare("SELECT 1 FROM pragma_table_info('posts') WHERE name = 'repost_count'").first()))().catch(() => false);
+  ready ??= (async () => (await postsReady(db)) && !!(await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'post_comments'").first()) && !!(await db.prepare("SELECT 1 FROM pragma_table_info('posts') WHERE name = 'activity'").first()))().catch(() => false);
   return ready.then((ok) => { if (!ok) ready = null; return ok; });
 }
 
 export interface FeedAuthor extends FeedbackMember { userId: string; pid: string; specialty: string }
 export interface FeedAudio { src: string; ms: number; peaks: number[] | null; title: string }
-export interface FeedRef { kind: 'sound' | 'release'; href: string; title: string; sub: string; cover: string | null; audio: FeedAudio | null }
 export interface FeedPostView {
   id: string; href: string; body: string; at: number; by: FeedAuthor; pics: string[];
   audio: FeedAudio | null; ref: FeedRef | null;
+  /** The quiet line over a post the product made for the member ("New release"); empty for their own posts. */
+  activity: string;
   likes: number; comments: number; reposts: number;
   liked: boolean; saved: boolean; reposted: boolean; mine: boolean;
   /** Whether the viewer follows the author (never true for their own posts). */
@@ -67,11 +69,11 @@ const marks = (n: number, from: number) => Array.from({ length: n }, (_, i) => `
 type PostRow = MemberRow & {
   id: string; user_id: string; body: string; created_at: number; pid: string | null; primary_specialty: string | null;
   audio_key: string | null; audio_ms: number | null; audio_peaks: string | null; audio_title: string | null;
-  ref_kind: string | null; ref_id: string | null; like_count: number; comment_count: number; repost_count: number;
+  ref_kind: string | null; ref_id: string | null; activity: string | null; like_count: number; comment_count: number; repost_count: number;
   liked: number; saved: number; reposted: number; following: number;
 };
 // ?1 is always the viewer.
-const POST_SELECT = `SELECT o.id, o.user_id, o.body, o.created_at, o.audio_key, o.audio_ms, o.audio_peaks, o.audio_title, o.ref_kind, o.ref_id,
+const POST_SELECT = `SELECT o.id, o.user_id, o.body, o.created_at, o.audio_key, o.audio_ms, o.audio_peaks, o.audio_title, o.ref_kind, o.ref_id, o.activity,
     o.like_count, o.comment_count, o.repost_count, ${MEMBER_COLS}, p.id AS pid, p.primary_specialty,
     EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = o.id AND l.user_id = ?1) AS liked,
     EXISTS (SELECT 1 FROM post_saves s WHERE s.post_id = o.id AND s.user_id = ?1) AS saved,
@@ -92,36 +94,18 @@ const audioOf = (r: Pick<PostRow, 'id' | 'audio_key' | 'audio_ms' | 'audio_peaks
 async function hydrate(env: Env, viewer: SessionUser, rows: PostRow[]): Promise<FeedPostView[]> {
   if (!rows.length) return [];
   const db = env.DB;
-  const soundIds = rows.filter((r) => r.ref_kind === 'sound' && r.ref_id).map((r) => r.ref_id!);
-  const releaseIds = [...new Set(rows.filter((r) => r.ref_kind === 'release' && r.ref_id).map((r) => r.ref_id!))];
-  const [media, sounds, releases] = await Promise.all([
+  const [media, refOf] = await Promise.all([
     db.prepare(`SELECT post_id, key FROM post_media WHERE post_id IN (${marks(rows.length, 1)}) ORDER BY position, created_at`).bind(...rows.map((r) => r.id)).all<{ post_id: string; key: string }>().then((r) => r.results),
-    publicDemoCards(db, viewer, soundIds).catch(() => []),
-    releaseIds.length ? db.prepare(`SELECT r.id, r.title, r.kind, r.release_date, r.cover_key, pp.display_name AS owner_name,
-        (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist
-      FROM releases r JOIN profiles pp ON pp.owner_user_id = r.owner_user_id AND pp.kind = 'musician' AND pp.status = 'published'
-      WHERE r.status = 'published' AND ${NOT_BLOCKED('r.owner_user_id')} AND r.id IN (${marks(releaseIds.length, 2)})`).bind(viewer.id, ...releaseIds)
-      .all<{ id: string; title: string; kind: string; release_date: string | null; cover_key: string | null; owner_name: string; artist: string | null }>().then((r) => r.results).catch(() => []) : [],
+    resolveRefs(env, viewer, rows),
   ]);
   const pics = new Map<string, string[]>();
   for (const m of media) { const u = mediaUrl(m.key); if (u) (pics.get(m.post_id) ?? pics.set(m.post_id, []).get(m.post_id)!).push(u); }
-  const KIND: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', mixtape: 'Mixtape' };
-  const refOf = (r: PostRow): FeedRef | null => {
-    if (r.ref_kind === 'sound') {
-      const d = sounds.find((x) => x.id === r.ref_id);
-      if (!d) return null;
-      return { kind: 'sound', href: d.href, title: d.title, sub: d.owner.name, cover: soundCover({ art: d.art, kind: d.kind, id: d.id }),
-        audio: d.current ? { src: d.current.src, ms: d.current.ms, peaks: d.current.peaks, title: d.title } : null };
-    }
-    if (r.ref_kind === 'release') {
-      const w = releases.find((x) => x.id === r.ref_id);
-      if (!w) return null;
-      return { kind: 'release', href: '/r/' + w.id, title: w.title, sub: [w.artist || w.owner_name, KIND[w.kind] ?? '', (w.release_date ?? '').slice(0, 4)].filter(Boolean).join(' · '), cover: mediaUrl(w.cover_key), audio: null };
-    }
-    return null;
-  };
-  return rows.map((r) => ({
-    id: r.id, href: postHref(r.id), body: r.body, at: r.created_at, by: author(r), pics: pics.get(r.id) ?? [], audio: audioOf(r), ref: refOf(r),
+  // An activity post is its pointer: when the thing it announced is no longer public to this viewer, the post is not shown.
+  const kept = rows.filter((r) => !r.activity || (isLiveActivity(r.activity) && !!refOf(r.ref_kind, r.ref_id)));
+  // A post whose only content was a pointer that no longer resolves (a Sound made private) has nothing to show.
+  const some = (r: PostRow) => !!r.body || !!r.audio_key || (pics.get(r.id)?.length ?? 0) > 0 || !!refOf(r.ref_kind, r.ref_id);
+  return kept.filter(some).map((r) => ({
+    id: r.id, href: postHref(r.id), body: r.body, at: r.created_at, by: author(r), pics: pics.get(r.id) ?? [], audio: audioOf(r), ref: refOf(r.ref_kind, r.ref_id), activity: activityLine(r.activity),
     likes: Math.max(0, r.like_count), comments: Math.max(0, r.comment_count), reposts: Math.max(0, r.repost_count),
     liked: !!r.liked, saved: !!r.saved, reposted: !!r.reposted, mine: r.user_id === viewer.id, following: !!r.following && r.user_id !== viewer.id,
   }));
@@ -205,7 +189,7 @@ async function forYou(env: Env, viewer: SessionUser, cur: Cursor, t: number): Pr
 
 /** One page of Home's feed. */
 export async function feedPage(env: Env, viewer: SessionUser, tab: FeedTab, cursor?: unknown, t = now()): Promise<FeedPage> {
-  if (!(await socialReady(env.DB))) return { items: [], next: null };
+  if (!viewer.emailVerified || !(await socialReady(env.DB))) return { items: [], next: null };
   const cur = decodeCursor(cursor) ?? START;
   if (tab === 'following') return timeline(env, viewer, '(o.user_id = ?1 OR o.user_id IN (SELECT f.followee_id FROM follows f WHERE f.follower_id = ?1))', [], cur, FEED.page);
   return forYou(env, viewer, cur, t);
@@ -213,14 +197,14 @@ export async function feedPage(env: Env, viewer: SessionUser, tab: FeedTab, curs
 
 /** One member's posts and reposts, newest first: the profile's Posts tab. */
 export async function postsOf(env: Env, viewer: SessionUser, ownerId: string, cursor?: unknown, size: number = FEED.page): Promise<FeedPage> {
-  if (!(await socialReady(env.DB))) return { items: [], next: null };
+  if (!viewer.emailVerified || !(await socialReady(env.DB))) return { items: [], next: null };
   return timeline(env, viewer, 'o.user_id = ?2', [ownerId], decodeCursor(cursor) ?? START, Math.min(FEED.page, Math.max(1, size)));
 }
 
 /** What the member saved, most recently saved first. Private to them. */
 export async function savedPosts(env: Env, viewer: SessionUser, cursor?: unknown): Promise<FeedPage> {
   const db = env.DB;
-  if (!(await socialReady(db))) return { items: [], next: null };
+  if (!viewer.emailVerified || !(await socialReady(db))) return { items: [], next: null };
   const cur = decodeCursor(cursor) ?? START;
   const { results } = await db.prepare(`SELECT s.post_id AS id, s.created_at FROM post_saves s WHERE s.user_id = ?1 AND (s.created_at < ?2 OR (s.created_at = ?2 AND s.post_id < ?3))
     ORDER BY s.created_at DESC, s.post_id DESC LIMIT ${FEED.page + 1}`).bind(viewer.id, cur.at, cur.id).all<{ id: string; created_at: number }>();
@@ -234,7 +218,7 @@ export async function savedPosts(env: Env, viewer: SessionUser, cursor?: unknown
 
 /** One post, for its own page. Null when it is gone or the viewer may not see it (the page answers 404 either way). */
 export async function getPostView(env: Env, viewer: SessionUser, id: string): Promise<FeedPostView | null> {
-  if (!(await socialReady(env.DB))) return null;
+  if (!viewer.emailVerified || !(await socialReady(env.DB))) return null;
   const r = await env.DB.prepare(`${POST_SELECT} WHERE ${SHOWN} AND o.id = ?2`).bind(viewer.id, str(id, 60)).first<PostRow>();
   if (!r || (await revokedOwners(env)).has(r.user_id)) return null;
   return (await hydrate(env, viewer, [r]))[0] ?? null;
@@ -246,6 +230,8 @@ export async function getPostView(env: Env, viewer: SessionUser, id: string): Pr
 async function reachable(env: Env, viewer: SessionUser, id: unknown): Promise<{ id: string; user_id: string }> {
   const db = env.DB;
   if (!(await socialReady(db))) throw new HttpError(503, 'The feed isn’t available right now.');
+  // Reading the feed is for confirmed members, the same bar as the public Sounds list.
+  if (!viewer.emailVerified) throw new HttpError(404, 'That post isn’t available.');
   const p = await db.prepare(`SELECT o.id, o.user_id FROM posts o ${MEMBER_JOIN('o.user_id')} WHERE ${SHOWN} AND o.id = ?2`).bind(viewer.id, str(id, 60)).first<{ id: string; user_id: string }>();
   if (!p || (await revokedOwners(env)).has(p.user_id)) throw new HttpError(404, 'That post isn’t available.');
   return p;
@@ -256,20 +242,21 @@ async function actor(db: D1Database, user: SessionUser) {
   if (!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first())) throw new HttpError(403, 'Publish your profile first.');
 }
 
+const LIKES = (db: D1Database, postId: string) => db.prepare('UPDATE posts SET like_count = (SELECT COUNT(*) FROM post_likes WHERE post_id = ?1) WHERE id = ?1').bind(postId);
+export const COMMENTS = (db: D1Database, postId: string) => db.prepare("UPDATE posts SET comment_count = (SELECT COUNT(*) FROM post_comments WHERE post_id = ?1 AND status = 'visible') WHERE id = ?1").bind(postId);
+
 export async function setLike(env: Env, user: SessionUser, id: unknown, on: unknown) {
   const db = env.DB;
   const p = await reachable(env, user, id);
   if (on) {
     await actor(db, user);
     await limit(db, `like:${user.id}`, 1000, DAY);
-    const r = await db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)').bind(p.id, user.id, now()).run();
-    if (r.meta.changes) {
-      await db.prepare('UPDATE posts SET like_count = like_count + 1 WHERE id = ?').bind(p.id).run();
-      await notify(env, p.user_id, 'post_like', user.id, p.id, { href: postHref(p.id) }, { once: true });
-    }
+    // The row and the stored count change together, and the count is counted, never stepped: two taps at once, or a
+    // request that fails half-way, cannot leave it wrong.
+    const [made] = await db.batch([db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)').bind(p.id, user.id, now()), LIKES(db, p.id)]);
+    if (made?.meta.changes) await notify(env, p.user_id, 'post_like', user.id, p.id, { href: postHref(p.id) }, { once: true });
   } else {
-    const r = await db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?').bind(p.id, user.id).run();
-    if (r.meta.changes) await db.prepare('UPDATE posts SET like_count = MAX(0, like_count - 1) WHERE id = ?').bind(p.id).run();
+    await db.batch([db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?').bind(p.id, user.id), LIKES(db, p.id)]);
   }
   const n = await db.prepare('SELECT like_count AS n FROM posts WHERE id = ?').bind(p.id).first<{ n: number }>();
   return { liked: !!on, likes: Math.max(0, n?.n ?? 0) };
@@ -320,7 +307,7 @@ export async function addComment(env: Env, user: SessionUser, postId: unknown, b
   if (parentId) {
     // One level: a reply to a reply hangs under the same top-level comment.
     const c = await db.prepare("SELECT id, user_id, parent_id FROM post_comments WHERE id = ? AND post_id = ? AND status = 'visible'").bind(parentId, p.id).first<{ id: string; user_id: string; parent_id: string | null }>();
-    if (!c) throw new HttpError(404, 'That comment isn’t there any more.');
+    if (!c || (c.user_id !== user.id && (await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, c.user_id).first()))) throw new HttpError(404, 'That comment isn’t there any more.');
     parent = { id: c.parent_id ?? c.id, user_id: c.user_id };
   }
   await limit(db, `comment:${user.id}`, 200, DAY);
@@ -328,7 +315,7 @@ export async function addComment(env: Env, user: SessionUser, postId: unknown, b
   const id = randomId(), at = now();
   await db.batch([
     db.prepare('INSERT INTO post_comments (id, post_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, p.id, user.id, parent?.id ?? null, words, at),
-    db.prepare('UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?').bind(p.id),
+    COMMENTS(db, p.id),
   ]);
   const href = postHref(p.id);
   await notify(env, p.user_id, 'post_comment', user.id, p.id, { href });
@@ -346,8 +333,7 @@ export async function removeComment(env: Env, user: SessionUser, postId: unknown
   const c = await db.prepare(`SELECT c.id, c.user_id, c.post_id, o.user_id AS post_owner FROM post_comments c JOIN posts o ON o.id = c.post_id WHERE c.id = ? AND c.post_id = ? AND c.status = 'visible'`)
     .bind(str(commentId, 60), str(postId, 60)).first<{ id: string; user_id: string; post_id: string; post_owner: string }>();
   if (!c || (c.user_id !== user.id && c.post_owner !== user.id)) throw new HttpError(404, 'That comment isn’t there any more.');
-  const r = await db.prepare("UPDATE post_comments SET status = 'removed', body = '' WHERE post_id = ?2 AND status = 'visible' AND (id = ?1 OR parent_id = ?1)").bind(c.id, c.post_id).run();
-  await db.prepare('UPDATE posts SET comment_count = MAX(0, comment_count - ?) WHERE id = ?').bind(r.meta.changes ?? 1, c.post_id).run();
+  await db.batch([db.prepare("UPDATE post_comments SET status = 'removed', body = '' WHERE post_id = ?2 AND status = 'visible' AND (id = ?1 OR parent_id = ?1)").bind(c.id, c.post_id), COMMENTS(db, c.post_id)]);
   const n = await db.prepare('SELECT comment_count AS n FROM posts WHERE id = ?').bind(c.post_id).first<{ n: number }>();
   return { ok: true, comments: Math.max(0, n?.n ?? 0) };
 }
@@ -425,7 +411,7 @@ export async function servePostAudio(env: Env, user: SessionUser | null, id: str
   const deny = (status: number, msg: string) => new Response(msg, { status, headers: { 'cache-control': 'no-store' } });
   if (!user) return deny(401, 'Sign in to listen.');
   const db = env.DB;
-  if (!(await socialReady(db))) return deny(404, 'Not found');
+  if (!user.emailVerified || !(await socialReady(db))) return deny(404, 'Not found');
   const f = await db.prepare(`SELECT o.user_id, o.audio_key, o.audio_mime, o.audio_bytes FROM posts o ${MEMBER_JOIN('o.user_id')} WHERE ${SHOWN} AND o.id = ?2 AND o.audio_key IS NOT NULL`)
     .bind(user.id, str(id, 60)).first<{ user_id: string; audio_key: string; audio_mime: string | null; audio_bytes: number | null }>();
   if (!f || !f.audio_bytes || (await revokedOwners(env)).has(f.user_id)) return deny(404, 'Not found');
@@ -451,38 +437,31 @@ export async function servePostAudio(env: Env, user: SessionUser | null, id: str
 
 /* ---------- what a member can attach ---------- */
 
-export interface Attachable { kind: 'sound' | 'release'; id: string; title: string; sub: string; cover: string | null }
 /** The member's own public sounds and published releases, newest first: what the composer offers to share. */
 export async function attachables(env: Env, user: SessionUser): Promise<Attachable[]> {
-  const db = env.DB;
-  if (!(await socialReady(db))) return [];
-  const { listPublicDemos } = await import('./demos');
-  const [sounds, works] = await Promise.all([
-    listPublicDemos(db, user, { ownerId: user.id, max: 20 }).catch(() => []),
-    db.prepare("SELECT id, title, kind, release_date, cover_key FROM releases WHERE owner_user_id = ? AND status = 'published' ORDER BY coalesce(published_at, updated_at) DESC LIMIT 30").bind(user.id)
-      .all<{ id: string; title: string; kind: string; release_date: string | null; cover_key: string | null }>().then((r) => r.results).catch(() => []),
-  ]);
-  const KIND: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', mixtape: 'Mixtape' };
-  return [
-    ...sounds.map((d): Attachable => ({ kind: 'sound', id: d.id, title: d.title, sub: 'Sound', cover: soundCover({ art: d.art, kind: d.kind, id: d.id }) })),
-    ...works.map((w): Attachable => ({ kind: 'release', id: w.id, title: w.title, sub: [KIND[w.kind] ?? 'Release', (w.release_date ?? '').slice(0, 4)].filter(Boolean).join(' · '), cover: mediaUrl(w.cover_key) })),
-  ];
+  return (await socialReady(env.DB)) ? attachablesOf(env, user) : [];
 }
 
-/** Whether this reference may go on this member's post: their own public sound, or any published release they own or are credited on. */
-export async function checkRef(db: D1Database, user: SessionUser, ref: unknown): Promise<{ kind: 'sound' | 'release'; id: string } | null> {
-  if (!ref || typeof ref !== 'object') return null;
-  const kind = (ref as { kind?: unknown }).kind, id = str((ref as { id?: unknown }).id, 60);
-  if (!id) return null;
-  if (kind === 'sound') {
-    const ok = await db.prepare("SELECT 1 FROM demos WHERE id = ? AND owner_user_id = ? AND visibility = 'public' AND status = 'active'").bind(id, user.id).first().catch(() => null);
-    if (!ok) throw new HttpError(400, 'Only your own public sounds can be shared in a post.');
-    return { kind, id };
-  }
-  if (kind === 'release') {
-    const ok = await db.prepare("SELECT 1 FROM releases r WHERE r.id = ?1 AND r.status = 'published' AND (r.owner_user_id = ?2 OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ?2 AND c.status = 'confirmed'))").bind(id, user.id).first().catch(() => null);
-    if (!ok) throw new HttpError(400, 'Only releases on your own profile can be shared in a post.');
-    return { kind, id };
-  }
-  return null;
+/* ---------- activity from the rest of Opus ---------- */
+
+/**
+ * The one door for a feature to put something that happened into the feed ("New release", "Opened a Session"): a post
+ * made for the member that carries only the pointer. Said once per member and thing (a unique index refuses a second),
+ * refused for anything the member could not attach themselves, and a no-op for an activity that is not switched on in
+ * src/lib/activity.ts. It never throws into the feature that called it. Nothing calls it yet (Bogo 2026-12-22: "Do not
+ * build all of these integrations immediately").
+ */
+export async function postActivity(env: Env, user: SessionUser, activity: ActivityKey, refId: string, at = now()): Promise<string | null> {
+  try {
+    const db = env.DB;
+    if (!isLiveActivity(activity) || !(await socialReady(db))) return null;
+    const ref = await checkRef(db, user, { kind: ACTIVITIES[activity].ref, id: refId });
+    if (!ref) return null;
+    const pub = await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first();
+    if (!pub) return null;
+    const id = randomId();
+    const r = await db.prepare("INSERT OR IGNORE INTO posts (id, user_id, body, session_id, on_feed, status, created_at, ref_kind, ref_id, activity) VALUES (?, ?, '', NULL, 1, 'visible', ?, ?, ?, ?)")
+      .bind(id, user.id, at, ref.kind, ref.id, activity).run();
+    return r.meta.changes ? id : null;
+  } catch (e) { console.error('feed activity', activity, e); return null; }
 }

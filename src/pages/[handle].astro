@@ -111,7 +111,7 @@ const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
 const feedOn = await socialReady(db).catch(() => false);
 const social = feedOn && !!viewer;
 const canFollow = social && !isOwner && p.status === 'published' && !!rel && rel.state !== 'blocked' && rel.state !== 'unavailable';
-const following = canFollow ? (await followState(db, viewer!.id, ownerId).catch(() => ({ following: false }))).following : false;
+const { following, followsYou } = canFollow ? await followState(db, viewer!.id, ownerId).catch(() => ({ following: false, followsYou: false })) : { following: false, followsYou: false };
 const faces = social && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
@@ -437,13 +437,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             ) : (
               <>
                 {/* Follow is one-way and independent of Connect. */}
-                {canFollow && <button class:list={['btn-app', 'pf-follow', 'btn-app--soft']} type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'}>{following ? 'Following' : 'Follow'}</button>}
+                {canFollow && <button class:list={['btn-app', 'pf-follow', 'btn-app--soft']} type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'} title="Follow: see their posts. One-way.">{following ? 'Following' : 'Follow'}</button>}
                 {/* Connect, Message, ··· (Bogo 2026-12-21). Message becomes the primary once connected; Request session is in the menu and under Availability. */}
                 {rel?.state === 'connected' ? (
                   <button class="btn-app pf-msg" type="button" data-message-handle={p.handle}>Message</button>
                 ) : rel?.state === 'none' ? (
                   <>
-                    <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
+                    <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog" title="Connect: a mutual professional connection.">Connect</button>
                     <button class="btn-app btn-app--soft pf-msg" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message" title="Connect first to message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
                   </>
                 ) : rel?.state === 'sent' ? (
@@ -497,10 +497,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {worldCity ? <a href={cityHref(worldCity)} title={`${worldCity} in World`}>{where}</a> : <span>{where}</span>}
             </p>
           )}
-          {viewer && (connN > 0 || isOwner) && (
+          {viewer && (connN > 0 || isOwner || followsYou) && (
             <p class="pf-hd__conn">
-              {isOwner ? <a href="/network"><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</a> : <span><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</span>}
+              {(connN > 0 || isOwner) && (isOwner ? <a href="/network"><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</a> : <span><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</span>)}
               {shared.mutualCount > 0 && <><i aria-hidden="true">·</i><span class="pf-hd__mut" title={shared.mutuals.map((m) => m.name).join(', ') || undefined}><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}{shared.mutuals.length > 0 && <Fragment set:html={facesHtml(shared.mutuals, 3)} />}</span></>}
+              {followsYou && !isOwner && <>{(connN > 0 || shared.mutualCount > 0) && <i aria-hidden="true">·</i>}<span>Follows you</span></>}
             </p>
           )}
           {shared.works.length > 0 && (

@@ -14,6 +14,7 @@ import { DEFAULT_INTRO } from '@/lib/connect';
 import { listConnections, type ConnItem } from '@/server/connections';
 import { getMyProfile, mediaUrl } from '@/server/profiles';
 import { directory } from '@/server/directory';
+import { socialReady } from '@/server/feed';
 import { homeMetroOf } from '@/server/progress';
 import { PLACE_BY_ID } from '@/data/places';
 import { SPECIALTIES } from '@/data/specialties';
@@ -29,6 +30,8 @@ const q = Astro.url.searchParams.get('tab');
 const asked = (TABS as readonly string[]).includes(q ?? '') ? (q as Tab) : null;
 let data: Awaited<ReturnType<typeof listConnections>> | null = null;
 let failed = false;
+// Following (one-way) has its own page; it is linked only once the feed's tables exist.
+const social = user ? await socialReady(Astro.locals.runtime.env.DB).catch(() => false) : false;
 if (user) {
   try { data = await listConnections(Astro.locals.runtime.env.DB, user.id); }
   catch (e) { console.error('network', e); failed = true; }
@@ -92,6 +95,7 @@ if (user && data && connected.length === 0) {
               <h1 class="pg-title">Network</h1>
             </div>
             <div class="pg-acts">
+              {social && <a class="nw__follow" href="/account/following">Following</a>}
               {!(connected.length === 0 && near.length === 0) && <a class="btn-app btn-app--ghost" href="/musicians">Find people</a>}
               <button class="btn-app nw__msgbtn" type="button" data-open-messages="private">Messages</button>
             </div>
@@ -368,6 +372,8 @@ if (user && data && connected.length === 0) {
 </script>
 
 <style>
+  .nw__follow { display: inline-flex; align-items: center; min-height: var(--h-ctl); margin-inline-end: 6px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+  .nw__follow:hover { color: var(--text); }
   .nw__how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin: 56px 0 0; padding: 0; list-style: none; }
   .nw__how li { display: flex; flex-direction: column; gap: 6px; }
   .nw__how b { font-size: var(--fs-sec); font-weight: var(--fw-title); color: var(--text); }

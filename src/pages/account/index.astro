@@ -6,6 +6,7 @@ import '@/styles/app.css';
 import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
 import { NAV_ICONS } from '@/data/site';
 import { servicesReady } from '@/server/services';
+import { socialReady } from '@/server/feed';
 export const prerender = false;
 import { discordShown } from '@/server/discord-link';
 const user = Astro.locals.user;
@@ -31,6 +32,14 @@ const ownPassword = await hasOwnPassword(db, user.id);
 const svcOn = await servicesReady(Astro.locals.runtime.env).catch(() => false);
 // One row: a line icon, a label, an optional hint, a chevron. Every group below is built from these.
 type Row = { label: string; href: string; icon: string; hint?: string };
+// With the feed on, Home is the feed, and what Opus holds for the member is reached from here.
+const social = await socialReady(db).catch(() => false);
+const yours: Row[] = social ? [
+  { label: 'Requests and next steps', href: '/account/yours#for-you', icon: 'bell' },
+  { label: 'Your places', href: '/account/yours', icon: 'home' },
+  { label: 'Following', href: '/account/following', icon: 'user' },
+  { label: 'Saved posts', href: '/account/world?tab=saved', icon: 'bookmark' },
+] : [];
 const yourWork: Row[] = [
   { label: 'Works', href: '/works/mine', icon: 'disc' },
   { label: 'Highlights and credits', href: '/works/highlights', icon: 'link' },
@@ -61,6 +70,7 @@ const about: Row[] = [
 
       <div class="st__cols">
         <nav class="st__nav" aria-label="Settings sections">
+          {social && <a href="#st-yours">Yours</a>}
           <a href="#st-account">Account</a>
           <a href="#st-work">Your work</a>
           <a href="#st-prefs">Preferences</a>
@@ -76,6 +86,17 @@ const about: Row[] = [
                 ? `Enter the 6-digit code sent to ${user.email}.`
                 : `Confirm ${user.email} so you can recover your account.`}</p>
               <div class="st__cc"><ConfirmCode /></div>
+            </section>
+          )}
+
+          {social && (
+            <section class="st__sec" id="st-yours" aria-labelledby="h-yours">
+              <h2 id="h-yours">Yours</h2>
+              <ul class="rows" role="list">
+                {yours.map((r) => (
+                  <li><a class="rowi" href={r.href}><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[r.icon]} /><span class="rowi__t"><b>{r.label}</b></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+                ))}
+              </ul>
             </section>
           )}
 

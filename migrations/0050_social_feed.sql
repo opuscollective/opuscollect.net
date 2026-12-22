@@ -65,3 +65,8 @@ CREATE INDEX posts_newest ON posts (status, on_feed, created_at, id);
 CREATE INDEX IF NOT EXISTS posts_repost_of ON posts(repost_post);
 CREATE INDEX IF NOT EXISTS post_saves_post ON post_saves(post_id);
 CREATE INDEX IF NOT EXISTS post_comments_parent ON post_comments(parent_id);
+
+-- A post the product makes for a member when something happens elsewhere on Opus (a release goes out, a Session opens):
+-- the name of what happened (src/lib/activity.ts). NULL = the member wrote it. Said once per member and thing.
+ALTER TABLE posts ADD COLUMN activity TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS posts_activity_once ON posts (user_id, activity, ref_kind, ref_id) WHERE activity IS NOT NULL;

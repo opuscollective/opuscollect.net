@@ -1,0 +1,89 @@
+---
+/**
+ * The member's own follow lists: who they follow, and who follows them. Following is one-way and separate from
+ * Connections (mutual, on /network). Only the member sees these. Data: listFollows in src/server/feed.ts.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import { facePic } from '@/lib/person';
+import { socialReady, listFollows } from '@/server/feed';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/account/following' + Astro.url.search));
+const env = Astro.locals.runtime.env;
+if (!(await socialReady(env.DB).catch(() => false))) return Astro.redirect('/network');
+const tab = Astro.url.searchParams.get('tab') === 'followers' ? 'followers' : 'following';
+const after = Astro.url.searchParams.get('after');
+let failed = false;
+const list = await listFollows(env, user, tab, after).catch((e) => { console.error('follow list', e); failed = true; return { people: [], next: null }; });
+const more = list.next ? '/account/following?tab=' + tab + '&after=' + encodeURIComponent(list.next) : '';
+---
+<BaseLayout title={tab === 'following' ? 'Following' : 'Followers'} noindex>
+  <section class="app">
+    <div class="pg pg--read">
+      <header class="pg-head">
+        <div>
+          <h1 class="pg-title">{tab === 'following' ? 'Following' : 'Followers'}</h1>
+          <p class="pg-sub">{tab === 'following' ? 'One-way. Their posts land in your Following feed.' : 'People who follow your posts. Only you see this list.'}</p>
+        </div>
+        <div class="pg-acts"><a class="fl-link" href="/network">Mutual connections</a></div>
+      </header>
+
+      <nav class="tabs" aria-label="Follow lists">
+        <a class="tabs__tab" href="/account/following" aria-current={tab === 'following' ? 'page' : undefined}>Following</a>
+        <a class="tabs__tab" href="/account/following?tab=followers" aria-current={tab === 'followers' ? 'page' : undefined}>Followers</a>
+      </nav>
+
+      {failed ? (
+        <p class="notice notice--error">This list couldn’t be loaded just now. Please try again.</p>
+      ) : list.people.length === 0 && !list.next ? (
+        tab === 'following' ? (
+          <div class="state state--plain"><h2>You aren’t following anyone yet.</h2><div class="state__acts"><a class="btn-app" href="/discover">Find creatives</a></div></div>
+        ) : (
+          <div class="state state--plain"><h2>Nobody follows you yet.</h2></div>
+        )
+      ) : (
+        <ul class="rows fl-list" role="list">
+          {list.people.map((p) => (
+            <li class="rowi fl-row">
+              <a class="person fl-who" href={'/' + p.handle}>
+                <Fragment set:html={facePic(p.photo)} />
+                <span class="person__t"><b>{p.name}{p.verified && <VerifiedBadge size={14} />}</b>{p.specialty && <small>{p.specialty}</small>}</span>
+              </a>
+              <button class="btn-app btn-app--soft" type="button" data-follow data-handle={p.handle} aria-pressed={p.following ? 'true' : 'false'}>{p.following ? 'Following' : 'Follow'}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {more && <p class="fl-more"><a class="btn-app btn-app--ghost" href={more}>Load more</a></p>}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { follow } from '@/scripts/feed';
+  // Follow and unfollow answer at once; a refusal puts the button back and says why.
+  const rows = document.querySelector<HTMLElement>('.fl-list');
+  const draw = (b: HTMLElement, on: boolean) => { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Following' : 'Follow'; };
+  rows?.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-follow]');
+    if (!b || b.dataset.busy !== undefined) return;
+    const was = b.getAttribute('aria-pressed') === 'true';
+    b.dataset.busy = '';
+    draw(b, !was);
+    try { await follow(b.dataset.handle!, !was); }
+    catch (err) { draw(b, was); (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.((err as Error).message, { error: true }); }
+    delete b.dataset.busy;
+  });
+</script>
+
+<style>
+  .fl-link { display: inline-flex; align-items: center; min-height: var(--h-ctl); color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+  .fl-link:hover { color: var(--text); }
+  .fl-row { cursor: default; }
+  .fl-who { flex: 1; min-height: var(--h-ctl); }
+  .fl-more { display: flex; justify-content: center; margin: 20px 0 0; }
+</style>

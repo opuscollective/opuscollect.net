@@ -43,8 +43,8 @@ function paintAudio(s: PlayerState) {
     const f = mine && s.d ? Math.min(1, s.t / s.d) : 0;
     if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`;
     if (time) time.textContent = mine && (s.t > 0 || s.playing) ? clock(s.t * 1000) : clock(total * 1000);
-    if (seek) seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0)));
-    el.querySelector('[data-fa-play]')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
+    if (seek) { seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0))); seek.setAttribute('aria-valuetext', clock((mine ? s.t : 0) * 1000) + ' of ' + clock(total * 1000)); }
+    el.querySelector('.fa__ctl')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
   });
 }
 function wirePlayer() {
@@ -217,7 +217,7 @@ function bindList(root: HTMLElement) {
         catch (err) { btn.setAttribute('aria-pressed', String(pressed)); throw err; }
       } else if (act === 'repost') {
         btn.dataset.busy = '1';
-        const r = await api<{ reposted: boolean; reposts?: number }>('/api/posts', { json: { repost: { post: id } } });
+        const r = await api<{ reposted: boolean; reposts?: number }>('/api/posts', { json: { repost: { post: id, on: btn.getAttribute('aria-pressed') !== 'true' } } });
         btn.setAttribute('aria-pressed', String(r.reposted)); btn.setAttribute('aria-label', r.reposted ? 'Undo repost' : 'Repost'); setCount(btn, r.reposts);
         toast(r.reposted ? 'Reposted' : 'Repost removed');
       } else if (act === 'comment') {

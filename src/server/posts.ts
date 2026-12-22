@@ -7,6 +7,7 @@
  * Every reader checks `postsReady`, so the site is safe before migration 0020 reaches a database.
  */
 import { POSTS } from '@/lib/posts';
+import { REF_KINDS } from '@/lib/activity';
 import { FEED } from '@/lib/feed';
 import { DEMO_AUDIO, parsePeaks, sniffAudio } from '@/lib/demos';
 import { MEMBER_COLS, MEMBER_JOIN, NOT_BLOCKED, SHOWS_CITY, TRACK_SELECT, feedbackReady, listTracks, member, track, type FeedbackMember, type FeedbackTrack, type MemberRow, type TrackRow } from './feedback';
@@ -178,6 +179,8 @@ export async function createPost(env: Env, user: SessionUser, body: Record<strin
   if (a && pics) throw new HttpError(400, 'A post carries pictures or audio, not both.', 'audio');
   const peaks = a && parsePeaks(a.peaks) ? String(a.peaks).slice(0, 2000) : null;
   const ref = rich ? await (await import('./feed')).checkRef(db, user, body.ref) : null;
+  // Only kinds a member may attach by hand; the rest arrive through `postActivity`.
+  if (ref && !REF_KINDS[ref.kind].attach) throw new HttpError(400, 'That can’t be shared in a post.', 'ref');
   if (ref && (a || pics)) throw new HttpError(400, 'Share a sound or a release on its own, with your words.', 'ref');
   if (!words && !pics && !a && !ref) throw new HttpError(400, 'Write something or add a picture.', 'body');
   await limit(db, `post:${user.id}`, 30, 86_400_000);
@@ -266,7 +269,10 @@ export async function setOnFeed(db: D1Database, user: SessionUser, id: string, o
 }
 
 /** Repost a post or a song: a second call takes it back. Never your own, and only what is on a feed. */
-export async function toggleRepost(env: Env, user: SessionUser, target: { post?: unknown; track?: unknown }) {
+const REPOSTS = (db: D1Database, postId: string) => db.prepare("UPDATE posts SET repost_count = (SELECT COUNT(*) FROM posts r WHERE r.repost_post = ?1 AND r.status = 'visible') WHERE id = ?1").bind(postId);
+
+/** `on` says which way (true repost, false take it back), so the same request sent twice ends in the same place; without it, it toggles. */
+export async function toggleRepost(env: Env, user: SessionUser, target: { post?: unknown; track?: unknown; on?: unknown }) {
   const db = env.DB;
   await poster(db, user);
   const rich = await hasSocial(db);
@@ -275,12 +281,14 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
   const col = postId ? 'repost_post' : 'repost_track', id = postId || trackId;
   if (!id) throw new HttpError(400, 'Nothing to repost.');
   const had = await db.prepare(`SELECT id FROM posts WHERE user_id = ? AND ${col} = ?`).bind(user.id, id).first<{ id: string }>();
-  if (had) {
-    // The count follows only a row that was really there: two taps at once take one off, not two.
-    const gone = await db.prepare('DELETE FROM posts WHERE id = ?').bind(had.id).run();
-    if (rich && postId && gone.meta.changes) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(postId).run();
+  const want = typeof target.on === 'boolean' ? target.on : !had;
+  if (!want) {
+    // The row and the stored count change together; the count is counted, never stepped.
+    const off = db.prepare(`DELETE FROM posts WHERE user_id = ? AND ${col} = ?`).bind(user.id, id);
+    if (rich && postId) await db.batch([off, REPOSTS(db, postId)]); else await off.run();
     return { reposted: false, reposts: postId ? await count(postId) : undefined };
   }
+  if (had) return { reposted: true, reposts: postId ? await count(postId) : undefined };
   const owner = postId
     ? await db.prepare(`SELECT o.user_id FROM posts o WHERE o.id = ? AND ${ORIGINAL} AND o.on_feed = 1`).bind(id).first<{ user_id: string }>()
     : (await feedbackReady(db)) ? await db.prepare("SELECT user_id FROM feedback_tracks WHERE id = ? AND status = 'open'").bind(id).first<{ user_id: string }>() : null;
@@ -288,11 +296,11 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
   if (owner.user_id === user.id) throw new HttpError(400, 'It’s already on your feed.');
   if (await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, owner.user_id).first()) throw new HttpError(404, 'That isn’t available.');
   await limit(db, `repost:${user.id}`, 60, 86_400_000);
-  const made = await db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now()).run();
-  if (rich && postId && made.meta.changes) {
-    await db.prepare('UPDATE posts SET repost_count = repost_count + 1 WHERE id = ?').bind(postId).run();
-    await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId }, { once: true });
-  }
+  const ins = db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now());
+  if (rich && postId) {
+    const [made] = await db.batch([ins, REPOSTS(db, postId)]);
+    if (made?.meta.changes) await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId }, { once: true });
+  } else await ins.run();
   return { reposted: true, reposts: postId ? await count(postId) : undefined };
 }
 
@@ -304,8 +312,8 @@ export async function removePost(env: Env, user: SessionUser, id: string) {
   // count goes down once, only if the row was there.
   const rp = await db.prepare('SELECT repost_post, repost_track FROM posts WHERE id = ?').bind(id).first<{ repost_post: string | null; repost_track: string | null }>();
   if (rp?.repost_post || rp?.repost_track) {
-    const gone = await db.prepare('DELETE FROM posts WHERE id = ? AND user_id = ?').bind(id, user.id).run();
-    if (gone.meta.changes && rp.repost_post && (await hasSocial(db))) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(rp.repost_post).run();
+    const gone = db.prepare('DELETE FROM posts WHERE id = ? AND user_id = ?').bind(id, user.id);
+    if (rp.repost_post && (await hasSocial(db))) await db.batch([gone, REPOSTS(db, rp.repost_post)]); else await gone.run();
     return { ok: true };
   }
   const { results } = await db.prepare('SELECT key FROM post_media WHERE post_id = ?').bind(id).all<{ key: string }>();
@@ -313,6 +321,9 @@ export async function removePost(env: Env, user: SessionUser, id: string) {
   if (await hasSocial(db)) {
     const au = await db.prepare('SELECT audio_key FROM posts WHERE id = ?').bind(id).first<{ audio_key: string | null }>();
     if (au?.audio_key) { await env.MEDIA.delete(au.audio_key); await db.prepare('UPDATE posts SET audio_key = NULL, audio_bytes = NULL WHERE id = ?').bind(id).run(); }
+    // What people left on it goes with it: nothing of a deleted post is kept, their words included.
+    await db.batch([db.prepare('DELETE FROM post_likes WHERE post_id = ?').bind(id), db.prepare('DELETE FROM post_saves WHERE post_id = ?').bind(id), db.prepare('DELETE FROM post_comments WHERE post_id = ?').bind(id),
+      db.prepare('UPDATE posts SET like_count = 0, comment_count = 0, repost_count = 0 WHERE id = ?').bind(id)]);
   }
   await db.batch([db.prepare('DELETE FROM post_media WHERE post_id = ?').bind(id), db.prepare('DELETE FROM posts WHERE repost_post = ?').bind(id), db.prepare("UPDATE posts SET status = 'removed', body = '' WHERE id = ?").bind(id)]);
   return { ok: true };

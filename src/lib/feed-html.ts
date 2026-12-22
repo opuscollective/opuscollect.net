@@ -4,17 +4,17 @@
  * Behaviour is src/scripts/feed.ts; styles are src/styles/feed.css. Everything a member wrote is escaped here.
  */
 import { esc } from './html.ts';
-import { clock, wavePath } from './demos.ts';
+import { clock } from './demos.ts';
 import { countLabel, shortAgo } from './feed.ts';
 import { facePic } from './person.ts';
 import { soundArtUrl } from './sound-art.ts';
 
 interface Who { handle: string; name: string; photo: string | null; verified: boolean }
 interface Audio { src: string; ms: number; peaks: number[] | null; title: string }
-interface Ref { kind: 'sound' | 'release'; href: string; title: string; sub: string; cover: string | null; audio: Audio | null }
+interface Ref { kind: string; href: string; title: string; sub: string; cover: string | null; audio: Audio | null; tag?: string }
 export interface PostLike {
   id: string; href: string; body: string; at: number; by: Who & { pid?: string; specialty?: string }; pics: string[];
-  audio: Audio | null; ref: Ref | null; likes: number; comments: number; reposts: number;
+  audio: Audio | null; ref: Ref | null; activity?: string; likes: number; comments: number; reposts: number;
   liked: boolean; saved: boolean; reposted: boolean; mine: boolean; following: boolean;
 }
 export interface EntryLike { key: string; post: PostLike; via: Who | null; viaMine: boolean; why: string }
@@ -48,30 +48,54 @@ export function bodyHtml(text: string): string {
   });
 }
 
-/** One sound that plays in place: cover with the play control, title, the measured waveform as the seek bar. */
-export function audioHtml(a: Audio, o: { id: string; by: string; cover: string | null; href: string; sub?: string }): string {
+const WAVE_WIDE = 96, WAVE_NARROW = 40;
+/** `n` vertical strokes from measured peaks (0 to 100): each stroke is the loudest measurement in its slice, never an invented one. */
+export function strokes(peaks: number[], n: number): string {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const from = Math.floor((i * peaks.length) / n), to = Math.max(from + 1, Math.floor(((i + 1) * peaks.length) / n));
+    let top = 0;
+    for (let j = from; j < to && j < peaks.length; j++) top = Math.max(top, peaks[j] ?? 0);
+    const h = Math.max(3, Math.min(100, top)) * 0.46;
+    d += `M${i * 4 + 2} ${(50 - h).toFixed(1)}V${(50 + h).toFixed(1)}`;
+  }
+  return d;
+}
+
+/**
+ * One sound that plays in place, the feed's signature object: its artwork, its name, one play control and the measured
+ * waveform as the seek bar, on a quiet panel lit by the artwork's own colours. `link` makes the name a door (a shared
+ * Sound); a post's own audio needs none.
+ */
+export function audioHtml(a: Audio, o: { id: string; by: string; cover: string | null; href: string; sub?: string; link?: boolean }): string {
   const cover = o.cover || soundArtUrl('demo', o.id);
   const title = a.title || 'Audio';
-  const w = a.peaks ? a.peaks.length * 3 : 0;
-  const bars = (cls: string) => a.peaks
-    ? `<svg class="fa__bars ${cls}" viewBox="0 0 ${w} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${wavePath(a.peaks)}"/></svg>`
-    : `<span class="fa__line ${cls}" aria-hidden="true"></span>`;
-  return `<div class="fa" data-audio data-state="idle" data-src="${esc(a.src)}" data-title="${esc(title)}" data-by="${esc(o.by)}" data-cover="${esc(cover)}" data-ms="${a.ms}" data-href="${esc(o.href)}">
-  <button class="fa__cover" type="button" data-fa-play aria-label="Play ${esc(title)}" style="background-image:url(&quot;${esc(cssUrl(cover))}&quot;)"><span class="fa__ctl">${FEED_ICON.play}</span></button>
+  const art = `url(&quot;${esc(cssUrl(cover))}&quot;)`;
+  // Fine strokes, evenly spaced, never so many that they close up: one set for a wide panel, a sparser one for a phone.
+  const wave = (n: number, cls: string) => `<svg class="fa__bars fa__bars--${n === WAVE_WIDE ? 'w' : 'n'} ${cls}" viewBox="0 0 ${n * 4} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${strokes(a.peaks!, n)}"/></svg>`;
+  const bars = (cls: string) => a.peaks ? wave(WAVE_WIDE, cls) + wave(WAVE_NARROW, cls) : `<span class="fa__line ${cls}" aria-hidden="true"></span>`;
+  const name = o.link ? `<a href="${esc(o.href)}"><b>${esc(title)}</b></a>` : `<b>${esc(title)}</b>`;
+  return `<div class="fa" data-audio data-state="idle" data-src="${esc(a.src)}" data-title="${esc(title)}" data-by="${esc(o.by)}" data-cover="${esc(cover)}" data-ms="${a.ms}" data-href="${esc(o.href)}" style="--fa-art:${art}">
+  <button class="fa__cover" type="button" data-fa-play tabindex="-1" aria-hidden="true" style="background-image:${art}"></button>
   <div class="fa__t">
-    <div class="fa__title"><b>${esc(title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>
-    <div class="fa__wave" data-fa-seek role="slider" tabindex="0" aria-label="Position in ${esc(title)}" aria-valuemin="0" aria-valuemax="${Math.round(a.ms / 1000)}" aria-valuenow="0">${bars('')}<span class="fa__on" data-fa-on>${bars('fa__bars--on')}</span></div>
+    <div class="fa__title">${name}${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>
+    <div class="fa__row">
+      <button class="fa__ctl" type="button" data-fa-play aria-label="Play ${esc(title)}">${FEED_ICON.play}</button>
+      <div class="fa__wave" data-fa-seek role="slider" tabindex="0" aria-label="Position in ${esc(title)}" aria-valuemin="0" aria-valuemax="${Math.round(a.ms / 1000)}" aria-valuenow="0">${bars('')}<span class="fa__on" data-fa-on>${bars('fa__bars--on')}</span></div>
+      <span class="fa__time" data-fa-time>${clock(a.ms)}</span>
+    </div>
   </div>
-  <span class="fa__time" data-fa-time>${clock(a.ms)}</span>
 </div>`;
 }
 
+/** The thing a post points at: playable when it carries audio, otherwise its cover and two lines. Any kind draws the same way. */
 function refHtml(p: PostLike): string {
   const r = p.ref!;
-  if (r.audio) return audioHtml(r.audio, { id: p.id, by: r.sub, cover: r.cover, href: r.href, sub: r.sub }) + `<a class="fp__open" href="${esc(r.href)}">Open sound</a>`;
-  return `<a class="fr" href="${esc(r.href)}">
-  <span class="fr__cover${r.cover ? '' : ' st-blank'}"${r.cover ? ` style="background-image:url(&quot;${esc(cssUrl(r.cover))}&quot;)"` : ''} aria-hidden="true"></span>
-  <span class="fr__t"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></span>
+  if (r.audio) return audioHtml(r.audio, { id: p.id, by: r.sub, cover: r.cover, href: r.href, sub: r.sub, link: true });
+  const art = r.cover ? `url(&quot;${esc(cssUrl(r.cover))}&quot;)` : '';
+  return `<a class="fr" href="${esc(r.href)}"${art ? ` style="--fa-art:${art}"` : ''}>
+  <span class="fr__cover${r.cover ? '' : ' st-blank'}"${art ? ` style="background-image:${art}"` : ''} aria-hidden="true"></span>
+  <span class="fr__t"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></span>${r.tag ? `<span class="paid">${esc(r.tag)}</span>` : ''}
 </a>`;
 }
 
@@ -96,7 +120,8 @@ export function postHtml(e: EntryLike, t: number, o: { single?: boolean } = {}):
   const face = by.handle
     ? `<a class="fp__face" href="${esc(profileHref(by))}" tabindex="-1" aria-hidden="true"${by.pid ? ` data-pid="${esc(by.pid)}"` : ''}>${facePic(by.photo, '', !!by.pid)}</a>`
     : `<span class="fp__face" aria-hidden="true">${facePic(by.photo)}</span>`;
-  const via = e.via ? `<p class="fp__via">${FEED_ICON.repost}<span>${e.viaMine ? 'You reposted' : esc(e.via.name) + ' reposted'}</span></p>` : '';
+  const via = e.via ? `<p class="fp__via">${FEED_ICON.repost}<span>${e.viaMine ? 'You reposted' : esc(e.via.name) + ' reposted'}</span></p>`
+    : p.activity ? `<p class="fp__via"><span>${esc(p.activity)}</span></p>` : '';
   const media = (p.pics.length ? picsHtml(p) : '') + (p.audio ? audioHtml(p.audio, { id: p.id, by: by.name, cover: null, href: p.href, sub: by.name }) : '') + (p.ref ? refHtml(p) : '');
   return `<article class="fp${o.single ? ' fp--single' : ''}" data-post="${esc(p.id)}" data-key="${esc(e.key)}" data-href="${esc(p.href)}"${p.mine ? ' data-mine' : ''}>
   ${via}
@@ -108,7 +133,6 @@ export function postHtml(e: EntryLike, t: number, o: { single?: boolean } = {}):
   </header>
   ${p.body ? `<div class="fp__body">${bodyHtml(p.body)}</div>` : ''}
   ${media ? `<div class="fp__media">${media}</div>` : ''}
-  ${e.why && e.why !== 'You follow them' ? `<p class="fp__why">${esc(e.why)}</p>` : ''}
   <div class="fp__acts">
     ${act('comment', 'Comment', FEED_ICON.comment, p.comments)}
     ${p.mine ? `<span class="fp__act fp__act--repost" aria-hidden="true">${FEED_ICON.repost}<span class="fp__n">${countLabel(p.reposts)}</span></span>` : act('repost', p.reposted ? 'Undo repost' : 'Repost', FEED_ICON.repost, p.reposts, p.reposted)}
@@ -126,7 +150,7 @@ export function commentHtml(c: CommentLike, t: number): string {
   <div class="fc__t">
     <div class="fc__head">${nameHtml(c.by, 'fc__name')}<span class="fc__meta">${shortAgo(c.at, t)}</span></div>
     <div class="fc__body">${bodyHtml(c.body)}</div>
-    <div class="fc__acts"><button type="button" data-c-reply data-name="${esc(c.by.name)}">Reply</button>${c.canRemove ? '<button type="button" data-c-remove>Delete</button>' : ''}</div>
+    <div class="fc__acts"><button type="button" data-c-reply data-name="${esc(c.by.name)}">Reply</button>${c.canRemove ? '<button type="button" data-c-remove>Delete</button>' : ''}${c.mine ? '' : `<button type="button" data-report-kind="comment" data-report-id="${esc(c.id)}" data-report-name="${esc(c.by.name)}’s comment">Report</button>`}</div>
   </div>
 </div>`;
 }

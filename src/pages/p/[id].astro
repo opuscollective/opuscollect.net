@@ -19,9 +19,8 @@ const env = Astro.locals.runtime.env;
 const post = (await socialReady(env.DB).catch(() => false)) ? await getPostView(env, user, id).catch(() => null) : null;
 if (!post) return new Response(null, { status: 404 });
 const t = Date.now();
-const title = (post.by.name + ': ' + (post.body || post.audio?.title || post.ref?.title || 'Post')).slice(0, 70);
 ---
-<BaseLayout title={title} noindex assistant={false} hideFooter>
+<BaseLayout title="Post" noindex assistant={false} hideFooter>
   <section class="app">
     <div class="pg fpg" data-feed>
       <a class="fpg__back" href="/account/world"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</a>
