@@ -148,9 +148,22 @@ const text = (v: unknown) => str(v, POSTS.bodyMax * 2).replace(/[\u0000-\u0009\u
  * POST { body, pics, audio?: { ms, peaks, title }, ref?: { kind, id } }: with pictures or audio to come the post waits
  * as a draft until they are in (`publishPost`). A shared sound or release is a reference, checked here.
  */
+/** A post that was started and never finished (the tab closed mid-upload) is cleared the next time its author posts. */
+async function sweepDrafts(env: Env, user: SessionUser) {
+  const db = env.DB;
+  const { results } = await db.prepare("SELECT id FROM posts WHERE user_id = ? AND status = 'draft' AND created_at < ? LIMIT 10").bind(user.id, now() - 86_400_000).all<{ id: string }>();
+  for (const d of results) {
+    const media = await db.prepare('SELECT key FROM post_media WHERE post_id = ?').bind(d.id).all<{ key: string }>();
+    for (const m of media.results) await env.MEDIA.delete(m.key);
+    if (await hasSocial(db)) { const au = await db.prepare('SELECT audio_key FROM posts WHERE id = ?').bind(d.id).first<{ audio_key: string | null }>(); if (au?.audio_key) await env.MEDIA.delete(au.audio_key); }
+    await db.prepare("DELETE FROM posts WHERE id = ? AND status = 'draft'").bind(d.id).run();
+  }
+}
+
 export async function createPost(env: Env, user: SessionUser, body: Record<string, unknown>) {
   const db = env.DB;
   await poster(db, user);
+  await sweepDrafts(env, user).catch((e) => console.error('post drafts', e));
   const words = text(body.body);
   const pics = Math.max(0, Math.min(POSTS.picsMax, Number(body.pics) | 0));
   const sessionId = str(body.sessionId, 40) || null;
@@ -218,6 +231,9 @@ export async function addAudio(env: Env, user: SessionUser, id: string, request:
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > FEED.audioMaxBytes) throw new HttpError(413, 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
   await limit(db, `postaudio:${user.id}`, 30, 86_400_000);
+  // One allowance for all the audio a member keeps on posts, like the one for Sounds.
+  const held = (await db.prepare('SELECT COALESCE(SUM(audio_bytes), 0) AS n FROM posts WHERE user_id = ? AND audio_key IS NOT NULL').bind(user.id).first<{ n: number }>())?.n ?? 0;
+  if (held + declared > FEED.audioAccountBytes) throw new HttpError(413, 'You’ve reached the audio allowance for posts. Delete an older audio post to add another.');
   const buf = new Uint8Array(await request.arrayBuffer());
   if (!buf.byteLength || buf.byteLength > FEED.audioMaxBytes) throw new HttpError(413, 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
   if (!sniffAudio(buf.subarray(0, 64), ext)) throw new HttpError(415, 'That file isn’t audio we can play.');
@@ -260,8 +276,9 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
   if (!id) throw new HttpError(400, 'Nothing to repost.');
   const had = await db.prepare(`SELECT id FROM posts WHERE user_id = ? AND ${col} = ?`).bind(user.id, id).first<{ id: string }>();
   if (had) {
-    await db.prepare('DELETE FROM posts WHERE id = ?').bind(had.id).run();
-    if (rich && postId) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(postId).run();
+    // The count follows only a row that was really there: two taps at once take one off, not two.
+    const gone = await db.prepare('DELETE FROM posts WHERE id = ?').bind(had.id).run();
+    if (rich && postId && gone.meta.changes) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(postId).run();
     return { reposted: false, reposts: postId ? await count(postId) : undefined };
   }
   const owner = postId
@@ -274,7 +291,7 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
   const made = await db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now()).run();
   if (rich && postId && made.meta.changes) {
     await db.prepare('UPDATE posts SET repost_count = repost_count + 1 WHERE id = ?').bind(postId).run();
-    await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId });
+    await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId }, { once: true });
   }
   return { reposted: true, reposts: postId ? await count(postId) : undefined };
 }
@@ -283,14 +300,19 @@ export async function toggleRepost(env: Env, user: SessionUser, target: { post?:
 export async function removePost(env: Env, user: SessionUser, id: string) {
   const db = env.DB;
   await mine(db, user, id);
+  // A repost is only a pointer: it is deleted outright (never left behind as a removed row), and the original's
+  // count goes down once, only if the row was there.
+  const rp = await db.prepare('SELECT repost_post, repost_track FROM posts WHERE id = ?').bind(id).first<{ repost_post: string | null; repost_track: string | null }>();
+  if (rp?.repost_post || rp?.repost_track) {
+    const gone = await db.prepare('DELETE FROM posts WHERE id = ? AND user_id = ?').bind(id, user.id).run();
+    if (gone.meta.changes && rp.repost_post && (await hasSocial(db))) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(rp.repost_post).run();
+    return { ok: true };
+  }
   const { results } = await db.prepare('SELECT key FROM post_media WHERE post_id = ?').bind(id).all<{ key: string }>();
   for (const m of results) await env.MEDIA.delete(m.key);
   if (await hasSocial(db)) {
     const au = await db.prepare('SELECT audio_key FROM posts WHERE id = ?').bind(id).first<{ audio_key: string | null }>();
     if (au?.audio_key) { await env.MEDIA.delete(au.audio_key); await db.prepare('UPDATE posts SET audio_key = NULL, audio_bytes = NULL WHERE id = ?').bind(id).run(); }
-    // The repost a member takes down: the original's count follows.
-    const rp = await db.prepare('SELECT repost_post FROM posts WHERE id = ?').bind(id).first<{ repost_post: string | null }>();
-    if (rp?.repost_post) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(rp.repost_post).run();
   }
   await db.batch([db.prepare('DELETE FROM post_media WHERE post_id = ?').bind(id), db.prepare('DELETE FROM posts WHERE repost_post = ?').bind(id), db.prepare("UPDATE posts SET status = 'removed', body = '' WHERE id = ?").bind(id)]);
   return { ok: true };

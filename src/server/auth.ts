@@ -317,10 +317,19 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
     const mine = owned.filter((id): id is string => !!id && id in all);
     if (mine.length) { for (const id of mine) delete all[id]; await kv.put('since:v1', JSON.stringify(all)); }
   } catch { /* the index only feeds a proof line; a profile that no longer exists is never shown */ }
+  // Their likes, comments and reposts leave with them: the counts kept on other people's posts are recounted after.
+  const touched = await col('SELECT post_id AS k FROM post_likes WHERE user_id = ?1 UNION SELECT post_id FROM post_comments WHERE user_id = ?1 UNION SELECT repost_post FROM posts WHERE user_id = ?1 AND repost_post IS NOT NULL LIMIT 5000').catch(() => [] as (string | null)[]);
   await db.batch([
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),
   ]);
+  const ids = touched.filter((k): k is string => !!k);
+  for (let i = 0; i < ids.length; i += 40) {
+    await db.batch(ids.slice(i, i + 40).map((id) => db.prepare(`UPDATE posts SET
+      like_count = (SELECT COUNT(*) FROM post_likes WHERE post_id = ?1),
+      comment_count = (SELECT COUNT(*) FROM post_comments WHERE post_id = ?1 AND status = 'visible'),
+      repost_count = (SELECT COUNT(*) FROM posts r WHERE r.repost_post = ?1 AND r.status = 'visible') WHERE id = ?1`).bind(id))).catch(() => {});
+  }
 }
 
 export function ctxFrom(env: Env, cookies: AstroCookies, request: Request): Ctx {

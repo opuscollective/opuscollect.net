@@ -43,6 +43,7 @@ document.addEventListener('click', async (e) => {
   e.preventDefault(); e.stopPropagation();
   if (current === b) { stop(); return; }
   stop();
+  (window as Window & { opusPlayer?: { pause(): void } }).opusPlayer?.pause(); // one sound at a time
   const id = b.dataset.play!;
   // iPhones only let a sound start inside the tap itself. The lookup below finishes after it, so the player is
   // started here, silently, and the real preview is handed to the same player once it is known.

@@ -21,7 +21,7 @@ const MAIL_OFF = (userId: string) => `mailoff:${userId}`;
 export const noticeMailOn = async (env: Env, userId: string) => !(await env.WAITLIST.get(MAIL_OFF(userId)).catch(() => null));
 export async function setNoticeMail(env: Env, userId: string, on: boolean) { if (on) await env.WAITLIST.delete(MAIL_OFF(userId)); else await env.WAITLIST.put(MAIL_OFF(userId), '1'); }
 
-export interface NotifyOpts { /** Also send an email (only the few that need an answer). */ mail?: boolean; /** The site's own address, for the email's button. */ origin?: string }
+export interface NotifyOpts { /** Also send an email (only the few that need an answer). */ mail?: boolean; /** The site's own address, for the email's button. */ origin?: string; /** Say it once ever for this person, kind, actor and thing (a like taken back and given again is not news). */ once?: boolean }
 
 export async function notify(env: Env, userId: string, kind: string, actorId: string | null, refId: string | null, data: NoticeData = {}, opts: NotifyOpts = {}) {
   try {
@@ -35,6 +35,7 @@ export async function notify(env: Env, userId: string, kind: string, actorId: st
     const payload = JSON.stringify({ title: typeof data.title === 'string' ? data.title.slice(0, 120) : undefined, href: safeHref(data.href) || undefined });
     if (await hasOpenNotifications(db)) {
       // The same thing from the same person, still unread, is one notification, not five.
+      if (opts.once && (await db.prepare('SELECT 1 FROM notifications WHERE user_id = ? AND kind = ? AND actor_id IS ? AND ref_id IS ? LIMIT 1').bind(userId, kind, actorId, refId).first())) return;
       const dup = await db.prepare('SELECT id FROM notifications WHERE user_id = ? AND kind = ? AND actor_id IS ? AND ref_id IS ? AND read_at IS NULL').bind(userId, kind, actorId, refId).first<{ id: string }>();
       if (dup) await db.prepare('UPDATE notifications SET created_at = ?, data = ? WHERE id = ?').bind(now(), payload, dup.id).run();
       else await db.prepare('INSERT INTO notifications (id, user_id, kind, actor_id, ref_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(randomId(), userId, kind, actorId, refId, payload, now()).run();

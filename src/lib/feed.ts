@@ -19,7 +19,7 @@ export const FEED = {
   commentMax: 500,
   commentsPage: 30,
   /** One audio file on a post. Longer work belongs in Sounds and is shared by reference. */
-  audioMaxBytes: 10 * 1024 * 1024,
+  audioAccountBytes: 500 * 1024 * 1024, audioMaxBytes: 10 * 1024 * 1024,
   audioMaxMs: 5 * 60_000,
   audioTitleMax: 80,
   /** Emerging: joined in the last 30 days, or followed by fewer than this many people. */

@@ -65,6 +65,13 @@ ok(r.s === 200 && r.b.comments === 1, 'its author deletes their comment');
 r = await post(B, '/api/posts', { repost: { post: p1 } });
 ok(r.s === 200 && r.b.reposted === true && r.b.reposts === 1, 'a repost counts');
 ok((await post(A, '/api/posts', { repost: { post: p1 } })).s >= 400, 'you cannot repost your own post');
+{ // a repost deleted as a post is gone outright, and the count never goes down twice
+  const key = ((await get(A, '/api/feed?of=producer-test')).b.html.match(/data-key="([^"]+)"[^>]*data-post="/) || [])[1] || ((await get(A, '/api/feed?of=producer-test')).b.html.match(/data-post="[^"]+"[^>]*data-key="([^"]+)"/) || [])[1];
+  ok(!!key && key !== p1, 'the repost has its own key');
+  ok((await B.delete('/api/posts/' + key)).status() === 200, 'the reposter deletes their repost');
+  const again = await post(B, '/api/posts', { repost: { post: p1 } });
+  ok(again.b.reposted === true && again.b.reposts === 1, 'reposting again counts one, not a second removal (' + JSON.stringify(again.b) + ')');
+}
 r = await get(A, '/api/notifications');
 ok(r.s === 200 && JSON.stringify(r.b).includes('post_like') && JSON.stringify(r.b).includes('post_comment') && JSON.stringify(r.b).includes('post_repost'), 'the author is told about the like, comment and repost');
 

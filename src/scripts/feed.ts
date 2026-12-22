@@ -254,7 +254,7 @@ function bindList(root: HTMLElement) {
   // More posts as the end nears: the page's own cursor, never an offset.
   const sentinel = root.querySelector<HTMLElement>('[data-feed-more]');
   if (!sentinel) return;
-  let busy = false;
+  let busy = false, tries = 0;
   const loadMore = async () => {
     const list = root.querySelector<HTMLElement>('[data-feed-list]:not([hidden])');
     if (!list || busy || !list.dataset.next) return;
@@ -271,6 +271,8 @@ function bindList(root: HTMLElement) {
     } catch { /* the next scroll tries again */ }
     busy = false;
     sync();
+    // Still near the end (a short page, or one that held nothing new): look again rather than wait for a scroll.
+    if (!sentinel.hidden && sentinel.getBoundingClientRect().top < innerHeight + 900 && ++tries < 5) void loadMore(); else tries = 0;
   };
   const sync = () => {
     const list = root.querySelector<HTMLElement>('[data-feed-list]:not([hidden])');

@@ -54,6 +54,9 @@
     const api = {
       play(t: Track) {
         error = '';
+        // One sound at a time: a page's own player (a Sound, a release's preview) gives way.
+        document.dispatchEvent(new Event('opus:preview-close'));
+        document.dispatchEvent(new Event('opus:dock-play'));
         if (cur?.src !== t.src) { cur = t; loading = true; el.src = t.src; show(t); }
         el.play().catch(() => { loading = false; error = 'This sound couldn’t be played.'; tell(); });
         tell();

@@ -112,7 +112,7 @@ const feedOn = await socialReady(db).catch(() => false);
 const social = feedOn && !!viewer;
 const canFollow = social && !isOwner && p.status === 'published' && !!rel && rel.state !== 'blocked' && rel.state !== 'unavailable';
 const following = canFollow ? (await followState(db, viewer!.id, ownerId).catch(() => ({ following: false }))).following : false;
-const faces = social ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
+const faces = social && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
 // Under the location: how many people they are connected to, and how many of those the viewer knows. Real accepted

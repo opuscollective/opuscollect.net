@@ -60,3 +60,8 @@ UPDATE posts SET repost_count = (SELECT COUNT(*) FROM posts r WHERE r.repost_pos
 -- Reading one person's posts and the newest posts by cursor (created_at, id).
 CREATE INDEX posts_by_user ON posts (user_id, status, created_at, id);
 CREATE INDEX posts_newest ON posts (status, on_feed, created_at, id);
+
+-- Taking a repost, a save or a reply away must not read the whole table.
+CREATE INDEX IF NOT EXISTS posts_repost_of ON posts(repost_post);
+CREATE INDEX IF NOT EXISTS post_saves_post ON post_saves(post_id);
+CREATE INDEX IF NOT EXISTS post_comments_parent ON post_comments(parent_id);

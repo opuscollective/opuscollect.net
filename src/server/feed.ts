@@ -36,7 +36,7 @@ let ready: Promise<boolean> | null = null;
 /** Whether migration 0050 has reached this database and the feed is switched on. */
 export function socialReady(db: D1Database): Promise<boolean> {
   if (!FEED_ENABLED) return Promise.resolve(false);
-  ready ??= (async () => (await postsReady(db)) && !!(await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'post_comments'").first()))().catch(() => false);
+  ready ??= (async () => (await postsReady(db)) && !!(await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'post_comments'").first()) && !!(await db.prepare("SELECT 1 FROM pragma_table_info('posts') WHERE name = 'repost_count'").first()))().catch(() => false);
   return ready.then((ok) => { if (!ok) ready = null; return ok; });
 }
 
@@ -243,10 +243,11 @@ export async function getPostView(env: Env, viewer: SessionUser, id: string): Pr
 /* ---------- answering a post ---------- */
 
 /** The post, when this member may answer it: it is up, its author is published, and nobody is blocked. */
-async function reachable(db: D1Database, viewer: SessionUser, id: unknown): Promise<{ id: string; user_id: string }> {
+async function reachable(env: Env, viewer: SessionUser, id: unknown): Promise<{ id: string; user_id: string }> {
+  const db = env.DB;
   if (!(await socialReady(db))) throw new HttpError(503, 'The feed isn’t available right now.');
   const p = await db.prepare(`SELECT o.id, o.user_id FROM posts o ${MEMBER_JOIN('o.user_id')} WHERE ${SHOWN} AND o.id = ?2`).bind(viewer.id, str(id, 60)).first<{ id: string; user_id: string }>();
-  if (!p) throw new HttpError(404, 'That post isn’t available.');
+  if (!p || (await revokedOwners(env)).has(p.user_id)) throw new HttpError(404, 'That post isn’t available.');
   return p;
 }
 /** Liking, commenting, following: a confirmed member with a published profile, the same bar as posting. */
@@ -257,14 +258,14 @@ async function actor(db: D1Database, user: SessionUser) {
 
 export async function setLike(env: Env, user: SessionUser, id: unknown, on: unknown) {
   const db = env.DB;
-  const p = await reachable(db, user, id);
+  const p = await reachable(env, user, id);
   if (on) {
     await actor(db, user);
     await limit(db, `like:${user.id}`, 1000, DAY);
     const r = await db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)').bind(p.id, user.id, now()).run();
     if (r.meta.changes) {
       await db.prepare('UPDATE posts SET like_count = like_count + 1 WHERE id = ?').bind(p.id).run();
-      await notify(env, p.user_id, 'post_like', user.id, p.id, { href: postHref(p.id) });
+      await notify(env, p.user_id, 'post_like', user.id, p.id, { href: postHref(p.id) }, { once: true });
     }
   } else {
     const r = await db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?').bind(p.id, user.id).run();
@@ -277,7 +278,7 @@ export async function setLike(env: Env, user: SessionUser, id: unknown, on: unkn
 export async function setSave(env: Env, user: SessionUser, id: unknown, on: unknown) {
   const db = env.DB;
   if (on) {
-    const p = await reachable(db, user, id);
+    const p = await reachable(env, user, id);
     await limit(db, `save:${user.id}`, 500, DAY);
     await db.prepare('INSERT OR IGNORE INTO post_saves (user_id, post_id, created_at) VALUES (?, ?, ?)').bind(user.id, p.id, now()).run();
   } else {
@@ -293,7 +294,7 @@ type CommentRow = MemberRow & { id: string; user_id: string; parent_id: string |
 /** A post's comments, oldest first, replies in the same list under their parent's id. */
 export async function listComments(env: Env, viewer: SessionUser, postId: unknown, cursor?: unknown): Promise<{ comments: FeedComment[]; next: string | null }> {
   const db = env.DB;
-  const p = await reachable(db, viewer, postId);
+  const p = await reachable(env, viewer, postId);
   const cur = decodeCursor(cursor) ?? { at: 0, id: '' };
   const [{ results }, gone] = await Promise.all([
     db.prepare(`SELECT c.id, c.user_id, c.parent_id, c.body, c.created_at, ${MEMBER_COLS} FROM post_comments c ${MEMBER_JOIN('c.user_id')}
@@ -310,7 +311,7 @@ export async function listComments(env: Env, viewer: SessionUser, postId: unknow
 
 export async function addComment(env: Env, user: SessionUser, postId: unknown, body: { body?: unknown; parent?: unknown }) {
   const db = env.DB;
-  const p = await reachable(db, user, postId);
+  const p = await reachable(env, user, postId);
   await actor(db, user);
   const words = cleanText(body.body, FEED.commentMax);
   if (!words) throw new HttpError(400, 'Write something first.', 'body');
@@ -345,7 +346,7 @@ export async function removeComment(env: Env, user: SessionUser, postId: unknown
   const c = await db.prepare(`SELECT c.id, c.user_id, c.post_id, o.user_id AS post_owner FROM post_comments c JOIN posts o ON o.id = c.post_id WHERE c.id = ? AND c.post_id = ? AND c.status = 'visible'`)
     .bind(str(commentId, 60), str(postId, 60)).first<{ id: string; user_id: string; post_id: string; post_owner: string }>();
   if (!c || (c.user_id !== user.id && c.post_owner !== user.id)) throw new HttpError(404, 'That comment isn’t there any more.');
-  const r = await db.prepare("UPDATE post_comments SET status = 'removed', body = '' WHERE status = 'visible' AND (id = ?1 OR parent_id = ?1)").bind(c.id).run();
+  const r = await db.prepare("UPDATE post_comments SET status = 'removed', body = '' WHERE post_id = ?2 AND status = 'visible' AND (id = ?1 OR parent_id = ?1)").bind(c.id, c.post_id).run();
   await db.prepare('UPDATE posts SET comment_count = MAX(0, comment_count - ?) WHERE id = ?').bind(r.meta.changes ?? 1, c.post_id).run();
   const n = await db.prepare('SELECT comment_count AS n FROM posts WHERE id = ?').bind(c.post_id).first<{ n: number }>();
   return { ok: true, comments: Math.max(0, n?.n ?? 0) };
@@ -358,8 +359,9 @@ export async function setFollow(env: Env, user: SessionUser, handle: unknown, on
   const db = env.DB;
   if (!(await socialReady(db))) throw new HttpError(503, 'Following isn’t available right now.');
   const target = await db.prepare("SELECT owner_user_id, status FROM profiles WHERE handle = ? AND kind = 'musician'").bind(str(handle, 40).replace(/^@/, '')).first<{ owner_user_id: string; status: string }>();
-  if (!target || target.status !== 'published') throw new HttpError(404, 'That profile isn’t available.');
+  if (!target) throw new HttpError(404, 'That profile isn’t available.');
   if (target.owner_user_id === user.id) throw new HttpError(400, 'That’s your own profile.');
+  if (on && target.status !== 'published') throw new HttpError(404, 'That profile isn’t available.');
   if (!on) {
     await db.prepare('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?').bind(user.id, target.owner_user_id).run();
     return { following: false };
@@ -370,7 +372,7 @@ export async function setFollow(env: Env, user: SessionUser, handle: unknown, on
   const r = await db.prepare('INSERT OR IGNORE INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)').bind(user.id, target.owner_user_id, now()).run();
   if (r.meta.changes) {
     const me = await db.prepare("SELECT handle FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(user.id).first<{ handle: string }>();
-    await notify(env, target.owner_user_id, 'follow', user.id, user.id, { href: me ? '/' + me.handle : undefined });
+    await notify(env, target.owner_user_id, 'follow', user.id, user.id, { href: me ? '/' + me.handle : undefined }, { once: true });
     await audit(db, user.id, 'follow.add');
   }
   return { following: true };

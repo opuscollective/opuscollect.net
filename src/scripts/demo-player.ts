@@ -45,6 +45,7 @@ function ensureAudio() {
   if (audio) return audio;
   const a = (audio = new Audio());
   a.preload = 'auto';
+  document.addEventListener('opus:dock-play', () => a.pause());
   a.addEventListener('playing', () => active && state(active, 'playing'));
   a.addEventListener('waiting', () => active && !a.paused && state(active, 'loading'));
   a.addEventListener('pause', () => active && !a.ended && active.dataset.state !== 'error' && state(active, 'paused'));
@@ -106,6 +107,7 @@ function start(el: HTMLElement, at?: number) {
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: el.dataset.title || 'Demo', artist: el.dataset.by || '', album: 'Opus Demos' });
   } else if (at != null) a.currentTime = at;
   state(el, 'loading');
+  (window as Window & { opusPlayer?: { pause(): void } }).opusPlayer?.pause(); // one sound at a time: the shell's player gives way
   a.play().catch((e: DOMException) => { if (e.name !== 'AbortError' && active === el && a.paused && !a.error) state(el, 'paused'); });
 }
 

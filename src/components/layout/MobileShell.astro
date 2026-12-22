@@ -17,7 +17,8 @@ import { SOUNDS_ENABLED } from '@/lib/sounds';
 
 interface Props { title?: string; discord?: boolean }
 const { title, discord = false } = Astro.props;
-const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+// A page shown in place of another (Home before the feed's tables exist) is named by the address that was asked for.
+const path = (Astro.originPathname || Astro.url.pathname).replace(/\/$/, '') || '/';
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens: they carry the menu. Everything deeper carries Back.
