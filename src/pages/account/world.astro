@@ -1,286 +1,149 @@
 ---
 /**
- * Home (Bogo 2026-12-14: "Home 1 Focus, incorporating Home 3's prioritization of actionable activity"; the landing
- * after sign-in and the first phone tab). In order: Jump back in (the signature row: pick a place and it opens beneath
- * with what you can do there, and its picture lights the page), Requests and Sessions (what needs you), For you,
- * From Opus, My Opus, and the Line (the network by the clock). Data: src/server/home.ts, real rows only; a part with
- * nothing in it is not drawn. Places opened on this device join the row in the browser (src/scripts/recent.ts).
- * The phone bell lands on #for-you (Requests).
+ * Home is the feed (Bogo 2026-12-21: "Make Home the primary social feed. Preserve Discover as a separate destination";
+ * "two centered feed tabs: For You, Following"). One reading column, the two tabs centred over it, a quiet door to the
+ * composer, and on wide screens a right column: Sessions, creatives to follow, paid opportunities. Phones get the
+ * column edge to edge and a round button for a new post. What Home used to hold (what needs you, what is yours) is
+ * "Your Opus", /account/yours. Data: src/server/feed.ts; markup of a post: src/lib/feed-html.ts; behaviour:
+ * src/scripts/feed.ts. Until the feed's tables are on the database this address shows the older Home unchanged.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import Person from '@/components/ui/Person.astro';
-import { homeData, type Jump } from '@/server/home';
-import { NEEDS_ANSWER } from '@/lib/notice';
+import FeedKit from '@/components/feed/FeedKit.astro';
+import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
+import { postHtml } from '@/lib/feed-html';
+import { discover } from '@/server/discover';
+import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
-import { AUDIENCE, audienceOf, playerHtml, linkPlayerHtml } from '@/lib/demos';
-import { esc } from '@/lib/html';
-import { soundCover } from '@/lib/sound-cover';
-import { servicesReady } from '@/server/services';
 import '@/styles/app.css';
-import '@/styles/demos.css';
-import '@/styles/portraits.css';
 import '@/styles/home.css';
+import '@/styles/feed.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/world');
 const env = Astro.locals.runtime.env;
-const [h, svcOn] = await Promise.all([homeData(env, user), servicesReady(env).catch(() => false)]);
+if (!(await socialReady(env.DB).catch(() => false))) return Astro.rewrite('/account/yours');
 
-const now = Date.now();
-const ago = (t: number) => { const m = Math.max(1, Math.round((now - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
-const notes = [...h.notes]
-  .sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || Number(b.unread) - Number(a.unread) || b.at - a.at)
-  .slice(0, 12);
-const waiting = notes.filter((x) => x.unread).length;
-// A row opens what it is about; a connection opens the person.
-const noteTo = (x: (typeof notes)[number]) => (x.kind.startsWith('connection_') ? (x.who.handle ? '/' + x.who.handle : x.href) : (x.href || (x.who.handle ? '/' + x.who.handle : '')));
-// Sessions: the member's own first, then public ones other people opened; whatever is live leads.
-const agenda = [
-  ...h.mine.map((s) => ({ href: s.href, title: s.title, at: s.at, live: !!s.live, photo: s.image, line: [s.tag, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '),
-    act: s.live && (s.role === 'host' || s.role === 'going') ? 'Return' : s.role === 'invited' ? 'Answer' : 'Open', strong: !!s.live || s.role === 'invited', own: 1, faces: s.faces ?? [] })),
-  ...h.open.map((s) => ({ href: s.href, title: s.title, at: s.at, live: s.live, photo: s.host.photo, line: [s.hostName, s.remote ? 'Remote' : s.city].filter(Boolean).join(' · '), act: 'Open', strong: false, own: 0, faces: [] as (string | null)[] })),
-].sort((a, b) => Number(b.live) - Number(a.live) || b.own - a.own || a.at - b.at).slice(0, 4);
-const sessions = agenda.length;
-// The mock-up's Sessions column (Bogo 2026-12-17): a Session that is live right now leads as one card, the rest stay rows.
-const liveLead = agenda[0]?.live ? agenda[0] : null;
-const agendaRows = liveLead ? agenda.slice(1) : agenda;
-// A sound with no cover of its own gets its drawn one (sound-art.ts: the same picture on every device, from its id).
-const tileImg = (j: Jump) => (j.img || j.kind !== 'demo' || !j.demo ? j.img : soundCover({ art: null, kind: j.demo.kind, id: j.demo.id }));
-const isRound = (j: Jump) => !!j.round && j.kind !== 'live' && j.kind !== 'session';
-const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
-const inLine = (taken?: number, spots?: number) => (spots ? (taken ?? 0) + ' of ' + spots + ' in' : '');
-const ROLE: Record<string, string> = { host: 'You are hosting', going: 'You’re in', invited: 'You’re invited', asked: 'You asked to join' };
-const GLYPH: Record<string, string> = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  person: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.800-3.600 3.500-5.500 7-5.500s6.200 1.900 7 5.500"/>',
-  wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
-  pin: '<path d="M12 21s7-5.600 7-11a7 7 0 1 0-14 0c0 5.400 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+const t = Date.now();
+const asked = Astro.url.searchParams.get('tab');
+const tab = asked === 'following' || asked === 'saved' ? asked : 'for-you';
+const none: FeedPage = { items: [], next: null };
+const [page, d, me, waiting] = await Promise.all([
+  (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
+  discover(env, user, t).catch(() => null),
+  env.DB.prepare("SELECT photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; status: string }>().catch(() => null),
+  env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0).catch(() => 0),
+]);
+const photo = me?.photo_key ? mediaUrl(me.photo_key) : null;
+const canPost = me?.status === 'published';
+const failed = page === null;
+const first = page ?? none;
+const html = first.items.map((e) => postHtml(e, t)).join('');
+
+// The right column: real rows only, each part drawn only when it has something.
+const sessions = d ? [...d.live, ...d.upcoming].slice(0, 3).map((r) => r.item) : [];
+const people = d ? d.people.slice(0, 5).map((r) => r.item) : [];
+const offers = d ? d.opportunities.slice(0, 3).map((r) => r.item) : [];
+let followed = new Set<string>();
+if (people.length) {
+  const marks = people.map((_, i) => '?' + (i + 2)).join(',');
+  followed = new Set((await env.DB.prepare('SELECT followee_id FROM follows WHERE follower_id = ?1 AND followee_id IN (' + marks + ')').bind(user.id, ...people.map((p) => p.userId)).all<{ followee_id: string }>().catch(() => ({ results: [] as { followee_id: string }[] }))).results.map((r) => r.followee_id));
+}
+
+const EMPTY = {
+  'for-you': '<div class="state state--plain fd-empty"><h2>Be the beginning.</h2><p>Nothing has been posted yet.</p>' + (canPost ? '<div class="state__acts"><button class="btn-app" type="button" data-sheet-open="fd-new">New post</button></div>' : '') + '</div>',
+  following: '<div class="state state--plain fd-empty"><h2>Follow people to fill this.</h2><p>Posts from the people you follow, newest first.</p><div class="state__acts"><a class="btn-app" href="/discover">Find creatives</a></div></div>',
+  saved: '<div class="state state--plain fd-empty"><h2>Nothing saved yet.</h2><p>Save a post to keep it here. Only you see this.</p></div>',
 };
-const glyph = (k?: string) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (GLYPH[k ?? 'plus'] ?? '') + '</svg>';
-const player = (j: Jump) => { const x = j.demo!; return x.link ? linkPlayerHtml({ url: x.link.url, provider: x.link.provider, name: x.link.name, title: x.title, size: 'sm' }) : x.current ? playerHtml({ src: x.current.src, title: x.title, by: x.owner.name, ms: x.current.ms, peaks: x.current.peaks, size: 'sm' }) : ''; };
-const demoLine = (j: Jump) => { const x = j.demo!; return [x.mine ? 'Demo' : x.owner.name, x.current?.versionNo ? 'Version ' + x.current.versionNo : '', x.mine ? AUDIENCE[audienceOf(x.visibility, x.audience)].label : ''].filter(Boolean).join(' · '); };
-const starting = h.jump.length > 0 && h.jump[0]!.kind === 'start' && !!h.jump[0]!.step;
-const hello = h.me.first ? (starting ? 'Welcome to Opus, ' : 'Welcome back, ') + h.me.first : 'Welcome to Opus';
-const ICON: Record<string, string> = {
-  me: GLYPH.person!,
-  works: '<path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>',
-  studio: '<path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M10 21v-6h4v6"/>',
-  groups: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6M15 14.500c3 0 6 1.600 6 5.500"/>',
-  network: '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M15.800 14.700c2.700-.200 4.700 1.300 5.400 4.300"/>',
-  services: '<rect x="3.500" y="7.500" width="17" height="12" rx="2"/><path d="M9 7.500V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.500M3.500 13h17"/>',
-  city: GLYPH.pin!,
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
-};
-const mine: { k: string; t: string; href: string; n?: number }[] = [
-  { k: 'me', t: 'Profile', href: '/me' },
-  { k: 'works', t: 'Works', href: '/works/mine', n: h.counts.works },
-  { k: 'network', t: 'Network', href: '/network', n: h.counts.connections },
-  ...(svcOn ? [{ k: 'services', t: 'Services', href: '/services' }] : []),
-  { k: 'studio', t: 'Studios', href: '/business' },
-  { k: 'groups', t: 'Groups', href: '/clans/mine' },
-  { k: 'city', t: 'Cities', href: '/world/cities' },
-  { k: 'settings', t: 'Settings', href: '/account' },
-];
+const ERR = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Something went wrong on our side.</p><div class="state__acts"><a class="btn-app" href="/account/world">Try again</a></div></div>';
+const TABS = [{ k: 'for-you', t: 'For You' }, { k: 'following', t: 'Following' }];
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 ---
 <BaseLayout title="Home" noindex assistant={false} hideFooter>
   <section class="app">
     <div class="hj-top">
-      <a class="hj-top__bell" href="#for-you" data-notes-open aria-haspopup="dialog" aria-label={waiting > 0 ? 'Notifications, ' + waiting + ' new' : 'Notifications'}>
+      <a class="hj-top__bell" href="/account/yours#for-you" data-notes-open aria-haspopup="dialog" aria-label={waiting > 0 ? 'Notifications, ' + waiting + ' new' : 'Notifications'}>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 2h-15z"/><path d="M10 21h4"/></svg>
         {waiting > 0 && <i aria-hidden="true"></i>}
       </a>
-      <a class="hj-top__me" href="/me" aria-label="Your profile"><Fragment set:html={facePic(h.me.photo)} /></a>
+      <a class="hj-top__me" href="/me" aria-label="Your profile"><Fragment set:html={facePic(photo)} /></a>
     </div>
-    <div class="pg hj" data-home data-uid={user.id}>
-      <div class="hj-amb" aria-hidden="true" data-amb><i></i><i></i></div>
-
-      <header class="hj-head">
-        <h1 class="pg-title hj-hi">{hello}</h1>
-      </header>
-
-      {h.jump.length > 0 && (
-        <section class="hj-jump" aria-labelledby="hj-jump-h" data-jump>
-          <h2 class="hj-h" id="hj-jump-h">{starting ? 'Start here' : 'Jump back in'}</h2>
-          <div class="hj-strip" role="tablist" aria-labelledby="hj-jump-h" data-strip>
-            {h.jump.map((j, i) => (
-              <button class:list={['hj-t', { 'hj-t--round': isRound(j), 'is-live': j.kind === 'live', 'is-on': i === 0 }]} type="button" role="tab" id={'hj-t' + i} aria-selected={i === 0 ? 'true' : 'false'} aria-controls={'hj-p' + i} tabindex={i === 0 ? 0 : -1} data-tile data-img={tileImg(j) ?? ''}>
-                <span class:list={['hj-t__pic', { 'hj-t__pic--none': !tileImg(j) }]} style={bg(tileImg(j))}>{!tileImg(j) && <Fragment set:html={j.round ? '<span class="person__pic st-blank"></span>' : glyph(j.icon)} />}</span>
-                <span class="hj-t__t">{j.title}</span>
-                <span class="hj-t__d">{j.sub}</span>
-              </button>
-            ))}
+    <div class="pg fd" data-feed>
+      <div class="fd__main">
+        <h1 class="sr-only">Home</h1>
+        {tab === 'saved' ? (
+          <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
+        ) : (
+          <div class="fd-tabs" role="tablist" aria-label="Feed">
+            {TABS.map((x) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={tab === x.k ? 'true' : 'false'} tabindex={tab === x.k ? 0 : -1} data-feed-tab={x.k}>{x.t}</button>)}
           </div>
+        )}
+        {tab !== 'saved' && (canPost
+          ? <button class="fd-new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">What are you making?</span><span class="fd-new__go">Post</span></button>
+          : <a class="fd-new fd-new--link" href="/start"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">Publish your profile to post.</span><span class="fd-new__go">Finish</span></a>)}
 
-          <div class="hj-panel" data-panels>
-            {h.jump.map((j, i) => (
-              <article class="hj-p" role="tabpanel" id={'hj-p' + i} aria-labelledby={'hj-t' + i} hidden={i !== 0} data-panel>
-                {j.kind === 'live' && j.session && (<>
-                  <p class="hj-p__k hj-p__k--live"><i aria-hidden="true"></i>Live · started {ago(j.session.at)} ago</p>
-                  <h3 class="hj-p__t">{j.title}</h3>
-                  <p class="hj-p__d">{[ROLE[j.session.role ?? ''] ?? '', inLine(j.session.taken, j.session.spots), j.session.remote ? 'Remote' : j.session.city].filter(Boolean).join(' · ')}</p>
-                  {(j.session.faces?.length ?? 0) > 0 && <span class="faces hj-p__faces" aria-hidden="true" set:html={j.session.faces!.map((f) => facePic(f)).join('')} />}
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>Return to session</a>{j.session.role === 'host' && (j.session.asking ?? 0) > 0 && <a class="btn-app btn-app--ghost" href={j.href}>{j.session.asking} asking to join</a>}</div>
-                </>)}
-                {j.kind === 'session' && j.session && (<>
-                  <p class="hj-p__k"><time data-at={j.session.at}></time></p>
-                  <h3 class="hj-p__t">{j.title}</h3>
-                  <p class="hj-p__d">{[ROLE[j.session.role ?? ''] ?? '', j.session.host, j.session.remote ? 'Remote' : j.session.city, inLine(j.session.taken, j.session.spots)].filter(Boolean).join(' · ')}</p>
-                  {(j.session.faces?.length ?? 0) > 0 && <span class="faces hj-p__faces" aria-hidden="true" set:html={j.session.faces!.map((f) => facePic(f)).join('')} />}
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.session.role === 'invited' ? 'See invitation' : 'Open session'}</a></div>
-                </>)}
-                {j.kind === 'demo' && j.demo && (<>
-                  <h3 class="hj-p__t">{j.title}</h3>
-                  <p class="hj-p__d">{demoLine(j)}</p>
-                  <div class="hj-p__play" set:html={player(j)} />
-                  <div class="hj-p__acts">
-                    <a class="btn-app" href={j.href}>Open</a>
-                    {j.demo.mine && <a class="btn-app btn-app--ghost" href={'/sessions/new?demo=' + encodeURIComponent(j.demo.id)}>Start a session</a>}
-                    {j.demo.mine && ((j.demo as { waiting?: number }).waiting ?? 0) > 0 && <a class="btn-app btn-app--ghost" href={j.href}>{(j.demo as { waiting?: number }).waiting} waiting</a>}
-                  </div>
-                </>)}
-                {j.kind === 'release' && (<>
-                  <h3 class="hj-p__t">{j.title}</h3>
-                  <p class="hj-p__d">{j.release?.line}</p>
-                  <div class="hj-p__acts"><a class="btn-app btn-app--ghost" href={j.href}>Open release</a></div>
-                </>)}
-                {j.kind === 'city' && (<>
-                  <h3 class="hj-p__t">{j.title}</h3>
-                  <p class="hj-p__d">Your city in World</p>
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>Open in World</a><a class="btn-app btn-app--ghost" href="/world?show=sessions">Sessions</a><a class="btn-app btn-app--ghost" href="/studios">Studios</a></div>
-                </>)}
-                {j.kind === 'start' && (<>
-                  <h3 class="hj-p__t">{j.title}</h3>
-                  <p class="hj-p__d">{j.step?.line ?? j.line}</p>
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>{j.step?.act ?? 'Upload sound'}</a></div>
-                </>)}
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {(notes.length > 0 || sessions > 0) ? (
-        <div class:list={['hj-agenda', { 'hj-agenda--one': !notes.length || !sessions }]} data-agenda data-show={notes.length ? 'req' : 'ses'}>
-          {notes.length > 0 && sessions > 0 && (
-            <div class="hj-seg" role="group" aria-label="What needs you">
-              <button type="button" aria-pressed="true" data-seg="req">Requests{waiting > 0 && <span>{waiting}</span>}</button>
-              <button type="button" aria-pressed="false" data-seg="ses">Sessions<span>{sessions}</span></button>
-            </div>
-          )}
-          {notes.length > 0 && (
-            <section class="hj-col" id="for-you" aria-labelledby="hj-req" data-col="req" data-notes>
-              <div class="sec-head"><h2 id="hj-req">Requests</h2>{waiting > 0 && <span class="hj-n">{waiting}</span>}</div>
-              <ul class="hj-rows" role="list">
-                {notes.map((x) => (
-                  <li class:list={['hj-row', { 'is-new': x.unread }]}>
-                    <a class="hj-row__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
-                    {noteTo(x)
-                      ? <a class="hj-row__txt" href={noteTo(x)} data-note={x.id}><b>{x.who.name}</b> {x.line}{x.note && <span class="hj-row__note">“{x.note}”</span>}<small>{ago(x.at)}</small></a>
-                      : <p class="hj-row__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hj-row__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>}
-                    {x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
-                      ? <button class="btn-app btn-app--sm" type="button" data-accept-conn={x.connectionId} data-note-row>Accept</button>
-                      : x.act && <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {sessions > 0 && (
-            <section class="hj-col" aria-labelledby="hj-ses" data-col="ses">
-              <div class="sec-head"><h2 id="hj-ses">Sessions</h2><a href="/world?show=sessions">All</a></div>
-              {liveLead && (
-                <a class="hj-lc" href={liveLead.href}>
-                  <span class="hj-lc__row"><span class="hj-live"><i aria-hidden="true"></i>Live · {ago(liveLead.at)}</span>
-                    <span class="faces hj-lc__faces" aria-hidden="true" set:html={(liveLead.faces.length ? liveLead.faces : [liveLead.photo]).slice(0, 3).map((f) => facePic(f)).join('')} /></span>
-                  <b class="hj-lc__t">{liveLead.title}</b>
-                  <span class="hj-lc__d">{liveLead.line}</span>
-                  <span class="btn-app btn-app--block">{liveLead.own ? 'Return to session' : 'Open session'}</span>
-                </a>
-              )}
-              <ul class="hj-rows" role="list">
-                {agendaRows.map((s) => (
-                  <li class:list={['hj-row', { 'is-live': s.live }]}>
-                    <a class="hj-row__who" href={s.href} aria-hidden="true" tabindex="-1"><Fragment set:html={facePic(s.photo)} /></a>
-                    <p class="hj-row__txt"><b>{s.title}</b><small class="hj-row__sub">{s.live ? <span class="hj-live"><i aria-hidden="true"></i>Live</span> : <time data-at={s.at}></time>}{' · '}{s.line}</small></p>
-                    <a class:list={['btn-app btn-app--sm', { 'btn-app--ghost': !s.strong }]} href={s.href}>{s.act}</a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-      ) : <p class="hj-none" id="for-you">You’re all caught up.</p>}
-      {/* The bell always has somewhere to land: with sessions but nothing waiting, the same quiet line. */}
-      {notes.length === 0 && sessions > 0 && <p class="hj-none hj-none--bell" id="for-you">No requests waiting.</p>}
-
-      {h.now.length > 0 && (
-        <section class="hj-sec" aria-labelledby="hj-now">
-          <div class="sec-head"><h2 id="hj-now">Online</h2><a href="/network">Connections</a></div>
-          <ul class="prow hj-shelf hj-now" role="list" data-prow="hj-now">
-            {h.now.map((p) => (
-              <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.line} pid={p.pid}
-                className={p.live ? 'hj-now__live' : undefined} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {h.people.length > 0 && (
-        <section class="hj-sec" aria-labelledby="hj-fy">
-          <div class="sec-head"><h2 id="hj-fy">For you</h2><a href="/discover">Discover</a></div>
-          <ul class="prow hj-shelf" role="list" data-prow="hj-people">
-            {h.people.map(({ item: p, why }) => (
-              <Person portrait name={p.name} href={p.href} photo={p.photo} verified={p.verified} line={p.specialtyLabel}
-                extra={why && why !== 'Your city' ? '<small class="hj-why">' + esc(why) + '</small>' : ''} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {h.fromOpus.length > 0 && (
-        <section class="hj-sec" aria-labelledby="hj-fo">
-          <div class="sec-head"><h2 id="hj-fo">From Opus</h2><a href="/events">All</a></div>
-          <ul class:list={['hj-plates', { 'hj-plates--one': h.fromOpus.length === 1 }]} role="list">
-            {h.fromOpus.map((e) => (
-              <li>
-                <a class:list={['hj-plate', { 'hj-plate--plain': !e.image }]} href={e.href}>
-                  {e.image && <span class="hj-plate__art" style={bg(e.image)} role="img" aria-label={e.title}></span>}
-                  <span class="hj-plate__c"><small>{e.when}</small><b>{e.title}</b><small>{[e.categoryLabel, e.venue || e.place].filter(Boolean).join(' · ')}</small></span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section class="hj-sec" aria-labelledby="hj-my">
-        <div class="sec-head"><h2 id="hj-my">My Opus</h2></div>
-        <ul class="hj-mine" role="list">
-          {mine.map((m) => (
-            <li><a class="hj-mi" href={m.href}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICON[m.k]} />
-              <b>{m.t}</b>{!!m.n && <span>{m.n}</span>}
-            </a></li>
+        {tab === 'saved'
+          ? <div class="fd-list" data-feed-list data-tab="saved" data-src="/api/feed?saved=1" data-next={first.next ?? undefined} data-loaded set:html={failed ? ERR : html || EMPTY.saved} />
+          : TABS.map((x) => (
+            <div class="fd-list" data-feed-list data-own data-tab={x.k} data-src={'/api/feed?tab=' + x.k} hidden={tab !== x.k}
+              data-empty={EMPTY[x.k as 'for-you' | 'following']} data-next={tab === x.k ? first.next ?? undefined : undefined} data-loaded={tab === x.k ? '' : undefined}
+              set:html={tab === x.k ? (failed ? ERR : html || EMPTY[x.k as 'for-you' | 'following']) : ''} />
           ))}
-        </ul>
-      </section>
+        <div class="fd-more" data-feed-more hidden>Loading</div>
+        <p class="fd-end" data-feed-end hidden>You’re caught up.</p>
+      </div>
 
-      {h.line.length > 1 && (
-        <section class="hj-line" aria-label="Your network, by the clock">
-          <p class="hj-line__k">Your network, by the clock<a href="/world">World</a></p>
-          <ol class="hj-line__l" role="list">
-            {h.line.map((c) => (
-              <li class:list={{ 'is-me': c.me }}><b>{c.city}</b><small><time data-tz={c.tz}></time></small></li>
-            ))}
-          </ol>
-        </section>
-      )}
+      <aside class="fd__side" aria-label="Around Opus">
+        {sessions.length > 0 && (
+          <section class="fd-sec">
+            <h2>Sessions</h2>
+            <ul class="fd-rows" role="list">
+              {sessions.map((s) => (
+                <li class="fd-row"><a href={s.href}>
+                  <Fragment set:html={facePic(s.host.photo)} />
+                  <span class="fd-row__t"><b>{s.title}</b><span>{s.live ? <span class="fd-row__live">Live</span> : s.when}{' · '}{s.hostName}</span></span>
+                </a></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {people.length > 0 && (
+          <section class="fd-sec">
+            <h2>Creatives to follow</h2>
+            <ul class="fd-rows" role="list">
+              {people.map((p) => (
+                <li class="fd-row">
+                  <a href={p.href}><Fragment set:html={facePic(p.photo)} /><span class="fd-row__t"><b>{p.name}</b><span>{[p.specialtyLabel, p.city].filter(Boolean).join(' · ')}</span></span></a>
+                  <button class="fd-follow" type="button" data-follow data-handle={p.handle} aria-pressed={followed.has(p.userId) ? 'true' : 'false'}>{followed.has(p.userId) ? 'Following' : 'Follow'}</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {offers.length > 0 && (
+          <section class="fd-sec">
+            <h2>Opportunities <span class="paid">Paid</span></h2>
+            <ul class="fd-rows" role="list">
+              {offers.map((o) => (
+                <li class="fd-row"><a href={o.href}>
+                  <Fragment set:html={facePic(o.person.photo)} />
+                  <span class="fd-row__t"><b>{o.title}</b><span>{[o.price, o.personName].filter(Boolean).join(' · ')}</span></span>
+                </a></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <nav class="fd-doors" aria-label="More">
+          <a href="/account/yours">Your Opus</a><a href="/account/world?tab=saved">Saved</a><a href="/discover">Discover</a><a href="/network">Network</a>
+        </nav>
+      </aside>
     </div>
+    {canPost && tab !== 'saved' && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PLUS} />}
   </section>
+  <FeedKit photo={photo} composer={canPost} />
 </BaseLayout>
 
 <script>
-  import '@/scripts/notice-accept';
-  import '@/scripts/home';
+  import { initFeed } from '@/scripts/feed';
+  initFeed();
 </script>

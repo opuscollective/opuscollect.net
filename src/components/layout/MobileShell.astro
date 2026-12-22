@@ -21,7 +21,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens: they carry the menu. Everything deeper carries Back.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/account/yours': 'Your Opus', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
 const root = ROOTS[path];
 // The wordmark stands in the top bar on the page a member lands on: Home.
 const isHome = path === '/account/world';
@@ -52,7 +52,7 @@ const quiet = MEMBER_DRAWER.quiet.filter(show);
     <a class="mtop__b" href="/discover?focus=search" aria-label="Search Opus" data-mtop-search>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
     </a>
-    <a class="mtop__b" href="/account/world#for-you" aria-label="Notifications" aria-haspopup="dialog" data-mtop-bell data-notes-open>
+    <a class="mtop__b" href="/account/yours#for-you" aria-label="Notifications" aria-haspopup="dialog" data-mtop-bell data-notes-open>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg>
       <b class="mtop__n" data-hdr-home hidden></b>
     </a>

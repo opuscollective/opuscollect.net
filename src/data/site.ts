@@ -193,6 +193,7 @@ type DrawerLink = { label: string; href: string; icon: string; when?: 'discover'
 export const MEMBER_DRAWER: { places: DrawerLink[]; quiet: DrawerLink[] } = {
   places: [
     // Network left the phone tab bar (Bogo 2026-12-14); it leads the drawer, and is on Home and profiles.
+    { label: 'Your Opus', href: '/account/yours', icon: 'user' },
     { label: 'Network', href: '/network', icon: 'network' },
     { label: 'Works', href: '/works/mine', icon: 'disc' },
     // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).

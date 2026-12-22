@@ -7,11 +7,21 @@
  * Every reader checks `postsReady`, so the site is safe before migration 0020 reaches a database.
  */
 import { POSTS } from '@/lib/posts';
+import { FEED } from '@/lib/feed';
+import { DEMO_AUDIO, parsePeaks, sniffAudio } from '@/lib/demos';
 import { MEMBER_COLS, MEMBER_JOIN, NOT_BLOCKED, SHOWS_CITY, TRACK_SELECT, feedbackReady, listTracks, member, track, type FeedbackMember, type FeedbackTrack, type MemberRow, type TrackRow } from './feedback';
 import { cleanUpload, mediaUrl } from './profiles';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
+import { notify } from './notify';
 import { HttpError, now, randomId, str } from './util';
+
+/** Whether migration 0050 (audio, references, stored counts) has reached this database. */
+let social: Promise<boolean> | null = null;
+function hasSocial(db: D1Database): Promise<boolean> {
+  social ??= db.prepare('PRAGMA table_info(posts)').all<{ name: string }>().then((r) => r.results.some((c) => c.name === 'repost_count')).catch(() => false);
+  return social.then((ok) => { if (!ok) social = null; return ok; });
+}
 
 let ready: Promise<boolean> | null = null;
 export function postsReady(db: D1Database): Promise<boolean> {
@@ -134,21 +144,40 @@ async function poster(db: D1Database, user: SessionUser) {
 }
 const text = (v: unknown) => str(v, POSTS.bodyMax * 2).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, POSTS.bodyMax);
 
-/** POST { body, sessionId?, onFeed?, pics }: with pictures to come the post waits as a draft until they are in. */
+/**
+ * POST { body, pics, audio?: { ms, peaks, title }, ref?: { kind, id } }: with pictures or audio to come the post waits
+ * as a draft until they are in (`publishPost`). A shared sound or release is a reference, checked here.
+ */
 export async function createPost(env: Env, user: SessionUser, body: Record<string, unknown>) {
   const db = env.DB;
   await poster(db, user);
   const words = text(body.body);
   const pics = Math.max(0, Math.min(POSTS.picsMax, Number(body.pics) | 0));
-  if (!words && !pics) throw new HttpError(400, 'Write something or add a picture.', 'body');
   const sessionId = str(body.sessionId, 40) || null;
   // Sessions are rooms, not feeds (Bogo 2026-12-15): nothing new is posted into one. Posts made before stay in the table.
   if (sessionId) throw new HttpError(410, 'Sessions no longer take posts.');
+  const rich = await hasSocial(db);
+  // Audio: the browser measured its length and waveform; the bytes follow in their own request (`addAudio`).
+  const a = rich && body.audio && typeof body.audio === 'object' ? (body.audio as { ms?: unknown; peaks?: unknown; title?: unknown }) : null;
+  const audioMs = a ? Math.round(Number(a.ms)) : 0;
+  if (a && (!Number.isFinite(audioMs) || audioMs <= 0)) throw new HttpError(400, 'That audio couldn’t be read. Try an MP3, M4A or WAV.', 'audio');
+  if (a && audioMs > FEED.audioMaxMs) throw new HttpError(400, 'Audio on a post can be up to 5 minutes. Longer work belongs in Sounds.', 'audio');
+  if (a && pics) throw new HttpError(400, 'A post carries pictures or audio, not both.', 'audio');
+  const peaks = a && parsePeaks(a.peaks) ? String(a.peaks).slice(0, 2000) : null;
+  const ref = rich ? await (await import('./feed')).checkRef(db, user, body.ref) : null;
+  if (ref && (a || pics)) throw new HttpError(400, 'Share a sound or a release on its own, with your words.', 'ref');
+  if (!words && !pics && !a && !ref) throw new HttpError(400, 'Write something or add a picture.', 'body');
   await limit(db, `post:${user.id}`, 30, 86_400_000);
+  await limit(db, `post:min:${user.id}`, 4, 60_000);
   const id = randomId();
-  await db.prepare('INSERT INTO posts (id, user_id, body, session_id, on_feed, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, user.id, words, sessionId, sessionId && body.onFeed === false ? 0 : 1, pics ? 'draft' : 'visible', now()).run();
-  return { id, draft: pics > 0 };
+  const draft = pics > 0 || !!a;
+  if (rich) {
+    await db.prepare('INSERT INTO posts (id, user_id, body, session_id, on_feed, status, created_at, audio_ms, audio_peaks, audio_title, ref_kind, ref_id) VALUES (?, ?, ?, NULL, 1, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, user.id, words, draft ? 'draft' : 'visible', now(), a ? audioMs : null, peaks, a ? str(a.title, FEED.audioTitleMax) : null, ref?.kind ?? null, ref?.id ?? null).run();
+  } else {
+    await db.prepare('INSERT INTO posts (id, user_id, body, session_id, on_feed, status, created_at) VALUES (?, ?, ?, NULL, 1, ?, ?)').bind(id, user.id, words, draft ? 'draft' : 'visible', now()).run();
+  }
+  return { id, draft };
 }
 
 async function mine(db: D1Database, user: SessionUser, id: string) {
@@ -172,12 +201,41 @@ export async function addPicture(env: Env, user: SessionUser, id: string, reques
   return { ok: true };
 }
 
+/**
+ * The audio for a draft post: the file's bytes as the request body. Audio only (type, size and the first bytes are
+ * checked); stored privately and served only by `servePostAudio`. A failed upload leaves nothing behind.
+ */
+export async function addAudio(env: Env, user: SessionUser, id: string, request: Request) {
+  const db = env.DB;
+  if (!(await hasSocial(db))) throw new HttpError(503, 'Audio on posts isn’t available right now.');
+  const p = await mine(db, user, id);
+  if (p.status !== 'draft') throw new HttpError(400, 'This post is already up.');
+  const row = await db.prepare('SELECT audio_ms, audio_key FROM posts WHERE id = ?').bind(id).first<{ audio_ms: number | null; audio_key: string | null }>();
+  if (!row?.audio_ms || row.audio_key) throw new HttpError(400, 'This post isn’t waiting for audio.');
+  const mime = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  const ext = DEMO_AUDIO[mime];
+  if (!ext) throw new HttpError(415, 'Audio only: MP3, M4A, WAV, FLAC, AIFF or OGG.');
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (declared > FEED.audioMaxBytes) throw new HttpError(413, 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
+  await limit(db, `postaudio:${user.id}`, 30, 86_400_000);
+  const buf = new Uint8Array(await request.arrayBuffer());
+  if (!buf.byteLength || buf.byteLength > FEED.audioMaxBytes) throw new HttpError(413, 'Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
+  if (!sniffAudio(buf.subarray(0, 64), ext)) throw new HttpError(415, 'That file isn’t audio we can play.');
+  const key = `po/${id}/audio-${randomId(12)}.${ext}`;
+  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime, cacheControl: 'private, no-store' } });
+  const done = await db.prepare("UPDATE posts SET audio_key = ?, audio_mime = ?, audio_bytes = ? WHERE id = ? AND status = 'draft' AND audio_key IS NULL").bind(key, mime, buf.byteLength, id).run();
+  if (!done.meta.changes) { await env.MEDIA.delete(key); throw new HttpError(409, 'This post changed. Try again.'); }
+  return { ok: true };
+}
+
 export async function publishPost(env: Env, user: SessionUser, id: string) {
   const db = env.DB;
   const p = await mine(db, user, id);
   if (p.status === 'draft') {
     const n = (await db.prepare('SELECT COUNT(*) AS n FROM post_media WHERE post_id = ?').bind(id).first<{ n: number }>())?.n ?? 0;
-    if (!n && !p.body) { await removePost(env, user, id); throw new HttpError(400, 'The picture didn’t upload. Try again.'); }
+    const au = (await hasSocial(db)) ? await db.prepare('SELECT audio_ms, audio_key FROM posts WHERE id = ?').bind(id).first<{ audio_ms: number | null; audio_key: string | null }>() : null;
+    if (au?.audio_ms && !au.audio_key) { await removePost(env, user, id); throw new HttpError(400, 'The audio didn’t upload. Try again.'); }
+    if (!n && !p.body && !au?.audio_key) { await removePost(env, user, id); throw new HttpError(400, 'The picture didn’t upload. Try again.'); }
     await db.prepare("UPDATE posts SET status = 'visible', created_at = ? WHERE id = ?").bind(now(), id).run();
   }
   return { ok: true, id };
@@ -192,13 +250,20 @@ export async function setOnFeed(db: D1Database, user: SessionUser, id: string, o
 }
 
 /** Repost a post or a song: a second call takes it back. Never your own, and only what is on a feed. */
-export async function toggleRepost(db: D1Database, user: SessionUser, target: { post?: unknown; track?: unknown }) {
+export async function toggleRepost(env: Env, user: SessionUser, target: { post?: unknown; track?: unknown }) {
+  const db = env.DB;
   await poster(db, user);
+  const rich = await hasSocial(db);
+  const count = async (postId: string) => (rich ? Math.max(0, (await db.prepare('SELECT repost_count AS n FROM posts WHERE id = ?').bind(postId).first<{ n: number }>())?.n ?? 0) : undefined);
   const postId = str(target.post, 40), trackId = str(target.track, 40);
   const col = postId ? 'repost_post' : 'repost_track', id = postId || trackId;
   if (!id) throw new HttpError(400, 'Nothing to repost.');
   const had = await db.prepare(`SELECT id FROM posts WHERE user_id = ? AND ${col} = ?`).bind(user.id, id).first<{ id: string }>();
-  if (had) { await db.prepare('DELETE FROM posts WHERE id = ?').bind(had.id).run(); return { reposted: false }; }
+  if (had) {
+    await db.prepare('DELETE FROM posts WHERE id = ?').bind(had.id).run();
+    if (rich && postId) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(postId).run();
+    return { reposted: false, reposts: postId ? await count(postId) : undefined };
+  }
   const owner = postId
     ? await db.prepare(`SELECT o.user_id FROM posts o WHERE o.id = ? AND ${ORIGINAL} AND o.on_feed = 1`).bind(id).first<{ user_id: string }>()
     : (await feedbackReady(db)) ? await db.prepare("SELECT user_id FROM feedback_tracks WHERE id = ? AND status = 'open'").bind(id).first<{ user_id: string }>() : null;
@@ -206,8 +271,12 @@ export async function toggleRepost(db: D1Database, user: SessionUser, target: { 
   if (owner.user_id === user.id) throw new HttpError(400, 'It’s already on your feed.');
   if (await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, owner.user_id).first()) throw new HttpError(404, 'That isn’t available.');
   await limit(db, `repost:${user.id}`, 60, 86_400_000);
-  await db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now()).run();
-  return { reposted: true };
+  const made = await db.prepare(`INSERT OR IGNORE INTO posts (id, user_id, ${col}, status, created_at) VALUES (?, ?, ?, 'visible', ?)`).bind(randomId(), user.id, id, now()).run();
+  if (rich && postId && made.meta.changes) {
+    await db.prepare('UPDATE posts SET repost_count = repost_count + 1 WHERE id = ?').bind(postId).run();
+    await notify(env, owner.user_id, 'post_repost', user.id, postId, { href: '/p/' + postId });
+  }
+  return { reposted: true, reposts: postId ? await count(postId) : undefined };
 }
 
 /** The author takes a post down: its pictures leave storage, and reposts of it go with it. */
@@ -216,6 +285,13 @@ export async function removePost(env: Env, user: SessionUser, id: string) {
   await mine(db, user, id);
   const { results } = await db.prepare('SELECT key FROM post_media WHERE post_id = ?').bind(id).all<{ key: string }>();
   for (const m of results) await env.MEDIA.delete(m.key);
+  if (await hasSocial(db)) {
+    const au = await db.prepare('SELECT audio_key FROM posts WHERE id = ?').bind(id).first<{ audio_key: string | null }>();
+    if (au?.audio_key) { await env.MEDIA.delete(au.audio_key); await db.prepare('UPDATE posts SET audio_key = NULL, audio_bytes = NULL WHERE id = ?').bind(id).run(); }
+    // The repost a member takes down: the original's count follows.
+    const rp = await db.prepare('SELECT repost_post FROM posts WHERE id = ?').bind(id).first<{ repost_post: string | null }>();
+    if (rp?.repost_post) await db.prepare('UPDATE posts SET repost_count = MAX(0, repost_count - 1) WHERE id = ?').bind(rp.repost_post).run();
+  }
   await db.batch([db.prepare('DELETE FROM post_media WHERE post_id = ?').bind(id), db.prepare('DELETE FROM posts WHERE repost_post = ?').bind(id), db.prepare("UPDATE posts SET status = 'removed', body = '' WHERE id = ?").bind(id)]);
   return { ok: true };
 }

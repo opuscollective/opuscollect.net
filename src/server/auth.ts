@@ -289,6 +289,7 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   // (unreleased music) go too. Each table may be missing on an older database, so each read stands alone.
   const col = async (sql: string) => (await db.prepare(sql).bind(user.id).all<{ k: string | null }>().catch(() => ({ results: [] as { k: string | null }[] }))).results.map((r) => r.k);
   keys.push(...(await col('SELECT m.key AS k FROM post_media m JOIN posts p ON p.id = m.post_id WHERE p.user_id = ?')).filter((k): k is string => !!k));
+  keys.push(...(await col('SELECT audio_key AS k FROM posts WHERE user_id = ? AND audio_key IS NOT NULL')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT image_key AS k FROM events WHERE organizer_user_id = ? AND image_key IS NOT NULL')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT t.audio_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT t.visual_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));

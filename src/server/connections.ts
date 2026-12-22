@@ -132,6 +132,8 @@ export async function block(env: Env, user: SessionUser, handle: unknown, on: bo
       db.prepare('DELETE FROM connections WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)')
         .bind(user.id, target.owner_user_id, target.owner_user_id, user.id),
     ]);
+    // Following ends both ways too (the table arrives with migration 0050).
+    await db.prepare('DELETE FROM follows WHERE (follower_id = ?1 AND followee_id = ?2) OR (follower_id = ?2 AND followee_id = ?1)').bind(user.id, target.owner_user_id).run().catch(() => {});
   } else {
     await db.prepare('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?').bind(user.id, target.owner_user_id).run();
   }

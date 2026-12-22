@@ -48,7 +48,7 @@ async function target(db: D1Database, kind: ReportKind, raw: string): Promise<Ta
   }
   // Posts are shown on their author's profile (the Feed at /feedback is off and redirects to Discover).
   const r = await one<{ id: string; user_id: string; handle: string | null }>("SELECT po.id, po.user_id, (SELECT p.handle FROM profiles p WHERE p.owner_user_id = po.user_id AND p.kind = 'musician') AS handle FROM posts po WHERE po.id = ?", raw);
-  return r ? { id: r.id, label: 'A post', href: r.handle ? '/' + r.handle : '/account/moderation', ownerId: r.user_id } : null;
+  return r ? { id: r.id, label: 'A post', href: '/p/' + r.id, ownerId: r.user_id } : null;
 }
 
 export async function report(env: Env, user: SessionUser, body: { kind?: unknown; id?: unknown; reason?: unknown; note?: unknown }, origin: string) {

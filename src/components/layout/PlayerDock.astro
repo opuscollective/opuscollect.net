@@ -1,0 +1,113 @@
+---
+/**
+ * The player that stays (Bogo 2026-12-21: audio posts with "immediate playback and continuity throughout navigation",
+ * "Persistent audio playback"). One audio element owned by the shell, so a sound started in the feed keeps playing
+ * while a member moves between places (src/scripts/soft-nav.ts leaves the shell alone). A full page load still ends it.
+ *
+ * Pages never make their own element for feed audio: they call `window.opusPlayer.play(track)` and listen for
+ * `opus:player` on window to draw their own play control and waveform (src/scripts/feed.ts).
+ * The bar floats (smoked glass, like the tab bar): above the tab bar on phones, at the foot of the page on desktop.
+ * The element is made with createElement, not `new Audio()`: soft-boot.js stops every `new Audio()` when a page is left.
+ */
+---
+<aside class="pdock" data-pdock hidden aria-label="Now playing">
+  <a class="pdock__what" data-pdock-open href="/">
+    <span class="pdock__cover" data-pdock-cover aria-hidden="true"></span>
+    <span class="pdock__t"><b data-pdock-title></b><span data-pdock-by></span></span>
+  </a>
+  <button class="pdock__btn" type="button" data-pdock-toggle aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pdock__i-play" d="M8 5.500v13l11-6.500z"/><path class="pdock__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
+  <button class="pdock__btn pdock__btn--x" type="button" data-pdock-close aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>
+  <span class="pdock__bar" aria-hidden="true"><i data-pdock-bar></i></span>
+</aside>
+
+<script>
+  interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
+  interface State { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string }
+  type W = Window & { opusPlayer?: unknown };
+  const w = window as W;
+  const dock = document.querySelector<HTMLElement>('[data-pdock]');
+  if (dock && !w.opusPlayer) {
+    const el = document.createElement('audio');
+    el.preload = 'none';
+    let cur: Track | null = null, loading = false, error = '';
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => dock.querySelector<T>(s)!;
+    const cssUrl = (u: string) => 'url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")';
+    const state = (): State => ({ src: cur?.src ?? '', playing: !!cur && !el.paused && !el.ended, loading, t: el.currentTime || 0, d: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (cur?.ms ?? 0) / 1000, error });
+    const tell = () => {
+      const s = state();
+      dock.hidden = !cur;
+      document.documentElement.classList.toggle('has-player', !!cur);
+      dock.dataset.state = s.playing ? 'playing' : loading ? 'loading' : 'paused';
+      $('[data-pdock-toggle]').setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
+      $('[data-pdock-bar]').style.transform = 'scaleX(' + (s.d ? Math.min(1, s.t / s.d) : 0) + ')';
+      window.dispatchEvent(new CustomEvent('opus:player', { detail: s }));
+    };
+    const show = (t: Track) => {
+      $('[data-pdock-title]').textContent = t.title;
+      $('[data-pdock-by]').textContent = t.by;
+      $('[data-pdock-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : '';
+      $<HTMLAnchorElement>('[data-pdock-open]').href = t.href || '/';
+      try {
+        if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.by, album: 'Opus', artwork: t.cover && !t.cover.startsWith('data:') ? [{ src: t.cover }] : [] });
+      } catch { /* not supported here */ }
+    };
+    const api = {
+      play(t: Track) {
+        error = '';
+        if (cur?.src !== t.src) { cur = t; loading = true; el.src = t.src; show(t); }
+        el.play().catch(() => { loading = false; error = 'This sound couldn’t be played.'; tell(); });
+        tell();
+      },
+      pause() { el.pause(); },
+      toggle(t?: Track) { if (t && cur?.src !== t.src) api.play(t); else if (cur) { if (el.paused) api.play(cur); else el.pause(); } },
+      /** Move to a fraction of the sound (0 to 1). */
+      seek(f: number) { const s = state(); if (cur && s.d) { el.currentTime = Math.max(0, Math.min(s.d - 0.05, f * s.d)); tell(); } },
+      close() { el.pause(); el.removeAttribute('src'); el.load(); cur = null; loading = false; error = ''; tell(); },
+      state,
+    };
+    w.opusPlayer = api;
+    for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'durationchange', 'seeked'] as const) el.addEventListener(ev, tell);
+    el.addEventListener('playing', () => { loading = false; tell(); });
+    el.addEventListener('waiting', () => { loading = true; tell(); });
+    el.addEventListener('error', () => { if (!cur) return; loading = false; error = 'This sound couldn’t be played.'; tell(); (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(error, { error: true }); });
+    $('[data-pdock-toggle]').addEventListener('click', () => api.toggle());
+    $('[data-pdock-close]').addEventListener('click', () => api.close());
+    try {
+      navigator.mediaSession?.setActionHandler('play', () => api.toggle());
+      navigator.mediaSession?.setActionHandler('pause', () => api.pause());
+    } catch { /* not supported here */ }
+    // Signing out ends it with the session.
+    document.addEventListener('click', (e) => { if ((e.target as Element | null)?.closest?.('[data-sign-out], a[href="/api/auth/logout"]')) api.close(); }, true);
+  }
+</script>
+
+<style is:global>
+  .pdock[hidden] { display: none; }
+  .pdock { position: fixed; z-index: 45; left: calc(var(--rail-w, 0px) + (100vw - var(--rail-w, 0px)) / 2); bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(460px, 100vw - var(--rail-w, 0px) - 32px); height: 56px; padding: 0 8px 0 8px; border-radius: 18px; overflow: hidden;
+    background: var(--sig-glass, color-mix(in srgb, var(--bg) 82%, transparent)); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 0 0 1px var(--line-faint), 0 12px 32px rgb(0 0 0 / 0.28); color: var(--text); }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pdock { background: var(--surface-raised, var(--bg)); } }
+  .pdock__what { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; height: 100%; color: inherit; text-decoration: none; }
+  .pdock__cover { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm, 6px); background: var(--fill-2) center / cover no-repeat; }
+  .pdock__t { min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
+  .pdock__t b { font-size: var(--fs-sub); font-weight: var(--fw-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pdock__t span { font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pdock__btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: transform var(--m-hover) var(--m-ease); }
+  .pdock__btn:active { transform: scale(0.94); }
+  .pdock__btn:focus-visible { outline: var(--focus-ring); outline-offset: -4px; }
+  .pdock__btn svg { width: 22px; height: 22px; fill: currentColor; }
+  .pdock__btn--x { color: var(--text-2); }
+  .pdock__btn--x svg { width: 18px; height: 18px; }
+  .pdock__i-pause { display: none; }
+  .pdock[data-state='playing'] .pdock__i-pause { display: block; }
+  .pdock[data-state='playing'] .pdock__i-play { display: none; }
+  .pdock[data-state='loading'] .pdock__btn:not(.pdock__btn--x) { opacity: 0.55; }
+  .pdock__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line-faint); }
+  .pdock__bar i { display: block; height: 100%; background: var(--text); transform-origin: 0 50%; transform: scaleX(0); }
+  @media (hover: hover) { .pdock__btn:hover { background: var(--nav-hover); } }
+  /* The page keeps room for it, so the last post is never under the bar. */
+  html.has-player #main { padding-bottom: 84px; }
+  @media (max-width: 960px) {
+    .pdock { left: 50%; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom) + 8px); width: min(540px, 100vw - 16px); }
+  }
+  html:not(.is-signed-in) .pdock { display: none; }
+</style>
