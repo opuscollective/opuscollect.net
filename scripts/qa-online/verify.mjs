@@ -104,12 +104,15 @@ const before = await A.get('/api/presence?beat=status'); is('the beat says a sta
 is('the beat does', seen() > T);
 
 // Invisible, from the status sheet.
+await B.post('/api/status', { data: { note: 'qa-note-line' } });
+is('a note shows to members', (await (await A.get('/api/status')).text()).includes('qa-note-line'));
 await B.post('/api/presence', { data: { invisible: true } });
 a = await get(A);
 is('invisible at once', !JSON.stringify(a).includes('producer-test') && !(await (await A.get('/api/status')).json()).online.includes('qa-p-producer-test'));
 wr('kv', 'key', 'put', 'status:v1', JSON.stringify({ off: [], quiet: [], conn: [], notes: {} }), '--local', '--binding', 'WAITLIST');
 await C.post('/api/status', { data: { note: 'x' } });
 is('nobody else’s save undoes it', !JSON.stringify(await get(A)).includes('producer-test'));
+is('invisible hides the note', !(await (await A.get('/api/status')).text()).includes('qa-note-line'));
 await B.post('/api/presence', { data: { invisible: false } });
 is('and back', JSON.stringify(await get(A)).includes('producer-test'));
 

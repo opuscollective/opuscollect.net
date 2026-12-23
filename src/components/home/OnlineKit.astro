@@ -40,7 +40,7 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
       <p class="on-st__now">{me.pid ? 'Status isn’t available right now.' : 'Publish your profile to set a status.'}</p>
     )}
     <ul class="rows on-st__sw" role="list">
-      <li><label class="rowi on-st__row"><span><b>Invisible</b><small>Nobody sees you online, your status or your Sessions.</small></span>
+      <li><label class="rowi on-st__row"><span><b>Invisible</b><small>You never show as online. A public Session you open is still listed.</small></span>
         <span class="sw"><input type="checkbox" name="invisible" checked={me.invisible} /><i aria-hidden="true"></i></span></label></li>
       {me.canSet && (
         <li><label class="rowi on-st__row"><span><b>Share what I’m listening to</b><small>Sounds you play on Opus, shown to your connections.</small></span>

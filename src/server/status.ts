@@ -33,7 +33,8 @@ export interface LiveStatus { online: string[]; notes: Record<string, string>; o
 async function readDoc(env: Env, strict = false): Promise<Doc> {
   const [raw, own] = await Promise.all([
     Promise.resolve(env.WAITLIST?.get(KEY)).then((r) => JSON.parse(r ?? '{}') as Partial<Doc>).catch((e) => { if (strict) throw e; return {} as Partial<Doc>; }),
-    env.DB.prepare('SELECT user_id AS u, invisible AS i FROM member_presence WHERE invisible IS NOT NULL').all<{ u: string; i: number }>().then((r) => r.results).catch(() => []),
+    env.DB.prepare('SELECT user_id AS u, invisible AS i FROM member_presence WHERE invisible IS NOT NULL').all<{ u: string; i: number }>().then((r) => r.results)
+      .catch((e) => { if (strict && !/no such table/.test(String(e))) throw e; return []; }),
   ]);
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   const off = new Set(ids(raw.off));
@@ -82,6 +83,12 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
   const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, (u) => audienceOf_(quiet, conn, u), locked, t)).catch(() => ({}));
   const notes: Record<string, string> = {};
   for (const [id, n] of Object.entries(doc.notes)) { const text = fresh(n, t); if (text) notes[id] = text; }
+  // Invisible hides the note too. If its owners can't be read, no note is shown.
+  if (off.size && Object.keys(notes).length) {
+    const owners = await env.DB.prepare('SELECT id, owner_user_id AS u FROM profiles WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(Object.keys(notes)))
+      .all<{ id: string; u: string }>().then((r) => new Map(r.results.map((x) => [x.id, x.u]))).catch(() => new Map<string, string>());
+    for (const id of Object.keys(notes)) { const u = owners.get(id); if (!u || off.has(u)) delete notes[id]; }
+  }
   const byStudio = new Map<string, { tz: string; rules: { weekday: number; start_min: number; end_min: number }[] }>();
   for (const r of hours.results) (byStudio.get(r.id) ?? byStudio.set(r.id, { tz: r.timezone, rules: [] }).get(r.id)!).rules.push(r);
   const open: Record<string, boolean> = {};
@@ -140,11 +147,16 @@ export async function saveStatus(env: Env, userId: string, profileId: string | n
     if (text) doc.notes[profileId] = { t: text, at: t }; else delete doc.notes[profileId];
   }
   for (const [id, n] of Object.entries(doc.notes)) if (!fresh(n, t)) delete doc.notes[id];
+  let own = false; // their switch is saved in their own row; before 0051 the shared document alone carries it
   if (typeof body.showOnline === 'boolean') {
-    const i = body.showOnline ? 0 : 1; // before 0051 the shared document alone carries it
-    await env.DB.prepare('INSERT INTO member_presence (user_id, invisible, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (user_id) DO UPDATE SET invisible = excluded.invisible, updated_at = excluded.updated_at').bind(userId, i, t).run().catch((e) => { if (!/no such table/.test(String(e))) throw e; });
+    const i = body.showOnline ? 0 : 1;
+    own = await env.DB.prepare('INSERT INTO member_presence (user_id, invisible, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (user_id) DO UPDATE SET invisible = excluded.invisible, updated_at = excluded.updated_at').bind(userId, i, t).run()
+      .then(() => true).catch((e) => { if (!/no such table/.test(String(e))) throw e; return false; });
   }
-  await env.WAITLIST.put(KEY, JSON.stringify(doc));
+  memo = null;
+  // Once the row holds the switch, a busy shared document must not report a saved switch as failed.
+  const onlySwitch = own && body.note === undefined && body.showActivity === undefined && body.activity === undefined;
+  await env.WAITLIST.put(KEY, JSON.stringify(doc)).catch((e) => { if (!onlySwitch) throw e; });
   memo = null;
   return mine(doc, userId, profileId, t);
 }
