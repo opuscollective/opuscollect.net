@@ -424,6 +424,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-23 (11:19 AM CT): Bogo: "When you click on sessions it glitches to world then goes back to sessions". `/world` is a static file, so `/world?show=sessions` arrived as World and was switched by a script afterwards. Now the page and the bar say Sessions before the first paint (inline scripts in `WorldApp.astro`, `shell()` in `soft-nav.ts`), and the panel's title, button and loading shape are in the page. **A static page that has two faces by its query must choose its face inline, never in a module.** Checked frame by frame in local Chromium (1440, 390).
+
 - 2026-12-23 (10:47 AM CT): Bogo: merge Search and Discover, and a city opens in World from it (Part 1, "Desktop side bar and navigation"). He worried about "2 search bars": World's stays only as its map filter. Checked in local Chromium only.
 
 - 2026-12-23 (10:34 AM CT): Bogo picked C with refinements from A and asked for the switcher to go (Part 1, "Desktop side bar and navigation"). The Online section, creative status and Connections tabs from the same message are a separate thread stacked on this branch. No production deploy until he reviews.
