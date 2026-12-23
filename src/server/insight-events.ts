@@ -81,7 +81,7 @@ const WORDS = new Set(['new', 'mine', 'add', 'requests', 'connect', 'spotify', '
 export const shape = (path: string) => path.split('/').map((s, i) => (s === '' ? s : i === 1 ? (PLACES.has(s) ? s : ':handle') : i === 2 && path.startsWith('/api/') ? (PLACES.has(s) || WORDS.has(s) ? s : ':id') : WORDS.has(s) ? s : ':id')).join('/').slice(0, 60);
 
 const AREAS: [RegExp, InsightName][] = [
-  [/^\/account\/world$/, 'area_home'], [/^\/world(\/|$)/, 'area_world'], [/^\/discover$/, 'area_discover'], [/^\/(sounds|demos)(\/|$)/, 'area_sounds'],
+  [/^\/account\/world$/, 'area_home'], [/^\/world(\/|$)/, 'area_world'], [/^\/search$/, 'area_discover'], [/^\/(sounds|demos)(\/|$)/, 'area_sounds'],
   [/^\/sessions(\/|$)/, 'area_sessions'], [/^\/network$/, 'area_network'], [/^\/works(\/|$)/, 'area_works'],
 ];
 /**

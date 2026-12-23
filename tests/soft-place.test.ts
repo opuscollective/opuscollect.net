@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { softPlace } from '../src/lib/soft-place.ts';
 
 test('the everyday places change without a reload', () => {
-  for (const p of ['/account/world', '/account', '/account/profile', '/discover', '/network', '/sounds', '/sounds/abc123', '/demos', '/works', '/works/mine', '/r/rel_1', '/events', '/studios', '/me', '/bogo', '/bogo/', '/dre.halston', '/bogo/sounds/late-light-1a2b3c4d', '/world', '/world/birmingham', '/world/cities', '/musicians', '/clans']) assert.equal(softPlace(p), true, p);
+  for (const p of ['/account/world', '/account', '/account/profile', '/search', '/discover', '/network', '/sounds', '/sounds/abc123', '/demos', '/works', '/works/mine', '/r/rel_1', '/events', '/studios', '/me', '/bogo', '/bogo/', '/dre.halston', '/bogo/sounds/late-light-1a2b3c4d', '/world', '/world/birmingham', '/world/cities', '/musicians', '/clans']) assert.equal(softPlace(p), true, p);
 });
 
 test('a session page, making things, the entrance and files stay real loads', () => {

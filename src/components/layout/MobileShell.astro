@@ -3,8 +3,8 @@
  * The member's phone shell (Bogo 2026-12-12: "a native consumer application rather than a responsive desktop website").
  * Two parts, at 960px and under, for signed-in members only (visitors keep the marketing header; desktop keeps the rail):
  *  1. One compact top bar: the member's picture on the left (Back on a deeper page), the Opus symbol in the middle (the
- *     page's name on a deeper page), the bell and Messages on the right. It replaces the site header. Search is Discover's.
- *  2. The floating glass tab bar (`AppRail.astro`): Home, Discover, World, Sounds, Sessions. It is the ONE navigation
+ *     page's name on a deeper page), the bell and Messages on the right. It replaces the site header. Search is a tab of its own.
+ *  2. The floating glass tab bar (`AppRail.astro`): Home, Search, World, Sounds, Sessions. It is the ONE navigation
  *     (Bogo 2026-12-18: "Remove the mobile sidebar and hamburger menu entirely"). There is no drawer: what it held
  *     (profile, Network, Works, Studios, Settings, Invite, Help, Sign out) is behind the member's picture, `/account`.
  * Notifications stay one list, Home's "For you": the bell up here is its door and carries its count on phones.
@@ -22,7 +22,7 @@ const path = (Astro.originPathname || Astro.url.pathname).replace(/\/$/, '') || 
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens carry no Back. Everything deeper does.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Connections', '/discover': 'Discover' };
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Connections', '/search': 'Search' };
 const root = ROOTS[path];
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
 const parent = under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'

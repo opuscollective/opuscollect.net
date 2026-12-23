@@ -25,6 +25,7 @@ import { motion } from '@/lib/motion';
 import type { WorldStats } from '@/lib/world';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
+import { kmBetween } from '@/lib/geo-place';
 import { countryName } from '@/data/places';
 import './play-preview';
 import { previewHtml, previewSkeleton, previewError, overlapHtml, nowParts, type OverlapView } from '@/lib/world-preview';
@@ -59,6 +60,16 @@ function rememberTown(p: Town) {
   try { localStorage.setItem(TOWNS_KEY, JSON.stringify([{ name: p.name, lat: p.lat, lng: p.lng }, ...readTowns().filter((t) => norm(t.name) !== norm(p.name))].slice(0, 20))); } catch { /* private mode */ }
 }
 const townByName = (name: string): Town | undefined => readTowns().find((t) => norm(t.name) === norm(name));
+/** Opus's own city this place is: the name and the spot both agree (Atlanta, Texas is not Atlanta). */
+const ownCity = (p: Town) => CITIES.find((c) => c.name === p.name && kmBetween(c, p) < 60);
+/** The place an address asks for: a town with its own point (`?city=Marietta&at=33.95,-84.55`, from Search) is exactly that town; a name alone is looked up. */
+function cityAsked(params: URLSearchParams, places: Place[]): Town | undefined {
+  const name = params.get('city');
+  if (!name) return undefined;
+  const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(params.get('at') ?? '');
+  if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) { const t = { name: name.slice(0, 80), lat: Number(m[1]), lng: Number(m[2]) }; rememberTown(t); return t; }
+  return places.find((x) => norm(x.name) === norm(name)) ?? townByName(name) ?? findCity(name);
+}
 /** How many of the nearest listings a place with nobody in it shows. */
 const NEAREST_MAX = 6;
 
@@ -228,13 +239,13 @@ export async function initWorld(root: HTMLElement) {
     const u = new URL(location.href);
     const set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
     // Keep the address short: the kind is the path, and a known city on its own is /world/<city>.
-    const city = place && !f.kinds.length ? CITIES.find((c) => c.name === place!.name) : undefined;
+    const city = place && !f.kinds.length ? ownCity(place) : undefined;
     // A member on their opening screen stays at /world: it is their home, and a reload brings the hello back.
     const atHome = !!document.querySelector('[data-wh]') && document.documentElement.classList.contains('is-signed-in');
     u.pathname = city && !atHome ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
     u.searchParams.delete('type'); u.searchParams.delete('view'); u.searchParams.delete('enter');
     set('q', f.text); set('specialty', f.specialty || ''); set('genre', f.genre); set('studio', f.studioType || '');
-    set('hire', f.forHire ? '1' : ''); set('verified', f.verifiedOnly ? '1' : ''); set('city', city ? '' : place?.name); set('p', previewId);
+    set('hire', f.forHire ? '1' : ''); set('verified', f.verifiedOnly ? '1' : ''); set('city', city ? '' : place?.name); set('at', place && !ownCity(place) ? place.lat + ',' + place.lng : ''); set('p', previewId);
     history.replaceState(history.state, '', u);
   }
 
@@ -722,15 +733,15 @@ export async function initWorld(root: HTMLElement) {
   let guideSig = '';
   let guideShelves: Shelf[] = [];
   /** The followable city for a place: a metro World knows (its id is what follows and events use). */
-  const cityFor = (name: string) => { const c = CITIES.find((x) => x.name === name); return c ? { id: metroId(c), slug: citySlug(c.name), city: c } : null; };
+  const cityFor = (p: Town) => { const c = ownCity(p); return c ? { id: metroId(c), slug: citySlug(c.name), city: c } : null; };
   function renderGuide(): boolean {
     if (!guideMode()) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
     const g = cityGuide(ALL, place!);
-    const known = cityFor(place!.name);
+    const known = cityFor(place!);
     const ed = guideFor(known?.slug);
     // A city with an editorial guide always shows it, even before anyone there has published a profile.
     if (!g.shelves.length && !ed) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
-    const sig = `${place!.name}|${g.total}`;
+    const sig = `${place!.name}|${place!.lat}|${g.total}`;
     if (sig !== guideSig) {
       guideSig = sig;
       guideShelves = g.shelves;
@@ -1759,7 +1770,7 @@ export async function initWorld(root: HTMLElement) {
         const qc0 = params.get('city');
         let arrive = false;
         if (qc0 && (!place || norm(place.name) === norm(qc0))) {
-          const p = PLACES.find((x) => norm(x.name) === norm(qc0)) ?? townByName(qc0) ?? findCity(qc0);
+          const p = cityAsked(params, PLACES);
           if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 2.9 }; arrive = true; params.delete('city'); syncControls(); renderChips(); }
         }
         // Back from a profile: open exactly where the member left the map, with no flight in.
@@ -1855,7 +1866,7 @@ export async function initWorld(root: HTMLElement) {
     // panel jumped from "People 67" to the city's shelves). Split keeps ?city for the map, which flies in on boot.
     const qc = params.get('city');
     if (qc && !place) {
-      const p = PLACES.find((x) => norm(x.name) === norm(qc)) ?? townByName(qc) ?? findCity(qc);
+      const p = cityAsked(params, PLACES);
       if (p) {
         place = { name: p.name, lat: p.lat, lng: p.lng };
         if (view === 'list') { camera = restore?.camera ?? { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }

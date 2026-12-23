@@ -8,7 +8,7 @@ test('the entrance, joining and legal pages are open', () => {
 });
 
 test('every product page needs a member', () => {
-  for (const p of ['/world', '/world/birmingham', '/discover', '/demos', '/demos/abc', '/sessions/1', '/network', '/services', '/services/x', '/studios', '/studios/a', '/business', '/works', '/about', '/charts', '/bogo', '/m/bogo', '/r/1', '/c/x', '/account/access', '/account/world', '/start', '/events', '/projects/1', '/opportunities/1', '/images/bogo-profile.jpg', '/legal/links', '/calendar/links', '/calendar/x.ics', '/images/releases/a.jpg', '/data/us-zip.txt', '/anything-new'])
+  for (const p of ['/world', '/world/birmingham', '/search', '/discover', '/demos', '/demos/abc', '/sessions/1', '/network', '/services', '/services/x', '/studios', '/studios/a', '/business', '/works', '/about', '/charts', '/bogo', '/m/bogo', '/r/1', '/c/x', '/account/access', '/account/world', '/start', '/events', '/projects/1', '/opportunities/1', '/images/bogo-profile.jpg', '/legal/links', '/calendar/links', '/calendar/x.ics', '/images/releases/a.jpg', '/data/us-zip.txt', '/anything-new'])
     assert.equal(classify(p), 'page', p);
 });
 

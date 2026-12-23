@@ -62,7 +62,7 @@ if (people.length) {
 
 const EMPTY = {
   'for-you': '<div class="state state--plain fd-empty"><h2>Be the beginning.</h2><p>Nothing has been posted yet.</p>' + (canPost ? '<div class="state__acts"><button class="btn-app" type="button" data-sheet-open="fd-new">New post</button></div>' : '') + '</div>',
-  following: '<div class="state state--plain fd-empty"><h2>Follow people to fill this.</h2><p>Posts from the people you follow, newest first. Following is one-way; connecting is mutual.</p><div class="state__acts"><a class="btn-app" href="/discover">Find creatives</a></div></div>',
+  following: '<div class="state state--plain fd-empty"><h2>Follow people to fill this.</h2><p>Posts from the people you follow, newest first. Following is one-way; connecting is mutual.</p><div class="state__acts"><a class="btn-app" href="/search">Find creatives</a></div></div>',
   saved: '<div class="state state--plain fd-empty"><h2>Nothing saved yet.</h2><p>Save a post to keep it here. Only you see this.</p></div>',
 };
 const ERR = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Something went wrong on our side.</p><div class="state__acts"><a class="btn-app" href="/account/world">Try again</a></div></div>';

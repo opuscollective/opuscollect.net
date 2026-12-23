@@ -26,7 +26,6 @@ interface Props { discord?: boolean }
 const ICONS: Record<string, [string, string]> = {
   home: ['<path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/>', '<path fill-rule="evenodd" d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19zM9.750 20.500v-5.250h4.500v5.250z"/>'],
   search: ['<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', '<circle class="ln" cx="11" cy="11" r="6.500"/><path class="ln" d="m16 16 4.500 4.500"/>'],
-  discover: ['<circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/>', '<path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm3.500 5.500-2 5-5 2 2-5z"/>'],
   world: ['<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/>', '<circle cx="12" cy="12" r="9"/><path class="cut" d="M3.500 12h17M12 3.500c2.600 2.400 3.900 5.200 3.900 8.500s-1.300 6.100-3.900 8.500c-2.600-2.400-3.900-5.200-3.900-8.500S9.400 5.900 12 3.500Z"/>'],
   sounds: ['<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', '<path class="ln" d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>'],
   sessions: ['<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>', '<path class="ln" d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>'],
@@ -45,7 +44,7 @@ const at = {
   // Sounds (was Demos): both addresses keep it lit, and so does a Sound's own page at /<handle>/sounds/<slug>.
   demos: under('/demos', '/sounds') || /^\/[^/]+\/(sounds|demos)\/[^/]+$/.test(path),
   network: under('/network'),
-  discover: under('/discover'),
+  search: under('/search', '/discover'),
   sessions: under('/sessions'),
   future: under('/future'),
 };
@@ -70,13 +69,11 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__ic"><Fragment set:html={ic('home')} /><b class="rail__b" data-hdr-home hidden></b></span>
     <span class="rail__l">Home</span>
   </a>
-  {DISCOVER_ENABLED && <button aria-label="Search" data-tip="Search" class="rail__i rail__desk" type="button" aria-expanded="false" aria-controls="rail-search" data-rail-search-open>
+  {/* Search is also what Discover was (Bogo 2026-12-23): the field, and suggested content under it. Cmd/Ctrl+K opens the same search over any page. */}
+  {DISCOVER_ENABLED && <a aria-label="Search" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" href="/search" aria-current={cur(at.search)} data-rail-search-open>
     <span class="rail__ic"><Fragment set:html={ic('search')} /></span>
     <span class="rail__l">Search</span>
-  </button>}
-  {DISCOVER_ENABLED && <a aria-label="Discover" data-tip="Discover" class="rail__i" href="/discover" aria-current={cur(at.discover)}>
-    <span class="rail__ic"><Fragment set:html={ic('discover')} /></span>
-    <span class="rail__l">Discover</span>
+    <kbd class="rail__kbd rail__desk" aria-hidden="true" data-rail-kbd></kbd>
   </a>}
   <a aria-label="World" data-tip="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
     <span class="rail__ic"><Fragment set:html={ic('world')} /></span>
@@ -147,9 +144,9 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   {SERVICES_ENABLED && <a role="menuitem" class="rcm__row" href="/opportunities/new" data-create-svc hidden><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.services} /><span>Create opportunity</span></a>}
 </div>
 
-{/* Search (desktop): a panel beside the side bar, over the page; the page underneath stays where it is. It asks
-    Discover's own search (GET /api/search), so it finds exactly what Discover may show this member. Words are not stored;
-    what was opened from here is remembered on this device only and cleared at sign-out. */}
+{/* The quick way into Search (desktop, Cmd/Ctrl+K): the same search (src/scripts/search-client.ts) in a panel beside the
+    side bar, over the page, which stays where it is. Its foot opens the Search page with the same words. Words are not
+    stored; what was opened from here is remembered on this device only and cleared at sign-out. */}
 {DISCOVER_ENABLED && <aside class="rsp" id="rail-search" aria-label="Search" data-rail-search hidden>
   <h2 class="rsp__t">Search</h2>
   <div class="rsp__f">
@@ -158,9 +155,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <button type="button" class="rsp__x" aria-label="Clear" data-rsp-clear hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
   </div>
   <div class="rsp__sc" role="group" aria-label="Search in">
-    {SCOPES.map((s, i) => <button type="button" class="rsp__chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={s.key} hidden={s.key === 'services'}>{s.key === 'people' ? 'Creatives' : s.label}</button>)}
+    {SCOPES.map((s, i) => <button type="button" class="rsp__chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={s.key} hidden={s.key === 'services'}>{s.label}</button>)}
   </div>
   <div class="rsp__body" data-rsp-body></div>
+  <a class="rsp__all" href="/search" data-rsp-all>Open Search</a>
   <p class="sr-only" role="status" data-rsp-live></p>
 </aside>}
 
@@ -387,6 +385,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   // The desktop side bar's own pieces (Bogo 2026-12-23): collapse, the names beside a collapsed bar, Create, the Search
   // panel, and Notifications standing beside the bar.
   import { openSheet } from '@/scripts/ui';
+  import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
   const root = document.documentElement;
   const rail = document.querySelector<HTMLElement>('[data-rail]');
   const desk = matchMedia('(min-width: 961px)'), roomy = matchMedia('(min-width: 1280px)');
@@ -485,12 +484,10 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     addEventListener('opus:page', compose);
 
     // ── Search: a panel that opens over the page; the page underneath does not move or reload.
-    const sBtn = $<HTMLButtonElement>('[data-rail-search-open]'), sp = $<HTMLElement>('[data-rail-search]');
+    const sBtn = $<HTMLAnchorElement>('[data-rail-search-open]'), sp = $<HTMLElement>('[data-rail-search]');
     let closeSearch = (_focus = false) => {};
     if (sBtn && sp) {
-      type Hit = { key: string; type: string; title: string; sub: string; href: string; img: string | null; round: boolean; live?: boolean; paid?: boolean; verified?: boolean };
-      type Res = { hits: Hit[]; total: number };
-      const q = sp.querySelector<HTMLInputElement>('[data-rsp-q]')!, body = sp.querySelector<HTMLElement>('[data-rsp-body]')!, clear = sp.querySelector<HTMLButtonElement>('[data-rsp-clear]')!, live = sp.querySelector<HTMLElement>('[data-rsp-live]')!;
+      const q = sp.querySelector<HTMLInputElement>('[data-rsp-q]')!, body = sp.querySelector<HTMLElement>('[data-rsp-body]')!, clear = sp.querySelector<HTMLButtonElement>('[data-rsp-clear]')!, live = sp.querySelector<HTMLElement>('[data-rsp-live]')!, all = sp.querySelector<HTMLAnchorElement>('[data-rsp-all]')!;
       const chips = [...sp.querySelectorAll<HTMLButtonElement>('[data-scope]')];
       const KEY = 'opus.recent.v1.search'; // cleared with the other "recent" keys at sign-out (recent.ts)
       const recents = (): Hit[] => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 8) : []; } catch { return []; } };
@@ -499,8 +496,9 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       const seal = sp.closest('body')?.querySelector('[data-rail-seal]')?.innerHTML ?? '';
       const row = (h: Hit, recent: boolean) => {
         const a = el('a', 'rsp__row'); a.href = h.href.startsWith('/') ? h.href : '/';
-        const pic = el('span', 'rsp__pic' + (h.round ? ' rsp__pic--round' : '') + (h.img ? '' : ' st-blank') + (h.live ? ' is-live' : ''));
+        const pic = el('span', 'rsp__pic' + (h.round ? ' rsp__pic--round' : '') + (h.type === 'places' ? ' rsp__pic--pin' : h.img ? '' : ' st-blank') + (h.live ? ' is-live' : ''));
         if (h.img) pic.style.backgroundImage = 'url("' + h.img.replace(/["\\\n]/g, '') + '")';
+        if (h.type === 'places') pic.innerHTML = PIN;
         const w = el('span', 'rsp__w'), t = el('span', 'rsp__n'); t.append(el('span', 'rsp__nt', h.title));
         if (h.verified) { const s = el('span', 'rsp__seal'); s.innerHTML = seal; s.title = 'Opus Verified'; t.append(s); }
         if (h.paid) t.append(el('span', 'paid', 'Paid'));
@@ -513,25 +511,26 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         wrap.append(a, x); return wrap;
       };
       const head = (text: string, act?: [string, () => void]) => { const h = el('div', 'rsp__h'); h.append(el('h3', '', text)); if (act) { const b = el('button', 'rsp__ha', act[0]); b.type = 'button'; b.addEventListener('click', act[1]); h.append(b); } return h; };
+      let suggested: Hit[] | null = null; // asked for once, when the panel is first opened
       const idle = () => {
         const rs = recents(); body.replaceChildren(); live.textContent = '';
-        if (!rs.length) { body.append(el('p', 'rsp__hint', 'Creatives, sounds, sessions, studios and releases.')); return; }
-        body.append(head('Recent', ['Clear all', () => { try { localStorage.removeItem(KEY); } catch { /* private window */ } idle(); q.focus(); }]), ...rs.map((h) => row(h, true)));
+        if (rs.length) body.append(head('Recent', ['Clear all', () => { try { localStorage.removeItem(KEY); } catch { /* private window */ } idle(); q.focus(); }]), ...rs.map((h) => row(h, true)));
+        const seen = new Set(rs.map((h) => h.key)), more = (suggested ?? []).filter((h) => !seen.has(h.key)).slice(0, 6);
+        if (more.length) body.append(head('Suggested'), ...more.map((h) => row(h, false)));
+        else if (!rs.length) body.append(el('p', 'rsp__hint', 'People, sounds, sessions, studios, releases and locations.'));
       };
       const skel = () => { body.replaceChildren(...Array.from({ length: 6 }, () => { const r = el('div', 'rsp__row rsp__row--skel'); r.append(el('span', 'rsp__pic skel'), el('span', 'rsp__w skel')); return r; })); };
       let scope = 'all', turn = 0, timer = 0;
+      const foot = () => { const w = q.value.trim(), p = new URLSearchParams(); if (w) p.set('q', w); if (scope !== 'all') p.set('scope', scope); const s = p.toString(); all.href = '/search' + (s ? '?' + s : ''); all.textContent = w ? 'See all results' : 'Open Search'; };
       const run = async () => {
-        const words = q.value.trim(); clear.hidden = !q.value;
-        if (words.length < 2) { turn++; idle(); return; }
+        const words = q.value.trim(); clear.hidden = !q.value; foot();
+        if (words.length < 2 && scope === 'all') { turn++; idle(); return; }
         const mine = ++turn;
         if (!body.querySelector('a.rsp__row:not(.rsp__rec a)')) skel();
         try {
-          const r = await fetch('/api/search?q=' + encodeURIComponent(words) + '&scope=' + encodeURIComponent(scope), { credentials: 'same-origin' });
+          const res = await searchOpus(words, scope);
           if (mine !== turn) return;
-          if (!r.ok) throw new Error(String(r.status));
-          const res = await r.json() as Res;
-          if (mine !== turn) return;
-          if (!res.hits.length) { const p = el('p', 'rsp__hint'); p.append('Nothing found for “', el('b', '', words), '”.'); body.replaceChildren(p); live.textContent = 'Nothing found'; return; }
+          if (!res.hits.length) { const p = el('p', 'rsp__hint'); words ? p.append('Nothing found for “', el('b', '', words), '”.') : p.append('Nothing here yet.'); body.replaceChildren(p); live.textContent = 'Nothing found'; return; }
           body.replaceChildren(...res.hits.map((h) => row(h, false)));
           live.textContent = res.hits.length === 1 ? '1 result' : res.hits.length + ' results';
         } catch {
@@ -548,7 +547,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         closeCreate(); clearTimeout(hideT);
         sp.hidden = false; void sp.offsetWidth; sp.classList.add('is-open');
         sBtn.setAttribute('aria-expanded', 'true'); lit(sBtn, true); hideTip();
-        if (q.value.trim().length < 2) idle();
+        foot(); if (q.value.trim().length < 2 && scope === 'all') idle();
+        if (!suggested) searchOpus('', 'all').then((r) => { suggested = r.hits; if (q.value.trim().length < 2 && scope === 'all') idle(); }).catch(() => {});
         q.focus({ preventScroll: true }); q.select();
       };
       const close = (focus = false) => {
@@ -558,7 +558,13 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         if (focus) sBtn.focus();
       };
       closeSearch = close;
-      sBtn.addEventListener('click', (e) => { e.stopPropagation(); if (sp.classList.contains('is-open')) close(); else open(); });
+      // The item itself opens the Search page; on that page already, the field takes the cursor.
+      const field = () => document.querySelector<HTMLInputElement>('[data-find] [data-q]');
+      sBtn.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; close(); if (desk.matches) field()?.focus({ preventScroll: true }); });
+      all.addEventListener('click', () => close());
+      addEventListener('opus:going', () => close());
+      const kbd = sBtn.querySelector('[data-rail-kbd]');
+      if (kbd) kbd.textContent = /Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
       // Arrow keys move through the results from the field; Escape puts the panel away.
       sp.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { e.stopPropagation(); close(true); return; }
@@ -570,7 +576,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         if (e.key === 'ArrowUp' && i <= 0) { q.focus(); return; }
         rows[Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))]!.focus();
       });
-      document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && !document.querySelector('dialog[open]')) { e.preventDefault(); if (sp.classList.contains('is-open')) close(true); else open(); } });
+      document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && !document.querySelector('dialog[open]')) { e.preventDefault(); const f = field(); if (f) { scrollTo({ top: 0 }); f.focus({ preventScroll: true }); f.select(); } else if (sp.classList.contains('is-open')) close(true); else open(); } });
       document.addEventListener('pointerdown', (e) => { const t = e.target as Node; if (sp.classList.contains('is-open') && !sp.contains(t) && !sBtn.contains(t)) close(); });
       desk.addEventListener('change', () => close());
     }
