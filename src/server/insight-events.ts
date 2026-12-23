@@ -72,7 +72,7 @@ export async function note(env: Env, name: InsightName, o: { userId?: string | n
  * An address as its shape, so no person or thing can be read from it: only the names of Opus's own places and
  * page words are kept; a handle is ":handle" and every id, code, slug or token is ":id".
  */
-const PLACES = new Set(['api', 'account', 'world', 'discover', 'sounds', 'demos', 'sessions', 'works', 'network', 'events', 'studios', 'business', 'services', 'opportunities', 'projects', 'messages',
+const PLACES = new Set(['api', 'account', 'world', 'discover', 'search', 'sounds', 'demos', 'sessions', 'works', 'network', 'events', 'studios', 'business', 'services', 'opportunities', 'projects', 'messages',
   'feedback', 'party', 'bookings', 'invite', 'sign-in', 'sign-up', 'start', 'verify', 'reset', 'forgot', 'legal', 'about', 'r', 'me', 'lab', 'future', 'charts', 'airplay', 'venues', 'verified']);
 const WORDS = new Set(['new', 'mine', 'add', 'requests', 'connect', 'spotify', 'manage', 'links', 'payouts', 'switch', 'happening', 'privacy', 'terms', 'content',
   'profile', 'page', 'photos', 'discord', 'connected', 'availability', 'access', 'moderation', 'help', 'world', 'invite',

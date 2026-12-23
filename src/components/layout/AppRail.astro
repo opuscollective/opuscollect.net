@@ -576,7 +576,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         if (e.key === 'ArrowUp' && i <= 0) { q.focus(); return; }
         rows[Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))]!.focus();
       });
-      document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && !document.querySelector('dialog[open]')) { e.preventDefault(); const f = field(); if (f) { scrollTo({ top: 0 }); f.focus({ preventScroll: true }); f.select(); } else if (sp.classList.contains('is-open')) close(true); else open(); } });
+      document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && root.classList.contains('is-signed-in') && !document.querySelector('dialog[open]')) { e.preventDefault(); const f = field(); if (f) { scrollTo({ top: 0 }); f.focus({ preventScroll: true }); f.select(); } else if (sp.classList.contains('is-open')) close(true); else open(); } });
       document.addEventListener('pointerdown', (e) => { const t = e.target as Node; if (sp.classList.contains('is-open') && !sp.contains(t) && !sBtn.contains(t)) close(); });
       desk.addEventListener('change', () => close());
     }
