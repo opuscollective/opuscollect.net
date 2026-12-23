@@ -9,7 +9,7 @@
 .ri--f, .rail__tog, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
 
 @media (min-width: 961px) {
-  html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(38px, calc((100vh - 188px) / 12), 52px); --rail-ic: 24px; --rail-fs: 16px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
+  html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(38px, calc((100vh - 188px) / 11), 52px); --rail-ic: 24px; --rail-fs: 16px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
 
   /* ── The bar: no panel, on the page. It scrolls inside itself only when a short window cannot hold it. */
   html.is-signed-in #app-rail { inset: 0 auto 0 0; width: var(--rail-w); height: auto; gap: 0; padding: 8px 12px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -168,6 +168,15 @@
   .rsp__s { color: var(--text-2); font-size: 13px; }
   .rsp__seal { display: inline-grid; flex: none; width: 14px; height: 14px; color: var(--c-verified, #2f80ff); }
   .rsp__seal svg { width: 14px; height: 14px; }
+  .rsp__pic--pin { display: grid; place-items: center; background: var(--fill); color: var(--text-2); }
+  .rsp__pic--pin svg { width: 20px; height: 20px; }
+  .rsp__all { flex: none; display: grid; place-items: center; min-height: 52px; border-top: 1px solid var(--line-faint); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .rsp__all:hover { background: var(--rail-hover); }
+  .rsp__all:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+  /* The shortcut, only while Search is pointed at and there is room for it. */
+  #app-rail .rail__kbd { display: none; margin: 0 16px 0 auto; font: inherit; font-size: 12px; font-weight: 500; color: var(--text-3); opacity: 0; transition: opacity var(--m-hover) var(--m-ease); }
+  @media (min-width: 1280px) { html:not([data-rail='collapsed']) #app-rail .rail__kbd { display: block; } }
+  #app-rail .rail__i:hover .rail__kbd, #app-rail .rail__i:focus-visible .rail__kbd { opacity: 1; }
   .rsp__row--skel .rsp__w { height: 30px; border-radius: 8px; }
 
   /* ── Notifications stand beside the bar: the same sheet, docked at the left, the height of the window. */
