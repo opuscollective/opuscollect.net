@@ -34,8 +34,6 @@ const [dr, stepR, acts, intent] = await Promise.all([
 d = dr;
 // The next step, only while a first-run step remains (finish profile, confirm email, go live). Everything else is a quick action.
 const step = stepR?.steps.find((s) => FIRST_RUN.has(s.key)) ?? null;
-// An empty Discover gets ONE action from the member's state; a first-run step, when there is one, is that action.
-const empty: { label: string; href: string } | null = !d?.plan.empty ? null : step ? { label: step.title, href: step.href } : await emptyAction(env, user).catch(() => null);
 
 const tuned = d ? lookingLine(d.prefs.looking) : '';
 const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
@@ -48,12 +46,11 @@ type Circle = { key: string; href: string; photo: string | null; name: string; l
 const circles: Circle[] = [];
 if (d) {
   const seen = new Set<string>();
-  // Everyone in a public Session right now (hosts and the people in it), each as their own setting allows.
-  const inSession = await liveNow(env, user.id).catch(() => []);
-  const liveIn = new Set<string>(), livePid = new Set<string>();
-  for (const c of inSession) { liveIn.add(c.href); livePid.add(c.pid); circles.push({ key: 'live:' + c.pid, href: c.href, photo: c.photo, name: c.name, line: c.line, live: true }); }
-  // A live Session nobody above stands for still shows its host.
-  for (const { item: s } of d.live) if (!liveIn.has(s.href)) circles.push({ key: s.key, href: s.href, photo: s.host.photo, name: s.hostName, line: s.title, live: true });
+  // Everyone in a public Session right now (hosts and the people in it), each as their own setting allows. This is the
+  // only source of a Live mark here: `d.live` knows nothing of a host's own setting, so it never names anyone.
+  const inSession = await liveNow(env, user.id, new Set(d.prefs.hidden)).catch((e) => { console.error('discover live', e); return []; });
+  const livePid = new Set<string>();
+  for (const c of inSession) { livePid.add(c.pid); circles.push({ key: 'live:' + c.pid, href: c.href, photo: c.photo, name: c.name, line: c.line, live: true }); }
   for (const p of [...d.newcomers, ...d.people.map((r) => r.item)]) {
     if (seen.has(p.key) || livePid.has(p.pid)) continue;
     seen.add(p.key);
@@ -75,9 +72,13 @@ if (d) {
   // With no lead sound the first picture leads, so the grid always opens on one large tile.
   if (!d.lead && tiles.length > 3) tiles[0].lg = true;
 }
+// Nothing to draw at all: ONE action from the member's state; a first-run step, when there is one, is that action.
+const bare = !!d && !circles.length && !tiles.length && !d.upcoming.length;
+const empty: { label: string; href: string } | null = !bare ? null : step ? { label: step.title, href: step.href } : await emptyAction(env, user).catch(() => null);
 // What a tile is, as one small mark in its corner: a waveform (sound), a disc (release), a door (studio).
 const mark = (d0: string) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d0 + '</svg>';
 const KIND = { sound: mark('<path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/>'), work: mark('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2"/>'), studio: mark('<path d="M4 20V9l8-5 8 5v11M10 20v-6h4v6"/>') };
+const NOUN = { sound: 'Sound', work: 'Release', studio: 'Studio' };
 const scopes = SCOPES.filter((sc) => sc.key !== 'services' || (d?.all.offers.length ?? 0) > 0);
 const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'demo'));
 ---
@@ -112,10 +113,10 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 
       {failed && <div class="state state--error"><h3>Discover couldn’t load.</h3><a class="btn-app btn-app--ghost" href="/discover">Try again</a></div>}
 
-      {d && d.plan.empty && (
+      {d && bare && (
         <section class="dv-first">
           <h2 class="dv-first__t">Be the beginning.</h2>
-          <p class="dv-first__s">Nothing is public yet.</p>
+          {d.plan.empty && <p class="dv-first__s">Nothing is public yet.</p>}
           {empty && <a class="btn-app dv-first__go" href={empty.href}>{empty.label}</a>}
         </section>
       )}
@@ -126,7 +127,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       {d && circles.length > 0 && (
         <ul class="dv-ppl dx-ppl" role="list" aria-label="People">
           {circles.map((c) => (
-            <li data-item={c.key}><a href={c.href} class:list={{ 'is-live': c.live }}>
+            <li data-item={c.key}><a href={c.href} class:list={{ 'is-live': c.live }} aria-label={c.live ? c.name + ', live. ' + c.line : undefined}>
               <span class:list={['dv-ppl__ph', { 'st-blank': !c.photo }]} style={bg(c.photo)} role="img" aria-label=""></span>
               <b>{c.name}</b>
               <small>{c.live ? 'Live' : c.line}</small>
@@ -138,7 +139,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         <ul class="dx-grid" role="list" aria-label="Suggested">
           {tiles.map((t) => (
             <li class:list={['dx-t', 'dx-t--' + t.kind, { 'dx-t--lg': t.lg }]} data-item={t.key}>
-              <a class="dx-t__a" href={t.href} aria-label={t.title + (t.by ? ', ' + t.by : '')}>
+              <a class="dx-t__a" href={t.href} aria-label={NOUN[t.kind] + ': ' + t.title + (t.by ? ', ' + t.by : '')}>
                 <span class:list={['dx-t__pic', { 'st-blank': !t.pic }]} style={bg(t.pic)}></span>
                 <span class="dx-t__k" set:html={KIND[t.kind]} />
                 <span class="dx-t__c"><b>{t.title}</b>{t.by && <small>{t.by}</small>}</span>
@@ -166,7 +167,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         </section>
       )}
       {/* The end. Discover is finite on purpose: one quiet line, no second set of doors (the quick actions are at the top). */}
-      {d && !d.plan.empty && tiles.length > 6 && <p class="dv-end">You’re caught up.</p>}
+      {d && tiles.length > 6 && <p class="dv-end">You’re caught up.</p>}
       </div>
     </div>
   </section>
@@ -191,7 +192,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           <h3>Hidden</h3>
           {d.prefs.hidden.length > 0
             ? <p data-hidden-line>{d.prefs.hidden.length} hidden. <button class="link dv-linkbtn" type="button" data-hidden-reset>Show them again</button></p>
-            : <p>Nothing hidden. × hides anything, for you only.</p>}
+            : <p>Nothing hidden.</p>}
         </section>
       </div>
     </dialog>
