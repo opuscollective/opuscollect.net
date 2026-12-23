@@ -14,6 +14,10 @@ import { DEFAULT_INTRO } from '@/lib/connect';
 import { listConnections, type ConnItem } from '@/server/connections';
 import { getMyProfile, mediaUrl } from '@/server/profiles';
 import { directory } from '@/server/directory';
+import { onlineNow } from '@/server/online';
+import { onlineFixture } from '@/data/lab/online';
+import { onlineListItemHtml } from '@/lib/online-html';
+import OnlineKit from '@/components/home/OnlineKit.astro';
 import { socialReady } from '@/server/feed';
 import { homeMetroOf } from '@/server/progress';
 import { PLACE_BY_ID } from '@/data/places';
@@ -24,9 +28,12 @@ import '@/styles/portraits.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
-const TABS = ['connections', 'received', 'sent'] as const;
+// All, Online, Requests (Bogo 2026-12-23). The older addresses (received, sent, connections) still land in the right place.
+const TABS = ['all', 'online', 'requests'] as const;
+const OLD: Record<string, string> = { connections: 'all', received: 'requests', sent: 'requests' };
 type Tab = (typeof TABS)[number];
-const q = Astro.url.searchParams.get('tab');
+const q0 = Astro.url.searchParams.get('tab') ?? '';
+const q = OLD[q0] ?? q0;
 const asked = (TABS as readonly string[]).includes(q ?? '') ? (q as Tab) : null;
 let data: Awaited<ReturnType<typeof listConnections>> | null = null;
 let failed = false;
@@ -38,7 +45,7 @@ if (user) {
 }
 const connected = data?.connected ?? [], incoming = data?.incoming ?? [], outgoing = data?.outgoing ?? [], blocked = data?.blocked ?? [];
 // A waiting request is the reason someone opens Network, so it is the first thing they see.
-const tab: Tab = asked ?? (incoming.length > 0 ? 'received' : 'connections');
+const tab: Tab = asked ?? (incoming.length > 0 ? 'requests' : 'all');
 const specialties = [...new Map(connected.filter((c) => c.other.specialty).map((c) => [c.other.specialtyKey!, c.other.specialty!])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const ago = (t: number) => {
@@ -50,8 +57,12 @@ const ago = (t: number) => {
 };
 const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
 const pic = (key: string | null, face = false) => facePic(key ? mediaUrl(key) : null, '', face);
-const COUNT = { connections: connected.length, received: incoming.length, sent: outgoing.length };
-const LABEL = { connections: 'Connections', received: 'Received', sent: 'Sent' };
+// Mutual connections only: people the member merely follows are never listed as online here.
+const live = user && data ? await onlineNow(Astro.locals.runtime.env, user).catch((e) => { console.error('online', e); return null; }) : null;
+const example = user ? onlineFixture(Astro.locals.runtime.env.SITE_ENV, Astro.url.searchParams.get('online')) : null;
+const here = example ?? live?.people ?? [];
+const COUNT = { all: connected.length, online: example ? example.length : live?.total ?? 0, requests: incoming.length };
+const LABEL = { all: 'All', online: 'Online', requests: 'Requests' };
 // Nobody connected yet: the page shows people to connect with instead of an empty state. Listings come from World's
 // own directory (published members; sample listings only where the preview shows them, each labeled). Home city first.
 let near: MusicianListing[] = [];
@@ -69,7 +80,7 @@ if (user && data && connected.length === 0) {
   } catch (e) { console.error('network near', e); }
 }
 ---
-<BaseLayout title={user ? 'Network' : 'Network'} description="Network on Opus: turn discovery into working relationships. Connect with an introduction, then message your connections." noindex={!!user}>
+<BaseLayout title={user ? 'Connections' : 'Network'} description="Network on Opus: turn discovery into working relationships. Connect with an introduction, then message your connections." noindex={!!user}>
   {!user && <ProductNav product="network" current="connections" />}
   <section class="app">
     <div class="pg nw" data-intro={DEFAULT_INTRO}>
@@ -92,7 +103,7 @@ if (user && data && connected.length === 0) {
         <>
           <header class="pg-head">
             <div>
-              <h1 class="pg-title">Network</h1>
+              <h1 class="pg-title">Connections</h1>
             </div>
             <div class="pg-acts">
               {social && <a class="nw__follow" href="/account/following">Following</a>}
@@ -103,16 +114,16 @@ if (user && data && connected.length === 0) {
 
           {failed && <p class="notice notice--error" style="margin-bottom:20px">Your network couldn’t be loaded just now. Please try again.</p>}
 
-          <nav class="tabs" aria-label="Network" data-tabs>
-            {TABS.filter((t) => t === 'connections' || t === tab || COUNT[t] > 0).map((t) => (
+          <nav class="tabs" aria-label="Connections" data-tabs>
+            {TABS.map((t) => (
               <a class="tabs__tab" href={`/network?tab=${t}`} data-tab={t} aria-current={tab === t ? 'page' : undefined}>
-                {LABEL[t]}<span class:list={['tabs__n', { 'is-hot': t === 'received' }]} data-count={t} hidden={COUNT[t] === 0}>{COUNT[t]}</span>
+                {LABEL[t]}<span class:list={['tabs__n', { 'is-hot': t === 'requests' }]} data-count={t} hidden={COUNT[t] === 0}>{COUNT[t]}</span>
               </a>
             ))}
           </nav>
 
           <!-- Connections -->
-          <section class="nw__pane" data-pane="connections" hidden={tab !== 'connections'} aria-label="Connections">
+          <section class="nw__pane" data-pane="all" hidden={tab !== 'all'} aria-label="Connections">
             {connected.length === 0 ? (
               near.length > 0 ? (
                 <>
@@ -178,10 +189,22 @@ if (user && data && connected.length === 0) {
             )}
           </section>
 
-          <!-- Received requests -->
-          <section class="nw__pane" data-pane="received" hidden={tab !== 'received'} aria-label="Received requests">
+          <!-- Online: hosting first, then available, then sharing what they are doing, then everyone else here -->
+          <section class="nw__pane" data-pane="online" data-online-people data-example={example?.length ? '' : undefined} data-hosting={live?.me.hosting ?? ''} hidden={tab !== 'online'} aria-label="Online">
+            <div class="nw__on" data-on-tools hidden={here.length < 6}>
+              <label class="sr-only" for="nw-oq">Search who is online</label>
+              <input class="input" id="nw-oq" type="search" placeholder="Search" autocomplete="off" data-on-search />
+            </div>
+            {!!example?.length && <p class="nw__ex">Preview examples</p>}
+            <ul class="on-ul" role="list" data-on-list set:html={here.map((p) => onlineListItemHtml(p, { hosting: live?.me.hosting ?? null })).join('')} />
+            <p class="nw__none" data-on-none hidden>Nobody online matches.</p>
+            <div class="state state--plain" data-on-empty hidden={here.length > 0}><h2>Your people will show up here.</h2><div class="state__acts"><a class="btn-app" href="/sessions/new">Start a session</a><a class="btn-app btn-app--ghost" href="/musicians">Find people</a></div></div>
+          </section>
+
+          <!-- Requests: received first, then what the member sent -->
+          <section class="nw__pane" data-pane="requests" hidden={tab !== 'requests'} aria-label="Requests">
             {incoming.length === 0 ? (
-              <div class="state"><h2>No requests</h2></div>
+              outgoing.length === 0 && <div class="state"><h2>No requests</h2><div class="state__acts"><a class="btn-app" href="/musicians">Find people</a></div></div>
             ) : (
               <ul class="nw__reqs" role="list">{incoming.map((c) => (
                 <li class="nwr" data-id={c.id} data-pid={c.other.pid ?? undefined} data-handle={c.other.handle ?? undefined} data-name={c.other.name}>
@@ -199,13 +222,9 @@ if (user && data && connected.length === 0) {
                 </li>
               ))}</ul>
             )}
-          </section>
-
-          <!-- Sent requests -->
-          <section class="nw__pane" data-pane="sent" hidden={tab !== 'sent'} aria-label="Sent requests">
-            {outgoing.length === 0 ? (
-              <div class="state"><h2>Nothing pending</h2><div class="state__acts"><a class="btn-app" href="/musicians">Find people</a></div></div>
-            ) : (
+            {outgoing.length > 0 && (
+              <div class="nw__sent" data-sent>
+              <div class="sec-head"><h2>Sent</h2></div>
               <ul class="rows" role="list">{outgoing.map((c) => (
                 <li class="nws" data-id={c.id} data-pid={c.other.pid ?? undefined}>
                   <a class="person" href={c.other.handle ? `/${c.other.handle}` : undefined}>
@@ -217,8 +236,10 @@ if (user && data && connected.length === 0) {
                   <button class="btn-app btn-app--ghost" type="button" data-act="withdraw">Cancel</button>
                 </li>
               ))}</ul>
+              </div>
             )}
           </section>
+          {live && <OnlineKit me={live.me} />}
 
           <dialog class="sheet" id="nw-remove" aria-labelledby="nw-remove-t">
             <div class="sheet__head"><h2 id="nw-remove-t">Remove from your network?</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
@@ -234,7 +255,9 @@ if (user && data && connected.length === 0) {
 <script>
   import { dur } from '@/lib/motion';
   import { watchLive } from '@/scripts/live-status';
+  import { initOnline } from '@/scripts/online';
   watchLive();
+  initOnline();
   const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
   const root = document.querySelector<HTMLElement>('.nw');
   const intro = root?.dataset.intro ?? '';
@@ -245,7 +268,7 @@ if (user && data && connected.length === 0) {
   const tabs = document.querySelector<HTMLElement>('[data-tabs]');
   let stale = false; // something changed that the Connections tab has not drawn yet
   const show = (t: string) => {
-    if (t === 'connections' && stale) { location.href = '/network?tab=connections'; return; }
+    if (t === 'all' && stale) { location.href = '/network?tab=all'; return; }
     document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => {
       const on = p.dataset.pane === t;
       if (on && p.hidden) { p.classList.remove('is-shown'); void p.offsetWidth; p.classList.add('is-shown'); }
@@ -279,6 +302,26 @@ if (user && data && connected.length === 0) {
   };
   search?.addEventListener('input', filter);
   spec?.addEventListener('change', filter);
+
+  // Online: the same words, over whoever is here; a refresh keeps the search.
+  const oq = document.querySelector<HTMLInputElement>('[data-on-search]'), ol = document.querySelector<HTMLElement>('[data-on-list]');
+  const sift = () => {
+    const words = (oq?.value ?? '').trim().toLowerCase(); let n = 0;
+    ol?.querySelectorAll<HTMLElement>(':scope > li').forEach((li) => { li.hidden = !!words && !li.dataset.text!.includes(words); if (!li.hidden) n++; });
+    const miss = document.querySelector<HTMLElement>('[data-on-none]'); if (miss) miss.hidden = !words || n > 0;
+  };
+  oq?.addEventListener('input', sift);
+  let drawn = '';
+  window.addEventListener('opus:online-list', (e) => {
+    const { html, total } = (e as CustomEvent<{ html: string; total: number }>).detail;
+    if (!ol) return;
+    if (html !== drawn && !ol.contains(document.activeElement)) { ol.innerHTML = html; drawn = html; }
+    const c = document.querySelector<HTMLElement>('[data-count="online"]'); if (c) { c.textContent = String(total); c.hidden = !total; }
+    const empty = document.querySelector<HTMLElement>('[data-on-empty]'), tools = document.querySelector<HTMLElement>('[data-on-tools]');
+    if (empty) empty.hidden = total > 0;
+    if (tools) tools.hidden = total < 6 && !oq?.value;
+    sift();
+  });
 
   const bump = (t: string, d: number) => {
     const el = document.querySelector<HTMLElement>(`[data-count="${t}"]`);
@@ -320,12 +363,13 @@ if (user && data && connected.length === 0) {
       const done = document.createElement('span'); done.className = 'nwr__done'; done.textContent = 'Connected'; acts.append(done);
       if (handle) { const m = document.createElement('button'); m.type = 'button'; m.className = 'btn-app'; m.textContent = 'Message'; m.dataset.messageHandle = handle; acts.append(m); }
       li.classList.add('is-done');
-      bump('received', -1); bump('connections', 1); stale = true;
+      bump('requests', -1); bump('all', 1); stale = true;
       toast(`You’re connected with ${name}`);
       return;
     }
     await fold(li);
-    bump(act === 'withdraw' ? 'sent' : 'received', -1);
+    if (act !== 'withdraw') bump('requests', -1);
+    const sent = document.querySelector<HTMLElement>('[data-sent]'); if (sent && !sent.querySelector('li')) sent.remove();
     document.querySelectorAll<HTMLElement>('[data-req-count]').forEach((el) => { if (act === 'decline') { const n = Math.max(0, Number(el.textContent) - 1); el.textContent = String(n); el.hidden = n === 0; } });
     toast(act === 'withdraw' ? 'Request cancelled' : 'Request declined');
   }));
@@ -387,6 +431,8 @@ if (user && data && connected.length === 0) {
   .nw__tools { display: flex; gap: 10px; margin-bottom: 20px; max-width: 640px; }
   .nw__tools .input { flex: 1; min-width: 0; }
   .nw__tools .select { width: auto; max-width: 220px; }
+  .nw__ex { margin: 12px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
+  .nw__sent { margin-top: 32px; }
   .nw__none { padding: 16px 0; color: var(--text-3); }
 
   /* People as circles: a grid on wide screens, two across on phones. */

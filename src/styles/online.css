@@ -1,0 +1,130 @@
+/*
+ * Online (Bogo 2026-12-23): the live people at the top of Home, in Connections and above Messages. People sit
+ * straight on the page: no container, no hairline box. Colour means something and nothing else: sage (--c-live) is
+ * Online and Available, red (--now) is a live Session. Markup: src/lib/online-html.ts; behaviour: src/scripts/online.ts.
+ */
+.on { --on-pic: 60px; --on-w: 76px; margin: 0 0 6px; }
+.on__head { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.on__h { margin: 0; font-size: var(--fs-sub); font-weight: var(--fw-title); letter-spacing: -0.005em; }
+.on__tog { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.on__tog:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
+.on__n { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; }
+.on__n::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c-live); }
+.on__chev { color: var(--text-3); transition: transform var(--m-control) var(--m-ease); }
+.on[data-collapsed] .on__chev { transform: rotate(-90deg); }
+.on__ex { padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-3); font-size: 11px; font-weight: var(--fw-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.on__all { margin-left: auto; display: inline-flex; align-items: center; min-height: 36px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+.on__all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
+@media (hover: hover) { .on__all:hover { color: var(--text); } }
+
+/* The row runs to the column's edges and past them on phones; its ends dissolve only where there is more to see. */
+.on__row { position: relative; margin-inline: calc(var(--on-bleed, 0px) * -1); }
+.on[data-collapsed] .on__row { display: none; }
+.on__list { display: flex; gap: 6px; margin: 0; padding: 6px var(--on-bleed, 0px) 10px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--on-bleed, 0px); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.on__list::-webkit-scrollbar { display: none; }
+.on__row[data-more~='r'] .on__list { -webkit-mask-image: linear-gradient(to left, transparent, #000 44px); mask-image: linear-gradient(to left, transparent, #000 44px); }
+.on__row[data-more~='l'] .on__list { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px); mask-image: linear-gradient(to right, transparent, #000 44px); }
+.on__row[data-more~='l'][data-more~='r'] .on__list { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+
+.on-p { flex: none; width: var(--on-w); scroll-snap-align: start; }
+.on-p__b { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 4px 0 2px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
+.on-p__b:active { transform: scale(var(--m-press, 0.98)); }
+.on-p__b:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
+.on-p__pic { position: relative; display: block; width: var(--on-pic); height: var(--on-pic); margin-bottom: 5px; }
+.on-p__pic .person__pic { display: block; width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: 50% 25%; }
+.on-p__n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); font-weight: var(--fw-ui); line-height: 1.25; }
+.on-p__l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; line-height: 1.25; }
+@media (hover: hover) { .on-p__b:hover .person__pic { filter: brightness(1.06); } }
+
+/* What the picture carries. Online: a small sage dot. Available: the dot and a sage ring. A Session: a red ring and
+   three strokes. Listening: the cover of what is playing. */
+.on-dot, .on-plus, .on-wave, .on-art { position: absolute; right: 0; bottom: 0; z-index: 2; box-shadow: 0 0 0 2.5px var(--bg); }
+.on-dot { width: 13px; height: 13px; border-radius: 50%; background: var(--c-live); }
+.on-dot--off { background: var(--bg); box-shadow: 0 0 0 2.5px var(--bg), inset 0 0 0 2px var(--text-3); }
+.on-plus { width: 20px; height: 20px; right: -2px; bottom: -2px; border-radius: 50%; background: var(--text); }
+.on-plus::before, .on-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 1.6px; border-radius: 2px; background: var(--bg); transform: translate(-50%, -50%); }
+.on-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+.on-art { right: -3px; bottom: -3px; width: 24px; height: 24px; border-radius: var(--r-xs); background: var(--fill-2) center / cover; }
+[data-state='available'] > * > .on-p__pic .person__pic, .on-card__pic[data-state='available'] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--c-live); }
+[data-state='session'] > * > .on-p__pic .person__pic, .on-card__pic[data-state='session'] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--now); }
+[data-state='session'] .on-p__l { color: var(--now); }
+[data-state='available'] .on-p__l { color: var(--text-2); }
+.on-wave { display: flex; align-items: center; justify-content: center; gap: 2px; width: 22px; height: 22px; right: -3px; bottom: -3px; border-radius: 50%; background: var(--now); }
+.on-wave b { width: 2px; height: 10px; border-radius: 2px; background: #fff; transform: scaleY(0.45); transform-origin: 50% 50%; animation: on-wave 1.25s var(--m-ease, ease) infinite alternate; }
+.on-wave b:nth-child(2) { animation-delay: -0.5s; transform: scaleY(0.9); }
+.on-wave b:nth-child(3) { animation-delay: -0.9s; }
+@keyframes on-wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+html[data-motion='reduced'] .on-wave b, html[data-motion='off'] .on-wave b { animation: none; }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion='fluid']) .on-wave b { animation: none; } }
+
+/* Phones and tablets: edge to edge under the top bar, 56px pictures, momentum scrolling. */
+@media (max-width: 960px) {
+  .on { --on-pic: 56px; --on-w: 72px; --on-bleed: var(--page-x, 20px); }
+}
+/* Above the conversations in Messages, and anywhere narrow: no heading row of its own. */
+.on--compact { --on-pic: 48px; --on-w: 64px; --on-bleed: 0px; margin: 0; }
+.on--compact .on__list { padding: 10px 8px 6px; }
+.on--compact .on__head { display: none; }
+.on--compact .on-p__l { display: none; }
+
+/* ---------- the card: a popover under the picture (desktop), a bottom sheet (phones) ---------- */
+.on-pop { position: fixed; inset: auto; margin: 0; width: 296px; padding: 16px; border: 1px solid var(--line-faint); border-radius: var(--r-lg); background: var(--surface, var(--bg)); color: var(--text); box-shadow: 0 18px 48px rgb(0 0 0 / 0.28); opacity: 0; transform: translateY(-4px) scale(0.985); transform-origin: var(--on-ox, 50%) 0; transition: opacity var(--m-control) var(--m-ease), transform var(--m-control) var(--m-ease), overlay var(--m-control) allow-discrete, display var(--m-control) allow-discrete; }
+.on-pop:popover-open { opacity: 1; transform: none; }
+@starting-style { .on-pop:popover-open { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+.on-pop::backdrop { background: none; }
+.on-card .sheet__body { padding-top: 20px; }
+.on-card__top { display: flex; align-items: center; gap: 14px; }
+.on-card__pic { position: relative; flex: none; width: 56px; height: 56px; }
+.on-card__pic .person__pic { display: block; width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: 50% 25%; }
+.on-card__t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.on-card__t b { display: flex; align-items: center; gap: 5px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; }
+.on-card__t b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.on-card__t small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.35; }
+.on-card__t small + small { color: var(--text-3); }
+:is(.on-card__t, .on-li__t) b svg { flex: none; width: 15px; height: 15px; }
+:is(.on-card__t, .on-li__t) .s { fill: var(--c-verified); }
+:is(.on-card__t, .on-li__t) .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.on-card__acts { display: grid; gap: 8px; margin-top: 16px; }
+.on-card__row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.on-card__ex { margin: 12px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
+
+/* ---------- your status ---------- */
+.on-st__kinds { margin-bottom: 14px; }
+.on-st__custom { margin: 0 0 14px; }
+.on-st__for { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.on-st__lab { color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+.on-st__now { margin: 0 0 16px; color: var(--text-2); font-size: var(--fs-sub); }
+.on-st__sw { margin: 4px 0 12px; }
+.on-st__row { justify-content: space-between; cursor: pointer; }
+.on-st__row > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.on-st__row b { font-size: var(--fs-body); font-weight: var(--fw-ui); }
+.on-st__row small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.4; }
+.on-st__fine { margin: 0; color: var(--text-3); font-size: var(--fs-meta); }
+.on-st__fine a { color: var(--text-2); }
+
+/* ---------- Connections: the Online list ---------- */
+.on-ul { margin: 0; padding: 0; list-style: none; }
+.on-li { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 8px 0; }
+.on-li + .on-li { border-top: 1px solid var(--line-faint); }
+.on-li { --on-pic: 48px; }
+.on-li__who { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 4px; margin: -4px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.on-li__who:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
+.on-li__who .on-p__pic { flex: none; margin: 0; }
+.on-li__t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.on-li__t b { display: flex; align-items: center; gap: 5px; font-size: var(--fs-body); font-weight: var(--fw-ui); }
+.on-li__t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--fs-sub); }
+.on-li[data-state='session'] .on-li__t small { color: var(--now); }
+.on-li__acts { flex: none; display: flex; gap: 8px; }
+
+/* The first picture stands on the page's own edge, under the heading: its place is wider than the picture is. */
+.on:not(.on--compact) .on__list { padding-left: max(0px, calc(var(--on-bleed, 0px) - (var(--on-w) - var(--on-pic)) / 2)); }
+@media (min-width: 961px) { .on:not(.on--compact) .on__row { margin-left: calc((var(--on-pic) - var(--on-w)) / 2); } }
+/* On desktop the right column starts beside Online, not beside the composer. */
+.fd:has([data-online]) .fd__side { padding-top: 7px; }
+@media (max-width: 960px) {
+  .on__tog, .on__all { min-height: 44px; }
+  .on__head { min-height: 44px; margin-top: -14px; }
+  .on:not(.on--compact) .on__list { padding-top: 0; }
+}
+/* One action per row on phones when there is something to join or hear; Message is in the card, one tap away. */
+@media (max-width: 640px) { .on-li__acts > :not(:first-child) { display: none; } }

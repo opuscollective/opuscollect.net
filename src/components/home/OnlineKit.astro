@@ -1,0 +1,58 @@
+---
+/**
+ * The two overlays Online needs, once per page (Home, Connections): the card for one person (a popover on desktop, a
+ * bottom sheet on phones) and the member's own status. Behaviour: src/scripts/online.ts.
+ */
+import type { OnlineMe } from '@/server/online';
+import { ACTIVITIES, CUSTOM_MAX, DURATIONS } from '@/lib/online';
+import '@/styles/online.css';
+interface Props { me: OnlineMe }
+const { me } = Astro.props;
+const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+---
+<span hidden data-online-me={JSON.stringify({ status: me.status, invisible: me.invisible, shareListening: me.shareListening, hosting: me.hosting })}></span>
+<!-- The card for one person: a popover under their picture on desktop, a bottom sheet on phones. Filled by the script. -->
+<div class="on-pop" id="on-pop" popover="auto" role="dialog" aria-label="Connection" data-online-pop></div>
+<dialog class="sheet on-card" id="on-card" aria-label="Connection"><button class="sr-only" type="button" data-sheet-close>Close</button><div class="sheet__body" data-online-card></div></dialog>
+
+<dialog class="sheet on-st" id="on-status" aria-labelledby="on-st-h">
+  <header class="sheet__head"><h2 id="on-st-h">Your status</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
+  <form class="sheet__body" data-online-form novalidate>
+    {me.canSet ? (
+      <>
+        <div class="chips on-st__kinds" role="radiogroup" aria-label="What you’re doing">
+          {ACTIVITIES.map((a) => <label class="chip"><input type="radio" name="kind" value={a.key} /><span>{a.label}</span></label>)}
+          <label class="chip"><input type="radio" name="kind" value="custom" /><span>Your own words</span></label>
+        </div>
+        <div class="field on-st__custom" data-online-custom hidden>
+          <label class="sr-only" for="on-st-text">Your status</label>
+          <input class="input" id="on-st-text" name="text" type="text" maxlength={CUSTOM_MAX} placeholder="Finishing the EP" autocomplete="off" />
+        </div>
+        <div class="on-st__for" data-online-for hidden>
+          <span class="on-st__lab" id="on-st-for">Clear after</span>
+          <div class="chips" role="radiogroup" aria-labelledby="on-st-for">
+            {DURATIONS.map((d) => <label class="chip"><input type="radio" name="mins" value={d.key} checked={d.key === '4h'} /><span>{d.label}</span></label>)}
+          </div>
+        </div>
+        <p class="on-st__now" data-online-current hidden></p>
+      </>
+    ) : (
+      <p class="on-st__now">Publish your profile to set a status.</p>
+    )}
+    <ul class="rows on-st__sw" role="list">
+      <li><label class="rowi on-st__row"><span><b>Invisible</b><small>Nobody sees you online or your status.</small></span>
+        <span class="sw"><input type="checkbox" name="invisible" checked={me.invisible} /><i aria-hidden="true"></i></span></label></li>
+      {me.canSet && (
+        <li><label class="rowi on-st__row"><span><b>Share what I’m listening to</b><small>Sounds you play on Opus, shown to your connections.</small></span>
+          <span class="sw"><input type="checkbox" name="shareListening" checked={me.shareListening} /><i aria-hidden="true"></i></span></label></li>
+      )}
+    </ul>
+    <p class="on-st__fine">Only your connections see your status. Session visibility is in <a href="/account#st-prefs">Settings</a>.</p>
+  </form>
+  {me.canSet && (
+    <footer class="sheet__foot">
+      <button class="btn-app btn-app--ghost" type="button" data-online-clear hidden>Clear status</button>
+      <button class="btn-app" type="button" data-online-save>Save</button>
+    </footer>
+  )}
+</dialog>

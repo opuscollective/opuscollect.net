@@ -22,7 +22,7 @@ const path = (Astro.originPathname || Astro.url.pathname).replace(/\/$/, '') || 
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens carry no Back. Everything deeper does.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Network', '/discover': 'Discover' };
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Connections', '/discover': 'Discover' };
 const root = ROOTS[path];
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
 const parent = under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'

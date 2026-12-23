@@ -225,6 +225,19 @@ export async function getPostView(env: Env, viewer: SessionUser, id: string): Pr
   return (await hydrate(env, viewer, [r]))[0] ?? null;
 }
 
+/** Several posts at once, each only if this viewer may read it (the same rule as one post). Used by Online's "Listening". */
+export async function postViews(env: Env, viewer: SessionUser, ids: string[]): Promise<Map<string, FeedPostView>> {
+  const want = [...new Set(ids.map((i) => str(i, 60)).filter(Boolean))].slice(0, 40);
+  if (!want.length || !viewer.emailVerified || !(await socialReady(env.DB))) return new Map();
+  const marks = want.map((_, i) => '?' + (i + 2)).join(',');
+  const [{ results }, revoked] = await Promise.all([
+    env.DB.prepare(`${POST_SELECT} WHERE ${SHOWN} AND o.id IN (${marks})`).bind(viewer.id, ...want).all<PostRow>(),
+    revokedOwners(env),
+  ]);
+  const views = await hydrate(env, viewer, results.filter((r) => !revoked.has(r.user_id)));
+  return new Map(views.map((v) => [v.id, v]));
+}
+
 /* ---------- answering a post ---------- */
 
 /** The post, when this member may answer it: it is up, its author is published, and nobody is blocked. */

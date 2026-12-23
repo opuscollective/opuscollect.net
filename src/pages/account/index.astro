@@ -35,7 +35,7 @@ const social = FEED_ENABLED && await socialReady(db).catch(() => false);
 // One row: a line icon, a label, an optional hint, a chevron. Every group below is built from these.
 type Row = { label: string; href: string; icon: string; hint?: string };
 const yourWork: Row[] = [
-  { label: 'Network', href: '/network', icon: 'network' },
+  { label: 'Connections', href: '/network', icon: 'network' },
   { label: 'Works', href: '/works/mine', icon: 'disc' },
   { label: 'Highlights and credits', href: '/works/highlights', icon: 'link' },
   ...(svcOn ? [{ label: 'Services', href: '/services', icon: 'services' }] : []),
@@ -127,7 +127,7 @@ const about: Row[] = [
               <ul class="rows" role="list">
                 <li><label class="rowi st__field"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Status note</b><small>Shown on your picture for a day.</small></span>
                   <input class="input st__note" type="text" name="note" maxlength={NOTE_MAX} placeholder="Looking for R&B vocalists" autocomplete="off" aria-label="Status note" /></label></li>
-                <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show when I’m online</b></span>
+                <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show when I’m online</b><small>Off makes you invisible.</small></span>
                   <span class="sw"><input type="checkbox" name="showOnline" /><i aria-hidden="true"></i></span></label></li>
                 <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span class="rowi__t"><b>Show when I’m in a Session</b><small>A private Session never shows its name or people.</small></span>
                   <select class="input st__aud" name="activity" aria-label="Who can see when I’m in a Session">{AUDIENCES.map((a) => <option value={a.key}>{a.label}</option>)}</select></label></li>

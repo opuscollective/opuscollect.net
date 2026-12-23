@@ -1,0 +1,28 @@
+---
+/**
+ * Online (Bogo 2026-12-23): the live people at the top of Home. The member's own picture first (the door to their
+ * status), then their accepted connections who are on Opus right now, in one swipe row. No container, no explanation:
+ * it reduces to their own picture when nobody is around and never says that nobody is. Collapsible; the choice is
+ * remembered on the device (`opus.online.collapsed`) and applied before the first paint.
+ * Data: src/server/online.ts. Markup: src/lib/online-html.ts. Behaviour: src/scripts/online.ts. Styles: online.css.
+ */
+import type { OnlineNow } from '@/server/online';
+import { onlineRowHtml } from '@/lib/online-html';
+import '@/styles/online.css';
+
+interface Props { now: OnlineNow; t: number; /** Preview fixtures are showing: said once, beside the heading. */ example?: boolean }
+const { now, t, example = false } = Astro.props;
+const viewer = { hosting: now.me.hosting };
+---
+<section class="on" data-online data-example={example || undefined} data-hosting={now.me.hosting ?? ''} aria-label="Online">
+  <script is:inline>try { if (localStorage.getItem('opus.online.collapsed') === '1') document.currentScript.parentElement.setAttribute('data-collapsed', ''); } catch (e) {}</script>
+  <header class="on__head">
+    <h2 class="on__h"><button class="on__tog" type="button" data-online-toggle aria-expanded="true" aria-controls="on-row">Online<span class="on__n" data-online-n hidden={now.total === 0}>{now.total}</span>
+      <svg class="on__chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>
+    {example && <span class="on__ex">Preview examples</span>}
+    <a class="on__all" href="/network?tab=online" data-online-all hidden={now.total === 0}>See all</a>
+  </header>
+  <div class="on__row" id="on-row" data-online-row>
+    <ul class="on__list" role="list" data-online-list set:html={onlineRowHtml(now.me, now.people, viewer, t)} />
+  </div>
+</section>

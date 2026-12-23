@@ -21,8 +21,10 @@
 </aside>
 
 <script>
+  import { startPresence } from '@/scripts/presence-beat';
+  startPresence();
   interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
-  interface State { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string }
+  interface State { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string; /** The page of what is playing (a post). */ href: string }
   type W = Window & { opusPlayer?: unknown };
   const w = window as W;
   const dock = document.querySelector<HTMLElement>('[data-pdock]');
@@ -32,7 +34,7 @@
     let cur: Track | null = null, loading = false, error = '';
     const $ = <T extends HTMLElement = HTMLElement>(s: string) => dock.querySelector<T>(s)!;
     const cssUrl = (u: string) => 'url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")';
-    const state = (): State => ({ src: cur?.src ?? '', playing: !!cur && !el.paused && !el.ended, loading, t: el.currentTime || 0, d: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (cur?.ms ?? 0) / 1000, error });
+    const state = (): State => ({ src: cur?.src ?? '', playing: !!cur && !el.paused && !el.ended, loading, t: el.currentTime || 0, d: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (cur?.ms ?? 0) / 1000, error, href: cur?.href ?? '' });
     const tell = () => {
       const s = state();
       dock.hidden = !cur;

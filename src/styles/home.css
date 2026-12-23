@@ -54,11 +54,6 @@
 /* The people are the session (Bogo 2026-12-16: "Make the profile photo graphic bigger"). */
 .hj-p__faces .person__pic { --person: 40px; }
 .hj-p__faces .person__pic + .person__pic { margin-left: -12px; }
-/* Online (the row on Home): connections in a Session (red ring) or online (the sage dot live-status.ts draws). */
-.hj-now__live .ptr__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
-.hj-now__live .ptr__pic > .st-live { display: none; }
-.hj-now__live .ptr__line { color: var(--now); }
-.hj-now .ptr:not(.hj-now__live) .ptr__pic::after { content: ''; position: absolute; right: 6%; bottom: 6%; width: 14px; height: 14px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 3px var(--bg); }
 .hj-p__play { margin-top: 14px; }
 .hj-p__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 .hj-p__x { margin-left: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); cursor: pointer; }

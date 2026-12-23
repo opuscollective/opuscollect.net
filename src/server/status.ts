@@ -1,7 +1,7 @@
 /**
  * Live status on cards (Bogo 2026-11-29). Three real signals, nothing invented:
- * - Online: a published member whose session was used in the last few minutes. `readSession` refreshes
- *   `sessions.last_seen_at` on any request, and open pages call GET /api/status every two minutes while visible.
+ * - Online: a published member who was here in the last five minutes. `readSession` refreshes `sessions.last_seen_at`
+ *   on a page, a write or the shell's beat (src/scripts/presence-beat.ts), never on a page's timed API reads.
  *   A member can turn it off; then they are never listed, whatever they are doing. Offline shows nothing at all.
  * - Note: an optional short line a member sets ("Looking for R&B vocalists"). It clears itself after a day.
  * - Open now / Closed: a studio's own weekly hours and closed days, in the studio's time zone. No hours set = nothing.
@@ -45,6 +45,12 @@ export function openAt(rules: { weekday: number; start_min: number; end_min: num
 }
 
 let memo: { at: number; v: LiveStatus } | null = null;
+let offMemo = new Set<string>();
+/**
+ * User ids who turned "Show when I’m online" off (invisible). Server-side only, never sent to a browser: Online
+ * (src/server/online.ts) uses it so an invisible member is listed nowhere, even while in a public Session.
+ */
+export async function invisibleUsers(env: Env, t = Date.now()): Promise<Set<string>> { await liveStatus(env, t); return offMemo; }
 
 /** Everything live, for every card at once. Remembered for 20 seconds per Worker so a busy page costs little. */
 export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> {
@@ -60,6 +66,7 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
       .bind(new Date(t - 86_400_000).toISOString().slice(0, 10), new Date(t + 86_400_000).toISOString().slice(0, 10)).all<{ id: string; day: string }>().catch(() => ({ results: [] })),
   ]);
   const off = new Set(doc.off);
+  offMemo = off;
   const quiet = new Set(doc.quiet), conn = new Set(doc.conn);
   const locked = await import('./discord-link.ts').then((m) => m.lockedRooms(env)).catch(() => new Set<string>());
   const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, (u) => audienceOf_(quiet, conn, u), locked, t)).catch(() => ({}));

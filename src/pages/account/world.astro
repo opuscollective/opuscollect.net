@@ -9,6 +9,10 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import FeedKit from '@/components/feed/FeedKit.astro';
+import OnlineRow from '@/components/home/OnlineRow.astro';
+import OnlineKit from '@/components/home/OnlineKit.astro';
+import { onlineNow } from '@/server/online';
+import { onlineFixture } from '@/data/lab/online';
 import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
 import { discover } from '@/server/discover';
@@ -29,12 +33,17 @@ const t = Date.now();
 const asked = Astro.url.searchParams.get('tab');
 const tab = asked === 'following' || asked === 'saved' ? asked : 'for-you';
 const none: FeedPage = { items: [], next: null };
-const [page, d, me, waiting] = await Promise.all([
+const [page, d, me, waiting, live] = await Promise.all([
   (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
   discover(env, user, t).catch(() => null),
   env.DB.prepare("SELECT photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; status: string }>().catch(() => null),
   env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0).catch(() => 0),
+  // Who is on Opus now, above the tabs (Bogo 2026-12-23). Saved is a list of its own and does not carry it.
+  tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
 ]);
+// Preview and local builds only: ?online=many|one|none shows labelled example people (null everywhere else).
+const example = onlineFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
+const online = live && example ? { ...live, people: example, total: example.length } : live;
 const photo = me?.photo_key ? mediaUrl(me.photo_key) : null;
 const canPost = me?.status === 'published';
 const failed = page === null;
@@ -72,6 +81,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
     <div class="pg fd" data-feed>
       <div class="fd__main">
         <h1 class="sr-only">Home</h1>
+        {online && <OnlineRow now={online} t={t} example={!!example?.length} />}
         {tab === 'saved' ? (
           <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
         ) : (
@@ -143,6 +153,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
       </aside>
     </div>
   </section>
+  {online && <OnlineKit me={online.me} />}
   <FeedKit photo={photo} composer={canPost} />
   <dialog class="sheet" id="fd-how" aria-labelledby="fd-how-h">
     <header class="sheet__head"><h2 id="fd-how-h">How For You works</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
@@ -162,5 +173,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 
 <script>
   import { initFeed } from '@/scripts/feed';
+  import { initOnline } from '@/scripts/online';
   initFeed();
+  initOnline();
 </script>

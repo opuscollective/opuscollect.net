@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { readSession } from './server/session';
+import { countsAsHere } from './lib/online';
 import { trackDaily } from './server/track';
 import { homeDay } from './lib/insights';
 import { isRevoked } from './server/revoke';
@@ -15,7 +16,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   const env = ctx.locals.runtime?.env;
   if (env?.DB) {
-    try { ctx.locals.user = await readSession(env.DB, ctx.cookies); } catch (e) { console.error('session', e); }
+    try { ctx.locals.user = await readSession(env.DB, ctx.cookies, countsAsHere(ctx.request.method, ctx.url)); } catch (e) { console.error('session', e); }
     // A member whose access an admin ended (src/server/revoke.ts) is a visitor everywhere, on every route.
     if (ctx.locals.user && await isRevoked(env, ctx.locals.user.id)) {
       await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(ctx.locals.user.id).run().catch(() => {});
