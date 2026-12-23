@@ -1,31 +1,22 @@
 ---
 /**
- * Discover (Bogo 2026-12-14: "Home is personalized. Discover is exploratory. World is geographical."): intentional
- * search and curated exploration. A prominent search over everything Discover may show this member, with a scope and
- * that scope's filters (src/lib/discover-search.ts, GET /api/search), then what is happening on Opus that is relevant to
- * you, regardless of place. What needs you and what is yours moved to Home (the landing). A finite page, not a feed to
- * scroll forever: a few blocks, each drawn the way its content deserves, then a short honest end.
- * Mobile pass (Bogo 2026-12-14, "too text-heavy, instructional"): a compact greeting, For you only when something
- * waits, one row of quick actions, the blocks with short headings, the next step only while a first-run step remains,
- * and the "looking for" question only in Your interests (seeded from /start, never asked twice).
- * Rules and reasons: src/lib/discover.ts. Data: src/server/discover.ts. Real rows only; an empty block is not drawn.
+ * Discover (Bogo 2026-12-23: "make discover just a search and then have suggested content on the search. Kinda like
+ * instagram"): the search field leads, with its scopes; under it what Opus suggests to this member, as pictures: one
+ * row of people (whoever is live first), then one grid of sounds, releases and studios. No headings, no sections.
+ * Typing or picking a scope replaces the suggestions with results (src/lib/discover-search.ts, GET /api/search).
+ * Still finite and real rows only: rules and ranking in src/lib/discover.ts, data in src/server/discover.ts.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import Person from '@/components/ui/Person.astro';
 import Ask from '@/components/discover/Ask.astro';
 import Atmosphere from '@/components/ui/Atmosphere.astro';
-import { ago, needLabel, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { lookingLine } from '@/lib/discover';
 import { SCOPES } from '@/lib/discover-search';
 import { soundCover } from '@/lib/sound-cover';
 import { INTENTS } from '@/lib/intent';
-import { facePic } from '@/lib/person';
-import { esc } from '@/lib/html';
 import { discover, type DemoItem } from '@/server/discover';
+import { liveNow } from '@/server/circle';
 import { FIRST_RUN, emptyAction, getIntent, nextSteps, quickActions, type Action } from '@/server/next-steps';
 import '@/styles/app.css';
-import '@/styles/demos.css';
-import '@/styles/portraits.css';
 import '@/styles/discover.css';
 export const prerender = false;
 
@@ -43,25 +34,51 @@ const [dr, stepR, acts, intent] = await Promise.all([
 d = dr;
 // The next step, only while a first-run step remains (finish profile, confirm email, go live). Everything else is a quick action.
 const step = stepR?.steps.find((s) => FIRST_RUN.has(s.key)) ?? null;
-// An empty Discover gets ONE action from the member's state; a first-run step, when there is one, is that action.
-const empty: { label: string; href: string } | null = !d?.plan.empty ? null : step ? { label: step.title, href: step.href } : await emptyAction(env, user).catch(() => null);
 
 const tuned = d ? lookingLine(d.prefs.looking) : '';
-const needs = (x: DemoItem) => x.needs.map(needLabel).join(' · ');
-const player = (x: DemoItem, size: 'lg' | 'sm') => x.card.link ? linkPlayerHtml({ url: x.card.link.url, provider: x.card.link.provider, name: x.card.link.name, title: x.card.title, size: 'sm' }) : x.card.current ? playerHtml({ src: x.card.current.src, title: x.card.title, by: x.ownerName, ms: x.card.current.ms, peaks: x.card.current.peaks, size }) : '';
 const bg = (u: string | null) => (u ? 'background-image:url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")' : '');
-const startedAgo = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? 'Just started' : m < 60 ? m + 'm in' : Math.round(m / 60) + 'h in'; };
 const inLine = (taken: number, spots: number) => (taken ? taken + ' of ' + spots + ' in' : spots + (spots === 1 ? ' spot' : ' spots'));
 const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-const GO = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const blocks = d?.plan.blocks ?? [];
-// New on Opus (by join date, nothing else): one newcomer leads at size, the rest are rows. One newcomer alone is still shown.
-const newFeat = d?.newcomers[0] ?? null, newRest = d?.newcomers.slice(1, 5) ?? [];
-const fresh = new Set((d?.newcomers ?? []).slice(0, 5).map((p) => p.key));
-// The page's light is the artwork of what leads it (the playground's Discover); no artwork, no light.
+// The page's light is the artwork of what leads it; no artwork, no light.
 const glow = d?.lead?.item.card.art ?? null;
-const people = (d?.people ?? []).filter((r) => !fresh.has(r.item.key));
-const joined = (at: number) => { const days = Math.floor((Date.now() - at) / 86_400_000); return days < 1 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? days + ' days ago' : days < 14 ? 'last week' : Math.floor(days / 7) + ' weeks ago'; };
+// The row of circles: everyone live in a public Session first (red ring, to the Session), then newcomers, then people ranked for this member.
+type Circle = { key: string; href: string; photo: string | null; name: string; line: string; live: boolean };
+const circles: Circle[] = [];
+if (d) {
+  const seen = new Set<string>();
+  // Everyone in a public Session right now (hosts and the people in it), each as their own setting allows. This is the
+  // only source of a Live mark here: `d.live` knows nothing of a host's own setting, so it never names anyone.
+  const inSession = await liveNow(env, user.id, new Set(d.prefs.hidden)).catch((e) => { console.error('discover live', e); return []; });
+  const livePid = new Set<string>();
+  for (const c of inSession) { livePid.add(c.pid); circles.push({ key: 'live:' + c.pid, href: c.href, photo: c.photo, name: c.name, line: c.line, live: true }); }
+  for (const p of [...d.newcomers, ...d.people.map((r) => r.item)]) {
+    if (seen.has(p.key) || livePid.has(p.pid)) continue;
+    seen.add(p.key);
+    circles.push({ key: p.key, href: p.href, photo: p.photo, name: p.name, line: p.specialtyLabel || p.city, live: false });
+  }
+}
+// The grid: the lead sound at size, then sounds, releases and studios taken in turn so no kind fills a whole stretch.
+type Tile = { key: string; kind: 'sound' | 'work' | 'studio'; href: string; pic: string | null; title: string; by: string; lg: boolean };
+const tiles: Tile[] = [];
+if (d) {
+  const sound = (x: DemoItem, lg = false): Tile => ({ key: x.key, kind: 'sound', href: x.card.href, pic: soundCover(x.card), title: x.card.title, by: x.ownerName, lg });
+  const rows: Tile[][] = [
+    d.demos.map((r) => sound(r.item)),
+    d.works.filter((r) => r.item.cover).map(({ item: w }) => ({ key: w.key, kind: 'work' as const, href: w.href, pic: w.cover, title: w.title, by: w.artist, lg: false })),
+    d.studios.filter((r) => r.item.photo).map(({ item: st }) => ({ key: st.key, kind: 'studio' as const, href: st.href, pic: st.photo, title: st.name, by: st.city, lg: false })),
+  ];
+  if (d.lead) tiles.push(sound(d.lead.item, true));
+  for (let i = 0; rows.some((r) => i < r.length); i++) for (const r of rows) if (r[i]) tiles.push(r[i]);
+  // With no lead sound the first picture leads, so the grid always opens on one large tile.
+  if (!d.lead && tiles.length > 3) tiles[0].lg = true;
+}
+// Nothing to draw at all: ONE action from the member's state; a first-run step, when there is one, is that action.
+const bare = !!d && !circles.length && !tiles.length && !d.upcoming.length;
+const empty: { label: string; href: string } | null = !bare ? null : step ? { label: step.title, href: step.href } : await emptyAction(env, user).catch(() => null);
+// What a tile is, as one small mark in its corner: a waveform (sound), a disc (release), a door (studio).
+const mark = (d0: string) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d0 + '</svg>';
+const KIND = { sound: mark('<path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/>'), work: mark('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2"/>'), studio: mark('<path d="M4 20V9l8-5 8 5v11M10 20v-6h4v6"/>') };
+const NOUN = { sound: 'Sound', work: 'Release', studio: 'Studio' };
 const scopes = SCOPES.filter((sc) => sc.key !== 'services' || (d?.all.offers.length ?? 0) > 0);
 const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'demo'));
 ---
@@ -69,24 +86,25 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
   <section class="app">
     {glow && <Atmosphere src={glow} />}
     <div class="pg dv" data-discover>
-      <header class="dv-head">
-        <h1 class="pg-title dv-title">Discover</h1>
-        {d && <button class="icon-btn dv__tune" type="button" data-sheet-open="dv-interests" aria-haspopup="dialog" aria-label={d.ask ? 'Your interests (worth a look)' : 'Your interests'} title="Your interests">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-          {d.ask && <i class="dv__dot" aria-hidden="true" data-nudge></i>}
-        </button>}
-      </header>
+      <h1 class="sr-only">Discover</h1>
 
-      {/* Search: one field over everything Discover may show this member, a scope, then the filters that scope has. */}
+      {/* Search first (Bogo 2026-12-23: "make discover just a search and then have suggested content on the search"):
+          the field, Your interests beside it, the scopes, and under them what Opus suggests. */}
       {d && (
         <search class="dv-find" data-find>
-          <label class="dv-find__f">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
-            <input type="search" name="q" placeholder="Search people, sounds, sessions, studios" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-q />
-          </label>
+          <div class="dx-top">
+            <label class="dv-find__f">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg>
+              <input type="search" name="q" placeholder="Search Opus" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search people, sounds, sessions, studios and releases" data-q />
+            </label>
+            <button class="icon-btn dv__tune" type="button" data-sheet-open="dv-interests" aria-haspopup="dialog" aria-label={d.ask ? 'Your interests (worth a look)' : 'Your interests'} title="Your interests">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+              {d.ask && <i class="dv__dot" aria-hidden="true" data-nudge></i>}
+            </button>
+          </div>
           <div class="dv-find__facts" role="group" aria-label="Read from your search" data-facts hidden></div>
           <div class="dv-find__scopes" role="group" aria-label="Search in">
-            {scopes.map((sc, i) => <button type="button" class="dv-chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={sc.key}>{sc.label}</button>)}
+            {scopes.map((sc, i) => <button type="button" class="dv-chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={sc.key}>{sc.key === 'all' ? 'For you' : sc.label}</button>)}
           </div>
           <div class="dv-find__filters" role="group" aria-label="Filters" data-filters hidden></div>
           <div class="dv-find__out" data-out hidden></div>
@@ -95,201 +113,61 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 
       {failed && <div class="state state--error"><h3>Discover couldn’t load.</h3><a class="btn-app btn-app--ghost" href="/discover">Try again</a></div>}
 
-      {d && d.plan.empty && (
+      {d && bare && (
         <section class="dv-first">
           <h2 class="dv-first__t">Be the beginning.</h2>
-          <p class="dv-first__s">Nothing is public yet.</p>
+          {d.plan.empty && <p class="dv-first__s">Nothing is public yet.</p>}
           {empty && <a class="btn-app dv-first__go" href={empty.href}>{empty.label}</a>}
         </section>
       )}
 
       <div data-feed>
-      {d && blocks.map((b) => (
-        <>
-
-          {b === 'live' && (
-            <section class="dv-sec dv-live" aria-labelledby="dv-live">
-              <div class="sec-head"><h2 class="dv-h" id="dv-live"><i class="dv-dot" aria-hidden="true"></i>Live now</h2></div>
-              <ul class="dv-rooms" role="list">
-                {d.live.map(({ item: s, why }) => (
-                  <li class="dv-room" data-item={s.key}>
-                    <a class="dv-room__a" href={s.href}>
-                      <span class="dv-room__host" set:html={facePic(s.host.photo)} />
-                      <span class="dv-room__b">
-                        <b>{s.title}</b>
-                        <small>{s.hostName} · {s.remote ? 'Remote' : s.city} · {startedAgo(s.at)}</small>
-                        {why && <small class="dv-why">{why}</small>}
-                      </span>
-                      <span class="dv-room__in">
-                        {s.faces.length > 0 && <span class="faces" aria-hidden="true" set:html={s.faces.map((f) => facePic(f)).join('')} />}
-                        <span>{inLine(s.taken, s.spots)}</span>
-                      </span>
-                      <span class="dv-room__go">Open</span>
-                    </a>
-                    <button class="dv-x" type="button" data-hide={s.key} aria-label={'Hide ' + s.title} set:html={X} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'lead' && d.lead && (
-<article class="dv-lead" data-item={d.lead.item.key} aria-labelledby="dv-lead">
-              {/* Artwork first, few words (Bogo 2026-12-19): the picture, the name, who, what it needs, the player. The name opens it. */}
-              <a class="dv-lead__art" href={d.lead.item.card.href} style={bg(soundCover(d.lead.item.card))} aria-label={'Open ' + d.lead.item.card.title} tabindex="-1"></a>
-              <div class="dv-lead__b">
-                <h2 class="dv-lead__t" id="dv-lead"><a href={d.lead.item.card.href}>{d.lead.item.card.title}</a></h2>
-                <Person size="sm" pid={d.lead.item.ownerPid} name={d.lead.item.ownerName} href={d.lead.item.card.owner.handle ? '/' + d.lead.item.card.owner.handle : null} photo={d.lead.item.card.owner.photo} />
-                {d.lead.item.needs.length > 0 && <p class="dv-lead__k"><span class="dv-k">Needs</span>{' '}{needs(d.lead.item)}</p>}
-                <Fragment set:html={player(d.lead.item, 'sm')} />
-              </div>
-              <button class="dv-x" type="button" data-hide={d.lead.item.key} aria-label={'Hide ' + d.lead.item.card.title} set:html={X} />
-            </article>
-          )}
-
-          {b === 'people' && newFeat && (
-            <section class="dv-sec" aria-labelledby="dv-new">
-              <div class="sec-head"><h2 id="dv-new">New on Opus</h2></div>
-              <ul class="dv-ppl" role="list">
-                {[newFeat, ...newRest].map((p) => (
-                  <li><a href={p.href}>
-                    <span class:list={['dv-ppl__ph', { 'st-blank': !p.photo }]} style={bg(p.photo)} role="img" aria-label=""></span>
-                    <b>{p.name}</b>
-                    <small>{p.specialtyLabel || p.city || 'Joined ' + joined(p.at)}</small>
-                  </a></li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'people' && people.length > 0 && (
-            <section class="dv-sec" aria-labelledby="dv-people">
-              <div class="sec-head"><h2 id="dv-people">People</h2><a href="/world">See all</a></div>
-              <ul class="prow dv-shelf dv-people" role="list" data-prow="dv-people">
-                {people.map(({ item: p, why }) => (
-                  <Person portrait pid={p.pid} className="dv-pp" attrs={'data-item="' + esc(p.key) + '"'} name={p.name} href={p.href} photo={p.photo} verified={p.verified}
-                    line={why && why !== 'Your city' ? why : p.specialtyLabel}
-                    extra={(d.draft ? '' : '<button class="btn-app btn-app--ghost btn-app--sm" type="button" data-connect="' + esc(p.handle) + '">Connect</button>')
-                      + '<button class="dv-x" type="button" data-hide="' + esc(p.key) + '" aria-label="' + esc('Hide ' + p.name) + '">' + X + '</button>'} />
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'demos' && (
-            <section class="dv-sec" aria-labelledby="dv-demos">
-              <div class="sec-head"><h2 id="dv-demos">Sounds</h2><a href="/sounds?tab=explore">See all</a></div>
-              <ul class="shelf dv-shelf dv-demos" role="list">
-                {d.demos.map(({ item: x }) => (
-                  <li class="dv-dm" data-item={x.key}>
-                    <div class="dv-dm__h">
-                      <a class="dv-dm__art" href={x.card.href} style={bg(soundCover(x.card))} aria-label={'Open ' + x.card.title} tabindex="-1"></a>
-                      <div class="dv-dm__b"><a class="dv-dm__t" href={x.card.href}>{x.card.title}</a><small>{x.ownerName}</small></div>
-                      <button class="dv-x" type="button" data-hide={x.key} aria-label={'Hide ' + x.card.title} set:html={X} />
-                    </div>
-                    <Fragment set:html={player(x, 'sm')} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'upcoming' && (
-            <section class="dv-sec" aria-labelledby="dv-up">
-              <div class="sec-head"><h2 id="dv-up">Coming up</h2><a href="/world?show=sessions">See all</a></div>
-              <ul class="dv-ups" role="list">
-                {d.upcoming.map(({ item: s, why }) => (
-                  <li class="dv-up" data-item={s.key}>
-                    <a class="dv-up__a" href={s.href}>
-                      <time class="dv-up__when" datetime={new Date(s.at).toISOString()} data-when={s.at}>{s.when}</time>
-                      <span class="dv-up__b"><b>{s.title}</b><small>{s.hostName} · {s.remote ? 'Remote' : s.city}{s.lookingFor ? ' · Looking for ' + s.lookingFor : ''}</small>{why && !why.startsWith('Looking for') && <small class="dv-why">{why}</small>}</span>
-                      <span class="dv-up__in">{inLine(s.taken, s.spots)}</span>
-                    </a>
-                    <button class="dv-x" type="button" data-hide={s.key} aria-label={'Hide ' + s.title} set:html={X} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'opportunities' && (
-            <section class="dv-sec" aria-labelledby="dv-opp">
-              <div class="sec-head"><h2 id="dv-opp">Paid opportunities</h2></div>
-              <p class="dv-note">Sounds and sessions are unpaid unless you both agree.</p>
-              <ul class="dv-ups" role="list">
-                {d.opportunities.map(({ item: o, why }) => (
-                  <li class="dv-up dv-up--paid" data-item={o.key}>
-                    <a class="dv-up__a" href={o.href}>
-                      <span class="dv-up__price">{o.price ?? 'Paid'}</span>
-                      <span class="dv-up__b"><b>{o.title}</b><small>{[o.person.name, o.remote ? 'Remote' : o.city, o.line].filter(Boolean).join(' · ')}</small>{why && <small class="dv-why">{why}</small>}</span>
-                    </a>
-                    <button class="dv-x" type="button" data-hide={o.key} aria-label={'Hide ' + o.title} set:html={X} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'services' && (
-            <section class="dv-sec" aria-labelledby="dv-svc">
-              <div class="sec-head"><h2 id="dv-svc">Services</h2></div>
-              <ul class="shelf dv-shelf dv-svcs" role="list">
-                {d.services.map(({ item: o, why }) => (
-                  <li class="dv-svc" data-item={o.key}>
-                    <div class="dv-dm__top">
-                      <Person name={o.person.name} href={o.person.handle ? '/' + o.person.handle : null} photo={o.person.photo} size="sm" />
-                      <button class="dv-x" type="button" data-hide={o.key} aria-label={'Hide ' + o.title} set:html={X} />
-                    </div>
-                    <a class="dv-dm__t" href={o.href}>{o.title}</a>
-                    <p class="dv-svc__l">{o.line}</p>
-                    {o.price && <p class="dv-svc__p">{o.price}</p>}
-                    {why && <small class="dv-why">{why}</small>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'works' && (
-            <section class="dv-sec" aria-labelledby="dv-works">
-              <div class="sec-head"><h2 id="dv-works">Releases</h2></div>
-              <ul class="shelf dv-shelf dv-works" role="list">
-                {d.works.map(({ item: w }) => (
-                  <li class="dv-wk" data-item={w.key}>
-                    <a class="dv-wk__a" href={w.href}>
-                      <span class:list={['dv-wk__art', { 'st-blank': !w.cover }]} style={bg(w.cover)} role="img" aria-label={'Cover of ' + w.title}></span>
-                      <b>{w.title}</b>
-                      <small>{w.artist}</small>
-                    </a>
-                    <button class="dv-x dv-x--on" type="button" data-hide={w.key} aria-label={'Hide ' + w.title} set:html={X} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {b === 'studios' && (
-            <section class="dv-sec" aria-labelledby="dv-st">
-              <div class="sec-head"><h2 id="dv-st">Studios</h2><a href="/studios">See all</a></div>
-              <ul class="shelf dv-shelf dv-studios" role="list">
-                {d.studios.map(({ item: s, why }) => (
-                  <li class="dv-st" data-item={s.key}>
-                    <a class="dv-st__a" href={s.href}>
-                      <span class:list={['dv-st__ph', { 'st-blank': !s.photo }]} style={bg(s.photo)} role="img" aria-label={s.name}></span>
-                      <b>{s.name}</b>
-                      <small>{[s.city, s.line].filter(Boolean).join(' · ')}</small>
-                    </a>
-                    {why && <small class="dv-why">{why}</small>}
-                    <button class="dv-x dv-x--on" type="button" data-hide={s.key} aria-label={'Hide ' + s.name} set:html={X} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      ))}
+      {/* Suggested: who is live and who to meet as one row of circles, then one grid of pictures (sounds, releases,
+          studios), the lead sound at size. Real rows only; a tile is its picture and its name. */}
+      {d && circles.length > 0 && (
+        <ul class="dv-ppl dx-ppl" role="list" aria-label="People">
+          {circles.map((c) => (
+            <li data-item={c.key}><a href={c.href} class:list={{ 'is-live': c.live }} aria-label={c.live ? c.name + ', live. ' + c.line : undefined}>
+              <span class:list={['dv-ppl__ph', { 'st-blank': !c.photo }]} style={bg(c.photo)} role="img" aria-label=""></span>
+              <b>{c.name}</b>
+              <small>{c.live ? 'Live' : c.line}</small>
+            </a></li>
+          ))}
+        </ul>
+      )}
+      {d && tiles.length > 0 && (
+        <ul class="dx-grid" role="list" aria-label="Suggested">
+          {tiles.map((t) => (
+            <li class:list={['dx-t', 'dx-t--' + t.kind, { 'dx-t--lg': t.lg }]} data-item={t.key}>
+              <a class="dx-t__a" href={t.href} aria-label={NOUN[t.kind] + ': ' + t.title + (t.by ? ', ' + t.by : '')}>
+                <span class:list={['dx-t__pic', { 'st-blank': !t.pic }]} style={bg(t.pic)}></span>
+                <span class="dx-t__k" set:html={KIND[t.kind]} />
+                <span class="dx-t__c"><b>{t.title}</b>{t.by && <small>{t.by}</small>}</span>
+              </a>
+              <button class="dv-x dv-x--on" type="button" data-hide={t.key} aria-label={'Hide ' + t.title} set:html={X} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* Nothing with a picture to suggest, but Sessions are coming up: those, as quiet dated lines. */}
+      {d && !tiles.length && d.upcoming.length > 0 && (
+        <section class="dv-sec" aria-labelledby="dv-up">
+          <div class="sec-head"><h2 id="dv-up">Coming up</h2><a href="/world?show=sessions">See all</a></div>
+          <ul class="dv-ups" role="list">
+            {d.upcoming.map(({ item: s }) => (
+              <li class="dv-up" data-item={s.key}>
+                <a class="dv-up__a" href={s.href}>
+                  <time class="dv-up__when" datetime={new Date(s.at).toISOString()} data-when={s.at}>{s.when}</time>
+                  <span class="dv-up__b"><b>{s.title}</b><small>{s.hostName} · {s.remote ? 'Remote' : s.city}</small></span>
+                  <span class="dv-up__in">{inLine(s.taken, s.spots)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {/* The end. Discover is finite on purpose: one quiet line, no second set of doors (the quick actions are at the top). */}
-      {d && !d.plan.empty && <p class="dv-end">{d.plan.thin ? 'That’s everything for now.' : 'You’re caught up.'}</p>}
+      {d && tiles.length > 6 && <p class="dv-end">You’re caught up.</p>}
       </div>
     </div>
   </section>
@@ -314,7 +192,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
           <h3>Hidden</h3>
           {d.prefs.hidden.length > 0
             ? <p data-hidden-line>{d.prefs.hidden.length} hidden. <button class="link dv-linkbtn" type="button" data-hidden-reset>Show them again</button></p>
-            : <p>Nothing hidden. × hides anything, for you only.</p>}
+            : <p>Nothing hidden.</p>}
         </section>
       </div>
     </dialog>
@@ -325,8 +203,6 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
   import { watchLive } from '@/scripts/live-status';
   import { removeWords } from '@/lib/sounds';
   watchLive();
-  import { initPlayers } from '@/scripts/demo-player';
-  initPlayers();
 
   // ---- Search. One request per pause in typing; the newest answer wins. Nothing typed and "All" = the page itself.
   {

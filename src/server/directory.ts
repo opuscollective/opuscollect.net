@@ -87,7 +87,7 @@ export async function hiddenOwners(env: Env, viewerId?: string | null): Promise<
 }
 
 /** Only accounts that are in: a confirmed email, or an invitation used (the same rule as the private gate). */
-async function confirmedOwner(db: D1Database, col: string): Promise<string> {
+export async function confirmedOwner(db: D1Database, col: string): Promise<string> {
   const viaInvite = (await hasTable(db, 'access_uses')) ? ` OR EXISTS (SELECT 1 FROM access_uses a WHERE a.user_id = ${col})` : '';
   return `AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${col} AND (u.email_verified_at IS NOT NULL${viaInvite}))`;
 }
