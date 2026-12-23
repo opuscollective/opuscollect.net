@@ -27,7 +27,10 @@ export function startPresence() {
     const last = Number(read(BEAT_KEY)) || 0;
     if (last <= now && now - last < BEAT_MS - 5_000) return;
     write(BEAT_KEY, String(now));
-    void fetch('/api/presence?beat', { credentials: 'same-origin', keepalive: true }).catch(() => undefined);
+    // With a status running, the answer says when it really ends: it may have been changed or cleared on another device.
+    const on = Number(read(STATUS_KEY)) > now;
+    void fetch('/api/presence?beat' + (on ? '=status' : ''), { credentials: 'same-origin', keepalive: true })
+      .then((r) => { const u = on && r.ok ? r.headers.get('x-status-until') : null; if (u !== null) write(STATUS_KEY, u === '0' ? '' : u); }).catch(() => undefined);
   };
   const touch = () => { const away = Date.now() - used > BEAT_MS; used = Date.now(); if (away) beat(); };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, touch, { passive: true });
@@ -41,6 +44,7 @@ export function startPresence() {
   };
   window.addEventListener('opus:player', (e) => {
     const s = (e as CustomEvent<Playing>).detail;
+    if (s.playing && !playing) told = ''; // started again: the last pointer may have run out
     playing = s.playing;
     if (read(SHARE_KEY) !== '1') { told = ''; return; }
     if (s.playing) tell(s.href ?? '', Math.round(s.d * 1000)); else if (told && !s.src) tell('', 0);

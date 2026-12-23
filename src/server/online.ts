@@ -128,6 +128,13 @@ export async function setStatus(env: Env, user: SessionUser, body: { kind?: unkn
   return s;
 }
 
+/** When the member's own running status ends, or 0. */
+export async function statusUntil(env: Env, userId: string, t = now()): Promise<number> {
+  if (!(await presenceReady(env.DB))) return 0;
+  const r = await env.DB.prepare('SELECT status_until AS u FROM member_presence WHERE user_id = ? AND kind IS NOT NULL').bind(userId).first<{ u: number | null }>();
+  return (r?.u ?? 0) > t ? r!.u! : 0;
+}
+
 /** Opt in to (or out of) sharing what they listen to. Turning it off forgets the current sound at once. */
 export async function setShareListening(env: Env, user: SessionUser, on: boolean, t = now()) {
   await mayPublish(env, user);

@@ -1,5 +1,5 @@
 // Drives Online in a real browser (LOCAL): the row, the card, the status sheet, Connections, Messages, collapse.
-// Usage: BASE=http://localhost:4321 OUT=/tmp/shots node scripts/qa-online/shoot.mjs   (after verify.mjs, whose facts it uses)
+// Usage: BASE=http://localhost:4321 OUT=/tmp/shots node scripts/qa-online/shoot.mjs   (20 seconds after verify.mjs, whose facts it uses)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.env.BASE || 'http://localhost:4321', out = process.env.OUT || '/tmp/shots';

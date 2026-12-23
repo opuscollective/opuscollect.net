@@ -99,13 +99,20 @@ const seen = () => one(`SELECT max(last_seen_at) t FROM sessions WHERE user_id =
 const old = T - 20 * 60_000; sql(`UPDATE sessions SET last_seen_at = ${old} WHERE user_id = '${V}';`);
 for (const p of ['/api/messages/unread', '/api/presence', '/api/status']) await A.get(p);
 is('timed reads do not keep anyone online', seen() === old);
-await A.get('/api/presence?beat'); is('the beat does', seen() > T);
+is('invisible means no Session anywhere either', !(await (await A.get('/api/status')).text()).includes('qaon-inv') && !(await (await A.get('/search')).text()).includes('Hosting · Secret-qaon-inv'));
+const before = await A.get('/api/presence?beat=status'); is('the beat says a status is not running', before.headers()['x-status-until'] === '0');
+is('the beat does', seen() > T);
 
 // Invisible, from the status sheet.
 await B.post('/api/presence', { data: { invisible: true } });
 a = await get(A);
 is('invisible at once', !JSON.stringify(a).includes('producer-test') && !(await (await A.get('/api/status')).json()).online.includes('qa-p-producer-test'));
+wr('kv', 'key', 'put', 'status:v1', JSON.stringify({ off: [], quiet: [], conn: [], notes: {} }), '--local', '--binding', 'WAITLIST');
+await C.post('/api/status', { data: { note: 'x' } });
+is('nobody else’s save undoes it', !JSON.stringify(await get(A)).includes('producer-test'));
 await B.post('/api/presence', { data: { invisible: false } });
 is('and back', JSON.stringify(await get(A)).includes('producer-test'));
 
+// Leave the fixtures as shoot.mjs expects them.
+wr('kv', 'key', 'put', 'status:v1', JSON.stringify({ off: [u('keisha-bell')], quiet: [u('oren-vale')], conn: [], notes: {} }), '--local', '--binding', 'WAITLIST');
 console.log(ok + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

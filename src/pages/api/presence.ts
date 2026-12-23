@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { onlineNow, setListening, setShareListening, setStatus } from '@/server/online';
+import { onlineNow, setListening, setShareListening, setStatus, statusUntil } from '@/server/online';
 import { saveStatus } from '@/server/status';
 import { onlineChatHtml, onlineListItemHtml, onlineRowHtml } from '@/lib/online-html';
 import { HttpError, fail, json, readJson } from '@/server/util';
@@ -15,7 +15,7 @@ const PRIVATE = { headers: { 'cache-control': 'private, no-store' } };
 export const GET: APIRoute = async ({ locals, url }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Sign in first.');
-    if (url.searchParams.has('beat')) return new Response(null, { status: 204, ...PRIVATE });
+    if (url.searchParams.has('beat')) return new Response(null, { status: 204, headers: { ...PRIVATE.headers, ...(url.searchParams.get('beat') ? { 'x-status-until': String(await statusUntil(locals.runtime.env, locals.user.id)) } : {}) } });
     const t = Date.now();
     const now = await onlineNow(locals.runtime.env, locals.user, t);
     const viewer = { hosting: now.me.hosting };

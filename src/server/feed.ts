@@ -227,7 +227,7 @@ export async function getPostView(env: Env, viewer: SessionUser, id: string): Pr
 
 /** Several posts at once, each only if this viewer may read it (the same rule as one post). Used by Online's "Listening". */
 export async function postViews(env: Env, viewer: SessionUser, ids: string[]): Promise<Map<string, FeedPostView>> {
-  const want = [...new Set(ids.map((i) => str(i, 60)).filter(Boolean))].slice(0, 40);
+  const want = [...new Set(ids.map((i) => str(i, 60)).filter(Boolean))].slice(0, 90); // one statement holds 100 values
   if (!want.length || !viewer.emailVerified || !(await socialReady(env.DB))) return new Map();
   const marks = want.map((_, i) => '?' + (i + 2)).join(',');
   const [{ results }, revoked] = await Promise.all([

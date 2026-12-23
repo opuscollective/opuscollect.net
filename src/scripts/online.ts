@@ -72,6 +72,7 @@ export function initOnline() {
   const listen = (d: CardData) => { if (d.listen?.src) w.opusPlayer?.play(d.listen); };
   const onClick = async (e: Event) => {
     const t = e.target as HTMLElement;
+    if (t.closest('[data-sheet-open="on-status"]')) { fill(); return; }
     const act = t.closest<HTMLElement>('[data-on-example], [data-on-listen], [data-on-invite], [data-on-close]');
     if (act) {
       if (act.hasAttribute('data-on-example')) { toast('This is an example person.'); return; }
@@ -169,7 +170,7 @@ export function initOnline() {
     const r = await fetch('/api/presence' + (people ? '?list' : ''), { credentials: 'same-origin' }).catch(() => null);
     if (!r?.ok || !root.isConnected) return;
     const a = (await r.json()) as Answer;
-    at = Date.now(); known(a.me); fill();
+    at = Date.now(); known(a.me); if (!st?.open) fill();
     // The preview's example people stay; only the member's own picture is real there.
     const mine = document.createElement('ul'); mine.innerHTML = a.row;
     if (example) { if (list && mine.firstElementChild) list.firstElementChild?.replaceWith(mine.firstElementChild); return; }

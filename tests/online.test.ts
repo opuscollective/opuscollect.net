@@ -57,6 +57,7 @@ test('an open tab is not a person: background reads never count, beats stop when
   assert.equal(shouldBeat({ ...s, idleFor: IDLE_MS + 1 }, T), false);
   assert.equal(shouldBeat({ ...s, hidden: true, statusUntil: T + MIN }, T), true);
   assert.equal(shouldBeat({ ...s, hidden: true, statusUntil: T - MIN }, T), false);
+  assert.equal(shouldBeat({ ...s, hidden: true, idleFor: 5 * 60 * MIN, statusUntil: T + 600 * MIN }, T), false);
 });
 
 test('names and statuses are text, never markup', () => {

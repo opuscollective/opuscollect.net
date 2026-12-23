@@ -148,12 +148,14 @@ export const countsAsHere = (method: string, url: URL): boolean =>
 export const BEAT_MS = 120_000;
 /** With Opus in view but untouched for this long, and nothing else true, they are no longer called Online. */
 export const IDLE_MS = 30 * 60_000;
+/** A status keeps them here behind another app for this long after they last touched Opus, never all day. */
+export const STATUS_IDLE_MS = 4 * 60 * 60_000;
 /**
  * Should this tab beat? In view and used lately: yes. Otherwise only while something the member chose is still true:
  * a sound playing in Opus, or a status they set that has not ended (Opus behind FL Studio while "Producing").
  */
 export const shouldBeat = (s: { hidden: boolean; idleFor: number; playing: boolean; statusUntil: number }, now: number): boolean =>
-  s.playing || s.statusUntil > now || (!s.hidden && s.idleFor < IDLE_MS);
+  s.playing || (s.statusUntil > now && s.idleFor < STATUS_IDLE_MS) || (!s.hidden && s.idleFor < IDLE_MS);
 
 /** How often a page showing the row asks again, while it is in view. Never while hidden. */
 export const REFRESH_MS = 60_000;
