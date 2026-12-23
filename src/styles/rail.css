@@ -1,39 +1,33 @@
 /* The desktop side bar (Bogo 2026-12-23, "elevate the entire Opus sidebar and navigation experience"). 961px and up
    only: phones and tablets keep their glass bars (signature.css) and none of this reaches them.
 
-   One markup (AppRail.astro), two states and, on previews only, three directions:
-     html[data-rail='collapsed']   the member's choice, kept on the device; under 1280px the bar is always narrow
-     html[data-nav='a' | 'b' | 'c'] A Minimal, B Expressive, C Signature Opus (production always draws C)
+   Direction C, Signature Opus, chosen by Bogo 2026-12-23 with refinements from A. One markup (AppRail.astro), two
+   states: html[data-rail='collapsed'] is the member's choice, kept on the device; under 1280px the bar is always narrow.
    Where you are = the solid drawing of the icon and heavier type; never a filled row. Loaded after signature.css, and
    every rule is anchored on #app-rail so it wins over the older rail rules there. */
 
-.ri--f, .rail__tog, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip, .navlab { display: none; }
+.ri--f, .rail__tog, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
 
 @media (min-width: 961px) {
-  html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(38px, calc((100vh - 172px) / 12), 52px); --rail-ic: 24px; --rail-fs: 16px; --rail-on: 700; --rail-ink: var(--text); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
-  html.is-signed-in[data-nav='b'] { --rail-row: clamp(38px, calc((100vh - 180px) / 12), 56px); --rail-ic: 26px; --rail-fs: 19px; --rail-on: 800; --rail-hover: color-mix(in srgb, var(--text) 9%, transparent); }
-  html.is-signed-in[data-nav='c'] { --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 74%, var(--bg)); }
+  html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(38px, calc((100vh - 188px) / 12), 52px); --rail-ic: 24px; --rail-fs: 16px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
 
   /* ── The bar: no panel, on the page. It scrolls inside itself only when a short window cannot hold it. */
   html.is-signed-in #app-rail { inset: 0 auto 0 0; width: var(--rail-w); height: auto; gap: 0; padding: 8px 12px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
     overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
   html.is-signed-in #app-rail::-webkit-scrollbar { display: none; }
-  /* The boundary. A: none. B: a hairline. C: a hairline that fades out at both ends. */
-  html.is-signed-in[data-nav='b'] #app-rail { border-right: 1px solid var(--line-faint); }
-  html.is-signed-in[data-nav='c'] #app-rail { background: linear-gradient(transparent, var(--line-faint) 16%, var(--line-faint) 84%, transparent) right / 1px 100% no-repeat; }
+  /* The boundary: a hairline that fades out at both ends. */
+  html.is-signed-in #app-rail { background: linear-gradient(transparent, var(--line-faint) 16%, var(--line-faint) 84%, transparent) right / 1px 100% no-repeat; }
 
   /* ── Rows */
-  #app-rail .rail__i { flex: none; width: 100%; height: var(--rail-row); min-height: 0; gap: 0; border-radius: 12px; color: var(--rail-ink); background: none; box-shadow: none; white-space: nowrap; transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
+  #app-rail .rail__i { flex: none; width: 100%; height: var(--rail-row); min-height: 0; gap: 0; border-radius: 12px; color: var(--rail-ink); background: none; box-shadow: none; white-space: nowrap; transition: color calc(200ms * var(--m-scale)) var(--m-ease), background-color calc(200ms * var(--m-scale)) var(--m-ease); }
   #app-rail .rail__ic { width: 52px; height: var(--rail-row); background: none; box-shadow: none; }
   #app-rail .rail__ic svg.ri { width: var(--rail-ic); height: var(--rail-ic); stroke-width: 1.75; color: inherit; }
   #app-rail .rail__ic .rail__b { display: none; }
-  #app-rail .rail__l { display: none; min-width: 0; padding-left: 4px; font-size: var(--rail-fs); font-weight: 400; letter-spacing: -0.012em; line-height: 1.2; }
-  html[data-nav='b'] #app-rail .rail__l { font-weight: 500; letter-spacing: -0.02em; }
-  html[data-nav='c'] #app-rail .rail__l { font-weight: 500; }
+  #app-rail .rail__l { display: none; min-width: 0; padding-left: 4px; font-size: var(--rail-fs); font-weight: 450; letter-spacing: -0.012em; line-height: 1.2; }
   #app-rail .rail__gap { margin-top: clamp(6px, 2vh, 20px); }
   #app-rail .rail__i:focus-visible, #app-rail .rail__create:focus-visible, #app-rail .rail__tog:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   @media (hover: hover) {
-    #app-rail .rail__i:not(.rail__brand):hover { color: var(--text); background: var(--rail-hover); }
+    #app-rail .rail__i:not(.rail__brand):hover { color: var(--text); background-color: var(--rail-hover); transition-duration: calc(80ms * var(--m-scale)); }
   }
   #app-rail .rail__i:not(.rail__brand):active .rail__ic { transform: scale(.96); }
   #app-rail .rail__ic { transition: transform var(--m-hover) var(--m-ease); }
@@ -51,11 +45,12 @@
   #app-rail .rail__more[aria-expanded='true'] .rail__l { font-weight: var(--rail-on); }
   #app-rail .rail__more[aria-expanded='true'] svg.ri { stroke-width: 2.6; }
 
-  /* The mark of where you are that travels (C only): the Line, a short stroke on the window's edge. A and B say it with
-     the icon and the type alone. */
+  /* The Line: the mark of where you are, on the bar's own edge, exactly as tall as the icon it stands for. It travels to
+     the next place without overshoot and lengthens a little on the way (AppRail.astro); the solid icon arrives with it. */
   html.is-signed-in #app-rail .rail__lens, html.is-signed-in #app-rail .rail__lens.is-on { background: none; box-shadow: none; border-radius: 0; }
-  html:not([data-nav='c']) #app-rail .rail__lens { display: none; }
-  html[data-nav='c'] #app-rail .rail__lens::before { content: ''; position: absolute; left: -12px; top: 50%; width: 3px; height: 22px; margin-top: -11px; border-radius: 0 3px 3px 0; background: var(--text); }
+  html.is-signed-in #app-rail .rail__lens:not(.is-still) { transition: transform calc(340ms * var(--m-scale)) var(--m-arrive), opacity var(--m-hover) ease; }
+  #app-rail .rail__lens::before { content: ''; position: absolute; left: -12px; top: 50%; width: 3px; height: var(--rail-ic); margin-top: calc(var(--rail-ic) / -2); border-radius: 0 3px 3px 0; background: var(--text); }
+  html[data-motion='fluid'] #app-rail.is-used .ri--f { animation: rail-on 180ms var(--m-arrive); }
   html.is-signed-in #app-rail:not([data-lens]) .rail__i[aria-current] { background: none; box-shadow: none; }
 
   /* ── Top: the mark and the name, and the control that collapses the bar. */
@@ -63,33 +58,33 @@
   #app-rail .rail__brand { flex: 1; min-width: 0; height: 60px; margin: 0; color: var(--text); border-radius: 12px; }
   #app-rail .rail__brand .rail__ic { height: 60px; transition: opacity var(--m-hover) var(--m-ease); }
   #app-rail .rail__l.rail__word { padding-left: 2px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.17em; line-height: 1.32; white-space: normal; width: min-content; }
-  html[data-nav='a'] #app-rail .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; white-space: nowrap; width: auto; }
-  html[data-nav='b'] #app-rail .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.16em; }
   #app-rail .rail__tog { flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text-3); cursor: pointer; transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
   #app-rail .rail__tog svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) { #app-rail .rail__tog:hover { color: var(--text); background: var(--rail-hover); } }
 
-  /* ── Counts: true numbers, quiet. A: a plain number. B and C: a small inverted pill. Collapsed: on the icon's corner. */
+  /* ── Counts: true numbers, in a small inverted pill. Collapsed: on the icon's corner. */
   #app-rail .rail__n { display: grid; position: absolute; top: calc(50% - 19px); right: 6px; left: auto; transform: none; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 10.5px; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
   #app-rail .rail__n[hidden] { display: none; }
-  html[data-nav='a'] #app-rail .rail__n { min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; top: calc(50% - 15px); right: 12px; }
 
   /* ── Create: the one filled thing on the bar. A circle when collapsed. */
   #app-rail .rail__create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; width: 46px; height: 46px; margin: clamp(8px, 2.2vh, 22px) auto 10px; padding: 0; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
   #app-rail .rail__create svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  #app-rail .rail__create { overflow: hidden; white-space: nowrap; }
   #app-rail .rail__create-l { display: none; }
   #app-rail .rail__create:active { transform: scale(var(--m-press)); }
   @media (hover: hover) { #app-rail .rail__create:hover { opacity: .88; } }
-  html[data-nav='a'] #app-rail .rail__create { width: 44px; height: 44px; }
-  html[data-nav='b'] #app-rail .rail__create { width: 52px; height: 52px; font-size: 17px; font-weight: 700; }
-  html[data-nav='b'] #app-rail .rail__create svg { width: 22px; height: 22px; stroke-width: 2.4; }
 
   /* ── Foot: the member, then More. */
   #app-rail .rail__me { margin-top: auto; }
   #app-rail .sdock:not([hidden]) + .rail__me { margin-top: 6px; }
-  #app-rail .rail__face { width: 30px; height: 30px; }
-  html[data-nav='b'] #app-rail .rail__face { width: 34px; height: 34px; }
-  #app-rail .rail__me .rail__l { display: none; align-items: center; gap: 5px; overflow: hidden; font-weight: 600; font-size: 15px; }
+  #app-rail .rail__me, #app-rail .rail__me .rail__ic { height: max(var(--rail-row), 52px); }
+  #app-rail .rail__me { color: var(--text); }
+  #app-rail .rail__face { width: 36px; height: 36px; transition: box-shadow var(--m-hover) var(--m-ease); }
+  #app-rail:not(.has-panel) .rail__me[aria-current] .rail__face { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+  #app-rail .rail__me .rail__l { display: none; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; padding-left: 6px; font-weight: 650; font-size: 15px; }
+  #app-rail .rail__nm { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  #app-rail .rail__at { overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  #app-rail .rail__at:empty { display: none; }
   #app-rail .rail__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #app-rail .rail__seal:not([hidden]) { display: inline-grid; flex: none; width: 15px; height: 15px; color: var(--c-verified, #2f80ff); }
   #app-rail .rail__seal svg { width: 15px; height: 15px; }
@@ -181,29 +176,29 @@
   /* The bell and the picture at Home's top right repeated the bar: Notifications and the member are in the bar now. */
   html.is-signed-in .hj-top { display: none; }
 
-  /* ── PREVIEW ONLY: the switch between the three directions. */
-  .navlab:not([hidden]) { display: flex; align-items: center; gap: 2px; position: fixed; z-index: 95; right: 16px; bottom: 16px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--surface-raised); box-shadow: var(--shadow-pop); font-size: 12px; font-weight: 600; color: var(--text-2); }
-  .navlab__t { margin-right: 6px; }
-  .navlab button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
-  .navlab button[aria-pressed='true'] { background: var(--text); color: var(--bg); }
-  .navlab button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 }
 
 /* ── Expanded: the window is wide enough and the member has not collapsed the bar. */
 @media (min-width: 1280px) {
   html.is-signed-in:root:not([data-rail='collapsed']) { --rail-w: 256px; }
-  html.is-signed-in:root[data-nav='b']:not([data-rail='collapsed']) { --rail-w: 272px; }
   html:not([data-rail='collapsed']) #app-rail .rail__l { display: inline; }
   html:not([data-rail='collapsed']) #app-rail .rail__me .rail__l { display: flex; flex: 1; padding-right: 10px; }
   html:not([data-rail='collapsed']) #app-rail .rail__tog { display: grid; }
-  html:not([data-rail='collapsed']) #app-rail .rail__create { width: 100%; margin-inline: 0; }
+  html:not([data-rail='collapsed']) #app-rail .rail__create { width: calc(100% - 28px); margin-inline: 14px; } /* its edges stand on the icons' left edge and the counts' right */
   html:not([data-rail='collapsed']) #app-rail .rail__create-l { display: inline; }
-  html:not([data-rail='collapsed']) #app-rail .rail__n { position: static; margin-left: auto; margin-right: 12px; box-shadow: none; min-width: 20px; height: 20px; border-radius: 10px; font-size: 11.5px; }
-  html[data-nav='a']:not([data-rail='collapsed']) #app-rail .rail__n { width: auto; background: none; color: var(--text-2); font-size: 14px; font-weight: 600; }
+  html:not([data-rail='collapsed']) #app-rail .rail__n { position: static; margin-left: auto; margin-right: 14px; box-shadow: none; min-width: 20px; height: 20px; border-radius: 10px; font-size: 11.5px; }
   /* B: a row is as wide as what it says, and its hover hugs it. */
-  html[data-nav='b']:not([data-rail='collapsed']) #app-rail .rail__i:not(.rail__brand):not(.rail__me) { width: fit-content; max-width: 100%; padding-right: 22px; border-radius: 999px; }
-  html[data-nav='b']:not([data-rail='collapsed']) #app-rail .rail__n { margin-left: 10px; margin-right: -8px; }
-  html[data-nav='b']:not([data-rail='collapsed']) #app-rail .rail__me { border-radius: 999px; }
   html.is-signed-in:not([data-rail='collapsed']) #rail-menu:not([hidden]) { width: calc(var(--rail-w) - 24px); min-width: 232px; }
 }
-@media (min-width: 961px) and (prefers-reduced-motion: reduce) { .rsp, .rtip, #app-rail .rail__ic { transition: none !important; } }
+/* Opening and closing (AppRail.astro animates the bar's own width; the page is laid out once and glides to its place).
+   While the bar narrows, its words stay a moment and fade. */
+@media (min-width: 1280px) {
+  html.is-signed-in #app-rail.is-moving { background-color: var(--bg); }
+  html[data-rail='collapsed'] #app-rail.is-moving .rail__l { display: inline; animation: rail-off 130ms var(--m-ease) forwards; }
+  html[data-rail='collapsed'] #app-rail.is-moving .rail__me .rail__l { display: flex; }
+  html:not([data-rail='collapsed']) #app-rail.is-moving :is(.rail__l, .rail__create-l, .rail__n, .rail__tog) { animation: rail-say 220ms var(--m-ease) 70ms backwards; }
+}
+@keyframes rail-on { from { opacity: 0; transform: scale(.86); } }
+@keyframes rail-off { to { opacity: 0; } }
+@keyframes rail-say { from { opacity: 0; transform: translateX(-6px); } }
+@media (min-width: 961px) and (prefers-reduced-motion: reduce) { .rsp, .rtip, #app-rail .rail__ic, #app-rail .rail__lens { transition: none !important; } #app-rail .ri--f { animation: none !important; } }
