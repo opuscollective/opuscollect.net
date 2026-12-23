@@ -92,7 +92,7 @@ export function initOnline() {
   roots.forEach((r) => r.addEventListener('click', onClick));
   pop.addEventListener('click', onClick); sheet.addEventListener('click', onClick);
 
-  /* ---------- the row: its ends, and collapsing ---------- */
+  /* ---------- the row: its ends and its arrows ---------- */
   const edges = () => {
     if (!list) return;
     const l = list.scrollLeft > 4, r = list.scrollLeft < list.scrollWidth - list.clientWidth - 4;
@@ -100,16 +100,13 @@ export function initOnline() {
   };
   list?.addEventListener('scroll', edges, { passive: true });
   if (list) new ResizeObserver(edges).observe(list);
-  const tog = row?.querySelector<HTMLButtonElement>('[data-online-toggle]');
-  if (row && tog) {
-    tog.setAttribute('aria-expanded', String(!row.hasAttribute('data-collapsed')));
-    tog.addEventListener('click', () => {
-      const off = row.toggleAttribute('data-collapsed');
-      tog.setAttribute('aria-expanded', String(!off));
-      keep('opus.online.collapsed', off ? '1' : '');
-      if (!off) edges();
-    });
-  }
+  // The arrows move by what is in view, less one person, so nobody is skipped.
+  row?.querySelectorAll<HTMLElement>('[data-online-go]').forEach((b) => b.addEventListener('click', () => {
+    if (!list) return;
+    const still = document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = list.clientWidth - (list.firstElementChild?.clientWidth ?? 0);
+    list.scrollBy({ left: b.dataset.onlineGo === 'l' ? -step : step, behavior: still ? 'auto' : 'smooth' });
+  }));
 
   /* ---------- your status ---------- */
   const st = document.querySelector<HTMLDialogElement>('#on-status'), form = st?.querySelector<HTMLFormElement>('[data-online-form]');

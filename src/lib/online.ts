@@ -65,7 +65,7 @@ export function freshStatus(v: unknown, now: number): StatusDoc | null {
 }
 
 export const statusLabel = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'custom' ? s.t : ACTIVITIES.find((a) => a.key === s.k)?.label ?? '');
-/** Short form for under a 60px picture: "Available" rather than the whole phrase. */
+/** Short form for under a picture: "Available" rather than the whole phrase. */
 export const statusShort = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'available' ? 'Available' : statusLabel(s));
 
 /** "ends in 25 min", "ends in 3 h". */
@@ -111,7 +111,7 @@ export const sortOnline = (list: OnlinePerson[]): OnlinePerson[] => [...list].so
 export function compose(base: Pick<OnlinePerson, 'pid' | 'handle' | 'name' | 'photo' | 'verified'>, facts: { session: OnlineSession | null; status: StatusDoc | null; listening: Listening | null }): OnlinePerson {
   const { session, status, listening } = facts;
   if (session) {
-    const line = session.private && !session.title ? 'In a private Session' : (session.hosting ? 'Hosting' : 'In a Session');
+    const line = session.private && !session.title ? 'Private Session' : (session.hosting ? 'Hosting' : 'In Session');
     return { ...base, state: 'session', line, session, listening: null };
   }
   if (status) return { ...base, state: status.k === 'available' ? 'available' : 'activity', line: statusShort(status), session: null, listening: status.k === 'listening' ? listening : null };

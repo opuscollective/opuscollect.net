@@ -1,4 +1,4 @@
-// Drives Online in a real browser (LOCAL): the row, the card, the status sheet, Connections, Messages, collapse.
+// Drives Online in a real browser (LOCAL): the row, the card, the status sheet, Connections, Messages, the arrows.
 // Usage: BASE=http://localhost:4321 OUT=/tmp/shots node scripts/qa-online/shoot.mjs   (20 seconds after verify.mjs, whose facts it uses)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -17,6 +17,12 @@ const wide = async (p, n) => is(n + ': nothing sideways', await p.evaluate(() =>
 async function desktop() {
   const p = await open(1440, 900, 'light'); await go(p, '/account/world?online=many'); await shot(p, 'd-many-light'); await wide(p, 'desktop');
   is('above the tabs', await p.evaluate(() => document.querySelector('[data-online]').getBoundingClientRect().bottom <= document.querySelector('.fd-tabs').getBoundingClientRect().top + 1));
+  is('no preview label', !/preview|example/i.test(await p.locator('[data-online]').innerText()));
+  const cut = () => p.evaluate(() => [...document.querySelectorAll('[data-online] .on-p__n, [data-online] .on-p__l')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent)); const c = await cut(); is('nothing cut short: ' + c, !c.length);
+  is('starts with only a right arrow', !(await p.locator('[data-online-go=l]').isVisible()) && await p.locator('[data-online-go=r]').isVisible());
+  await p.locator('[data-online-go=r]').click(); await p.waitForTimeout(900); await shot(p, 'd-many-light-moved'); is('the arrow moves the row', await p.locator('[data-online-list]').evaluate((e) => e.scrollLeft > 200) && await p.locator('[data-online-go=l]').isVisible());
+  await p.locator('[data-online-go=r]').click(); await p.waitForTimeout(900); is('no arrow at the end', !(await p.locator('[data-online-go=r]').isVisible()));
+  await p.locator('[data-online-list]').evaluate((e) => { e.scrollLeft = 0; }); await p.waitForTimeout(400);
   await p.locator('[data-on-person]').first().click(); await p.waitForTimeout(350); await shot(p, 'd-card-light');
   is('card opens in place', await p.locator('#on-pop').isVisible() && p.url().includes('/account/world'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(350); is('Escape closes and focus returns', !(await p.locator('#on-pop').isVisible()) && await p.evaluate(() => document.activeElement?.hasAttribute('data-on-person')));
@@ -35,8 +41,7 @@ async function desktop() {
   is('status saved and on their picture', (await p.locator('[data-online-list] > li').first().innerText()).includes('Mixing')); await shot(p, 'd-real-status');
   await p.locator('[data-sheet-open="on-status"]').first().click(); await p.waitForTimeout(350); is('sheet says when it ends', /Mixing clears in/.test(await p.locator('[data-online-current]').innerText()));
   await p.locator('[data-online-clear]').click(); await p.waitForTimeout(900); is('cleared', !(await p.locator('[data-online-list] > li').first().innerText()).includes('Mixing'));
-  await p.locator('[data-online-toggle]').click(); await p.waitForTimeout(250); is('collapsed', !(await p.locator('[data-online-row]').isVisible())); await p.reload(); await p.waitForTimeout(500);
-  is('remembered', !(await p.locator('[data-online-row]').isVisible())); await shot(p, 'd-collapsed'); await p.locator('[data-online-toggle]').click();
+  is('permanent: nothing collapses it', !(await p.locator('[data-online-toggle], .on__chev').count()));
   await p.locator('[data-online-all]').click(); await p.waitForTimeout(900); is('See all opens Online', p.url().includes('/network?tab=online') && await p.locator('[data-pane="online"]').isVisible()); await shot(p, 'd-connections-online'); await wide(p, 'connections');
   await p.goBack(); await p.waitForTimeout(800); await p.locator('[data-on-person]').first().click(); is('works again after moving between pages', await p.locator('#on-pop').isVisible());
   is('no script errors (desktop)', !p.errs.length); if (p.errs.length) console.log(p.errs);
@@ -51,7 +56,7 @@ async function states() {
 async function phone(theme) {
   const p = await open(390, 844, theme, true); await go(p, '/account/world?online=many'); await shot(p, `p-many-${theme}`); await wide(p, 'phone ' + theme);
   await p.locator('[data-on-person]').nth(1).tap(); await p.waitForTimeout(500); await shot(p, `p-card-${theme}`); is('phone card is a sheet', await p.locator('#on-card').isVisible());
-  const small = await p.evaluate(() => [...document.querySelectorAll('#on-card .btn-app, [data-on-person], [data-online-toggle], [data-online-all]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 43.5; }).map((e) => e.className + ' ' + e.getBoundingClientRect().height)); is('44px targets ' + small, !small.length);
+  const small = await p.evaluate(() => [...document.querySelectorAll('#on-card .btn-app, [data-on-person], [data-online-all]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 43.5; }).map((e) => e.className + ' ' + e.getBoundingClientRect().height)); is('44px targets ' + small, !small.length);
   await p.goBack(); await p.waitForTimeout(500); is('Back closes the sheet', !(await p.locator('#on-card').isVisible()) && p.url().includes('/account/world'));
   await p.locator('[data-sheet-open="on-status"]').first().tap(); await p.waitForTimeout(500); await shot(p, `p-status-${theme}`);
   await go(p, '/account/world?online=one'); await shot(p, `p-one-${theme}`); await go(p, '/account/world?online=none'); await shot(p, `p-none-${theme}`);

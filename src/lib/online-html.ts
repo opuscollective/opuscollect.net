@@ -2,7 +2,7 @@
  * Markup for Online (Bogo 2026-12-23), built once and used by Home, Connections and the refresh from /api/presence,
  * so the server's first paint and a later refresh are the same elements. Rules: src/lib/online.ts; behaviour:
  * src/scripts/online.ts; styles: src/styles/online.css. A person here is the Person circle (photo, else the quiet
- * mark, never initials) at 60px with the name under it and at most one subdued line.
+ * mark, never initials) with the name under it and at most one subdued line.
  */
 import { esc } from './html.ts';
 import { SEAL_SVG as SEAL } from './person.ts';
@@ -25,7 +25,7 @@ function marks(p: OnlinePerson): string {
 export function fullLine(p: OnlinePerson): string {
   if (p.session) {
     if (p.session.private && !p.session.title) return 'In a private Session';
-    return (p.session.hosting ? 'Hosting' : 'In a Session') + (p.session.title ? ' · ' + p.session.title : '');
+    return (p.session.hosting ? 'Hosting' : 'In Session') + (p.session.title ? ' · ' + p.session.title : '');
   }
   if (p.listening) return 'Listening to ' + p.listening.title;
   if (p.state === 'available') return 'Available to collaborate';

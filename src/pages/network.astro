@@ -195,7 +195,6 @@ if (user && data && connected.length === 0) {
               <label class="sr-only" for="nw-oq">Search who is online</label>
               <input class="input" id="nw-oq" type="search" placeholder="Search" autocomplete="off" data-on-search />
             </div>
-            {!!example?.length && <p class="nw__ex">Preview examples</p>}
             <ul class="on-ul" role="list" data-on-list set:html={here.map((p) => onlineListItemHtml(p, { hosting: live?.me.hosting ?? null })).join('')} />
             <p class="nw__none" data-on-none hidden>Nobody online matches.</p>
             <div class="state state--plain" data-on-empty hidden={here.length > 0}><h2>Your people will show up here.</h2><div class="state__acts"><a class="btn-app" href="/sessions/new">Start a session</a><a class="btn-app btn-app--ghost" href="/musicians">Find people</a></div></div>
@@ -431,7 +430,6 @@ if (user && data && connected.length === 0) {
   .nw__tools { display: flex; gap: 10px; margin-bottom: 20px; max-width: 640px; }
   .nw__tools .input { flex: 1; min-width: 0; }
   .nw__tools .select { width: auto; max-width: 220px; }
-  .nw__ex { margin: 12px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
   .nw__sent { margin-top: 32px; }
   .nw__none { padding: 16px 0; color: var(--text-3); }
 

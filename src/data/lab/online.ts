@@ -1,8 +1,8 @@
 /**
  * Example people for previewing Online (Bogo 2026-12-23: "Use isolated preview fixtures where necessary to
  * demonstrate populated states"). Preview and local builds only: `onlineFixture` answers null on production, so
- * nothing here can reach the live site. Every person is marked `sample` and is drawn with an "Example" tag; their
- * buttons are inert and say so. The pictures are the repo's labelled placeholder photographs.
+ * nothing here can reach the live site. Every person is marked `sample` and their buttons are inert and say so
+ * when pressed; the row itself carries no label (Bogo 2026-12-23: "Remove all preview-specific labels"). The pictures are the repo's labelled placeholder photographs.
  */
 import { compose, sortOnline, type OnlinePerson, type StatusDoc } from '../../lib/online.ts';
 

@@ -3,68 +3,89 @@
  * straight on the page: no container, no hairline box. Colour means something and nothing else: sage (--c-live) is
  * Online and Available, red (--now) is a live Session. Markup: src/lib/online-html.ts; behaviour: src/scripts/online.ts.
  */
-.on { --on-pic: 60px; --on-w: 76px; margin: 0 0 6px; }
-.on__head { display: flex; align-items: center; gap: 10px; min-height: 36px; }
-.on__h { margin: 0; font-size: var(--fs-sub); font-weight: var(--fw-title); letter-spacing: -0.005em; }
-.on__tog { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.on__tog:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
-.on__n { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-weight: var(--fw-ui); font-variant-numeric: tabular-nums; }
-.on__n::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c-live); }
-.on__chev { color: var(--text-3); transition: transform var(--m-control) var(--m-ease); }
-.on[data-collapsed] .on__chev { transform: rotate(-90deg); }
-.on__ex { padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-3); font-size: 11px; font-weight: var(--fw-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.on { --on-pic: 82px; --on-w: 108px; --on-gap: 14px; --on-fade: 56px; margin: 0 0 28px; }
+.on__head { display: flex; align-items: center; gap: 12px; min-height: 36px; margin-bottom: 8px; }
+.on__h { display: flex; align-items: center; gap: 11px; margin: 0; color: var(--text); font-size: 20px; font-weight: var(--fw-title); letter-spacing: -0.018em; line-height: 1.2; }
+.on__n { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.on__n[hidden] { display: none; }
+.on__n::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-live); }
 .on__all { margin-left: auto; display: inline-flex; align-items: center; min-height: 36px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+.on__all[hidden] { display: none; }
 .on__all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
 @media (hover: hover) { .on__all:hover { color: var(--text); } }
 
-/* The row runs to the column's edges and past them on phones; its ends dissolve only where there is more to see. */
+/* The row runs to the column's edges and past them on phones; an end dissolves only while there is more beyond it. */
+@property --on-fl { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --on-fr { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .on__row { position: relative; margin-inline: calc(var(--on-bleed, 0px) * -1); }
-.on[data-collapsed] .on__row { display: none; }
-.on__list { display: flex; gap: 6px; margin: 0; padding: 6px var(--on-bleed, 0px) 10px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--on-bleed, 0px); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.on__list { display: flex; justify-content: flex-start; gap: var(--on-gap); margin: 0; padding: 4px var(--on-bleed, 0px); list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: calc(var(--on-bleed, 0px) + var(--on-fade) / 2); scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--on-fl), #000 calc(100% - var(--on-fr)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--on-fl), #000 calc(100% - var(--on-fr)), transparent); transition: --on-fl var(--m-control) var(--m-ease), --on-fr var(--m-control) var(--m-ease); }
 .on__list::-webkit-scrollbar { display: none; }
-.on__row[data-more~='r'] .on__list { -webkit-mask-image: linear-gradient(to left, transparent, #000 44px); mask-image: linear-gradient(to left, transparent, #000 44px); }
-.on__row[data-more~='l'] .on__list { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px); mask-image: linear-gradient(to right, transparent, #000 44px); }
-.on__row[data-more~='l'][data-more~='r'] .on__list { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+.on__row[data-more~='l'] .on__list { --on-fl: var(--on-fade); }
+.on__row[data-more~='r'] .on__list { --on-fr: var(--on-fade); }
+
+/* Desktop: an arrow at an end that has more, level with the faces. */
+.on__go { display: none; }
+@media (hover: hover) and (min-width: 961px) {
+  .on__go { position: absolute; z-index: 3; top: calc(4px + 6px + var(--on-pic) / 2 - 18px); display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface, var(--bg)); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgb(0 0 0 / 0.16); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity var(--m-control) var(--m-ease), visibility var(--m-control), transform var(--m-hover) var(--m-ease); }
+  .on__go--l { left: calc((var(--on-w) - var(--on-pic)) / 2 - 12px); }
+  .on__go--l svg { transform: rotate(180deg); }
+  .on__go--r { right: -6px; }
+  .on__row[data-more~='l'] .on__go--l, .on__row[data-more~='r'] .on__go--r { opacity: 1; visibility: visible; }
+  .on__go:active { transform: scale(0.96); }
+}
 
 .on-p { flex: none; width: var(--on-w); scroll-snap-align: start; }
-.on-p__b { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 4px 0 2px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
+.on-p__b { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 6px 0 4px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
 .on-p__b:active { transform: scale(var(--m-press, 0.98)); }
-.on-p__b:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
-.on-p__pic { position: relative; display: block; width: var(--on-pic); height: var(--on-pic); margin-bottom: 5px; }
+.on-p__b:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.on-p__pic { position: relative; display: block; width: var(--on-pic); height: var(--on-pic); margin-bottom: 12px; }
 .on-p__pic .person__pic { display: block; width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: 50% 25%; }
-.on-p__n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); font-weight: var(--fw-ui); line-height: 1.25; }
-.on-p__l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; line-height: 1.25; }
+.on-p__n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: var(--fw-title); letter-spacing: -0.01em; line-height: 1.3; }
+/* What they are doing: a step quieter and smaller than the name, on two lines before it is ever cut. */
+.on-p__l { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; margin-top: 2px; overflow: hidden; overflow-wrap: anywhere; color: var(--text-2); font-size: 13px; font-weight: var(--fw-copy); line-height: 1.3; }
 @media (hover: hover) { .on-p__b:hover .person__pic { filter: brightness(1.06); } }
 
-/* What the picture carries. Online: a small sage dot. Available: the dot and a sage ring. A Session: a red ring and
-   three strokes. Listening: the cover of what is playing. */
-.on-dot, .on-plus, .on-wave, .on-art { position: absolute; right: 0; bottom: 0; z-index: 2; box-shadow: 0 0 0 2.5px var(--bg); }
-.on-dot { width: 13px; height: 13px; border-radius: 50%; background: var(--c-live); }
-.on-dot--off { background: var(--bg); box-shadow: 0 0 0 2.5px var(--bg), inset 0 0 0 2px var(--text-3); }
-.on-plus { width: 20px; height: 20px; right: -2px; bottom: -2px; border-radius: 50%; background: var(--text); }
-.on-plus::before, .on-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 1.6px; border-radius: 2px; background: var(--bg); transform: translate(-50%, -50%); }
+/* One system for what a picture carries. A ring means they are doing something: red in a Session, sage when available
+   to collaborate, neutral for any other activity. No ring means simply online. The mark sits on the circle's own edge
+   at the lower right, whatever its size: the Online dot, a Session's strokes, or the cover of what is playing. */
+.on-dot, .on-plus, .on-wave, .on-art { position: absolute; left: 85.4%; top: 85.4%; z-index: 2; transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--bg); }
+.on-dot { width: 15px; height: 15px; border-radius: 50%; background: var(--c-live); }
+.on-dot--off { background: var(--bg); box-shadow: 0 0 0 3px var(--bg), inset 0 0 0 2px var(--text-3); }
+.on-plus { width: 24px; height: 24px; border-radius: 50%; background: var(--text); }
+.on-plus::before, .on-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 1.8px; border-radius: 2px; background: var(--bg); transform: translate(-50%, -50%); }
 .on-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
-.on-art { right: -3px; bottom: -3px; width: 24px; height: 24px; border-radius: var(--r-xs); background: var(--fill-2) center / cover; }
-[data-state='available'] > * > .on-p__pic .person__pic, .on-card__pic[data-state='available'] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--c-live); }
-[data-state='session'] > * > .on-p__pic .person__pic, .on-card__pic[data-state='session'] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--now); }
-[data-state='session'] .on-p__l { color: var(--now); }
-[data-state='available'] .on-p__l { color: var(--text-2); }
-.on-wave { display: flex; align-items: center; justify-content: center; gap: 2px; width: 22px; height: 22px; right: -3px; bottom: -3px; border-radius: 50%; background: var(--now); }
-.on-wave b { width: 2px; height: 10px; border-radius: 2px; background: #fff; transform: scaleY(0.45); transform-origin: 50% 50%; animation: on-wave 1.25s var(--m-ease, ease) infinite alternate; }
+.on-art { width: 28px; height: 28px; border-radius: 6px; background: var(--fill-2) center / cover; }
+[data-state] > * > .on-p__pic, .on-card__pic { --on-ring: transparent; }
+[data-state='activity'] > * > .on-p__pic, [data-state='listening'] > * > .on-p__pic, .on-card__pic:is([data-state='activity'], [data-state='listening']) { --on-ring: color-mix(in srgb, var(--text) 34%, var(--bg)); }
+[data-state='available'] > * > .on-p__pic, .on-card__pic[data-state='available'] { --on-ring: var(--c-live); }
+[data-state='session'] > * > .on-p__pic, .on-card__pic[data-state='session'] { --on-ring: var(--now); }
+:is(.on-p__pic, .on-card__pic)::after { content: ''; position: absolute; inset: -5px; border: 2px solid var(--on-ring); border-radius: 50%; pointer-events: none; }
+[data-state='session'] .on-p__l { color: var(--now); font-weight: var(--fw-ui); }
+.on-wave { display: flex; align-items: center; justify-content: center; gap: 2.5px; width: 26px; height: 26px; border-radius: 50%; background: var(--now); }
+.on-wave b { width: 2.5px; height: 12px; border-radius: 2px; background: #fff; transform: scaleY(0.45); transform-origin: 50% 50%; animation: on-wave 1.25s var(--m-ease, ease) infinite alternate; }
 .on-wave b:nth-child(2) { animation-delay: -0.5s; transform: scaleY(0.9); }
 .on-wave b:nth-child(3) { animation-delay: -0.9s; }
 @keyframes on-wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
 html[data-motion='reduced'] .on-wave b, html[data-motion='off'] .on-wave b { animation: none; }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion='fluid']) .on-wave b { animation: none; } }
 
-/* Phones and tablets: edge to edge under the top bar, 56px pictures, momentum scrolling. */
+/* Phones and tablets: edge to edge under the top bar, momentum scrolling. */
 @media (max-width: 960px) {
-  .on { --on-pic: 56px; --on-w: 72px; --on-bleed: var(--page-x, 20px); }
+  .on { --on-pic: 72px; --on-w: 94px; --on-gap: 8px; --on-fade: 28px; --on-bleed: var(--page-x, 20px); margin-bottom: 18px; }
+  .on__h { font-size: 19px; }
 }
-/* Above the conversations in Messages, and anywhere narrow: no heading row of its own. */
-.on--compact { --on-pic: 48px; --on-w: 64px; --on-bleed: 0px; margin: 0; }
-.on--compact .on__list { padding: 10px 8px 6px; }
-.on--compact .on__head { display: none; }
+/* Smaller pictures (above the conversations in Messages, the list in Connections) carry smaller marks. */
+.on--compact, .on-li { --on-pic: 48px; }
+:is(.on--compact, .on-li) .on-dot { width: 12px; height: 12px; }
+:is(.on--compact, .on-li) .on-wave { width: 20px; height: 20px; gap: 2px; }
+:is(.on--compact, .on-li) .on-wave b { width: 2px; height: 9px; }
+:is(.on--compact, .on-li) .on-art { width: 20px; height: 20px; border-radius: 4px; }
+:is(.on--compact, .on-li) .on-p__pic::after { inset: -4px; border-width: 1.5px; }
+.on--compact { --on-w: 78px; --on-gap: 4px; --on-fade: 24px; --on-bleed: 0px; margin: 0; }
+.on--compact .on__list { padding: 6px 8px; }
+.on--compact .on-p__pic { margin-bottom: 7px; }
+.on--compact .on-p__n { font-size: var(--fs-meta); font-weight: var(--fw-ui); }
 .on--compact .on-p__l { display: none; }
 
 /* ---------- the card: a popover under the picture (desktop), a bottom sheet (phones) ---------- */
@@ -103,10 +124,9 @@ html[data-motion='reduced'] .on-wave b, html[data-motion='off'] .on-wave b { ani
 .on-st__fine a { color: var(--text-2); }
 
 /* ---------- Connections: the Online list ---------- */
-.on-ul { margin: 0; padding: 0; list-style: none; }
+.on-ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .on-li { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 8px 0; }
 .on-li + .on-li { border-top: 1px solid var(--line-faint); }
-.on-li { --on-pic: 48px; }
 .on-li__who { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 4px; margin: -4px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .on-li__who:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
 .on-li__who .on-p__pic { flex: none; margin: 0; }
@@ -120,11 +140,10 @@ html[data-motion='reduced'] .on-wave b, html[data-motion='off'] .on-wave b { ani
 .on:not(.on--compact) .on__list { padding-left: max(0px, calc(var(--on-bleed, 0px) - (var(--on-w) - var(--on-pic)) / 2)); }
 @media (min-width: 961px) { .on:not(.on--compact) .on__row { margin-left: calc((var(--on-pic) - var(--on-w)) / 2); } }
 /* On desktop the right column starts beside Online, not beside the composer. */
-.fd:has([data-online]) .fd__side { padding-top: 7px; }
+.fd:has([data-online]) .fd__side { padding-top: 8px; }
 @media (max-width: 960px) {
-  .on__tog, .on__all { min-height: 44px; }
-  .on__head { min-height: 44px; margin-top: -14px; }
-  .on:not(.on--compact) .on__list { padding-top: 0; }
+  .on__all { min-height: 44px; }
+  .on__head { min-height: 44px; margin: -10px 0 0; }
 }
 /* One action per row on phones when there is something to join or hear; Message is in the card, one tap away. */
 @media (max-width: 640px) { .on-li__acts > :not(:first-child) { display: none; } }
