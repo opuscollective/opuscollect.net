@@ -115,8 +115,7 @@ export const NAV: NavItem[] = [
     groups: [{ links: [
       { label: 'Discover people', href: '/musicians' },
       { label: 'My connections', href: '/network' },
-      { label: 'Received requests', href: '/network?tab=received', count: 'requests' },
-      { label: 'Sent requests', href: '/network?tab=sent' },
+      { label: 'Requests', href: '/network?tab=requests', count: 'requests' },
       { label: 'Messages', href: '/network?messages=1', messages: true },
     ] }],
   },
@@ -205,7 +204,7 @@ export const FOOTER_NAV = [
   { label: 'World', href: '/world' },
   { label: 'Studios', href: '/studios' },
   { label: 'List your studio', href: '/business' },
-  { label: 'Network', href: '/network' },
+  { label: 'Connections', href: '/network' },
   { label: 'About', href: '/about' },
 ];
 

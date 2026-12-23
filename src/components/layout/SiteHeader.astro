@@ -84,7 +84,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/></svg>
           <b class="hdr__badge" data-hdr-msg hidden></b>
         </a>
-        <a class="hdr__ico" href="/network?tab=received" aria-label="Connection requests">
+        <a class="hdr__ico" href="/network?tab=requests" aria-label="Connection requests">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.9-3.4 3.4-5.2 6.5-5.2s5.6 1.8 6.5 5.2M18 8v6M15 11h6"/></svg>
           <b class="hdr__badge" data-hdr-req hidden></b>
         </a>
@@ -307,7 +307,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
       } catch { /* offline */ }
     };
     pull();
-    setInterval(pull, 60000);
+    setInterval(() => { if (!document.hidden) void pull(); }, 60000);
     window.addEventListener('opus:me-refresh', () => { void pull(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   }

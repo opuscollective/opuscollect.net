@@ -24,9 +24,9 @@ export function readRecent(uid: string): Recent[] {
 export function forgetRecent(uid: string, href: string) {
   try { localStorage.setItem(key(uid), JSON.stringify(readRecent(uid).filter((r) => r.href !== href))); } catch { /* private mode */ }
 }
-/** Signing out clears every member's row on this device. */
+/** Signing out clears every member's row on this device, and what the heartbeat kept about their presence. */
 export function clearRecent() {
-  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('opus.recent.v1.')) localStorage.removeItem(k); } } catch { /* private mode */ }
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.'))) localStorage.removeItem(k); } } catch { /* private mode */ }
 }
 export function noteRecent() {
   const el = document.getElementById('opus-recent');

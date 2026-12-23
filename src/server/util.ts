@@ -25,7 +25,9 @@ export function json(data: unknown, init: ResponseInit = {}) {
 
 /** A user-facing error with a status code. Messages are safe to show on screen. */
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public field?: string) { super(message); }
+  status: number;
+  field?: string;
+  constructor(status: number, message: string, field?: string) { super(message); this.status = status; this.field = field; }
 }
 
 export const fail = (e: unknown) => {

@@ -1,0 +1,161 @@
+/**
+ * Online (Bogo 2026-12-23): the live people on Home, in Connections and above Messages. Pure rules, no network and no
+ * database, so `node --test` covers them (tests/online.test.ts). One presence system:
+ *
+ * - **Online** is a fact the server already has (a signed-in page asked for something in the last five minutes;
+ *   src/server/status.ts). It means "has Opus open", never "is creating".
+ * - **In a Session** is a fact too (src/server/presence.ts): it comes from the Session, nobody can claim it.
+ * - **A creative status** (Recording, Producing, ... Available to collaborate, or their own words) is something the
+ *   member SAYS, through their own picture. It always ends by itself (four hours unless they pick another length,
+ *   never more than a day) and it is shown only while they are online, and only to their accepted connections.
+ * - **Listening** is opt-in: off until the member turns on "Share what I'm listening to", then only for sounds played
+ *   in Opus's own player that the viewer may open as well.
+ *
+ * Nothing here is ever inferred. A member who is invisible is listed nowhere, whatever else is true.
+ */
+
+export const ACTIVITIES = [
+  { key: 'recording', label: 'Recording' },
+  { key: 'producing', label: 'Producing' },
+  { key: 'writing', label: 'Writing' },
+  { key: 'mixing', label: 'Mixing' },
+  { key: 'designing', label: 'Designing' },
+  { key: 'editing', label: 'Editing' },
+  { key: 'listening', label: 'Listening' },
+  { key: 'available', label: 'Available to collaborate' },
+] as const;
+export type ActivityKey = (typeof ACTIVITIES)[number]['key'] | 'custom';
+const KEYS = new Set<string>([...ACTIVITIES.map((a) => a.key), 'custom']);
+
+export const CUSTOM_MAX = 40;
+/** How long a status lasts. `today` is worked out in the browser (minutes until the member's own midnight). */
+export const DURATIONS = [
+  { key: '30m', label: '30 minutes', mins: 30 },
+  { key: '1h', label: '1 hour', mins: 60 },
+  { key: '4h', label: '4 hours', mins: 240 },
+  { key: 'today', label: 'Today', mins: 0 },
+] as const;
+export const DEFAULT_MINS = 240;
+const MIN_MINS = 5, MAX_MINS = 24 * 60;
+
+/** A member's own status, as it is stored. `until` is when it ends by itself. */
+export interface StatusDoc { k: ActivityKey; t: string; at: number; until: number }
+
+/** What a member sent, made safe. Null = clear the status (plain Online). */
+export function cleanStatus(body: { kind?: unknown; text?: unknown; mins?: unknown }, now: number): StatusDoc | null {
+  const k = typeof body.kind === 'string' && KEYS.has(body.kind) ? (body.kind as ActivityKey) : null;
+  if (!k) return null;
+  // eslint-disable-next-line no-control-regex
+  const t = k === 'custom' && typeof body.text === 'string' ? body.text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CUSTOM_MAX) : '';
+  if (k === 'custom' && !t) return null;
+  const asked = typeof body.mins === 'number' && Number.isFinite(body.mins) ? Math.round(body.mins) : DEFAULT_MINS;
+  const mins = Math.max(MIN_MINS, Math.min(MAX_MINS, asked));
+  return { k, t, at: now, until: now + mins * 60_000 };
+}
+
+/** A stored status that is still true at `now`; anything stale, malformed or unknown is nothing. */
+export function freshStatus(v: unknown, now: number): StatusDoc | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Partial<StatusDoc>;
+  if (typeof o.k !== 'string' || !KEYS.has(o.k) || typeof o.until !== 'number' || o.until <= now) return null;
+  if (o.until - now > MAX_MINS * 60_000 + 60_000) return null;
+  const t = typeof o.t === 'string' ? o.t.slice(0, CUSTOM_MAX) : '';
+  if (o.k === 'custom' && !t) return null;
+  return { k: o.k as ActivityKey, t, at: typeof o.at === 'number' ? o.at : now, until: o.until };
+}
+
+export const statusLabel = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'custom' ? s.t : ACTIVITIES.find((a) => a.key === s.k)?.label ?? '');
+/** Short form for under a picture: "Available" rather than the whole phrase. */
+export const statusShort = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'available' ? 'Available' : statusLabel(s));
+
+/** "ends in 25 min", "ends in 3 h". */
+export function endsIn(until: number, now: number): string {
+  const m = Math.max(1, Math.round((until - now) / 60_000));
+  return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`;
+}
+
+/** What someone is listening to, already resolved by the server to something this viewer may open. */
+export interface Listening { href: string; title: string; by: string; cover: string | null; /** What the shell player needs to play the same sound. */ src: string; ms: number }
+/** The Session a person is in, as this viewer may see it (private Sessions arrive with no id and no title). */
+export interface OnlineSession { id: string; title: string; hosting: boolean; people: number; private: boolean; locked: boolean }
+
+export type OnlineState = 'session' | 'available' | 'activity' | 'listening' | 'online';
+export interface OnlinePerson {
+  pid: string; handle: string; name: string; photo: string | null; verified: boolean;
+  state: OnlineState;
+  /** The one subdued line under the name; empty for plain Online. */
+  line: string;
+  session: OnlineSession | null;
+  listening: Listening | null;
+  /** Preview fixtures only (never set by the server's real path): drawn with an "Example" mark. */
+  sample?: boolean;
+}
+
+/** A Session someone else can walk up to: public, not locked, and it has an address. */
+export const joinable = (s: OnlineSession | null): boolean => !!s && !!s.id && !s.private && !s.locked;
+
+/**
+ * The order Bogo set: connections hosting joinable Sessions, then (my reading) anyone else in a joinable Session,
+ * then available to collaborate, then anyone sharing creative activity (a status, a private Session, listening),
+ * then everyone else who is online. Names break ties so the row never shuffles between refreshes.
+ */
+export function rank(p: OnlinePerson): number {
+  if (joinable(p.session)) return p.session!.hosting ? 0 : 1;
+  if (p.state === 'available') return 2;
+  if (p.state !== 'online') return 3;
+  return 4;
+}
+export const sortOnline = (list: OnlinePerson[]): OnlinePerson[] => [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+
+/** Put one person together from the facts. A Session outranks a status; a status outranks listening. */
+export function compose(base: Pick<OnlinePerson, 'pid' | 'handle' | 'name' | 'photo' | 'verified'>, facts: { session: OnlineSession | null; status: StatusDoc | null; listening: Listening | null }): OnlinePerson {
+  const { session, status, listening } = facts;
+  if (session) {
+    const line = session.private && !session.title ? 'Private Session' : (session.hosting ? 'Hosting' : 'In Session');
+    return { ...base, state: 'session', line, session, listening: null };
+  }
+  if (status) return { ...base, state: status.k === 'available' ? 'available' : 'activity', line: statusShort(status), session: null, listening: status.k === 'listening' ? listening : null };
+  if (listening) return { ...base, state: 'listening', line: 'Listening', session: null, listening };
+  return { ...base, state: 'online', line: '', session: null, listening: null };
+}
+
+export type OnlineAction = 'profile' | 'message' | 'join' | 'invite' | 'listen';
+/**
+ * The actions that are true for this person, in order. `hosting` is the live Session the VIEWER hosts (so they can
+ * invite someone into it); a person already in a Session is not invited into another.
+ */
+export function actionsFor(p: OnlinePerson, viewer: { hosting: string | null }): OnlineAction[] {
+  const out: OnlineAction[] = [];
+  if (joinable(p.session)) out.push('join');
+  if (p.listening) out.push('listen');
+  out.push('message');
+  if (viewer.hosting && !p.session) out.push('invite');
+  out.push('profile');
+  return out;
+}
+
+/** The count beside the heading: only when there is someone to count. */
+export const countLine = (n: number): string => (n > 0 ? String(n) : '');
+
+/**
+ * Does this request say the member is here? A page or a write does; so does the shell's beat (src/scripts/presence-beat.ts).
+ * Reading an API does not: open tabs do that on timers, with nobody there.
+ */
+export const countsAsHere = (method: string, url: URL): boolean =>
+  method !== 'GET' && method !== 'HEAD' ? true : url.pathname === '/api/presence' ? url.searchParams.has('beat') : !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/media/');
+
+/** One beat every two minutes per browser (its tabs share it); a member is Online for five minutes after the last. */
+export const BEAT_MS = 120_000;
+/** With Opus in view but untouched for this long, and nothing else true, they are no longer called Online. */
+export const IDLE_MS = 30 * 60_000;
+/** A status keeps them here behind another app for this long after they last touched Opus, never all day. */
+export const STATUS_IDLE_MS = 4 * 60 * 60_000;
+/**
+ * Should this tab beat? In view and used lately: yes. Otherwise only while something the member chose is still true:
+ * a sound playing in Opus, or a status they set that has not ended (Opus behind FL Studio while "Producing").
+ */
+export const shouldBeat = (s: { hidden: boolean; idleFor: number; playing: boolean; statusUntil: number }, now: number): boolean =>
+  s.playing || (s.statusUntil > now && s.idleFor < STATUS_IDLE_MS) || (!s.hidden && s.idleFor < IDLE_MS);
+
+/** How often a page showing the row asks again, while it is in view. Never while hidden. */
+export const REFRESH_MS = 60_000;

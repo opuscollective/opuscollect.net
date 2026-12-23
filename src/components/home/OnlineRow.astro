@@ -1,0 +1,32 @@
+---
+/**
+ * Online (Bogo 2026-12-23): the live people at the top of Home, a permanent part of it (never collapsible; it scrolls
+ * away with the page). The member's own picture first (the door to their status), then their accepted connections who
+ * are on Opus right now, in one swipe row. No container, no explanation: it reduces to their own picture when nobody
+ * is around and never says that nobody is.
+ * Data: src/server/online.ts. Markup: src/lib/online-html.ts. Behaviour: src/scripts/online.ts. Styles: online.css.
+ */
+import type { OnlineNow } from '@/server/online';
+import { onlineRowHtml } from '@/lib/online-html';
+import '@/styles/online.css';
+
+interface Props { now: OnlineNow; t: number; /** Preview fixtures are showing: a refresh must not replace them. */ example?: boolean }
+const { now, t, example = false } = Astro.props;
+const viewer = { hosting: now.me.hosting };
+const CHEV = 'M9 5l7 7-7 7';
+---
+<section class="on" data-online data-example={example || undefined} data-hosting={now.me.hosting ?? ''} aria-label="Online">
+  <header class="on__head">
+    <h2 class="on__h">Online<span class="on__n" data-online-n hidden={now.total === 0}>{now.total}</span></h2>
+    <a class="on__all" href="/network?tab=online" data-online-all hidden={now.total === 0}>See all</a>
+  </header>
+  <div class="on__row" data-online-row>
+    <ul class="on__list" role="list" data-online-list set:html={onlineRowHtml(now.me, now.people, viewer, t)} />
+    {/* For a mouse only: every face is already reachable by keyboard and brings itself into view. */}
+    {(['l', 'r'] as const).map((side) => (
+      <button class={'on__go on__go--' + side} type="button" tabindex="-1" aria-hidden="true" data-online-go={side}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={CHEV} /></svg>
+      </button>
+    ))}
+  </div>
+</section>

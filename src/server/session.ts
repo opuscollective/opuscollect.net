@@ -10,7 +10,7 @@ export const COOKIE = 'opus_session';
 export const HINT = 'opus_in';
 const TTL = 30 * 24 * 60 * 60 * 1000; // 30 days, sliding
 /** How often a session's last-seen time is refreshed. Short, because "Online" (src/server/status.ts) reads it. */
-const TOUCH_EVERY = 2 * 60 * 1000;
+const TOUCH_EVERY = 100 * 1000; // under one beat (120 s), so every beat counts
 
 export interface SessionUser {
   id: string;
@@ -33,7 +33,11 @@ export async function createSession(db: D1Database, cookies: AstroCookies, userI
   cookies.set(HINT, '1', { path: '/', httpOnly: false, secure, sameSite: 'lax', maxAge: TTL / 1000 });
 }
 
-export async function readSession(db: D1Database, cookies: AstroCookies): Promise<SessionUser | null> {
+/**
+ * `counts`: whether this request says the member is here (`last_seen_at`, which Online reads). A page, a write and the
+ * shell's beat count; an API read does not, because open tabs ask for things on timers with nobody looking.
+ */
+export async function readSession(db: D1Database, cookies: AstroCookies, counts = true): Promise<SessionUser | null> {
   const token = cookies.get(COOKIE)?.value;
   if (!token || token.length > 100) {
     if (cookies.has(HINT)) cookies.delete(HINT, { path: '/' });
@@ -50,7 +54,7 @@ export async function readSession(db: D1Database, cookies: AstroCookies): Promis
     cookies.delete(HINT, { path: '/' });
     return null;
   }
-  if (now() - row.last_seen_at > TOUCH_EVERY) {
+  if (counts && now() - row.last_seen_at > TOUCH_EVERY) {
     await db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?').bind(now(), now() + TTL, id).run();
   }
   return { id: row.id, email: row.email, emailVerified: !!row.email_verified_at || !EMAIL_CONFIRM_REQUIRED, emailConfirmed: !!row.email_verified_at, role: row.role, sessionId: row.sid };

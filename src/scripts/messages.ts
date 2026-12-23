@@ -558,6 +558,17 @@ function init() {
     measureFoot();
   }
 
+  // ---------- Who is here, above the conversations (Home's Online, compact; one tap opens the conversation) ----------
+  const here = panel.querySelector<HTMLElement>('[data-p-online]'), hereList = here?.querySelector<HTMLElement>('ul') ?? null;
+  let hereAt = 0;
+  async function loadHere() {
+    if (!here || !hereList || Date.now() - hereAt < 60_000) return;
+    hereAt = Date.now();
+    const a = await api<{ chat?: string }>('/api/presence?chat').catch(() => null);
+    if (!a) return;
+    hereList.innerHTML = a.chat ?? ''; here.hidden = !a.chat;
+  }
+
   // ---------- Private: home (requests + conversations) ----------
   async function loadPrivateHome() {
     p.home.hidden = false; p.convo.hidden = true;
@@ -570,6 +581,7 @@ function init() {
       p.notes.replaceChildren(); p.convos.replaceChildren(st);
       return;
     }
+    void loadHere();
     if (!convs.length && !notes.length && !groupRooms.length) p.convos.replaceChildren(skeleton(4));
     try {
       const [c, n, gr] = await Promise.all([api<{ conversations: Conv[]; unread: { dm: number; notifications: number } }>('/api/messages'), api<{ items: Note[] }>('/api/notifications'), api<{ rooms: GroupRoom[] }>('/api/group-chat').catch(() => ({ rooms: [] as GroupRoom[] }))]);

@@ -10,7 +10,7 @@ const t = (d: NoticeData, fallback: string) => (d.title ? d.title.slice(0, 80) :
 
 type Maker = (d: NoticeData, refId: string | null) => NoticeText;
 const KINDS: Record<string, Maker> = {
-  connection_request: () => ({ line: 'wants to connect', act: 'Answer', href: '/network?tab=received' }),
+  connection_request: () => ({ line: 'wants to connect', act: 'Answer', href: '/network?tab=requests' }),
   connection_accepted: () => ({ line: 'accepted your connection', act: 'Message', href: '/network' }),
   session_invite: (d, id) => ({ line: `invited you to ${t(d, 'a session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
   session_request: (d, id) => ({ line: `asked to join ${t(d, 'your session')}`, act: 'Answer', href: d.href || `/sessions/${id}` }),

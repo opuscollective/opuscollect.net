@@ -16,7 +16,6 @@ import { CITIES, citySlug } from '@/data/cities';
 import { guideFor, photoSrc } from '@/data/city-guides';
 import { tzForPlace } from '@/lib/place-tz';
 import { mediaUrl } from './profiles';
-import { circleNow, type CircleNow } from './circle';
 import { demosReady, listMyDemos, type DemoCard } from './demos';
 import { kindLabel } from '@/lib/sounds';
 import { RELEASE_KINDS } from '@/data/music';
@@ -42,8 +41,6 @@ export interface HomeData {
   notes: Awaited<ReturnType<typeof listNotifications>>;
   mine: HapRow[];
   open: SessionItem[];
-  /** Connections in a Session or online right now (circle.ts). */
-  now: CircleNow[];
   people: { item: PersonItem; why: string }[];
   draft: boolean;
   fromOpus: EventView[];
@@ -139,11 +136,9 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
   const all = [...cities.values()];
   const line = all.some((c) => !c.me) ? all.sort((a, b) => Number(b.me) - Number(a.me) || b.n - a.n).slice(0, 6).sort((a, b) => a.off - b.off).map(({ off: _o, ...x }) => x) : [];
 
-  const nowOn = await soft(circleNow(env, user.id, t), [] as CircleNow[]);
 
   const name = profile?.display_name ?? '';
   return {
-    now: nowOn,
     me: { name, first: d?.me.first ?? name.split(/\s+/)[0] ?? '', handle: profile?.handle ?? null, photo: profile?.photo_key ? mediaUrl(profile.photo_key) : null, published: profile?.status === 'published', hasProfile: !!profile },
     jump: jump.slice(0, 8), notes, mine, open,
     people: d && !d.draft ? d.people.slice(0, 8).map((r) => ({ item: r.item, why: r.why })) : [],

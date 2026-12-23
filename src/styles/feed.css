@@ -5,11 +5,13 @@
  */
 
 /* ---------- Home: the feed beside what is happening ---------- */
-.fd { display: grid; grid-template-columns: minmax(0, 600px); justify-content: center; gap: 0 56px; }
+/* The column is 680px (Bogo 2026-12-23: "slightly widening the central feed column"), and gives way first on smaller windows. */
+.fd { --fd-w: 680px; display: grid; grid-template-columns: minmax(0, var(--fd-w)); justify-content: center; gap: 0 56px; }
 .fd__main { min-width: 0; }
 .fd__side { display: none; }
 @media (min-width: 1180px) {
-  .fd { grid-template-columns: minmax(0, 600px) 300px; }
+  .app:has(> .fd) { --page-x: clamp(40px, 4vw, 64px); }
+  .pg.fd { max-width: calc(var(--fd-w) + 52px + 300px); grid-template-columns: minmax(0, var(--fd-w)) 300px; gap: 0 52px; }
   .fd__side { display: block; position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; padding-top: 58px; }
   .fd__side::-webkit-scrollbar { display: none; }
 }
@@ -221,7 +223,7 @@ dialog.sheet .fcs__to { position: sticky; bottom: 68px; z-index: 2; margin: 0 -2
 }
 
 /* ---------- One post on its own page ---------- */
-.fpg { max-width: 600px; margin-inline: auto; }
+.fpg { max-width: 680px; margin-inline: auto; }
 .fpg__back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 4px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
 .fp--single { border-bottom: 0; }
 .fp--single .fp__body { font-size: 17px; }

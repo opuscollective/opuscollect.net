@@ -283,6 +283,7 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   const covers = await db.prepare('SELECT cover_key FROM releases WHERE owner_user_id = ? AND cover_key IS NOT NULL').bind(user.id).all<{ cover_key: string }>();
   const keys = [...media.results.flatMap((r) => [r.photo_key, r.cover_key]), ...gallery.results.map((g) => g.key), ...covers.results.map((c) => c.cover_key)].filter((k): k is string => !!k);
   // Their Demos' audio (every file in a Demo they own, and files they sent to other people's Demos) leaves storage with them.
+  await import('./online').then((m) => m.forgetPresence(db, user.id)).catch(() => undefined);
   const { demoKeysOf } = await import('./demos');
   keys.push(...(await demoKeysOf(db, user.id).catch(() => [])));
   // Post pictures (served under /media while their key is known), event images and listening-party audio and video

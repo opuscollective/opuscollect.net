@@ -1,7 +1,7 @@
 /**
  * Live status on cards (Bogo 2026-11-29). Three real signals, nothing invented:
- * - Online: a published member whose session was used in the last few minutes. `readSession` refreshes
- *   `sessions.last_seen_at` on any request, and open pages call GET /api/status every two minutes while visible.
+ * - Online: a published member who was here in the last five minutes. `readSession` refreshes `sessions.last_seen_at`
+ *   on a page, a write or the shell's beat (src/scripts/presence-beat.ts), never on a page's timed API reads.
  *   A member can turn it off; then they are never listed, whatever they are doing. Offline shows nothing at all.
  * - Note: an optional short line a member sets ("Looking for R&B vocalists"). It clears itself after a day.
  * - Open now / Closed: a studio's own weekly hours and closed days, in the studio's time zone. No hours set = nothing.
@@ -14,6 +14,7 @@
  */
 import { partsIn } from '../lib/booking-time.ts';
 import type { LiveMark } from './presence.ts';
+import { HttpError } from './util.ts';
 import { isAudience, maySeeActivity, type Audience } from '../lib/session-room.ts';
 
 export const NOTE_MAX = 40;
@@ -25,13 +26,23 @@ const KEY = 'status:v1';
 interface Doc { off: string[]; quiet: string[]; conn: string[]; notes: Record<string, { t: string; at: number }> }
 export interface LiveStatus { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; /** Before it is cut down for a viewer (presence.ts `marksFor`): never sent as it is. */ creating: Record<string, LiveMark> }
 
-async function readDoc(kv: KVNamespace | undefined): Promise<Doc> {
-  try {
-    const o = JSON.parse((await kv?.get(KEY)) ?? '{}') as Partial<Doc>;
-    const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-    return { off: ids(o.off), quiet: ids(o.quiet), conn: ids(o.conn), notes: o.notes && typeof o.notes === 'object' ? o.notes : {} };
-  } catch { return { off: [], quiet: [], conn: [], notes: {} }; }
+/**
+ * The settings, with each member's own Invisible switch (member_presence, 0051) laid over the shared document.
+ * `strict` is for saving: a document that could not be read must never be written back empty.
+ */
+async function readDoc(env: Env, strict = false): Promise<Doc> {
+  const [raw, own] = await Promise.all([
+    Promise.resolve(env.WAITLIST?.get(KEY)).then((r) => JSON.parse(r ?? '{}') as Partial<Doc>).catch((e) => { if (strict) throw e; return {} as Partial<Doc>; }),
+    env.DB.prepare('SELECT user_id AS u, invisible AS i FROM member_presence WHERE invisible IS NOT NULL').all<{ u: string; i: number }>().then((r) => r.results)
+      .catch((e) => { if (strict && !/no such table/.test(String(e))) throw e; return []; }),
+  ]);
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const off = new Set(ids(raw.off));
+  for (const r of own) if (r.i) off.add(r.u); else off.delete(r.u);
+  return { off: [...off], quiet: ids(raw.quiet), conn: ids(raw.conn), notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {} };
 }
+/** Invisible includes Sessions: nobody else is told about them, whatever the Session setting says. */
+const hiddenIn = (d: Doc) => new Set([...d.quiet, ...d.off]);
 const fresh = (n: { t: string; at: number } | undefined, t: number) => (n && typeof n.t === 'string' && t - n.at < NOTE_TTL ? n.t : '');
 
 /** Whether a studio is open at `t`, from its weekly hours (minutes after local midnight) and closed days. */
@@ -45,12 +56,18 @@ export function openAt(rules: { weekday: number; start_min: number; end_min: num
 }
 
 let memo: { at: number; v: LiveStatus } | null = null;
+let offMemo = new Set<string>();
+/**
+ * User ids who turned "Show when I’m online" off (invisible). Server-side only, never sent to a browser: Online
+ * (src/server/online.ts) uses it so an invisible member is listed nowhere, even while in a public Session.
+ */
+export async function invisibleUsers(env: Env, t = Date.now()): Promise<Set<string>> { await liveStatus(env, t); return offMemo; }
 
 /** Everything live, for every card at once. Remembered for 20 seconds per Worker so a busy page costs little. */
 export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> {
   if (memo && t - memo.at < 20_000) return memo.v;
   const [doc, on, hours, closed] = await Promise.all([
-    readDoc(env.WAITLIST),
+    readDoc(env),
     env.DB.prepare(`SELECT DISTINCT p.id, p.owner_user_id AS u FROM sessions s JOIN profiles p ON p.owner_user_id = s.user_id
       WHERE s.last_seen_at > ?1 AND s.expires_at > ?2 AND p.kind = 'musician' AND p.status = 'published' LIMIT 2000`).bind(t - ONLINE_MS, t).all<{ id: string; u: string }>(),
     env.DB.prepare(`SELECT a.profile_id AS id, a.weekday, a.start_min, a.end_min, d.timezone FROM availability_rules a
@@ -60,11 +77,18 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
       .bind(new Date(t - 86_400_000).toISOString().slice(0, 10), new Date(t + 86_400_000).toISOString().slice(0, 10)).all<{ id: string; day: string }>().catch(() => ({ results: [] })),
   ]);
   const off = new Set(doc.off);
-  const quiet = new Set(doc.quiet), conn = new Set(doc.conn);
+  offMemo = off;
+  const quiet = hiddenIn(doc), conn = new Set(doc.conn);
   const locked = await import('./discord-link.ts').then((m) => m.lockedRooms(env)).catch(() => new Set<string>());
   const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, (u) => audienceOf_(quiet, conn, u), locked, t)).catch(() => ({}));
   const notes: Record<string, string> = {};
   for (const [id, n] of Object.entries(doc.notes)) { const text = fresh(n, t); if (text) notes[id] = text; }
+  // Invisible hides the note too. If its owners can't be read, no note is shown.
+  if (off.size && Object.keys(notes).length) {
+    const owners = await env.DB.prepare('SELECT id, owner_user_id AS u FROM profiles WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(Object.keys(notes)))
+      .all<{ id: string; u: string }>().then((r) => new Map(r.results.map((x) => [x.id, x.u]))).catch(() => new Map<string, string>());
+    for (const id of Object.keys(notes)) { const u = owners.get(id); if (!u || off.has(u)) delete notes[id]; }
+  }
   const byStudio = new Map<string, { tz: string; rules: { weekday: number; start_min: number; end_min: number }[] }>();
   for (const r of hours.results) (byStudio.get(r.id) ?? byStudio.set(r.id, { tz: r.timezone, rules: [] }).get(r.id)!).rules.push(r);
   const open: Record<string, boolean> = {};
@@ -81,28 +105,29 @@ const mine = (doc: Doc, userId: string, profileId: string | null, t: number) =>
 
 /** The member's own settings: their note (if still fresh), whether they show as online, whether their Session activity shows. */
 export async function myStatus(env: Env, userId: string, profileId: string | null, t = Date.now()) {
-  return mine(await readDoc(env.WAITLIST), userId, profileId, t);
+  return mine(await readDoc(env), userId, profileId, t);
 }
 
 /** Has this member hidden their activity? (Presence is then never shown to anyone else.) */
 export async function activityHidden(env: Env, userId: string): Promise<boolean> {
-  return (await readDoc(env.WAITLIST)).quiet.includes(userId);
+  return hiddenIn(await readDoc(env)).has(userId);
 }
 /**
  * For lists of a Session's people shown to someone outside it (face piles, the call list, "In this Session"): only
  * members whose setting is Everyone are drawn. Counts stay; nobody hidden is named or pictured. Most restrictive wins.
  */
 export async function activityOpen(env: Env): Promise<(userId: string) => boolean> {
-  const d = await readDoc(env.WAITLIST).catch(() => null);
+  const d = await readDoc(env, true).catch(() => null);
   if (!d) return () => false;
-  const q = new Set(d.quiet), c = new Set(d.conn);
+  const q = hiddenIn(d), c = new Set(d.conn);
   return (u) => !q.has(u) && !c.has(u);
 }
 /** May `viewerId` see that `ownerId` is in a Session? The member's own setting: everyone, connections only, nobody. */
 export async function mayViewActivity(env: Env, ownerId: string, viewerId: string | null): Promise<boolean> {
   if (!viewerId) return false;
   if (viewerId === ownerId) return true;
-  const aud = audience(await readDoc(env.WAITLIST), ownerId);
+  const d = await readDoc(env);
+  const aud = d.off.includes(ownerId) ? 'none' : audience(d, ownerId);
   if (aud !== 'connections') return aud === 'all';
   const c = await env.DB.prepare("SELECT 1 FROM connections WHERE status = 'accepted' AND ((requester_id = ?1 AND addressee_id = ?2) OR (requester_id = ?2 AND addressee_id = ?1))").bind(ownerId, viewerId).first().catch(() => null);
   return maySeeActivity(aud, false, !!c);
@@ -110,7 +135,7 @@ export async function mayViewActivity(env: Env, ownerId: string, viewerId: strin
 
 /** Save the member's note and/or their online switch. Old notes are swept out on every save. */
 export async function saveStatus(env: Env, userId: string, profileId: string | null, body: { note?: unknown; showOnline?: unknown; showActivity?: unknown; activity?: unknown }, t = Date.now()) {
-  const doc = await readDoc(env.WAITLIST);
+  const doc = await readDoc(env, true).catch(() => { throw new HttpError(503, 'That didn’t save. Try again.'); });
   if (typeof body.showOnline === 'boolean') doc.off = body.showOnline ? doc.off.filter((u) => u !== userId) : [...new Set([...doc.off, userId])];
   if (typeof body.showActivity === 'boolean') doc.quiet = body.showActivity ? doc.quiet.filter((u) => u !== userId) : [...new Set([...doc.quiet, userId])];
   if (isAudience(body.activity)) {
@@ -122,7 +147,16 @@ export async function saveStatus(env: Env, userId: string, profileId: string | n
     if (text) doc.notes[profileId] = { t: text, at: t }; else delete doc.notes[profileId];
   }
   for (const [id, n] of Object.entries(doc.notes)) if (!fresh(n, t)) delete doc.notes[id];
-  await env.WAITLIST.put(KEY, JSON.stringify(doc));
+  let own = false; // their switch is saved in their own row; before 0051 the shared document alone carries it
+  if (typeof body.showOnline === 'boolean') {
+    const i = body.showOnline ? 0 : 1;
+    own = await env.DB.prepare('INSERT INTO member_presence (user_id, invisible, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (user_id) DO UPDATE SET invisible = excluded.invisible, updated_at = excluded.updated_at').bind(userId, i, t).run()
+      .then(() => true).catch((e) => { if (!/no such table/.test(String(e))) throw e; return false; });
+  }
+  memo = null;
+  // Once the row holds the switch, a busy shared document must not report a saved switch as failed.
+  const onlySwitch = own && body.note === undefined && body.showActivity === undefined && body.activity === undefined;
+  await env.WAITLIST.put(KEY, JSON.stringify(doc)).catch((e) => { if (!onlySwitch) throw e; });
   memo = null;
   return mine(doc, userId, profileId, t);
 }
