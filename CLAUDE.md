@@ -376,7 +376,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - My choices, unconfirmed: "Your Opus" for his "Dashboard" (one name for one place); Invite kept in More; the @handle under the name; the exact inset and brightness; monochrome counts; on phones `/network` no longer lights the Home tab.
 - Checked in local Chromium only (27 interaction checks from a throwaway script: search, recents, Back, Create, composer, notifications, Messages, collapse and reload, tooltips; sizes 1100 to 1920 wide and 620 to 1080 tall; 820 and 390 unchanged). Not verified: Safari, a real device, the deployed preview, audio playing while a panel is open.
 
-## Online and live presence (Bogo 2026-12-23; PREVIEW ONLY until he approves; migration 0051 is NOT on production)
+## Online and live presence (Bogo 2026-12-23; released on his word the same day, "push all the updates and fixes to production"; migration 0051 goes on a database BEFORE this code)
 - His brief: "Introduce an Online section at the very top of Home, above the For You and Following tabs"; "Never fabricate activity or automatically imply someone is creating because they have a browser tab open"; "Listening activity and external application activity must be opt-in"; "Do not introduce Stories functionality"; Connections = "All · Online · Requests".
 - **One system.** Facts: `sessions.last_seen_at` (here in the last five minutes), `marksFor` (Sessions, with each member's audience and private masking), the invisible list and session audiences in `status:v1`, and `member_presence` (0051: a chosen status with its end, the listening opt-in and pointer). `onlineNow` in `src/server/online.ts` is the only place they are put together for a viewer; `src/lib/online.ts` holds the pure rules (`tests/online.test.ts`), `online-html.ts` the markup. Do not build another online list.
 - **Who**: accepted connections only, never followers; minus blocked, revoked and invisible. Invisible beats everything: Sessions are hidden with it on every surface (`hiddenIn` in `status.ts`), and the switch is the member's own row (`member_presence.invisible`), so no other save can undo it. A status shows only while its owner is here, and always ends (default 4 hours, at most 24).
@@ -437,7 +437,9 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
-- 2026-12-23 (10:34 AM CT): Bogo's live presence brief built on a preview (Part 1, "Online and live presence"). Supersedes the Online section on Your Opus (`circleNow`); `circle.ts` keeps only Search's `liveNow`, which now leaves out invisible members too. Production needs his approval for migration 0051 and the merge.
+- 2026-12-23 (10:34 AM CT): Bogo's live presence brief built on a preview (Part 1, "Online and live presence"). Supersedes the Online section on Your Opus (`circleNow`); `circle.ts` keeps only Search's `liveNow`, which now leaves out invisible members too. Production approved by Bogo 2026-12-23 23:39Z.
+
+- 2026-12-23 (11:19 AM CT): Bogo: "When you click on sessions it glitches to world then goes back to sessions". `/world` is a static file, so `/world?show=sessions` arrived as World and was switched by a script afterwards. Now the page and the bar say Sessions before the first paint (inline scripts in `WorldApp.astro`, `shell()` in `soft-nav.ts`), and the panel's title, button and loading shape are in the page. **A static page that has two faces by its query must choose its face inline, never in a module.** Checked frame by frame in local Chromium (1440, 390).
 
 - 2026-12-23 (10:47 AM CT): Bogo: merge Search and Discover, and a city opens in World from it (Part 1, "Desktop side bar and navigation"). He worried about "2 search bars": World's stays only as its map filter. Checked in local Chromium only.
 

@@ -134,7 +134,7 @@
     // live now or coming up. Real rows only.
     const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
     if (panel) {
-      let rows: HapRow[] = [], own: HapRow[] = [], recent: HapRow[] = [], loaded = false;
+      let rows: HapRow[] = [], own: HapRow[] = [], recent: HapRow[] = [], loaded = false, built = false;
       // The Session the member is in right now leads the page (Bogo 2026-12-15): everything about it, and its controls.
       // The same answer the rail's "In Session" block shows (SessionDock.astro, `opus:active-session`).
       type Active = { id: string; href: string; title: string; role: 'host' | 'in'; host: { name: string }; startedAt: number; people: number; capacity: number; faces: { name: string; photo: string | null }[]; private: boolean; locked: boolean | null; waiting: number; demo: { title: string; href: string } | null;
@@ -175,7 +175,7 @@
         if (a.waiting) { const w = el('a', 'sact__ask', `${a.waiting} asking to join`) as HTMLAnchorElement; w.href = a.href; card.append(w); }
         return card;
       };
-      window.addEventListener('opus:active-session', (e) => { const next = (e as CustomEvent<Active | null>).detail; const changed = JSON.stringify(next) !== JSON.stringify(active); active = next; if (changed && panel.childElementCount) draw(); });
+      window.addEventListener('opus:active-session', (e) => { const next = (e as CustomEvent<Active | null>).detail; const changed = JSON.stringify(next) !== JSON.stringify(active); active = next; if (changed && built) draw(); });
       const list = el('div', 'wses__body');
       const draw = () => {
         const now = Date.now();
@@ -216,7 +216,7 @@
         panel.replaceChildren(top, list, ...(document.documentElement.dataset.discord ? [dc] : []));
       };
       async function fill() {
-        if (!panel!.childElementCount) build();
+        if (!built) { build(); built = true; } // takes the place of the loading shape the page came with
         draw();
         const get = async (q: string) => { try { const r = await fetch('/api/live?' + q, { credentials: 'same-origin' }); return r.ok ? (await r.json() as { rows: HapRow[]; recent?: HapRow[] }) : { rows: [] }; } catch { return { rows: [] as HapRow[] }; } };
         const [all, me] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve({ rows: [] as HapRow[], recent: [] as HapRow[] })]);
@@ -236,7 +236,8 @@
       }
       addEventListener('popstate', () => setOn(new URLSearchParams(location.search).get('show') === 'sessions', false));
       window.addEventListener('opus:sessions', (e) => setOn(!!(e as CustomEvent<boolean>).detail));
-      if (new URLSearchParams(location.search).get('show') === 'sessions') setOn(true, false);
+      // Opened as Sessions: the page already says so before its first paint (WorldApp.astro), so only the rows are asked for.
+      if (new URLSearchParams(location.search).get('show') === 'sessions') { if (world.hasAttribute('data-sessions')) { panel.hidden = false; void fill(); } else setOn(true, false); }
     }
 
     wrap.querySelectorAll('[data-livex-close]').forEach((b) => b.addEventListener('click', close));

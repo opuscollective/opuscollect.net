@@ -41,6 +41,13 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
     {/* Phones open on the list, so say so before the first paint: the sheet then never starts as a peek at the bottom and slides up (layout shift). Same rule as `fit` in world-page.ts. */}
     <script is:inline>
       if (matchMedia('(max-width: 860px)').matches && !/[?&]view=(map|split)/.test(location.search)) document.currentScript.parentElement.dataset.view = 'list';
+      // Sessions is this same page with ?show=sessions, and the page is a static file that cannot know that: say so
+      // before the first paint, here and on the bar, so World is never seen on the way to Sessions.
+      if (new URLSearchParams(location.search).get('show') === 'sessions') {
+        document.currentScript.parentElement.setAttribute('data-sessions', '');
+        document.querySelectorAll('#app-rail a[href="/world"]').forEach(function (a) { a.removeAttribute('aria-current'); });
+        document.querySelectorAll('#app-rail [data-rail-sessions]').forEach(function (a) { a.setAttribute('aria-current', 'page'); });
+      }
     </script>
 
     <div class="world__map" data-map aria-label="Interactive map of Opus members. Use the list for keyboard navigation." role="region">
@@ -231,8 +238,14 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         </div>
       )}
 
-      <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). -->
-      <section class="wses" data-sessions-panel hidden aria-label="Sessions"></section>
+      <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). It opens in the shape of what is coming. -->
+      <section class="wses" data-sessions-panel hidden aria-label="Sessions">
+        <div class="wses__top"><h2 class="wses__title">Sessions</h2><a class="btn-app wses__start" href="/sessions/new">Start session</a></div>
+        <div class="wses__body"><div class="sx-list">{[0, 1, 2].map(() => <div class="skel" style="height: 76px"></div>)}</div></div>
+      </section>
+      <script is:inline>
+        if (document.currentScript.closest('[data-world]').hasAttribute('data-sessions')) document.currentScript.previousElementSibling.hidden = false;
+      </script>
       <div class="wp__results" id="world-results" data-results tabindex="-1">
         {/* Loading is drawn in the shape of what comes first, people (World is people first): the same tile classes as a
             real person, a circle and two lines, three across, so nothing changes size when they arrive. */}
