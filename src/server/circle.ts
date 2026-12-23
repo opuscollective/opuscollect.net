@@ -42,3 +42,30 @@ export async function circleNow(env: Env, viewerId: string, t = Date.now()): Pro
   }
   return out.sort((a, b) => Number(b.live) - Number(a.live) || a.name.localeCompare(b.name)).slice(0, CIRCLE_MAX);
 }
+
+export const LIVE_MAX = 12;
+
+/**
+ * Discover's people row (Bogo 2026-12-23: "It show people that are live in a session too"): every member who is in a
+ * PUBLIC Session right now, hosts and the people in it, whoever they are to the viewer. The same marks as everywhere
+ * else, cut down by the same rules (`marksFor`: each member's own audience setting), and a private Session is never
+ * here in any form, not even masked. Blocked and revoked members and the viewer are left out. Nothing is stored.
+ */
+export async function liveNow(env: Env, viewerId: string, t = Date.now()): Promise<CircleNow[]> {
+  const all = await liveStatus(env, t);
+  if (!Object.keys(all.creating).length) return [];
+  const [marks, hide] = await Promise.all([marksFor(env.DB, all.creating, viewerId), hiddenOwners(env, viewerId)]);
+  const open = Object.entries(marks).filter(([pid, m]) => m.s && !m.p && all.creating[pid]?.u !== viewerId && !hide.has(all.creating[pid]?.u ?? ''));
+  if (!open.length) return [];
+  // Hosts first, then the fuller rooms.
+  const pick = open.sort((a, b) => (b[1].h ?? 0) - (a[1].h ?? 0) || (b[1].n ?? 0) - (a[1].n ?? 0)).slice(0, LIVE_MAX);
+  const { results } = await env.DB.prepare('SELECT id, handle, display_name, photo_key, verification FROM profiles WHERE id IN (' + pick.map(() => '?').join(',') + ") AND kind = 'musician' AND status = 'published'")
+    .bind(...pick.map(([pid]) => pid)).all<{ id: string; handle: string; display_name: string; photo_key: string | null; verification: string | null }>();
+  const by = new Map(results.map((r) => [r.id, r]));
+  const out: CircleNow[] = [];
+  for (const [pid, m] of pick) {
+    const r = by.get(pid);
+    if (r) out.push({ pid, name: r.display_name, photo: r.photo_key ? mediaUrl(r.photo_key) : null, verified: r.verification === 'verified', href: '/sessions/' + m.s, line: m.t || presenceLabel(m), live: true });
+  }
+  return out;
+}

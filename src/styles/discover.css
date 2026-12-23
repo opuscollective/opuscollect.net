@@ -314,3 +314,46 @@
 .dv-ppl small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Touch: the hide control on a cover is small to the eye, still a full target. */
 @media (hover: none) { .dv-wk .dv-x--on, .dv-st .dv-x--on { width: 28px; height: 28px; } .dv-wk .dv-x--on svg, .dv-st .dv-x--on svg { width: 14px; height: 14px; } .dv-wk .dv-x--on::after, .dv-st .dv-x--on::after { inset: -8px; } }
+
+/* ── Search with suggestions (Bogo 2026-12-23: "just a search and then have suggested content on the search. Kinda
+   like instagram"). The field leads the page with Your interests beside it; under the scopes, one row of people and
+   one grid of pictures. No headings: a tile is its picture, a small mark for what it is, and its name. */
+.dv-find { margin-top: 0; }
+.dx-top { display: flex; align-items: center; gap: var(--s-2); }
+.dx-top .dv-find__f { flex: 1; min-width: 0; }
+.dx-top .dv__tune { flex: none; margin-right: -8px; }
+.dv .dx-ppl { margin-top: var(--s-2); gap: 14px; padding-top: 5px; } /* room for the Live ring: a scrolling row clips what stands outside it */
+.dx-ppl a.is-live .dv-ppl__ph { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+.dx-ppl a.is-live small { color: var(--now); font-weight: var(--fw-title); }
+.dx-ppl li.is-hidden { display: none; }
+.dx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: 4px; margin: var(--s-5) 0 0; padding: 0; list-style: none; }
+.dx-t { position: relative; aspect-ratio: 1; min-width: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--fill); }
+.dx-t--lg { grid-column: span 2; grid-row: span 2; }
+.dx-t__a { position: absolute; inset: 0; display: block; color: #fff; text-decoration: none; }
+.dx-t__pic { position: absolute; inset: 0; background: var(--fill-2) center / cover no-repeat; transition: transform var(--m-control) var(--m-ease); }
+.dx-t--studio .dx-t__pic { background-position: center; }
+.dx-t__a::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
+.dx-t__k { position: absolute; z-index: 1; top: 8px; left: 8px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(10, 10, 10, .5); color: #fff; }
+.dx-t__c { position: absolute; z-index: 1; left: 10px; right: 10px; bottom: 8px; display: grid; gap: 1px; }
+.dx-t__c b { font-size: var(--fs-meta); font-weight: var(--fw-title); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-t__c small { display: none; font-size: var(--fs-meta); opacity: .86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-t--lg .dx-t__c { left: 14px; right: 14px; bottom: 12px; }
+.dx-t--lg .dx-t__c b { font-size: var(--fs-sec); letter-spacing: -.01em; }
+.dx-t--lg .dx-t__c small { display: block; }
+.dx-t__a:focus-visible { outline: var(--focus-ring); outline-offset: -3px; border-radius: inherit; }
+.dx-t:active .dx-t__pic { transform: scale(var(--m-press)); }
+.dx-t.is-hidden { aspect-ratio: auto; min-height: 0; background: none; }
+.dx-t .dv-x--on { z-index: 2; top: 4px; right: 4px; }
+/* The hide control waits for a pointer; on touch a tile is only its picture. */
+@media (hover: hover) { .dx-t .dv-x--on { opacity: 0; transition: opacity var(--m-hover) ease; } .dx-t:hover .dv-x--on, .dx-t .dv-x--on:focus-visible { opacity: 1; } .dx-t:hover .dx-t__pic { transform: scale(1.03); } }
+@media (hover: none) { .dx-t .dv-x--on { display: none; } }
+/* Phones: the grid runs edge to edge with hairline gaps, like a wall of pictures. */
+@media (max-width: 640px) {
+  .dx-grid { gap: 2px; margin-inline: calc(var(--page-x) * -1); }
+  .dx-t { border-radius: 0; }
+  .dx-t__k { top: 6px; left: 6px; width: 24px; height: 24px; }
+  .dx-t__c { left: 8px; right: 8px; bottom: 6px; }
+}
+@media (max-width: 640px) { .dv .dx-ppl { margin-inline: calc(var(--page-x) * -1); padding-inline: var(--page-x); } }
+/* Desktop: four across, so the lead is half the column and more of the wall is in the first screen. */
+@media (min-width: 961px) { .dx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
