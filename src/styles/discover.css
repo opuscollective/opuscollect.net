@@ -322,7 +322,7 @@
 .dx-top { display: flex; align-items: center; gap: var(--s-2); }
 .dx-top .dv-find__f { flex: 1; min-width: 0; }
 .dx-top .dv__tune { flex: none; margin-right: -8px; }
-.dv .dx-ppl { margin-top: var(--s-2); gap: 14px; }
+.dv .dx-ppl { margin-top: var(--s-2); gap: 14px; padding-top: 5px; } /* room for the Live ring: a scrolling row clips what stands outside it */
 .dx-ppl a.is-live .dv-ppl__ph { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
 .dx-ppl a.is-live small { color: var(--now); font-weight: var(--fw-title); }
 .dx-ppl li.is-hidden { display: none; }

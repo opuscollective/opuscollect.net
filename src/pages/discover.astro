@@ -14,6 +14,7 @@ import { SCOPES } from '@/lib/discover-search';
 import { soundCover } from '@/lib/sound-cover';
 import { INTENTS } from '@/lib/intent';
 import { discover, type DemoItem } from '@/server/discover';
+import { liveNow } from '@/server/circle';
 import { FIRST_RUN, emptyAction, getIntent, nextSteps, quickActions, type Action } from '@/server/next-steps';
 import '@/styles/app.css';
 import '@/styles/discover.css';
@@ -42,14 +43,19 @@ const inLine = (taken: number, spots: number) => (taken ? taken + ' of ' + spots
 const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 // The page's light is the artwork of what leads it; no artwork, no light.
 const glow = d?.lead?.item.card.art ?? null;
-// The row of circles: hosts of what is live first (red ring, to the Session), then newcomers, then people ranked for this member.
+// The row of circles: everyone live in a public Session first (red ring, to the Session), then newcomers, then people ranked for this member.
 type Circle = { key: string; href: string; photo: string | null; name: string; line: string; live: boolean };
 const circles: Circle[] = [];
 if (d) {
   const seen = new Set<string>();
-  for (const { item: s } of d.live) circles.push({ key: s.key, href: s.href, photo: s.host.photo, name: s.hostName, line: s.title, live: true });
+  // Everyone in a public Session right now (hosts and the people in it), each as their own setting allows.
+  const inSession = await liveNow(env, user.id).catch(() => []);
+  const liveIn = new Set<string>(), livePid = new Set<string>();
+  for (const c of inSession) { liveIn.add(c.href); livePid.add(c.pid); circles.push({ key: 'live:' + c.pid, href: c.href, photo: c.photo, name: c.name, line: c.line, live: true }); }
+  // A live Session nobody above stands for still shows its host.
+  for (const { item: s } of d.live) if (!liveIn.has(s.href)) circles.push({ key: s.key, href: s.href, photo: s.host.photo, name: s.hostName, line: s.title, live: true });
   for (const p of [...d.newcomers, ...d.people.map((r) => r.item)]) {
-    if (seen.has(p.key)) continue;
+    if (seen.has(p.key) || livePid.has(p.pid)) continue;
     seen.add(p.key);
     circles.push({ key: p.key, href: p.href, photo: p.photo, name: p.name, line: p.specialtyLabel || p.city, live: false });
   }
