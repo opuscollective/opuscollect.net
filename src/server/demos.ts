@@ -731,6 +731,21 @@ const card = (r: CardRow, viewerId: string, k?: string | null): DemoCard => ({
   current: r.f_id ? { id: r.f_id, ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: fileSrc(r.id, r.f_id), versionNo: r.f_no } : null,
 });
 
+/**
+ * Public sounds by id, for a post that shares one (src/server/feed.ts). The same rule as `listPublicDemos`: public,
+ * active, a confirmed owner with a published profile, nobody blocked either way. A sound that stops being public
+ * simply stops coming back, so the post shows no attachment.
+ */
+export async function publicDemoCards(db: D1Database, viewer: SessionUser | null, ids: string[]): Promise<DemoCard[]> {
+  const list = [...new Set(ids)].slice(0, 60);
+  if (!list.length || !viewer?.emailVerified || !(await demosReady(db))) return [];
+  const { results } = await db.prepare(`${CARD}
+    WHERE d.visibility = 'public' AND d.status = 'active' AND pp.id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = d.owner_user_id) OR (k.blocker_id = d.owner_user_id AND k.blocked_id = ?1))
+      AND d.id IN (${list.map((_, i) => '?' + (i + 2)).join(',')})`).bind(viewer.id, ...list).all<CardRow>();
+  return results.map((r) => card(r, viewer.id));
+}
+
 export interface SoundFilter {
   kinds?: string[]; bpmMin?: number; bpmMax?: number; key?: string; genre?: string; mood?: string; instrument?: string;
   /** Only sounds that ask for people. */

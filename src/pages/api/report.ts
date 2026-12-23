@@ -6,7 +6,7 @@ import { HttpError, fail, json, readJson } from '@/server/util';
 export const prerender = false;
 
 /**
- * POST /api/report { kind: 'profile'|'work'|'demo'|'session'|'post', id, reason, note }: a member reports something.
+ * POST /api/report { kind: 'profile'|'work'|'demo'|'session'|'post'|'comment', id, reason, note }: a member reports something.
  * POST /api/report { resolve: <report id>, action: 'hide'|'dismiss' }: a moderator answers it.
  */
 export const POST: APIRoute = async ({ locals, request, url }) => {

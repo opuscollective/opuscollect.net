@@ -20,6 +20,12 @@ const KINDS: Record<string, Maker> = {
   credit_added: (d, id) => ({ line: `added a credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
   booking_request: (d) => ({ line: `asked to book ${t(d, 'your studio')}`, act: 'Answer', href: d.href || '/business' }),
   booking_answer: (d) => ({ line: `answered your booking at ${t(d, 'the studio')}`, act: 'Open', href: d.href || '/account/bookings' }),
+  // The feed (sent by src/server/feed.ts and posts.ts). None of these waits for an answer and none is emailed.
+  follow: (d) => ({ line: 'followed you', act: 'View', href: d.href || '/network' }),
+  post_like: (d, id) => ({ line: 'liked your post', act: 'View', href: d.href || `/p/${id}` }),
+  post_comment: (d, id) => ({ line: 'commented on your post', act: 'Read', href: d.href || `/p/${id}` }),
+  post_reply: (d, id) => ({ line: 'replied to your comment', act: 'Read', href: d.href || `/p/${id}` }),
+  post_repost: (d, id) => ({ line: 'reposted your post', act: 'View', href: d.href || `/p/${id}` }),
   // Demos (sent by src/server/demos.ts).
   demo_contribute_request: (d, id) => ({ line: `asked to contribute to ${t(d, 'your sound')}`, act: 'Answer', href: d.href || `/sounds/${id}` }),
   demo_session_request: (d, id) => ({ line: `asked for a session on ${t(d, 'your sound')}`, act: 'Answer', href: d.href || `/sounds/${id}` }),

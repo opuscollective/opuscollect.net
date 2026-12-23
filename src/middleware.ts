@@ -36,7 +36,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   // State-changing API calls must come from our own pages (defence in depth alongside SameSite cookies).
   if (ctx.url.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method)) {
     const origin = ctx.request.headers.get('origin');
-    if (origin && origin !== ctx.url.origin) {
+    // Browsers send Origin on every cross-site write; where one arrives without it, the browser's own
+    // Sec-Fetch-Site says where the request came from. A request with neither is not from a page (a script or a
+    // webhook), carries no member's cookies by itself (they are SameSite=Lax), and is judged by its own credentials.
+    const site = ctx.request.headers.get('sec-fetch-site');
+    if ((origin && origin !== ctx.url.origin) || (!origin && site && site !== 'same-origin' && site !== 'none')) {
       return new Response(JSON.stringify({ error: 'Cross-site request blocked.' }), { status: 403, headers: { 'content-type': 'application/json' } });
     }
   }

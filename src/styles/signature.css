@@ -324,3 +324,74 @@ html .hj-amb i.is-on { opacity: .26; }
 html[data-theme='dark'] .atmos i { opacity: .3; }
 html[data-theme='dark'] .hj-amb i.is-on { opacity: .32; }
 @media (prefers-color-scheme: dark) { html:not([data-theme]) .atmos i { opacity: .3; } html:not([data-theme]) .hj-amb i.is-on { opacity: .32; } }
+/* ============================================================================================================
+   Phones: ONE navigation, the floating glass tab bar (Bogo 2026-12-18: a drawer and a tab bar together "feels
+   messy... too much going on"; "you can drag the icon from where it's on to the next. It's like a magnifying
+   glass almost"; "that design is timeless... and it's familiar with people").
+   The bar is the capsule above; where you are is a lens of lighter glass the size of the whole tab (the same
+   `.rail__lens` element as the desktop side bar, placed and carried by AppRail). Tap a tab and it springs
+   there; press and slide and it comes with the finger, a little larger, enlarging the icon under it, and
+   settles on the nearest tab on release. Five icons, no words under them (each keeps its name for
+   screen readers): Home, Discover, World, Sounds, Sessions.
+   ============================================================================================================ */
+/* A waiting Session invitation or request is a dot on the Sessions tab (phones and tablets; it used to sit on the menu button). */
+.rail__b--dot { top: -2px; right: 8px; min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; }
+@media (min-width: 961px) { .rail .rail__b--dot { display: none; } }
+@media (max-width: 960px) {
+  /* The bar is chrome, not content: nothing on it is selected, called out, dragged out or flashed by a tap. */
+  html.is-signed-in .rail, html.is-signed-in .mtop { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html.is-signed-in .rail a { -webkit-user-drag: none; }
+}
+@media (max-width: 640px) {
+  html.is-signed-in .rail { height: 62px; padding: 4px; border-radius: 31px; touch-action: none; box-shadow: var(--sig-liquid-edge, var(--sig-glass-edge));
+    background: var(--sig-liquid, var(--sig-glass)); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); }
+  html.is-signed-in.has-sdock .rail { height: 62px; }
+  /* the page shows through the glass: what scrolls under the bar is dimmed only at the very foot */
+  html.is-signed-in body::after { height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 78%, transparent)); }
+  html.is-signed-in .rail .rail__i { gap: 2px; min-height: 0; height: 100%; border-radius: 27px; }
+  /* no pill behind the icon: the lens is the mark, and the icon keeps the page's ink on it */
+  html.is-signed-in .rail .rail__ic { width: 34px; height: 34px; transition: transform calc(260ms * var(--m-scale)) var(--m-pop, ease); }
+  :is(html, #_).is-signed-in .rail .rail__i[aria-current] .rail__ic { background: none; box-shadow: none; color: inherit; }
+  html.is-signed-in .rail .rail__l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html.is-signed-in .rail .rail__ic svg:not(.opus-mark) { width: 25px; height: 25px; }
+  html.is-signed-in .rail { left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); }
+  html.is-signed-in .rail .rail__lens { border-radius: 27px; background: var(--sig-lens); box-shadow: var(--sig-lens-edge);
+    transition: transform var(--m-travel) var(--m-pop), width calc(300ms * var(--m-scale)) var(--m-arrive), height calc(300ms * var(--m-scale)) var(--m-arrive), opacity var(--m-hover) ease, background-color var(--m-hover) ease; }
+  /* until the lens has been placed, the tab carries the same glass itself */
+  html.is-signed-in .rail:not([data-lens]) .rail__i[aria-current]:not(.rail__brand) { background: var(--sig-lens); box-shadow: var(--sig-lens-edge); }
+  /* In the hand: it follows the finger with no delay, larger and clearer, like a glass held over the bar. */
+  html.is-signed-in .rail.is-drag .rail__lens { transition: background-color var(--m-hover) ease, box-shadow var(--m-hover) ease; background: color-mix(in srgb, var(--sig-lens) 78%, transparent);
+    box-shadow: var(--sig-lens-edge), 0 10px 26px -10px rgba(0, 0, 0, .5); }
+  html.is-signed-in .rail.is-drag .rail__i { color: var(--text-2); }
+  html.is-signed-in .rail.is-drag .rail__i.is-near { color: var(--text); }
+  html.is-signed-in .rail.is-drag .rail__i.is-near .rail__ic { transform: scale(1.22); }
+  html.is-signed-in .rail .rail__i:active .rail__ic { transform: scale(.94); }
+  html.is-signed-in .rail.is-drag .rail__i:active .rail__ic { transform: none; }
+  html.is-signed-in .rail.is-drag .rail__i.is-near:active .rail__ic { transform: scale(1.22); }
+}
+@media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__ic { transition: none; } }
+
+/* ============================================================================================================
+   From the home screen Opus is an app (Bogo 2026-12-18: "it doesn't feel like a native app whenever I'm
+   within the app"). Everywhere: no grey flash on a tap, no double-tap zoom, type that keeps its size when the
+   phone turns. Installed (`display-mode: standalone`): the page does not rubber-band past its ends, a long press
+   on a link or picture opens no browser preview, and the bars' words are not selectable. What people write and
+   read (fields, messages, bios) stays selectable.
+   ============================================================================================================ */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+.sb-shade { display: none; }
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+  a, img, button, summary, label { -webkit-touch-callout: none; }
+  a, button, summary, .btn-app, .tabs, .chip, .rowi, .menu__row, .pg-head, .sec-head, nav { -webkit-user-select: none; user-select: none; }
+  img { -webkit-user-drag: none; }
+  /* The page runs under the status bar (black-translucent). Members' top bar already keeps clear of it; a visitor's
+     page is moved down by the same amount, and that strip is the page's own colour. iPhone writes the clock in white
+     there whatever the theme, so in the light theme the strip is black. */
+  html:not(.is-signed-in) body { padding-top: env(safe-area-inset-top); }
+  @supports (-webkit-touch-callout: none) {
+    .sb-shade { display: block; position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); pointer-events: none; }
+    html:not(.is-signed-in) .sb-shade { background: var(--bg); }
+    html[data-theme='light'] .sb-shade { background: #0a0a0a; }
+  }
+}

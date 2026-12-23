@@ -1,0 +1,42 @@
+---
+/**
+ * The two sheets every feed page shares: the composer (#fd-new, opened by any [data-sheet-open="fd-new"]) and the
+ * comments (#fd-comments, opened by a post's comment button). Behaviour: src/scripts/feed.ts.
+ */
+import Comments from './Comments.astro';
+import { facePic } from '@/lib/person';
+import { ACCEPT } from '@/lib/demos';
+interface Props { photo: string | null; composer?: boolean }
+const { photo, composer = true } = Astro.props;
+const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+---
+{composer && (
+  <dialog class="sheet fnew" id="fd-new" aria-labelledby="fd-new-h">
+    <header class="sheet__head"><h2 id="fd-new-h">New post</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
+    <div class="sheet__body">
+      <div class="fnew__me">
+        <Fragment set:html={facePic(photo)} />
+        <textarea class="fnew__text" data-new-text rows="3" placeholder="What are you making?" aria-label="Your post"></textarea>
+      </div>
+      <div class="fnew__pics" data-new-pics></div>
+      <div class="fnew__chip" data-new-chip hidden></div>
+      <div class="fnew__attach" data-new-attach hidden></div>
+      <p class="fnew__err" data-new-err role="alert" hidden></p>
+      <input type="file" accept="image/*" multiple hidden data-new-pic-in />
+      <input type="file" accept={ACCEPT} hidden data-new-aud-in />
+    </div>
+    <footer class="sheet__foot">
+      <div class="fnew__foot">
+        <button class="fnew__tool" type="button" data-new-pic aria-label="Add photos" title="Photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="9" cy="10" r="1.700"/><path d="M4 17l4.500-4.500 3.500 3.500 3-3 5 5"/></svg></button>
+        <button class="fnew__tool" type="button" data-new-aud aria-label="Add audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></button>
+        <button class="fnew__tool" type="button" data-new-ref aria-label="Share a sound or release" title="Your sounds and releases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/></svg></button>
+        <span class="fnew__count" data-new-count aria-live="polite"></span>
+        <button class="btn-app" type="button" data-new-send disabled>Post</button>
+      </div>
+    </footer>
+  </dialog>
+)}
+<dialog class="sheet" id="fd-comments" aria-labelledby="fd-com-h">
+  <header class="sheet__head"><h2 id="fd-com-h">Comments</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
+  <div class="sheet__body"><Comments /></div>
+</dialog>

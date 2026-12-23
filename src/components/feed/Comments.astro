@@ -1,0 +1,15 @@
+---
+/** One comments block: the list, more, who is being answered, and the field. `auto` loads at once (the post's page). Behaviour: src/scripts/feed.ts. */
+interface Props { post?: string; auto?: boolean }
+const { post = '', auto = false } = Astro.props;
+---
+<div class="fcs" data-comments data-post={post} data-auto={auto ? '' : undefined}>
+  <div class="fcs__list" data-c-list></div>
+  <p class="fcs__none">No comments yet.</p>
+  <button class="fcs__more" type="button" data-c-more hidden>More comments</button>
+  <div class="fcs__to" data-c-to hidden><span data-c-to-name></span><button type="button">Cancel</button></div>
+  <form class="fcs__form" data-c-form>
+    <textarea rows="1" maxlength="500" placeholder="Add a comment" aria-label="Add a comment"></textarea>
+    <button class="btn-app btn-app--sm" type="submit" disabled>Post</button>
+  </form>
+</div>

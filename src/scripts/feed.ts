@@ -1,0 +1,461 @@
+/**
+ * The feed in the browser: answering a post (like, comment, repost, save, share, the "···" menu), audio through the
+ * shell's player, pictures whole, more posts as the page nears its end, the composer and the comments sheet.
+ * Markup is src/lib/feed-html.ts; the sheets are FeedKit.astro.
+ *
+ * A page calls `initFeed()` once it is drawn. It may run many times in one document (members move between places
+ * without a reload), so every listener sits on the page's own elements, which are replaced with the page; the one
+ * window listener (the player's state) is wired once and looks the page up each time, holding on to nothing.
+ */
+import { POSTS } from '@/lib/posts';
+import { FEED } from '@/lib/feed';
+import { clock } from '@/lib/demos';
+import { confirmSheet } from './confirm-sheet';
+
+interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
+interface PlayerState { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string }
+interface Player { play(t: Track): void; pause(): void; toggle(t?: Track): void; seek(f: number): void; close(): void; state(): PlayerState }
+type W = Window & { opusPlayer?: Player; opusToast?: (t: string, o?: { error?: boolean }) => void; __feedPlayerWired?: boolean };
+const w = window as W;
+const toast = (t: string, error = false) => w.opusToast?.(t, error ? { error: true } : undefined);
+
+async function api<T = Record<string, unknown>>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const o: RequestInit = { credentials: 'same-origin', ...init };
+  if (init?.json !== undefined) { o.method = o.method ?? 'POST'; o.headers = { 'content-type': 'application/json', ...(o.headers ?? {}) }; o.body = JSON.stringify(init.json); }
+  const r = await fetch(url, o);
+  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  return data;
+}
+const countLabel = (n: number) => (n <= 0 ? '' : n < 1000 ? String(n) : n < 10_000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : Math.round(n / 1000) + 'K');
+const setCount = (btn: Element | null, n: number | undefined) => { const s = btn?.querySelector('[data-n]'); if (s && typeof n === 'number') s.textContent = countLabel(n); };
+const readCount = (btn: Element | null) => { const s = btn?.querySelector('[data-n]')?.textContent ?? ''; return /^\d+$/.test(s) ? Number(s) : null; };
+const closeMenus = (root: ParentNode) => root.querySelectorAll<HTMLDetailsElement>('details.fp__more[open]').forEach((d) => (d.open = false));
+
+/* ---------- audio: every sound on the page mirrors the shell's player ---------- */
+const trackOf = (el: HTMLElement): Track => ({ src: new URL(el.dataset.src ?? '', location.href).pathname + new URL(el.dataset.src ?? '', location.href).search, title: el.dataset.title ?? '', by: el.dataset.by ?? '', cover: el.dataset.cover ?? '', href: el.dataset.href ?? '', ms: Number(el.dataset.ms) || 0 });
+function paintAudio(s: PlayerState) {
+  document.querySelectorAll<HTMLElement>('[data-audio]').forEach((el) => {
+    const mine = !!s.src && trackOf(el).src === s.src;
+    el.dataset.state = mine ? (s.playing ? 'playing' : s.loading ? 'loading' : 'paused') : 'idle';
+    const on = el.querySelector<HTMLElement>('[data-fa-on]'), time = el.querySelector<HTMLElement>('[data-fa-time]'), seek = el.querySelector<HTMLElement>('[data-fa-seek]');
+    const total = (Number(el.dataset.ms) || 0) / 1000;
+    const f = mine && s.d ? Math.min(1, s.t / s.d) : 0;
+    if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`;
+    if (time) time.textContent = mine && (s.t > 0 || s.playing) ? clock(s.t * 1000) : clock(total * 1000);
+    if (seek) { seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0))); seek.setAttribute('aria-valuetext', clock((mine ? s.t : 0) * 1000) + ' of ' + clock(total * 1000)); }
+    el.querySelector('.fa__ctl')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
+  });
+}
+function wirePlayer() {
+  if (w.__feedPlayerWired) return;
+  w.__feedPlayerWired = true;
+  window.addEventListener('opus:player', (e) => paintAudio((e as CustomEvent<PlayerState>).detail));
+}
+function audioClick(t: HTMLElement, e: MouseEvent): boolean {
+  const el = t.closest<HTMLElement>('[data-audio]');
+  if (!el || !w.opusPlayer) return false;
+  if (t.closest('[data-fa-play]')) { w.opusPlayer.toggle(trackOf(el)); return true; }
+  const seek = t.closest<HTMLElement>('[data-fa-seek]');
+  if (seek) {
+    const r = seek.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    const tr = trackOf(el);
+    if (w.opusPlayer.state().src !== tr.src) w.opusPlayer.play(tr);
+    // A sound that has not started yet cannot be moved; it starts, then moves once it knows its length.
+    const go = () => w.opusPlayer!.seek(f);
+    if (w.opusPlayer.state().d) go(); else setTimeout(go, 400);
+    return true;
+  }
+  return false;
+}
+function audioKey(e: KeyboardEvent) {
+  const seek = (e.target as Element | null)?.closest?.<HTMLElement>('[data-fa-seek]');
+  const el = seek?.closest<HTMLElement>('[data-audio]');
+  if (!seek || !el || !w.opusPlayer) return;
+  const s = w.opusPlayer.state(), mine = s.src === trackOf(el).src;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); w.opusPlayer.toggle(trackOf(el)); return; }
+  if (!mine || !s.d) return;
+  const step = e.shiftKey ? 15 : 5;
+  const to = e.key === 'ArrowRight' ? s.t + step : e.key === 'ArrowLeft' ? s.t - step : e.key === 'Home' ? 0 : e.key === 'End' ? s.d - 1 : null;
+  if (to === null) return;
+  e.preventDefault();
+  w.opusPlayer.seek(Math.max(0, Math.min(1, to / s.d)));
+}
+
+/* ---------- a picture, whole ---------- */
+function openPicture(src: string) {
+  const d = document.createElement('dialog');
+  d.className = 'fpv';
+  d.innerHTML = '<img alt="" /><button class="fpv__x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>';
+  d.querySelector('img')!.src = src;
+  d.addEventListener('click', () => d.close());
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+}
+
+/* ---------- following ---------- */
+export async function follow(handle: string, on: boolean): Promise<boolean> {
+  const r = await api<{ following: boolean }>('/api/follow', { json: { handle, on } });
+  // Every Follow control for this person on the page says the same thing.
+  document.querySelectorAll<HTMLElement>(`[data-follow][data-handle="${CSS.escape(handle)}"], [data-act="follow"][data-handle="${CSS.escape(handle)}"]`).forEach((b) => {
+    b.setAttribute('aria-pressed', String(r.following));
+    const name = b.dataset.name;
+    if (b.matches('.menu__row')) b.textContent = (r.following ? 'Unfollow ' : 'Follow ') + (b.textContent ?? '').replace(/^(Unfollow|Follow)\s/, '');
+    else b.textContent = r.following ? 'Following' : name ? 'Follow ' + name : 'Follow';
+  });
+  return r.following;
+}
+
+/* ---------- comments ---------- */
+interface CommentItem { id: string; parent: string | null; html: string }
+function place(list: HTMLElement, c: CommentItem) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = c.html.trim();
+  const node = tpl.content.firstElementChild as HTMLElement | null;
+  if (!node || list.querySelector(`[data-c="${CSS.escape(c.id)}"]`)) return;
+  if (c.parent) {
+    // After the parent and the replies already under it.
+    let after = list.querySelector<HTMLElement>(`[data-c="${CSS.escape(c.parent)}"]`);
+    if (after) { while (after.nextElementSibling?.getAttribute('data-parent') === c.parent) after = after.nextElementSibling as HTMLElement; after.after(node); return; }
+  }
+  list.append(node);
+}
+/** Wires one comments block (`[data-comments]`) to a post. Used by the sheet and by the post's own page. */
+function bindComments(box: HTMLElement) {
+  if (box.dataset.bound) return;
+  box.dataset.bound = '1';
+  const list = box.querySelector<HTMLElement>('[data-c-list]')!, more = box.querySelector<HTMLButtonElement>('[data-c-more]')!;
+  const form = box.querySelector<HTMLFormElement>('[data-c-form]')!, input = form.querySelector<HTMLTextAreaElement>('textarea')!, send = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const to = box.querySelector<HTMLElement>('[data-c-to]')!, toName = to.querySelector<HTMLElement>('[data-c-to-name]')!;
+  let next: string | null = null, parent = '';
+  const id = () => box.dataset.post ?? '';
+  const setReply = (cid: string, name: string) => { parent = cid; to.hidden = !cid; toName.textContent = name; if (cid) input.focus(); };
+  const load = async (first: boolean) => {
+    if (!id()) return;
+    const post = id();
+    try {
+      const r = await api<{ items: CommentItem[]; next: string | null }>(`/api/posts/${encodeURIComponent(post)}/comments${!first && next ? '?cursor=' + encodeURIComponent(next) : ''}`);
+      if (post !== id()) return; // the sheet moved on to another post
+      if (first) list.innerHTML = '';
+      r.items.forEach((c) => place(list, c));
+      next = r.next; more.hidden = !next;
+    } catch (e) { toast((e as Error).message, true); }
+  };
+  (box as HTMLElement & { loadComments?: (post: string) => void }).loadComments = (post: string) => { box.dataset.post = post; list.innerHTML = ''; next = null; more.hidden = true; setReply('', ''); input.value = ''; void load(true); };
+  more.addEventListener('click', () => void load(false));
+  to.querySelector('button')?.addEventListener('click', () => setReply('', ''));
+  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; send.disabled = !input.value.trim(); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = input.value.trim();
+    if (!body || send.dataset.busy) return;
+    send.dataset.busy = '1';
+    try {
+      const r = await api<CommentItem & { comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments`, { json: { body, parent: parent || undefined } });
+      place(list, r);
+      input.value = ''; input.style.height = 'auto'; send.disabled = true; setReply('', '');
+      list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
+    } catch (err) { toast((err as Error).message, true); }
+    delete send.dataset.busy;
+  });
+  list.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement, row = t.closest<HTMLElement>('[data-c]');
+    if (!row) return;
+    if (t.closest('[data-c-reply]')) { setReply(row.dataset.parent || row.dataset.c!, 'Replying to ' + (t.closest<HTMLElement>('[data-c-reply]')!.dataset.name ?? '')); return; }
+    if (t.closest('[data-c-remove]')) {
+      if (!(await confirmSheet({ title: 'Delete this comment?', text: 'Replies to it are removed with it.', yes: 'Delete' }))) return;
+      try {
+        const r = await api<{ comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments?c=${encodeURIComponent(row.dataset.c!)}`, { method: 'DELETE' });
+        list.querySelectorAll(`[data-parent="${CSS.escape(row.dataset.c!)}"]`).forEach((x) => x.remove());
+        row.remove();
+        document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
+      } catch (err) { toast((err as Error).message, true); }
+    }
+  });
+  if (box.dataset.post && box.hasAttribute('data-auto')) void load(true);
+}
+
+/* ---------- a list of posts: answering them, and more as the end nears ---------- */
+function bindList(root: HTMLElement) {
+  if (root.dataset.bound) return;
+  root.dataset.bound = '1';
+  root.addEventListener('keydown', audioKey);
+  root.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    if (audioClick(t, e)) return;
+    const pic = t.closest<HTMLElement>('[data-pic]');
+    if (pic) { openPicture(pic.dataset.pic!); return; }
+    const fbtn = t.closest<HTMLElement>('[data-follow]');
+    if (fbtn && !fbtn.dataset.busy) {
+      fbtn.dataset.busy = '1';
+      try { await follow(fbtn.dataset.handle!, fbtn.getAttribute('aria-pressed') !== 'true'); } catch (err) { toast((err as Error).message, true); }
+      delete fbtn.dataset.busy;
+      return;
+    }
+    const btn = t.closest<HTMLElement>('[data-act]');
+    const post = t.closest<HTMLElement>('[data-post]');
+    if (!btn || !post) { if (!t.closest('details.fp__more')) closeMenus(root); return; }
+    const id = post.dataset.post!, href = post.dataset.href ?? '/p/' + id, act = btn.dataset.act;
+    if (btn.dataset.busy) return;
+    const pressed = btn.getAttribute('aria-pressed') === 'true';
+    try {
+      if (act === 'like') {
+        // The heart answers at once; the server's count replaces the guess.
+        btn.setAttribute('aria-pressed', String(!pressed));
+        const was = readCount(btn);
+        if (was !== null || !pressed) setCount(btn, Math.max(0, (was ?? 0) + (pressed ? -1 : 1)));
+        btn.dataset.busy = '1';
+        try { const r = await api<{ liked: boolean; likes: number }>(`/api/posts/${encodeURIComponent(id)}`, { json: { action: 'like', on: !pressed } }); btn.setAttribute('aria-pressed', String(r.liked)); setCount(btn, r.likes); btn.setAttribute('aria-label', r.liked ? 'Unlike' : 'Like'); }
+        catch (err) { btn.setAttribute('aria-pressed', String(pressed)); setCount(btn, was ?? 0); throw err; }
+      } else if (act === 'save') {
+        btn.setAttribute('aria-pressed', String(!pressed));
+        btn.dataset.busy = '1';
+        try { const r = await api<{ saved: boolean }>(`/api/posts/${encodeURIComponent(id)}`, { json: { action: 'save', on: !pressed } }); btn.setAttribute('aria-pressed', String(r.saved)); btn.setAttribute('aria-label', r.saved ? 'Remove from saved' : 'Save'); toast(r.saved ? 'Saved' : 'Removed from saved'); }
+        catch (err) { btn.setAttribute('aria-pressed', String(pressed)); throw err; }
+      } else if (act === 'repost') {
+        btn.dataset.busy = '1';
+        const r = await api<{ reposted: boolean; reposts?: number }>('/api/posts', { json: { repost: { post: id, on: btn.getAttribute('aria-pressed') !== 'true' } } });
+        btn.setAttribute('aria-pressed', String(r.reposted)); btn.setAttribute('aria-label', r.reposted ? 'Undo repost' : 'Repost'); setCount(btn, r.reposts);
+        toast(r.reposted ? 'Reposted' : 'Repost removed');
+      } else if (act === 'comment') {
+        const inline = document.querySelector<HTMLElement>(`[data-comments][data-post="${CSS.escape(id)}"][data-auto] textarea`);
+        if (inline) { inline.focus(); return; }
+        const sheet = document.querySelector<HTMLDialogElement>('#fd-comments');
+        const box = sheet?.querySelector<HTMLElement & { loadComments?: (p: string) => void }>('[data-comments]');
+        if (!sheet || !box) { location.href = href; return; }
+        box.loadComments?.(id);
+        if (!sheet.open) sheet.showModal();
+      } else if (act === 'share' || act === 'copy') {
+        const url = new URL(href, location.origin).href;
+        closeMenus(root);
+        if (act === 'share' && navigator.share) { try { await navigator.share({ url }); } catch { /* dismissed */ } }
+        else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+      } else if (act === 'follow') {
+        closeMenus(root);
+        btn.dataset.busy = '1';
+        const on = await follow(btn.dataset.handle!, !pressed);
+        toast(on ? 'Following' : 'Unfollowed');
+      } else if (act === 'delete') {
+        closeMenus(root);
+        if (!(await confirmSheet({ title: 'Delete this post?', text: 'It is removed for everyone, with its pictures and audio.', yes: 'Delete' }))) return;
+        btn.dataset.busy = '1';
+        await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (post.classList.contains('fp--single')) { location.href = '/account/world'; return; }
+        document.querySelectorAll(`[data-post="${CSS.escape(id)}"]`).forEach((x) => x.remove());
+        toast('Post deleted');
+      }
+    } catch (err) { toast((err as Error).message, true); }
+    delete btn.dataset.busy;
+  });
+
+  // More posts as the end nears: the page's own cursor, never an offset.
+  const sentinel = root.querySelector<HTMLElement>('[data-feed-more]');
+  if (!sentinel) return;
+  let busy = false, tries = 0;
+  const loadMore = async () => {
+    const list = root.querySelector<HTMLElement>('[data-feed-list]:not([hidden])');
+    if (!list || busy || !list.dataset.next) return;
+    busy = true;
+    try {
+      const r = await api<{ html: string; next: string | null }>(list.dataset.src + (list.dataset.src!.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(list.dataset.next));
+      const tpl = document.createElement('template');
+      tpl.innerHTML = r.html;
+      // A post already on the page (a repost of something above) is not shown twice.
+      tpl.content.querySelectorAll<HTMLElement>('[data-post]').forEach((p) => { if (list.querySelector(`[data-post="${CSS.escape(p.dataset.post!)}"]`)) p.remove(); });
+      list.append(tpl.content);
+      if (r.next) list.dataset.next = r.next; else delete list.dataset.next;
+      if (w.opusPlayer) paintAudio(w.opusPlayer.state());
+    } catch { /* the next scroll tries again */ }
+    busy = false;
+    sync();
+    // Still near the end (a short page, or one that held nothing new): look again rather than wait for a scroll.
+    if (!sentinel.hidden && sentinel.getBoundingClientRect().top < innerHeight + 900 && ++tries < 5) void loadMore(); else tries = 0;
+  };
+  const sync = () => {
+    const list = root.querySelector<HTMLElement>('[data-feed-list]:not([hidden])');
+    sentinel.hidden = !list?.dataset.next;
+    const end = root.querySelector<HTMLElement>('[data-feed-end]');
+    if (end) end.hidden = !!list?.dataset.next || !list?.querySelector('[data-post]');
+  };
+  (root as HTMLElement & { syncFeed?: () => void }).syncFeed = sync;
+  new IntersectionObserver((en) => { if (en.some((x) => x.isIntersecting)) void loadMore(); }, { rootMargin: '900px 0px' }).observe(sentinel);
+  sync();
+}
+
+/* ---------- Home's two tabs ---------- */
+function bindTabs(root: HTMLElement) {
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-feed-tab]')];
+  if (!tabs.length) return;
+  const pick = async (name: string) => {
+    tabs.forEach((b) => { const on = b.dataset.feedTab === name; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    root.querySelectorAll<HTMLElement>('[data-feed-list]').forEach((l) => (l.hidden = l.dataset.tab !== name));
+    const list = root.querySelector<HTMLElement>(`[data-feed-list][data-tab="${name}"]`);
+    const u = new URL(location.href);
+    if (name === 'for-you') u.searchParams.delete('tab'); else u.searchParams.set('tab', name);
+    history.replaceState(history.state, '', u);
+    if (list && !list.dataset.loaded) {
+      list.dataset.loaded = '1';
+      list.innerHTML = '<div class="fd-more">Loading</div>';
+      try {
+        const r = await api<{ html: string; next: string | null; count: number }>(list.dataset.src!);
+        list.innerHTML = r.html || list.dataset.empty || '';
+        if (r.next) list.dataset.next = r.next;
+        if (w.opusPlayer) paintAudio(w.opusPlayer.state());
+      } catch { list.innerHTML = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Check your connection and try again.</p></div>'; delete list.dataset.loaded; }
+    }
+    (root as HTMLElement & { syncFeed?: () => void }).syncFeed?.();
+    window.scrollTo({ top: 0 });
+  };
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => void pick(b.dataset.feedTab!));
+    b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]!; n.focus(); void pick(n.dataset.feedTab!); } });
+  });
+}
+
+/* ---------- the composer ---------- */
+function bindComposer(sheet: HTMLDialogElement) {
+  if (sheet.dataset.bound) return;
+  sheet.dataset.bound = '1';
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => sheet.querySelector<T>(s)!;
+  const text = $<HTMLTextAreaElement>('[data-new-text]'), count = $('[data-new-count]'), send = $<HTMLButtonElement>('[data-new-send]'), err = $('[data-new-err]');
+  const picsBox = $('[data-new-pics]'), picIn = $<HTMLInputElement>('[data-new-pic-in]'), audIn = $<HTMLInputElement>('[data-new-aud-in]');
+  const chip = $('[data-new-chip]'), attachBox = $('[data-new-attach]');
+  const tools = { pic: $<HTMLButtonElement>('[data-new-pic]'), aud: $<HTMLButtonElement>('[data-new-aud]'), ref: $<HTMLButtonElement>('[data-new-ref]') };
+  let pics: { blob: Blob; url: string }[] = [];
+  let audio: { file: File; type: string; ms: number; peaks: string | null } | null = null;
+  let ref: { kind: string; id: string; title: string; sub: string; cover: string | null } | null = null;
+  let busy = false;
+  const fail = (m: string) => { err.textContent = m; err.hidden = !m; };
+  const cssUrl = (u: string) => 'url("' + u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)) + '")';
+  const sync = () => {
+    const n = text.value.length;
+    count.textContent = n > POSTS.bodyMax - 80 ? String(POSTS.bodyMax - n) : '';
+    count.toggleAttribute('data-over', n > POSTS.bodyMax);
+    send.disabled = busy || n > POSTS.bodyMax || (!text.value.trim() && !pics.length && !audio && !ref);
+    // A post carries pictures, or one sound, or one shared thing.
+    tools.pic.disabled = busy || !!audio || !!ref || pics.length >= POSTS.picsMax;
+    tools.aud.disabled = busy || !!pics.length || !!ref || !!audio;
+    tools.ref.disabled = busy || !!pics.length || !!audio || !!ref;
+  };
+  const drawPics = () => {
+    picsBox.innerHTML = '';
+    pics.forEach((p, i) => {
+      const d = document.createElement('div');
+      d.className = 'fnew__pic'; d.style.backgroundImage = cssUrl(p.url);
+      d.innerHTML = `<button class="fnew__x" type="button" aria-label="Remove picture ${i + 1}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+      d.querySelector('button')!.addEventListener('click', () => { URL.revokeObjectURL(p.url); pics = pics.filter((x) => x !== p); drawPics(); sync(); });
+      picsBox.append(d);
+    });
+  };
+  const X = '<button class="fnew__x" type="button" data-chip-x aria-label="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>';
+  const drawChip = () => {
+    chip.hidden = !audio && !ref;
+    if (audio) {
+      chip.innerHTML = `<i class="fnew__chip-pic" aria-hidden="true"></i><span class="fnew__chip-t"><input type="text" data-new-title maxlength="${FEED.audioTitleMax}" aria-label="Name this sound" placeholder="Name this sound" /><span>${clock(audio.ms)}</span></span>${X}`;
+      chip.querySelector<HTMLInputElement>('[data-new-title]')!.value = audio.file.name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').trim().slice(0, FEED.audioTitleMax);
+    } else if (ref) {
+      chip.innerHTML = `<i class="fnew__chip-pic" aria-hidden="true"></i><span class="fnew__chip-t"><b></b><span></span></span>${X}`;
+      chip.querySelector('b')!.textContent = ref.title; chip.querySelector('.fnew__chip-t span')!.textContent = ref.sub;
+      if (ref.cover) chip.querySelector<HTMLElement>('.fnew__chip-pic')!.style.backgroundImage = cssUrl(ref.cover);
+    }
+    chip.querySelector('[data-chip-x]')?.addEventListener('click', () => { audio = null; ref = null; drawChip(); sync(); });
+  };
+  const reset = () => { pics.forEach((p) => URL.revokeObjectURL(p.url)); pics = []; audio = null; ref = null; text.value = ''; text.style.height = ''; attachBox.hidden = true; fail(''); drawPics(); drawChip(); sync(); };
+
+  text.addEventListener('input', () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; sync(); });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); } });
+  tools.pic.addEventListener('click', () => picIn.click());
+  tools.aud.addEventListener('click', () => audIn.click());
+  picIn.addEventListener('change', async () => {
+    fail('');
+    const { prepareImage } = await import('./image');
+    for (const f of [...(picIn.files ?? [])].slice(0, POSTS.picsMax - pics.length)) {
+      try { const blob = await prepareImage(f, POSTS.picSize, 'free'); pics.push({ blob, url: URL.createObjectURL(blob) }); }
+      catch (e) { fail((e as Error).message); }
+    }
+    picIn.value = ''; drawPics(); sync();
+  });
+  audIn.addEventListener('change', async () => {
+    fail('');
+    const f = audIn.files?.[0];
+    audIn.value = '';
+    if (!f) return;
+    const { measure, typeOf } = await import('./demo-upload');
+    const type = typeOf(f);
+    if (!type) return fail('Audio only: MP3, M4A, WAV, FLAC, AIFF or OGG.');
+    if (f.size > FEED.audioMaxBytes) return fail('Audio on a post can be up to 10 MB. Longer work belongs in Sounds.');
+    tools.aud.dataset.busy = '1';
+    const m = await measure(f);
+    delete tools.aud.dataset.busy;
+    if (!m.ms) return fail('That audio couldn’t be read. Try an MP3, M4A or WAV.');
+    if (m.ms > FEED.audioMaxMs) return fail('Audio on a post can be up to 5 minutes. Longer work belongs in Sounds.');
+    audio = { file: f, type, ms: m.ms, peaks: m.peaks };
+    drawChip(); sync();
+  });
+  tools.ref.addEventListener('click', async () => {
+    if (!attachBox.hidden) { attachBox.hidden = true; return; }
+    attachBox.hidden = false;
+    attachBox.innerHTML = '<p class="fnew__none">Loading</p>';
+    try {
+      const r = await api<{ items: { kind: string; id: string; title: string; sub: string; cover: string | null }[] }>('/api/feed/attach');
+      attachBox.innerHTML = '';
+      if (!r.items.length) { attachBox.innerHTML = '<p class="fnew__none">Your public sounds and releases appear here to share.</p>'; return; }
+      for (const it of r.items) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'fnew__opt';
+        b.innerHTML = '<i aria-hidden="true"></i><span><b></b><small></small></span>';
+        b.querySelector('b')!.textContent = it.title; b.querySelector('small')!.textContent = it.sub;
+        if (it.cover) b.querySelector<HTMLElement>('i')!.style.backgroundImage = cssUrl(it.cover);
+        b.addEventListener('click', () => { ref = it; attachBox.hidden = true; drawChip(); sync(); });
+        attachBox.append(b);
+      }
+    } catch (e) { attachBox.innerHTML = ''; attachBox.hidden = true; fail((e as Error).message); }
+  });
+
+  send.addEventListener('click', async () => {
+    if (busy || send.disabled) return;
+    busy = true; send.dataset.busy = '1'; fail(''); sync();
+    let id = '';
+    try {
+      const title = chip.querySelector<HTMLInputElement>('[data-new-title]')?.value.trim() ?? '';
+      const made = await api<{ id: string; draft: boolean }>('/api/posts', { json: {
+        body: text.value, pics: pics.length,
+        audio: audio ? { ms: audio.ms, peaks: audio.peaks, title } : undefined,
+        ref: ref ? { kind: ref.kind, id: ref.id } : undefined,
+      } });
+      id = made.id;
+      for (const p of pics) await api(`/api/posts/${id}`, { method: 'PUT', headers: { 'content-type': p.blob.type || 'image/jpeg' }, body: p.blob });
+      if (audio) await api(`/api/posts/${id}?audio=1`, { method: 'PUT', headers: { 'content-type': audio.type }, body: audio.file });
+      if (made.draft) await api(`/api/posts/${id}`, { json: { action: 'publish' } });
+      // The post itself, arriving at the top of the feed, is the confirmation.
+      const list = document.querySelector<HTMLElement>('[data-feed-list][data-own]:not([hidden])') ?? document.querySelector<HTMLElement>('[data-feed-list][data-own]');
+      if (list) {
+        const r = await api<{ html: string }>('/api/feed?post=' + encodeURIComponent(id)).catch(() => null);
+        if (r?.html) { list.querySelector('.fd-empty')?.remove(); list.insertAdjacentHTML('afterbegin', r.html); list.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      } else toast('Posted');
+      reset();
+      sheet.close();
+    } catch (e) {
+      fail((e as Error).message);
+      // A post that did not finish leaves nothing behind.
+      if (id) void api(`/api/posts/${id}`, { method: 'DELETE' }).catch(() => {});
+    }
+    busy = false; delete send.dataset.busy; sync();
+  });
+  // Opening puts the cursor in the words.
+  new MutationObserver(() => { if (sheet.open) setTimeout(() => text.focus(), 60); }).observe(sheet, { attributes: true, attributeFilter: ['open'] });
+  sync();
+}
+
+/** Wire everything feed-shaped on this page. Safe to call again after the page changes. */
+export function initFeed(): void {
+  wirePlayer();
+  document.querySelectorAll<HTMLElement>('[data-feed]').forEach((root) => { bindList(root); bindTabs(root); });
+  document.querySelectorAll<HTMLElement>('[data-comments]').forEach(bindComments);
+  const composer = document.querySelector<HTMLDialogElement>('#fd-new');
+  if (composer) bindComposer(composer);
+  if (w.opusPlayer) paintAudio(w.opusPlayer.state());
+}

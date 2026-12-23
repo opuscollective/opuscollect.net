@@ -142,7 +142,7 @@ export const ACCOUNT_MENU = [
   { label: 'Account settings', href: '/account' },
 ];
 
-/** One icon set for the member's menus (the rail's More, the phone drawer, Settings): a 24px box, drawn with the same
+/** One icon set for the member's menus (the rail's More, Settings): a 24px box, drawn with the same
  *  1.75 stroke, round caps and joins as the rail's own icons. Paths only; the caller draws the svg. Reuse a name before drawing a new one. */
 export const NAV_ICONS: Record<string, string> = {
   home: '<path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/>',
@@ -168,6 +168,7 @@ export const NAV_ICONS: Record<string, string> = {
   back: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   go: '<path d="m9.500 5.500 6.500 6.500-6.500 6.500"/>',
   wave: '<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>',
+  bookmark: '<path d="M6.500 4h11v16.500L12 16.300l-5.500 4.200z"/>',
 };
 
 /** A member's "More": the one list behind the rail's More button on desktop (Bogo 2026-12-14: the menu was cluttered; it is
@@ -181,31 +182,6 @@ export const MEMBER_MORE = [
   { label: 'Invite', href: '/account/invite', icon: 'invite' },
   { label: 'Help', href: '/account/help', icon: 'help' },
 ] as const;
-
-/**
- * The phone menu (Bogo 2026-12-12; shortened 2026-12-14): a drawer from the left of the top bar. It opens on the member's
- * own identity, then one short list of places at the More menu's generous pitch (no group headings), then quieter rows,
- * then Sign out. Theme and motion are in Settings. A future product gets a row here on the day it works, never a tab.
- * `when: 'discover'`: drawn only while Discover is on (Home then has no tab); `discord`: only where Discord is configured;
- * `services`: hidden until the server reports Services as on.
- */
-type DrawerLink = { label: string; href: string; icon: string; when?: 'discover'; discord?: boolean; services?: boolean };
-export const MEMBER_DRAWER: { places: DrawerLink[]; quiet: DrawerLink[] } = {
-  places: [
-    // Network left the phone tab bar (Bogo 2026-12-14); it leads the drawer, and is on Home and profiles.
-    { label: 'Network', href: '/network', icon: 'network' },
-    { label: 'Works', href: '/works/mine', icon: 'disc' },
-    // Paid work. Drawn hidden and shown once the server says Services is on (`services` in /api/messages/unread).
-    { label: 'Services', href: '/services', icon: 'services', services: true },
-    { label: 'Studios', href: '/studios', icon: 'studio' },
-    { label: 'Settings', href: '/account', icon: 'gear' },
-  ],
-  quiet: [
-    { label: 'Discord', href: '/account/discord', icon: 'discord', discord: true },
-    { label: 'Invite', href: '/account/invite', icon: 'invite' },
-    { label: 'Help', href: '/account/help', icon: 'help' },
-  ],
-};
 
 export const ACCOUNT = {
   signIn: { label: 'Sign In', href: '/sign-in' },

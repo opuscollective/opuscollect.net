@@ -12,6 +12,8 @@ export const EVENTS = [
   'account_created', 'email_confirmed', 'profile_published', 'work_added', 'connection_sent', 'connection_accepted',
   'message_sent', 'session_started', 'session_asked', 'session_joined', 'studio_listed', 'booking_requested',
   'demo_uploaded', 'demo_published', 'demo_request', 'demo_contribution', 'invite_made', 'report_made', 'feedback_sent', 'came_back',
+  // The feed (2026-12-22): that a member did it and when. Never which post, whose, or what was looked at or played.
+  'post_published', 'post_liked', 'post_commented', 'post_reposted', 'post_saved', 'follow_added',
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 

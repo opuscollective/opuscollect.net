@@ -7,7 +7,7 @@ import Atmosphere from '@/components/ui/Atmosphere.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import FounderMark from '@/components/ui/FounderMark.astro';
 import Person from '@/components/ui/Person.astro';
-import { facesHtml } from '@/lib/person';
+import { facesHtml, facePic } from '@/lib/person';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
 import { tracksBy } from '@/server/feedback';
 import { postsBy, type FeedItem } from '@/server/posts';
@@ -59,6 +59,11 @@ import '@/styles/clans.css';
 import '@/styles/music.css';
 import '@/styles/profile.css';
 import '@/styles/feedback.css';
+import FeedKit from '@/components/feed/FeedKit.astro';
+import { socialReady, postsOf, followState, type FeedPage } from '@/server/feed';
+import { postHtml } from '@/lib/feed-html';
+import { connectionFaces } from '@/server/connection-faces';
+import '@/styles/feed.css';
 export const prerender = false;
 
 const handle = Astro.params.handle ?? '';
@@ -101,11 +106,21 @@ const specLabel = (s: string) => (s === 'creative' && page.role ? page.role : SP
 const unbacked = isOwner ? extraSpecs.filter((s) => !isBacked(s, proof)).map((s) => ({ label: specLabel(s), ...proofAsk(s) })) : [];
 const roles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map(specLabel);
 const rel = viewer ? await relationship(db, viewer.id, ownerId) : null;
+// The social feed (Follow, Posts, the Connections preview) is drawn only once its tables exist; before that the
+// profile is as it was. Posts, Follow and Connections are for signed-in members.
+const feedOn = await socialReady(db).catch(() => false);
+const social = feedOn && !!viewer;
+const canFollow = social && !isOwner && p.status === 'published' && !!rel && rel.state !== 'blocked' && rel.state !== 'unavailable';
+const { following, followsYou } = canFollow ? await followState(db, viewer!.id, ownerId).catch(() => ({ following: false, followsYou: false })) : { following: false, followsYou: false };
+// The member decides whether others see who they are connected to (Edit profile, Sections). The rule is applied here,
+// on the server: with it off, nobody else is sent the faces or the count.
+const cxOpen = isOwner || !page.hide.includes('connections');
+const faces = social && cxOpen && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
 // Under the location: how many people they are connected to, and how many of those the viewer knows. Real accepted
 // connections only, for members only. Nobody else is shown a zero; the owner sees theirs, as the door to their Network.
-const connN = viewer ? await connectionCount(db, ownerId).catch(() => 0) : 0;
+const connN = viewer && cxOpen ? await connectionCount(db, ownerId).catch(() => 0) : 0;
 // The member's record: releases they put out, plus releases where they confirmed a credit.
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
@@ -150,7 +165,7 @@ const look = pageStyle(page.accent, page.backdrop, p.distinction);
 // A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
 // connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
 const signedOut = !me;
-const metros = signedOut ? [] : await connectionMetros(db, ownerId);
+const metros = signedOut || feedOn ? [] : await connectionMetros(db, ownerId);
 // Travel: home is the profile city. "Now in" and marked cities are the member's own word; connection counts are real.
 const homeMetro = homeMetroOf(p.placeId);
 const showPlace = p.locationVisibility === 'city' || p.locationVisibility === 'metro';
@@ -213,11 +228,11 @@ const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
 // Songs the member posted for feedback lead their Feed (Bogo 2026-11-28: the profile is where songs get heard and talked about).
-const songs = !signedOut && (p.status === 'published' || isOwner) ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
+const songs = !signedOut && !feedOn && (p.status === 'published' || isOwner) ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
 // Rating needs a confirmed member with a live profile; the server checks again on every tap.
 const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(viewer.id).first().catch(() => null));
 // Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
-const posted: FeedItem[] = !signedOut && (p.status === 'published' || isOwner) ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
+const posted: FeedItem[] = !signedOut && !feedOn && (p.status === 'published' || isOwner) ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
 const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
 // What the owner could still add, kept in one closed list at the foot of their own view.
 const leadPicked = !!lead && leadIds.includes(lead.id);
@@ -268,7 +283,8 @@ const factsMore = [
 ].filter(Boolean) as { k: string; v: string; href: string | null }[];
 const hasLinks = links.length > 0 || page.links.length > 0;
 const hasPeople = workedWith.length > 0;
-const showCities = rail && territory.length > 1;
+// With the feed on, the Cities section is gone and the Connections preview stands in its place.
+const showCities = !feedOn && rail && territory.length > 1;
 const showAbout = show('about') && hasMore;
 
 // Demos: what this viewer may hear, in the member's order (server rule: src/server/demos.ts profileDemos).
@@ -304,6 +320,15 @@ const sec = (k: string) => editing || !page.hide.includes(k);
 const hid = (k: string) => page.hide.includes(k);
 // Hidden photos never reach a visitor's page, not even the viewer's list (the owner's edit mode still previews them).
 if (!sec('photos')) shots = [];
+// The member's posting history (posts and reposts) as this viewer may see it. The first page also feeds Overview.
+const none: FeedPage = { items: [], next: null };
+const postPage = social && sec('posts') ? await postsOf(Astro.locals.runtime.env, viewer!, ownerId).catch((e) => { console.error('profile posts', e); return null; }) : none;
+const postsFailed = postPage === null;
+const posts = postPage ?? none;
+const hasPosts = posts.items.length > 0 || !!posts.next;
+const drawnAt = Date.now();
+const postsHtml = posts.items.map((e) => postHtml(e, drawnAt)).join('');
+const ovPostsHtml = posts.items.slice(0, 3).map((e) => postHtml(e, drawnAt)).join('');
 // Portfolio profiles (Bogo 2026-12-19: "if they say they're a graphic designer, tailor it towards showing their portfolio"):
 // a creative whose Primary Specialty is not a music role leads the main column with their work, shown whole, and their
 // videos and links; the small Photos block leaves the side column. Music profiles are unchanged.
@@ -312,22 +337,26 @@ const showPortfolio = portfolioMode && shots.length > 0 && sec('photos');
 const showReel = portfolioMode && reel.length > 0 && show('about');
 const portfolioTitle = primarySpec === 'photographer' || primarySpec === 'model' ? 'Photos' : 'Portfolio';
 const sideAbout = showAbout && (achievementsShown.length > 0 || (reel.length > 0 && !showReel));
-const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || sideAbout || offers.length > 0 || (!!availShown && sec('availability'));
+const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeople || (showCities && sec('cities')) || faces.length > 0 || sideAbout || offers.length > 0 || (!!availShown && sec('availability'));
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
-const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || ahead.length > 0 || !!live || !!featDemo || !!featCredit || !!featHl;
+const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || (social && sec('posts') && (hasPosts || isOwner)) || ahead.length > 0 || !!live || !!featDemo || !!featCredit || !!featHl;
 const BIO_CLAMP = 320;
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
 // ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
 // The header carries the bio (the tagline stands in when there is no bio); About keeps the facts.
-const aboutShown = facts.length > 0 || hasLinks || !!artistRow || factsMore.some((f) => f.k !== 'On Opus since');
-const headBio = (p.bio || page.tagline || '').trim();
+// With the feed on, About also carries the short bio itself (the owner's brief for this pass).
+const aboutBio = feedOn ? p.bio.trim() : '';
+const aboutShown = !!aboutBio || facts.length > 0 || hasLinks || !!artistRow || factsMore.some((f) => f.k !== 'On Opus since');
+const headBio = ((feedOn && aboutBio ? page.tagline : p.bio || page.tagline) || '').trim();
 const HEAD_BIO = 190;
 // Tabs, only for what has something in it (Bogo: "Avoid adding tabs that lead to empty or unfinished experiences").
 const worksN = (show('works') ? works.length : 0) + (show('credits') ? creditN : 0);
 const photosTitle = portfolioMode ? portfolioTitle : 'Photos';
 const tabs = [
   { id: 'overview', label: 'Overview' },
+  // Posts, under the same rule as Library: visitors once there is something, the owner always.
+  ...(social && sec('posts') && (hasPosts || isOwner) ? [{ id: 'posts', label: 'Posts' }] : []),
   ...(worksN >= 2 || (worksN === 1 && !featItem) ? [{ id: 'works', label: 'Works' }] : []),
   // Library is their Sounds. Everyone else sees the tab once there is something to hear; its owner always does, with the way to begin.
   ...((demos.length > 0 || (isOwner && DEMOS_ENABLED)) && sec('demos') ? [{ id: 'library', label: 'Library' }] : []),
@@ -382,7 +411,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="160" height="160" decoding="async" fetchpriority={banner ? "auto" : "high"} />
               : <span class="sr-only">No photo yet</span>}
           </div>
-          <div class:list={['pf-hd__act', { 'is-ed': editing }]}>
+          <div class:list={['pf-hd__act', { 'is-ed': editing, 'has-follow': canFollow }]}>
             {editing ? (
               <>
                 <a class="btn-app btn-app--soft" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
@@ -410,12 +439,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </>
             ) : (
               <>
+                {/* Follow is one-way and independent of Connect. */}
+                {canFollow && <button class:list={['btn-app', 'pf-follow', 'btn-app--soft']} type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'} title="Follow: see their posts. One-way.">{following ? 'Following' : 'Follow'}</button>}
                 {/* Connect, Message, ··· (Bogo 2026-12-21). Message becomes the primary once connected; Request session is in the menu and under Availability. */}
                 {rel?.state === 'connected' ? (
                   <button class="btn-app pf-msg" type="button" data-message-handle={p.handle}>Message</button>
                 ) : rel?.state === 'none' ? (
                   <>
-                    <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog">Connect</button>
+                    <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog" title="Connect: a mutual professional connection.">Connect</button>
                     <button class="btn-app btn-app--soft pf-msg" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message" title="Connect first to message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
                   </>
                 ) : rel?.state === 'sent' ? (
@@ -469,10 +500,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {worldCity ? <a href={cityHref(worldCity)} title={`${worldCity} in World`}>{where}</a> : <span>{where}</span>}
             </p>
           )}
-          {viewer && (connN > 0 || isOwner) && (
+          {viewer && (connN > 0 || isOwner || followsYou) && (
             <p class="pf-hd__conn">
-              {isOwner ? <a href="/network"><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</a> : <span><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</span>}
+              {(connN > 0 || isOwner) && (isOwner ? <a href="/network"><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</a> : <span><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</span>)}
               {shared.mutualCount > 0 && <><i aria-hidden="true">·</i><span class="pf-hd__mut" title={shared.mutuals.map((m) => m.name).join(', ') || undefined}><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}{shared.mutuals.length > 0 && <Fragment set:html={facesHtml(shared.mutuals, 3)} />}</span></>}
+              {followsYou && !isOwner && <>{(connN > 0 || shared.mutualCount > 0) && <i aria-hidden="true">·</i>}<span>Follows you</span></>}
             </p>
           )}
           {shared.works.length > 0 && (
@@ -487,7 +519,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
         highlights={p.portfolio.filter((h) => recognise(h.url)).map((h) => ({ id: highlightId(h.url), title: h.title || recognise(h.url)!.source, sub: recognise(h.url)!.source }))}
         demos={demos.map((d) => ({ id: d.id, title: d.title, sub: AUDIENCE[d.audience].label }))}
-        sections={([['demos', 'Sounds', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0], ['cities', 'Cities', showCities]] as [string, string, boolean][]).filter((x) => x[2] || page.hide.includes(x[0])).map((x) => [x[0], x[1]])} />}
+        sections={([['demos', 'Sounds', demos.length > 0], ['works', 'Discography', discoList.length > 0], ['credits', 'Credits', creditN > 0], ['availability', 'Availability', !!availShown], ['photos', 'Photos', shots.length > 0], ['about', 'Highlights', hasMore], ['posts', 'Posts', stream.length > 0 || hasPosts], ['cities', 'Cities', showCities], ['connections', 'Connections', social]] as [string, string, boolean][]).filter((x) => !(feedOn && x[0] === 'cities') && (x[2] || page.hide.includes(x[0]))).map((x) => [x[0], x[1]])} />}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
@@ -645,6 +677,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 </ul>
               </section>
             )}
+            {posts.items.length > 0 && (
+              <section class="pf-sec pf-feed" aria-labelledby="h-ov-posts" data-sec="posts" hidden={hid('posts')}>
+                <div class="pf-sec__h"><h2 id="h-ov-posts">Posts</h2>{hasTab('posts') && <button type="button" class="pf-see" data-goto="posts">See all</button>}</div>
+                <div data-feed><div class="fd-list" data-feed-list set:html={ovPostsHtml} /></div>
+              </section>
+            )}
             {ahead.length > 0 && (
               <section class="pf-sec" aria-labelledby="h-ahead">
                 <div class="pf-sec__h"><h2 id="h-ahead">Coming up</h2></div>
@@ -663,6 +701,22 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               </section>
             )}
           </div>
+        {hasTab('posts') && (
+          <div class="pf-pan" id="pan-posts" role="tabpanel" aria-labelledby="tab-posts" data-pan="posts" hidden>
+            <section class="pf-sec pf-feed" aria-label="Posts" data-sec="posts" hidden={hid('posts')}>
+              {postsFailed ? (
+                <div class="state"><p>Posts didn’t load.</p><div class="state__acts"><a class="btn-app" href={`/${p.handle}#posts`} data-posts-retry>Try again</a></div></div>
+              ) : !hasPosts ? (
+                <div class="state"><p>Nothing posted yet.</p><div class="state__acts"><a class="btn-app" href="/account/world">New post</a></div></div>
+              ) : (
+                <div data-feed>
+                  <div class="fd-list" data-feed-list data-src={'/api/feed?of=' + encodeURIComponent(p.handle)} data-next={posts.next ?? undefined} data-loaded set:html={postsHtml} />
+                  <div class="fd-more" data-feed-more hidden>Loading</div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
         {hasTab('works') && (
           <div class="pf-pan" id="pan-works" role="tabpanel" aria-labelledby="tab-works" data-pan="works" hidden>
             {mainOrder.map((key) => key === 'works' ? sec('works') && discoList.length > 0 && (
@@ -781,6 +835,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             {aboutShown && (
               <section class="pf-about pf-sec pf-sec--s" aria-label={`About ${p.displayName}`} data-about>
                 <div class="pf-sec__h"><h2>About</h2></div>
+                {aboutBio && <div class:list={['pf-bio', { 'is-long': aboutBio.length > BIO_CLAMP }]} data-bio><p>{aboutBio}</p></div>}
                 {facts.length > 0 && (
                   <dl class="pf-facts">{facts.map((f) => (
                     <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
@@ -798,7 +853,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                     <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
                   ))}</dl>
                 )}
-                {factsMore.length > 0 && (facts.length > 0 || hasLinks) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
+                {((factsMore.length > 0 && (facts.length > 0 || hasLinks)) || aboutBio.length > BIO_CLAMP) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
                 {hasLinks && (
                   <div class="pf-links">
                     {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={20} /></div>}
@@ -862,6 +917,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                 ))}</ul>
               </section>
             )}
+            {faces.length > 0 && (
+              <section class="pf-sec pf-sec--s" aria-labelledby="h-cx" data-sec="connections" hidden={hid('connections')}>
+                <div class="pf-sec__h"><h2 id="h-cx">Connections</h2>{shared.mutualCount > 0 && <small>{shared.mutualCount} mutual</small>}</div>
+                <ul class="pf-cx" role="list" data-cx>{faces.map((f) => (
+                  <li data-pid={f.pid}><a href={'/' + f.handle} aria-label={f.name} title={f.name}><Fragment set:html={facePic(f.photo, '', true)} /></a></li>
+                ))}</ul>
+              </section>
+            )}
             {showCities && sec('cities') && (
               <section class="pf-sec pf-sec--s" id="cities" aria-labelledby="h-cities" data-sec="cities" hidden={hid('cities')}>
                 <div class="pf-sec__h"><h2 id="h-cities">Cities</h2></div>
@@ -890,6 +953,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       </footer>
     </div>
   </article>
+  {(posts.items.length > 0) && <FeedKit photo={null} composer={false} />}
   {asVisitor && <a class="op-asv" href={`/${p.handle}`}>Viewing as a visitor · <u>Back to your view</u></a>}
 </BaseLayout>
 
@@ -1357,6 +1421,17 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .ft__list :global(.ftl__t i) { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 8px; border-radius: 3px; background: var(--text-3); color: var(--bg); font-size: 9px; font-style: normal; font-weight: var(--fw-title); vertical-align: 1px; }
   .ft__list :global(.ftl__s) { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
   .ft__list :global(.ftl__s a) { color: var(--text); text-underline-offset: 3px; }
+  /* Posts on the profile: the feed's own markup, with phone pictures meeting this page's gutter. */
+  .pf-feed { --page-x: var(--gutter); }
+  .pf-about .pf-bio { grid-row: auto; }
+  /* Connections: faces four across. */
+  .pf-cx { display: grid; grid-template-columns: repeat(4, minmax(0, 64px)); justify-content: space-between; gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
+  .pf-cx li { min-width: 0; }
+  .pf-cx a { display: block; border-radius: 50%; }
+  .pf-cx a:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  .pf-cx :global(.person__pic) { display: block; width: 100%; height: auto; aspect-ratio: 1; transition: opacity var(--m-hover) var(--m-ease); }
+  .pf-cx :global(.st-note) { display: none; }
+  @media (hover: hover) { .pf-cx a:hover :global(.person__pic) { opacity: .85; } }
   /* Highlights in the side column: the full width of it, one under the other. */
   .hl-all { display: none; }
   @media (min-width: 961px) {
@@ -1411,6 +1486,13 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .ft__t h3 { font-size: 1.25rem; } .ft__t h3.is-long { font-size: 1.0625rem; }
     .ft__bar { margin-top: 8px; } .ft__ext { min-height: var(--h-ctl); } .ft__time { display: none; }
   }
+  /* Follow makes up to four controls: on the narrowest phones Message becomes its icon so the row stays one line. */
+  @media (max-width: 380px) {
+    .pf-hd__act.has-follow > .btn-app { padding: 0 4px; }
+    .pf-hd__act.has-follow > .pf-msg.btn-app--soft { flex: 0 0 40px; }
+    .pf-hd__act.has-follow > .pf-msg.btn-app--soft .pf-ico { display: block; }
+    .pf-hd__act.has-follow > .pf-msg.btn-app--soft .pf-lbl { display: none; }
+  }
 </style>
 
 <script>
@@ -1426,6 +1508,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { initFeatured } from '@/scripts/featured';
   initFeatured();
   import { decorate, watchLive } from '@/scripts/live-status';
+  import { initFeed, follow } from '@/scripts/feed';
   // The portrait carries the same Online dot and In Session ring as every other picture of a person.
   const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
   if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
@@ -1517,6 +1600,24 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) lbx.close();
     }, { passive: true });
   }
+  // Posts: liking, comments, more as the end nears (src/scripts/feed.ts).
+  if (document.querySelector('[data-feed]')) initFeed();
+  document.querySelector('[data-posts-retry]')?.addEventListener('click', (e) => { e.preventDefault(); location.reload(); });
+  // Follow in the header. The soft style follows aria-pressed, which a post's menu can change too.
+  const fw = document.querySelector<HTMLButtonElement>('.pf-follow');
+  if (fw) {
+    new MutationObserver(() => fw.classList.toggle('btn-app--soft', fw.getAttribute('aria-pressed') === 'true')).observe(fw, { attributes: true, attributeFilter: ['aria-pressed'] });
+    fw.addEventListener('click', async () => {
+      if (fw.dataset.busy !== undefined) return;
+      fw.dataset.busy = '';
+      try { await follow(fw.dataset.handle!, fw.getAttribute('aria-pressed') !== 'true'); }
+      catch (e) { (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.((e as Error).message, { error: true }); }
+      delete fw.dataset.busy;
+    });
+  }
+  // Connection faces carry the same Online dot and In Session ring as other pictures of people.
+  const cx = document.querySelector<HTMLElement>('[data-cx]');
+  if (cx && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(cx));
   // Share: the phone's own share sheet, else the address is copied and a toast says so at once.
   const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
   document.querySelectorAll<HTMLButtonElement>('[data-share]').forEach((b) => b.addEventListener('click', async () => {

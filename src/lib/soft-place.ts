@@ -3,13 +3,13 @@
  * A place joins the list once it has been checked arriving, leaving and coming back (scripts/qa-soft/).
  */
 // Top-level words that are pages of their own, not a member's handle.
-const WORDS = new Set(['about', 'account', 'airplay', 'api', 'bookings', 'business', 'c', 'charts', 'clans', 'collective', 'community', 'demos', 'directory', 'discover', 'events', 'feedback', 'forgot-password', 'future', 'home', 'invite', 'join', 'lab', 'legal', 'm', 'me', 'music', 'musicians', 'network', 'opportunities', 'organizations', 'party', 'projects', 'r', 'releases', 'reset-password', 'services', 'sessions', 'sign-in', 'sign-up', 'sounds', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world', '_astro', 'icons', 'images', 'fonts', 'data']);
+const WORDS = new Set(['about', 'account', 'airplay', 'api', 'bookings', 'business', 'c', 'charts', 'clans', 'collective', 'community', 'demos', 'directory', 'discover', 'events', 'feedback', 'forgot-password', 'future', 'home', 'invite', 'join', 'lab', 'legal', 'm', 'me', 'music', 'musicians', 'network', 'opportunities', 'organizations', 'p', 'party', 'projects', 'r', 'releases', 'reset-password', 'services', 'sessions', 'sign-in', 'sign-up', 'sounds', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world', '_astro', 'icons', 'images', 'fonts', 'data']);
 // The places that change without a reload. A Session's own page, making and uploading, and the entrance stay loads.
 const PLACES: RegExp[] = [
-  /^\/account(\/(world|connected|help|invite|page|photos|profile))?$/,
+  /^\/account(\/(world|yours|connected|following|help|invite|page|photos|profile))?$/,
   /^\/discover$/, /^\/network$/,
   /^\/sounds(\/[\w-]+)?$/, /^\/demos(\/[\w-]+)?$/,
-  /^\/r\/[\w-]+$/, /^\/works(\/(mine|explore|[\w-]+))?$/,
+  /^\/r\/[\w-]+$/, /^\/p\/[\w-]+$/, /^\/works(\/(mine|explore|[\w-]+))?$/,
   /^\/events(\/mine)?$/, /^\/studios$/, /^\/me$/,
   // World: the map and the directory, a city, and its other addresses for one kind of listing.
   /^\/world(\/[\w-]+)?$/, /^\/musicians$/, /^\/clans$/,

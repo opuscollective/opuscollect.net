@@ -21,7 +21,7 @@ export const REPORT_REASONS = {
   other: 'Something else',
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
-export const REPORT_KINDS = ['profile', 'work', 'demo', 'session', 'post'] as const;
+export const REPORT_KINDS = ['profile', 'work', 'demo', 'session', 'post', 'comment'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 interface Target { id: string; label: string; href: string; ownerId: string | null }
@@ -46,9 +46,16 @@ async function target(db: D1Database, kind: ReportKind, raw: string): Promise<Ta
     const r = await one<{ id: string; title: string; host_user_id: string }>('SELECT id, title, host_user_id FROM open_sessions WHERE id = ?', raw);
     return r ? { id: r.id, label: r.title, href: `/sessions/${r.id}`, ownerId: r.host_user_id } : null;
   }
-  // Posts are shown on their author's profile (the Feed at /feedback is off and redirects to Discover).
-  const r = await one<{ id: string; user_id: string; handle: string | null }>("SELECT po.id, po.user_id, (SELECT p.handle FROM profiles p WHERE p.owner_user_id = po.user_id AND p.kind = 'musician') AS handle FROM posts po WHERE po.id = ?", raw);
-  return r ? { id: r.id, label: 'A post', href: r.handle ? '/' + r.handle : '/account/moderation', ownerId: r.user_id } : null;
+  // What was said leads the label, so a moderator can judge from the queue (the post's own page follows the viewer's
+  // blocks, and a hidden one is a 404).
+  const quote = (words: string | null, what: string) => { const w = (words ?? '').replace(/\s+/g, ' ').trim(); return w ? what + ': “' + w.slice(0, 140) + (w.length > 140 ? '…' : '') + '”' : what; };
+  if (kind === 'comment') {
+    if (!(await hasTable(db, 'post_comments'))) return null;
+    const c = await one<{ id: string; user_id: string; post_id: string; body: string }>("SELECT id, user_id, post_id, body FROM post_comments WHERE id = ? AND status = 'visible'", raw);
+    return c ? { id: c.id, label: quote(c.body, 'A comment'), href: '/p/' + c.post_id, ownerId: c.user_id } : null;
+  }
+  const r = await one<{ id: string; user_id: string; body: string | null }>('SELECT id, user_id, body FROM posts WHERE id = ?', raw);
+  return r ? { id: r.id, label: quote(r.body, 'A post'), href: '/p/' + r.id, ownerId: r.user_id } : null;
 }
 
 export async function report(env: Env, user: SessionUser, body: { kind?: unknown; id?: unknown; reason?: unknown; note?: unknown }, origin: string) {
@@ -112,6 +119,14 @@ export async function resolveReport(env: Env, mod: SessionUser, id: string, acti
     else if (r.target_kind === 'work') await db.prepare("UPDATE releases SET status = 'draft', updated_at = ? WHERE id = ?").bind(t, r.target_id).run();
     else if (r.target_kind === 'demo') await db.prepare("UPDATE demos SET status = 'removed' WHERE id = ?").bind(r.target_id).run();
     else if (r.target_kind === 'session') await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, r.target_id).run();
+    else if (r.target_kind === 'comment') {
+      // The comment and its replies leave view (the words stay in the row for the record); the post's count is counted again.
+      const c = await db.prepare('SELECT post_id FROM post_comments WHERE id = ?').bind(r.target_id).first<{ post_id: string }>();
+      if (c) await db.batch([
+        db.prepare("UPDATE post_comments SET status = 'removed' WHERE status = 'visible' AND (id = ?1 OR parent_id = ?1)").bind(r.target_id),
+        db.prepare("UPDATE posts SET comment_count = (SELECT COUNT(*) FROM post_comments WHERE post_id = ?1 AND status = 'visible') WHERE id = ?1").bind(c.post_id),
+      ]);
+    }
     else await db.prepare("UPDATE posts SET status = 'removed' WHERE id = ?").bind(r.target_id).run();
   }
   // Every open report on the same thing is answered together.

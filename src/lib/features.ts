@@ -45,10 +45,12 @@ export const SCORE_ENABLED = false;
 export const HAPPENING_ENABLED = false;
 
 /**
- * The Feed is OFF the navigation (Bogo 2026-12-02: "remove the feed entirely for right now"). While it is, nothing
- * offers to put a post "on my feed": a session's posts stay in the session. The pages and tables are kept.
+ * The social feed (Bogo 2026-12-21: "Make Home the primary social feed"): Home is For You / Following, posts carry
+ * words, pictures, audio or a shared sound or release, and members follow one another. It is on only where migration
+ * 0050 is on the database too (`socialReady` in src/server/feed.ts); false returns Home to what it was. The older
+ * /feedback pages stay unlinked either way.
  */
-export const FEED_ENABLED = false;
+export const FEED_ENABLED = true;
 
 /**
  * Discover (`/discover`: what is relevant to you regardless of place) is BUILT and ON (2026-12-12). It is the first

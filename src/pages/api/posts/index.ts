@@ -10,7 +10,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
     const body = (await readJson(request)) as Record<string, unknown>;
     const env = locals.runtime.env;
-    if (body.repost && typeof body.repost === 'object') return json(await toggleRepost(env.DB, locals.user, body.repost as { post?: unknown; track?: unknown }));
+    if (body.repost && typeof body.repost === 'object') return json(await toggleRepost(env, locals.user, body.repost as { post?: unknown; track?: unknown; on?: unknown }));
     return json(await createPost(env, locals.user, body));
   } catch (e) { return fail(e); }
 };
