@@ -17,82 +17,115 @@ import { SOUNDS_ENABLED } from '@/lib/sounds';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
 import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
 import SessionDock from './SessionDock.astro';
+import { FEED_ENABLED, SERVICES_ENABLED } from '@/lib/features';
+import { SCOPES } from '@/lib/discover-search';
+import { SEAL_SVG } from '@/lib/person';
 interface Props { discord?: boolean }
+/** Side bar icons: the line drawing, and the solid one for the place you are in (desktop; rail.css). `ln` = stays a
+ *  line but heavier; `cut` = drawn in the page colour over the solid shape. */
+const ICONS: Record<string, [string, string]> = {
+  home: ['<path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/>', '<path fill-rule="evenodd" d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19zM9.750 20.500v-5.250h4.500v5.250z"/>'],
+  search: ['<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', '<circle class="ln" cx="11" cy="11" r="6.500"/><path class="ln" d="m16 16 4.500 4.500"/>'],
+  world: ['<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/>', '<circle cx="12" cy="12" r="9"/><path class="cut" d="M3.500 12h17M12 3.500c2.600 2.400 3.900 5.200 3.900 8.500s-1.300 6.100-3.900 8.500c-2.600-2.400-3.900-5.200-3.900-8.500S9.400 5.900 12 3.500Z"/>'],
+  sounds: ['<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', '<path class="ln" d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>'],
+  sessions: ['<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>', '<path class="ln" d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>'],
+  messages: ['<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/>', '<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/>'],
+  bell: ['<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>', '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z"/><path class="ln" d="M10 21.200h4"/>'],
+  people: ['<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M16.500 14.600c2.300.300 3.900 1.800 4.600 4.400"/>', '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5z"/><path d="M16.500 14.600c2.300.300 3.900 1.800 4.600 4.400h-3.300c-.2-1.700-.6-3.200-1.300-4.400z"/>'],
+};
+const ic = (k: string) => '<svg class="ri ri--o" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![0] + '</svg><svg class="ri ri--f" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![1] + '</svg>';
 const { discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
 const at = {
   // Home holds everything that is the member's own: its tiles lead to these places, so Home stays lit there.
-  home: under('/account', '/works', '/business', '/bookings', '/network', '/clans/mine', '/clans/new', '/world/cities', '/party'),
+  home: under('/account', '/works', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party', '/events', '/services', '/opportunities', '/projects'),
   world: !under('/world/cities', '/clans/mine', '/clans/new') && under('/world', '/musicians', '/studios', '/organizations', '/clans', '/venues'),
   // Sounds (was Demos): both addresses keep it lit, and so does a Sound's own page at /<handle>/sounds/<slug>.
   demos: under('/demos', '/sounds') || /^\/[^/]+\/(sounds|demos)\/[^/]+$/.test(path),
   network: under('/network'),
-  discover: under('/discover'),
+  search: under('/search', '/discover'),
   sessions: under('/sessions'),
   future: under('/future'),
 };
 const cur = (on: boolean) => (on ? 'page' : undefined);
 ---
+{/* Whether the member keeps the side bar collapsed, before it is drawn. */}
+<script is:inline>try{if(localStorage.getItem('opus.rail.state')==='collapsed')document.documentElement.setAttribute('data-rail','collapsed')}catch(e){}</script>
 <nav class="rail" id="app-rail" aria-label="Opus" data-rail>
   <span class="rail__lens" aria-hidden="true" data-rail-lens></span>
-  <a class="rail__i rail__brand rail__desk" href="/" aria-label="Opus Collective home">
-    <span class="rail__ic"><OpusMark size={26} /></span>
-    <span class="rail__l rail__word wordmark">Opus Collective</span>
-  </a>
+  <div class="rail__top rail__desk">
+    <a class="rail__i rail__brand" href="/" aria-label="Opus Collective home">
+      <span class="rail__ic"><OpusMark size={30} /></span>
+      <span class="rail__l rail__word wordmark">Opus Collective</span>
+    </a>
+    <button class="rail__tog" type="button" aria-label="Collapse sidebar" aria-controls="app-rail" aria-expanded="true" data-tip="Expand" data-rail-toggle>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.500v15"/></svg>
+    </button>
+  </div>
 
-  <a title="Home" class="rail__i" href="/account/world" aria-current={cur(at.home)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V19a1.500 1.500 0 0 1-1.500 1.500h-4v-6h-5v6h-4A1.500 1.500 0 0 1 4 19z"/></svg><b class="rail__b" data-hdr-home hidden></b></span>
+  {/* Where you go. Each place has two drawings of its icon: the line one, and the solid one for where you are (desktop). */}
+  <a aria-label="Home" data-tip="Home" class="rail__i" href="/account/world" aria-current={cur(at.home)}>
+    <span class="rail__ic"><Fragment set:html={ic('home')} /><b class="rail__b" data-hdr-home hidden></b></span>
     <span class="rail__l">Home</span>
   </a>
-  {/* Discover (DISCOVER_ENABLED): on the rail after Home, and the first phone tab, where Home gives up its tab (features.ts). */}
-  {DISCOVER_ENABLED && <a title="Discover" class="rail__i" href="/discover" aria-current={cur(at.discover)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></svg></span>
-    <span class="rail__l">Discover</span>
+  {/* Search is also what Discover was (Bogo 2026-12-23): the field, and suggested content under it. Cmd/Ctrl+K opens the same search over any page. */}
+  {DISCOVER_ENABLED && <a aria-label="Search" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" href="/search" aria-current={cur(at.search)} data-rail-search-open>
+    <span class="rail__ic"><Fragment set:html={ic('search')} /></span>
+    <span class="rail__l">Search</span>
+    <kbd class="rail__kbd rail__desk" aria-hidden="true" data-rail-kbd></kbd>
   </a>}
-  <a title="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.500 3.900 5.500 3.900 9s-1.300 6.500-3.900 9c-2.600-2.500-3.900-5.500-3.900-9S9.400 5.500 12 3Z"/></svg></span>
+  <a aria-label="World" data-tip="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
+    <span class="rail__ic"><Fragment set:html={ic('world')} /></span>
     <span class="rail__l">World</span>
   </a>
-  {/* Happening sits under World (Bogo 2026-12-03: reachable from the side bar, "like a subsection under World"); it opens the pop-up. */}
-  {HAPPENING_ENABLED && <a title="Happening" class="rail__i rail__desk rail__sub" href="/world/happening" data-open-happening>
+  {/* Happening sits under World (Bogo 2026-12-03); off for now. */}
+  {HAPPENING_ENABLED && <a aria-label="Happening" class="rail__i rail__desk rail__sub" href="/world/happening" data-open-happening>
     <span class="rail__ic"><i class="rail__dot" aria-hidden="true"></i></span>
     <span class="rail__l">Happening</span>
   </a>}
-  {/* Sounds (was Demos; Bogo 2026-12-16, navigation option B): the Sound Library, the reason to come back daily. */}
-  {DEMOS_ENABLED && <a title={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></span>
+  {/* Sounds (was Demos; Bogo 2026-12-16, navigation option B): the Sound Library. */}
+  {DEMOS_ENABLED && <a aria-label={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} data-tip={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
+    <span class="rail__ic"><Fragment set:html={ic('sounds')} /></span>
     <span class="rail__l">{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</span>
   </a>}
-  {/* Sessions: every public session, live and coming up, in World's directory (Bogo 2026-12-02: sessions on the left bar; Feed is off the bar for now). */}
-  <a title="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg><b class="rail__b rail__b--dot" data-hdr-ses hidden></b></span>
+  {/* Sessions: every public session, live and coming up, in World's directory. */}
+  <a aria-label="Sessions" data-tip="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
+    <span class="rail__ic"><Fragment set:html={ic('sessions')} /><b class="rail__b rail__b--dot" data-hdr-ses hidden></b></span>
     <span class="rail__l">Sessions</span>
   </a>
-  {/* Messages is back on the rail (Bogo 2026-12-21: "Still too discreet. Move primary messaging access into the sidebar
-      with an unread indicator"; supersedes the round button of 2026-12-19). Phones keep the top bar's inbox and its count. */}
-  <a title="Messages" class="rail__i rail__desk" href="/network?messages=1" data-open-messages="private">
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/></svg><b class="rail__b" data-hdr-msg hidden></b></span>
+
+  {/* People (desktop; Bogo 2026-12-23): Messages, Notifications and Connections, each with its own true count. Phones
+      keep the bell and the inbox in the top bar. */}
+  <a aria-label="Messages" data-tip="Messages" class="rail__i rail__desk rail__gap" href="/network?messages=1" data-open-messages="private">
+    <span class="rail__ic"><Fragment set:html={ic('messages')} /></span>
     <span class="rail__l">Messages</span>
+    <b class="rail__b rail__n" data-hdr-msg hidden></b>
   </a>
-  {/* Phone tabs (Bogo 2026-12-18): Home, Discover, World, Sounds, Sessions, five icons in one floating glass bar. There
-      is no drawer: the member's picture in the phone top bar opens their page of Opus (`/account`: profile, Network,
-      Works, Studios, Settings, Invite, Help, Sign out). Messages is the inbox icon in the phone top bar. */}
+  <button aria-label="Notifications" data-tip="Notifications" class="rail__i rail__desk" type="button" aria-haspopup="dialog" data-notes-open data-rail-notes>
+    <span class="rail__ic"><Fragment set:html={ic('bell')} /></span>
+    <span class="rail__l">Notifications</span>
+    <b class="rail__b rail__n" data-hdr-home hidden></b>
+  </button>
+  <a aria-label="Connections" data-tip="Connections" class="rail__i rail__desk" href="/network" aria-current={cur(at.network)}>
+    <span class="rail__ic"><Fragment set:html={ic('people')} /></span>
+    <span class="rail__l">Connections</span>
+    <b class="rail__b rail__n" data-hdr-req hidden></b>
+  </a>
+
+  {/* Create (desktop): one button for everything a member can make, from any page. */}
+  <button class="rail__create rail__desk" type="button" aria-label="Create" data-tip="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="rail-create" data-rail-create>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="rail__create-l">Create</span>
+  </button>
 
   {/* In Session (Bogo 2026-12-15): while the member is in a live Session, above their own row; on phones a bar on the tab bar. */}
   <SessionDock />
-  <a title="Your profile" class="rail__i rail__desk rail__me" href="/me">
+  <a aria-label="Your profile" data-tip="Profile" class="rail__i rail__desk rail__me" href="/me">
     <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
-    <span class="rail__l" data-rail-name>Profile</span>
+    <span class="rail__l"><span class="rail__nm"><span class="rail__name" data-rail-name>Profile</span><span class="rail__seal" title="Opus Verified" data-rail-seal hidden set:html={SEAL_SVG} /></span><span class="rail__at" data-rail-at></span></span>
   </a>
-  {/* Discord sits under the member's own row: "Connect Discord" until it is linked, then "Discord" with a sage dot.
-      Their username is in the tooltip only: a second name under their own read as a duplicate (Bogo 2026-12-21). */}
-  {discord && <a title="Discord" class="rail__i rail__desk rail__dc" href="/account/discord" data-rail-dc>
-    <span class="rail__ic"><i class="dc-mark" aria-hidden="true"></i></span>
-    <span class="rail__l" data-rail-dc-l>Connect Discord</span>
-  </a>}
-  <button title="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
-    <span class="rail__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
+  <button aria-label="More" data-tip="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
+    <span class="rail__ic"><svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
     <span class="rail__l">More</span>
   </button>
 </nav>
@@ -102,15 +135,51 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
 </a>
 
+{/* Create's menu: only what works for this member on this build; each row is the existing way of making that thing. */}
+<div class="rcm" id="rail-create" role="menu" aria-label="Create" data-rail-create-menu hidden>
+  {FEED_ENABLED && <button type="button" role="menuitem" class="rcm__row" data-create-post><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/></svg><span>New post</span></button>}
+  {DEMOS_ENABLED && <a role="menuitem" class="rcm__row" href={SOUNDS_ENABLED ? '/sounds/new' : '/demos/new'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg><span>{SOUNDS_ENABLED ? 'Upload sound' : 'Upload demo'}</span></a>}
+  <a role="menuitem" class="rcm__row" href="/works/add"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.disc} /><span>Add work</span></a>
+  <a role="menuitem" class="rcm__row" href="/sessions/new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg><span>Start session</span></a>
+  {SERVICES_ENABLED && <a role="menuitem" class="rcm__row" href="/opportunities/new" data-create-svc hidden><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.services} /><span>Create opportunity</span></a>}
+</div>
+
+{/* The quick way into Search (desktop, Cmd/Ctrl+K): the same search (src/scripts/search-client.ts) in a panel beside the
+    side bar, over the page, which stays where it is. Its foot opens the Search page with the same words. Words are not
+    stored; what was opened from here is remembered on this device only and cleared at sign-out. */}
+{DISCOVER_ENABLED && <aside class="rsp" id="rail-search" aria-label="Search" data-rail-search hidden>
+  <h2 class="rsp__t">Search</h2>
+  <div class="rsp__f">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>
+    <input type="search" placeholder="Search Opus" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-rsp-q />
+    <button type="button" class="rsp__x" aria-label="Clear" data-rsp-clear hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+  </div>
+  <div class="rsp__sc" role="group" aria-label="Search in">
+    {SCOPES.map((s, i) => <button type="button" class="rsp__chip" aria-pressed={i === 0 ? 'true' : 'false'} data-scope={s.key} hidden={s.key === 'services'}>{s.label}</button>)}
+  </div>
+  <div class="rsp__body" data-rsp-body></div>
+  <a class="rsp__all" href="/search" data-rsp-all>Open Search</a>
+  <p class="sr-only" role="status" data-rsp-live></p>
+</aside>}
+
+{/* The name of a place, beside its icon, while the side bar is collapsed. */}
+<span class="rtip" role="presentation" aria-hidden="true" data-rail-tip></span>
+
 <div class="railm" id="rail-menu" data-rail-menu role="group" aria-label="More" hidden>
   <div class="railm__view" data-view="main">
     <ul role="list">
+      {FEED_ENABLED && <li><a class="railm__row" href="/account/yours"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/></svg><span>Your Opus</span></a></li>}
+      {FEED_ENABLED && <li><a class="railm__row" href="/account/world?tab=saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 4.500h11v15.500l-5.500-4-5.500 4z"/></svg><span>Saved</span></a></li>}
       {MEMBER_MORE.map((l) => (
-        <li>
-          {'view' in l
-            ? <button type="button" class="railm__row" data-rail-view={l.view} aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} /><span>{l.label}</span></button>
-            : <a class="railm__row" href={l.href}><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} /><span>{l.label}</span></a>}
-        </li>
+        <>
+          <li>
+            {'view' in l
+              ? <button type="button" class="railm__row" data-rail-view={l.view} aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} /><span>{l.label}</span></button>
+              : <a class="railm__row" href={l.href}><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[l.icon]} /><span>{l.label}</span></a>}
+          </li>
+          {/* Discord (when this build has it): "Connect Discord" until it is linked, then "Discord" with a sage dot. */}
+          {'view' in l && discord && <li><a class="railm__row railm__dc" href="/account/discord" data-rail-dc><i class="dc-mark" aria-hidden="true"></i><span data-rail-dc-l>Connect Discord</span></a></li>}
+        </>
       ))}
     </ul>
     <div class="railm__end"><button type="button" class="railm__row railm__out" data-logout><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.out} /><span>Sign out</span></button></div>
@@ -136,9 +205,11 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     const wide = matchMedia('(min-width: 961px)');
     // Phones: the lens is the size of the whole tab and can be picked up and carried (below).
     const phone = matchMedia('(max-width: 640px)');
-    const spot = () => (document.documentElement.classList.contains('om-open') ? rail.querySelector<HTMLElement>('[data-open-messages]') : null)
+    const spot = () => rail.querySelector<HTMLElement>('.rail__i--on')
+      ?? (document.documentElement.classList.contains('om-open') ? rail.querySelector<HTMLElement>('[data-open-messages]') : null)
       ?? rail.querySelector<HTMLElement>('.rail__i--deskon')
-      ?? rail.querySelector<HTMLElement>('.rail__i[aria-current]:not(.rail__brand):not(.rail__me)');
+      ?? rail.querySelector<HTMLElement>('.rail__i[aria-current]:not(.rail__brand):not(.rail__me)')
+      ?? (wide.matches ? rail.querySelector<HTMLElement>('.rail__me[aria-current]') : null);
     let was = '';
     const place = (still = false) => {
       // Desktop: the lens covers the whole row. Phones and tablets: it is the pill behind the icon of the place you are in.
@@ -152,6 +223,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       const first = !rail.hasAttribute('data-lens');
       if (first || still) lens.classList.add('is-still');
       lens.style.transform = 'translate(' + x + 'px,' + y + 'px)'; lens.style.width = t.offsetWidth + 'px'; lens.style.height = t.offsetHeight + 'px';
+      // Desktop: the Line lengthens a little while it travels.
+      if (!first && !still && wide.matches && was && document.documentElement.dataset.motion === 'fluid') lens.animate([{ transform: 'none' }, { transform: 'scaleY(1.7)', offset: .3 }, { transform: 'none' }], { duration: 340, easing: 'ease-out', pseudoElement: '::before' });
       lens.classList.add('is-on'); rail.setAttribute('data-lens', ''); was = now;
       if (first || still) { void lens.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => lens.classList.remove('is-still'))); }
     };
@@ -162,6 +235,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     new MutationObserver((rs) => { if (rs.some((r) => r.target !== lens && r.target !== rail)) place(held); }).observe(rail, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'class'] });
     new MutationObserver(() => place()).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     new ResizeObserver(() => { was = ''; place(true); }).observe(rail);
+    addEventListener('resize', () => { was = ''; requestAnimationFrame(() => place(true)); });
     wide.addEventListener('change', () => { was = ''; place(true); });
     phone.addEventListener('change', () => { was = ''; place(true); });
 
@@ -209,6 +283,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   // The navigation answers the tap itself (Bogo 2026-12-17: "Navigation should respond immediately"): the mark of
   // where you are goes to the tapped place at once, gliding where the browser can, while the next page is on its way.
   rail?.addEventListener('click', (e) => {
+    rail.classList.add('is-used');
     if (!own && Date.now() - swallow < 450) { e.preventDefault(); e.stopPropagation(); return; }
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rail__i[href]');
     if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || a.classList.contains('rail__me') || a.dataset.openMessages !== undefined) return;
@@ -275,12 +350,20 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   }
   // Who is signed in, and whether their Discord is connected: from the header's own count request, remembered
   // on this device so the next page draws it at once.
-  type Me = { me: { name: string; photo: string | null } | null; discord: string | null };
+  type Me = { me: { name: string; handle?: string; photo: string | null; verified?: boolean } | null; discord: string | null; services?: boolean };
+  // The member's own page lights their own row, like any other place.
+  let mine = '';
+  const markMe = () => { const row = document.querySelector<HTMLElement>('.rail__me'); if (!row) return; const p = location.pathname.toLowerCase(), h = '/' + mine.toLowerCase(); const on = !!mine && (p === h || p.startsWith(h + '/')) && !rail?.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'); if (on) row.setAttribute('aria-current', 'page'); else row.removeAttribute('aria-current'); };
+  addEventListener('opus:page', markMe);
   const drawMe = (d: Me) => {
+    mine = d.me?.handle ?? ''; markMe();
+    document.querySelectorAll<HTMLElement>('[data-rail-at]').forEach((n) => { n.textContent = mine ? '@' + mine : ''; });
     document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
     document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
+    document.querySelectorAll<HTMLElement>('[data-rail-seal]').forEach((n) => { n.hidden = !d.me?.verified; });
     const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
     if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord ? 'Discord' : 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
+    document.querySelectorAll<HTMLElement>('[data-create-svc], [data-rail-search] [data-scope="services"]').forEach((n) => { n.hidden = d.services !== true; });
     // Any other "Connect Discord" on the page (World's Sessions) follows the same fact.
     document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
   };
@@ -291,11 +374,241 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     const p = (e as CustomEvent<{ photo?: string | null; name?: string }>).detail ?? {};
     try {
       const cur = JSON.parse(localStorage.getItem('opus.rail.me') || '{}') as Partial<Me>;
-      const d: Me = { discord: cur.discord ?? null, me: { name: p.name ?? cur.me?.name ?? '', photo: p.photo !== undefined ? p.photo : cur.me?.photo ?? null } };
+      const d: Me = { discord: cur.discord ?? null, services: cur.services, me: { name: p.name ?? cur.me?.name ?? '', photo: p.photo !== undefined ? p.photo : cur.me?.photo ?? null, verified: cur.me?.verified, handle: cur.me?.handle } };
       drawMe(d); localStorage.setItem('opus.rail.me', JSON.stringify(d));
     } catch { /* private window */ }
   });
   window.addEventListener('opus:me-redraw', () => { try { const saved = localStorage.getItem('opus.rail.me'); if (saved) drawMe(JSON.parse(saved) as Me); } catch { /* nothing saved */ } });
+</script>
+
+<script>
+  // The desktop side bar's own pieces (Bogo 2026-12-23): collapse, the names beside a collapsed bar, Create, the Search
+  // panel, and Notifications standing beside the bar.
+  import { openSheet } from '@/scripts/ui';
+  import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
+  const root = document.documentElement;
+  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const desk = matchMedia('(min-width: 961px)'), roomy = matchMedia('(min-width: 1280px)');
+  const collapsed = () => !roomy.matches || root.dataset.rail === 'collapsed';
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);
+  const go = (href: string) => { const g = (window as unknown as { opusGo?: (h: string) => boolean }).opusGo; if (!g || g(href) === false) location.href = href; };
+  if (rail) {
+    // ── Collapse: the member's choice, kept on this device. Under 1280px the bar is always the narrow one.
+    const tog = $<HTMLButtonElement>('[data-rail-toggle]');
+    const sayTog = () => { if (!tog) return; const c = root.dataset.rail === 'collapsed'; tog.setAttribute('aria-expanded', String(!c)); tog.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar'); tog.dataset.tip = c ? 'Expand' : 'Collapse'; };
+    let moving = 0;
+    sayTog();
+    tog?.addEventListener('click', () => {
+      const c = root.dataset.rail !== 'collapsed';
+      // The page is laid out once, at its final place; the bar's own width and the page's column then glide there.
+      const fluid = root.dataset.motion === 'fluid' && roomy.matches;
+      const make = $<HTMLElement>('[data-rail-create]');
+      const cols = fluid ? [...document.querySelectorAll<HTMLElement>('#main > .app > *')].filter((n) => !['absolute', 'fixed'].includes(getComputedStyle(n).position)) : [];
+      const w0 = rail.offsetWidth, m0 = make?.offsetWidth ?? 0, x0 = cols.map((n) => n.getBoundingClientRect().left);
+      if (c) root.dataset.rail = 'collapsed'; else delete root.dataset.rail;
+      try { localStorage.setItem('opus.rail.state', c ? 'collapsed' : 'expanded'); } catch { /* private window */ }
+      sayTog(); hideTip(); closeCreate();
+      if (fluid) {
+        const t = { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' };
+        const m1 = make?.offsetWidth ?? 0; // read before the bar itself starts from its old width
+        rail.classList.add('is-moving'); moving++;
+        rail.animate([{ width: w0 + 'px' }, { width: rail.offsetWidth + 'px' }], t).finished.catch(() => {}).then(() => { if (!--moving) rail.classList.remove('is-moving'); });
+        make?.animate([{ width: m0 + 'px' }, { width: m1 + 'px' }], t);
+        cols.forEach((n, i) => { const dx = x0[i]! - n.getBoundingClientRect().left; if (dx) n.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], t); });
+      }
+      // Whatever measures the window (World's map, the feed's columns) measures again.
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    });
+
+    // ── Names: with the bar collapsed, a place's name stands beside its icon on hover and on keyboard focus.
+    const tip = $<HTMLElement>('[data-rail-tip]');
+    let tipFor: Element | null = null;
+    const hideTip = () => { tip?.classList.remove('is-on'); tipFor = null; };
+    const showTip = (el: HTMLElement) => {
+      if (!tip || !desk.matches || !el.dataset.tip) return;
+      const always = el.matches('[data-rail-toggle]');
+      if (!collapsed() && !always) return;
+      if (el.getAttribute('aria-expanded') === 'true' && !always) return; // its own panel is the answer
+      const r = el.getBoundingClientRect();
+      tip.textContent = el.dataset.tip; tip.style.left = Math.round(r.right + 10) + 'px'; tip.style.top = Math.round(r.top + r.height / 2) + 'px';
+      tip.classList.add('is-on'); tipFor = el;
+    };
+    const tipped = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.<HTMLElement>('[data-tip]') ?? null;
+    rail.addEventListener('pointerover', (e) => { if (e.pointerType === 'touch') return; const el = tipped(e.target); if (el && el !== tipFor) showTip(el); });
+    rail.addEventListener('pointerout', (e) => { const el = tipped(e.target); if (el && !el.contains(e.relatedTarget as Node | null)) hideTip(); });
+    rail.addEventListener('focusin', (e) => { const el = tipped(e.target); if (el?.matches(':focus-visible')) showTip(el); });
+    rail.addEventListener('focusout', hideTip);
+    rail.addEventListener('click', hideTip);
+    rail.addEventListener('scroll', hideTip, { passive: true });
+
+    // ── A panel beside the bar (Search, Notifications, Messages) is where you are while it is open.
+    const panels = () => rail.classList.toggle('has-panel', !!rail.querySelector('.rail__i--on') || root.classList.contains('om-open'));
+    const lit = (el: Element | null, on: boolean) => { el?.classList.toggle('rail__i--on', on); panels(); };
+    new MutationObserver(panels).observe(root, { attributes: true, attributeFilter: ['class'] });
+    panels();
+
+    // ── Create: a menu of the ways of making something that already exist.
+    const cBtn = $<HTMLButtonElement>('[data-rail-create]'), cMenu = $<HTMLElement>('[data-rail-create-menu]');
+    const cItems = () => cMenu ? [...cMenu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((n) => !n.hidden) : [];
+    const closeCreate = (focus = false) => { if (!cMenu || cMenu.hidden) return; cMenu.hidden = true; cBtn?.setAttribute('aria-expanded', 'false'); if (focus) cBtn?.focus(); };
+    const openCreate = (focusIn: boolean) => {
+      if (!cBtn || !cMenu) return;
+      cMenu.hidden = false; cBtn.setAttribute('aria-expanded', 'true'); hideTip();
+      const b = cBtn.getBoundingClientRect(), h = cMenu.offsetHeight, R = rail.getBoundingClientRect();
+      if (collapsed()) { cMenu.style.left = Math.round(R.right + 6) + 'px'; cMenu.style.width = ''; cMenu.style.top = Math.max(12, Math.min(innerHeight - h - 12, Math.round(b.top + b.height / 2 - h / 2))) + 'px'; }
+      else { cMenu.style.left = Math.round(b.left) + 'px'; cMenu.style.width = Math.round(b.width) + 'px'; cMenu.style.top = (b.top - h - 8 >= 12 ? Math.round(b.top - h - 8) : Math.round(b.bottom + 8)) + 'px'; }
+      if (focusIn) cItems()[0]?.focus();
+    };
+    cBtn?.addEventListener('click', (e) => { e.stopPropagation(); if (cMenu?.hidden) openCreate(e.detail === 0); else closeCreate(); });
+    cMenu?.addEventListener('click', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]');
+      if (!row) return;
+      closeCreate();
+      if (!row.matches('[data-create-post]')) return;
+      // New post is the feed's own composer: opened here when this page has it, else on Home.
+      const here = document.querySelector<HTMLDialogElement>('dialog#fd-new');
+      if (here) { openSheet(here); return; }
+      try { sessionStorage.setItem('opus.compose', '1'); } catch { /* private window */ }
+      go('/account/world');
+    });
+    // Arriving on Home to write: the composer opens once the page has it (a member who cannot post yet sees Home's own door instead).
+    const compose = () => {
+      let want = false;
+      try { want = sessionStorage.getItem('opus.compose') === '1'; sessionStorage.removeItem('opus.compose'); } catch { /* private window */ }
+      if (!want) return;
+      let n = 0;
+      const tryOpen = () => { const d = document.querySelector<HTMLDialogElement>('dialog#fd-new'); if (d && document.querySelector('[data-sheet-open="fd-new"]')) { openSheet(d); return; } if (++n < 12) setTimeout(tryOpen, 150); };
+      setTimeout(tryOpen, 200);
+    };
+    compose();
+    addEventListener('opus:page', compose);
+
+    // ── Search: a panel that opens over the page; the page underneath does not move or reload.
+    const sBtn = $<HTMLAnchorElement>('[data-rail-search-open]'), sp = $<HTMLElement>('[data-rail-search]');
+    let closeSearch = (_focus = false) => {};
+    if (sBtn && sp) {
+      const q = sp.querySelector<HTMLInputElement>('[data-rsp-q]')!, body = sp.querySelector<HTMLElement>('[data-rsp-body]')!, clear = sp.querySelector<HTMLButtonElement>('[data-rsp-clear]')!, live = sp.querySelector<HTMLElement>('[data-rsp-live]')!, all = sp.querySelector<HTMLAnchorElement>('[data-rsp-all]')!;
+      const chips = [...sp.querySelectorAll<HTMLButtonElement>('[data-scope]')];
+      const KEY = 'opus.recent.v1.search'; // cleared with the other "recent" keys at sign-out (recent.ts)
+      const recents = (): Hit[] => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 8) : []; } catch { return []; } };
+      const keep = (h: Hit) => { try { localStorage.setItem(KEY, JSON.stringify([h, ...recents().filter((x) => x.key !== h.key)].slice(0, 8))); } catch { /* private window */ } };
+      const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+      const seal = sp.closest('body')?.querySelector('[data-rail-seal]')?.innerHTML ?? '';
+      const row = (h: Hit, recent: boolean) => {
+        const a = el('a', 'rsp__row'); a.href = h.href.startsWith('/') ? h.href : '/';
+        const pic = el('span', 'rsp__pic' + (h.round ? ' rsp__pic--round' : '') + (h.type === 'places' ? ' rsp__pic--pin' : h.img ? '' : ' st-blank') + (h.live ? ' is-live' : ''));
+        if (h.img) pic.style.backgroundImage = 'url("' + h.img.replace(/["\\\n]/g, '') + '")';
+        if (h.type === 'places') pic.innerHTML = PIN;
+        const w = el('span', 'rsp__w'), t = el('span', 'rsp__n'); t.append(el('span', 'rsp__nt', h.title));
+        if (h.verified) { const s = el('span', 'rsp__seal'); s.innerHTML = seal; s.title = 'Opus Verified'; t.append(s); }
+        if (h.paid) t.append(el('span', 'paid', 'Paid'));
+        w.append(t); if (h.sub) w.append(el('span', 'rsp__s', h.sub));
+        a.append(pic, w);
+        a.addEventListener('click', () => { keep(h); close(false); });
+        if (!recent) return a;
+        const wrap = el('div', 'rsp__rec'), x = el('button', 'rsp__rx'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + h.title + ' from recent'); x.innerHTML = clear.innerHTML;
+        x.addEventListener('click', () => { try { localStorage.setItem(KEY, JSON.stringify(recents().filter((r) => r.key !== h.key))); } catch { /* private window */ } idle(); q.focus(); });
+        wrap.append(a, x); return wrap;
+      };
+      const head = (text: string, act?: [string, () => void]) => { const h = el('div', 'rsp__h'); h.append(el('h3', '', text)); if (act) { const b = el('button', 'rsp__ha', act[0]); b.type = 'button'; b.addEventListener('click', act[1]); h.append(b); } return h; };
+      let suggested: Hit[] | null = null; // asked for once, when the panel is first opened
+      const idle = () => {
+        const rs = recents(); body.replaceChildren(); live.textContent = '';
+        if (rs.length) body.append(head('Recent', ['Clear all', () => { try { localStorage.removeItem(KEY); } catch { /* private window */ } idle(); q.focus(); }]), ...rs.map((h) => row(h, true)));
+        const seen = new Set(rs.map((h) => h.key)), more = (suggested ?? []).filter((h) => !seen.has(h.key)).slice(0, 6);
+        if (more.length) body.append(head('Suggested'), ...more.map((h) => row(h, false)));
+        else if (!rs.length) body.append(el('p', 'rsp__hint', 'People, sounds, sessions, studios, releases and locations.'));
+      };
+      const skel = () => { body.replaceChildren(...Array.from({ length: 6 }, () => { const r = el('div', 'rsp__row rsp__row--skel'); r.append(el('span', 'rsp__pic skel'), el('span', 'rsp__w skel')); return r; })); };
+      let scope = 'all', turn = 0, timer = 0;
+      const foot = () => { const w = q.value.trim(), p = new URLSearchParams(); if (w) p.set('q', w); if (scope !== 'all') p.set('scope', scope); const s = p.toString(); all.href = '/search' + (s ? '?' + s : ''); all.textContent = w ? 'See all results' : 'Open Search'; };
+      const run = async () => {
+        const words = q.value.trim(); clear.hidden = !q.value; foot();
+        if (words.length < 2 && scope === 'all') { turn++; idle(); return; }
+        const mine = ++turn;
+        if (!body.querySelector('a.rsp__row:not(.rsp__rec a)')) skel();
+        try {
+          const res = await searchOpus(words, scope);
+          if (mine !== turn) return;
+          if (!res.hits.length) { const p = el('p', 'rsp__hint'); words ? p.append('Nothing found for “', el('b', '', words), '”.') : p.append('Nothing here yet.'); body.replaceChildren(p); live.textContent = 'Nothing found'; return; }
+          body.replaceChildren(...res.hits.map((h) => row(h, false)));
+          live.textContent = res.hits.length === 1 ? '1 result' : res.hits.length + ' results';
+        } catch {
+          if (mine !== turn) return;
+          const p = el('p', 'rsp__hint', 'Search isn’t available right now. '), b = el('button', 'rsp__ha', 'Try again'); b.type = 'button'; b.addEventListener('click', () => void run()); p.append(b);
+          body.replaceChildren(p);
+        }
+      };
+      q.addEventListener('input', () => { clearTimeout(timer); clear.hidden = !q.value; timer = window.setTimeout(() => void run(), 180); });
+      clear.addEventListener('click', () => { q.value = ''; void run(); q.focus(); });
+      chips.forEach((c) => c.addEventListener('click', () => { scope = c.dataset.scope || 'all'; chips.forEach((x) => x.setAttribute('aria-pressed', String(x === c))); void run(); }));
+      let hideT = 0;
+      const open = () => {
+        closeCreate(); clearTimeout(hideT);
+        sp.hidden = false; void sp.offsetWidth; sp.classList.add('is-open');
+        sBtn.setAttribute('aria-expanded', 'true'); lit(sBtn, true); hideTip();
+        foot(); if (q.value.trim().length < 2 && scope === 'all') idle();
+        if (!suggested) searchOpus('', 'all').then((r) => { suggested = r.hits; if (q.value.trim().length < 2 && scope === 'all') idle(); }).catch(() => {});
+        q.focus({ preventScroll: true }); q.select();
+      };
+      const close = (focus = false) => {
+        if (sp.hidden || !sp.classList.contains('is-open')) return;
+        sp.classList.remove('is-open'); sBtn.setAttribute('aria-expanded', 'false'); lit(sBtn, false);
+        clearTimeout(hideT); hideT = window.setTimeout(() => { sp.hidden = true; }, 240);
+        if (focus) sBtn.focus();
+      };
+      closeSearch = close;
+      // The item itself opens the Search page; on that page already, the field takes the cursor.
+      const field = () => document.querySelector<HTMLInputElement>('[data-find] [data-q]');
+      sBtn.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; close(); if (desk.matches) field()?.focus({ preventScroll: true }); });
+      all.addEventListener('click', () => close());
+      addEventListener('opus:going', () => close());
+      const kbd = sBtn.querySelector('[data-rail-kbd]');
+      if (kbd) kbd.textContent = /Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+      // Arrow keys move through the results from the field; Escape puts the panel away.
+      sp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(true); return; }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const rows = [...body.querySelectorAll<HTMLElement>('a.rsp__row')]; if (!rows.length) return;
+        const i = rows.indexOf(document.activeElement as HTMLElement);
+        if (i < 0 && document.activeElement !== q) return;
+        e.preventDefault();
+        if (e.key === 'ArrowUp' && i <= 0) { q.focus(); return; }
+        rows[Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))]!.focus();
+      });
+      document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && root.classList.contains('is-signed-in') && !document.querySelector('dialog[open]')) { e.preventDefault(); const f = field(); if (f) { scrollTo({ top: 0 }); f.focus({ preventScroll: true }); f.select(); } else if (sp.classList.contains('is-open')) close(true); else open(); } });
+      document.addEventListener('pointerdown', (e) => { const t = e.target as Node; if (sp.classList.contains('is-open') && !sp.contains(t) && !sBtn.contains(t)) close(); });
+      desk.addEventListener('change', () => close());
+    }
+    document.addEventListener('click', (e) => { if (cMenu && !cMenu.hidden && !cMenu.contains(e.target as Node)) closeCreate(); });
+    document.addEventListener('keydown', (e) => {
+      if (!cMenu || cMenu.hidden) return;
+      if (e.key === 'Escape') { closeCreate(true); return; }
+      if (e.key === 'Tab') { closeCreate(); return; }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      const items = cItems(); if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1)]!.focus();
+    });
+    addEventListener('opus:going', () => { closeCreate(); closeSearch(); hideTip(); });
+    addEventListener('resize', () => { closeCreate(); hideTip(); });
+
+    // ── Notifications stand beside the bar on desktop. While they are open the bar is behind the dialog, so a press
+    // on another place there closes them and goes to that place in the one press.
+    const notes = document.querySelector<HTMLDialogElement>('#notes-sheet'), nBtn = $<HTMLElement>('[data-rail-notes]');
+    if (notes && nBtn) {
+      new MutationObserver(() => { lit(nBtn, notes.open); if (notes.open) { closeSearch(); closeCreate(); } }).observe(notes, { attributes: true, attributeFilter: ['open'] });
+      notes.addEventListener('click', (e) => {
+        if (e.target !== notes || !desk.matches) return;
+        const hit = [...rail.querySelectorAll<HTMLElement>('.rail__i, .rail__create')].find((n) => { const r = n.getBoundingClientRect(); return n.offsetParent !== null && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+        if (!hit) return;
+        if (!notes.open) return;
+        notes.addEventListener('close', () => { if (hit !== nBtn) setTimeout(() => hit.click(), 0); }, { once: true });
+        notes.close();
+      });
+    }
+  }
 </script>
 
 <style is:global>

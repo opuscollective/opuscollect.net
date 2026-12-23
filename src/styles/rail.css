@@ -1,0 +1,213 @@
+/* The desktop side bar (Bogo 2026-12-23, "elevate the entire Opus sidebar and navigation experience"). 961px and up
+   only: phones and tablets keep their glass bars (signature.css) and none of this reaches them.
+
+   Direction C, Signature Opus, chosen by Bogo 2026-12-23 with refinements from A. One markup (AppRail.astro), two
+   states: html[data-rail='collapsed'] is the member's choice, kept on the device; under 1280px the bar is always narrow.
+   Where you are = the solid drawing of the icon and heavier type; never a filled row. Loaded after signature.css, and
+   every rule is anchored on #app-rail so it wins over the older rail rules there. */
+
+.ri--f, .rail__tog, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
+
+@media (min-width: 961px) {
+  html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(38px, calc((100vh - 188px) / 11), 52px); --rail-ic: 24px; --rail-fs: 16px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
+
+  /* ── The bar: no panel, on the page. It scrolls inside itself only when a short window cannot hold it. */
+  html.is-signed-in #app-rail { inset: 0 auto 0 0; width: var(--rail-w); height: auto; gap: 0; padding: 8px 12px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+  html.is-signed-in #app-rail::-webkit-scrollbar { display: none; }
+  /* The boundary: a hairline that fades out at both ends. */
+  html.is-signed-in #app-rail { background: linear-gradient(transparent, var(--line-faint) 16%, var(--line-faint) 84%, transparent) right / 1px 100% no-repeat; }
+
+  /* ── Rows */
+  #app-rail .rail__i { flex: none; width: 100%; height: var(--rail-row); min-height: 0; gap: 0; border-radius: 12px; color: var(--rail-ink); background: none; box-shadow: none; white-space: nowrap; transition: color calc(200ms * var(--m-scale)) var(--m-ease), background-color calc(200ms * var(--m-scale)) var(--m-ease); }
+  #app-rail .rail__ic { width: 52px; height: var(--rail-row); background: none; box-shadow: none; }
+  #app-rail .rail__ic svg.ri { width: var(--rail-ic); height: var(--rail-ic); stroke-width: 1.75; color: inherit; }
+  #app-rail .rail__ic .rail__b { display: none; }
+  #app-rail .rail__l { display: none; min-width: 0; padding-left: 4px; font-size: var(--rail-fs); font-weight: 450; letter-spacing: -0.012em; line-height: 1.2; }
+  #app-rail .rail__gap { margin-top: clamp(6px, 2vh, 20px); }
+  #app-rail .rail__i:focus-visible, #app-rail .rail__create:focus-visible, #app-rail .rail__tog:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  @media (hover: hover) {
+    #app-rail .rail__i:not(.rail__brand):hover { color: var(--text); background-color: var(--rail-hover); transition-duration: calc(80ms * var(--m-scale)); }
+  }
+  #app-rail .rail__i:not(.rail__brand):active .rail__ic { transform: scale(.96); }
+  #app-rail .rail__ic { transition: transform var(--m-hover) var(--m-ease); }
+
+  /* Where you are: the solid icon and the heavier name. With a panel open beside the bar, the panel is where you are. */
+  #app-rail .ri--f { fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
+  #app-rail .ri--f .ln { fill: none; stroke-width: 2.7; }
+  #app-rail .ri--f .cut { fill: none; stroke: var(--bg); stroke-width: 1.6; }
+  :is(#app-rail:not(.has-panel) .rail__i[aria-current], #app-rail .rail__i--on, html.om-open #app-rail .rail__i[data-open-messages]):not(.rail__brand) { color: var(--text); background: none; box-shadow: none; }
+  :is(#app-rail:not(.has-panel) .rail__i[aria-current], #app-rail .rail__i--on, html.om-open #app-rail .rail__i[data-open-messages]) .ri--o { display: none; }
+  :is(#app-rail:not(.has-panel) .rail__i[aria-current], #app-rail .rail__i--on, html.om-open #app-rail .rail__i[data-open-messages]) .ri--f { display: block; }
+  :is(#app-rail:not(.has-panel) .rail__i[aria-current], #app-rail .rail__i--on, html.om-open #app-rail .rail__i[data-open-messages]) .rail__l { font-weight: var(--rail-on); }
+  #app-rail.has-panel .rail__i[aria-current]:not(.rail__i--on) { color: var(--rail-ink); }
+  html.om-open #app-rail .rail__i[data-open-messages] .rail__ic::before, #app-rail .rail__i .rail__ic::before { content: none; }
+  #app-rail .rail__more[aria-expanded='true'] .rail__l { font-weight: var(--rail-on); }
+  #app-rail .rail__more[aria-expanded='true'] svg.ri { stroke-width: 2.6; }
+
+  /* The Line: the mark of where you are, on the bar's own edge, exactly as tall as the icon it stands for. It travels to
+     the next place without overshoot and lengthens a little on the way (AppRail.astro); the solid icon arrives with it. */
+  html.is-signed-in #app-rail .rail__lens, html.is-signed-in #app-rail .rail__lens.is-on { background: none; box-shadow: none; border-radius: 0; }
+  html.is-signed-in #app-rail .rail__lens:not(.is-still) { transition: transform calc(340ms * var(--m-scale)) var(--m-arrive), opacity var(--m-hover) ease; }
+  #app-rail .rail__lens::before { content: ''; position: absolute; left: -12px; top: 50%; width: 3px; height: var(--rail-ic); margin-top: calc(var(--rail-ic) / -2); border-radius: 0 3px 3px 0; background: var(--text); }
+  html[data-motion='fluid'] #app-rail.is-used .ri--f { animation: rail-on 180ms var(--m-arrive); }
+  html.is-signed-in #app-rail:not([data-lens]) .rail__i[aria-current] { background: none; box-shadow: none; }
+
+  /* ── Top: the mark and the name, and the control that collapses the bar. */
+  #app-rail .rail__top { position: relative; display: flex; align-items: center; flex: none; height: 60px; margin-bottom: clamp(2px, 1.2vh, 10px); }
+  #app-rail .rail__brand { flex: 1; min-width: 0; height: 60px; margin: 0; color: var(--text); border-radius: 12px; }
+  #app-rail .rail__brand .rail__ic { height: 60px; transition: opacity var(--m-hover) var(--m-ease); }
+  #app-rail .rail__l.rail__word { padding-left: 2px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.17em; line-height: 1.32; white-space: normal; width: min-content; }
+  #app-rail .rail__tog { flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text-3); cursor: pointer; transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
+  #app-rail .rail__tog svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  @media (hover: hover) { #app-rail .rail__tog:hover { color: var(--text); background: var(--rail-hover); } }
+
+  /* ── Counts: true numbers, in a small inverted pill. Collapsed: on the icon's corner. */
+  #app-rail .rail__n { display: grid; position: absolute; top: calc(50% - 19px); right: 6px; left: auto; transform: none; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 10.5px; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
+  #app-rail .rail__n[hidden] { display: none; }
+
+  /* ── Create: the one filled thing on the bar. A circle when collapsed. */
+  #app-rail .rail__create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; width: 46px; height: 46px; margin: clamp(8px, 2.2vh, 22px) auto 10px; padding: 0; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
+  #app-rail .rail__create svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  #app-rail .rail__create { overflow: hidden; white-space: nowrap; }
+  #app-rail .rail__create-l { display: none; }
+  #app-rail .rail__create:active { transform: scale(var(--m-press)); }
+  @media (hover: hover) { #app-rail .rail__create:hover { opacity: .88; } }
+
+  /* ── Foot: the member, then More. */
+  #app-rail .rail__me { margin-top: auto; }
+  #app-rail .sdock:not([hidden]) + .rail__me { margin-top: 6px; }
+  #app-rail .rail__me, #app-rail .rail__me .rail__ic { height: max(var(--rail-row), 52px); }
+  #app-rail .rail__me { color: var(--text); }
+  #app-rail .rail__face { width: 36px; height: 36px; transition: box-shadow var(--m-hover) var(--m-ease); }
+  #app-rail:not(.has-panel) .rail__me[aria-current] .rail__face { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+  #app-rail .rail__me .rail__l { display: none; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; padding-left: 6px; font-weight: 650; font-size: 15px; }
+  #app-rail .rail__nm { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  #app-rail .rail__at { overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  #app-rail .rail__at:empty { display: none; }
+  #app-rail .rail__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #app-rail .rail__seal:not([hidden]) { display: inline-grid; flex: none; width: 15px; height: 15px; color: var(--c-verified, #2f80ff); }
+  #app-rail .rail__seal svg { width: 15px; height: 15px; }
+  :is(.rail__seal, .rsp__seal) .s { fill: var(--c-verified); }
+  :is(.rail__seal, .rsp__seal) .c { fill: none; stroke: var(--c-verified-ink, #fff); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ── Collapsed, where the window could show the full bar: the mark gives way to the control that opens it again. */
+  @media (min-width: 1280px) {
+    html[data-rail='collapsed'] #app-rail .rail__tog { display: grid; position: absolute; z-index: 2; inset: 0; margin: auto; width: 52px; height: 44px; opacity: 0; }
+    html[data-rail='collapsed'] #app-rail .rail__top:hover .rail__tog, html[data-rail='collapsed'] #app-rail .rail__tog:focus-visible { opacity: 1; }
+    html[data-rail='collapsed'] #app-rail .rail__top:hover .rail__brand .rail__ic, html[data-rail='collapsed'] #app-rail .rail__top:has(.rail__tog:focus-visible) .rail__brand .rail__ic { opacity: 0; }
+    /* In Session, narrow: the live dot alone (as under 1280px). */
+    html[data-rail='collapsed'] #app-rail .sdock { padding: 0; background: none; }
+    html[data-rail='collapsed'] #app-rail :is(.sdock__t, .sdock__m, .sdock__acts, .sdock__min, .sdock__k b, .sdock__k span) { display: none !important; }
+    html[data-rail='collapsed'] #app-rail .sdock__main { display: grid; place-items: center; width: 52px; height: 44px; padding: 0; border-radius: 12px; }
+    html[data-rail='collapsed'] #app-rail .sdock__main::before { content: none; }
+    html[data-rail='collapsed'] #app-rail .sdock__k { display: grid; place-items: center; padding: 0; }
+    html[data-rail='collapsed'] #app-rail .sdock__k .live-dot { width: 12px; height: 12px; box-shadow: 0 0 0 5px var(--now-soft); }
+  }
+
+  /* ── More: beside the bar's foot. */
+  html.is-signed-in #rail-menu:not([hidden]) { left: 12px; bottom: calc(var(--rail-row) + 20px); width: 268px; max-height: calc(100vh - var(--rail-row) - 40px); overflow-y: auto; padding: 10px; }
+  #rail-menu .railm__row { min-height: 48px; gap: 14px; font-size: 15px; }
+  #rail-menu .railm__row svg { width: 22px; height: 22px; }
+  #rail-menu .railm__end { margin-top: 8px; padding-top: 8px; }
+  #rail-menu .railm__dc .dc-mark { flex: none; width: 22px; font-size: 20px; text-align: center; color: var(--dc); }
+  #rail-menu .railm__dc[data-on]::after { content: ''; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--c-live); }
+
+  /* ── Create's menu */
+  .rcm:not([hidden]) { display: grid; gap: 2px; position: fixed; z-index: 71; min-width: 232px; padding: 8px; border-radius: 18px; background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+  .rcm__row { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
+  .rcm__row[hidden] { display: none; }
+  .rcm__row svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .rcm__row:hover { background: var(--surface-hover); }
+  .rcm__row:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+
+  /* ── Names beside a collapsed bar */
+  .rtip { display: block; position: fixed; z-index: 90; transform: translateY(-50%); padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--m-hover) var(--m-ease); }
+  .rtip.is-on { opacity: 1; transition-delay: 120ms; }
+
+  /* ── Search: a panel beside the bar, over the page. Moves by transform and opacity only. */
+  html.is-signed-in .rsp:not([hidden]) { display: flex; flex-direction: column; position: fixed; z-index: 69; top: 0; bottom: 0; left: var(--rail-w); width: min(408px, calc(100vw - var(--rail-w))); padding: 22px 0 0; background: var(--bg); border-right: 1px solid var(--line-faint); border-radius: 0 20px 20px 0; box-shadow: 28px 0 60px -30px rgb(0 0 0 / .5);
+    opacity: 0; transform: translateX(-14px); transition: opacity var(--m-control) var(--m-ease), transform var(--m-control) var(--m-ease); }
+  html.is-signed-in .rsp.is-open { opacity: 1; transform: none; }
+  .rsp__t { margin: 0 24px 18px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+  .rsp__f { position: relative; display: flex; align-items: center; margin: 0 16px; }
+  .rsp__f > svg { position: absolute; left: 14px; width: 18px; height: 18px; fill: none; stroke: var(--text-3); stroke-width: 1.9; stroke-linecap: round; pointer-events: none; }
+  .rsp__f input { width: 100%; height: 44px; padding: 0 42px 0 42px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font: inherit; font-size: 15px; outline: 0; -webkit-appearance: none; appearance: none; }
+  .rsp__f input::-webkit-search-cancel-button { display: none; }
+  .rsp__f input::placeholder { color: var(--text-3); }
+  .rsp__f input:focus-visible { box-shadow: inset 0 0 0 1.5px var(--text-2); }
+  .rsp__x { position: absolute; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
+  .rsp__x[hidden] { display: none; }
+  .rsp__x svg, .rsp__rx svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .rsp__sc { display: flex; gap: 6px; margin: 12px 0 0; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line-faint); }
+  .rsp__sc::-webkit-scrollbar { display: none; }
+  .rsp__chip { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
+  .rsp__chip[hidden] { display: none; }
+  .rsp__chip[aria-pressed='true'] { background: var(--text); color: var(--bg); box-shadow: none; }
+  .rsp__chip:focus-visible, .rsp__x:focus-visible, .rsp__rx:focus-visible, .rsp__ha:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .rsp__body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 16px; overscroll-behavior: contain; }
+  .rsp__h { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 6px; }
+  .rsp__h h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .rsp__ha { padding: 4px 2px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .rsp__ha:hover { color: var(--text); }
+  .rsp__hint { margin: 28px 24px; color: var(--text-3); font-size: 14px; line-height: 1.5; text-align: center; }
+  .rsp__hint b { color: var(--text-2); font-weight: 600; }
+  .rsp__rec { position: relative; }
+  .rsp__rec .rsp__row { padding-right: 48px; }
+  .rsp__rx { position: absolute; right: 10px; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
+  .rsp__rx:hover { color: var(--text); background: var(--fill); }
+  .rsp__row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; border-radius: 12px; color: var(--text); text-decoration: none; transition: background-color var(--m-hover) var(--m-ease); }
+  a.rsp__row:hover { background: var(--rail-hover); }
+  a.rsp__row:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  .rsp__pic { position: relative; flex: none; width: 44px; height: 44px; border-radius: var(--r-xs, 4px); background: var(--surface-sunken) center / cover no-repeat; }
+  .rsp__pic--round { border-radius: 50%; }
+  .rsp__pic.is-live { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--now); }
+  .rsp__w { display: grid; gap: 2px; min-width: 0; flex: 1; }
+  .rsp__n { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 15px; font-weight: 600; }
+  .rsp__nt, .rsp__s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rsp__s { color: var(--text-2); font-size: 13px; }
+  .rsp__seal { display: inline-grid; flex: none; width: 14px; height: 14px; color: var(--c-verified, #2f80ff); }
+  .rsp__seal svg { width: 14px; height: 14px; }
+  .rsp__pic--pin { display: grid; place-items: center; background: var(--fill); color: var(--text-2); }
+  .rsp__pic--pin svg { width: 20px; height: 20px; }
+  .rsp__all { flex: none; display: grid; place-items: center; min-height: 52px; border-top: 1px solid var(--line-faint); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .rsp__all:hover { background: var(--rail-hover); }
+  .rsp__all:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+  /* The shortcut, only while Search is pointed at and there is room for it. */
+  #app-rail .rail__kbd { display: none; margin: 0 16px 0 auto; font: inherit; font-size: 12px; font-weight: 500; color: var(--text-3); opacity: 0; transition: opacity var(--m-hover) var(--m-ease); }
+  @media (min-width: 1280px) { html:not([data-rail='collapsed']) #app-rail .rail__kbd { display: block; } }
+  #app-rail .rail__i:hover .rail__kbd, #app-rail .rail__i:focus-visible .rail__kbd { opacity: 1; }
+  .rsp__row--skel .rsp__w { height: 30px; border-radius: 8px; }
+
+  /* ── Notifications stand beside the bar: the same sheet, docked at the left, the height of the window. */
+  html.is-signed-in dialog.sheet.nts { width: min(408px, calc(100vw - var(--rail-w))); height: 100dvh; max-height: none; margin: 0 auto 0 var(--rail-w); border-radius: 0 20px 20px 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-right: 1px solid var(--line-faint); box-shadow: 28px 0 60px -30px rgb(0 0 0 / .5); }
+
+  /* The bell and the picture at Home's top right repeated the bar: Notifications and the member are in the bar now. */
+  html.is-signed-in .hj-top { display: none; }
+
+}
+
+/* ── Expanded: the window is wide enough and the member has not collapsed the bar. */
+@media (min-width: 1280px) {
+  html.is-signed-in:root:not([data-rail='collapsed']) { --rail-w: 256px; }
+  html:not([data-rail='collapsed']) #app-rail .rail__l { display: inline; }
+  html:not([data-rail='collapsed']) #app-rail .rail__me .rail__l { display: flex; flex: 1; padding-right: 10px; }
+  html:not([data-rail='collapsed']) #app-rail .rail__tog { display: grid; }
+  html:not([data-rail='collapsed']) #app-rail .rail__create { width: calc(100% - 28px); margin-inline: 14px; } /* its edges stand on the icons' left edge and the counts' right */
+  html:not([data-rail='collapsed']) #app-rail .rail__create-l { display: inline; }
+  html:not([data-rail='collapsed']) #app-rail .rail__n { position: static; margin-left: auto; margin-right: 14px; box-shadow: none; min-width: 20px; height: 20px; border-radius: 10px; font-size: 11.5px; }
+  /* B: a row is as wide as what it says, and its hover hugs it. */
+  html.is-signed-in:not([data-rail='collapsed']) #rail-menu:not([hidden]) { width: calc(var(--rail-w) - 24px); min-width: 232px; }
+}
+/* Opening and closing (AppRail.astro animates the bar's own width; the page is laid out once and glides to its place).
+   While the bar narrows, its words stay a moment and fade. */
+@media (min-width: 1280px) {
+  html.is-signed-in #app-rail.is-moving { background-color: var(--bg); }
+  html[data-rail='collapsed'] #app-rail.is-moving .rail__l { display: inline; animation: rail-off 130ms var(--m-ease) forwards; }
+  html[data-rail='collapsed'] #app-rail.is-moving .rail__me .rail__l { display: flex; }
+  html:not([data-rail='collapsed']) #app-rail.is-moving :is(.rail__l, .rail__create-l, .rail__n, .rail__tog) { animation: rail-say 220ms var(--m-ease) 70ms backwards; }
+}
+@keyframes rail-on { from { opacity: 0; transform: scale(.86); } }
+@keyframes rail-off { to { opacity: 0; } }
+@keyframes rail-say { from { opacity: 0; transform: translateX(-6px); } }
+@media (min-width: 961px) and (prefers-reduced-motion: reduce) { .rsp, .rtip, #app-rail .rail__ic, #app-rail .rail__lens { transition: none !important; } #app-rail .ri--f { animation: none !important; } }

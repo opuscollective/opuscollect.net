@@ -40,7 +40,7 @@ const more = list.next ? '/account/following?tab=' + tab + '&after=' + encodeURI
         <p class="notice notice--error">This list couldn’t be loaded just now. Please try again.</p>
       ) : list.people.length === 0 && !list.next ? (
         tab === 'following' ? (
-          <div class="state state--plain"><h2>You aren’t following anyone yet.</h2><div class="state__acts"><a class="btn-app" href="/discover">Find creatives</a></div></div>
+          <div class="state state--plain"><h2>You aren’t following anyone yet.</h2><div class="state__acts"><a class="btn-app" href="/search">Find creatives</a></div></div>
         ) : (
           <div class="state state--plain"><h2>Nobody follows you yet.</h2></div>
         )

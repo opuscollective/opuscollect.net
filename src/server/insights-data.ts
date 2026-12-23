@@ -464,7 +464,7 @@ export async function engagement(db: D1Database, o: Opts): Promise<Engagement> {
   ]);
   const pc = (a: number | null, b: number | null) => { const r = a === null || b === null ? null : rate(a, b); return r === null ? undefined : r + '% of ' + b!.toLocaleString('en-US'); };
   const col = await collecting(c);
-  const used = await measured(c, col.on, [['area_world', 'World'], ['area_discover', 'Discover'], ['area_sounds', 'Sounds'], ['area_sessions', 'Sessions'], ['area_profile', 'Profiles viewed'], ['area_network', 'Network'], ['area_works', 'Works'], ['search', 'Searches'], ['search_empty', 'Searches with no result'], ['play', 'Sounds played']], w.from, w.to);
+  const used = await measured(c, col.on, [['area_world', 'World'], ['area_discover', 'Search'], ['area_sounds', 'Sounds'], ['area_sessions', 'Sessions'], ['area_profile', 'Profiles viewed'], ['area_network', 'Network'], ['area_works', 'Works'], ['search', 'Searches'], ['search_empty', 'Searches with no result'], ['play', 'Sounds played']], w.from, w.to);
   return {
     get failed() { return c.fails.n; }, view: 'engagement', updatedAt: t, range: w.range, words: w.words, team: c.team,
     wac: { ...wk, delta: delta(wk.now, wk.before) }, opened, acted, openedSince: since,

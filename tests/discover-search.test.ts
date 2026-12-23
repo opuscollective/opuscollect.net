@@ -95,3 +95,13 @@ test('sound words stay sounds; job titles stay people', () => {
   assert.ok(searchDiscover(all, '', 'producers', 'people').hits.some((h) => h.title === 'Dré Halston'));
   assert.equal(searchDiscover(all, '', 'film producer', 'all').chips[0]?.label, 'Film Producer');
 });
+
+test('locations: a city named as typed leads, its own scope lists cities with people, and a name inside a city is not a city', () => {
+  const r = searchDiscover(all, '', 'birmingham', 'all');
+  assert.equal(r.hits[0]?.type, 'places');
+  assert.equal(r.hits[0]?.href, '/world/birmingham');
+  const list = searchDiscover(all, 'Birmingham', '', 'places');
+  assert.deepEqual(list.hits.map((h) => h.title), ['Birmingham', 'Atlanta']); // only where somebody is, the member's own first
+  assert.equal(searchDiscover(all, '', '', 'all').hits.some((h) => h.type === 'places'), false);
+  assert.ok(searchDiscover(all, '', 'tokyo', 'places').hits.some((h) => h.title === 'Tokyo')); // nobody there yet, still a place
+});

@@ -395,3 +395,18 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
     html[data-theme='light'] .sb-shade { background: #0a0a0a; }
   }
 }
+
+/* ============================================================================================================
+   The desktop side bar is part of the page (Bogo 2026-12-23, with Instagram's side bar as the reference: "it feels
+   apart of the environment. Opus it kinda stands out to much"). No panel: no glass, blur, edge, shadow or curve;
+   the items stand straight on the page's own background. Where you are is still the one travelling lens, now a
+   quiet flat fill with no shine, and the name in a stronger weight. Phones and tablets keep their glass bars.
+   SUPERSEDES the Liquid Glass panel (2026-12-17) for the desktop side bar; its motion is unchanged.
+   ============================================================================================================ */
+@media (min-width: 961px) {
+  html.is-signed-in { --rail-quiet: color-mix(in srgb, var(--text) 8%, transparent); }
+  html.is-signed-in .rail { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-radius: 0; }
+  html.is-signed-in .rail .rail__lens { background: var(--rail-quiet); box-shadow: none; }
+  html.is-signed-in .rail:not([data-lens]) .rail__i[aria-current]:not(.rail__brand):not(.rail__me) { background: var(--rail-quiet); box-shadow: none; }
+  html.is-signed-in .rail .rail__i:not([aria-current]):not(.rail__brand):hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+}

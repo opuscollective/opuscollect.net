@@ -5,11 +5,14 @@
  * Every typed word must be found. Filters are facts the rows carry (a city, a need, live or remote), offered only when
  * some result has them. Nothing about a search is stored or logged anywhere.
  * Its reach is Discover's own: recent public Demos, open sessions, published people and studios, recent releases and
- * listed services. It is not an archive search, and the page's wording says "on Discover", never "on Opus".
+ * listed services. It is not an archive search.
+ * Locations are the cities where somebody listed here is; the browser adds any other town (src/scripts/search-client.ts).
+ * A location opens in World.
  */
 import type { DiscoverPage } from '@/server/discover';
 import { SPECIALTIES, type Specialty } from '../data/specialties.ts';
 import { TAXONOMY } from '../data/taxonomy.ts';
+import { CITIES, citySlug } from '../data/cities.ts';
 
 /** Search words that name exactly one specialty ("mua", "gfx"); words shared by several ("design", "artist") are left as plain words. */
 const ONLY_ONE = (() => {
@@ -27,6 +30,7 @@ export const SCOPES = [
   { key: 'studios', label: 'Studios' },
   { key: 'services', label: 'Services' },
   { key: 'works', label: 'Releases' },
+  { key: 'places', label: 'Locations' },
 ] as const;
 export type Scope = (typeof SCOPES)[number]['key'];
 export const isScope = (v: unknown): v is Scope => SCOPES.some((s) => s.key === v);
@@ -102,12 +106,23 @@ export function searchDiscover(all: DiscoverPage['all'], city: string, qRaw: str
     tags: [o.kind === 'service' ? 'Offered' : 'Wanted', ...(o.remote ? ['Remote'] : [])], hay: fold([o.title, o.line, o.personName, o.category ?? '', o.city ?? ''].join(' ')), rank: o.at });
   if (want('works') && !hasSound && !facts.specialty && facts.priceMax == null && !facts.city) for (const w of all.works) rows.push({ key: w.key, type: 'works', title: w.title, sub: [w.artist, w.year].filter(Boolean).join(' · '), href: w.href, img: w.cover, round: false,
     tags: [], hay: fold([w.title, w.artist, w.ownerName, w.year].join(' ')), rank: w.at });
+  // Cities Opus knows. Among everything they need a typed name; on their own scope the ones with somebody in them are listed, the member's own first. No counts: World's card has the whole number.
+  if (scope === 'places' || (scope === 'all' && words.length)) {
+    const here = new Map<string, number>();
+    for (const x of [...all.people, ...all.studios]) if (x.city) here.set(x.city, (here.get(x.city) ?? 0) + 1);
+    for (const c of CITIES) {
+      const n = here.get(c.name) ?? 0;
+      if (!n && !words.length) continue;
+      rows.push({ key: 'place:' + citySlug(c.name), type: 'places', title: c.name, sub: [c.region, c.countryName].filter(Boolean).join(', '),
+        href: '/world/' + citySlug(c.name), img: null, round: true, tags: [], hay: fold([c.name, ...(scope === 'places' ? [c.region ?? '', c.countryName, ...(c.aliases ?? [])] : c.aliases ?? [])].join(' ')), rank: (c.name === city ? 1e6 : 0) + n });
+    }
+  }
 
   // Each kind is ordered by its own measure (newest, live first); kinds keep the order above, so unlike numbers are never compared.
-  const order: Record<string, number> = { people: 0, demos: 1, sessions: 2, studios: 3, services: 4, works: 5 };
+  const order: Record<string, number> = { people: 0, demos: 1, sessions: 2, studios: 3, services: 4, works: 5, places: 6 };
   const found = rows.filter((r) => words.every((w) => r.hay.includes(w))).sort((a, b) => order[a.type]! - order[b.type]! || b.rank - a.rank);
-  // Then a match in the name comes before a match elsewhere, and what is live before the rest (a stable sort keeps the rest).
-  const lead = (r: { title: string }) => (words.length && words.every((w) => fold(r.title).includes(w)) ? 1 : 0);
+  // Then a city named exactly as typed leads, and a match in the name comes before a match elsewhere, and what is live before the rest (a stable sort keeps the rest).
+  const lead = (r: { title: string; type: string }) => (!words.length ? 0 : r.type === 'places' && fold(r.title) === words.join(' ') ? 2 : words.every((w) => fold(r.title).includes(w)) ? 1 : 0);
   found.sort((a, b) => lead(b) - lead(a) || Number(!!b.live) - Number(!!a.live));
   const hits = found.slice(0, max).map(({ hay: _h, rank: _r, ...h }) => h);
   // Filters make sense inside one kind of thing: offered once a scope is chosen, most common first.

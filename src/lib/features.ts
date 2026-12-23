@@ -53,6 +53,7 @@ export const HAPPENING_ENABLED = false;
 export const FEED_ENABLED = true;
 
 /**
+ * Discover is the Search page since 2026-12-23 (`/search`; `/discover` redirects there). Before that:
  * Discover (`/discover`: what is relevant to you regardless of place) is BUILT and ON (2026-12-12). It is the first
  * phone tab and where a member lands. Bogo's latest proposal for the phone tabs is Discover, World, Demos, Sessions,
  * Network, "with Home's role reconsidered": Home (what needs you, what is yours) gives up its tab and is reached from
@@ -63,7 +64,7 @@ export const FEED_ENABLED = true;
 export const DISCOVER_ENABLED = true;
 /**
  * Where a signed-in member lands (`/`, after signing in with no destination of their own). Bogo 2026-12-14: Home is the
- * landing and the first phone tab (Home, Discover, World, Demos, Sessions); a sign-in that came from a shared link keeps
+ * landing and the first phone tab (Home, Search, World, Demos, Sessions); a sign-in that came from a shared link keeps
  * its `next` destination. Supersedes "Home gives up its tab" above.
  */
 export const MEMBER_LANDING = '/account/world';
