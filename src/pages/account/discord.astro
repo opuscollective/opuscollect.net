@@ -8,6 +8,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { discordMissing, discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
 import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
 import { gatewayStatus } from '@/server/gateway';
+import { presenceIntent, studioOf, studioOffered, studioOn } from '@/server/studio';
 import { BOT_NEEDS } from '@/lib/session-room';
 import '@/styles/app.css';
 export const prerender = false;
@@ -28,6 +29,14 @@ const gw = bot !== undefined ? await gatewayStatus(env) : null;
 const gwLine = !gw || gw.state === 'off' ? '' : gw.state === 'connected' ? 'Connected. ' + gw.inVoice + (gw.inVoice === 1 ? ' person' : ' people') + ' in voice on the server.'
   : gw.state === 'connecting' ? 'Connecting to Discord.' : gw.state === 'failed' ? 'Not connected: ' + gw.reason + ' The call list is checked every ten seconds instead, and Opus asks Discord again within the hour.'
   : 'Asleep. It wakes when a Session starts.';
+// Automatic status (src/lib/studio.ts): offered only where Discord has given the bot the Presence intent.
+const studio = me && (await studioOffered(env).catch(() => false)) ? studioOf(me) : null;
+// Admins: whether that intent is on, asked from Discord now, so it is clear what is left to switch on.
+const intent = bot !== undefined && studioOn(env) ? await presenceIntent(env, true).catch(() => null) : undefined;
+const intentLine = intent === undefined ? '' : intent === null ? 'Discord couldn’t be asked just now.'
+  : !intent ? 'Off. In the Discord Developer Portal open the Opus application, Bot, Privileged Gateway Intents, and switch on Presence Intent. Members then get the “Automatic status” switch.'
+  : gw?.presence === 'refused' ? 'Discord refused the Presence intent a moment ago. Opus asks again within the hour.'
+  : 'On.' + (gw?.presence === 'on' ? ' Reading it for ' + (gw.watching ?? 0) + (gw.watching === 1 ? ' member' : ' members') + ' who switched it on and have Opus open.' : ' Asleep until a member who switched it on opens Opus.');
 // Admins: which keys this Worker is missing, by name, so a missing Discord can be acted on.
 const missing = user.role === 'admin' && !meOn ? discordMissing(env) : [];
 const justLinked = Astro.url.searchParams.get('discord') === 'connected';
@@ -61,7 +70,16 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
             <span class="rowi__t"><b>Sessions from the server</b><small>Join a voice channel and a session opens</small></span>
             <span class="sw"><input type="checkbox" data-dsc-auto checked={me.auto !== false} /><i aria-hidden="true"></i></span>
           </label></li>}
+          {studio !== null && <li><label class="rowi dsc__auto">
+            <span class="rowi__t"><b>Automatic status</b><small>“In the studio” while your music app and Opus are both open</small></span>
+            <span class="sw"><input type="checkbox" data-dsc-studio checked={studio !== 'off'} /><i aria-hidden="true"></i></span>
+          </label></li>}
+          {studio !== null && <li data-dsc-studio-app-row hidden={studio === 'off'}><label class="rowi dsc__auto">
+            <span class="rowi__t"><b>Show the app’s name</b><small>“FL Studio” in place of “In the studio”. Never what you’re working on</small></span>
+            <span class="sw"><input type="checkbox" data-dsc-studio-app checked={studio === 'app'} /><i aria-hidden="true"></i></span>
+          </label></li>}
         </ul>
+        {studio !== null && <p class="pg-sub dsc__fix">Automatic status reads only whether a music app is running, from your Discord activity, and only while Opus is open. Your connections see it. Invisible hides it.</p>}
       </section>
 
       <section class="dsc__sec" aria-labelledby="dsc-srv">
@@ -99,6 +117,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
               ); })}
             </ul>}
           {gwLine && <p class="pg-sub dsc__fix" data-gw={gw?.state}><b>Live call list.</b> {gwLine}</p>}
+          {intentLine && <p class="pg-sub dsc__fix" data-intent={String(intent)}><b>Automatic status (Presence intent).</b> {intentLine}</p>}
           {bot?.inServer && !bot.ok && <p class="pg-sub dsc__fix">In Discord: Server Settings, Roles, the Opus bot’s role, then switch on what is missing.</p>}
         </section>
       )}
@@ -126,6 +145,16 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
     const b = e.currentTarget as HTMLInputElement;
     const r = await fetch('/api/discord/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auto: b.checked }) }).catch(() => null);
     if (!r?.ok) { b.checked = !b.checked; say('That didn’t work. Try again.'); }
+  });
+  const stu = document.querySelector<HTMLInputElement>('[data-dsc-studio]'), stuApp = document.querySelector<HTMLInputElement>('[data-dsc-studio-app]');
+  for (const b of [stu, stuApp]) b?.addEventListener('change', async () => {
+    const want = !stu!.checked ? 'off' : stuApp?.checked ? 'app' : 'on';
+    const r = await fetch('/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ studio: want }) }).catch(() => null);
+    if (!r?.ok) { b!.checked = !b!.checked; say(((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'That didn’t work. Try again.'); return; }
+    if (want !== 'app' && stuApp) stuApp.checked = false;
+    document.querySelector<HTMLElement>('[data-dsc-studio-app-row]')!.hidden = want === 'off';
+    try { if (want === 'off') localStorage.removeItem('opus.presence.studio'); else localStorage.setItem('opus.presence.studio', '1'); } catch { /* private window */ }
+    window.dispatchEvent(new Event('opus:studio'));
   });
   document.querySelector('[data-dsc-unlink]')?.addEventListener('click', async () => {
     const r = await fetch('/api/discord/link', { method: 'DELETE' }).catch(() => null);

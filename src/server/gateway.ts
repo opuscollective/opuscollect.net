@@ -28,11 +28,28 @@ export async function gatewayRoom(env: Env, guild: string, channel: string): Pro
   } catch { return null; }
 }
 
-export interface GatewayStatus { state: 'connected' | 'connecting' | 'asleep' | 'failed' | 'off'; reason: string; since: number; inVoice: number }
+export interface GatewayStatus { state: 'connected' | 'connecting' | 'asleep' | 'failed' | 'off'; reason: string; since: number; inVoice: number; /** Automatic status: reading presence now, refused by Discord, or not in use. */ presence?: 'on' | 'refused' | 'idle'; watching?: number }
 export async function gatewayStatus(env: Env): Promise<GatewayStatus> {
   const off: GatewayStatus = { state: 'off', reason: '', since: 0, inVoice: 0 };
   if (!gatewayOn(env)) return off;
   try { return (await (await stub(env).fetch('https://gw/gw/status', { headers: head, signal: AbortSignal.timeout(1500) as never })).json()) as GatewayStatus; } catch { return off; }
+}
+
+/**
+ * Automatic status (src/server/studio.ts): what Discord shows for ONE member, asked by that member's own open page.
+ * `wait` = the listener has no answer yet (waking, connecting, asking Discord); `refused` = Discord has not given the
+ * bot the Presence intent. The answer is only ever "a music app, by Opus's label, or none" and "at the computer or not".
+ */
+export type GatewayPresence = { state: 'wait' | 'refused' } | { state: 'known'; app: string | null; live: boolean };
+export async function gatewayPresence(env: Env, guild: string, discordId: string): Promise<GatewayPresence> {
+  if (!gatewayOn(env)) return { state: 'wait' };
+  try {
+    const r = await stub(env).fetch('https://gw/gw/presence?u=' + encodeURIComponent(discordId) + '&' + wish(guild, WANT_MS), { headers: head, signal: AbortSignal.timeout(1500) as never });
+    const j = (await r.json()) as { refused?: boolean; ready?: boolean; fact?: { app?: unknown; live?: unknown } | null };
+    if (j.refused) return { state: 'refused' };
+    if (!j.ready || !j.fact) return { state: 'wait' };
+    return { state: 'known', app: typeof j.fact.app === 'string' ? j.fact.app : null, live: j.fact.live === true };
+  } catch { return { state: 'wait' }; }
 }
 
 /** Hand an open Session page's socket to the listener, for one channel. The caller has already checked who is asking. */

@@ -13,11 +13,19 @@
  * a bare "v" when their channel's list changes; they then ask the ordinary API, where every privacy rule lives.
  * Nothing private travels on that socket.
  *
+ * Automatic status (Bogo 2026-12-24, src/lib/studio.ts): while a member who switched it on has Opus open, their own
+ * page asks here every two minutes whether Discord shows a music app running for them. Only then is Discord's
+ * Presence intent asked for, and only the members being asked about are kept: every other presence Discord sends is
+ * dropped as it arrives, and of a watched member only "which music app, if any" and "at the computer or not" stay,
+ * in memory, for a few minutes. If Discord refuses the intent, the connection goes back to voice only and the call
+ * list is untouched.
+ *
  * Only reachable through the Worker. If Discord refuses for good (bad token, intents), it stops trying for an hour
  * and the call list falls back to asking Discord every ten seconds, as before.
  */
 import type * as CF from '@cloudflare/workers-types';
-import { applyVoice, backoff, gatewayUrl, inChannel, snapshot, FATAL_CLOSE, GATEWAY_URL, INTENTS, type RawVoice, type VoiceMap } from '@/lib/discord-gateway';
+import { applyVoice, backoff, gatewayUrl, inChannel, intentsFor, snapshot, FATAL_CLOSE, GATEWAY_URL, INTENT_REFUSED, type RawVoice, type VoiceMap } from '@/lib/discord-gateway';
+import { studioFact, type StudioFact } from '@/lib/studio';
 
 declare const WebSocketPair: typeof CF.WebSocketPair;
 const TICK_MS = 25_000;
@@ -29,6 +37,11 @@ const IDENTIFY_DAY = 150;
 /** A connection has to hold this long before earlier failures are forgiven (else a connect-then-drop loop retries every 2 s). */
 const STABLE_MS = 5 * 60_000;
 const SUBS_PER_CHANNEL = 200;
+/** A member is watched this long after their page last asked (pages ask every two minutes). */
+const WATCH_MS = 7 * 60_000;
+const WATCH_MAX = 5000;
+/** A refused Presence intent is not asked for again for this long. */
+const NO_PRESENCE_MS = 3_600_000;
 const ID = /^\d{5,25}$/;
 type Out = { send(d: string): void; close(code?: number, reason?: string): void; addEventListener(t: string, f: (e: { data?: unknown; code?: number }) => void): void };
 
@@ -48,6 +61,13 @@ export class GatewayRoom {
   private tick = TICK_MS;
   private ids = { day: '', n: 0 };
   private loaded = false;
+  /** Discord ids whose own open page asked about them, and until when. Memory only. */
+  private watch = new Map<string, number>();
+  /** What Discord says of the watched, cut down on arrival (src/lib/studio.ts). Memory only, never anyone else. */
+  private facts = new Map<string, StudioFact>();
+  /** Whether this connection was opened with the Presence intent. */
+  private presence = false;
+  private noPresenceUntil = 0;
 
   /**
    * What must outlive a nap: with no connection open the object may be put to sleep between alarms, and a refusal or
@@ -60,6 +80,7 @@ export class GatewayRoom {
     const f = await this.ctx.storage.get<{ fails: number; retryAt: number; fatal: string; fatalAt: number }>('gw:fail');
     if (f) { this.fails = f.fails; this.retryAt = f.retryAt; this.fatal = f.fatal; this.fatalAt = f.fatalAt; }
     this.ids = (await this.ctx.storage.get<{ day: string; n: number }>('gw:ids')) ?? this.ids;
+    this.noPresenceUntil = (await this.ctx.storage.get<number>('gw:nop')) ?? 0;
   }
   private saveFail() { void this.ctx.storage.put('gw:fail', { fails: this.fails, retryAt: this.retryAt, fatal: this.fatal, fatalAt: this.fatalAt }); }
   private clearFail() { if (this.fails || this.fatal || this.retryAt) { this.fails = 0; this.retryAt = 0; this.fatal = ''; this.fatalAt = 0; void this.ctx.storage.delete('gw:fail'); } }
@@ -71,7 +92,18 @@ export class GatewayRoom {
     await this.load();
     if (url.pathname === '/gw/socket') return this.subscribe(req, url.searchParams.get('c') ?? '');
     const want = Number(url.searchParams.get('want') ?? 0), guild = url.searchParams.get('g') ?? '';
+    // A member's own page asking about their own Discord: they are watched before the connection is (re)made, so it opens with the right intents.
+    const who = url.pathname === '/gw/presence' ? url.searchParams.get('u') ?? '' : '';
+    if (ID.test(who) && want > t && (this.watch.has(who) || this.watch.size < WATCH_MAX)) this.watch.set(who, t + WATCH_MS);
     if (want > t && ID.test(guild)) await this.want(Math.min(want, t + WANT_MAX_MS), guild);
+    if (url.pathname === '/gw/presence') {
+      if (this.noPresenceUntil > t) return Response.json({ refused: true });
+      const ready = this.ready && !!this.ws && this.presence;
+      const fact = ready ? this.facts.get(who) ?? null : null;
+      // Watched after the server's opening picture arrived: Discord is asked about this one member.
+      if (ready && !fact && ID.test(who)) this.ask([who]);
+      return Response.json({ ready, fact: fact ? { app: fact.app, live: fact.live } : null });
+    }
     if (url.pathname === '/gw/room') {
       const c = url.searchParams.get('c') ?? '';
       return Response.json({ ready: this.ready && !!this.ws, people: this.ready && ID.test(c) ? inChannel(this.voice, c) : [] });
@@ -79,7 +111,8 @@ export class GatewayRoom {
     if (url.pathname === '/gw/status') {
       const until = (await this.ctx.storage.get<number>('gw:until')) ?? 0;
       const state = this.fatal ? 'failed' : this.ready && this.ws ? 'connected' : until > t ? 'connecting' : 'asleep';
-      return Response.json({ state, reason: this.fatal, since: this.since, inVoice: this.ready ? this.voice.size : 0, until, fails: this.fails });
+      const presence = this.noPresenceUntil > t ? 'refused' : this.ready && this.ws && this.presence ? 'on' : 'idle';
+      return Response.json({ state, reason: this.fatal, since: this.since, inVoice: this.ready ? this.voice.size : 0, until, fails: this.fails, presence, watching: this.watching(t) });
     }
     return Response.json({ ok: true });
   }
@@ -97,6 +130,22 @@ export class GatewayRoom {
     if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + this.tick);
   }
 
+  /** How many members' own pages are asking right now; the ones that stopped are forgotten with what was known of them. */
+  private watching(t: number): number {
+    for (const [id, until] of this.watch) if (until <= t) { this.watch.delete(id); this.facts.delete(id); }
+    return this.watch.size;
+  }
+  /** Ask Discord about these members only (their presence comes back in GUILD_MEMBERS_CHUNK). */
+  private ask(ids: string[]) {
+    if (!this.ws || !this.ready || !this.presence) return;
+    for (let i = 0; i < ids.length; i += 100) this.sendTo(this.ws, { op: 8, d: { guild_id: this.guild, user_ids: ids.slice(i, i + 100), presences: true } });
+  }
+  /** Keep a presence only if it is a watched member's; everything else is dropped here. */
+  private keep(p: unknown, t: number) {
+    const f = studioFact(p);
+    if (f && (this.watch.get(f.id) ?? 0) > t) this.facts.set(f.id, f);
+  }
+
   async alarm() {
     await this.load();
     const t = Date.now(), until = (await this.ctx.storage.get<number>('gw:until')) ?? 0;
@@ -106,7 +155,7 @@ export class GatewayRoom {
   /** One beat of the clock. False = nothing is wanted any more: the connection is closed and no alarm follows. */
   private step(t: number, until: number, beat: boolean): boolean {
     if (until <= t || !this.guild) {
-      this.drop(1000); this.voice.clear(); if (!this.fatal) this.clearFail();
+      this.drop(1000); this.voice.clear(); this.watch.clear(); this.facts.clear(); if (!this.fatal) this.clearFail();
       // No Session is live: the pages still listening are let go (they keep their ten-second check and may ask again).
       for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() as { gw?: number } | null)?.gw) try { s.close(4001, 'Asleep'); } catch { /* gone */ }
       return false;
@@ -116,6 +165,8 @@ export class GatewayRoom {
     // Discord answers every heartbeat. Two beats with no answer: the connection is dead even if it looks open.
     if (this.ws && this.ready && this.fails && t - this.since > STABLE_MS) this.clearFail();
     if (this.ws && t - this.lastAck > 3 * this.tick) { this.drop(4000); this.fails++; this.retryAt = t + backoff(this.fails); this.saveFail(); }
+    // Someone's page started asking while the connection is voice only: open it again with the Presence intent.
+    if (this.ws && this.ready && !this.presence && this.noPresenceUntil <= t && this.watching(t) > 0) { this.drop(1000); this.notify(null); }
     if (!this.ws) { if (t >= this.retryAt) this.connect(t); }
     else if (beat && this.hello) this.beat();
     return true;
@@ -131,6 +182,7 @@ export class GatewayRoom {
     try { ws = new (globalThis as unknown as { WebSocket: new (u: string) => Out }).WebSocket(gatewayUrl(this.env.DISCORD_API_MOCK)); }
     catch (e) { console.error('gateway connect', e); this.fails++; this.retryAt = t + backoff(this.fails); this.saveFail(); return; }
     this.ws = ws; this.hello = false; this.ready = false; this.seq = null; this.lastAck = t;
+    this.presence = false; this.facts.clear();
     ws.addEventListener('message', (e) => { if (ws === this.ws) this.onMessage(ws, e.data); });
     ws.addEventListener('close', (e) => this.onClose(ws, Number(e.code ?? 0)));
     // An error is always followed by a close, which carries Discord's reason; acting on the error first would lose it.
@@ -149,7 +201,9 @@ export class GatewayRoom {
       // Discord names its own heartbeat interval (about 41 s today); beat comfortably inside it, never slower than 25 s.
       const hb = Number((m.d as { heartbeat_interval?: number } | undefined)?.heartbeat_interval ?? 0);
       this.tick = hb >= 5_000 ? Math.min(TICK_MS, Math.floor(hb * 0.6)) : TICK_MS;
-      this.sendTo(ws, { op: 2, d: { token: (this.env.DISCORD_BOT_TOKEN ?? '').trim(), intents: INTENTS, properties: { os: 'linux', browser: 'opus', device: 'opus' } } });
+      // Decided at the last moment, so a member whose page asked while this was connecting is included.
+      this.presence = this.noPresenceUntil <= t && this.watching(t) > 0;
+      this.sendTo(ws, { op: 2, d: { token: (this.env.DISCORD_BOT_TOKEN ?? '').trim(), intents: intentsFor(this.presence), properties: { os: 'linux', browser: 'opus', device: 'opus' } } });
       return;
     }
     if (m.op === 11) { this.lastAck = t; return; }
@@ -161,7 +215,22 @@ export class GatewayRoom {
     if (m.t === 'GUILD_CREATE' && String(d.id ?? '') === this.guild) {
       this.voice = snapshot(d as never); this.ready = true; this.since = t; this.lastAck = t;
       if (this.fatal) this.clearFail();
+      if (this.presence) {
+        // The opening picture lists everyone who is not offline. Only the watched are kept; a watched member missing from it is offline.
+        this.facts.clear();
+        for (const p of Array.isArray(d.presences) ? d.presences : []) this.keep(p, t);
+        for (const id of this.watch.keys()) if (!this.facts.has(id)) this.facts.set(id, { id, app: null, live: false });
+      }
       this.notify(null);
+    } else if (m.t === 'PRESENCE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
+      if (this.ready && this.presence) this.keep(d, t);
+    } else if (m.t === 'GUILD_MEMBERS_CHUNK' && String(d.guild_id ?? '') === this.guild) {
+      if (!this.ready || !this.presence) return;
+      const seen = new Set<string>();
+      for (const p of Array.isArray(d.presences) ? d.presences : []) { const f = studioFact(p); if (f) seen.add(f.id); this.keep(p, t); }
+      // Asked about and no presence came back (offline, or not in the server): that is an answer too.
+      const asked = [...(Array.isArray(d.members) ? d.members : []).map((x) => String((x as { user?: { id?: unknown } })?.user?.id ?? '')), ...(Array.isArray(d.not_found) ? d.not_found.map(String) : [])];
+      for (const id of asked) if (!seen.has(id) && (this.watch.get(id) ?? 0) > t) this.facts.set(id, { id, app: null, live: false });
     } else if (m.t === 'VOICE_STATE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
       if (this.ready) this.notify(applyVoice(this.voice, d as RawVoice));
     } else if (m.t === 'GUILD_DELETE' && String(d.id ?? '') === this.guild) {
@@ -173,6 +242,15 @@ export class GatewayRoom {
     if (ws !== this.ws) return;
     this.ws = null; this.hello = false; this.ready = false;
     const t = Date.now();
+    // Presence asked for and refused: remember that, and go back to voice only at once. The call list must never pay for this.
+    if (code === INTENT_REFUSED && this.presence) {
+      this.presence = false; this.facts.clear();
+      this.noPresenceUntil = t + (gatewayUrl(this.env.DISCORD_API_MOCK) === GATEWAY_URL ? NO_PRESENCE_MS : 120_000);
+      void this.ctx.storage.put('gw:nop', this.noPresenceUntil);
+      console.error('gateway: presence intent refused');
+      this.retryAt = t; this.notify(null);
+      return;
+    }
     if (FATAL_CLOSE[code]) { this.fatal = FATAL_CLOSE[code]; this.fatalAt = t; console.error('gateway refused', code); }
     else { this.fails++; this.retryAt = t + backoff(this.fails); }
     this.saveFail();
@@ -183,7 +261,7 @@ export class GatewayRoom {
   private sendTo(ws: Out, o: unknown) { try { ws.send(JSON.stringify(o)); } catch { this.onClose(ws, 0); } }
   private drop(code: number) {
     const ws = this.ws;
-    this.ws = null; this.hello = false; this.ready = false;
+    this.ws = null; this.hello = false; this.ready = false; this.facts.clear();
     if (ws) try { ws.close(code, 'bye'); } catch { /* already closed */ }
   }
 

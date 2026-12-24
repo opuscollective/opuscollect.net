@@ -10,7 +10,7 @@ interface Props { me: OnlineMe }
 const { me } = Astro.props;
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 ---
-<span hidden data-online-me={JSON.stringify({ status: me.status, invisible: me.invisible, shareListening: me.shareListening, hosting: me.hosting })}></span>
+<span hidden data-online-me={JSON.stringify({ status: me.status, invisible: me.invisible, shareListening: me.shareListening, hosting: me.hosting, studio: me.studio })}></span>
 <!-- The card for one person: a popover under their picture on desktop, a bottom sheet on phones. Filled by the script. -->
 <div class="on-pop" id="on-pop" popover="auto" role="dialog" aria-label="Connection" data-online-pop></div>
 <dialog class="sheet on-card" id="on-card" aria-label="Connection"><button class="sr-only" type="button" data-sheet-close>Close</button><div class="sheet__body" data-online-card></div></dialog>
@@ -45,6 +45,19 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
       {me.canSet && (
         <li><label class="rowi on-st__row"><span><b>Share what I’m listening to</b><small>Sounds you play on Opus, shown to your connections.</small></span>
           <span class="sw"><input type="checkbox" name="shareListening" checked={me.shareListening} /><i aria-hidden="true"></i></span></label></li>
+      )}
+      {/* Automatic status (src/lib/studio.ts): drawn only where it works on this build; off until they switch it on. */}
+      {me.studio !== null && me.discord && (
+        <>
+          <li><label class="rowi on-st__row"><span><b>Automatic status</b><small>“In the studio” while your music app and Opus are both open. Read from your Discord activity.</small></span>
+            <span class="sw"><input type="checkbox" name="studio" checked={me.studio !== 'off'} /><i aria-hidden="true"></i></span></label></li>
+          <li data-online-studio-app hidden={me.studio === 'off'}><label class="rowi on-st__row"><span><b>Show the app’s name</b><small>“FL Studio” in place of “In the studio”. Never what you’re working on.</small></span>
+            <span class="sw"><input type="checkbox" name="studioApp" checked={me.studio === 'app'} /><i aria-hidden="true"></i></span></label></li>
+        </>
+      )}
+      {me.studio !== null && !me.discord && (
+        <li><a class="rowi on-st__row on-st__link" href="/api/discord/link?next=/account/world"><span><b>Automatic status</b><small>Connect Discord and Opus shows “In the studio” for you.</small></span>
+          <span class="btn-app btn-app--ghost btn-app--sm">Connect</span></a></li>
       )}
     </ul>
     <p class="on-st__fine">Only your connections see your status. Session visibility is in <a href="/account#st-prefs">Settings</a>.</p>

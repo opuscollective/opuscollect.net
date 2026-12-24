@@ -52,7 +52,7 @@ export const discordShown = (locals: { runtime?: { env?: Env } }): boolean => { 
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
-export interface MyDiscord { id: string; name: string; at: number; /** false = joining a voice channel in the server does not open a session here. */ auto?: boolean; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null }
+export interface MyDiscord { id: string; name: string; at: number; /** false = joining a voice channel in the server does not open a session here. */ auto?: boolean; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null; /** Automatic status (src/lib/studio.ts): 'on' = "In the studio" from their Discord activity, 'app' = with the app's name; absent or 'off' = Discord is never asked about them. */ studio?: 'off' | 'on' | 'app' }
 const AVATAR = /^(a_)?[0-9a-f]{32}$/;
 /** The member's Discord picture, from Discord's own image host. Links made before the picture was kept are filled in once with the bot. */
 export async function myDiscordFace(env: Env, userId: string, mine?: MyDiscord | null): Promise<string | null> {
@@ -244,6 +244,7 @@ export async function unlink(env: Env, user: SessionUser) {
   if (mine) {
     await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`);
     await env.WAITLIST.put(ALL_KEY, JSON.stringify(withoutMember(await linked(env), user.id)));
+    await import('./studio.ts').then((m) => m.forgetStudio(env, user.id)).catch(() => undefined);
     await audit(env.DB, user.id, 'discord.unlink');
   }
   return { ok: true as const };
