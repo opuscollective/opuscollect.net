@@ -415,7 +415,7 @@ const head: HeaderView = {
   orgs: fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [],
   mutual: shared.mutualCount > 0 ? { line: mutualLine(shared.mutuals.map((m) => m.name), shared.mutualCount), people: shared.mutuals, total: shared.mutualCount } : null,
   together: shared.works, now: headNow,
-  availability: availShown && fact('availability') ? { label: availShown.statusLabel, sheet: canRequest ? 'rq-sheet' : null, open: availShown.mode !== 'connections-only' } : null,
+  availability: availShown && fact('availability') ? { label: availShown.mode === 'connections-only' ? 'Sessions with connections' : availShown.statusLabel, sheet: canRequest ? 'rq-sheet' : null, open: availShown.mode !== 'connections-only' } : null,
   links: fact('links') ? p.links : {}, custom: fact('links') ? page.links : [], artist: artistRow ? { href: artistRow.href, name: artistRow.name, state: artistRow.state } : null,
   sound: await soundOf(),
   banner: bannerSrc ? { src: bannerSrc, style: banner ? bannerStyle(page.bannerY, more.look) : 'object-position:50% 30%', dim: banner ? more.look.dim : 0 } : null,
