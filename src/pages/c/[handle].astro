@@ -110,7 +110,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           </a>
         )}
         <div class="cl__actions">
-          {chatMember && <button class="btn-app" type="button" data-open-messages="group" data-group-id={clan.id}>Group chat</button>}
+          {chatMember && <a class="btn-app" href={'/messages/g/' + clan.id}>Group chat</a>}
           {admin && <a class="btn-app btn-app--ghost" href="#manage" data-open="manage">Manage</a>}
           {admin && <a class="btn-app btn-app--ghost" href={`/account/page?group=${clan.handle}`}>Customize page</a>}
           <button class="cl__quiet" type="button" data-share>Share</button>

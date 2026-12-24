@@ -118,6 +118,7 @@ async function scripts(list: HTMLScriptElement[], urls: Map<HTMLScriptElement, s
 /** The bars follow the page: where you are, Menu or Back, the title. Their own handlers stay as they are. */
 function shell(doc: Document, url: URL): void {
   const pair = (sel: string) => { const a = [...document.querySelectorAll(sel)], b = [...doc.querySelectorAll(sel)]; return a.length === b.length ? a.map((el, i) => [el, b[i]!] as const) : []; };
+  dispatchEvent(new CustomEvent('opus:rail', { detail: url.pathname })); // narrow in Messages and World, the member's own choice elsewhere
   for (const [a, b] of pair('[data-rail] a')) { const c = b.getAttribute('aria-current'); if (c) a.setAttribute('aria-current', c); else a.removeAttribute('aria-current'); }
   // Sessions is World's page with ?show=sessions, a static file that always says World: the bar is told here, before anything is drawn.
   if (url.searchParams.get('show') === 'sessions' && document.querySelector('[data-rail] a[href="/world"][aria-current]')) {
@@ -217,7 +218,7 @@ export function initSoftNav(): void {
   S.scan().forEach((s) => { if (s.src) seenScripts.add(S.pathOf(s.src)); });
   at = railAt();
 
-  const blocked = () => S.guarded || !!document.querySelector('dialog[open]') || document.documentElement.matches('.om-open, .is-uploading') || !!document.querySelector('[data-uploading]');
+  const blocked = () => S.guarded || !!document.querySelector('dialog[open]') || document.documentElement.matches('.is-uploading') || !!document.querySelector('[data-uploading]');
   const opusGo = (href: string, o: { replace?: boolean } = {}): boolean => {
     let u: URL | null = null;
     try { u = eligible(new URL(href, location.href)); } catch { /* not an address */ }
@@ -250,7 +251,7 @@ export function initSoftNav(): void {
   // The next place is asked for as soon as a finger or pointer shows intent.
   const warm = (e: Event) => {
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-    if (!a || a.target) return;
+    if (!a || a.target || a.closest('[data-ms]')) return; // Messages moves between its own conversations itself
     const u = eligible(a);
     if (u && key(u) !== key(location) && !blocked()) void get(u);
   };

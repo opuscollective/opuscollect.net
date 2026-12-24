@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { onlineNow, setListening, setShareListening, setStatus, statusUntil } from '@/server/online';
 import { saveStatus } from '@/server/status';
-import { onlineChatHtml, onlineListItemHtml, onlineRowHtml } from '@/lib/online-html';
+import { fullLine, onlineChatHtml, onlineListItemHtml, onlineRowHtml } from '@/lib/online-html';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
@@ -24,6 +24,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
       row: onlineRowHtml(now.me, now.people, viewer, t),
       list: url.searchParams.has('list') ? now.people.map((p) => onlineListItemHtml(p, viewer)).join('') : undefined,
       chat: url.searchParams.has('chat') ? now.people.slice(0, 20).map(onlineChatHtml).join('') : undefined,
+      here: url.searchParams.has('chat') ? Object.fromEntries(now.people.map((p) => [p.handle, fullLine(p)])) : undefined,
       me: { status: now.me.status, invisible: now.me.invisible, shareListening: now.me.shareListening, canSet: now.me.canSet, hosting: now.me.hosting },
     }, PRIVATE);
   } catch (e) { return fail(e); }

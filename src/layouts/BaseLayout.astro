@@ -9,7 +9,7 @@ import { HAPPENING_ENABLED } from '@/lib/features';
 import { SITE } from '@/data/site';
 import { discordShown } from '@/server/discord-link';
 import Assistant from '@/components/assistant/Assistant.astro';
-import Messages from '@/components/messages/Messages.astro';
+import ChatKit from '@/components/messages/ChatKit.astro';
 import ReportDialog from '@/components/ui/ReportDialog.astro';
 import NotesSheet from '@/components/ui/NotesSheet.astro';
 import PlayerDock from '@/components/layout/PlayerDock.astro';
@@ -162,7 +162,7 @@ const ogImage = new URL(image, SITE.url).href;
     <main id="main"><slot /></main>
     {!hideFooter && <SiteFooter light={lightFooter} />}
     {assistant && <Assistant />}
-    {messages && <Messages />}
+    {messages && <ChatKit />}
     {HAPPENING_ENABLED && <HappeningPop />}
     <ReportDialog />
     <NotesSheet />

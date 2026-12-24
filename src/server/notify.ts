@@ -124,6 +124,8 @@ export async function listNotifications(db: D1Database, me: string, max = 50): P
     const conn = OLD_KINDS.has(r.kind);
     out.push({
       id: r.id, kind: r.kind, at: r.created_at, unread: !r.read_at, who: withArt(author(r), r.art_key), ...text,
+      // "Accepted your connection" leads to writing to that person (a connection never makes an empty conversation by itself).
+      ...(r.kind === 'connection_accepted' && author(r).handle ? { href: '/messages?to=' + encodeURIComponent(author(r).handle) } : {}),
       connectionId: conn ? r.ref_id : null,
       note: r.kind === 'connection_request' ? (r.conn_message ?? '').slice(0, 300) : '',
       // A request that was answered or withdrawn shows as such, not as a live button.

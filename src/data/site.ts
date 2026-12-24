@@ -88,7 +88,7 @@ export const NAV: NavItem[] = [
       { label: 'Discover people', href: '/musicians' },
       { label: 'My connections', href: '/network' },
       { label: 'Requests', href: '/network?tab=requests', count: 'requests' },
-      { label: 'Messages', href: '/network?messages=1', messages: true },
+      { label: 'Messages', href: '/messages', messages: true },
     ] }],
   },
   {

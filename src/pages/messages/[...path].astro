@@ -1,0 +1,131 @@
+---
+/**
+ * Messages: /messages (the inbox), /messages/requests, /messages/global, /messages/g/<group>, /messages/<conversation>.
+ *
+ * The page arrives with the inbox and the addressed conversation already in it, read as this member. An address is
+ * only a pointer: a conversation that isn't theirs answers the same as one that doesn't exist. Behaviour:
+ * src/scripts/chat/page.ts. Design: docs/messaging-and-navigation.md.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { parsePlace } from '@/lib/chat';
+import { IC, rowHtml } from '@/lib/chat-html';
+import { onlineChatHtml, fullLine } from '@/lib/online-html';
+import { conversationMessages, inbox, takesRequests } from '@/server/messages';
+import { groupThread } from '@/server/group-chat';
+import { history } from '@/server/chat';
+import { onlineNow } from '@/server/online';
+import { sampleMessages } from '@/data/lab/messages';
+import { HttpError } from '@/server/util';
+import '@/styles/online.css';
+import '@/styles/messages.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(Astro.url.pathname + Astro.url.search));
+const place = parsePlace(Astro.url.pathname);
+if (!place) return Astro.redirect('/messages');
+const env = Astro.locals.runtime.env;
+const t = Date.now();
+// Example conversations, on previews and local builds only; null in production whatever the address says.
+const sample = sampleMessages(env, Astro.url.searchParams.get('sample'), t);
+
+let missing = false;
+const ref = place.view === 'thread' ? place.ref : null;
+const [list, thread, now, takes, global] = sample
+  ? [null, null, null, true, sample.global]
+  : await Promise.all([
+      inbox(env, user, { filter: place.view === 'requests' ? 'requests' : 'all' }).catch((e) => { console.error('inbox', e); return null; }),
+      ref?.kind === 'dm' || ref?.kind === 'grp'
+        ? (ref.kind === 'dm' ? conversationMessages(env, user, ref.id) : groupThread(env, user, ref.id)).catch((e) => { if (e instanceof HttpError && e.status === 404) missing = true; else console.error('conversation', e); return null; })
+        : null,
+      onlineNow(env, user, t).catch(() => null),
+      takesRequests(env.DB, user.id).catch(() => false),
+      history(env.DB, { limit: 1 }).catch(() => null),
+    ]);
+if (missing) Astro.response.status = 404;
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+const people = sample ? sample.online : (now?.people.slice(0, 20) ?? []);
+const init = JSON.stringify({ place, inbox: list, thread, missing, takes, global, sample: sample?.data ?? null,
+  here: Object.fromEntries((sample ? sample.online : now?.people ?? []).map((p) => [p.handle, fullLine(p)])), hosting: now?.me.hosting ?? null }).replace(/</g, '\\u003c');
+const counts = list?.counts ?? { unread: 0, requests: 0 };
+const first = (list?.rows ?? []).slice(0, 14).map((r) => '<li class="ms-li" data-k="' + r.key + '">' + rowHtml(r, t, { selected: !!thread && thread.key === r.key }) + '</li>').join('');
+const tabs: [string, string, number][] = [['all', 'All', 0], ['unread', 'Unread', counts.unread], ['requests', 'Requests', counts.requests]];
+const chosen = place.view === 'requests' ? 'requests' : 'all';
+---
+<BaseLayout title="Messages" noindex assistant={false} hideFooter>
+  <section class="ms" data-ms data-view={place.view === 'thread' ? 'thread' : 'inbox'} data-filter={chosen} data-still aria-label="Messages">
+    <div class="ms-in">
+      <header class="ms-in__hd">
+        <button class="ms-ib ms-out" type="button" data-ms-out aria-label="Back" set:html={IC.back} />
+        <h1 class="ms-title">Messages</h1>
+        <button class="ms-ib" type="button" data-ms-opts aria-haspopup="menu" aria-expanded="false" aria-label="Message options" set:html={IC.more} />
+        <button class="ms-ib" type="button" data-ms-compose aria-label="New message" set:html={IC.compose} />
+      </header>
+      <div class="ms-find">
+        <Fragment set:html={IC.search} />
+        <input type="search" data-ms-find placeholder="Search people and groups" aria-label="Search people and groups" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" enterkeyhint="search" />
+        <button type="button" data-ms-clear hidden aria-label="Clear search" set:html={IC.close} />
+      </div>
+      <p class="ms-off" data-ms-offline hidden role="status">Reconnecting</p>
+      <div class="ms-scroll" data-ms-scroll>
+        <div class="on on--compact ms-on" data-ms-online hidden={!people.length}><div class="on__row"><ul class="on__list" role="list" aria-label="Online now" set:html={people.map(onlineChatHtml).join('')} /></div></div>
+        <div class="ms-tabs" role="tablist" aria-label="Show">
+          {tabs.map(([k, label, n]) => <button type="button" role="tab" data-ms-tab={k} aria-selected={k === chosen ? 'true' : 'false'} tabindex={k === chosen ? 0 : -1}>{label}<span data-n hidden={!n}>{n > 99 ? '99+' : n}</span></button>)}
+          <i data-ms-line aria-hidden="true"></i>
+        </div>
+        <p class="ms-arch">Archived <button class="ms-link" type="button" data-ms-tab="all">Back to all</button></p>
+        <ul class="ms-list" role="list" data-ms-list set:html={first} />
+        <div data-ms-liststate></div>
+        <div class="ms-found" data-ms-found></div>
+      </div>
+    </div>
+
+    <div class="ms-th" data-ms-thread data-state="none">
+      <div class="ms-empty" data-ms-empty hidden={place.view === 'thread'}>
+        <span class="ms-state__ic" set:html={IC.compose} />
+        <p class="ms-state__t">Your messages</p>
+        <p class="ms-state__s">Start a conversation with a creative.</p>
+        <button class="btn-app btn-app--sm" type="button" data-ms-compose>New message</button>
+      </div>
+      <header class="ms-head" data-ms-head></header>
+      <div class="ms-bar" data-ms-bar hidden></div>
+      <div class="ms-log" data-ms-log tabindex="0" role="log" aria-label="Conversation" aria-live="off">
+        <div data-ms-top></div>
+        <div class="ms-msgs" data-ms-msgs></div>
+      </div>
+      <button class="ms-down" type="button" data-ms-down hidden aria-label="Go to the latest message"><Fragment set:html={IC.down} /><span></span></button>
+      <div class="ms-foot-w" data-ms-foot hidden>
+        <div class="ms-quote" data-ms-quote hidden></div>
+        <form class="ms-form" data-ms-form>
+          <button class="ms-ib" type="button" data-ms-plus aria-label="Share from Opus" set:html={IC.plus} />
+          <textarea data-ms-input rows="1" enterkeyhint="enter" autocomplete="off"></textarea>
+          <span class="ms-note" data-ms-note role="status"></span>
+          <button class="ms-send" type="submit" data-ms-send aria-label="Send" disabled set:html={IC.send} />
+        </form>
+      </div>
+      <aside class="ms-info" data-ms-info hidden aria-label="Conversation details"></aside>
+    </div>
+
+    <div class="ms-menu" role="menu" data-ms-menu hidden></div>
+    <p class="sr-only" role="status" aria-live="polite" data-ms-say></p>
+
+    <dialog class="sheet ms-dlg" data-ms-new aria-labelledby="ms-new-t">
+      <div class="sheet__head"><h2 id="ms-new-t">New message</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={IC.close} /></div>
+      <div class="sheet__body">
+        <div class="ms-find"><Fragment set:html={IC.search} /><input type="search" placeholder="Search by name or @username" aria-label="Search by name or @username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" /></div>
+        <div data-ms-people></div>
+      </div>
+    </dialog>
+    <dialog class="sheet ms-dlg" data-ms-share aria-labelledby="ms-share-t">
+      <div class="sheet__head"><h2 id="ms-share-t">Share from Opus</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={IC.close} /></div>
+      <div class="sheet__body" data-ms-shares></div>
+    </dialog>
+    <script type="application/json" data-ms-init set:html={init} is:inline />
+  </section>
+</BaseLayout>
+<script>
+  import { mountMessages } from '@/scripts/chat/page';
+  const root = document.querySelector<HTMLElement>('[data-ms]');
+  if (root) mountMessages(root);
+</script>

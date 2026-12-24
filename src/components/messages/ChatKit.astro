@@ -1,0 +1,7 @@
+---
+/** The live side of Messages, on every page: the one connection, the unread numbers, and the doors to a conversation. It draws nothing. */
+---
+<script>
+  import { chat, wireDoors } from '@/scripts/chat/store';
+  if (document.cookie.split('; ').includes('opus_in=1')) { chat(); wireDoors(); }
+</script>

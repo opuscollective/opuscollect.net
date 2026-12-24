@@ -8,6 +8,7 @@ import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { notify } from './notify';
+import { hasTable } from './schema';
 import { visibleLabel } from '@/data/places';
 import { SPECIALTIES, type Specialty } from '@/data/specialties';
 
@@ -115,6 +116,8 @@ export async function actOnConnection(env: Env, user: SessionUser, id: string, a
     case 'remove':
       if (c.status !== 'accepted') throw new HttpError(400, 'You’re not connected.');
       await db.prepare('DELETE FROM connections WHERE id = ?').bind(id).run();
+      // Removing a connection ends the conversation too, also one that first opened as an accepted message request.
+      if (await hasTable(db, 'chat_prefs')) await db.prepare("UPDATE conversations SET request_state = NULL, request_by = NULL WHERE request_state = 'accepted' AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))").bind(c.requester_id, c.addressee_id).run();
       break;
     default:
       throw new HttpError(400, 'Unknown action.');

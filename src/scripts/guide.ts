@@ -46,7 +46,7 @@ function anchorOf(item: GuideItem): HTMLElement | null {
 export function busy(): boolean {
   const d = document;
   if (d.querySelector('form [data-save], .pe-actions, .mb-actions, .hw__actions, .st-actions, dialog[open], [data-uploading], .is-uploading, .hint:not([hidden]), .world__preview.is-open')) return true;
-  if (d.documentElement.matches('.om-open, .msh-open, .kb-open, .drawer-open')) return true;
+  if (d.documentElement.matches('.msh-open, .kb-open, .drawer-open')) return true;
   for (const m of Array.from(d.querySelectorAll('audio, video'))) if (!(m as HTMLMediaElement).paused) return true;
   const a = d.activeElement;
   if (a && (a.matches('input, textarea, select') || (a as HTMLElement).isContentEditable)) return true;

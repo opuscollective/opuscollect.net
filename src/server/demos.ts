@@ -1138,3 +1138,27 @@ export async function demoForRequest(db: D1Database, user: SessionUser, id: stri
   if (!a.listen) return null;
   return { id: d.id, title: d.title, href: demoPath({ id: d.id, title: d.title, handle: await publishedHandle(db, d.owner_user_id) }) };
 }
+
+/**
+ * Sounds someone was sent a link to, for this viewer only (Messages). Each is read through the one access rule, with
+ * the private-link token the link carried if it had one: a link in a message never opens a sound to anybody.
+ */
+export async function heardCards(db: D1Database, viewer: SessionUser, want: { id: string; k?: string }[]): Promise<Map<string, DemoCard>> {
+  const out = new Map<string, DemoCard>();
+  if (!(await demosReady(db))) return out;
+  await Promise.all(want.slice(0, 30).map(async ({ id, k }) => {
+    const d = await getRow(db, id);
+    if (!d || d.status !== 'active' || !(await accessOf(db, d, viewer, k)).listen) return;
+    const r = await db.prepare(`${CARD} WHERE d.id = ?`).bind(id).first<CardRow>();
+    if (r) { const c = card(r, viewer.id, k); if (k && c.current) c.current.src = fileSrc(id, c.current.id, k); out.set(id, c); }
+  }));
+  return out;
+}
+
+/** My own finished uploads, newest first, and whether this other member may already hear each one. */
+export async function soundsToSend(db: D1Database, me: SessionUser, otherId: string | null): Promise<{ card: DemoCard; heard: boolean }[]> {
+  if (!(await demosReady(db))) return [];
+  const { results } = await db.prepare(`${CARD} WHERE d.owner_user_id = ? AND d.status = 'active' AND d.current_file_id IS NOT NULL ORDER BY d.updated_at DESC LIMIT 40`).bind(me.id).all<CardRow>();
+  const them = otherId ? { ...me, id: otherId, role: 'member' as const, emailVerified: true } : null;
+  return Promise.all(results.map(async (r) => ({ card: card(r, me.id), heard: them ? (await accessOf(db, r, them)).listen : r.visibility === 'public' })));
+}

@@ -138,7 +138,6 @@ const TABS = [['tonight', 'Tonight'], ['month', 'Month']] as const;
     wrap.querySelectorAll('[data-hapx-close]').forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
     // For members it is a section beside the side bar: going anywhere else from the bar, or opening Messages, leaves it.
-    document.addEventListener('opus:messages-open', close);
     document.addEventListener('click', (e) => { if (!wrap.hidden && (e.target as HTMLElement | null)?.closest('.rail a:not([data-open-happening]), .rail button:not([data-rail-more]), .railm a')) close(); }, true);
     // Following a row leaves the page; close first so Back returns to a clean screen.
     hap.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a[href]')) close(); });
