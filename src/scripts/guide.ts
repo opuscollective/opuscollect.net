@@ -70,6 +70,13 @@ function remember(item: Pick<GuideItem, 'id' | 'version'>) {
   save();
   if (member()) fetch('/api/guide', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seen: { [item.id]: item.version } }) }).catch(() => { /* kept on this device; sent again with the next dismissal */ });
 }
+/** "Skip tips": the whole welcome tour is put away, on this device and on the account, in one request. */
+function skipTour() {
+  const all: Seen = {};
+  for (const i of GUIDES) if (i.tour) { all[i.id] = i.version; store.seen[i.id] = Math.max(store.seen[i.id] ?? 0, i.version); }
+  save();
+  if (member()) fetch('/api/guide', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seen: all }) }).catch(() => { /* kept on this device */ });
+}
 function counted(item: GuideItem) {
   store.shown = [...store.shown.filter((t) => Date.now() - t < 86_400_000), Date.now()];
   store.views[item.id] = (store.views[item.id] ?? 0) + 1;
@@ -86,7 +93,7 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
   h.className = 'hint m-essential'; h.id = id;
   h.setAttribute('role', 'dialog'); h.setAttribute('aria-labelledby', id + '-t'); h.setAttribute('aria-describedby', id + '-b');
   h.innerHTML = '<i class="hint__arrow" aria-hidden="true"></i><h3 id="' + id + '-t">' + esc(item.title) + '</h3><p id="' + id + '-b">' + esc(item.body) + '</p>'
-    + '<div class="hint__acts">' + (item.go ? '<button type="button" class="hint__btn hint__btn--quiet" data-guide-x>Not now</button><a class="hint__btn" href="' + esc(item.go.href) + '" data-guide-go>' + esc(item.go.label) + '</a>' : '<button type="button" class="hint__btn" data-guide-x>Got it</button>') + '</div>';
+    + '<div class="hint__acts">' + (item.go ? '<button type="button" class="hint__btn hint__btn--quiet" data-guide-x>Not now</button><a class="hint__btn" href="' + esc(item.go.href) + '" data-guide-go>' + esc(item.go.label) + '</a>' : (item.tour ? '<button type="button" class="hint__btn hint__btn--quiet" data-guide-skip>Skip tips</button>' : '') + '<button type="button" class="hint__btn" data-guide-x>Got it</button>') + '</div>';
   document.body.append(h);
   anchor.setAttribute('aria-details', id);
   anchor.setAttribute('data-guide-on', '');
@@ -121,8 +128,8 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
 
   // Every way a hint goes away runs close(), so its Escape, scroll and resize listeners never outlive it: Got it /
   // Not now, Escape, using the anchor, following its link, guide.close() (another guide, leaving the page) and the
-  // anchor itself leaving the page (a list re-drawn), checked once a second.
-  const watch = setInterval(() => { if (!anchor.isConnected) close(false); }, 1000);
+  // anchor itself leaving the page or no longer being drawn (a list re-drawn, Back from Sessions), checked once a second.
+  const watch = setInterval(() => { if (!anchor.getClientRects().length) close(false); }, 1000);
   const close = (keep: boolean) => {
     clearInterval(watch);
     removeEventListener('scroll', move, { capture: true } as EventListenerOptions);
@@ -136,6 +143,7 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); anchor.focus?.(); } };
   const used = () => close(true);
   h.addEventListener('click', (e) => { const t = e.target as Element; if (t.closest('[data-guide-x]')) close(true);
+    else if (t.closest('[data-guide-skip]')) { close(true); skipTour(); }
     // After the click, so the link (which must still be in the page to be followed) does its job first.
     else if (t.closest('[data-guide-go]')) { remember(item); setTimeout(() => close(false), 0); } });
   document.addEventListener('keydown', key);
@@ -184,7 +192,7 @@ function draw(item: GuideItem): boolean {
 
 export const guide = {
   show(item: GuideItem, asked = false): boolean {
-    if (!asked && (seen(store.seen, item) || !mayShow(context()) || !eligible(item, { ...context(), has: (i) => i.kind !== 'hint' || !!anchorOf(i) }))) return false;
+    if (!asked && (seen(store.seen, item) || !mayShow(context(), item.tour) || !eligible(item, { ...context(), has: (i) => i.kind !== 'hint' || !!anchorOf(i) }))) return false;
     return draw(item);
   },
   dismiss(id: string, version = 1) { remember({ id, version }); },
@@ -199,7 +207,15 @@ export function initGuide(): void {
   save(); // keeps `first`
   // Quiet dots: a mark on the anchor, no pop-up.
   for (const i of GUIDES) if (i.quiet && eligible(i, context())) anchorOf(i)?.setAttribute('data-guide-dot', '');
-  const run = () => { const item = pick(GUIDES, context()); if (item) draw(item); };
+  // A tour cue that is due here but held back (too soon after the last one, or the member is busy) is tried again for
+  // a minute, so walking briskly from place to place doesn't skip any.
+  let again = 0, tries = 0;
+  const run = () => {
+    clearTimeout(again);
+    const c = context(), item = pick(GUIDES, c);
+    if (item) draw(item);
+    else if (tries++ < 10 && GUIDES.some((i) => i.tour && eligible(i, c))) again = window.setTimeout(run, 6000);
+  };
   const start = async () => {
     // Once a visit, learn what this member already put away on another device.
     try {
@@ -213,4 +229,10 @@ export function initGuide(): void {
   setTimeout(start, SETTLE_MS);
   // Leaving the page with guidance up puts it away without counting as an answer.
   addEventListener('pagehide', () => closeCurrent?.());
+  // Members move between places without a load (soft-nav.ts), and World turns into Sessions in place: put away what
+  // was up and look again once the new place has settled.
+  const later = () => { clearTimeout(again); tries = 0; again = window.setTimeout(run, SETTLE_MS); };
+  addEventListener('opus:going', () => { clearTimeout(again); closeCurrent?.(); });
+  addEventListener('opus:page', later);
+  addEventListener('opus:sessions', () => { closeCurrent?.(); later(); });
 }

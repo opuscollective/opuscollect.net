@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUIDES, GAP_MS, PER_DAY, cleanSeen, eligible, mayShow, mergeSeen, pick, seen, type GuideContext, type GuideItem } from '../src/lib/guide.ts';
+import { GUIDES, GAP_MS, TOUR_GAP_MS, PER_DAY, cleanSeen, eligible, mayShow, mergeSeen, pick, seen, type GuideContext, type GuideItem } from '../src/lib/guide.ts';
 
 const ctx = (o: Partial<GuideContext> = {}): GuideContext => ({ path: '/world', phone: false, days: 0, seen: {}, shown: [], now: 1_000_000_000, busy: false, has: () => true, ...o });
 const hint: GuideItem = { id: 'a-hint', version: 2, kind: 'hint', title: 't', body: 'b', anchor: '.x' };
@@ -60,4 +60,18 @@ test('the registry is well formed', () => {
     assert.ok(g.version >= 1 && g.title.length <= 60 && g.body.length <= 160, g.id);
     if (g.kind === 'hint') assert.ok(g.anchor, g.id + ' needs an anchor');
   }
+});
+
+test('the welcome tour: one cue per place, past the daily cap, never two close together', () => {
+  const now = 1_000_000_000;
+  const tour = GUIDES.filter((i) => i.tour);
+  assert.ok(tour.length >= 6);
+  for (const i of tour) { assert.equal(i.kind, 'hint'); assert.ok(i.anchor, i.id + ' points at a control'); assert.ok(!/soon|event/i.test(i.title + i.body), i.id + ' names nothing that is not live'); }
+  const full = Array.from({ length: PER_DAY }, (_, k) => now - GAP_MS * (k + 2));
+  assert.equal(mayShow({ busy: false, now, shown: full }, true), true, 'not held to the daily cap');
+  assert.equal(mayShow({ busy: false, now, shown: full }), false, 'everything else still is');
+  assert.equal(mayShow({ busy: false, now, shown: [now - TOUR_GAP_MS + 1] }, true), false);
+  assert.equal(mayShow({ busy: true, now, shown: [] }, true), false);
+  assert.equal(pick(GUIDES, ctx({ path: '/sounds', shown: full, now }))?.id, 'tour-sounds');
+  assert.equal(pick(GUIDES, ctx({ path: '/sounds', seen: { 'tour-sounds': 1, 'tour-profile': 1 } })), null, 'said once');
 });
