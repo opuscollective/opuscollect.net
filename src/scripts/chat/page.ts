@@ -29,7 +29,7 @@ export function mountMessages(root: HTMLElement): void {
   const store = chat();
   const net: Net = init.sample ? sampleNet(init.sample) : liveNet;
   const ctl = new AbortController(), off = { signal: ctl.signal };
-  const phone = matchMedia('(max-width: 760px)'), touch = matchMedia('(hover: none)');
+  const phone = matchMedia('(max-width: 860px)'), touch = matchMedia('(hover: none)');
   const listEl = $('[data-ms-list]'), listState = $('[data-ms-liststate]'), scroller = $('[data-ms-scroll]'), findEl = $<HTMLInputElement>('[data-ms-find]'), found = $('[data-ms-found]');
   const th = $('[data-ms-thread]'), head = $('[data-ms-head]'), log = $('[data-ms-log]'), msgsEl = $('[data-ms-msgs]'), topEl = $('[data-ms-top]'), foot = $('[data-ms-foot]'), form = $<HTMLFormElement>('[data-ms-form]'), input = $<HTMLTextAreaElement>('[data-ms-input]'), sendBtn = $<HTMLButtonElement>('[data-ms-send]'), noteEl = $('[data-ms-note]'), quoteEl = $('[data-ms-quote]'), barEl = $('[data-ms-bar]'), downBtn = $<HTMLButtonElement>('[data-ms-down]'), info = $('[data-ms-info]'), emptyEl = $('[data-ms-empty]');
   const newDlg = $<HTMLDialogElement>('[data-ms-new]'), shareDlg = $<HTMLDialogElement>('[data-ms-share]');
@@ -71,7 +71,9 @@ export function mountMessages(root: HTMLElement): void {
     if (!ctl.signal.aborted) drawList();
   }
 
-  const lastGlobal = (): GMsg | undefined => (store.st.globalReady ? store.st.global : init.global ?? [])[(store.st.globalReady ? store.st.global : init.global ?? []).length - 1];
+  // Example conversations come with an example room: the real one is never drawn beside them.
+  const room = (): GMsg[] => (store.st.globalReady && !net.sample ? store.st.global : init.global ?? []);
+  const lastGlobal = (): GMsg | undefined => room()[room().length - 1];
   const isMe = (h: string) => !!h && h === store.st.me.handle;
   function globalRow(): InboxRow {
     const m = lastGlobal(), mine = !!m && isMe(m.author.handle);
@@ -121,7 +123,8 @@ export function mountMessages(root: HTMLElement): void {
     if (older) seeOlder.observe(older);
     root.querySelectorAll<HTMLElement>('[data-ms-tab]').forEach((b) => {
       const on = b.dataset.msTab === filter;
-      b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+      // Archived has no tab of its own: All is then the way in for the keyboard.
+      b.setAttribute('aria-selected', String(on)); b.tabIndex = on || (filter === 'archived' && b.dataset.msTab === 'all') ? 0 : -1;
       const n = b.dataset.msTab === 'unread' ? counts.unread : b.dataset.msTab === 'requests' ? counts.requests : 0, c = b.querySelector<HTMLElement>('[data-n]');
       if (c) { c.hidden = !n; c.textContent = n > 99 ? '99+' : String(n); }
     });
@@ -219,7 +222,7 @@ export function mountMessages(root: HTMLElement): void {
     msgsEl.replaceChildren();
     input.value = drafts.get(draftKey(ref));
     if (ref.kind === 'dm' && had === init.thread && init.thread) markNew(init.thread as DmData);
-    if (ref.kind === 'global') { if (store.st.globalReady) syncGlobal(); else store.loadGlobal().then(syncGlobal, () => { if (cur?.key === key) { cur.state = 'failed'; drawThread(); } }); }
+    if (ref.kind === 'global') { if (store.st.globalReady || net.sample) syncGlobal(); else store.loadGlobal().then(syncGlobal, () => { if (cur?.key === key) { cur.state = 'failed'; drawThread(); } }); }
     drawThread(); setTitle(); size();
     if (ref.kind !== 'global' && cur.state !== 'missing' && !(had && had === init.thread)) void pull(true);
     init.thread = null;
@@ -285,8 +288,8 @@ export function mountMessages(root: HTMLElement): void {
   function syncGlobal() {
     if (cur?.key !== 'global') return;
     const had = cur.msgs.length ? cur.msgs[cur.msgs.length - 1].id : 0;
-    cur.msgs = store.st.global.map((m) => ({ id: m.id, body: m.body, at: m.at, mine: isMe(m.author.handle), by: m.author }));
-    cur.more = store.st.globalMore; cur.state = 'ready';
+    cur.msgs = room().map((m) => ({ id: m.id, body: m.body, at: m.at, mine: isMe(m.author.handle), by: m.author }));
+    cur.more = !net.sample && store.st.globalMore; cur.state = 'ready';
     const last = cur.msgs[cur.msgs.length - 1];
     if (last && had && last.id > had && !last.mine) arrived(cur.msgs.filter((m) => m.id > had).length, last);
     if (last && visible()) globalSeen.mark(last.at);
@@ -294,7 +297,8 @@ export function mountMessages(root: HTMLElement): void {
   }
 
   const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 90;
-  const toEnd = (smooth = false) => { log.scrollTo({ top: log.scrollHeight, behavior: smooth && document.documentElement.dataset.motion !== 'off' ? 'smooth' : 'auto' }); stick = true; unseen = 0; paintDown(); };
+  const glide = (): ScrollBehavior => (document.documentElement.dataset.motion === 'fluid' ? 'smooth' : 'auto');
+  const toEnd = (smooth = false) => { log.scrollTo({ top: log.scrollHeight, behavior: smooth ? glide() : 'auto' }); stick = true; unseen = 0; paintDown(); };
   const paintDown = () => { const far = log.scrollHeight - log.scrollTop - log.clientHeight > 500; downBtn.hidden = !(far || unseen) || cur?.state !== 'ready'; downBtn.querySelector('span')!.textContent = unseen ? unseen + ' new' : ''; downBtn.classList.toggle('is-new', !!unseen); };
 
   /* ---------- drawing ---------- */
@@ -364,7 +368,7 @@ export function mountMessages(root: HTMLElement): void {
     barEl.hidden = !closed;
     if (closed) barEl.innerHTML = '<p>' + esc(closed) + ' ' + act + '</p>';
     foot.hidden = !!closed;
-    input.placeholder = c.ref.kind === 'global' ? 'Message everyone' : 'Message ' + titleOf().split(' ')[0];
+    input.placeholder = c.ref.kind === 'global' ? 'Message everyone' : c.ref.kind === 'grp' ? 'Message the group' : 'Message ' + titleOf().split(' ')[0];
     input.setAttribute('aria-label', input.placeholder);
     $('[data-ms-plus]').hidden = c.ref.kind === 'global' || (d?.kind === 'dm' && !d.connected);
     quoteEl.hidden = !c.reply;
@@ -494,11 +498,11 @@ export function mountMessages(root: HTMLElement): void {
   const leave = (href: string) => { if (!window.opusGo?.(href)) location.href = href; };
 
   const REASONS: [string, string][] = [['spam', 'Spam'], ['promo', 'Promotion'], ['harassment', 'Harassment'], ['hate', 'Hate'], ['other', 'Something else']];
-  function reportMenu(m: LiveMsg, at: { x: number; y: number }) {
+  function reportMenu(m: LiveMsg, at: { x: number; y: number }, btn: HTMLElement | null) {
     openMenu(at, REASONS.map(([v, label]) => ({ label, run: async () => {
       const ok = await guard(() => net.post(cur?.ref.kind === 'global' ? '/api/chat/report' : '/api/messages/report', { messageId: m.id, reason: v }));
       if (ok !== null) say('Reported. Thank you.');
-    } })), '<p class="ms-menu__h">Why are you reporting this?</p>', menuBtn);
+    } })), '<p class="ms-menu__h">Why are you reporting this?</p>', btn);
   }
   function msgMenu(m: LiveMsg, el: HTMLElement, at: HTMLElement | { x: number; y: number }, btn: HTMLElement | null) {
     const c = cur!, k = c.ref.kind, mod = k === 'global' && !!store.st.me.mod, box = el.getBoundingClientRect(), p = { x: Math.min(box.left + 12, innerWidth - 240), y: Math.min(box.bottom, innerHeight - 80) };
@@ -510,7 +514,7 @@ export function mountMessages(root: HTMLElement): void {
       k !== 'dm' && !m.mine && !!m.by?.handle && { label: 'View profile', run: () => leave('/' + m.by!.handle) },
       m.mine && k === 'dm' && !!(c.data as DmData).plus && { label: 'Unsend', danger: true, line: true, run: async () => { if (await guard(() => net.act(c.ref, 'unsend', { messageId: m.id })) !== null) { Object.assign(m, { removed: true, body: '', card: null, reactions: undefined, reply: null }); if (cur === c) drawThread(); void load('all'); } } },
       k === 'grp' && (m.mine || (c.data?.kind === 'grp' && c.data.admin)) && { label: 'Remove for everyone', danger: true, line: true, run: async () => { if (await guard(() => net.act(c.ref, 'remove', { messageId: m.id })) !== null) { c.msgs = c.msgs.filter((x) => x !== m); if (cur === c) drawThread(); void load('all'); } } },
-      !m.mine && k !== 'grp' && { label: 'Report', danger: true, line: true, run: () => reportMenu(m, p) },
+      !m.mine && k !== 'grp' && { label: 'Report', danger: true, line: true, run: () => reportMenu(m, p, btn) },
       !m.mine && k === 'global' && !!m.by?.handle && { label: 'Block ' + m.by.name.split(' ')[0], danger: true, run: () => blockPerson(m.by!.handle, m.by!.name) },
       mod && { label: 'Remove message', danger: true, line: true, run: moderate('remove') },
       mod && !m.mine && { label: 'Time out for 10 minutes', danger: true, run: moderate('timeout', 10) },
@@ -651,12 +655,13 @@ export function mountMessages(root: HTMLElement): void {
       plus && { label: 'Take message requests', on: takes, run: async () => { if (await guard(() => net.post('/api/messages', { requests: !takes })) !== null) { takes = !takes; say(takes ? 'People you’re not connected with can write to you once' : 'Only your connections can write to you'); } } },
       { label: 'Connections', line: true, run: () => leave('/network') },
     ].filter((x) => x && (plus || x.label !== 'Archived'))); return; }
-    if ((b = hit('[data-ms-tab]'))) { const f = b.dataset.msTab as Filter; if (f === filter) { scroller.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (!cur) history.replaceState(history.state, '', (f === 'requests' ? '/messages/requests' : '/messages') + (net.sample ? location.search : '')); setFilter(f); return; }
+    if ((b = hit('[data-ms-tab], [data-ms-all]'))) { const f = (b.dataset.msTab ?? 'all') as Filter; if (f === filter) { scroller.scrollTo({ top: 0, behavior: glide() }); return; } if (!cur) history.replaceState(history.state, '', (f === 'requests' ? '/messages/requests' : '/messages') + (net.sample ? location.search : '')); setFilter(f); return; }
     if (hit('[data-ms-reload]')) { lists[filter].failed = false; void load(filter); return; }
     if (hit('[data-ms-again]')) { void search(findEl.value.trim()); return; }
     if (hit('[data-ms-clear]')) { findEl.value = ''; void search(''); findEl.focus(); return; }
     if (hit('[data-ms-retry]') && cur) { cur.state = 'loading'; drawThread(); if (cur.key === 'global') store.loadGlobal().then(syncGlobal, () => { if (cur) { cur.state = 'failed'; drawThread(); } }); else void pull(true); return; }
     if (hit('[data-ms-top-retry]')) { void older(); return; }
+    if (hit('[data-ms-out]')) { document.querySelector<HTMLElement>('[data-mtop-back]')?.click(); return; }
     if (hit('[data-ms-down]')) { toEnd(true); return; }
     if (hit('[data-ms-infobtn]')) { toggleInfo(); return; }
     if ((b = hit('[data-ms-session]'))) { void sessionMenu(b); return; }
@@ -682,7 +687,6 @@ export function mountMessages(root: HTMLElement): void {
     if ((b = hit('[data-react]'))) { if (canPlus()) void reactTo(m, b.dataset.react!); return; }
     if (hit('[data-retry]') && cur) { const c = cur; m.state = 'sending'; drawThread(); void deliver(c, m); return; }
     if (hit('[data-drop]') && cur) { cur.msgs = cur.msgs.filter((x) => x !== m); drawThread(); return; }
-    if (hit('[data-ms-out]')) { document.querySelector<HTMLElement>('[data-mtop-back]')?.click(); return; }
     if ((b = hit('[data-jump]'))) { const to = msgsEl.querySelector<HTMLElement>('[data-k="' + CSS.escape(b.dataset.jump!) + '"]') ?? [...msgsEl.children].find((x) => cur?.msgs.find((y) => y.id === Number(b!.dataset.jump))?.cid === (x as HTMLElement).dataset.k) as HTMLElement | undefined; if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('is-hit'); setTimeout(() => to.classList.remove('is-hit'), 1200); } else say('That message is further back.'); return; }
     if ((b = hit('[data-rsvp]')) && cur && m.ask) { const c = cur, v = m.ask.my === b.dataset.rsvp ? null : b.dataset.rsvp; void guard(() => net.act(c.ref, 'rsvp', { messageId: m.id, status: v })).then((r) => { const x = r as { going?: number; myRsvp?: 'going' | 'no' | null } | null; if (x && m.ask) { m.ask.going = x.going ?? m.ask.going; m.ask.my = x.myRsvp ?? null; if (cur === c) drawThread(); } }); return; }
     const snd = hit('[data-snd]');
@@ -709,6 +713,11 @@ export function mountMessages(root: HTMLElement): void {
     if (row && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       const all = [...root.querySelectorAll<HTMLElement>(root.hasAttribute('data-finding') ? '[data-ms-found] .ms-row' : '[data-ms-list] .ms-row')], to = all[all.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)];
       e.preventDefault(); (to ?? (e.key === 'ArrowUp' ? findEl : row)).focus();
+    }
+    if ((e.target as Element).closest('[data-snd-seek]') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      const snd = (e.target as Element).closest<HTMLElement>('[data-snd]'), p = player(), s = p?.state();
+      if (snd && p && s && s.src === snd.dataset.snd && s.d) { e.preventDefault(); p.seek(Math.max(0, Math.min(1, (s.t + (e.key === 'ArrowRight' ? 5 : -5)) / s.d))); }
+      return;
     }
     const tab = (e.target as Element).closest<HTMLElement>('[data-ms-tab]');
     if (tab && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const all = [...root.querySelectorAll<HTMLElement>('[data-ms-tab]')], n = all[(all.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; n.click(); n.focus(); }

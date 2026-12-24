@@ -197,7 +197,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 </div>
 
 <script>
-  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const rail = document.querySelector<HTMLElement>('#app-rail');
   // Liquid Glass side bar (Bogo 2026-12-17): where you are is one lens that covers the row and travels to the next
   // place. It is a real element, so it glides in every browser. When the page changes inside a view transition
   // the lens is held where it is (`is-still`), the new page puts it at its place, and the browser carries it there.
@@ -385,7 +385,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   import { openSheet } from '@/scripts/ui';
   import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
   const root = document.documentElement;
-  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const rail = document.querySelector<HTMLElement>('#app-rail');
   const desk = matchMedia('(min-width: 961px)'), roomy = matchMedia('(min-width: 1280px)');
   const collapsed = () => !roomy.matches || root.dataset.rail === 'collapsed';
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);

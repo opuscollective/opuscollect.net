@@ -1,6 +1,6 @@
 /* Messages (src/pages/messages, src/scripts/chat/page.ts, src/lib/chat-html.ts). A place, not a panel: the inbox and
    the conversation fill the window beside the side bar, each scrolls on its own, and hairlines are the only borders.
-   760px and under it is two screens: the conversation slides in over the inbox and takes the whole phone. */
+   860px and under it is two screens: the conversation slides in over the inbox and takes the whole phone. */
 
 html:has(.ms) body::before, html:has(.ms) body::after { content: none !important; }
 html:has(.ms), html:has(.ms) body { overflow: hidden; overscroll-behavior: none; }
@@ -282,7 +282,7 @@ html[data-motion='fluid'] .ms-menu:not([hidden]) { animation: ms-pop 160ms var(-
 .ms-dlg .ms-sec { padding-left: 12px; }
 
 /* ---------- one screen at a time ---------- */
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .ms { grid-template-columns: minmax(0, 1fr); }
   .ms-in, .ms-th { grid-area: 1 / 1; }
   .ms-in { border: 0; }
@@ -334,3 +334,5 @@ html[data-motion='fluid'] .ms-menu:not([hidden]) { animation: ms-pop 160ms var(-
   html:has(.ms[data-kb]) .pdock { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .ms *, .ms { animation: none !important; } }
+.ms-dlg .sheet__head .icon-btn svg { width: 20px; height: 20px; }
+@media (max-width: 860px) { .ms .ms-who { min-height: 44px; } }

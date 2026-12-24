@@ -26,7 +26,7 @@ export function forgetRecent(uid: string, href: string) {
 }
 /** Signing out clears every member's row on this device, and what the heartbeat kept about their presence. */
 export function clearRecent() {
-  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.'))) localStorage.removeItem(k); } } catch { /* private mode */ }
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.') || k.startsWith('opus.msg.draft.'))) localStorage.removeItem(k); } } catch { /* private mode */ }
 }
 export function noteRecent() {
   const el = document.getElementById('opus-recent');

@@ -1,7 +1,7 @@
 import { createRequire } from 'module';
 const require = createRequire('/home/user/opuscollect.net/scripts/qa-profiles/login.mjs');
 const { chromium } = require('playwright');
-const B = 'http://localhost:4321';
+const B = process.env.BASE || 'http://localhost:4321';
 const widths = (process.env.W || '1440,390').split(',').map(Number);
 const browser = await chromium.launch();
 const sig = () => { const m = document.getElementById('main'); const vis = [...m.querySelectorAll('*')].filter(e => e.offsetWidth > 0).length; return { n: m.querySelectorAll('*').length, vis, text: m.innerText.replace(/\s+/g,' ').length, title: document.title, cur: [...document.querySelectorAll('[data-rail] [aria-current]')].map(a=>a.getAttribute('href')).join(','), css: document.head.querySelectorAll('link[rel=stylesheet],style').length, h: document.documentElement.scrollHeight }; };

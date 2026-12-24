@@ -127,7 +127,7 @@ const label = root ?? title ?? 'Opus';
   };
   addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null;
-    if (!phone.matches || !el?.getBoundingClientRect || el.closest('[data-rail], [data-mtop], .om, dialog')) return;
+    if (!phone.matches || !el?.getBoundingClientRect || el.closest('#app-rail, [data-mtop], .ms, dialog')) return;
     lastFocus = el;
     clear();
     if (typing()) setTimeout(clear, 320); // once the keyboard has risen

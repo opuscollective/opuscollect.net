@@ -54,7 +54,7 @@ function get(u: URL): Promise<{ doc: Document; url: URL } | null> {
     const url = new URL(r.url);
     if (!r.ok || url.origin !== location.origin || !softPlace(url.pathname) || !(r.headers.get('content-type') ?? '').includes('text/html')) return null;
     const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-    if (!doc.getElementById('main') || !doc.getElementById('shell-end') || !doc.querySelector('[data-rail]')) return null;
+    if (!doc.getElementById('main') || !doc.getElementById('shell-end') || !doc.querySelector('#app-rail')) return null;
     url.hash = u.hash;
     return { doc, url };
   }).catch(() => null);
@@ -119,11 +119,11 @@ async function scripts(list: HTMLScriptElement[], urls: Map<HTMLScriptElement, s
 function shell(doc: Document, url: URL): void {
   const pair = (sel: string) => { const a = [...document.querySelectorAll(sel)], b = [...doc.querySelectorAll(sel)]; return a.length === b.length ? a.map((el, i) => [el, b[i]!] as const) : []; };
   dispatchEvent(new CustomEvent('opus:rail', { detail: url.pathname })); // narrow in Messages and World, the member's own choice elsewhere
-  for (const [a, b] of pair('[data-rail] a')) { const c = b.getAttribute('aria-current'); if (c) a.setAttribute('aria-current', c); else a.removeAttribute('aria-current'); }
+  for (const [a, b] of pair('#app-rail a')) { const c = b.getAttribute('aria-current'); if (c) a.setAttribute('aria-current', c); else a.removeAttribute('aria-current'); }
   // Sessions is World's page with ?show=sessions, a static file that always says World: the bar is told here, before anything is drawn.
-  if (url.searchParams.get('show') === 'sessions' && document.querySelector('[data-rail] a[href="/world"][aria-current]')) {
-    document.querySelector('[data-rail] a[href="/world"]')!.removeAttribute('aria-current');
-    document.querySelector('[data-rail] [data-rail-sessions]')?.setAttribute('aria-current', 'page');
+  if (url.searchParams.get('show') === 'sessions' && document.querySelector('#app-rail a[href="/world"][aria-current]')) {
+    document.querySelector('#app-rail a[href="/world"]')!.removeAttribute('aria-current');
+    document.querySelector('#app-rail [data-rail-sessions]')?.setAttribute('aria-current', 'page');
   }
   for (const [a, b] of pair('[data-mtop] [data-mtop-back], [data-mtop] [data-mtop-me], [data-mtop] .mtop__t')) {
     (a as HTMLElement).hidden = (b as HTMLElement).hidden;
@@ -136,7 +136,7 @@ function shell(doc: Document, url: URL): void {
 }
 
 // Where the member is among the places of the navigation, top to bottom (left to right on phones): the side a page arrives from.
-const railAt = (): number => [...document.querySelectorAll('[data-rail] a.rail__i[href]:not(.rail__brand):not(.rail__me)')].findIndex((a) => a.hasAttribute('aria-current'));
+const railAt = (): number => [...document.querySelectorAll('#app-rail a.rail__i[href]:not(.rail__brand):not(.rail__me)')].findIndex((a) => a.hasAttribute('aria-current'));
 let at = -1, inT = 0;
 // Where each tab was left, for this visit only (never stored).
 const tabY = new Map<string, number>();
@@ -214,7 +214,7 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
 }
 
 export function initSoftNav(): void {
-  if (!S?.on || !document.getElementById('shell-end') || !document.querySelector('[data-rail]')) return;
+  if (!S?.on || !document.getElementById('shell-end') || !document.querySelector('#app-rail')) return;
   S.scan().forEach((s) => { if (s.src) seenScripts.add(S.pathOf(s.src)); });
   at = railAt();
 
@@ -239,7 +239,7 @@ export function initSoftNav(): void {
     e.preventDefault();
     // The tabs behave as an app's do (Bogo 2026-12-18: "Preserve scroll position and state independently across tabs"):
     // each tab is returned to where it was left, and a tap on the tab you are in goes back to its top.
-    if (a.closest('[data-rail]') && a.classList.contains('rail__i')) {
+    if (a.closest('#app-rail') && a.classList.contains('rail__i')) {
       if (key(u) === key(location)) { scrollTo({ top: 0, behavior: document.documentElement.dataset.motion === 'fluid' ? 'smooth' : 'auto' }); return; }
       tabY.set(key(location), scrollY);
       void go(u, 'push', tabY.get(key(u)) ?? 0);

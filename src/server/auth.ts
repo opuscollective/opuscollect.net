@@ -318,6 +318,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
     const mine = owned.filter((id): id is string => !!id && id in all);
     if (mine.length) { for (const id of mine) delete all[id]; await kv.put('since:v1', JSON.stringify(all)); }
   } catch { /* the index only feeds a proof line; a profile that no longer exists is never shown */ }
+  // Their reactions, and how they arranged their own inbox (no foreign keys on these two).
+  await db.batch([db.prepare('DELETE FROM dm_reactions WHERE user_id = ?').bind(user.id), db.prepare('DELETE FROM chat_prefs WHERE user_id = ?').bind(user.id)]).catch(() => {});
   // Their likes, comments and reposts leave with them: the counts kept on other people's posts are recounted after.
   const touched = await col('SELECT post_id AS k FROM post_likes WHERE user_id = ?1 UNION SELECT post_id FROM post_comments WHERE user_id = ?1 UNION SELECT repost_post FROM posts WHERE user_id = ?1 AND repost_post IS NOT NULL LIMIT 5000').catch(() => [] as (string | null)[]);
   await db.batch([

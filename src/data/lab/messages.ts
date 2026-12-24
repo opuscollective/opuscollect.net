@@ -58,7 +58,7 @@ export function sampleMessages(env: { SITE_ENV?: string }, asked: string | null,
     const id = 'example-' + (request ? 'r' : '') + String(i).padStart(3, '0'), key = 'dm:' + id;
     const [body, mine] = i === 0 && !request ? ['Room’s open. ' + w.name.split(' ')[0] + ' out.', false] : request ? ['Hey, found you through World. I’m working on an EP and your drums are exactly what it’s missing. Open to talking?', false] : LINES[i % LINES.length];
     const ago = i === 0 ? 4 * MIN : i < 4 ? i * 23 * MIN : i < 9 ? i * 2 * HOUR : i < 30 ? (i - 7) * DAY * 0.8 : i * DAY * 1.6;
-    rows.push({ key, kind: 'dm', id, href: '/messages/' + id, name: w.name, photo: w.photo, handle: w.handle, verified: w.verified, tag: '', preview: previewLine(body, mine), fromMe: mine, at: t - ago, unread: !mine && (i % 4 === 0 || !!request) && i < 40, pinned: i === 2 && n > 5, muted: i === 6, archived: i === 13 });
+    rows.push({ key, kind: 'dm', id, href: '/messages/' + id, name: w.name, photo: w.photo, handle: w.handle, verified: w.verified, tag: '', preview: previewLine(body, mine), fromMe: mine, at: t - ago, unread: !mine && (i % 4 === 0 || !!request) && i < 40, pinned: !request && i === 2 && n > 5, muted: i === 6, archived: i === 13 });
     threads[key] = { key, kind: 'dm', id, with: w, messages: i === 0 && !request ? talk(t, w) : [{ id: 10, body, mine, at: t - ago, card: body.includes('/sounds/') ? sound : body.includes('/sessions/') ? session('ended') : null }], more: false, canSend: true, closed: '', connected: !request, theirReadAt: i % 2 ? t : 0, readAt: i === 0 ? t - 30 * MIN : 0, request, muted: i === 6, pinned: i === 2 && n > 5, plus: true };
   };
   for (let i = 0; i < n; i++) add(i, person(i));

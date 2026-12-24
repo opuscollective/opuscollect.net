@@ -7,7 +7,7 @@ import { actOnSession, getSession, mySessions, seatFor } from './open-sessions';
 import { attachablesOf } from './feed-refs';
 import { soundsToSend } from './demos';
 import { soundCover } from '@/lib/sound-cover';
-import { partnerOf, sendDm } from './messages';
+import { partnerOf, mayWrite, sendDm } from './messages';
 import { isGroupMember } from './group-chat';
 import type { SessionUser } from './session';
 import { HttpError, now, str } from './util';
@@ -36,6 +36,8 @@ export async function inviteToSession(env: Env, user: SessionUser, thread: strin
   const db = env.DB, other = await partnerOf(db, user.id, thread);
   const s = await getSession(db, str(sessionId, 60));
   if (!s || s.host.userId !== user.id || s.status !== 'open' || s.past) throw new HttpError(404, 'That Session isn’t open any more.');
+  // Asked before the invitation goes out, so a closed conversation never sends half of this.
+  await mayWrite(env, user, thread);
   const them = await seatFor(db, s, other);
   if (!them.role) {
     const p = await db.prepare("SELECT handle FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(other).first<{ handle: string }>();

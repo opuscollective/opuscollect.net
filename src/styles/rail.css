@@ -235,3 +235,6 @@
   #app-rail .ri--f .ln { fill: none; stroke-width: 2.7; }
   #app-rail .ri--f .cut { fill: none; stroke: var(--bg); stroke-width: 1.6; }
 }
+@media (max-width: 960px) {
+  #app-rail .rail__b--dot { top: -1px; right: -3px; min-width: 0; width: 8px; height: 8px; padding: 0; font-size: 0; background: var(--text); }
+}

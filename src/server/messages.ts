@@ -18,7 +18,7 @@ import { tellRoom, type ChatAuthor } from './chat';
 import { trackDaily } from './track';
 import { cardsFor } from './dm-refs';
 import { hiddenOwners, revokedOwners } from './directory';
-import { hasTable } from './schema';
+import { hasInWorld, hasTable } from './schema';
 import type { SessionUser } from './session';
 import { MAX_PINS, REQUESTS_A_DAY, isReaction, matches, previewLine, type Counts, type Filter, type InboxRow, type Msg, type Who } from '@/lib/chat';
 
@@ -175,7 +175,9 @@ async function inboxCounts(db: D1Database, me: string): Promise<Counts> {
 export async function searchInbox(env: Env, user: SessionUser, raw: unknown): Promise<{ rows: InboxRow[]; people: (Who & { connected: boolean })[] }> {
   const db = env.DB, me = user.id, plus = await messagesPlus(db);
   const q = (typeof raw === 'string' ? raw : '').trim().replace(/^@/, '').slice(0, 60);
-  const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+  // D1 refuses a LIKE pattern over 50 bytes: a long search is matched on its beginning.
+  const words = new TextEncoder().encode(q).length > 46 ? [...q].slice(0, 11).join('') : q;
+  const like = '%' + words.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
   const named = "(p.display_name LIKE ?2 ESCAPE '\\' OR p.handle LIKE ?2 ESCAPE '\\')";
   const [mine, groups, linked] = await Promise.all([
     q ? db.prepare(`${selectInbox(plus)} ${plus ? 'AND ' + NOT_REQUEST : ''} AND ${named} AND p.status = 'published' ORDER BY c.last_message_at DESC LIMIT 20`).bind(me, like).all<InRow>().then((r) => r.results.map((x) => toRow(x, me))) : [],
@@ -188,8 +190,10 @@ export async function searchInbox(env: Env, user: SessionUser, raw: unknown): Pr
   let others: (Who & { connected: boolean })[] = [];
   if (q.length > 1 && plus && user.emailVerified) {
     const hidden = await hiddenOwners(env, me);
+    // "Show me in World" off: only their connections find them.
+    const listed = (await hasInWorld(db)) ? 'AND p.in_world = 1' : '';
     others = (await db.prepare(`SELECT ${AUTHOR_COLS('p')}, u.id AS uid FROM users u ${AUTHOR_SQL('p', 'u.id')}
-      WHERE u.id <> ?1 AND u.email_verified_at IS NOT NULL AND p.status = 'published' AND ${named}
+      WHERE u.id <> ?1 AND u.email_verified_at IS NOT NULL AND p.status = 'published' ${listed} AND ${named}
         AND NOT EXISTS (SELECT 1 FROM chat_prefs f WHERE f.user_id = u.id AND f.thread = 'requests' AND f.muted = 1)
       ORDER BY p.display_name COLLATE NOCASE LIMIT 20`).bind(me, like).all<AuthorRow & { uid: string }>()).results
       .filter((r) => !hidden.has(r.uid) && !linked.some((l) => l.handle === r.handle)).slice(0, 8).map((r) => ({ ...author(r), connected: false }));
@@ -425,6 +429,10 @@ export async function setTakesRequests(db: D1Database, me: string, on: boolean) 
 }
 
 /** The other member of one of my conversations (for the things that need a person: a Session invite, my sounds). */
+export async function mayWrite(env: Env, user: SessionUser, id: string) {
+  const { c, other } = await conversationFor(env.DB, user.id, id), s = await standing(env, user, c, other);
+  if (!s.canSend) throw new HttpError(403, s.closed);
+}
 export async function partnerOf(db: D1Database, me: string, id: string): Promise<string> { return (await conversationFor(db, me, id)).other; }
 
 export async function reportDm(db: D1Database, me: string, messageId: number, reason: unknown) {

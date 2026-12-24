@@ -135,6 +135,8 @@ export async function block(env: Env, user: SessionUser, handle: unknown, on: bo
       db.prepare('DELETE FROM connections WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)')
         .bind(user.id, target.owner_user_id, target.owner_user_id, user.id),
     ]);
+    // So does a message request: an old yes doesn't outlive a block, and one still waiting is turned down.
+    if (await hasTable(db, 'chat_prefs')) await db.prepare("UPDATE conversations SET request_by = CASE request_state WHEN 'accepted' THEN NULL ELSE request_by END, request_state = CASE request_state WHEN 'accepted' THEN NULL ELSE 'declined' END WHERE request_state IS NOT NULL AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))").bind(user.id, target.owner_user_id).run();
     // Following ends both ways too (the table arrives with migration 0050).
     await db.prepare('DELETE FROM follows WHERE (follower_id = ?1 AND followee_id = ?2) OR (follower_id = ?2 AND followee_id = ?1)').bind(user.id, target.owner_user_id).run().catch(() => {});
   } else {

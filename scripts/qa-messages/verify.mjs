@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 const { request } = createRequire(import.meta.url)('playwright');
 const base = process.env.BASE || 'http://localhost:8788', pre = !!process.env.PRE;
 if (!/^http:\/\/(localhost|127\.0\.0\.1)/.test(base)) throw new Error('local only');
-const wr = (...a) => execFileSync('npx', ['wrangler', ...a], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' });
+const wr = (...a) => execFileSync('npx', ['wrangler', ...a, ...(process.env.PERSIST ? ['--persist-to', process.env.PERSIST] : [])], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' });
 const sql = (s) => { fs.mkdirSync('/tmp/qa', { recursive: true }); fs.writeFileSync('/tmp/qa/ms.sql', s); wr('d1', 'execute', 'opus-db', '--local', '--file', '/tmp/qa/ms.sql'); };
 const as = (h) => request.newContext({ baseURL: base, storageState: `/tmp/qa/${h}.json`, extraHTTPHeaders: { origin: base } });
 let ok = 0, bad = 0;
@@ -115,12 +115,19 @@ is('a private Session tells an outsider nothing', t.card?.gone && !JSON.stringif
 is('its host sees it', (await get(B, '/api/messages/' + ab)).d.messages.at(-1).card?.title === 'Secret Room');
 is('only the host can invite with it', (await post(A, '/api/messages/' + ab, { action: 'invite', sessionId: 'qams-prv', cid: 'i1' })).s >= 400);
 is('inviting shows the card', (await post(B, '/api/messages/' + ab, { action: 'invite', sessionId: 'qams-prv', cid: 'i2' })).s === 200 && (await get(A, '/api/messages/' + ab)).d.messages.at(-1).card?.title === 'Secret Room');
-const own = JSON.parse(wr('d1', 'execute', 'opus-db', '--local', '--json', '--command', `SELECT id, title FROM demos WHERE owner_user_id = '${u('bogo')}' AND visibility = 'private' LIMIT 1`))[0].results[0];
-if (own) {
-  await say(A, ab, base + '/sounds/' + own.id); t = (await get(B, '/api/messages/' + ab)).d.messages.at(-1);
-  is('sharing a private sound does not open it', t.card?.gone && !JSON.stringify(t.card).includes(own.title), t);
-  is('nor its files', (await get(B, '/api/demos/' + own.id)).s >= 400);
-} else console.log('(no private sound in the fixtures)');
+// Two real sounds of mine with ordinary ids (fixture ids are not the shape a link takes): one only for me, one public.
+const cols = (t, skip) => JSON.parse(wr('d1', 'execute', 'opus-db', '--local', '--json', '--command', `SELECT name FROM pragma_table_info('${t}')`))[0].results.map((c) => c.name).filter((c) => !skip.includes(c));
+const dc = cols('demos', ['id', 'title', 'visibility', 'current_file_id']), fc = cols('demo_files', ['id', 'demo_id']), cur = cols('demos', []).includes('current_file_id');
+const PRV = 'aaaaaaaa-1111-4111-8111-111111111111', PUB = 'bbbbbbbb-1111-4111-8111-111111111111';
+sql([[PRV, 'Nobody Hears This', 'private'], [PUB, 'Everybody Hears This', 'public']].map(([id, name, v]) => `DELETE FROM demo_files WHERE demo_id = '${id}'; DELETE FROM demos WHERE id = '${id}';
+INSERT INTO demos (id, title, visibility, ${dc}) SELECT '${id}', '${name}', '${v}', ${dc} FROM demos WHERE id = 'qa-d-memo';
+INSERT INTO demo_files (id, demo_id, ${fc}) SELECT 'f${id}', '${id}', ${fc} FROM demo_files WHERE demo_id = 'qa-d-memo';${cur ? `UPDATE demos SET current_file_id = 'f${id}' WHERE id = '${id}';` : ''}`).join('\n'));
+await say(A, ab, base + '/sounds/' + PRV);
+is('my own private sound: I see it', (await get(A, '/api/messages/' + ab)).d.messages.at(-1).card?.title === 'Nobody Hears This');
+t = (await get(B, '/api/messages/' + ab)).d.messages.at(-1);
+is('sharing it does not open it', t.card?.gone && !JSON.stringify(t).includes('Nobody Hears'), t);
+is('nor its file', (await get(B, `/api/demos/${PRV}/files/f${PRV}`)).s === 404 && (await get(B, '/api/demos/' + PRV)).s >= 400);
+await say(A, ab, base + '/sounds/' + PUB); is('a public one shows', (await get(B, '/api/messages/' + ab)).d.messages.at(-1).card?.title === 'Everybody Hears This', (await get(B, '/api/messages/' + ab)).d.messages.at(-1));
 
 // ── blocks
 await post(B, '/api/blocks', { handle: 'bogo-fixture' });
@@ -129,5 +136,16 @@ is('blocked: no more writing', (await say(A, ab, 'still there?')).s >= 400);
 is('blocked: not offered as someone to write to', !(await get(A, '/api/messages?q=pia')).d.people.some((p) => p.handle === 'producer-test'));
 is('blocked: not in the inbox', !(await get(A, '/api/messages')).d.rows.some((x) => x.id === ab && x.unread));
 sql(`DELETE FROM blocks WHERE blocker_id = '${u('producer')}';`);
+if (!pre) {
+  r = await post(C, '/api/messages', { to: 'demos-test' }); const cd = r.d.id; // answered yes above
+  is('an accepted request lets them write', (await say(C, cd, 'one')).s === 200);
+  await post(D, '/api/connections/block', { handle: 'writer-test', on: true }); await post(D, '/api/connections/block', { handle: 'writer-test', on: false });
+  is('blocking ends the old yes, also after unblocking', (await say(C, cd, 'two')).s >= 400);
+  sql(`UPDATE profiles SET in_world = 0 WHERE owner_user_id = '${u('writer')}';`);
+  is('off World: strangers do not find them here', !(await get(A, '/api/messages?q=writer')).d.people.some((p) => p.handle === 'writer-test'));
+  sql(`UPDATE profiles SET in_world = 1 WHERE owner_user_id = '${u('writer')}';`);
+}
+is('a very long search is only a search', (await get(A, '/api/messages?q=' + encodeURIComponent('é'.repeat(80)))).s === 200);
+sql(`DELETE FROM demo_files WHERE demo_id IN ('${PRV}', '${PUB}'); DELETE FROM demos WHERE id IN ('${PRV}', '${PUB}');`);
 console.log(`${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

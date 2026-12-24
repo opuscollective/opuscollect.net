@@ -56,7 +56,7 @@ export async function cardsFor(env: Env, viewer: SessionUser, bodies: string[]):
   const done = new Map<string, MsgCard | null>();
   if (!list.length) return bodies.map(() => null);
 
-  const sounds = (await Promise.all(list.filter((p) => p.kind === 'sound').map(async (p) => ({ p, id: await resolveSlug(env.DB, p.id).catch(() => null) }))));
+  const sounds = (await Promise.all(list.filter((p) => p.kind === 'sound').map(async (p) => ({ p, id: (await resolveSlug(env.DB, p.id).catch(() => null)) ?? p.id })))); // /sounds/<id> carries the whole id; heardCards decides who may hear either
   const [heard, ref] = await Promise.all([
     heardCards(env.DB, viewer, sounds.filter((s) => s.id).map((s) => ({ id: s.id!, k: s.p.k }))).catch(() => new Map()),
     resolveRefs(env, viewer, list.filter((p) => p.kind === 'release').map((p) => ({ ref_kind: 'release', ref_id: p.id }))),

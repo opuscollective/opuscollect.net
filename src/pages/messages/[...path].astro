@@ -74,7 +74,7 @@ const chosen = place.view === 'requests' ? 'requests' : 'all';
           {tabs.map(([k, label, n]) => <button type="button" role="tab" data-ms-tab={k} aria-selected={k === chosen ? 'true' : 'false'} tabindex={k === chosen ? 0 : -1}>{label}<span data-n hidden={!n}>{n > 99 ? '99+' : n}</span></button>)}
           <i data-ms-line aria-hidden="true"></i>
         </div>
-        <p class="ms-arch">Archived <button class="ms-link" type="button" data-ms-tab="all">Back to all</button></p>
+        <p class="ms-arch">Archived <button class="ms-link" type="button" data-ms-all>Back to all</button></p>
         <ul class="ms-list" role="list" data-ms-list set:html={first} />
         <div data-ms-liststate></div>
         <div class="ms-found" data-ms-found></div>
