@@ -52,13 +52,15 @@
   & :is(.btn-app, .px-btn, .ds-btn, .icon-btn, .ms-send, .rail__create):active { transform: scale(var(--lk-press)); transition-duration: calc(var(--lk-mPress) * var(--m-scale)); }
   & .btn-app:is(.btn-app--ghost) { background: none; color: var(--lk-text); border-color: var(--lk-border); }
   & .btn-app--soft { background: var(--lk-hover); }
-  &[data-lk-btn='soft'] { --lk-main: color-mix(in srgb, var(--lk-text) 93%, var(--lk-canvas)); --lk-main-ink: var(--lk-canvas); }
+  &[data-lk-btn='soft'] { --lk-main: color-mix(in srgb, var(--lk-text) 96%, var(--lk-canvas)); --lk-main-ink: var(--lk-canvas); }
   &[data-lk-btn='solid'] { --lk-main: var(--lk-text); --lk-main-ink: var(--lk-canvas); }
   &[data-lk-btn='tonal'] { --lk-main: var(--lk-selected); --lk-main-ink: var(--lk-text); }
   & :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .px-btn--solid, .px-btn--go, .rail__create, .ms-send:not(:disabled), .ms-card__b:not(.is-quiet)) { background: var(--lk-main); color: var(--lk-main-ink) !important; border-color: transparent; }
   &[data-lk-btn='tonal'] :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .rail__create, .ms-card__b) { box-shadow: var(--lk-inner); }
   & .is-over .ms-card__b { background: var(--lk-hover); color: var(--lk-text) !important; }
   &[data-lk-create='quiet'] .rail__create { background: var(--lk-hover); color: var(--lk-text) !important; box-shadow: var(--lk-inner); }
+  /* Off is quiet, not a greyed copy of the loudest thing on the page. */
+  & :is(.btn-app, .ms-card__b):disabled:not([data-busy]) { background: var(--lk-hover); color: var(--lk-text3) !important; box-shadow: none; opacity: 1; }
   @media (hover: hover) {
     & :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .rail__create, .ms-card__b:not(.is-quiet)):hover { opacity: 1; filter: brightness(.93); }
     &[data-lk-btn='tonal'] :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .rail__create):hover { filter: brightness(1.12); }
@@ -105,6 +107,7 @@
   }
   @media (min-width: 1280px) { &:not([data-rail='collapsed']) { --rail-w: var(--lk-railW); } }
   @media (max-width: 640px) {
+    & .pdock { width: calc(100vw - 40px); }
     & #app-rail { background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
     & #app-rail .rail__lens, & #app-rail:not(.is-drag) .rail__lens { border-radius: 27px; background: color-mix(in srgb, var(--lk-text) 11%, transparent); }
     &[data-lk-nav='plain'] #app-rail:not(.is-drag) .rail__lens { background: transparent; }
@@ -159,6 +162,8 @@
      for its words at any colour. Only while it is live; afterwards it is the plain card. */
   &[data-lk-inv='atmos'] .ms-card--ses { --inv-cut: color-mix(in srgb, var(--lk-elevated) 82%, transparent); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
   &[data-lk-inv='atmos'] .ms-card--ses.is-live::before { content: ''; position: absolute; z-index: -1; inset: -30%; background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 58%, transparent), color-mix(in srgb, var(--lk-elevated) 80%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(1.25); opacity: calc(var(--lk-art) + 30%); }
+  /* On white the same light needs a far whiter veil, or a dark room turns the card grey. */
+  &[data-theme='light'][data-lk-inv='atmos'] .ms-card--ses.is-live::before { background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 78%, transparent), color-mix(in srgb, var(--lk-elevated) 90%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(1.9); }
   & .ms-card[data-inv='ended'], & .ms-card[data-inv='expired'] { box-shadow: 0 0 0 1px var(--lk-divider); background: transparent; }
   & .ms-card[data-inv='ended'] .ms-card__t, & .ms-card[data-inv='expired'] .ms-card__t { color: var(--lk-text2); }
 
@@ -176,9 +181,16 @@
   & .atmos { opacity: var(--lk-ambient); }
   & .pdock { overflow: hidden; border: 0; border-radius: 28px; background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
   & .pdock::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--lk-lit), transparent 78%); opacity: var(--lk-art); transition: --lk-lit calc(var(--lk-mAtm) * var(--m-scale)) linear; --lk-lit: var(--lk-cover, transparent); }
+  /* The cover's colour at a depth white words can stand on, whatever the cover is. */
+  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.5) brightness(.5); }
+  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .45); }
   & .pdock__cover { border-radius: var(--lk-rSm); }
 
   /* ---------- lists and groups ---------- */
+  & .sw i { background: var(--lk-selected); box-shadow: none; }
+  & .sw input:checked + i { background: var(--lk-text); }
+  & .sw input:checked + i::after { background: var(--lk-canvas); }
+  & .rowi__ic { fill: none; stroke: currentColor; }
   & .rowi { min-height: calc(54px * var(--lk-density)); }
   & .rows { border-radius: var(--lk-rLg); }
 

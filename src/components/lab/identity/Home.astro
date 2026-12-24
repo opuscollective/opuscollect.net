@@ -17,17 +17,17 @@ const TABS = [['for-you', 'For You'], ['following', 'Following']] as const;
 const side = [['Sessions', [['Late Night Recording', 'Live · Dre Halston', 0], ['Writing room', 'Tomorrow, 7 PM · Maya Okafor', 1]]], ['Creatives to follow', [['Kira Bell', 'Mixing Engineer', 3], ['Jules Tran', 'Songwriter', 2], ['Ana Reyes', 'Recording Artist', 5]]]] as const;
 ---
 <section class="app">
-  <div class="pg fd">
+  <div class="pg fd" data-feed>
     <h1 class="sr-only">Home</h1>
     <div class="fd__main">
       <OnlineRow now={{ me, people, total: people.length }} t={t} example />
       <div class="fd-tabs">
         <div class="fd-tabs__l" role="tablist" aria-label="Feed">
-          {TABS.map(([k, label], i) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={i ? 'false' : 'true'} tabindex={i ? -1 : 0} data-lab-tab={k}>{label}</button>)}
+          {TABS.map(([k, label], i) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={i ? 'false' : 'true'} tabindex={i ? -1 : 0} data-feed-tab={k}>{label}</button>)}
         </div>
       </div>
       <button class="fd-new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">What are you making?</span><span class="fd-new__go">Post</span></button>
-      {TABS.map(([k], i) => <div class="fd-list" data-lab-panel={k} hidden={!!i} set:html={list[k].map((e) => postHtml(e, t)).join('')} />)}
+      {TABS.map(([k], i) => <div class="fd-list" data-feed-list data-tab={k} data-loaded hidden={!!i} set:html={list[k].map((e) => postHtml(e, t)).join('')} />)}
     </div>
     <aside class="fd__side" aria-label="Around Opus">
       {side.map(([h, rows], n) => (
@@ -45,14 +45,5 @@ const side = [['Sessions', [['Late Night Recording', 'Live · Dre Halston', 0], 
   import { initOnline } from '@/scripts/online';
   initFeed();
   initOnline();
-  const tabs = [...document.querySelectorAll<HTMLElement>('[data-lab-tab]')];
-  const choose = (b: HTMLElement) => {
-    tabs.forEach((x) => { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
-    document.querySelectorAll<HTMLElement>('[data-lab-panel]').forEach((p) => { p.hidden = p.dataset.labPanel !== b.dataset.labTab; });
-  };
-  tabs.forEach((b, i) => {
-    b.addEventListener('click', () => choose(b));
-    b.addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const n = tabs[(i + 1) % tabs.length]!; choose(n); n.focus(); });
-  });
   document.querySelectorAll<HTMLElement>('[data-lab-press]').forEach((b) => b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Following' : 'Follow'; }));
 </script>

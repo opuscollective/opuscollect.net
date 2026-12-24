@@ -7,7 +7,7 @@ const P = '/images/placeholders/', MIN = 60_000, HOUR = 60 * MIN;
 export const FACES = ['producer', 'vocalist', 'songwriter', 'mixing-engineer', 'dj', 'recording-artist'].map((n) => P + n + '.jpg');
 const who = (name: string, i: number, verified = false, specialty = '') => ({ handle: '', name, photo: FACES[i] ?? null, verified, specialty });
 /** The shape of a measured recording, for a sound that is only an example. */
-const wave = (n: number, s: number) => Array.from({ length: n }, (_, i) => { const x = i / n, swell = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, x * 1.25)) ** 0.6, beat = 0.45 + 0.55 * Math.abs(Math.sin(i * 0.785 + s)) ** 3; return Math.round(255 * swell * beat * (0.7 + 0.3 * Math.abs(Math.sin(i * 12.9898 + s)))); });
+const wave = (n: number, s: number) => Array.from({ length: n }, (_, i) => { const x = i / n, swell = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, x * 1.25)) ** 0.6, beat = 0.45 + 0.55 * Math.abs(Math.sin(i * 0.785 + s)) ** 3; return Math.round(100 * swell * beat * (0.7 + 0.3 * Math.abs(Math.sin(i * 12.9898 + s)))); });
 
 export function posts(t: number, src: string): EntryLike[] {
   const base = { href: '#', pics: [] as string[], audio: null, ref: null, likes: 0, comments: 0, reposts: 0, liked: false, saved: false, reposted: false, mine: false, following: true };
@@ -16,9 +16,9 @@ export function posts(t: number, src: string): EntryLike[] {
     e('x1', { at: t - 24 * MIN, by: who('Dre Halston', 0, true, 'Producer'), body: 'Rough bounce from last night. The drums are pulled back so the vocal has room.', likes: 18, comments: 4, reposts: 2, liked: true,
       audio: { src, ms: 24_000, peaks: wave(160, 1), title: 'Late Night (rough)' } }),
     e('x2', { at: t - 2 * HOUR, by: who('Maya Okafor', 1, false, 'Vocalist'), body: 'Birmingham, I have the room until ten. Come write.', pics: ['/images/scenic-room.jpg'], likes: 41, comments: 9, reposts: 1 }),
+    e('x4', { at: t - 3 * HOUR, by: who('Theo Marsh', 4, false, 'DJ'), body: 'This one again.', likes: 7,
+      ref: { kind: 'release', href: '#', title: 'Scenic', sub: 'Bogo · Album', cover: '/images/scenic-cover.jpg', audio: { src: src + '#2', ms: 24_000, peaks: wave(160, 2.2), title: 'Scenic' } } }),
     e('x3', { at: t - 5 * HOUR, by: who('Alexandria Montgomery-Whitfield', 2, false, 'Songwriter'), body: 'Spent a year convinced the bridge was the problem. It was the second verse the whole time. If you are stuck on a song, mute everything but the vocal and listen to it walking around the block. It tells you.', likes: 126, comments: 22, reposts: 14, following: false }),
-    e('x4', { at: t - 9 * HOUR, by: who('Theo Marsh', 4, false, 'DJ'), body: 'This one again.', likes: 7,
-      ref: { kind: 'release', href: '#', title: 'Scenic', sub: 'Bogo · Album', cover: '/images/scenic-cover.jpg', audio: null } }),
   ];
 }
 

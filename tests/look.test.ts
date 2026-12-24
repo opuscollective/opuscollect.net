@@ -43,3 +43,11 @@ test('today’s look exists and treatments become attributes', () => {
   assert.equal(lookAttrs(look('b'))['data-lk-tabs'], 'quiet');
   assert.equal(lookAttrs(look('d'))['data-lk-navmat'], 'clear');
 });
+
+test('no control overwrites a finished value: the highlight and the shadow stay whole shadows', () => {
+  for (const id of LOOK_IDS) for (const t of ['dark', 'light'] as const) {
+    const v = lookVars(look(id), t);
+    assert.match(v['--lk-inner']!, /^inset 0 1px 0 rgb/);
+    assert.match(v['--lk-shadow']!, /rgb\(0 0 0/);
+  }
+});

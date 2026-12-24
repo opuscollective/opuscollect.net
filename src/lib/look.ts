@@ -98,7 +98,7 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
   e: { id: 'e', name: 'Opus Synthesis', line: 'Recommended: soft, exact, lit by the music',
     dark: pal('111112 17171A 1C1C1F 242427 29292D 2F2F34 F3F3F4 B4B4B9 9A9AA1', { divider: 5, border: 9, shadow: 46 }),
     light: pal('FBFBFC F4F4F6 F1F1F4 FFFFFF EBEBEF E2E2E7 18181A 4E4E55 67676F', { divider: 6.5, border: 11, shadow: 14 }),
-    shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 52, ambient: 22, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'soft', tCreate: 'quiet', compMat: 'lifted' } },
+    shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 52, ambient: 22, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'solid', tCreate: 'quiet', compMat: 'lifted' } },
 };
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
@@ -186,7 +186,8 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
   // On white the highlight is the paper itself, so it is drawn much stronger there and still reads as nothing.
   out['--lk-inner'] = `inset 0 1px 0 rgb(255 255 255 / ${(theme === 'dark' ? n('inner') / 100 : Math.min(0.9, n('inner') / 8)).toFixed(3)})`;
   for (const t of TOKENS) {
-    if (t.type !== 'range' || t.group === 'Color') continue;
+    // The highlight is a finished shadow above, so its number must not overwrite it.
+    if (t.type !== 'range' || t.group === 'Color' || t.key === 'inner') continue;
     const v = n(t.key), name = '--lk-' + t.key;
     out[name] = t.key === 'track' ? v / 1000 + 'em' : t.unit === 'px' || t.unit === 'ms' ? v + t.unit : t.key === 'press' ? String(1 - v / 100) : t.unit === '%' ? v + '%' : String(v);
   }
