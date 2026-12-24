@@ -157,7 +157,7 @@ export function suggestionsFor(path: string): string[] {
   if (/^\/(music|works|releases|start|r)(\/|$)/.test(path)) return ['Start a release', 'Show my releases', 'How do credits work?', 'Find a mixing engineer'];
   if (/^\/verified(\/|$)/.test(path)) return ['How do I get verified?', 'Show verified members', 'Find producers in Birmingham'];
   if (/^\/account(\/|$)/.test(path)) return ['Take me to my profile', 'What’s coming up?', 'My connections', 'Show my releases'];
-  if (/^\/future(\/|$)/.test(path)) return ['Book a studio session', 'Start a release', 'Create an event'];
+  if (/^\/future(\/|$)/.test(path)) return ['Book a studio session', 'Start a release'];
   return ['Find producers in Birmingham', 'Explore recording studios', 'Discover creatives', 'How does Opus work?'];
 }
 
@@ -205,7 +205,7 @@ export function respond(input: string, ctx: AssistantContext): Reply {
 
   // ----- Future: what's coming -----
   if (has(t, 'future', 'timeline', 'coming up', 'upcoming', 'whats next', 'next session', 'my schedule', 'schedule', 'calendar', 'my sessions?')) {
-    return { text: 'Opening Future: your sessions, planned releases and events.', action: { type: 'page', page: 'future' } };
+    return { text: 'Opening Future: your sessions and planned releases.', action: { type: 'page', page: 'future' } };
   }
 
   // ----- Your own things (sign-in aware) -----
@@ -224,9 +224,6 @@ export function respond(input: string, ctx: AssistantContext): Reply {
 
   // ----- Places and pages -----
   if (has(t, 'collective', 'community')) return { text: 'Opening the Collective.', action: { type: 'page', page: 'collective' } };
-  if (has(t, 'create an event', 'new event', 'host an event', 'make an event', 'post an event')) return { text: 'Opening Create an event.', action: { type: 'page', page: 'newEvent' } };
-  if (has(t, 'our future', 'events near', 'whats happening', 'what is happening')) return { text: 'Opening Our Future: public events coming up.', action: { type: 'page', page: 'ourFuture' } };
-  if (has(t, 'events?')) return { text: 'Opening events.', action: { type: 'page', page: 'events' } };
   if (has(t, 'releases', 'listen', 'new music')) return { text: 'Opening releases on Opus.', action: { type: 'page', page: 'releases' } };
   if (has(t, 'network')) return { text: 'Opening Network.', action: { type: 'page', page: 'network' } };
   if (has(t, 'about opus', 'about page', 'who made opus')) return { text: 'Opening About.', action: { type: 'page', page: 'about' } };

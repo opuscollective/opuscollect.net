@@ -5,6 +5,7 @@ import { trackDaily } from './server/track';
 import { homeDay } from './lib/insights';
 import { isRevoked } from './server/revoke';
 import { parseAdminEmails, roleChange } from './lib/admin-role';
+import { EVENTS_ENABLED, MEMBER_LANDING } from './lib/features';
 
 /**
  * Loads the signed-in member (if any) for server-rendered pages and API routes,
@@ -13,6 +14,17 @@ import { parseAdminEmails, roleChange } from './lib/admin-role';
 export const onRequest = defineMiddleware(async (ctx, next) => {
   ctx.locals.user = null;
   if (ctx.isPrerendered) return next();
+
+  // Events are off (Bogo 2026-12-24): their pages lead home and their API takes nothing. The plain list still answers
+  // (with nothing), so pages that ask for a city's events keep working.
+  if (!EVENTS_ENABLED) {
+    const p = ctx.url.pathname;
+    // Future is a calendar of events first, so it goes with them (it was already unlinked).
+    if (p === '/events' || p.startsWith('/events/') || p === '/future') return ctx.redirect(MEMBER_LANDING, 302);
+    if ((p === '/api/events' && ctx.request.method !== 'GET') || p.startsWith('/api/events/')) {
+      return new Response(JSON.stringify({ error: 'Not found.' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }
+  }
 
   const env = ctx.locals.runtime?.env;
   if (env?.DB) {
