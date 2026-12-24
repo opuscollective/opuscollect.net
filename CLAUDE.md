@@ -437,6 +437,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-23 (6:49 PM CT): Bogo, from his iPhone: "There’s a bug on mobile when you click the status". The sheet's body was cut to a 24px strip: `flex: 1` has a 0% basis, which Safari measures as nothing in a sheet sized by its content (Chromium does not, so our checks never saw it). `.sheet__body` and World's `.pvw__body` are now `flex: 1 1 auto`. **Never put `flex: 1` on the scrolling part of anything whose height comes from its content.** Sheets opened by touch no longer ring the Close button. Reproduced in Chromium by forcing a 0px basis; not checked in Safari itself.
+
 - 2026-12-23 (10:34 AM CT): Bogo's live presence brief built on a preview (Part 1, "Online and live presence"). Supersedes the Online section on Your Opus (`circleNow`); `circle.ts` keeps only Search's `liveNow`, which now leaves out invisible members too. Production approved by Bogo 2026-12-23 23:39Z.
 
 - 2026-12-23 (11:19 AM CT): Bogo: "When you click on sessions it glitches to world then goes back to sessions". `/world` is a static file, so `/world?show=sessions` arrived as World and was switched by a script afterwards. Now the page and the bar say Sessions before the first paint (inline scripts in `WorldApp.astro`, `shell()` in `soft-nav.ts`), and the panel's title, button and loading shape are in the page. **A static page that has two faces by its query must choose its face inline, never in a module.** Checked frame by frame in local Chromium (1440, 390).
