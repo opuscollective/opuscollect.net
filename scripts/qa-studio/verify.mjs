@@ -1,7 +1,8 @@
 // SIMULATION, not real Discord: automatic status ("In the studio") end to end against scripts/qa-sessions/mock-discord.mjs.
 // LOCAL only. Prereqs as scripts/qa-sessions/verify-live.mjs (build, migrations, qa-profiles/seed.sh, .dev.vars with the
 // DISCORD_* mock lines) plus ADMIN_EMAILS=bogo-fixture@test.local, the mock on 8793, `wrangler dev --port 8792`, and
-// qa-profiles/login.mjs run against that address. Takes about two minutes. Exit 1 on any FAIL.
+// qa-profiles/login.mjs run against that address. Takes about a minute. Exit 1 on any FAIL. Leave two minutes between
+// runs: the last step has Discord refuse the intent, and the listener remembers a refusal that long in simulation.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -14,7 +15,8 @@ const one = (s) => JSON.parse(wr('d1', 'execute', 'opus-db', '--local', '--json'
 const kvPut = (k, v) => wr('kv', 'key', 'put', k, typeof v === 'string' ? v : JSON.stringify(v), '--local', '--binding', 'WAITLIST');
 const kvDel = (k) => { try { wr('kv', 'key', 'delete', k, '--local', '--binding', 'WAITLIST'); } catch { /* not there */ } };
 const as = (h) => request.newContext({ baseURL: base, storageState: `/tmp/qa/${h}.json`, extraHTTPHeaders: { origin: base } });
-const ctl = async (p, body = {}) => (await fetch(MOCK + '/__ctl/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+// `connection: close`: wrangler calls block this process past the stand-in's keep-alive, and a reused socket would be dead.
+const ctl = async (p, body = {}) => (await fetch(MOCK + '/__ctl/' + p, { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' }, body: JSON.stringify(body) })).json();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0, bad = 0;
 const is = (name, v) => { if (v) ok++; else { bad++; console.log('FAIL', name); } };
@@ -30,10 +32,11 @@ const row = () => one(`SELECT kind, text, status_until AS u, invisible FROM memb
 const admin = () => A.get('/account/discord').then((r) => r.text()); // an admin's look asks Discord afresh about the intent
 
 await ctl('reset');
+const g0 = (await ctl('gateway')).presenceIdentifies; // the stand-in keeps its counters across runs
 sql([
   `DELETE FROM rate_limits; DELETE FROM member_presence; DELETE FROM blocks WHERE blocker_id IN ('${V}','${P}') OR blocked_id IN ('${V}','${P}');`,
-  `DELETE FROM connections WHERE (requester_id = '${V}' AND addressee_id IN ('${P}','${W}')) OR (addressee_id = '${V}' AND requester_id IN ('${P}','${W}'));`,
-  `INSERT INTO connections (id, requester_id, addressee_id, status, created_at) VALUES ('qast-c1', '${V}', '${P}', 'accepted', ${T});`,
+  `INSERT INTO connections (id, requester_id, addressee_id, status, created_at) SELECT 'qast-c1', '${V}', '${P}', 'accepted', ${T} WHERE NOT EXISTS (SELECT 1 FROM connections WHERE (requester_id = '${V}' AND addressee_id = '${P}') OR (requester_id = '${P}' AND addressee_id = '${V}'));`,
+  `UPDATE connections SET status = 'accepted' WHERE (requester_id = '${V}' AND addressee_id = '${P}') OR (requester_id = '${P}' AND addressee_id = '${V}');`,
 ].join('\n'));
 kvDel('dc:pint'); kvDel('dc:u:' + u('demos-test'));
 kvPut('dc:u:' + P, { id: DP, name: 'producer#1', at: T }); kvPut('dc:d:' + DP, P);
@@ -57,7 +60,7 @@ page = await admin();
 is('admin sees the intent is on', /data-intent="true"/.test(page));
 is('offered, and off by default', (await rowOf(B)).me.studio === 'off');
 is('a check for someone who never opted in answers off', (await check(B)) === 'off' && (await check(C)) === 'off');
-is('Discord is not asked for presence before anyone opts in', (await ctl('gateway')).presenceIdentifies === 0);
+is('Discord is not asked for presence before anyone opts in', (await ctl('gateway')).presenceIdentifies === g0);
 is('needs Discord connected', (await D.post('/api/presence', { data: { studio: 'on' } })).status() === 400);
 is('an unknown value is refused', (await B.post('/api/presence', { data: { studio: 'everything' } })).status() === 400);
 is('visitors get nothing', (await N.get('/api/presence?studio')).status() === 401);
@@ -82,8 +85,15 @@ a = await rowOf(A);
 is('now the app’s name shows, by Opus’s label', a.row.includes('FL Studio') && a.row.includes('In the studio · FL Studio'));
 is('never the version, the project or another app', !/FL Studio 21|secret-song|Unreleased|Fortnite/.test(JSON.stringify(a)));
 const g = await ctl('gateway');
-is('Discord was asked about the member who opted in only', g.presenceIdentifies >= 1 && !g.asked.includes(DW));
+is('Discord was asked about the member who opted in only', g.withPresence === 1 && !g.asked.includes(DW));
 is('someone who did not opt in shows nothing, though their Discord shows a music app', (await check(C)) === 'off' && !one(`SELECT kind FROM member_presence WHERE user_id = '${W}'`)?.kind);
+
+// 4b. Coming back later never shows what was true before (the listener asks Discord again), and asking in a loop does not flood Discord.
+await ctl('presence', { user: DP, status: 'online', activities: [{ type: 0, name: 'FL Studio 21' }] });
+is('yes', (await until(B, 'yes')) === 'yes');
+const before = (await ctl('gateway')).asked.length;
+for (let i = 0; i < 25; i++) await check(B);
+is('a loop of checks sends Discord no flood of questions', (await ctl('gateway')).asked.length - before <= 2);
 
 // 5. Their own status wins; the automatic one comes back after.
 is('set a status by hand', (await B.post('/api/presence', { data: { status: { kind: 'mixing' } } })).ok());
@@ -126,6 +136,8 @@ await B.post('/api/presence', { data: { invisible: false } });
 is('yes', (await until(B, 'yes')) === 'yes');
 is('switch off', (await B.post('/api/presence', { data: { studio: 'off' } })).ok());
 is('off removes it at once', (await row()).kind === null && (await check(B)) === 'off');
+sql(`INSERT OR REPLACE INTO member_presence (user_id, kind, text, status_at, status_until, updated_at) VALUES ('${P}', 'studio', 'FL Studio', ${T}, ${Date.now() + 300_000}, ${T});`);
+is('a check that raced the switch leaves nothing behind', (await check(B)) === 'off' && (await row()).kind === null);
 await B.post('/api/presence', { data: { studio: 'on' } });
 is('yes', (await until(B, 'yes')) === 'yes');
 is('disconnect Discord', (await B.delete('/api/discord/link')).ok());
@@ -146,6 +158,6 @@ is('admin is told', /refused the Presence intent|Off\./.test(await admin()));
 
 await B.post('/api/presence', { data: { studio: 'off' } });
 kvDel('dc:u:' + P); kvDel('dc:d:' + DP); kvDel('dc:u:' + W); kvDel('dc:d:' + DW); kvDel('dc:pint');
-sql(`DELETE FROM member_presence WHERE user_id IN ('${P}','${W}'); DELETE FROM connections WHERE id = 'qast-c1';`);
+sql(`DELETE FROM member_presence WHERE user_id IN ('${P}','${W}');`);
 console.log(`${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

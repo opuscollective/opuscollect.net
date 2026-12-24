@@ -109,6 +109,8 @@ async function saveLink(env: Env, userId: string, who: Who) {
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const before = await myDiscord(env, userId);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
+  // Connecting again starts automatic status off, and nothing from before stays showing.
+  if (before?.studio && before.studio !== 'off') await import('./studio.ts').then((m) => m.forgetStudio(env, userId)).catch(() => undefined);
   await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, userId);
   const all = withoutMember(await linked(env), userId);

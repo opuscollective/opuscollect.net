@@ -18,6 +18,7 @@ import { myDiscord, guildId, linkOn, type MyDiscord } from './discord-link.ts';
 import { discordFetch } from './discord.ts';
 import { gatewayOn, gatewayPresence } from './gateway.ts';
 import { presenceReady } from './online.ts';
+import { invisibleUsers } from './status.ts';
 import type { SessionUser } from './session.ts';
 import { HttpError, now } from './util.ts';
 import { hasPresenceIntent, isStudioShare, studioLabel, STUDIO_TTL_MS, type StudioAnswer, type StudioShare } from '../lib/studio.ts';
@@ -88,13 +89,16 @@ export async function studioCheck(env: Env, user: SessionUser, t = now()): Promi
   if (!studioOn(env) || !(await presenceReady(env.DB))) return 'off';
   const mine = await myDiscord(env, user.id).catch(() => null);
   const share = studioOf(mine);
-  if (!mine || share === 'off') return 'off';
+  // Off (or Discord disconnected): a check that raced the switch must not leave anything showing.
+  if (!mine || share === 'off') { await clearAuto(env.DB, user.id, t); return 'off'; }
   const row = await env.DB.prepare('SELECT invisible, kind, status_at, status_until FROM member_presence WHERE user_id = ?').bind(user.id).first<{ invisible: number | null; kind: string | null; status_at: number | null; status_until: number | null }>();
   // Invisible: Discord is not even asked about them.
-  if (row?.invisible) { if (row.kind === 'studio') await clearAuto(env.DB, user.id, t); return 'no'; }
+  if (row?.invisible || (await invisibleUsers(env, t).catch(() => new Set<string>([user.id]))).has(user.id)) { if (row?.kind === 'studio') await clearAuto(env.DB, user.id, t); return 'no'; }
   if ((await presenceIntent(env)) !== true) { if (row?.kind === 'studio') await clearAuto(env.DB, user.id, t); return 'no'; }
   const p = await gatewayPresence(env, guildId(env), mine.id);
   if (p.state === 'wait') return 'wait';
+  // Refused although the application's flags said yes: read the flags again, so the switch is offered only where it works.
+  if (p.state === 'refused') void presenceIntent(env, true).catch(() => undefined);
   const app = p.state === 'known' && p.live ? studioLabel(p.app) : '';
   const manual = !!row?.kind && row.kind !== 'studio' && (row.status_until ?? 0) > t;
   if (!app) { if (row?.kind === 'studio') await clearAuto(env.DB, user.id, t); return 'no'; }

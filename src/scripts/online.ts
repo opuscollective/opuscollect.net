@@ -154,7 +154,6 @@ export function initOnline() {
       keep(STUDIO_KEY, want === 'off' ? '' : '1');
       // Ask Discord now, then show what came back.
       window.dispatchEvent(new Event('opus:studio'));
-      window.setTimeout(() => void refresh(true), 2500);
       await refresh(true);
       return;
     }
@@ -204,6 +203,8 @@ export function initOnline() {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - at > REFRESH_MS) void refresh(); });
   setInterval(() => void refresh(), REFRESH_MS);
+  // Automatic status just changed (src/scripts/presence-beat.ts).
+  window.addEventListener('opus:studio-said', () => void refresh(true));
   const first = document.querySelector<HTMLElement>('[data-online-me]')?.dataset.onlineMe;
   if (first) { known(JSON.parse(first) as Me); fill(); }
   shape(); edges();

@@ -15,8 +15,8 @@
  *
  * Automatic status (Bogo 2026-12-24, src/lib/studio.ts): while a member who switched it on has Opus open, their own
  * page asks here every two minutes whether Discord shows a music app running for them. Only then is Discord's
- * Presence intent asked for, and only the members being asked about are kept: every other presence Discord sends is
- * dropped as it arrives, and of a watched member only "which music app, if any" and "at the computer or not" stay,
+ * Presence intent asked for (it stays on that connection until it closes), and only the members being asked about
+ * are kept: every other presence Discord sends is dropped as it arrives, and of a watched member only "which music app, if any" and "at the computer or not" stay,
  * in memory, for a few minutes. If Discord refuses the intent, the connection goes back to voice only and the call
  * list is untouched.
  *
@@ -42,6 +42,7 @@ const WATCH_MS = 7 * 60_000;
 const WATCH_MAX = 5000;
 /** A refused Presence intent is not asked for again for this long. */
 const NO_PRESENCE_MS = 3_600_000;
+const ASK_EVERY_MS = 10_000;
 const ID = /^\d{5,25}$/;
 type Out = { send(d: string): void; close(code?: number, reason?: string): void; addEventListener(t: string, f: (e: { data?: unknown; code?: number }) => void): void };
 
@@ -68,6 +69,8 @@ export class GatewayRoom {
   /** Whether this connection was opened with the Presence intent. */
   private presence = false;
   private noPresenceUntil = 0;
+  /** When Discord was last asked about one member, so a page asking in a loop cannot flood the connection. */
+  private askedAt = new Map<string, number>();
 
   /**
    * What must outlive a nap: with no connection open the object may be put to sleep between alarms, and a refusal or
@@ -94,14 +97,19 @@ export class GatewayRoom {
     const want = Number(url.searchParams.get('want') ?? 0), guild = url.searchParams.get('g') ?? '';
     // A member's own page asking about their own Discord: they are watched before the connection is (re)made, so it opens with the right intents.
     const who = url.pathname === '/gw/presence' ? url.searchParams.get('u') ?? '' : '';
-    if (ID.test(who) && want > t && (this.watch.has(who) || this.watch.size < WATCH_MAX)) this.watch.set(who, t + WATCH_MS);
+    if (ID.test(who) && want > t) {
+      this.watching(t);
+      // Coming back after their page stopped asking: whatever was known is old, so Discord is asked again.
+      if (!this.watch.has(who)) this.facts.delete(who);
+      if (this.watch.has(who) || this.watch.size < WATCH_MAX) this.watch.set(who, t + WATCH_MS);
+    }
     if (want > t && ID.test(guild)) await this.want(Math.min(want, t + WANT_MAX_MS), guild);
     if (url.pathname === '/gw/presence') {
       if (this.noPresenceUntil > t) return Response.json({ refused: true });
       const ready = this.ready && !!this.ws && this.presence;
       const fact = ready ? this.facts.get(who) ?? null : null;
       // Watched after the server's opening picture arrived: Discord is asked about this one member.
-      if (ready && !fact && ID.test(who)) this.ask([who]);
+      if (ready && !fact && this.watch.has(who) && t - (this.askedAt.get(who) ?? 0) > ASK_EVERY_MS) { this.askedAt.set(who, t); this.ask([who]); }
       return Response.json({ ready, fact: fact ? { app: fact.app, live: fact.live } : null });
     }
     if (url.pathname === '/gw/room') {
@@ -132,7 +140,7 @@ export class GatewayRoom {
 
   /** How many members' own pages are asking right now; the ones that stopped are forgotten with what was known of them. */
   private watching(t: number): number {
-    for (const [id, until] of this.watch) if (until <= t) { this.watch.delete(id); this.facts.delete(id); }
+    for (const [id, until] of this.watch) if (until <= t) { this.watch.delete(id); this.facts.delete(id); this.askedAt.delete(id); }
     return this.watch.size;
   }
   /** Ask Discord about these members only (their presence comes back in GUILD_MEMBERS_CHUNK). */
@@ -155,7 +163,7 @@ export class GatewayRoom {
   /** One beat of the clock. False = nothing is wanted any more: the connection is closed and no alarm follows. */
   private step(t: number, until: number, beat: boolean): boolean {
     if (until <= t || !this.guild) {
-      this.drop(1000); this.voice.clear(); this.watch.clear(); this.facts.clear(); if (!this.fatal) this.clearFail();
+      this.drop(1000); this.voice.clear(); this.watch.clear(); this.facts.clear(); this.askedAt.clear(); if (!this.fatal) this.clearFail();
       // No Session is live: the pages still listening are let go (they keep their ten-second check and may ask again).
       for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() as { gw?: number } | null)?.gw) try { s.close(4001, 'Asleep'); } catch { /* gone */ }
       return false;
@@ -165,6 +173,7 @@ export class GatewayRoom {
     // Discord answers every heartbeat. Two beats with no answer: the connection is dead even if it looks open.
     if (this.ws && this.ready && this.fails && t - this.since > STABLE_MS) this.clearFail();
     if (this.ws && t - this.lastAck > 3 * this.tick) { this.drop(4000); this.fails++; this.retryAt = t + backoff(this.fails); this.saveFail(); }
+    this.watching(t);
     // Someone's page started asking while the connection is voice only: open it again with the Presence intent.
     if (this.ws && this.ready && !this.presence && this.noPresenceUntil <= t && this.watching(t) > 0) { this.drop(1000); this.notify(null); }
     if (!this.ws) { if (t >= this.retryAt) this.connect(t); }

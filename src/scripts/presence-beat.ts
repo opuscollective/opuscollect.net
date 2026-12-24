@@ -28,7 +28,7 @@ export function startPresence() {
   if (w.__presence || document.cookie.split('; ').indexOf('opus_in=1') < 0) return;
   w.__presence = true;
   let used = Date.now(), playing = false, told = '';
-  let again = 0;
+  let again = 0, said = '';
   const beat = (soon = false) => {
     const now = Date.now();
     const here = shouldBeat({ hidden: document.hidden, idleFor: now - used, playing, statusUntil: Number(read(STATUS_KEY)) || 0 }, now);
@@ -49,8 +49,11 @@ export function startPresence() {
         if (s === 'off') { write(STUDIO_KEY, ''); write(STUDIO_HIT_KEY, ''); }
         else if (s === 'yes') write(STUDIO_HIT_KEY, String(Date.now()));
         else if (s === 'no') write(STUDIO_HIT_KEY, '');
-        // Discord was not read yet (the listener was asleep): ask once more shortly, twice at most.
-        if (s === 'wait' && again < 2) { again++; window.setTimeout(() => beat(true), 12_000); } else if (s !== 'wait') again = 0;
+        // The answer changed: a page showing the Online row draws it now instead of at its next refresh.
+        if ((s === 'yes' || s === 'no') && s !== said) { said = s; window.dispatchEvent(new Event('opus:studio-said')); }
+        // Discord was not read yet (the listener was asleep): ask again shortly, four times at most. The last beat is
+        // put back too, so if this page is left meanwhile the next one asks instead of waiting out two minutes.
+        if (s === 'wait' && again < 4) { again++; write(BEAT_KEY, String(Date.now() - BEAT_MS)); window.setTimeout(() => beat(), 5_000); } else if (s !== 'wait') again = 0;
       }).catch(() => undefined);
   };
   // The shell's summary says whether automatic status is on (it may have been switched on another device); switching it on asks at once.
@@ -60,6 +63,8 @@ export function startPresence() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, touch, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { used = Date.now(); beat(); } });
   window.setInterval(() => beat(), 30_000);
+  // Opening Opus with automatic status on: the first check goes out once the page has settled, not half a minute later.
+  if (read(STUDIO_KEY) === '1') window.setTimeout(() => beat(), 2_500);
 
   const tell = (href: string, ms: number) => {
     if (href === told) return;
