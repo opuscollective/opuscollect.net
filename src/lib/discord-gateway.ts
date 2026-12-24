@@ -7,6 +7,13 @@ import { voiceFlags } from './session-room.ts';
 
 /** GUILDS (the opening snapshot of each server) and GUILD_VOICE_STATES (joins, leaves, moves, mute). Neither is a privileged intent. */
 export const INTENTS = (1 << 0) | (1 << 7);
+/**
+ * With `presence`, the privileged Presence intent is added (src/lib/studio.ts): only while a member who switched
+ * "Automatic status" on has Opus open, and only when the bot has been given that intent in Discord's developer portal.
+ */
+export const intentsFor = (presence: boolean): number => INTENTS | (presence ? 1 << 8 : 0);
+/** Discord's close code for "you asked for an intent you have not been given". */
+export const INTENT_REFUSED = 4014;
 export const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 /** Close codes Discord sends for something a retry cannot fix (bad token, intents not allowed, ...). */
 export const FATAL_CLOSE: Record<number, string> = {

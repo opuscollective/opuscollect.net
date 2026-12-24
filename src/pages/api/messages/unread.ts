@@ -3,6 +3,7 @@ import { unreadSummary } from '@/server/messages';
 import { groupUnread } from '@/server/group-chat';
 import { myInvites, mySessions } from '@/server/open-sessions';
 import { myDiscord } from '@/server/discord-link';
+import { studioOf } from '@/server/studio';
 import { servicesReady } from '@/server/services';
 import { mediaUrl } from '@/server/profiles';
 import { hasOpenNotifications } from '@/server/schema';
@@ -24,6 +25,6 @@ export const GET: APIRoute = async ({ locals }) => {
     const dc = await myDiscord(locals.runtime.env, locals.user.id).catch(() => null);
     return json({ ...(await unreadSummary(db, locals.user.id)), group: await groupUnread(db, locals.user.id),
       sessions: hosting.reduce((n, s) => n + s.waiting, 0) + invites.length, sessionHref: invites[0]?.href ?? (hosting[0] ? `/sessions/${hosting[0].id}` : null), signedIn: true, inbox: await hasOpenNotifications(db),
-      me: me ? { name: me.display_name, handle: me.handle, photo: mediaUrl(me.photo_key), verified: me.verification === 'verified' || me.distinction === 'founder' } : null, discord: dc?.name ?? null, services: await servicesReady(locals.runtime.env).catch(() => false) });
+      me: me ? { name: me.display_name, handle: me.handle, photo: mediaUrl(me.photo_key), verified: me.verification === 'verified' || me.distinction === 'founder' } : null, discord: dc?.name ?? null, studio: !!dc && (await studioOf(locals.runtime.env, locals.user.id)) !== 'off', services: await servicesReady(locals.runtime.env).catch(() => false) });
   } catch (e) { return fail(e); }
 };

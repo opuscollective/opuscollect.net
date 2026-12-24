@@ -11,8 +11,13 @@
  * - **Listening** is opt-in: off until the member turns on "Share what I'm listening to", then only for sounds played
  *   in Opus's own player that the viewer may open as well.
  *
- * Nothing here is ever inferred. A member who is invisible is listed nowhere, whatever else is true.
+ * - **In the studio** is the one automatic status (src/lib/studio.ts): opt-in, from the member's own Discord, only
+ *   while they have Opus open. Anything they set themselves replaces it.
+ *
+ * Nothing here is ever guessed. A member who is invisible is listed nowhere, whatever else is true.
  */
+
+import { studioLabel } from './studio.ts';
 
 export const ACTIVITIES = [
   { key: 'recording', label: 'Recording' },
@@ -24,8 +29,17 @@ export const ACTIVITIES = [
   { key: 'listening', label: 'Listening' },
   { key: 'available', label: 'Available to collaborate' },
 ] as const;
-export type ActivityKey = (typeof ACTIVITIES)[number]['key'] | 'custom';
-const KEYS = new Set<string>([...ACTIVITIES.map((a) => a.key), 'custom']);
+/**
+ * `studio` is the one status a member never picks: it is written by Opus from Discord for a member who switched
+ * "Automatic status" on (src/lib/studio.ts). Its text is empty, or the music app's name when they share that too.
+ */
+export type ActivityKey = (typeof ACTIVITIES)[number]['key'] | 'custom' | 'studio';
+/** What a member may choose themselves. */
+const CHOSEN = new Set<string>([...ACTIVITIES.map((a) => a.key), 'custom']);
+const KEYS = new Set<string>([...CHOSEN, 'studio']);
+export const STUDIO_LINE = 'In the studio';
+/** Written by Opus, not chosen: it yields to anything the member sets and is never offered as a choice. */
+export const isAuto = (s: Pick<StatusDoc, 'k'> | null | undefined): boolean => s?.k === 'studio';
 
 export const CUSTOM_MAX = 40;
 /** How long a status lasts. `today` is worked out in the browser (minutes until the member's own midnight). */
@@ -43,7 +57,7 @@ export interface StatusDoc { k: ActivityKey; t: string; at: number; until: numbe
 
 /** What a member sent, made safe. Null = clear the status (plain Online). */
 export function cleanStatus(body: { kind?: unknown; text?: unknown; mins?: unknown }, now: number): StatusDoc | null {
-  const k = typeof body.kind === 'string' && KEYS.has(body.kind) ? (body.kind as ActivityKey) : null;
+  const k = typeof body.kind === 'string' && CHOSEN.has(body.kind) ? (body.kind as ActivityKey) : null;
   if (!k) return null;
   // eslint-disable-next-line no-control-regex
   const t = k === 'custom' && typeof body.text === 'string' ? body.text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CUSTOM_MAX) : '';
@@ -59,14 +73,16 @@ export function freshStatus(v: unknown, now: number): StatusDoc | null {
   const o = v as Partial<StatusDoc>;
   if (typeof o.k !== 'string' || !KEYS.has(o.k) || typeof o.until !== 'number' || o.until <= now) return null;
   if (o.until - now > MAX_MINS * 60_000 + 60_000) return null;
-  const t = typeof o.t === 'string' ? o.t.slice(0, CUSTOM_MAX) : '';
+  // An automatic status carries only a label Opus wrote itself, never free text.
+  const t = o.k === 'studio' ? studioLabel(o.t) : typeof o.t === 'string' ? o.t.slice(0, CUSTOM_MAX) : '';
   if (o.k === 'custom' && !t) return null;
   return { k: o.k as ActivityKey, t, at: typeof o.at === 'number' ? o.at : now, until: o.until };
 }
 
-export const statusLabel = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'custom' ? s.t : ACTIVITIES.find((a) => a.key === s.k)?.label ?? '');
-/** Short form for under a picture: "Available" rather than the whole phrase. */
-export const statusShort = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'available' ? 'Available' : statusLabel(s));
+export const statusLabel = (s: Pick<StatusDoc, 'k' | 't'>): string =>
+  s.k === 'custom' ? s.t : s.k === 'studio' ? STUDIO_LINE + (s.t ? ' · ' + s.t : '') : ACTIVITIES.find((a) => a.key === s.k)?.label ?? '';
+/** Short form for under a picture: "Available" rather than the whole phrase; the app's name when the member shares it. */
+export const statusShort = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'available' ? 'Available' : s.k === 'studio' ? s.t || STUDIO_LINE : statusLabel(s));
 
 /** "ends in 25 min", "ends in 3 h". */
 export function endsIn(until: number, now: number): string {
@@ -85,6 +101,8 @@ export interface OnlinePerson {
   state: OnlineState;
   /** The one subdued line under the name; empty for plain Online. */
   line: string;
+  /** The longer form for the card, when it says more than `line` ("In the studio · FL Studio"). */
+  long?: string;
   session: OnlineSession | null;
   listening: Listening | null;
   /** Preview fixtures only (never set by the server's real path): drawn with an "Example" mark. */
@@ -114,7 +132,7 @@ export function compose(base: Pick<OnlinePerson, 'pid' | 'handle' | 'name' | 'ph
     const line = session.private && !session.title ? 'Private Session' : (session.hosting ? 'Hosting' : 'In Session');
     return { ...base, state: 'session', line, session, listening: null };
   }
-  if (status) return { ...base, state: status.k === 'available' ? 'available' : 'activity', line: statusShort(status), session: null, listening: status.k === 'listening' ? listening : null };
+  if (status) return { ...base, state: status.k === 'available' ? 'available' : 'activity', line: statusShort(status), ...(status.k === 'studio' && status.t ? { long: statusLabel(status) } : {}), session: null, listening: status.k === 'listening' ? listening : null };
   if (listening) return { ...base, state: 'listening', line: 'Listening', session: null, listening };
   return { ...base, state: 'online', line: '', session: null, listening: null };
 }

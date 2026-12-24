@@ -23,6 +23,9 @@ import { postViews } from './feed.ts';
 import type { SessionUser } from './session.ts';
 import { HttpError, now, str } from './util.ts';
 import type { SessionMark } from '../lib/session-room.ts';
+import { myDiscord } from './discord-link.ts';
+import { studioOf, studioOffered } from './studio.ts';
+import type { StudioShare } from '../lib/studio.ts';
 import { cleanStatus, compose, freshStatus, sortOnline, type Listening, type OnlinePerson, type OnlineSession, type StatusDoc } from '../lib/online.ts';
 
 export const ONLINE_MAX = 60;
@@ -51,6 +54,9 @@ export interface OnlineMe {
   hosting: string | null;
   /** Whether statuses can be set on this database. */
   canSet: boolean;
+  /** Automatic status: null = not offered on this build; else their own choice. `discord` = their Discord is connected. */
+  studio: StudioShare | null;
+  discord: boolean;
 }
 export interface OnlineNow { me: OnlineMe; people: OnlinePerson[]; total: number }
 
@@ -58,17 +64,21 @@ export interface OnlineNow { me: OnlineMe; people: OnlinePerson[]; total: number
 export async function onlineNow(env: Env, viewer: SessionUser, t = now()): Promise<OnlineNow> {
   const db = env.DB;
   const canSet = await presenceReady(db);
-  const [all, mine, my, myPres] = await Promise.all([
+  const [all, mine, my, myPres, offered, dc, share] = await Promise.all([
     liveStatus(env, t),
     db.prepare("SELECT id, handle, display_name, photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(viewer.id).first<{ id: string; handle: string; display_name: string; photo_key: string | null; status: string }>().catch(() => null),
     myStatus(env, viewer.id, null, t),
     canSet ? db.prepare('SELECT kind, text, status_at, status_until, share_listening, listen_post, listen_until FROM member_presence WHERE user_id = ?').bind(viewer.id).first<PresRow>().catch(() => null) : null,
+    studioOffered(env).catch(() => false),
+    myDiscord(env, viewer.id).catch(() => null),
+    studioOf(env, viewer.id),
   ]);
   const myMark = mine ? all.creating[mine.id] : undefined;
   const me: OnlineMe = {
     pid: mine?.status === 'published' ? mine.id : null, handle: mine?.status === 'published' ? mine.handle : null, name: mine?.display_name ?? '',
     photo: mine?.photo_key ? mediaUrl(mine.photo_key) : null, status: statusOf(myPres, t), invisible: !my.showOnline, shareListening: !!myPres?.share_listening,
     hosting: myMark && myMark.h && myMark.u === viewer.id ? myMark.s : null, canSet: canSet && mine?.status === 'published',
+    studio: offered && mine?.status === 'published' ? (dc ? share : 'off') : null, discord: !!dc,
   };
 
   const online = new Set(all.online);
@@ -131,7 +141,8 @@ export async function setStatus(env: Env, user: SessionUser, body: { kind?: unkn
 /** When the member's own running status ends, or 0. */
 export async function statusUntil(env: Env, userId: string, t = now()): Promise<number> {
   if (!(await presenceReady(env.DB))) return 0;
-  const r = await env.DB.prepare('SELECT status_until AS u FROM member_presence WHERE user_id = ? AND kind IS NOT NULL').bind(userId).first<{ u: number | null }>();
+  // An automatic status is kept alive by its own check, not by this (it must not hold a page "here" by itself).
+  const r = await env.DB.prepare("SELECT status_until AS u FROM member_presence WHERE user_id = ? AND kind IS NOT NULL AND kind <> 'studio'").bind(userId).first<{ u: number | null }>();
   return (r?.u ?? 0) > t ? r!.u! : 0;
 }
 

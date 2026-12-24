@@ -29,7 +29,7 @@ export function fullLine(p: OnlinePerson): string {
   }
   if (p.listening) return 'Listening to ' + p.listening.title;
   if (p.state === 'available') return 'Available to collaborate';
-  return p.line || 'Online';
+  return p.long || p.line || 'Online';
 }
 
 export interface CardData { pid: string; handle: string; name: string; photo: string | null; verified: boolean; state: string; line: string; sub: string; acts: OnlineAction[]; session: string; listen: { src: string; title: string; by: string; cover: string; href: string; ms: number } | null; cover: string | null; sample: boolean }

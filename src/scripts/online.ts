@@ -5,16 +5,16 @@
  * The row refreshes once a minute while it is in view (never hidden, never while the finger or the card is on it).
  */
 import { esc } from '@/lib/html';
-import { DURATIONS, REFRESH_MS, endsIn, statusLabel, type StatusDoc } from '@/lib/online';
+import { DURATIONS, REFRESH_MS, endsIn, isAuto, statusLabel, type StatusDoc } from '@/lib/online';
 import type { CardData } from '@/lib/online-html';
 import { SEAL_SVG } from '@/lib/person';
-import { SHARE_KEY, STATUS_KEY } from './presence-beat';
+import { SHARE_KEY, STATUS_KEY, STUDIO_KEY } from './presence-beat';
 
 type W = Window & { opusToast?: (t: string, o?: { error?: boolean }) => void; opusPlayer?: { play(t: NonNullable<CardData['listen']>): void } };
 const w = window as W;
 const toast = (t: string, error = false) => w.opusToast?.(t, error ? { error: true } : undefined);
 const keep = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
-interface Me { status: StatusDoc | null; invisible: boolean; shareListening: boolean; hosting: string | null }
+interface Me { status: StatusDoc | null; invisible: boolean; shareListening: boolean; hosting: string | null; studio?: 'off' | 'on' | 'app' | null }
 interface Answer { total: number; row: string; list?: string; me: Me }
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 const say = async (body: unknown) => {
@@ -113,7 +113,9 @@ export function initOnline() {
   let me: Me | null = null;
   const known = (m: Me) => {
     me = m; hosting = m.hosting ?? '';
-    keep(STATUS_KEY, m.status && !m.invisible ? String(m.status.until) : ''); keep(SHARE_KEY, m.shareListening ? '1' : '');
+    // An automatic status is kept alive by its own check, never by the page pretending a chosen one is running.
+    keep(STATUS_KEY, m.status && !isAuto(m.status) && !m.invisible ? String(m.status.until) : ''); keep(SHARE_KEY, m.shareListening ? '1' : '');
+    if (m.studio !== undefined) keep(STUDIO_KEY, m.studio === 'on' || m.studio === 'app' ? '1' : '');
   };
   const field = <T extends HTMLElement>(s: string) => st?.querySelector<T>(s) ?? null;
   const kind = () => (form?.elements.namedItem('kind') as RadioNodeList | null)?.value ?? '';
@@ -125,19 +127,36 @@ export function initOnline() {
   };
   const fill = () => {
     if (!form || !me) return;
+    const auto = isAuto(me.status);
     form.querySelectorAll<HTMLInputElement>('[name="kind"]').forEach((r) => { r.checked = r.value === me!.status?.k; });
-    const text = form.elements.namedItem('text') as HTMLInputElement | null; if (text) text.value = me.status?.t ?? '';
+    const text = form.elements.namedItem('text') as HTMLInputElement | null; if (text) text.value = auto ? '' : me.status?.t ?? '';
+    const stu = form.elements.namedItem('studio') as HTMLInputElement | null, app = form.elements.namedItem('studioApp') as HTMLInputElement | null;
+    if (stu && me.studio) { stu.checked = me.studio !== 'off'; if (app) app.checked = me.studio === 'app'; const li = field('[data-online-studio-app]'); if (li) li.hidden = me.studio === 'off'; }
     const inv = form.elements.namedItem('invisible') as HTMLInputElement | null; if (inv) inv.checked = me.invisible;
     const share = form.elements.namedItem('shareListening') as HTMLInputElement | null; if (share) share.checked = me.shareListening;
     const cur = field('[data-online-current]'), clear = field('[data-online-clear]');
-    if (cur) { cur.hidden = !me.status; cur.textContent = me.status ? statusLabel(me.status) + ' clears in ' + endsIn(me.status.until, Date.now()) + '.' : ''; }
-    if (clear) clear.hidden = !me.status;
+    if (cur) { cur.hidden = !me.status; cur.textContent = !me.status ? '' : auto ? statusLabel(me.status) + ', set by Opus. Pick anything above to say something else.' : statusLabel(me.status) + ' clears in ' + endsIn(me.status.until, Date.now()) + '.'; }
+    if (clear) clear.hidden = !me.status || auto;
     shape();
   };
   const shut = () => field('[data-sheet-close]')?.click();
   form?.addEventListener('submit', (e) => { e.preventDefault(); field<HTMLButtonElement>('[data-online-save]')?.click(); });
   form?.addEventListener('change', async (e) => {
     const i = e.target as HTMLInputElement;
+    if (i.name === 'studio' || i.name === 'studioApp') {
+      const on = (form.elements.namedItem('studio') as HTMLInputElement).checked, app = form.elements.namedItem('studioApp') as HTMLInputElement | null;
+      const want = !on ? 'off' : app?.checked ? 'app' : 'on';
+      const ok = await say({ studio: want });
+      if (!ok) { i.checked = !i.checked; return; }
+      if (me) me.studio = want;
+      if (app && want !== 'app') app.checked = false;
+      const li = field('[data-online-studio-app]'); if (li) li.hidden = want === 'off';
+      keep(STUDIO_KEY, want === 'off' ? '' : '1');
+      // Ask Discord now, then show what came back.
+      window.dispatchEvent(new Event('opus:studio'));
+      await refresh(true);
+      return;
+    }
     if (i.name === 'invisible' || i.name === 'shareListening') {
       // A switch acts at once; if the server refuses, it goes back to what is true.
       const ok = await say({ [i.name]: i.checked });
@@ -184,6 +203,8 @@ export function initOnline() {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - at > REFRESH_MS) void refresh(); });
   setInterval(() => void refresh(), REFRESH_MS);
+  // Automatic status just changed (src/scripts/presence-beat.ts).
+  window.addEventListener('opus:studio-said', () => { if (!pop!.matches(':popover-open') && !sheet!.open) void refresh(true); });
   const first = document.querySelector<HTMLElement>('[data-online-me]')?.dataset.onlineMe;
   if (first) { known(JSON.parse(first) as Me); fill(); }
   shape(); edges();
