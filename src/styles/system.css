@@ -371,7 +371,7 @@ label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -we
 /* The grouped specialty picker (spec-picker.ts): search, one group at a time behind tabs, every group while searching. */
 .specp { display: grid; gap: 4px; margin-top: 6px; }
 .specp__q { margin-bottom: 4px; }
-.specp__tabs { margin: 0 0 14px; gap: 20px; }
+.specp__tabs { margin: 0 0 14px; }
 .specp__tabs .tabs__tab { font-size: var(--fs-sub); }
 .specp.is-searching .specp__tabs { display: none; }
 .specp__g[hidden] { display: none; }
@@ -382,8 +382,16 @@ label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -we
 .specp__none { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
 
 /* "See all" is words and a chevron: a door, told apart from text without a line under it. */
-.see-all { display: inline-flex; align-items: center; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
-:is(.see-all, .on__all, .wg__all, .pv__all)::after { content: ''; flex: none; width: 6px; height: 6px; margin: 1px 2px 0 6px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
+.see-all { position: relative; display: inline-flex; align-items: center; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+:is(.see-all, .on__all, .wg__all, .pv__all)::after { content: ''; display: inline-block; vertical-align: middle; flex: none; width: 6px; height: 6px; margin: 1px 2px 0 6px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
+/* The words are small; the place to press is not. */
+@media (pointer: coarse) { .see-all::before { content: ''; position: absolute; inset: -12px -8px; } }
 /* Subtle: words until it is pointed at. For the third action, never the first. */
 .btn-app--quiet { background: none; color: var(--text-2); border-color: transparent; }
 @media (hover: hover) { .btn-app--quiet:hover { background: var(--nav-hover); color: var(--text); opacity: 1; } }
+/* In a high contrast mode fills are gone, so a switch is drawn with its edge and its knob. */
+@media (forced-colors: active) {
+  .sw i { border: 1px solid CanvasText; }
+  .sw i::after { background: CanvasText !important; }
+  .sw input:checked + i { background: Highlight; forced-color-adjust: none; }
+}

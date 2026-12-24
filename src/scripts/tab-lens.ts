@@ -32,8 +32,9 @@ export function initTabLens(): void {
   if (wired) return;
   wired = true;
   new MutationObserver((list) => {
-    if (list.some((m) => (m.target as Element).closest?.(ROWS))) soon();
-  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-current', 'hidden'] });
+    // A row that is drawn again loses its surface with its old tabs, so a change of children counts too, but not our own.
+    if (list.some((m) => (m.target as Element).closest?.(ROWS) && (m.type === 'attributes' || [...m.addedNodes].some((n) => !(n as Element).classList?.contains('tab-lens'))))) soon();
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'aria-current', 'hidden'] });
   addEventListener('opus:page', soon);
   addEventListener('resize', soon, { passive: true });
   document.fonts?.ready.then(soon).catch(() => {});

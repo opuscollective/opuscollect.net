@@ -316,3 +316,4 @@ dialog.fpv[open] { display: grid; place-items: center; }
 /* The round button and toasts stand clear of the player when it is up. */
 /* The page's bottom fade washed a band across pictures in the feed: off on Home and a post's page from the desktop up. */
 @media (min-width: 961px) { html.is-signed-in:has(.fd) body::after, html.is-signed-in:has(.fpg) body::after { content: none; } }
+@media (pointer: coarse) { .fp__act { height: 44px; } .fa__ctl { width: 44px; height: 44px; } }

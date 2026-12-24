@@ -44,7 +44,7 @@ export interface MsgCard {
   /** The link leads to something this viewer may not see, or that is gone. Nothing about it is said. */
   gone?: boolean;
   audio?: { src: string; ms: number; peaks: number[] | null };
-  session?: { state: 'live' | 'upcoming' | 'ended'; host: string; faces: (string | null)[]; count: number; spots: number; seat: string | null; when: string; private: boolean };
+  session?: { state: 'live' | 'upcoming' | 'ended'; host: string; faces: (string | null)[]; count: number; spots: number; seat: string | null; when: string; private: boolean; locked?: boolean };
 }
 export interface Msg {
   id: number; body: string; at: number; mine: boolean;

@@ -102,4 +102,8 @@ test('design previews open on preview builds only, never on production', async (
   assert.equal(labOpen('/lab/materials', 'GET', 'preview'), true);
   assert.equal(labOpen('/lab/materials', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/motion/../../account', 'GET', 'preview'), false);
+  // The playground's example pictures open with it, on the same builds, and nothing beside them does.
+  assert.equal(labOpen('/images/scenic-cover.jpg', 'GET', 'preview'), true);
+  assert.equal(labOpen('/images/scenic-cover.jpg', 'GET', 'production'), false);
+  for (const x of ['/images/../account', '/images/a/b/c.jpg', '/media/po/x/pic-1.jpg', '/images/x.html']) assert.equal(labOpen(x, 'GET', 'preview'), false, x);
 });

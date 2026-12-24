@@ -30,7 +30,7 @@
 @media (max-width: 900px) {
   .biz { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .biz__side { display: none; }
-  .biz__tabs { display: flex; gap: 20px; scroll-snap-type: x proximity; scroll-padding-inline: 0 24px; padding-inline-end: 32px; margin-inline: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+  .biz__tabs { display: flex; scroll-snap-type: x proximity; scroll-padding-inline: 0 24px; padding-inline-end: 32px; margin-inline: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
   .biz__tabs .tabs__tab { scroll-snap-align: start; }
   .biz__tabs.is-end { -webkit-mask-image: none; mask-image: none; }
   .biz__who { display: block; margin-bottom: 16px; }

@@ -27,15 +27,16 @@ const p = (group: Group, key: string, label: string, options: [string, string][]
 export const TOKENS: Token[] = [
   c('canvas', 'Canvas'), c('nav', 'Side bar'), c('surface', 'Surface'), c('elevated', 'Elevated'), c('hover', 'Hover'), c('selected', 'Selected'),
   c('text', 'Primary text'), c('text2', 'Secondary text'), c('text3', 'Muted text'),
-  r('Color', 'contrast', 'Surface contrast', 0.4, 1.8, 0.05, '×'), r('Color', 'warmth', 'Warmth', 0, 10, 1), r('Color', 'cool', 'Coolness', 0, 10, 1),
+  r('Color', 'lift', 'Darker or lighter', -14, 14, 1),  r('Color', 'contrast', 'Surface contrast', 0.4, 1.8, 0.05, '×'), r('Color', 'warmth', 'Warmth', 0, 10, 1), r('Color', 'cool', 'Coolness', 0, 10, 1),
   r('Color', 'divider', 'Divider', 0, 20, 0.5, '%'), r('Color', 'border', 'Border', 0, 30, 0.5, '%'), r('Color', 'shadow', 'Shadow', 0, 100, 2, '%'),
 
-  p('Type', 'family', 'Family', [['system', 'System'], ['inter', 'Inter'], ['geist', 'Geist'], ['native', 'Native']]),
+  p('Type', 'family', 'Family', [['system', 'System'], ['inter', 'Inter'], ['geist', 'Geist'], ['native', 'Native']]), r('Type', 'heft', 'Lighter or heavier', -80, 80, 10),
   r('Type', 'wBody', 'Body weight', 300, 500, 10), r('Type', 'wUi', 'Button weight', 400, 650, 10), r('Type', 'wName', 'Name weight', 400, 650, 10), r('Type', 'wHead', 'Heading weight', 450, 700, 10),
   r('Type', 'wDisplay', 'Display weight', 450, 750, 10), r('Type', 'wNav', 'Navigation weight', 350, 600, 10), r('Type', 'wNavOn', 'Current place weight', 400, 700, 10),
   r('Type', 'fsBody', 'Body size', 14, 18, 0.5, 'px'), r('Type', 'fsHead', 'Section size', 16, 24, 0.5, 'px'), r('Type', 'fsTitle', 'Page title size', 22, 36, 1, 'px'), r('Type', 'fsDisplay', 'Display name size', 26, 52, 1, 'px'),
   r('Type', 'track', 'Letter spacing', -30, 10, 1, '‰'), r('Type', 'lh', 'Line height', 1.3, 1.7, 0.01), r('Type', 'density', 'Density', 0.85, 1.2, 0.01, '×'),
 
+  r('Shape', 'round', 'Sharper or rounder', 0.4, 1.5, 0.05, '×'),
   r('Shape', 'rSm', 'Small radius', 4, 14, 1, 'px'), r('Shape', 'rMd', 'Medium radius', 6, 20, 1, 'px'), r('Shape', 'rLg', 'Card radius', 10, 28, 1, 'px'), r('Shape', 'rPanel', 'Panel and menu radius', 10, 30, 1, 'px'),
   r('Shape', 'rBub', 'Bubble radius', 12, 26, 1, 'px'), r('Shape', 'rBtn', 'Button radius', 8, 30, 1, 'px'), r('Shape', 'rFind', 'Field radius', 8, 26, 1, 'px'),
   r('Shape', 'padX', 'Side padding', 12, 28, 1, 'px'), r('Shape', 'padY', 'Row padding', 6, 16, 1, 'px'), r('Shape', 'gap', 'Section spacing', 20, 56, 2, 'px'),
@@ -67,11 +68,11 @@ export const isColor = (key: string) => TOKEN.get(key)?.group === 'Color';
 interface Preset { id: LookId; name: string; line: string; dark: Values; light: Values; shared: Values }
 const pal = (hex: string, more: Values): Values => {
   const k = ['canvas', 'nav', 'surface', 'elevated', 'hover', 'selected', 'text', 'text2', 'text3'];
-  return { ...Object.fromEntries(hex.split(' ').map((h, i) => [k[i]!, '#' + h.toLowerCase()])), contrast: 1, warmth: 0, cool: 0, ...more };
+  return { ...Object.fromEntries(hex.split(' ').map((h, i) => [k[i]!, '#' + h.toLowerCase()])), lift: 0, contrast: 1, warmth: 0, cool: 0, ...more };
 };
 /** What every direction starts from: the brief's own middle values, so a preset states only what makes it itself. */
 const COMMON: Values = {
-  family: 'system', wBody: 400, wUi: 530, wName: 520, wHead: 580, wDisplay: 620, wNav: 430, wNavOn: 530, fsBody: 15.5, fsHead: 19, fsTitle: 27, fsDisplay: 38, track: -12, lh: 1.48, density: 1,
+  family: 'system', heft: 0, round: 1, wBody: 400, wUi: 530, wName: 520, wHead: 580, wDisplay: 620, wNav: 430, wNavOn: 530, fsBody: 15.5, fsHead: 19, fsTitle: 27, fsDisplay: 38, track: -12, lh: 1.48, density: 1,
   rSm: 9, rMd: 12, rLg: 18, rPanel: 16, rBub: 20, rBtn: 22, rFind: 16, padX: 20, padY: 10, gap: 36, railW: 244, railRow: 44, icon: 23,
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
@@ -90,15 +91,15 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
   c: { id: 'c', name: 'Atmospheric Black', line: 'Soft black, a trace of cool',
     dark: pal('121214 19191C 1D1D20 242427 2B2B2F 303034 F4F4F5 B2B2B8 96969E', { divider: 5.5, border: 10, shadow: 44 }),
     light: pal('FBFBFC F3F3F5 F1F1F4 FFFFFF EAEAEE E1E1E6 18181B 4F4F57 696972', { divider: 7, border: 12, shadow: 14 }),
-    shared: { ...COMMON, tTabs: 'track', tBub: 'soft', tInv: 'card', compMat: 'lifted' } },
+    shared: { ...COMMON, art: 30, ambient: 8, tTabs: 'track', tBub: 'soft', tInv: 'card', compMat: 'lifted' } },
   d: { id: 'd', name: 'Studio', line: 'The artwork lights the room',
-    dark: pal('0E0E10 0E0E10 18181A 202023 27272A 2D2D31 F1F1F2 B0B0B4 94949A', { divider: 4, border: 8, shadow: 64 }),
+    dark: pal('0A0A0B 0A0A0B 161618 1E1E21 262629 2D2D31 F1F1F2 B0B0B4 94949A', { divider: 4, border: 8, shadow: 64 }),
     light: pal('F4F4F5 F4F4F5 FCFCFD FFFFFF EAEAED E0E0E4 19191B 4C4C52 63636A', { divider: 6, border: 9, shadow: 18 }),
-    shared: { ...COMMON, wDisplay: 560, fsDisplay: 42, wHead: 560, wNav: 420, fsHead: 20, gap: 46, padX: 22, rLg: 20, rPanel: 20, rBub: 22, alpha: 78, blur: 28, inner: 6, art: 70, ambient: 34, navMat: 'clear', compMat: 'lifted', tNav: 'plain', tTabs: 'quiet', tInv: 'atmos', tBub: 'soft', tFace: 'hairline', tLive: 'fine', mAtm: 850 } },
+    shared: { ...COMMON, wDisplay: 560, fsDisplay: 42, wHead: 560, wNav: 420, fsHead: 20, gap: 46, padX: 22, rLg: 20, rPanel: 20, rBub: 22, alpha: 78, blur: 28, inner: 6, art: 86, ambient: 44, navMat: 'clear', compMat: 'lifted', tNav: 'plain', tTabs: 'quiet', tInv: 'atmos', tBub: 'soft', tFace: 'hairline', tLive: 'fine', mAtm: 850 } },
   e: { id: 'e', name: 'Opus Synthesis', line: 'Recommended: soft, exact, lit by the music',
-    dark: pal('111112 17171A 1C1C1F 242427 29292D 2F2F34 F3F3F4 B4B4B9 9A9AA1', { divider: 5, border: 9, shadow: 46 }),
-    light: pal('FBFBFC F4F4F6 F1F1F4 FFFFFF EBEBEF E2E2E7 18181A 4E4E55 67676F', { divider: 6.5, border: 11, shadow: 14 }),
-    shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 52, ambient: 22, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'solid', tCreate: 'quiet', compMat: 'lifted' } },
+    dark: pal('111112 161617 1B1B1D 232325 282829 2D2D2F F3F3F4 B4B4B8 9A9A9F', { divider: 5, border: 9, shadow: 46 }),
+    light: pal('FBFBFB F4F4F5 F1F1F2 FFFFFF EBEBED E3E3E5 18181A 4E4E53 66666C', { divider: 6.5, border: 11, shadow: 14 }),
+    shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 60, ambient: 30, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'solid', tCreate: 'quiet', compMat: 'lifted' } },
 };
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
@@ -160,11 +161,11 @@ const lum = (h: string) => { const [a, b, d] = rgb(h).map((x) => { const s = x /
 export function ratio(a: string, b: string): number { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
 const TONES = ['canvas', 'nav', 'surface', 'elevated', 'hover', 'selected'];
-/** The palette after the three sliders that move all of it: contrast (distance from the canvas), warmth and coolness. */
+/** The palette after the sliders that move all of it: lift (every tone up or down together), contrast (distance from the canvas), warmth and coolness. */
 export function palette(l: Look, theme: Theme): Record<string, string> {
   const get = (k: string) => String(valueOf(l, theme, k)), num = (k: string) => Number(valueOf(l, theme, k));
   const base = rgb(get('canvas')), k = num('contrast'), shift = num('cool') - num('warmth');
-  const tone = (h: string): string => hex(rgb(h).map((x, i) => base[i]! + (x - base[i]!) * k + (i === 2 ? shift : i === 0 ? -shift : 0) * 0.6) as Rgb);
+  const tone = (h: string): string => hex(rgb(h).map((x, i) => num('lift') + base[i]! + (x - base[i]!) * k + (i === 2 ? shift : i === 0 ? -shift : 0) * 0.6) as Rgb);
   return { ...Object.fromEntries(TONES.map((t) => [t, tone(get(t))])), text: get('text'), text2: get('text2'), text3: get('text3') };
 }
 
@@ -188,7 +189,8 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
   for (const t of TOKENS) {
     // The highlight is a finished shadow above, so its number must not overwrite it.
     if (t.type !== 'range' || t.group === 'Color' || t.key === 'inner') continue;
-    const v = n(t.key), name = '--lk-' + t.key;
+    const all = /^w[A-Z]/.test(t.key) ? (x: number) => Math.min(750, Math.max(300, x + n('heft'))) : /^r[A-Z]/.test(t.key) ? (x: number) => Math.round(x * n('round') * 10) / 10 : (x: number) => x;
+    const v = all(n(t.key)), name = '--lk-' + t.key;
     out[name] = t.key === 'track' ? v / 1000 + 'em' : t.unit === 'px' || t.unit === 'ms' ? v + t.unit : t.key === 'press' ? String(1 - v / 100) : t.unit === '%' ? v + '%' : String(v);
   }
   out['--lk-ease'] = EASE[String(valueOf(l, theme, 'ease'))]!;
@@ -217,3 +219,7 @@ export function exportTokens(l: Look): string {
   const theme = (t: Theme) => ({ ...palette(l, t), ...Object.fromEntries(['divider', 'border', 'shadow'].map((k) => [k, valueOf(l, t, k)])) });
   return JSON.stringify({ look: lookName(l.id), config: encode(l), dark: theme('dark'), light: theme('light'), shared: Object.fromEntries(TOKENS.filter((t) => t.group !== 'Color').map((t) => [t.key, valueOf(l, 'dark', t.key)])) }, null, 2);
 }
+
+/** The few questions worth answering first, in plain words. Everything else stays one tab away. */
+export const SIMPLE: [string, string][] = [['lift', 'Darker or lighter'], ['contrast', 'Flatter or more layered'], ['heft', 'Lighter or heavier words'], ['fsBody', 'Reading size'], ['round', 'Sharper or rounder'], ['art', 'How much the artwork lights things'],
+  ['tTabs', 'Tabs'], ['tInv', 'Session invitation'], ['tBub', 'My messages']];

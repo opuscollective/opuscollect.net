@@ -33,6 +33,8 @@ export const INVITES: { name: string; card: InviteCard; force?: InviteState }[] 
   { name: 'Joining', card: S({}), force: 'joining' },
   { name: 'Already in', card: S({ seat: 'accepted', faces: FACES.slice(2, 6), count: 4 }) },
   { name: 'Asked to join', card: S({ seat: 'requested' }) },
+  { name: 'Not this time', card: S({ seat: 'declined' }) },
+  { name: 'Locked by the host', card: S({ seat: null, locked: true }) },
   { name: 'Full', card: S({ seat: null, count: 6, faces: FACES }) },
   { name: 'Coming up', card: S({ state: 'upcoming', count: 2, faces: FACES.slice(0, 2) }) },
   { name: 'Private, long title', card: S({ private: true, faces: [FACES[3]!, null] , count: 2, spots: 2 + 2 }, { title: 'Vocals, harmonies and the last pass on the bridge before Friday', sub: 'Hosted by Alexandria Montgomery-Whitfield' }) },

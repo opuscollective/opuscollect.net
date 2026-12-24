@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, TOKENS, LOOK_IDS, cleanValue, decode, encode, look, lookAttrs, lookCss, lookVars, palette, ratio, setValue, valueOf, type LookId, type Theme } from '../src/lib/look.ts';
+import { PRESETS, SIMPLE, TOKENS, LOOK_IDS, cleanValue, decode, encode, look, lookAttrs, lookCss, lookVars, palette, ratio, setValue, valueOf, type LookId, type Theme } from '../src/lib/look.ts';
 
 const DIRS = ['a', 'b', 'c', 'd', 'e'] as const;
 test('every direction answers every token, in both themes, with a value its control can make', () => {
@@ -50,4 +50,12 @@ test('no control overwrites a finished value: the highlight and the shadow stay 
     assert.match(v['--lk-inner']!, /^inset 0 1px 0 rgb/);
     assert.match(v['--lk-shadow']!, /rgb\(0 0 0/);
   }
+});
+
+test('the three broad sliders move everything they name and nothing else', () => {
+  const at = (k: string, v: number) => lookVars(setValue(look('e'), 'dark', k, v), 'dark'), was = lookVars(look('e'), 'dark');
+  assert.notEqual(at('lift', 6)['--lk-canvas'], was['--lk-canvas']); assert.equal(at('lift', 6)['--lk-text'], was['--lk-text']);
+  assert.equal(parseFloat(at('heft', 40)['--lk-wHead']!) - parseFloat(was['--lk-wHead']!), 40);
+  assert.equal(at('round', 0.5)['--lk-rBub'], parseFloat(was['--lk-rBub']!) / 2 + 'px'); assert.equal(at('round', 0.5)['--lk-railW'], was['--lk-railW']);
+  for (const [k] of SIMPLE) assert.ok(TOKENS.some((t) => t.key === k), k);
 });

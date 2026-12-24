@@ -50,7 +50,6 @@ const short = (id: string) => (id === 'now' ? 'Today' : id.toUpperCase());
       <div class="ip-narrow ip-row">
         <button type="button" class="ip-btn" data-theme-btn aria-pressed="false">Light</button>
         <button type="button" class="ip-btn" data-compare aria-pressed="false">Compare</button>
-        <button type="button" class="ip-btn" data-hide>Hide controls</button>
       </div>
       <div class="ip-row" data-slots hidden>
         <span class="ip-note">Changing</span>
@@ -71,7 +70,8 @@ const short = (id: string) => (id === 'now' ? 'Today' : id.toUpperCase());
         <p class="ip-note">Puts this look on the whole Opus preview in this browser, so you can use the real app in it.</p>
         <div class="ip-row"><button type="button" class="ip-btn" data-wear>Use across the preview</button><button type="button" class="ip-btn" data-unwear>Stop</button></div>
       </div>
-      <div class="ip-foot"><button type="button" class="ip-btn" data-reset disabled>Reset all</button><span class="ip-note" data-contrast></span></div>
+      <div class="ip-foot"><button type="button" class="ip-btn" data-reset disabled>Reset all</button><button type="button" class="ip-btn" data-hold>Hold for today</button><button type="button" class="ip-btn ip-btn--main" data-copy="pick">Copy as my pick</button></div>
+      <p class="ip-note ip-ratio" data-contrast></p>
     </aside>
 
     <main class="ip-stage" data-stage aria-label="Preview"></main>

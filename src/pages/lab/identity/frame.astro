@@ -62,7 +62,9 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
         };
         addEventListener('click', function (e) {
           var a = e.target.closest && e.target.closest('a[href]');
-          if (!a || a.getAttribute('href').charAt(0) === '#' && a.getAttribute('href').length > 1) return;
+          var h = a && a.getAttribute('href');
+          if (!a || h.charAt(0) === '#' && h.length > 1) return;
+          if (h === '#') { e.preventDefault(); return; }
           if (a.closest('[data-ms]')) { e.preventDefault(); return; }
           e.preventDefault(); e.stopImmediatePropagation();
           var s = to(a.href);
@@ -108,8 +110,21 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
       for (const [k, v] of Object.entries(lookAttrs(l))) d.setAttribute(k, v);
     }
     if (e.data.t === 'dark' || e.data.t === 'light') { d.dataset.theme = e.data.t; d.dataset.themePref = e.data.t; }
+    if (e.data.m === '' && d.dataset.motionPref !== 'auto') { d.dataset.motionPref = 'auto'; d.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'fluid'; }
     if (e.data.m) { d.dataset.motion = e.data.m; d.dataset.motionPref = e.data.m; }
     dispatchEvent(new Event('resize'));
+  });
+  // The example tabs answer the arrow keys the way the app's own do.
+  const rove = (row: Element) => { const t = [...row.querySelectorAll<HTMLElement>('[role=tab]')]; t.forEach((x) => { x.tabIndex = x.getAttribute('aria-selected') === 'true' ? 0 : -1; }); return t; };
+  document.querySelectorAll('[role=tablist]:has([data-lab-seg])').forEach((row) => {
+    rove(row);
+    row.addEventListener('click', () => rove(row));
+    row.addEventListener('keydown', (e) => {
+      const t = rove(row), i = t.indexOf(document.activeElement as HTMLElement), k = (e as KeyboardEvent).key;
+      const n = k === 'ArrowRight' ? (i + 1) % t.length : k === 'ArrowLeft' ? (i - 1 + t.length) % t.length : k === 'Home' ? 0 : k === 'End' ? t.length - 1 : -1;
+      if (i < 0 || n < 0) return;
+      e.preventDefault(); t[n]!.click(); t[n]!.focus();
+    });
   });
   dispatchEvent(new CustomEvent('opus:me', { detail: { me: { name: 'Bogo', photo: '/images/scenic-cover.jpg', verified: true, handle: 'bogo' }, discord: 'bogo' } }));
   if (parent !== window) parent.postMessage({ opusLab: 'ready' }, location.origin);

@@ -1,5 +1,5 @@
 /** The identity playground's own controls (src/pages/lab/identity/index.astro). State lives in the address. */
-import { GROUPS, LOOK_IDS, PRESETS, TOKENS, changes, decode, encode, exportTokens, isChanged, look, lookName, palette, ratio, setValue, summary, valueOf, type Group, type Look, type LookId, type Theme, type Token, type Value } from '@/lib/look';
+import { GROUPS, LOOK_IDS, PRESETS, SIMPLE, TOKEN, TOKENS, changes, decode, encode, exportTokens, isChanged, look, lookName, palette, ratio, setValue, summary, valueOf, type Group, type Look, type LookId, type Theme, type Token, type Value } from '@/lib/look';
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const $$ = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)];
@@ -8,13 +8,15 @@ const SAVED = 'opus.lab.looks';
 
 const q = new URLSearchParams(location.search);
 const one = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? '') ? q.get(k)! : d);
-const small = matchMedia('(max-width: 760px)');
+const small = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
 const screens = $$<HTMLOptionElement>('[data-screen] option').map((o) => o.value), idents = $$<HTMLOptionElement>('[data-ident] option').map((o) => o.value);
 let looks: Look[] = [decode(q.get('c')) ?? look('e')];
 if (decode(q.get('d'))) looks.push(decode(q.get('d'))!);
 let slot = 0;
 let screen = one('s', screens, 'home'), ident = one('id', idents, idents[0]!), theme = one('t', ['dark', 'light'], 'dark') as Theme, motion = one('m', ['fluid', 'reduced', 'off'], '');
-let view = one('v', Object.keys(SIZES), 'desktop'), group: Group | 'More' = 'Color';
+let view = one('v', Object.keys(SIZES), 'desktop'), group: Group | 'Simple' | 'More' = 'Simple';
+/** Each direction keeps what was changed on it while another is being looked at. */
+const kept = new Map<LookId, Look>();
 
 let sayT = 0;
 const say = (t: string) => { const el = $('[data-say]'); el.textContent = t; el.classList.add('is-on'); clearTimeout(sayT); sayT = window.setTimeout(() => el.classList.remove('is-on'), 1800); };
@@ -61,7 +63,7 @@ function fit() {
     f.style.width = s[0] + 'px'; f.style.height = s[1] + 'px'; f.style.transform = `scale(${k})`;
   });
 }
-const send = (i?: number) => frames().forEach((f, n) => { if (i === undefined || i === n) f.contentWindow?.postMessage({ opusLab: 'look', c: encode(looks[n]!), t: theme, m: motion || 'fluid' }, location.origin); });
+const send = (i?: number) => frames().forEach((f, n) => { if (i === undefined || i === n) f.contentWindow?.postMessage({ opusLab: 'look', c: encode(looks[n]!), t: theme, m: motion }, location.origin); });
 let raf = 0;
 const live = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; send(slot); }); };
 addEventListener('message', (e) => {
@@ -76,17 +78,17 @@ const cur = () => looks[slot]!;
 const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 const show = (t: Token, v: Value) => (t.type === 'range' ? v + t.unit : String(v).toUpperCase());
 function set(key: string, v: Value | null) { looks[slot] = setValue(cur(), theme, key, v); live(); status(); remember(); }
-function control(t: Token): HTMLElement {
+function control(t: Token, name = t.label): HTMLElement {
   const row = el('div', 'ip-val'), id = 'v-' + t.key, v = valueOf(cur(), theme, t.key);
   row.dataset.key = t.key;
-  const lab = el(t.type === 'pick' ? 'span' : 'label', 'ip-lab', t.label); if (t.type !== 'pick') (lab as HTMLLabelElement).htmlFor = id;
+  const lab = el(t.type === 'pick' ? 'span' : 'label', 'ip-lab', name); if (t.type !== 'pick') (lab as HTMLLabelElement).htmlFor = id;
   const out = el('output', 'ip-num', t.type === 'pick' ? '' : show(t, v)), undo = el('button', 'ip-undo', 'Reset') as HTMLButtonElement;
-  undo.type = 'button'; undo.setAttribute('aria-label', 'Reset ' + t.label);
+  undo.type = 'button'; undo.setAttribute('aria-label', 'Reset ' + name);
   const top = el('div', 'ip-top'); top.append(lab, undo, out);
   const mark = () => { undo.hidden = !isChanged(cur(), theme, t.key); };
-  undo.addEventListener('click', () => { set(t.key, null); row.replaceWith(control(t)); });
+  undo.addEventListener('click', () => { set(t.key, null); const next = control(t, name); row.replaceWith(next); next.querySelector<HTMLElement>('input, .ip-opts button')?.focus(); });
   if (t.type === 'pick') {
-    const seg = el('div', 'ip-opts'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', t.label);
+    const seg = el('div', 'ip-opts'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', name);
     t.options.forEach(([k, n]) => { const b = el('button', '', n) as HTMLButtonElement; b.type = 'button'; b.setAttribute('aria-pressed', String(k === v)); b.addEventListener('click', () => { set(t.key, k); seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); mark(); }); seg.append(b); });
     row.append(top, seg);
   } else {
@@ -112,9 +114,9 @@ function status() {
   captions();
 }
 function values() {
-  const more = group === 'More', off = cur().id === 'now';
+  const more = group === 'More', simple = group === 'Simple', off = cur().id === 'now';
   $('[data-more]').hidden = !more; $('[data-vals]').hidden = more;
-  $('[data-vals]').replaceChildren(...(more || off ? [] : TOKENS.filter((t) => t.group === group).map(control)));
+  $('[data-vals]').replaceChildren(...(more || off ? [] : simple ? SIMPLE.map(([k, n]) => control(TOKEN.get(k)!, n)) : TOKENS.filter((t) => t.group === group).map((t) => control(t))));
   $$('[data-group]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.group === group)); (b as HTMLButtonElement).disabled = off && b.dataset.group !== 'More'; });
 }
 /** Everything that shows which screen, size, theme and look is on. */
@@ -123,14 +125,14 @@ function draw() {
   $$('[data-theme-btn]').forEach((b) => b.setAttribute('aria-pressed', String(theme === 'light')));
   $$('[data-compare]').forEach((b) => b.setAttribute('aria-pressed', String(looks.length > 1)));
   $$('[data-view-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewBtn === view)));
-  $$('[data-motion]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === (motion || 'fluid'))));
+  $$('[data-motion]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === (motion || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'fluid')))));
   $$('[data-slot]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.slot) === slot)));
   $('[data-slots]').hidden = looks.length < 2;
   document.body.dataset.view = view;
   if (cur().id === 'now') group = 'More';
   status(); values();
 }
-const wear = (l: Look) => { looks[slot] = l; live(); if (l.id !== 'now' && group === 'More') group = 'Color'; draw(); remember(); };
+const wear = (l: Look) => { looks[slot] = l; live(); if (l.id !== 'now' && group === 'More') group = 'Simple'; draw(); remember(); };
 
 // ---------- saved in this browser ----------
 type Saved = { name: string; c: string };
@@ -142,14 +144,14 @@ function drawSaved() {
     use.type = copy.type = del.type = 'button';
     use.addEventListener('click', () => { wear(decode(x.c)!); say(x.name); });
     copy.addEventListener('click', () => { const l = saved(); l.splice(i + 1, 0, { name: (x.name + ' copy').slice(0, 40), c: x.c }); keep(l); });
-    del.addEventListener('click', () => { const l = saved(); l.splice(i, 1); keep(l); });
+    del.addEventListener('click', () => { const l = saved(); l.splice(i, 1); keep(l); ($$('[data-saved] .ip-use')[Math.min(i, l.length - 1)] ?? $('[data-save] input')).focus(); });
     li.append(use, copy, del); return li;
   }));
 }
 
 // ---------- wiring ----------
-$('[data-groups]').append(...[...GROUPS, 'More' as const].map((g) => { const b = el('button', '', g) as HTMLButtonElement; b.type = 'button'; b.dataset.group = g; b.addEventListener('click', () => { group = g; values(); $('[data-vals]').scrollTop = 0; }); return b; }));
-$$('[data-look-id]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.lookId as LookId; if (LOOK_IDS.includes(id) && cur().id !== id) wear(look(id)); }));
+$('[data-groups]').append(...['Simple' as const, ...GROUPS, 'More' as const].map((g) => { const b = el('button', '', g) as HTMLButtonElement; b.type = 'button'; b.dataset.group = g; b.addEventListener('click', () => { group = g; values(); $('[data-vals]').scrollTop = 0; }); return b; }));
+$$('[data-look-id]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.lookId as LookId; if (!LOOK_IDS.includes(id) || cur().id === id) return; kept.set(cur().id, cur()); wear(kept.get(id) ?? look(id)); say(lookName(id) + (changes(cur()) ? ', with your changes' : '')); }));
 $<HTMLSelectElement>('[data-screen]').addEventListener('change', (e) => go((e.target as HTMLSelectElement).value));
 $<HTMLSelectElement>('[data-ident]').addEventListener('change', (e) => { ident = (e.target as HTMLSelectElement).value; go('profile'); });
 $$('[data-theme-btn]').forEach((b) => b.addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; send(); draw(); remember(); }));
@@ -164,7 +166,7 @@ $$('[data-slot]').forEach((b) => b.addEventListener('click', () => { slot = Numb
 $('[data-reset]').addEventListener('click', () => { wear(look(cur().id)); say('Back to ' + lookName(cur().id)); });
 $('[data-save]').addEventListener('submit', (e) => { e.preventDefault(); const i = $<HTMLInputElement>('[data-save] input'), name = i.value.trim(); if (!name) return; keep([{ name, c: encode(cur()) }, ...saved().filter((x) => x.name !== name)]); i.value = ''; say('Saved in this browser'); });
 $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-  const text = b.dataset.copy === 'link' ? location.origin + address() : b.dataset.copy === 'summary' ? summary(cur()) : exportTokens(cur());
+  const text = b.dataset.copy === 'link' ? location.origin + address() : b.dataset.copy === 'pick' ? 'My pick: ' + summary(cur()) + '\n' + location.origin + address() : b.dataset.copy === 'summary' ? summary(cur()) : exportTokens(cur());
   const out = $<HTMLTextAreaElement>('[data-out]');
   try { await navigator.clipboard.writeText(text); out.hidden = true; say('Copied'); } catch { out.hidden = false; out.value = text; out.focus(); out.select(); }
 }));
@@ -174,7 +176,15 @@ $('[data-unwear]').addEventListener('click', () => { document.cookie = 'opus_loo
 const tune = (on: boolean) => { document.body.classList.toggle('is-tuning', on); $('[data-tune]').setAttribute('aria-expanded', String(on)); $(on ? '[data-close]' : '[data-tune]').focus(); };
 $('[data-tune]').addEventListener('click', () => tune(!document.body.classList.contains('is-tuning')));
 $('[data-close]').addEventListener('click', () => tune(false));
-const hide = (on: boolean) => { document.body.classList.toggle('is-bare', on); document.body.classList.remove('is-tuning'); $('[data-tune]').setAttribute('aria-expanded', 'false'); $('[data-show]').hidden = !on; fit(); if (on) $('[data-show]').focus(); };
+const hide = (on: boolean) => { document.body.classList.toggle('is-bare', on); document.body.classList.remove('is-tuning'); $('[data-tune]').setAttribute('aria-expanded', 'false'); $('[data-show]').hidden = !on; fit(); (on ? $('[data-show]') : $$('[data-hide]').find((b) => b.offsetWidth) ?? $('[data-tune]')).focus(); };
+// Press and hold: today's app under the thumb, the look again on letting go. The quickest way to feel what changed.
+const held = $('[data-hold]');
+const hold = (on: boolean) => { held.classList.toggle('is-held', on); frames()[slot]?.contentWindow?.postMessage({ opusLab: 'look', c: on ? 'now' : encode(cur()), t: theme, m: motion }, location.origin); };
+held.addEventListener('pointerdown', (e) => { held.setPointerCapture(e.pointerId); hold(true); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach((k) => held.addEventListener(k, () => { if (held.classList.contains('is-held')) hold(false); }));
+held.addEventListener('keydown', (e) => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); hold(true); } });
+held.addEventListener('keyup', () => hold(false)); held.addEventListener('blur', () => { if (held.classList.contains('is-held')) hold(false); });
+held.addEventListener('contextmenu', (e) => e.preventDefault());
 $$('[data-hide]').forEach((b) => b.addEventListener('click', () => hide(true)));
 $('[data-show]').addEventListener('click', () => hide(false));
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.body.classList.contains('is-bare')) hide(false); else if (document.body.classList.contains('is-tuning')) tune(false); } });

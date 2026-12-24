@@ -56,3 +56,4 @@
 .lab-fam .lab-fam__n { font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: -.02em; line-height: 1.2; }
 .lab-fam .lab-fam__b { margin: 8px 0; font-size: var(--fs-body); line-height: 1.5; }
 [data-lab-fam='inter'] { font-family: 'Inter Variable', sans-serif; } [data-lab-fam='geist'] { font-family: 'Geist Variable', sans-serif; } [data-lab-fam='native'] { font-family: ui-sans-serif, system-ui, sans-serif; }
+.lab-ses .pg-head { align-items: center; }

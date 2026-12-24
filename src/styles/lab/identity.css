@@ -45,7 +45,10 @@ p { margin: 0; }
 .ip-vals input[type='text'], .ip-vals textarea { flex: 1; min-width: 0; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--p3); font-size: 16px; }
 .ip-vals textarea { margin-top: 10px; font-size: 13px; }
 .ip-saved { list-style: none; margin: 8px 0 0; padding: 0; } .ip-saved li { display: flex; align-items: center; } .ip-use { flex: 1; min-width: 0; min-height: 44px; padding: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ip-foot { display: flex; align-items: center; gap: 12px; padding-block: 10px 14px; box-shadow: 0 -1px 0 rgb(255 255 255 / .05); }
+.ip-foot { display: flex; align-items: center; gap: 6px; padding-block: 10px 8px; box-shadow: 0 -1px 0 rgb(255 255 255 / .05); }
+
+.ip-foot .ip-btn { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; } [data-hold] { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .is-held { background: var(--i) !important; color: #111; }
+.ip-ratio { min-height: 30px; padding-bottom: 10px; }
 
 .ip-stage { grid-area: stage; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(var(--cols, 1), auto); place-content: center; gap: 24px; }
 .ip-stage figure { margin: 0; } .ip-stage figure > div { overflow: hidden; border-radius: 14px; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 24px 60px -20px #000; }
@@ -56,13 +59,13 @@ figcaption { padding-top: 9px; text-align: center; color: var(--i2); font-size: 
 .ip-say { position: fixed; z-index: 9; left: 50%; bottom: 84px; translate: -50% 6px; max-width: 90vw; padding: 11px 18px; border-radius: 22px; background: var(--i); color: #111; opacity: 0; pointer-events: none; transition: opacity .16s, translate .16s; }
 .ip-say.is-on { opacity: 1; translate: -50% 0; }
 .is-bare { grid-template: minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: 'stage'; } .is-bare :is(.ip-bar, .ip-panel) { display: none; }
-@media (min-width: 761px) { .ip-narrow, .ip-tune { display: none !important; } }
+@media (min-width: 761px) and (min-height: 501px), (min-width: 761px) and (pointer: fine) { .ip-narrow, .ip-tune { display: none !important; } }
 @media (min-width: 761px) and (max-width: 1500px) { .ip-looks button:not([data-look-id='now']) span { display: none; } }
 @media (min-width: 761px) and (max-width: 1080px) { body:not(.is-bare) { grid-template-columns: 268px minmax(0, 1fr); } .ip-bar { flex-wrap: wrap; } }
 
 /* A phone: the screen is the page. The bar stands under it, never over it, and the values rise to half height so the
    screen stays in view while they change. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   body, body.is-bare { display: flex; flex-direction: column; height: 100dvh; }
   .ip-wide { display: none !important; }
   .ip-stage { order: 1; flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
@@ -75,10 +78,12 @@ figcaption { padding-top: 9px; text-align: center; color: var(--i2); font-size: 
   .ip-panel > .ip-row { margin-top: 0; } .ip-panel > .ip-row[data-slots] { margin-top: 6px; } .ip-foot { padding-block: 6px; }
   .ip-bar { order: 3; gap: 6px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
   .is-tuning .ip-bar .ip-tune { display: none; }
-  .ip-looks { flex: 1; gap: 0; } .ip-looks button { flex: 1; justify-content: center; min-width: 30px; height: 44px; padding: 0 4px; } .ip-looks span { display: none; }
+  .ip-looks { flex: 1; gap: 0; } .ip-looks button { flex: 1; justify-content: center; min-width: 26px; height: 44px; padding: 0 4px; } .ip-looks span { display: none; }
   .ip-looks button[data-look-id='now'] { flex: 1.6; } .ip-looks button[data-look-id='now'] b { display: block; }
   .ip-sel select { width: 92px; padding: 0 8px; font-size: 16px; text-overflow: ellipsis; } .ip-tune { padding: 0 12px; }
-  .ip-sel[data-id-wrap] select { width: 74px; }
+  .ip-sel { min-width: 0; } .ip-sel[data-id-wrap], .ip-ratio:not(.is-low) { display: none; }
+  @media (max-height: 500px) { .ip-panel { height: 62dvh; } }
+  .ip-say { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
   .ip-show { top: auto; bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .ip-say { transition: none; } }

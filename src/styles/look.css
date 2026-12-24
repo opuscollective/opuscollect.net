@@ -36,6 +36,10 @@
   --rail-on: var(--lk-wNavOn); --rail-ink: var(--lk-text2); --rail-hover: var(--lk-hover); --rail-ic: var(--lk-icon); --rail-fs: 15.5px; --rail-quiet: var(--lk-selected);
   --tab-on: var(--lk-selected); --tab-shadow: none;
 
+  /* Live red is type and thin rings on white, so it is a step deeper there. */
+  &[data-theme='light'] { --now: #c22f34; --now-soft: rgb(194 47 52 / .16); }
+  &[data-look='d'][data-theme='dark'] { --tab-on: var(--lk-hover); }
+
   letter-spacing: 0;
 
   & body { font-family: var(--lk-font); font-weight: var(--lk-wBody); line-height: var(--lk-lh); }
@@ -72,6 +76,7 @@
 
   /* ---------- fields ---------- */
   & :is(.input, .select, .textarea) { border-radius: var(--lk-rFind); border-color: transparent; background: var(--lk-surface); padding-inline: 16px; }
+  @media (pointer: coarse) { & :is(.input, .select, .textarea, .ms-find input, .rsp__find input, .snd-find input, .dx-find input) { font-size: 16px; } }
   & :is(.sheet, .panel, .state) :is(.input, .select, .textarea) { background: var(--lk-hover); }
   & :is(.input, .select, .textarea):focus { border-color: transparent; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--lk-text) 46%, transparent); background: var(--lk-surface); }
   & :is(.ms-find, .rsp__find, .snd-find, .dx-find) { border-radius: var(--lk-rFind); background: var(--lk-surface); }
@@ -79,6 +84,10 @@
   /* ---------- tabs: one place, drawn three ways ---------- */
   & .tab-lens, & .ms-tabs > i { transition-timing-function: var(--lk-ease); transition-duration: var(--m-control); }
   & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button) { font-weight: var(--lk-wUi); }
+  /* The chosen tab is a little heavier without being wider, so nothing beside it moves. */
+  & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button):is([aria-selected='true'], [aria-current], .is-on) { -webkit-text-stroke: .25px; }
+  /* A chosen filter is a selection, not an action: white stays with the one main button. */
+  & .dv-chip[aria-pressed='true'], & .chip input:checked + span { background: var(--lk-selected); border-color: transparent; color: var(--lk-text); box-shadow: var(--lk-inner); }
   &[data-lk-tabs='soft'] { --tab-on: var(--lk-selected); --tab-shadow: var(--lk-inner); }
   &[data-lk-tabs='quiet'] { --tab-on: var(--lk-surface); --tab-r: var(--lk-rMd); }
   &[data-lk-tabs='track'] { --tab-on: var(--lk-selected); --tab-shadow: var(--lk-inner), 0 1px 3px rgb(0 0 0 / .16); --tab-h: 34px; }
@@ -103,11 +112,15 @@
     /* The bar is its own tone; the step in tone is the boundary, so no line is drawn beside it. */
     & #app-rail { background: var(--lk-nav); }
     & .rail__create { box-shadow: none; }
+    & .world__panel { background: var(--lk-canvas); }
     & #rail-search, & dialog.sheet.nts { background: var(--lk-nav); }
   }
   @media (min-width: 1280px) { &:not([data-rail='collapsed']) { --rail-w: var(--lk-railW); } }
   @media (max-width: 640px) {
     & .pdock { width: calc(100vw - 40px); }
+    /* While something plays, the page fades out behind the player as well as the bar. */
+    &.has-player .pdock { z-index: 46; }
+    &.has-player body::after { height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 92px); background: linear-gradient(transparent, color-mix(in srgb, var(--lk-canvas) 92%, transparent) 58%); }
     & #app-rail { background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
     & #app-rail .rail__lens, & #app-rail:not(.is-drag) .rail__lens { border-radius: 27px; background: color-mix(in srgb, var(--lk-text) 11%, transparent); }
     &[data-lk-nav='plain'] #app-rail:not(.is-drag) .rail__lens { background: transparent; }
@@ -160,10 +173,11 @@
   &[data-lk-inv='card'] .ms-card--ses { --inv-cut: var(--lk-elevated); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
   /* C: the same card with the light of the room in it: the host's own picture, blurred once, under a veil dense enough
      for its words at any colour. Only while it is live; afterwards it is the plain card. */
-  &[data-lk-inv='atmos'] .ms-card--ses { --inv-cut: color-mix(in srgb, var(--lk-elevated) 82%, transparent); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
-  &[data-lk-inv='atmos'] .ms-card--ses.is-live::before { content: ''; position: absolute; z-index: -1; inset: -30%; background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 58%, transparent), color-mix(in srgb, var(--lk-elevated) 80%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(1.25); opacity: calc(var(--lk-art) + 30%); }
+  &[data-lk-inv='atmos'] .ms-card--ses { --inv-cut: var(--lk-elevated); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
+  &[data-lk-inv='atmos'] .ms-card--ses.is-live::before { content: ''; position: absolute; z-index: -1; inset: -30%; background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 62%, transparent), color-mix(in srgb, var(--lk-elevated) 86%, transparent)), var(--inv-art, radial-gradient(circle at 25% 10%, color-mix(in srgb, var(--lk-text) 34%, transparent), transparent 62%)) center / cover; filter: blur(34px) saturate(1.7) brightness(.72); opacity: calc(var(--lk-art) * 1.1); }
   /* On white the same light needs a far whiter veil, or a dark room turns the card grey. */
   &[data-theme='light'][data-lk-inv='atmos'] .ms-card--ses.is-live::before { background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 78%, transparent), color-mix(in srgb, var(--lk-elevated) 90%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(1.9); }
+  & .ms-card--ses .ms-faces .st-blank { background: var(--lk-selected); }
   & .ms-card[data-inv='ended'], & .ms-card[data-inv='expired'] { box-shadow: 0 0 0 1px var(--lk-divider); background: transparent; }
   & .ms-card[data-inv='ended'] .ms-card__t, & .ms-card[data-inv='expired'] .ms-card__t { color: var(--lk-text2); }
 
@@ -182,12 +196,13 @@
   & .pdock { overflow: hidden; border: 0; border-radius: 28px; background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
   & .pdock::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--lk-lit), transparent 78%); opacity: var(--lk-art); transition: --lk-lit calc(var(--lk-mAtm) * var(--m-scale)) linear; --lk-lit: var(--lk-cover, transparent); }
   /* The cover's colour at a depth white words can stand on, whatever the cover is. */
-  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.5) brightness(.5); }
-  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .45); }
+  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.7) brightness(.42); opacity: var(--lk-art); }
+  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .28); filter: blur(44px) saturate(1.8); }
+  &[data-theme='dark'] .pdock::before { filter: brightness(.55); }
   & .pdock__cover { border-radius: var(--lk-rSm); }
 
   /* ---------- lists and groups ---------- */
-  & .sw i { background: var(--lk-selected); box-shadow: none; }
+  & .sw i { background: color-mix(in srgb, var(--lk-text) 50%, var(--lk-elevated)); box-shadow: none; }
   & .sw input:checked + i { background: var(--lk-text); }
   & .sw input:checked + i::after { background: var(--lk-canvas); }
   & .rowi__ic { fill: none; stroke: currentColor; }
@@ -195,7 +210,7 @@
   & .rows { border-radius: var(--lk-rLg); }
 
   /* ---------- people who asked for less, or for more ---------- */
-  @media (prefers-reduced-transparency: reduce) { --lk-alpha: 100%; --lk-blurs: none; --lk-ambient: 0%; --lk-art: 0%; }
+  @media (prefers-reduced-transparency: reduce) { --lk-alpha: 100%; --lk-blurs: none; --lk-ambient: 0%; --lk-art: 0%; & .ms-card--ses::before { display: none; } }
   @media (prefers-contrast: more) { --lk-text2: var(--lk-text); --lk-text3: var(--lk-text); --lk-divider: color-mix(in srgb, var(--lk-text) 40%, transparent); --lk-border: color-mix(in srgb, var(--lk-text) 60%, transparent); --lk-ambient: 0%; }
   @media (forced-colors: active) { & :is(.tab-lens, .rail__lens) { outline: 2px solid SelectedItem; } }
 }
