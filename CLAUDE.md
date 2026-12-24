@@ -408,6 +408,11 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Discord side**: needs the **Presence Intent** (Developer Portal, Bot, Privileged Gateway Intents; no review under 10,000 users). Without it the switch is not drawn; admins read its state on `/account/discord`. The one gateway listener asks for it only while someone opted in has Opus open; if refused it goes back to voice only. This keeps the listener awake outside Sessions, a change from "only while a Session is live" (cost: `docs/sessions-audit.md`). `DISCORD_PRESENCE=0` switches it off.
 - Checks, simulated Discord only: `scripts/qa-studio/verify.mjs`, `shoot.mjs`. Not verified: real Discord, a real iPhone. A phone has no Discord activity for music apps, so this is about computers.
 
+## Visual identity (PROPOSAL, 2026-12-24; PREVIEW ONLY, no direction chosen; full record: `docs/visual-identity.md`)
+- Bogo's brief: refine how the existing app looks and feels, no new features or architecture; five directions on real screens in a playground (`/lab/identity`, preview and local only). Recommended: E, Opus Synthesis. **Do not lock, roll out or restyle toward one until he picks.** Current tokens stay the standard.
+- A look is data: `src/lib/look.ts` (values, `tests/look.test.ts`) read by `src/styles/look.css`, served only by the playground and to a preview browser with the `opus_look` cookie. Never import `look.css` in a product page.
+- Shared rules that do apply now: **no underline on a control, name or navigation item** (`tests/no-underlines.test.ts`; only links inside a sentence); tabs are `.tabs` with the one gliding surface (`tab-lens.ts`, `--tab-*`), never a line under a tab; "See all" is `.see-all`; the third action is `.btn-app--quiet`; a Session in a message is `inviteHtml` (`src/lib/session-invite.ts`), whose action is always one the server would accept.
+
 ## Intentionally off or deferred (do not expose; flag ambiguity)
 Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire" filter (`HIRE_ENABLED`; the old hire code and migration 0013 were removed 2026-12-12 and replaced by Services, below), Feed and Feedback (pages exist, nothing links to them), Charts, Airplay, Venues, levels and achievements (`progress.ts`, `Journey.astro` dormant), native voice rooms, **Future** (Bogo 2026-12-08: off Home and unlinked, `/future` and its data kept; a saved event lives in `/events/mine`). The old Community / Join / Summit pages are redirects (to About, sign-up, Events) and `legacy.css` is gone. **Events stays** as a working area (create, list, save, Discord events); it promotes nothing unfinished: no Summit section, no links to retired pages.
 
@@ -455,6 +460,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
 
 # Part 2 — Reference and decision history
+
+- 2026-12-24 (5:09 PM CT): Bogo's visual identity brief ("Build the experience"; "Render everything. Critique your own work. Iterate"). Five directions and a playground on a preview (Part 1, "Visual identity"). My choices, unconfirmed: D's palette, everything in E, the invitation's wording ("Not this time", "Waiting for <host>"), the system font staying.
 
 - 2026-12-24 (3:57 PM CT): Bogo's messaging and navigation brief ("Do not stop at a proposal. Build it"; nothing to production without explicit approval). Built on a preview (Part 1, "Messages and navigation").
 

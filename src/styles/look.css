@@ -37,7 +37,7 @@
   --tab-on: var(--lk-selected); --tab-shadow: none;
 
   /* Live red is type and thin rings on white, so it is a step deeper there. */
-  &[data-theme='light'] { --now: #c22f34; --now-soft: rgb(194 47 52 / .16); }
+  &[data-theme='light'] { --now: #b92b30; --now-soft: rgb(194 47 52 / .16); }
   &[data-look='d'][data-theme='dark'] { --tab-on: var(--lk-hover); }
 
   letter-spacing: 0;
@@ -174,9 +174,9 @@
   /* C: the same card with the light of the room in it: the host's own picture, blurred once, under a veil dense enough
      for its words at any colour. Only while it is live; afterwards it is the plain card. */
   &[data-lk-inv='atmos'] .ms-card--ses { --inv-cut: var(--lk-elevated); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
-  &[data-lk-inv='atmos'] .ms-card--ses.is-live::before { content: ''; position: absolute; z-index: -1; inset: -30%; background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 62%, transparent), color-mix(in srgb, var(--lk-elevated) 86%, transparent)), var(--inv-art, radial-gradient(circle at 25% 10%, color-mix(in srgb, var(--lk-text) 34%, transparent), transparent 62%)) center / cover; filter: blur(34px) saturate(1.7) brightness(.72); opacity: calc(var(--lk-art) * 1.1); }
+  &[data-lk-inv='atmos'] .ms-card--ses.is-live::before { content: ''; position: absolute; z-index: -1; inset: -30%; background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 62%, transparent), color-mix(in srgb, var(--lk-elevated) 86%, transparent)), var(--inv-art, radial-gradient(circle at 25% 10%, color-mix(in srgb, var(--lk-text) 34%, transparent), transparent 62%)) center / cover; filter: blur(34px) saturate(1.7) brightness(.66); opacity: calc(var(--lk-art) * 1.1); }
   /* On white the same light needs a far whiter veil, or a dark room turns the card grey. */
-  &[data-theme='light'][data-lk-inv='atmos'] .ms-card--ses.is-live::before { background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 78%, transparent), color-mix(in srgb, var(--lk-elevated) 90%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(1.9); }
+  &[data-theme='light'][data-lk-inv='atmos'] .ms-card--ses.is-live::before { background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 86%, transparent), color-mix(in srgb, var(--lk-elevated) 92%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(2.4) brightness(1.06); }
   & .ms-card--ses .ms-faces .st-blank { background: var(--lk-selected); }
   & .ms-card[data-inv='ended'], & .ms-card[data-inv='expired'] { box-shadow: 0 0 0 1px var(--lk-divider); background: transparent; }
   & .ms-card[data-inv='ended'] .ms-card__t, & .ms-card[data-inv='expired'] .ms-card__t { color: var(--lk-text2); }
@@ -196,7 +196,7 @@
   & .pdock { overflow: hidden; border: 0; border-radius: 28px; background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
   & .pdock::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--lk-lit), transparent 78%); opacity: var(--lk-art); transition: --lk-lit calc(var(--lk-mAtm) * var(--m-scale)) linear; --lk-lit: var(--lk-cover, transparent); }
   /* The cover's colour at a depth white words can stand on, whatever the cover is. */
-  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.7) brightness(.42); opacity: var(--lk-art); }
+  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.7) brightness(.38); opacity: var(--lk-art); }
   &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .28); filter: blur(44px) saturate(1.8); }
   &[data-theme='dark'] .pdock::before { filter: brightness(.55); }
   & .pdock__cover { border-radius: var(--lk-rSm); }
