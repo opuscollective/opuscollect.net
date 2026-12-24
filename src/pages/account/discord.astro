@@ -32,7 +32,7 @@ const gwLine = !gw || gw.state === 'off' ? '' : gw.state === 'connected' ? 'Conn
 // Admins: whether that intent is on, asked from Discord now, so it is clear what is left to switch on.
 const intent = bot !== undefined && studioOn(env) ? await presenceIntent(env, true).catch(() => null) : undefined;
 // Automatic status (src/lib/studio.ts): offered only where Discord has given the bot the Presence intent.
-const studio = me && (await studioOffered(env).catch(() => false)) ? studioOf(me) : null;
+const studio = me && (await studioOffered(env).catch(() => false)) ? await studioOf(env, user.id) : null;
 const intentLine = intent === undefined ? '' : intent === null ? 'Discord couldn’t be asked just now.'
   : !intent ? 'Off. In the Discord Developer Portal open the Opus application, Bot, Privileged Gateway Intents, and switch on Presence Intent. Members then get the “Automatic status” switch.'
   : gw?.presence === 'refused' ? 'Discord refused the Presence intent a moment ago. Opus asks again within the hour.'

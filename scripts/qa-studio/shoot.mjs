@@ -13,6 +13,7 @@ let ok = 0, bad = 0; const is = (n, v) => { if (v) ok++; else { bad++; console.l
 const P = 'qa-u-producer-test', DP = '700000000000000001';
 const FL = { user: DP, status: 'online', activities: [{ type: 0, name: 'FL Studio 21', details: 'secret-song.flp' }] };
 wr('kv', 'key', 'put', 'dc:u:' + P, JSON.stringify({ id: DP, name: 'producer', at: Date.now() }), '--local', '--binding', 'WAITLIST');
+wr('kv', 'key', 'put', 'dc:st:' + P, 'off', '--local', '--binding', 'WAITLIST');
 wr('kv', 'key', 'put', 'dc:pint', '1', '--local', '--binding', 'WAITLIST');
 await ctl('intent', { on: true }); await ctl('presence', FL);
 
@@ -53,7 +54,7 @@ p.asks.length = 0; await wait(() => p.asks.length > 0, 35_000);
 is('hidden page asks quietly, not as a beat', p.asks.length > 0 && p.asks.every((q) => q === '?studio'));
 
 const a = await open('bogo-fixture', 1440, 900, false);
-is('a connection sees it on Home', await wait(async () => { await a.goto(base + '/account/world'); await a.waitForTimeout(900); return (await a.locator('[data-online]').innerText()).includes('In the studio'); }));
+is('a connection sees it on Home', await wait(async () => { await p.request.get(base + '/api/presence?studio'); await a.goto(base + '/account/world'); await a.waitForTimeout(900); return (await a.locator('[data-online]').innerText()).includes('In the studio'); }, 110_000)); // after "show the name" is taken back nothing automatic is written for a minute
 await a.locator('[data-on-person]', { hasText: 'In the studio' }).first().click(); await a.waitForTimeout(400);
 is('the card says the same and nothing more', /In the studio/.test(await a.locator('#on-pop').innerText()) && !/FL|secret/.test(await a.locator('#on-pop').innerText()));
 await a.screenshot({ path: out + '/home-desktop-light.png' });

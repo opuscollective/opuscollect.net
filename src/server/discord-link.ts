@@ -52,7 +52,7 @@ export const discordShown = (locals: { runtime?: { env?: Env } }): boolean => { 
 const callback = (origin: string) => `${origin}/api/discord/linked`;
 const bot = (env: Env) => ({ authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' });
 
-export interface MyDiscord { id: string; name: string; at: number; /** false = joining a voice channel in the server does not open a session here. */ auto?: boolean; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null; /** Automatic status (src/lib/studio.ts): 'on' = "In the studio" from their Discord activity, 'app' = with the app's name; absent or 'off' = Discord is never asked about them. */ studio?: 'off' | 'on' | 'app' }
+export interface MyDiscord { id: string; name: string; at: number; /** false = joining a voice channel in the server does not open a session here. */ auto?: boolean; /** Their Discord picture's hash; null = none, missing = not looked up yet. */ avatar?: string | null }
 const AVATAR = /^(a_)?[0-9a-f]{32}$/;
 /** The member's Discord picture, from Discord's own image host. Links made before the picture was kept are filled in once with the bot. */
 export async function myDiscordFace(env: Env, userId: string, mine?: MyDiscord | null): Promise<string | null> {
@@ -109,8 +109,8 @@ async function saveLink(env: Env, userId: string, who: Who) {
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const before = await myDiscord(env, userId);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
-  // Connecting again starts automatic status off, and nothing from before stays showing.
-  if (before?.studio && before.studio !== 'off') await import('./studio.ts').then((m) => m.forgetStudio(env, userId)).catch(() => undefined);
+  // A different Discord starts with automatic status off. The same one (every Continue with Discord comes through here) keeps the choice.
+  if (before && before.id !== id) await import('./studio.ts').then((m) => m.forgetStudio(env, userId)).catch(() => undefined);
   await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, userId);
   const all = withoutMember(await linked(env), userId);

@@ -64,20 +64,21 @@ export interface OnlineNow { me: OnlineMe; people: OnlinePerson[]; total: number
 export async function onlineNow(env: Env, viewer: SessionUser, t = now()): Promise<OnlineNow> {
   const db = env.DB;
   const canSet = await presenceReady(db);
-  const [all, mine, my, myPres, offered, dc] = await Promise.all([
+  const [all, mine, my, myPres, offered, dc, share] = await Promise.all([
     liveStatus(env, t),
     db.prepare("SELECT id, handle, display_name, photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(viewer.id).first<{ id: string; handle: string; display_name: string; photo_key: string | null; status: string }>().catch(() => null),
     myStatus(env, viewer.id, null, t),
     canSet ? db.prepare('SELECT kind, text, status_at, status_until, share_listening, listen_post, listen_until FROM member_presence WHERE user_id = ?').bind(viewer.id).first<PresRow>().catch(() => null) : null,
     studioOffered(env).catch(() => false),
     myDiscord(env, viewer.id).catch(() => null),
+    studioOf(env, viewer.id),
   ]);
   const myMark = mine ? all.creating[mine.id] : undefined;
   const me: OnlineMe = {
     pid: mine?.status === 'published' ? mine.id : null, handle: mine?.status === 'published' ? mine.handle : null, name: mine?.display_name ?? '',
     photo: mine?.photo_key ? mediaUrl(mine.photo_key) : null, status: statusOf(myPres, t), invisible: !my.showOnline, shareListening: !!myPres?.share_listening,
     hosting: myMark && myMark.h && myMark.u === viewer.id ? myMark.s : null, canSet: canSet && mine?.status === 'published',
-    studio: offered && mine?.status === 'published' ? studioOf(dc) : null, discord: !!dc,
+    studio: offered && mine?.status === 'published' ? (dc ? share : 'off') : null, discord: !!dc,
   };
 
   const online = new Set(all.online);

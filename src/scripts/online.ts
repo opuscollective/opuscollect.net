@@ -204,7 +204,7 @@ export function initOnline() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - at > REFRESH_MS) void refresh(); });
   setInterval(() => void refresh(), REFRESH_MS);
   // Automatic status just changed (src/scripts/presence-beat.ts).
-  window.addEventListener('opus:studio-said', () => void refresh(true));
+  window.addEventListener('opus:studio-said', () => { if (!pop!.matches(':popover-open') && !sheet!.open) void refresh(true); });
   const first = document.querySelector<HTMLElement>('[data-online-me]')?.dataset.onlineMe;
   if (first) { known(JSON.parse(first) as Me); fill(); }
   shape(); edges();

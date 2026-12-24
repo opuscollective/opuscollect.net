@@ -37,8 +37,10 @@ sql([
   `DELETE FROM rate_limits; DELETE FROM member_presence; DELETE FROM blocks WHERE blocker_id IN ('${V}','${P}') OR blocked_id IN ('${V}','${P}');`,
   `INSERT INTO connections (id, requester_id, addressee_id, status, created_at) SELECT 'qast-c1', '${V}', '${P}', 'accepted', ${T} WHERE NOT EXISTS (SELECT 1 FROM connections WHERE (requester_id = '${V}' AND addressee_id = '${P}') OR (requester_id = '${P}' AND addressee_id = '${V}'));`,
   `UPDATE connections SET status = 'accepted' WHERE (requester_id = '${V}' AND addressee_id = '${P}') OR (requester_id = '${P}' AND addressee_id = '${V}');`,
+  // Here from the start: who is online is remembered for 20 seconds.
+  `UPDATE sessions SET last_seen_at = ${T} WHERE user_id = '${P}';`,
 ].join('\n'));
-kvDel('dc:pint'); kvDel('dc:u:' + u('demos-test'));
+kvDel('dc:pint'); kvDel('dc:st:' + P); kvDel('dc:st:' + W); kvDel('dc:u:' + u('demos-test'));
 kvPut('dc:u:' + P, { id: DP, name: 'producer#1', at: T }); kvPut('dc:d:' + DP, P);
 kvPut('dc:u:' + W, { id: DW, name: 'writer#1', at: T }); kvPut('dc:d:' + DW, W);
 await ctl('member', { user: DP, in: true }); await ctl('member', { user: DW, in: true });
@@ -79,7 +81,6 @@ is('the member sees their own automatic status', (await rowOf(B)).me.status?.k =
 
 // 4. Sharing the app's name is a second choice.
 is('share the name', (await B.post('/api/presence', { data: { studio: 'app' } })).ok());
-is('what showed is cleared at once when the choice changes', (await row()).kind === null);
 is('yes again', (await until(B, 'yes')) === 'yes');
 a = await rowOf(A);
 is('now the app’s name shows, by Opus’s label', a.row.includes('FL Studio') && a.row.includes('In the studio · FL Studio'));
@@ -94,6 +95,12 @@ is('yes', (await until(B, 'yes')) === 'yes');
 const before = (await ctl('gateway')).asked.length;
 for (let i = 0; i < 25; i++) await check(B);
 is('a loop of checks sends Discord no flood of questions', (await ctl('gateway')).asked.length - before <= 2);
+
+// 4c. Taking the name back: gone at once, and nothing automatic for a minute even if a check still reads the old choice.
+await B.post('/api/presence', { data: { studio: 'on' } });
+is('taking the name back clears it at once', (await row()).kind === null);
+await check(B); is('and an early check does not write', (await row()).kind === null);
+await B.post('/api/presence', { data: { studio: 'app' } }); await until(B, 'yes');
 
 // 5. Their own status wins; the automatic one comes back after.
 is('set a status by hand', (await B.post('/api/presence', { data: { status: { kind: 'mixing' } } })).ok());
@@ -128,7 +135,6 @@ await ctl('presence', { user: DP, status: 'online', activities: [{ type: 0, name
 is('yes', (await until(B, 'yes')) === 'yes');
 await B.post('/api/presence', { data: { invisible: true } });
 is('invisible: the check says no and removes it', (await check(B)) === 'no' && (await row()).kind === null);
-await sleep(21_000);
 is('and they are not listed', !(await rowOf(A)).row.includes('producer'));
 await B.post('/api/presence', { data: { invisible: false } });
 
@@ -137,9 +143,14 @@ is('yes', (await until(B, 'yes')) === 'yes');
 is('switch off', (await B.post('/api/presence', { data: { studio: 'off' } })).ok());
 is('off removes it at once', (await row()).kind === null && (await check(B)) === 'off');
 sql(`INSERT OR REPLACE INTO member_presence (user_id, kind, text, status_at, status_until, updated_at) VALUES ('${P}', 'studio', 'FL Studio', ${T}, ${Date.now() + 300_000}, ${T});`);
-is('a check that raced the switch leaves nothing behind', (await check(B)) === 'off' && (await row()).kind === null);
-await B.post('/api/presence', { data: { studio: 'on' } });
-is('yes', (await until(B, 'yes')) === 'yes');
+is('a check left over from before leaves nothing behind', (await check(B)) === 'off' && (await row()).kind === null);
+// A check that still reads the old choice (KV can answer an old value for a minute): put 'app' back behind Opus's back right after switching off.
+await B.post('/api/presence', { data: { studio: 'on' } }); await until(B, 'yes');
+await B.post('/api/presence', { data: { studio: 'off' } });
+kvPut('dc:st:' + P, 'app'); await check(B);
+is('a check with the old choice cannot bring it back', (await row()).kind === null);
+await B.post('/api/presence', { data: { studio: 'app' } });
+is('switching on again works at once', (await until(B, 'yes')) === 'yes' && (await row()).kind === 'studio');
 is('disconnect Discord', (await B.delete('/api/discord/link')).ok());
 is('disconnecting removes it and the choice', (await row()).kind === null && (await check(B)) === 'off');
 kvPut('dc:u:' + P, { id: DP, name: 'producer#1', at: T }); kvPut('dc:d:' + DP, P);
@@ -157,7 +168,7 @@ is('refused: the check says no and the status is removed', ans === 'no' && (awai
 is('admin is told', /refused the Presence intent|Off\./.test(await admin()));
 
 await B.post('/api/presence', { data: { studio: 'off' } });
-kvDel('dc:u:' + P); kvDel('dc:d:' + DP); kvDel('dc:u:' + W); kvDel('dc:d:' + DW); kvDel('dc:pint');
+kvDel('dc:u:' + P); kvDel('dc:d:' + DP); kvDel('dc:u:' + W); kvDel('dc:d:' + DW); kvDel('dc:pint'); kvDel('dc:st:' + P);
 sql(`DELETE FROM member_presence WHERE user_id IN ('${P}','${W}');`);
 console.log(`${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

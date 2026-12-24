@@ -43,6 +43,9 @@ const WATCH_MAX = 5000;
 /** A refused Presence intent is not asked for again for this long. */
 const NO_PRESENCE_MS = 3_600_000;
 const ASK_EVERY_MS = 10_000;
+const FACT_MS = 5 * 60_000;
+/** Of the day's new connections, this many are kept for the call list; automatic status never uses them. */
+const VOICE_RESERVE = 50;
 const ID = /^\d{5,25}$/;
 type Out = { send(d: string): void; close(code?: number, reason?: string): void; addEventListener(t: string, f: (e: { data?: unknown; code?: number }) => void): void };
 
@@ -65,7 +68,7 @@ export class GatewayRoom {
   /** Discord ids whose own open page asked about them, and until when. Memory only. */
   private watch = new Map<string, number>();
   /** What Discord says of the watched, cut down on arrival (src/lib/studio.ts). Memory only, never anyone else. */
-  private facts = new Map<string, StudioFact>();
+  private facts = new Map<string, StudioFact & { at: number }>();
   /** Whether this connection was opened with the Presence intent. */
   private presence = false;
   private noPresenceUntil = 0;
@@ -97,6 +100,8 @@ export class GatewayRoom {
     const want = Number(url.searchParams.get('want') ?? 0), guild = url.searchParams.get('g') ?? '';
     // A member's own page asking about their own Discord: they are watched before the connection is (re)made, so it opens with the right intents.
     const who = url.pathname === '/gw/presence' ? url.searchParams.get('u') ?? '' : '';
+    // Out of its share of today's connections: automatic status waits for tomorrow rather than cost the call list its own.
+    if (url.pathname === '/gw/presence' && !(this.ws && this.presence) && !this.mayPresence(t)) return Response.json({ ready: false, fact: null });
     if (ID.test(who) && want > t) {
       this.watching(t);
       // Coming back after their page stopped asking: whatever was known is old, so Discord is asked again.
@@ -109,7 +114,8 @@ export class GatewayRoom {
       const ready = this.ready && !!this.ws && this.presence;
       const fact = ready ? this.facts.get(who) ?? null : null;
       // Watched after the server's opening picture arrived: Discord is asked about this one member.
-      if (ready && !fact && this.watch.has(who) && t - (this.askedAt.get(who) ?? 0) > ASK_EVERY_MS) { this.askedAt.set(who, t); this.ask([who]); }
+      // Also when the answer is five minutes old: Discord says nothing when someone leaves the server, so "yes" must be earned again.
+      if (ready && (!fact || t - fact.at > FACT_MS) && this.watch.has(who) && t - (this.askedAt.get(who) ?? 0) > ASK_EVERY_MS) { this.askedAt.set(who, t); this.ask([who]); }
       return Response.json({ ready, fact: fact ? { app: fact.app, live: fact.live } : null });
     }
     if (url.pathname === '/gw/room') {
@@ -138,6 +144,7 @@ export class GatewayRoom {
     if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + this.tick);
   }
 
+  private mayPresence(t: number) { return this.ids.day !== new Date(t).toISOString().slice(0, 10) || this.ids.n < IDENTIFY_DAY - VOICE_RESERVE; }
   /** How many members' own pages are asking right now; the ones that stopped are forgotten with what was known of them. */
   private watching(t: number): number {
     for (const [id, until] of this.watch) if (until <= t) { this.watch.delete(id); this.facts.delete(id); this.askedAt.delete(id); }
@@ -151,7 +158,7 @@ export class GatewayRoom {
   /** Keep a presence only if it is a watched member's; everything else is dropped here. */
   private keep(p: unknown, t: number) {
     const f = studioFact(p);
-    if (f && (this.watch.get(f.id) ?? 0) > t) this.facts.set(f.id, f);
+    if (f && (this.watch.get(f.id) ?? 0) > t) this.facts.set(f.id, { ...f, at: t });
   }
 
   async alarm() {
@@ -175,7 +182,7 @@ export class GatewayRoom {
     if (this.ws && t - this.lastAck > 3 * this.tick) { this.drop(4000); this.fails++; this.retryAt = t + backoff(this.fails); this.saveFail(); }
     this.watching(t);
     // Someone's page started asking while the connection is voice only: open it again with the Presence intent.
-    if (this.ws && this.ready && !this.presence && this.noPresenceUntil <= t && this.watching(t) > 0) { this.drop(1000); this.notify(null); }
+    if (this.ws && this.ready && !this.presence && this.noPresenceUntil <= t && this.mayPresence(t) && this.watching(t) > 0) { this.drop(1000); this.notify(null); }
     if (!this.ws) { if (t >= this.retryAt) this.connect(t); }
     else if (beat && this.hello) this.beat();
     return true;
@@ -228,7 +235,7 @@ export class GatewayRoom {
         // The opening picture lists everyone who is not offline. Only the watched are kept; a watched member missing from it is offline.
         this.facts.clear();
         for (const p of Array.isArray(d.presences) ? d.presences : []) this.keep(p, t);
-        for (const id of this.watch.keys()) if (!this.facts.has(id)) this.facts.set(id, { id, app: null, live: false });
+        for (const id of this.watch.keys()) if (!this.facts.has(id)) this.facts.set(id, { id, app: null, live: false, at: t });
       }
       this.notify(null);
     } else if (m.t === 'PRESENCE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
@@ -239,7 +246,7 @@ export class GatewayRoom {
       for (const p of Array.isArray(d.presences) ? d.presences : []) { const f = studioFact(p); if (f) seen.add(f.id); this.keep(p, t); }
       // Asked about and no presence came back (offline, or not in the server): that is an answer too.
       const asked = [...(Array.isArray(d.members) ? d.members : []).map((x) => String((x as { user?: { id?: unknown } })?.user?.id ?? '')), ...(Array.isArray(d.not_found) ? d.not_found.map(String) : [])];
-      for (const id of asked) if (!seen.has(id) && (this.watch.get(id) ?? 0) > t) this.facts.set(id, { id, app: null, live: false });
+      for (const id of asked) if (!seen.has(id) && (this.watch.get(id) ?? 0) > t) this.facts.set(id, { id, app: null, live: false, at: t });
     } else if (m.t === 'VOICE_STATE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
       if (this.ready) this.notify(applyVoice(this.voice, d as RawVoice));
     } else if (m.t === 'GUILD_DELETE' && String(d.id ?? '') === this.guild) {

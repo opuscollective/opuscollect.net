@@ -58,7 +58,7 @@ export function startPresence() {
   };
   // The shell's summary says whether automatic status is on (it may have been switched on another device); switching it on asks at once.
   window.addEventListener('opus:me', (e) => { const on = (e as CustomEvent<{ studio?: boolean }>).detail?.studio === true; if (on !== (read(STUDIO_KEY) === '1')) { write(STUDIO_KEY, on ? '1' : ''); if (on) beat(true); } });
-  window.addEventListener('opus:studio', () => beat(true));
+  window.addEventListener('opus:studio', () => { said = ''; again = 0; beat(true); });
   const touch = () => { const away = Date.now() - used > BEAT_MS; used = Date.now(); if (away) beat(); };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, touch, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { used = Date.now(); beat(); } });
