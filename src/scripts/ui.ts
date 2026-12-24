@@ -92,11 +92,16 @@ function installModals(): void {
     t = window.setTimeout(fin, 360); // when no animation runs (hidden tab)
     closing.set(this, () => { clearTimeout(t); this.removeEventListener('animationend', onEnd); this.classList.remove('is-closing'); closing.delete(this); });
   };
+  let byKeys = false; // the last thing the person used was the keyboard
+  addEventListener('keydown', () => { byKeys = true; }, true);
+  addEventListener('pointerdown', () => { byKeys = false; }, true);
   proto.showModal = function (this: HTMLDialogElement) {
     if (closing.has(this)) { closing.get(this)!(); return; } // opened again while it was leaving: it stays
     if (this.open) return native.call(this);
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     native.call(this);
+    // Opened by touch or mouse, the browser's first focus lands on Close and rings it: hold the focus on the dialog instead.
+    if (document.activeElement instanceof HTMLElement && document.activeElement.matches('[data-sheet-close]') && this.contains(document.activeElement) && !byKeys) { this.tabIndex = -1; this.focus({ preventScroll: true }); }
     const depth = open.length + 1;
     open.push({ d: this, opener, depth });
     lockScroll();

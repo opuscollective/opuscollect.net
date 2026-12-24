@@ -240,7 +240,8 @@ dialog.sheet--wide { width: min(640px, calc(100vw - 32px)); }
 dialog.sheet::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 .sheet__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 8px 24px; }
 .sheet__head h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.15; }
-.sheet__body { flex: 1; min-height: 0; padding: 8px 24px 20px; overflow-y: auto; overscroll-behavior: contain; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+/* Basis auto, never `flex: 1`: its 0% basis is measured as nothing by Safari in a sheet sized by its content, which cut the body to a strip. */
+.sheet__body { flex: 1 1 auto; min-height: 0; padding: 8px 24px 20px; overflow-y: auto; overscroll-behavior: contain; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
 .sheet__body > :first-child { margin-top: 0; }
 .sheet__foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 24px 20px; }
 html[data-motion='fluid'] dialog.sheet[open] { animation: sheet-in var(--m-modal) var(--m-spring) both; }
@@ -254,7 +255,7 @@ html[data-motion='fluid'] dialog.sheet.is-closing::backdrop { animation: fade-ou
 @keyframes sheet-out { to { opacity: 0; transform: translateY(10px); } }
 @keyframes fade-out { to { opacity: 0; } }
 /* A sheet whose content is not wrapped in .sheet__body still scrolls inside itself, and never drags the page behind it. */
-dialog.sheet { overscroll-behavior: contain; }
+dialog.sheet { overscroll-behavior: contain; outline: none; }
 dialog.sheet:not(:has(.sheet__body))[open] { overflow-y: auto; }
 /* While a sheet or the drawer is open the page behind keeps its place (ui.ts lockScroll). */
 html.scroll-locked, html.scroll-locked body { overflow: hidden; overscroll-behavior: none; }
