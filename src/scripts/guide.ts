@@ -3,6 +3,9 @@
  * positions hints against their anchor, and remembers what a member put away (this device at once, their account
  * through /api/guide, so a dismissal follows them to their other devices).
  *
+ * A hint is a spotlight (Bogo 2026-12-24: "blur out everything on the screen... literally hone in on that feature"):
+ * the page is dimmed and blurred except the one control, which keeps working, with "Skip tips" on every hint.
+ *
  * Other code may call:
  *   opusGuide.show(item)            show one now if the pacing rules allow (returns false if not shown)
  *   opusGuide.show(item, true)      the member asked for it ("What's new"): skip the pacing rules
@@ -70,10 +73,10 @@ function remember(item: Pick<GuideItem, 'id' | 'version'>) {
   save();
   if (member()) fetch('/api/guide', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seen: { [item.id]: item.version } }) }).catch(() => { /* kept on this device; sent again with the next dismissal */ });
 }
-/** "Skip tips": the whole welcome tour is put away, on this device and on the account, in one request. */
-function skipTour() {
+/** "Skip tips": every tip there is, not only the tour, is put away, on this device and on the account, in one request. */
+function skipTips() {
   const all: Seen = {};
-  for (const i of GUIDES) if (i.tour) { all[i.id] = i.version; store.seen[i.id] = Math.max(store.seen[i.id] ?? 0, i.version); }
+  for (const i of GUIDES) { all[i.id] = i.version; store.seen[i.id] = Math.max(store.seen[i.id] ?? 0, i.version); }
   save();
   if (member()) fetch('/api/guide', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seen: all }) }).catch(() => { /* kept on this device */ });
 }
@@ -91,18 +94,27 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
   const h = document.createElement('div');
   const id = 'guide-' + item.id;
   h.className = 'hint m-essential'; h.id = id;
-  h.setAttribute('role', 'dialog'); h.setAttribute('aria-labelledby', id + '-t'); h.setAttribute('aria-describedby', id + '-b');
+  h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true'); h.setAttribute('aria-labelledby', id + '-t'); h.setAttribute('aria-describedby', id + '-b');
   h.innerHTML = '<i class="hint__arrow" aria-hidden="true"></i><h3 id="' + id + '-t">' + esc(item.title) + '</h3><p id="' + id + '-b">' + esc(item.body) + '</p>'
-    + '<div class="hint__acts">' + (item.go ? '<button type="button" class="hint__btn hint__btn--quiet" data-guide-x>Not now</button><a class="hint__btn" href="' + esc(item.go.href) + '" data-guide-go>' + esc(item.go.label) + '</a>' : (item.tour ? '<button type="button" class="hint__btn hint__btn--quiet" data-guide-skip>Skip tips</button>' : '') + '<button type="button" class="hint__btn" data-guide-x>Got it</button>') + '</div>';
-  document.body.append(h);
+    + '<div class="hint__acts">' + '<button type="button" class="hint__btn hint__btn--quiet" data-guide-skip>Skip tips</button>' + (item.go ? '<a class="hint__btn" href="' + esc(item.go.href) + '" data-guide-go>' + esc(item.go.label) + '</a>' : '<button type="button" class="hint__btn" data-guide-x>Got it</button>') + '</div>';
+  // The spotlight: one blurred layer with a hole cut where the control is (the hole takes no clicks, so the control
+  // still works) and a ring that lands on it. The corner follows the control's own.
+  const veil = document.createElement('div'), ring = document.createElement('i');
+  veil.className = 'spot m-essential'; ring.className = 'spot__ring m-essential'; ring.setAttribute('aria-hidden', 'true');
+  const corner = parseFloat(getComputedStyle(anchor).borderTopLeftRadius) || 0;
+  document.body.append(veil, ring, h);
   anchor.setAttribute('aria-details', id);
   anchor.setAttribute('data-guide-on', '');
   const arrow = h.querySelector('.hint__arrow') as HTMLElement;
 
   const place = () => {
-    if (!anchor.isConnected || !visible(anchor)) { h.hidden = true; return; }
-    h.hidden = false;
-    const a = anchor.getBoundingClientRect(), w = h.offsetWidth, ht = h.offsetHeight, gap = 12, pad = 12;
+    if (!anchor.isConnected || !visible(anchor)) { h.hidden = veil.hidden = ring.hidden = true; return; }
+    h.hidden = veil.hidden = ring.hidden = false;
+    const a = anchor.getBoundingClientRect(), w = h.offsetWidth, ht = h.offsetHeight, gap = 20, pad = 12;
+    const o = 8, X = a.left - o, Y = a.top - o, W = a.width + o * 2, H = a.height + o * 2, R = Math.min((corner || 8) + o, W / 2, H / 2);
+    const arc = (x: number, y: number) => 'A' + R + ' ' + R + ' 0 0 1 ' + x + ' ' + y;
+    veil.style.clipPath = 'path(evenodd, "M0 0H' + innerWidth + 'V' + innerHeight + 'H0Z M' + (X + R) + ' ' + Y + 'H' + (X + W - R) + arc(X + W, Y + R) + 'V' + (Y + H - R) + arc(X + W - R, Y + H) + 'H' + (X + R) + arc(X, Y + H - R) + 'V' + (Y + R) + arc(X + R, Y) + 'Z")';
+    ring.style.cssText = 'left:' + X + 'px;top:' + Y + 'px;width:' + W + 'px;height:' + H + 'px;border-radius:' + R + 'px';
     // Beside a tall, narrow thing on the left edge (the rail): to its right. Otherwise below, else above.
     const side = a.left < 40 && a.width < 320 && innerWidth - a.right > w + gap + pad && innerWidth > 960;
     let x: number, y: number;
@@ -126,8 +138,8 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
   addEventListener('scroll', move, { passive: true, capture: true });
   addEventListener('resize', move);
 
-  // Every way a hint goes away runs close(), so its Escape, scroll and resize listeners never outlive it: Got it /
-  // Not now, Escape, using the anchor, following its link, guide.close() (another guide, leaving the page) and the
+  // Every way a hint goes away runs close(), so its Escape, scroll and resize listeners never outlive it: Got it,
+  // Skip tips, the blurred page, Escape, using the anchor, following its link, guide.close() (another guide, leaving the page) and the
   // anchor itself leaving the page or no longer being drawn (a list re-drawn, Back from Sessions), checked once a second.
   const watch = setInterval(() => { if (!anchor.getClientRects().length) close(false); }, 1000);
   const close = (keep: boolean) => {
@@ -137,18 +149,28 @@ function showHint(item: GuideItem, anchor: HTMLElement) {
     document.removeEventListener('keydown', key);
     anchor.removeEventListener('click', used);
     anchor.removeAttribute('aria-details'); anchor.removeAttribute('data-guide-on');
-    h.remove(); closeCurrent = null;
+    h.remove(); ring.remove(); closeCurrent = null;
+    veil.classList.add('is-out'); setTimeout(() => veil.remove(), 160);
     if (keep) remember(item);
   };
-  const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); anchor.focus?.(); } };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(true); anchor.focus?.(); return; }
+    if (e.key !== 'Tab') return; // what is blurred is not reachable by keyboard either
+    const b = Array.from(h.querySelectorAll<HTMLElement>('button, a')), i = b.indexOf(document.activeElement as HTMLElement);
+    e.preventDefault(); (i < 0 ? b[e.shiftKey ? 0 : b.length - 1] : b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length])?.focus();
+  };
   const used = () => close(true);
+  // A press on the blurred page puts the tip away; the page behind does not scroll under it.
+  veil.addEventListener('click', () => close(true));
+  for (const el of [veil, h]) for (const t of ['wheel', 'touchmove']) el.addEventListener(t, (e) => e.preventDefault(), { passive: false });
   h.addEventListener('click', (e) => { const t = e.target as Element; if (t.closest('[data-guide-x]')) close(true);
-    else if (t.closest('[data-guide-skip]')) { close(true); skipTour(); }
+    else if (t.closest('[data-guide-skip]')) { close(false); skipTips(); } // one request: two at once could overwrite each other
     // After the click, so the link (which must still be in the page to be followed) does its job first.
     else if (t.closest('[data-guide-go]')) { remember(item); setTimeout(() => close(false), 0); } });
   document.addEventListener('keydown', key);
   anchor.addEventListener('click', used);
   closeCurrent = () => close(false);
+  h.tabIndex = -1; h.focus({ preventScroll: true });
   say('Tip. ' + item.title + '. ' + item.body);
 }
 
