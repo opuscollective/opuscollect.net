@@ -24,7 +24,7 @@ export const AUDIENCES: { key: Audience; label: string }[] = [
 export const isAudience = (v: unknown): v is Audience => v === 'all' || v === 'connections' || v === 'me';
 
 /** Who is looking. `public` = signed out (only while PUBLIC_PROFILE_LINKS is on). */
-export type Viewer = 'me' | 'connections' | 'all' | 'public';
+export type Viewer = 'me' | 'connections' | 'all' | 'public' | 'blocked';
 
 /** Everything with an audience. Facts and stats first, then the parts of the page (the keys of PAGE_SECTIONS). */
 export const FACT_KEYS = ['age', 'birthday', 'location', 'hometown', 'since', 'genres', 'languages', 'roles', 'orgs', 'tools', 'influences', 'rotation', 'workingOn', 'lookingFor', 'philosophy', 'joined', 'links', 'sound', 'worksCount', 'followers'] as const;
@@ -51,6 +51,7 @@ export function cleanVis(raw: unknown): VisMap {
 /** The one rule. The member always sees their own; the narrowest reading wins everywhere else. */
 export function maySee(vis: VisMap, k: VisKey, viewer: Viewer): boolean {
   if (viewer === 'me') return true;
+  if (viewer === 'blocked') return false;
   const a = audienceOf(vis, k);
   if (a === 'me') return false;
   if (viewer === 'public') return a === 'all' && !MEMBERS_ONLY.includes(k);
@@ -88,8 +89,9 @@ export function ageOn(b: Birth, today: Day): number | null {
 export type BirthResult = { ok: true; birth: Birth | null } | { ok: false; error: string; field: 'birth' };
 /** What the member typed. An empty month and day clears it. The year is optional. */
 export function cleanBirth(raw: unknown, today: Day): BirthResult {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const int = (v: unknown) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isInteger(n) ? n : NaN; };
+  if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) return { ok: false, error: 'Choose a month and a day.', field: 'birth' };
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const int = (v: unknown) => { if (v === null || v === undefined || v === '') return null; const n = typeof v === 'boolean' ? NaN : Number(v); return Number.isInteger(n) ? n : NaN; };
   const month = int(o.month), day = int(o.day), year = int(o.year);
   const bad = (error: string): BirthResult => ({ ok: false, error, field: 'birth' });
   if (month === null && day === null) return year === null ? { ok: true, birth: null } : bad('Add the month and day too.');

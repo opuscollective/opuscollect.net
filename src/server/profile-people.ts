@@ -39,7 +39,7 @@ export async function listPeople(env: Env, viewer: SessionUser, handle: string, 
   const found = await getPublicProfile(db, handle, viewer.id);
   if (!found) throw new HttpError(404, 'Not found.');
   const { profile: p, ownerId, isOwner } = found;
-  if (!isOwner && (await isBlockedEitherWay(db, viewer.id, ownerId))) throw new HttpError(404, 'Not found.');
+  if (!isOwner && ((await hiddenOwners(env, viewer.id)).has(ownerId) || (await isBlockedEitherWay(db, viewer.id, ownerId)))) throw new HttpError(404, 'Not found.');
   const { can } = identityFor(await readIdentity(env, p), p, await viewerOf(db, viewer.id, ownerId));
   // Mutual connections are the viewer's own connections, so they are theirs to see either way.
   if ((list === 'connections' && !can('connections')) || (list === 'followers' && (!can('followers') || !(await socialReady(db))))) throw new HttpError(403, 'This list is private.');

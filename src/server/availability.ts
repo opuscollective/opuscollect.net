@@ -7,6 +7,7 @@ import { cleanAvailability, freeSlots, mayRequest, AVAIL_STATUS, DEFAULT_AVAILAB
 import { cells, isDay, localDay, tzAbbr } from '@/lib/booking-time';
 import { zoneName } from '@/lib/place-tz';
 import { relationship } from './connections';
+import { mayOpen } from './identity';
 import { hasTable } from './schema';
 import { HttpError, now, str } from './util';
 
@@ -73,6 +74,8 @@ export async function publicAvailability(env: Env, ownerUserId: string, viewerId
   if (a.status === 'off') return null;
   const rel = await relationship(db, viewerId, ownerUserId);
   if (rel.state === 'blocked' || rel.state === 'unavailable') return null;
+  // Kept to connections or to themselves on the profile: not offered anywhere else either.
+  if (!(await mayOpen(db, ownerUserId, viewerId, 'availability'))) return null;
   const t = now();
   const base = {
     status: a.status, statusLabel: AVAIL_STATUS[a.status], types: a.types, remote: a.remote, inPerson: a.inPerson, tz: a.tz, tzLabel: zoneName(a.tz) + ' · ' + tzAbbr(t, a.tz),

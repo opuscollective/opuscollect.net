@@ -127,7 +127,7 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
     const ranked = [...shownRels.filter((x) => lead.includes(x.id)).sort((a, b) => lead.indexOf(a.id) - lead.indexOf(b.id)), ...shownRels.filter((x) => !lead.includes(x.id))];
     return {
       ...base,
-      links: can('links') ? base.links : [], releases: worksOpen ? base.releases.filter((x) => shownRels.some((y) => '/r/' + y.id === x.url)) : [], credits: can('credits') ? base.credits : [], featured: can('about') ? base.featured : [],
+      links: can('links') ? base.links : [], releases: worksOpen ? base.releases.filter((x) => shownRels.some((y) => '/r/' + y.id === x.url)) : [], credits: can('credits') ? base.credits : [], featured: base.featured.filter((x) => (links.some((y) => y.url === x.url) ? can('links') : can('about'))),
       years: (can('since') && yearsLine(page.since)) || undefined,
       top: ranked.slice(0, 3).map((x) => ({ id: x.id, title: x.title, url: '/r/' + x.id, cover: mediaUrl(x.coverKey),
         line: [creditLine(x.roles.filter((r) => r !== 'Primary Artist' || !x.own)) || RELEASE_KINDS[x.kind], x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),

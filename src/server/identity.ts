@@ -11,9 +11,10 @@ import { tzForPlace } from '@/lib/place-tz';
 import { ORDER_KEYS, SECTION_KEYS, VIS_KEYS, audienceOf, birthFor, cleanBirth, cleanFacts, cleanVis, dayIn, isAudience, isVisKey, maySee, yearIsImplied, EMPTY_FACTS,
   type Audience, type Birth, type BirthView, type Facts, type Viewer, type VisKey, type VisMap } from '@/lib/profile-identity';
 import { cleanPage, getPageConfig, savePageConfig, type PageConfig } from './page-config';
-import { getMyProfile, saveLinks, saveProfile, saveVisibility, type ProfileData, type SaveInput } from './profiles';
+import { getMyProfile, checkLinks, saveLinks, saveProfile, saveVisibility, type ProfileData, type SaveInput } from './profiles';
 import { ensurePlace } from './places';
 import { hasTable } from './schema';
+import { isBlockedEitherWay } from './connections';
 import { limit } from './ratelimit';
 import { HttpError, now } from './util';
 import type { SessionUser } from './session';
@@ -38,41 +39,52 @@ function wholeVis(stored: VisMap, page: PageConfig, locationHidden: boolean): Vi
 export async function readIdentity(env: Env, p: Pick<ProfileData, 'id' | 'locationVisibility'>): Promise<Identity> {
   const ready = await identityReady(env.DB);
   const r = ready ? await env.DB.prepare('SELECT birth_month, birth_day, birth_year, data, vis, page FROM profile_identity WHERE profile_id = ?').bind(p.id).first<Row>() : null;
-  const page = r?.page ? cleanPage(parse(r.page)) : await getPageConfig(env.WAITLIST, p.id);
+  const page = await pageOf(env, p.id, r), stored = cleanVis(parse(r?.vis));
   return {
-    ready, page, facts: r ? cleanFacts(parse(r.data)) : EMPTY_FACTS, vis: wholeVis(cleanVis(parse(r?.vis)), page, p.locationVisibility === 'hidden'),
+    ready, page, facts: r ? cleanFacts(parse(r.data)) : EMPTY_FACTS, vis: wholeVis(stored, page, p.locationVisibility === 'hidden'),
     birth: r && r.birth_month && r.birth_day ? { month: r.birth_month, day: r.birth_day, year: r.birth_year } : null,
   };
+}
+
+/** The settings kept in the row (its audiences say what is hidden, not the list inside it), else the older KV copy. */
+async function pageOf(env: Env, profileId: string, r: { page: string | null; vis: string } | null): Promise<PageConfig> {
+  if (!r?.page) return getPageConfig(env.WAITLIST, profileId);
+  const page = cleanPage(parse(r.page));
+  return { ...page, hide: hidden(page.hide, cleanVis(parse(r.vis))) };
 }
 
 /** The member's page settings: the copy in the database leads, KV stands in until they first save here. */
 export async function getMemberPage(env: Env, profileId: string): Promise<PageConfig> {
   if (await identityReady(env.DB)) {
-    const r = await env.DB.prepare('SELECT page FROM profile_identity WHERE profile_id = ?').bind(profileId).first<{ page: string | null }>();
-    if (r?.page) return cleanPage(parse(r.page));
+    return pageOf(env, profileId, await env.DB.prepare('SELECT page, vis FROM profile_identity WHERE profile_id = ?').bind(profileId).first<{ page: string | null; vis: string }>());
   }
   return getPageConfig(env.WAITLIST, profileId);
 }
 
-/**
- * Saves the whole page settings. KV keeps a copy for the places that read many members at once (World's "5 yrs"):
- * that copy never holds a start year its owner keeps to connections or to themselves.
- */
+/** The older screens' save (/api/page, travel): only what is sent, and differs from now, is written. */
 export async function saveMemberPage(env: Env, profileId: string, raw: unknown): Promise<PageConfig> {
-  let page = cleanPage(raw);
-  if (!(await identityReady(env.DB))) return savePageConfig(env.WAITLIST, profileId, page);
-  const r = await env.DB.prepare('SELECT vis FROM profile_identity WHERE profile_id = ?').bind(profileId).first<{ vis: string }>();
-  // The older screens only know "shown" and "hidden": showing a section again clears its audience, hiding it keeps a narrower one.
-  const vis = cleanVis(parse(r?.vis));
-  for (const k of SECTION_KEYS) { if (!page.hide.includes(k)) delete vis[k]; else vis[k] ??= 'me'; }
-  await writePage(env, profileId, page, vis);
-  return page;
+  const cur = await getMemberPage(env, profileId), next = cleanPage({ ...cur, ...obj(raw) });
+  if (!(await identityReady(env.DB))) return savePageConfig(env.WAITLIST, profileId, next);
+  const page = Object.fromEntries((Object.keys(next) as (keyof PageConfig)[]).filter((k) => k !== 'hide' && JSON.stringify(next[k]) !== JSON.stringify(cur[k])).map((k) => [k, next[k]]));
+  // Those screens only know shown and hidden: showing a section again opens it to everyone, hiding it keeps it to its owner.
+  const vis: VisMap = {};
+  for (const k of SECTION_KEYS) if (next.hide.includes(k) !== cur.hide.includes(k)) vis[k] = next.hide.includes(k) ? 'me' : 'all';
+  await writeChanges(env, profileId, { page, vis }, { page: next, vis: wholeVis({}, next, false) });
+  return getMemberPage(env, profileId);
 }
 
-async function writePage(env: Env, profileId: string, page: PageConfig, vis: VisMap) {
-  await env.DB.prepare(`INSERT INTO profile_identity (profile_id, vis, page, updated_at) VALUES (?1, ?2, ?3, ?4)
-    ON CONFLICT(profile_id) DO UPDATE SET vis = ?2, page = ?3, updated_at = ?4`).bind(profileId, JSON.stringify(vis), JSON.stringify(page), now()).run();
-  await savePageConfig(env.WAITLIST, profileId, audienceOf(vis, 'since') === 'all' ? page : { ...page, since: 0 });
+/**
+ * Writes changed keys only, merged inside the database, so two saves at once (two tabs, a page being left) never put
+ * back a choice the other one just made. `whole` is what a member's first row starts from.
+ */
+async function writeChanges(env: Env, profileId: string, change: { page?: object; vis?: VisMap; facts?: object }, whole: { page: PageConfig; vis: VisMap }) {
+  await env.DB.prepare(`INSERT INTO profile_identity (profile_id, data, vis, page, updated_at) VALUES (?1, ?2, ?3, ?4, ?7)
+    ON CONFLICT(profile_id) DO UPDATE SET data = json_patch(data, ?2), vis = json_patch(vis, ?5), page = CASE WHEN page IS NULL THEN ?4 ELSE json_patch(page, ?6) END, updated_at = ?7`)
+    .bind(profileId, JSON.stringify(change.facts ?? {}), JSON.stringify(whole.vis), JSON.stringify(whole.page), JSON.stringify(change.vis ?? {}), JSON.stringify(change.page ?? {}), now()).run();
+  // KV keeps a copy for the places that read many members at once (World's "5 yrs"): never a start year its owner narrowed.
+  const r = await env.DB.prepare('SELECT page, vis FROM profile_identity WHERE profile_id = ?').bind(profileId).first<{ page: string | null; vis: string }>();
+  const page = await pageOf(env, profileId, r);
+  await savePageConfig(env.WAITLIST, profileId, audienceOf(cleanVis(parse(r?.vis)), 'since') === 'all' ? page : { ...page, since: 0 });
 }
 
 /* ---------- what one viewer is given ---------- */
@@ -82,7 +94,18 @@ export async function viewerOf(db: D1Database, viewerId: string | null | undefin
   if (!viewerId) return 'public';
   if (viewerId === ownerId) return 'me';
   const r = await db.prepare("SELECT 1 AS ok FROM connections WHERE status = 'accepted' AND ((requester_id = ?1 AND addressee_id = ?2) OR (requester_id = ?2 AND addressee_id = ?1))").bind(viewerId, ownerId).first();
+  if (await isBlockedEitherWay(db, viewerId, ownerId)) return 'blocked';
   return r ? 'connections' : 'all';
+}
+
+/** For the APIs beside the profile (posts, hours, Sounds): may this viewer see that part of this member's profile? */
+export async function mayOpen(db: D1Database, ownerId: string, viewerId: string | null | undefined, k: VisKey): Promise<boolean> {
+  const viewer = await viewerOf(db, viewerId, ownerId);
+  if (viewer === 'me') return true;
+  if (viewer === 'blocked') return false;
+  if (!(await identityReady(db))) return true;
+  const r = await db.prepare("SELECT i.vis FROM profile_identity i JOIN profiles p ON p.id = i.profile_id WHERE p.owner_user_id = ? AND p.kind = 'musician'").bind(ownerId).first<{ vis: string }>();
+  return maySee(cleanVis(parse(r?.vis)), k, viewer);
 }
 
 export interface IdentityView {
@@ -137,8 +160,8 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
  * One autosave: only what is sent changes, and the answer is what is now stored. A refused field (a taken username, a
  * date that is not a date) stops the whole save before anything is written, so the screen and the database agree.
  */
-export async function patchIdentity(env: Env, user: SessionUser, body: Record<string, unknown>): Promise<{ profile: ProfileData; identity: MyIdentity }> {
-  const db = env.DB;
+export async function patchIdentity(env: Env, user: SessionUser, input: Record<string, unknown>): Promise<{ profile: ProfileData; identity: MyIdentity }> {
+  const db = env.DB, body = obj(input);
   await limit(db, `identity-save:${user.id}`, 400, 10 * 60_000);
   const p = await getMyProfile(db, user.id);
   if (!p) throw new HttpError(404, 'Set up your profile first.');
@@ -161,21 +184,19 @@ export async function patchIdentity(env: Env, user: SessionUser, body: Record<st
   const pageIn = obj(body.page);
   if (pageIn.away && !(await ensurePlace(env, String(pageIn.away)))) throw new HttpError(400, 'Choose a city from the list.', 'away');
 
-  // 2. The profile row (names, roles, city, bio, links), with its own checks.
+  // 2. The profile row (names, roles, city, bio, links), with its own checks; links are checked before any of it.
+  const socials = body.socials && typeof body.socials === 'object' ? checkLinks(body.socials) : null;
   const prof: SaveInput = {};
   for (const k of PROFILE_FIELDS) if (k in body) prof[k] = body[k];
   if (Object.keys(prof).length) await saveProfile(env, user, { displayName: p.displayName, primarySpecialty: p.primarySpecialty, placeId: p.placeId, ...prof }, { counted: true });
-  if (body.socials && typeof body.socials === 'object') await saveLinks(db, p.id, body.socials);
+  if (socials) await saveLinks(db, p.id, socials);
   if (visIn.location) await saveVisibility(db, user, { locationVisibility: visIn.location === 'all' ? 'city' : 'hidden' }, { counted: true });
 
-  // 3. This table.
-  const at = now(), clean = cleanVis(vis);
-  const page = cleanPage({ ...cur.page, ...Object.fromEntries(PAGE_KEYS.filter((k) => k in pageIn).map((k) => [k, pageIn[k]])), hide: hidden(cur.page.hide, clean) });
-  const touchesPage = Object.keys(pageIn).length > 0 || Object.keys(visIn).length > 0;
-  await db.prepare(`INSERT INTO profile_identity (profile_id, data, vis, updated_at) VALUES (?1, ?2, ?3, ?4)
-    ON CONFLICT(profile_id) DO UPDATE SET data = json_patch(data, ?2), vis = ?3, updated_at = ?4`).bind(p.id, JSON.stringify(facts), JSON.stringify(clean), at).run();
+  // 3. This table: the changed keys only.
+  const page = cleanPage({ ...cur.page, ...Object.fromEntries(PAGE_KEYS.filter((k) => k in pageIn).map((k) => [k, pageIn[k]])) });
+  const pageChange = Object.fromEntries(PAGE_KEYS.filter((k) => k in pageIn).map((k) => [k, page[k]]));
+  await writeChanges(env, p.id, { facts, vis: visIn as VisMap, page: pageChange }, { page, vis });
   if (birth !== undefined) await db.prepare('UPDATE profile_identity SET birth_month = ?, birth_day = ?, birth_year = ? WHERE profile_id = ?').bind(birth?.month ?? null, birth?.day ?? null, birth?.year ?? null, p.id).run();
-  if (touchesPage) await writePage(env, p.id, page, clean);
 
   const profile = (await getMyProfile(db, user.id))!;
   return { profile, identity: mine(await readIdentity(env, profile)) };

@@ -63,6 +63,7 @@ import '@/styles/feedback.css';
 import FeedKit from '@/components/feed/FeedKit.astro';
 import { socialReady, postsOf, followState, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
+import { hiddenOwners, revokedOwners } from '@/server/directory';
 import { connectionFaces } from '@/server/connection-faces';
 import '@/styles/feed.css';
 export const prerender = false;
@@ -73,7 +74,7 @@ const env = Astro.locals.runtime.env;
 const db = env.DB;
 const query = Astro.url.searchParams;
 const found = await getPublicProfile(db, handle, me?.id ?? null);
-if (!found) {
+if (!found || (!found.isOwner && (await revokedOwners(env)).has(found.ownerId))) {
   Astro.response.status = 404;
   // Empty 404: Astro renders the site's own 404 page (header, footer, both themes).
   return new Response(null, { status: 404, statusText: 'Not found' });
@@ -152,8 +153,9 @@ const liveAct = !live || live.masked ? null : liveSeat === 'host' || liveSeat ==
 const record = await profileReleases(db, ownerId);
 const made = await madeWith(db, record.map((x) => x.id), ownerId);
 // Everyone with a confirmed credit on a work of theirs, once each: who they've actually made work with.
+const notShown = viewer ? await hiddenOwners(env, viewer.id) : await revokedOwners(env);
 const withMap = new Map<string, { name: string; photoKey: string | null; handle?: string | null; role?: string | null; n: number }>();
-for (const m of made.values()) for (const x of m.people) { const k = x.handle ?? x.name; const e = withMap.get(k); if (e) e.n++; else withMap.set(k, { ...x, n: 1 }); }
+for (const m of made.values()) for (const x of m.people) { if (x.uid && notShown.has(x.uid)) continue; const k = x.handle ?? x.name; const e = withMap.get(k); if (e) e.n++; else withMap.set(k, { ...x, n: 1 }); }
 // Most shared works first; each person carries what they did and how many works they share. Real rows only.
 const workedWith = [...withMap.values()].sort((a, b) => b.n - a.n);
 // Bands and other groups this member accepted. Invitations are shown to the member only.

@@ -80,6 +80,7 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
       </header>
       <p class="pe-st" data-st><span role="status" data-st-t></span><button type="button" data-undo hidden>Undo</button><button type="button" data-retry hidden>Retry</button></p>
 
+      {!id.ready && <p class="notice pe-note">Changes can’t be saved right now. Try again later.</p>}
       {!user.emailVerified && <p class="notice pe-note">You’re not in World until your email is confirmed. <a class="link" href="/account">Enter your code</a></p>}
       {p.status !== 'published' && <p class="notice pe-note">Your page is a draft.{missing.length ? ' To publish, add: ' + missing.join(', ') + '.' : ''} <a class="link" href="/account/visibility">Publish it</a></p>}
 
@@ -201,8 +202,8 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
 
         <section class="pe-g" id="links" aria-labelledby="pe-ln">
           <div class="pe-hh"><h2 class="pe-h" id="pe-ln">Links</h2><Vis k="links" a={vis.links} name="Links" /></div>
-          <Socials links={p.links} />
-          <ul class="pe-links" role="list" data-links></ul>
+          <div data-row="socials"><Socials links={p.links} /></div>
+          <div data-row="links"><ul class="pe-links" role="list" data-links></ul></div>
           <button type="button" class="pe-txt" data-add-link>Add your own link</button>
           <div class="pe-list"><div class="pe-f"><a class="pe-row" href="/account/connected"><span class="pe-l">Connected accounts</span><b></b><Fragment set:html={GO} /></a></div></div>
         </section>

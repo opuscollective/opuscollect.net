@@ -21,6 +21,6 @@ export const POST: APIRoute = async ({ locals, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
     const body = await readJson<Record<string, unknown>>(request);
-    return json(body.reset === 'look' ? await resetLook(locals.runtime.env, locals.user) : await patchIdentity(locals.runtime.env, locals.user, body), own);
+    return json(body?.reset === 'look' ? await resetLook(locals.runtime.env, locals.user) : await patchIdentity(locals.runtime.env, locals.user, body), own);
   } catch (e) { return fail(e); }
 };

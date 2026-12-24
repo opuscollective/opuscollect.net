@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     else if (body.action === 'remove') { cities.delete(city); if (away === city) away = ''; }
     else throw new HttpError(400, 'Unknown action.');
     if (cities.size > MAX_CITIES) throw new HttpError(400, `You can mark up to ${MAX_CITIES} cities.`);
-    const saved = await saveMemberPage(env, p.id, { ...page, away, cities: [...cities] });
+    const saved = await saveMemberPage(env, p.id, { away, cities: [...cities] });
     return json(view(home, saved.away, saved.cities, p.displayName));
   } catch (e) { return fail(e); }
 };

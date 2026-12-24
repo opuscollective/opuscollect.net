@@ -145,6 +145,8 @@ function cleanLinks(input: unknown): Partial<Record<LinkKey, string>> {
 }
 
 /** Saves only the member's social links (Customize page). A bare @handle is expanded, unknown hosts are dropped. */
+/** The links, cleaned; a refused one says so before anything else is written. */
+export const checkLinks = (input: unknown) => { try { return cleanLinks(input); } catch (e) { throw e instanceof HttpError ? new HttpError(e.status, e.message, 'socials') : e; } };
 export async function saveLinks(db: D1Database, profileId: string, input: unknown) {
   const links = cleanLinks(input);
   await db.prepare('UPDATE profiles SET links = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(links), now(), profileId).run();

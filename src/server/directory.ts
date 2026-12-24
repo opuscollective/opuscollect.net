@@ -145,9 +145,9 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       name: r.display_name,
       href: `/${r.handle}`,
       photo: mediaUrl(r.photo_key) ?? undefined,
-      art: mediaUrl(r.art_key) ?? undefined,
-      credits: (open('worksCount') && r.credits_n) || undefined,
-      collaborators: (open('collaborators') && r.collab_n) || undefined,
+      art: (open('works') && open('credits') && mediaUrl(r.art_key)) || undefined,
+      credits: (open('worksCount') && open('works') && open('credits') && r.credits_n) || undefined,
+      collaborators: (open('collaborators') && open('works') && open('credits') && r.collab_n) || undefined,
       ...pp,
       primarySpecialty: r.primary_specialty,
       // Only specialties backed by real work show to others (src/lib/specialty-proof.ts); the primary always does.

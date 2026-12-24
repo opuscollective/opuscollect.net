@@ -14,18 +14,19 @@ import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import { pageStyle } from '@/lib/page-style';
 import '@/styles/app.css';
 import '@/styles/profile.css';
+import { revokedOwners } from '@/server/directory';
 export const prerender = false;
 
 const handle = Astro.params.handle ?? '';
 const db = Astro.locals.runtime.env.DB;
 const found = await getPublicProfile(db, handle, Astro.locals.user?.id ?? null);
-if (!found) return Astro.redirect('/world');
+if (!found || (!found.isOwner && (await revokedOwners(Astro.locals.runtime.env)).has(found.ownerId))) return Astro.redirect('/world');
 const { profile: p, isOwner, ownerId } = found;
 // Only what this visitor may see: links, location and work follow the member's own choices.
 const identity = await readIdentity(Astro.locals.runtime.env, p), page = identity.page;
 const { can } = identityFor(identity, p, await viewerOf(db, Astro.locals.user?.id, ownerId));
-const record = await profileReleases(db, ownerId);
-const featured = page.featured === 'none' || !can('works') ? null : record.find((x) => x.id === showcasePicks(page, canShowcase(p.verification)).featured) ?? record[0] ?? null;
+const record = (await profileReleases(db, ownerId)).filter((x) => can(x.own || x.roles.includes('Primary Artist') ? 'works' : 'credits'));
+const featured = page.featured === 'none' ? null : record.find((x) => x.id === showcasePicks(page, canShowcase(p.verification)).featured) ?? record[0] ?? null;
 const roles = p.primarySpecialty ? allSpecialties(p.primarySpecialty, p.specialties).map((s) => SPECIALTIES[s]?.label).filter(Boolean) : [];
 const where = visibleLabel(p.placeId, p.locationVisibility);
 // Where people listen (and the website) stay full buttons; social profiles are the icon row.

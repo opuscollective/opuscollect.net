@@ -39,7 +39,7 @@ export function initProfileEdit(): void {
   /* ---------- saving ---------- */
   const st = document.querySelector<HTMLElement>('[data-st]')!, stT = $('[data-st-t]', st)!, undoB = $('[data-undo]', st)!, retryB = $('[data-retry]', st)!;
   const say = (t: string, o: { undo?: boolean; retry?: boolean } = {}) => { stT.textContent = t; undoB.hidden = !o.undo; retryB.hidden = !o.retry; st.classList.toggle('is-bad', !!o.retry); };
-  let pending: Patch = {}, timer = 0, busy = false, stuck = false, flight: Promise<boolean> = Promise.resolve(true);
+  let pending: Patch = {}, leaving: Patch = {}, timer = 0, busy = false, stuck = false, refused = false, flight: Promise<boolean> = Promise.resolve(true);
   const past: Patch[] = [];
   const waiting = () => Object.keys(pending).length > 0;
   const warn = (e: BeforeUnloadEvent) => { if (waiting() || busy) { e.preventDefault(); e.returnValue = ''; } };
@@ -64,7 +64,7 @@ export function initProfileEdit(): void {
     return out;
   }
   const errAt = (field: string, msg: string) => {
-    const row = $(`[data-row="${({ birth: 'birth', placeId: 'place', away: 'now-in', links: 'links' } as Record<string, string>)[field] ?? field}"]`);
+    const row = $(`[data-row="${({ birth: 'birth', placeId: 'place', away: 'now-in', socials: 'socials', page: 'links' } as Record<string, string>)[field] ?? field}"]`);
     if (!row) { toast(msg, true); return; }
     let e = $('.pe-err', row); if (!e) { e = document.createElement('p'); e.className = 'pe-err'; e.setAttribute('role', 'alert'); row.append(e); }
     e.textContent = msg; row.scrollIntoView({ block: 'nearest' });
@@ -80,28 +80,27 @@ export function initProfileEdit(): void {
     clearTimeout(timer);
     while (busy) await flight;
     if (!waiting()) return true;
-    busy = true; flight = go(isUndo).finally(() => { busy = false; });
+    busy = true; refused = false; flight = go(isUndo).finally(() => { busy = false; });
     return flight;
   }
-  async function go(isUndo: boolean): Promise<boolean> {
-    let again = false;
-    const sent = pending, back = before(sent); pending = {};
-    say('Saving…');
+  async function go(isUndo: boolean, part?: Patch): Promise<boolean> {
+    const sent = part ?? pending, back = before(sent); if (!part) pending = {};
+    leaving = sent; say('Saving…');
     let ok = false;
     try {
       const r = await send(sent), d = await r.json().catch(() => ({})) as State & { error?: string; field?: string };
       if (r.ok) {
-        state = { profile: d.profile, identity: d.identity }; ok = true;
+        state = { profile: d.profile, identity: d.identity }; leaving = {}; ok = true;
         if (!isUndo) { past.push(back); if (past.length > 20) past.shift(); }
-        settle(sent); say('Saved', { undo: past.length > 0 });
+        settle(sent); if (!refused) say('Saved', { undo: past.length > 0 });
       } else if (r.status >= 500 || r.status === 429) { throw new Error(d.error); }
-      else if (d.field && Object.keys(sent).length > 1 && d.field in sent) {
-        // One field was refused: say so there, and let the rest through.
-        const { [d.field]: _drop, ...rest } = sent; errAt(d.field, d.error ?? 'That didn’t save.'); pending = merge(rest, pending); again = true;
-      } else { errAt(d.field ?? Object.keys(sent)[0]!, d.error ?? 'That didn’t save.'); say('Not saved'); if (sent.vis) paintVis(); }
+      else if (Object.keys(sent).length > 1) {
+        // Something in it was refused, and nothing was written: each part goes on its own, so only that one is turned away.
+        ok = true;
+        for (const [k, v] of Object.entries(sent)) ok = (await go(isUndo, { [k]: v })) && ok;
+      } else { errAt(d.field ?? Object.keys(sent)[0]!, d.error ?? 'That didn’t save.'); say('Not saved'); refused = true; leaving = {}; paintVis(); }
     } catch { pending = merge(sent, pending); stuck = true; say('Couldn’t save.', { retry: true }); }
-    if (again) setTimeout(() => void flush(), 0);
-    return ok;
+    leaving = {}; return ok;
   }
   retryB.addEventListener('click', () => { stuck = false; void flush(); });
   window.addEventListener('online', () => { if (stuck) { stuck = false; void flush(); } });
@@ -116,9 +115,11 @@ export function initProfileEdit(): void {
 
   /* ---------- drawing what is stored ---------- */
   const at = (path: string): unknown => { const [g, k] = path.split('.'); return k ? (state.identity as unknown as Record<string, Patch>)[g!]![k] : (state.profile as unknown as Patch)[g!]; };
+  /** What the screen shows: what is stored, unless a newer choice is still on its way. */
+  const audOf = (k: VisKey): Audience => (({ ...(leaving.vis as object), ...(pending.vis as object) } as Partial<Record<VisKey, Audience>>)[k]) ?? state.identity.vis[k];
   function paintVis() {
     $$('[data-vis]').forEach((v) => {
-      const a = state.identity.vis[v.dataset.vis as VisKey], b = $<HTMLButtonElement>('[data-vis-a]', v)!;
+      const a = audOf(v.dataset.vis as VisKey), b = $<HTMLButtonElement>('[data-vis-a]', v)!;
       v.dataset.aud = a; $<HTMLInputElement>('[data-vis-s]', v)!.checked = a !== 'me'; b.hidden = a === 'me'; b.textContent = a === 'connections' ? 'Connections' : 'Everyone';
     });
   }
@@ -147,6 +148,7 @@ export function initProfileEdit(): void {
   /** After a save: only what follows from it. A field being typed in is never touched. */
   function settle(sent: Patch) {
     if ('birth' in sent || 'vis' in sent) paintBirth();
+    if ('vis' in sent) paintVis();
     if ('handle' in sent) document.querySelector<HTMLAnchorElement>('[data-view]')!.href = '/' + state.profile.handle;
     if ('displayName' in sent) window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { name: state.profile.displayName } }));
     refreshPreview();
@@ -198,9 +200,9 @@ export function initProfileEdit(): void {
   /* ---------- who sees it ---------- */
   async function setVis(k: VisKey, a: Audience) {
     const other = k === 'age' ? 'birthday' : k === 'birthday' ? 'age' : null;
-    if (other && a !== 'me' && state.identity.vis[k] === 'me' && state.identity.vis[other] !== 'me' && state.identity.birth?.year
+    if (other && a !== 'me' && audOf(k) === 'me' && audOf(other) !== 'me' && state.identity.birth?.year
       && !(await confirmSheet({ title: 'Show both?', text: 'With your age and your birthday together, people can work out the year you were born.', yes: 'Show both', no: 'Keep one', danger: false }))) { paintVis(); return; }
-    state.identity.vis[k] = a; paintVis(); change({ vis: { [k]: a } }, 250);
+    change({ vis: { [k]: a } }, 250); paintVis();
   }
   form.addEventListener('change', (e) => {
     const s = (e.target as Element).closest<HTMLInputElement>('[data-vis-s]'); if (!s) return;
