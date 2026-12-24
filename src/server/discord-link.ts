@@ -109,6 +109,8 @@ async function saveLink(env: Env, userId: string, who: Who) {
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const before = await myDiscord(env, userId);
   if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
+  // A different Discord starts with automatic status off. The same one (every Continue with Discord comes through here) keeps the choice.
+  if (before && before.id !== id) await import('./studio.ts').then((m) => m.forgetStudio(env, userId)).catch(() => undefined);
   await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, userId);
   const all = withoutMember(await linked(env), userId);
@@ -244,6 +246,7 @@ export async function unlink(env: Env, user: SessionUser) {
   if (mine) {
     await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`);
     await env.WAITLIST.put(ALL_KEY, JSON.stringify(withoutMember(await linked(env), user.id)));
+    await import('./studio.ts').then((m) => m.forgetStudio(env, user.id)).catch(() => undefined);
     await audit(env.DB, user.id, 'discord.unlink');
   }
   return { ok: true as const };

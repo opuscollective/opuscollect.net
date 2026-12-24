@@ -2,7 +2,8 @@
 // Run: node scripts/qa-sessions/mock-discord.mjs [port=8793]   (the Worker's .dev.vars: DISCORD_API_MOCK=http://127.0.0.1:<port>)
 // It keeps Discord-like state in memory (guild, roles, channels with permission overwrites, invites, members, voice states)
 // and answers the endpoints src/server/discord-link.ts uses, with Discord's status codes and error bodies.
-// Control API for the test script under /__ctl/: reset, bot-perms, voice, member, delete-channel, fail, state.
+// Control API for the test script under /__ctl/: reset, bot-perms, voice, member, delete-channel, fail, state,
+// intent { on } (the Presence intent, off after a reset) and presence { user, status, activities } (what Discord shows for someone).
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 
@@ -19,7 +20,7 @@ const newId = () => String(nextId++);
 function fresh() {
   S = {
     roles: [{ id: GUILD, name: '@everyone', permissions: String((1n << 10n) | (1n << 20n)) }, { id: BOT_ROLE, name: 'Opus', permissions: ALL_BOT }],
-    botRoles: [BOT_ROLE], members: new Set([BOT]), channels: [], invites: [], voice: {}, fail: null, usernames: {},
+    botRoles: [BOT_ROLE], members: new Set([BOT]), channels: [], invites: [], voice: {}, fail: null, usernames: {}, intent: false, presence: {},
   };
 }
 fresh();
@@ -55,6 +56,7 @@ async function readBody(req) {
 async function api(method, path, body, res) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); return status; };
   let m;
+  if (method === 'GET' && path === '/applications/@me') return send(200, { id: BOT, name: 'Opus', flags: S.intent ? 1 << 13 : 0 });
   if (method === 'GET' && path === '/users/@me') return send(200, { id: BOT, username: 'Opus', bot: true });
   if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: null });
   if (method === 'POST' && path === '/oauth2/token') return send(200, { access_token: 'mock-token', token_type: 'Bearer' });
@@ -150,6 +152,14 @@ async function ctl(path, body, res) {
     S.voice[u] = { ...(S.voice[u] || {}), channel_id: c.id, ...(body.self_mute !== undefined ? { self_mute: !!body.self_mute } : {}), ...(body.self_deaf !== undefined ? { self_deaf: !!body.self_deaf } : {}) };
     return ok();
   }
+  if (path === '/__ctl/intent') { S.intent = !!body.on; return ok({ intent: S.intent }); }
+  if (path === '/__ctl/presence') {
+    const u = String(body.user);
+    if (body.status === 'offline' || !body.status) delete S.presence[u]; else S.presence[u] = { status: String(body.status), activities: Array.isArray(body.activities) ? body.activities : [] };
+    S.members.add(u);
+    for (const ws of GW.clients) if (ws.identified && ws.presence) gwSend(ws, { op: 0, t: 'PRESENCE_UPDATE', s: ++GW.seq, d: presenceOf(u) });
+    return ok();
+  }
   if (path === '/__ctl/delete-channel') { S.channels = S.channels.filter((c) => c.id !== String(body.id)); for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === String(body.id)) delete S.voice[u]; return ok(); }
   if (path === '/__ctl/fail') { S.fail = body.mode || null; return ok({ mode: S.fail }); }
   if (path === '/__ctl/state') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ...S, members: [...S.members], fail: S.fail })); return 200; }
@@ -159,9 +169,10 @@ async function ctl(path, body, res) {
 // The Gateway (ws://127.0.0.1:<port>/gateway): Hello, Identify, READY, GUILD_CREATE with everyone in voice, heartbeat
 // acks, and a VOICE_STATE_UPDATE for every change to who is in voice, however it happened (control API or a bot move).
 // Control: /__ctl/gateway { close: <code> } drops every connection with that code; /__ctl/gateway {} reports counts.
-const GW = { clients: new Set(), identifies: 0, sent: {}, seq: 0, refuse: 0 };
+const GW = { clients: new Set(), identifies: 0, presenceIdentifies: 0, asked: [], sent: {}, seq: 0, refuse: 0 };
 const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), bot: u === BOT } });
 const voiceOf = (u) => ({ guild_id: GUILD, user_id: u, channel_id: S.voice[u]?.channel_id ?? null, ...stateOf(u), member: memberOf(u) });
+const presenceOf = (u) => ({ user: { id: u }, guild_id: GUILD, status: S.presence[u]?.status ?? 'offline', activities: S.presence[u]?.activities ?? [], client_status: {} });
 const gwSend = (ws, o) => { try { ws.send(JSON.stringify(o)); } catch { /* gone */ } };
 function syncGateway() {
   const now = Object.fromEntries(Object.keys(S.voice).map((u) => [u, JSON.stringify(voiceOf(u))]));
@@ -182,11 +193,17 @@ wss.on('connection', (ws) => {
       GW.identifies++;
       if (GW.refuse) return ws.close(GW.refuse, 'refused');
       if (m.d?.token !== (process.env.MOCK_BOT_TOKEN || 'x')) return ws.close(4004, 'Authentication failed.');
-      if (m.d?.intents !== 129) return ws.close(4014, 'Disallowed intent(s).');
-      ws.identified = true;
+      if (m.d?.intents !== 129 && !(m.d?.intents === 385 && S.intent)) return ws.close(4014, 'Disallowed intent(s).');
+      ws.identified = true; ws.presence = m.d.intents === 385; GW.presenceIdentifies += ws.presence ? 1 : 0;
       gwSend(ws, { op: 0, t: 'READY', s: ++GW.seq, d: { v: 10, session_id: 'mock', guilds: [{ id: GUILD, unavailable: true }] } });
       const us = Object.keys(S.voice);
-      gwSend(ws, { op: 0, t: 'GUILD_CREATE', s: ++GW.seq, d: { id: GUILD, voice_states: us.map((u) => ({ user_id: u, channel_id: S.voice[u].channel_id, ...stateOf(u) })), members: [memberOf(BOT), ...us.map(memberOf)] } });
+      gwSend(ws, { op: 0, t: 'GUILD_CREATE', s: ++GW.seq, d: { id: GUILD, voice_states: us.map((u) => ({ user_id: u, channel_id: S.voice[u].channel_id, ...stateOf(u) })), members: [memberOf(BOT), ...us.map(memberOf)], ...(ws.presence ? { presences: Object.keys(S.presence).map(presenceOf) } : {}) } });
+    }
+    // Request Guild Members for named users: their presence comes back only with the Presence intent.
+    if (m.op === 8 && ws.identified) {
+      const ids = [].concat(m.d?.user_ids ?? []).map(String), found = ids.filter((u) => S.members.has(u));
+      GW.asked.push(...ids);
+      gwSend(ws, { op: 0, t: 'GUILD_MEMBERS_CHUNK', s: ++GW.seq, d: { guild_id: GUILD, members: found.map(memberOf), not_found: ids.filter((u) => !S.members.has(u)), chunk_index: 0, chunk_count: 1, ...(ws.presence && m.d?.presences ? { presences: found.filter((u) => S.presence[u]).map(presenceOf) } : {}) } });
     }
   });
   ws.on('close', () => GW.clients.delete(ws));
@@ -202,7 +219,7 @@ const server = http.createServer(async (req, res) => {
     if (path === '/__ctl/gateway') {
       if ('refuse' in body) GW.refuse = Number(body.refuse) || 0;
       if (body.close) for (const ws of [...GW.clients]) ws.close(Number(body.close), 'test');
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, clients: [...GW.clients].filter((w) => w.identified).length, identifies: GW.identifies })); status = 200;
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, clients: [...GW.clients].filter((w) => w.identified).length, withPresence: [...GW.clients].filter((w) => w.identified && w.presence).length, identifies: GW.identifies, presenceIdentifies: GW.presenceIdentifies, asked: GW.asked })); status = 200;
     }
     else if (path.startsWith('/__ctl/')) { status = await ctl(path, body, res); }
     else if (S.fail === 'down') { /* hang past every timeout, then drop */ await new Promise((r) => setTimeout(r, 15_000)); res.destroy(); status = 0; }

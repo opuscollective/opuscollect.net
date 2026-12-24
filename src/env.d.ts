@@ -42,6 +42,8 @@ interface Env {
   DISCORD_API_MOCK?: string;
   /** "0" switches the Discord listener (src/server/gateway-room.ts) off; the call list then asks Discord every ten seconds. */
   DISCORD_GATEWAY?: string;
+  /** "0" switches automatic status from Discord off (src/server/studio.ts). */
+  DISCORD_PRESENCE?: string;
   /** "1" = accounts can only be created with an invitation (src/server/access.ts). */
   EARLY_ACCESS?: string;
   /** "1" shows confirmation and sign-in codes on screen when no email provider is set. Local only; never production. */
