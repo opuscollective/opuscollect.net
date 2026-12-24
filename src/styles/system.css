@@ -288,22 +288,32 @@ html[data-motion='fluid'] .toast.is-out { animation: toast-out var(--m-hover) va
 
 /* ───────── Feature guidance (src/scripts/guide.ts, src/lib/guide.ts) ─────────
    Three shapes, one voice. A hint is anchored to the thing it describes; an announcement sits in the page and can be
-   put away; an introduction is a sheet (bottom sheet on phones). Guidance is inverted (white on the dark theme, black
-   on the light one) so it is never mistaken for a menu or for content. Only one shows at a time. */
-.hint { position: fixed; z-index: var(--z-hint); top: 0; left: 0; width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 14px 16px 12px; border-radius: 14px; background: var(--text); color: var(--bg); box-shadow: 0 16px 40px -12px var(--shadow-c); }
+   put away; an introduction is a sheet (bottom sheet on phones). A hint is a spotlight: everything but its control is
+   dimmed and blurred (.spot, with a hole cut by guide.ts), a ring lands on the control, and the words are white on
+   both themes so they stand out from the dimmed page. Only one shows at a time. */
+.spot { position: fixed; inset: 0; z-index: calc(var(--z-hint) - 1); background: rgba(10, 10, 10, 0.5); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+.spot__ring { position: fixed; z-index: var(--z-hint); pointer-events: none; box-shadow: 0 0 0 2.5px #fff, 0 0 32px 4px rgba(255, 255, 255, 0.4); }
+.spot[hidden], .spot__ring[hidden] { display: none; }
+html[data-motion='fluid'] .spot { animation: fade-in 220ms var(--m-ease) both; }
+html[data-motion='fluid'] .spot.is-out { opacity: 0; animation: none; transition: opacity 150ms var(--m-ease); }
+html[data-motion='fluid'] .spot__ring { animation: spot-land 420ms cubic-bezier(.2, .9, .25, 1.15) both; }
+@keyframes spot-land { from { opacity: 0; transform: scale(1.7); } }
+.hint { --text: #fff; --bg: #0a0a0a; position: fixed; z-index: var(--z-hint); top: 0; left: 0; width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 14px 16px 12px; border-radius: 14px; background: var(--text); color: var(--bg); box-shadow: 0 16px 40px -12px var(--shadow-c); }
 .hint[hidden] { display: none; }
 .hint__arrow { position: absolute; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
 .hint h3 { margin: 0 0 4px; font-size: var(--fs-ui); font-weight: var(--fw-title); letter-spacing: -0.01em; line-height: 1.25; }
 .hint p { margin: 0; font-size: var(--fs-sub); line-height: 1.45; opacity: 0.82; }
-.hint__acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; margin-right: -8px; }
+.hint__acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 12px; }
 .hint__btn { min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: inherit; font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-title); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
 .hint__btn:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); }
-.hint__btn:focus-visible { outline: 2px solid var(--bg); outline-offset: -2px; }
-.hint__btn--quiet { font-weight: var(--fw-ui); opacity: 0.75; }
+.hint:focus { outline: none; border-radius: 14px; }
+.hint__btn:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; border-radius: var(--r-pill); }
+.hint__btn:not(.hint__btn--quiet) { padding: 0 16px; background: var(--bg); color: var(--text); }
+.hint__btn:not(.hint__btn--quiet):hover { background: color-mix(in srgb, var(--bg) 84%, transparent); }
+@media (hover: none) { .hint__btn { min-height: var(--h-ctl); } }
+.hint__btn--quiet { margin-right: auto; margin-left: -12px; font-weight: var(--fw-ui); opacity: 0.75; }
 html[data-motion='fluid'] .hint:not([hidden]) { animation: hint-in var(--m-menu) var(--m-spring) both; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(var(--hint-from, 6px)); } }
-/* The thing a hint points at gets a soft ring while the hint is up. */
-[data-guide-on] { outline: 2px solid var(--text); outline-offset: 4px; border-radius: var(--r-md); }
 
 .announce { position: relative; display: flex; align-items: flex-start; gap: 14px; margin: 0 0 clamp(20px, 3vw, 28px); padding: 16px 52px 16px 18px; border-radius: var(--r-panel); background: var(--text); color: var(--bg); }
 .announce__t { flex: 1; min-width: 0; }
