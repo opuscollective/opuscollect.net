@@ -1,0 +1,137 @@
+---
+/**
+ * Who someone is, in five seconds (Bogo 2026-12-24): the picture, the name, what they do, where, how long, the numbers,
+ * who they belong to, who you both know, and what to do next. One markup for the three directions; `dir` only changes the
+ * composition (src/styles/profile-header.css). Nothing here decides who may see what: see src/lib/profile-header.ts.
+ * `canvas` (the editor's own preview) draws the empty places a member can fill and marks what can be pressed.
+ */
+import '@/styles/profile-header.css';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import SocialRow from './SocialRow.astro';
+import { socialLinks } from '@/data/socials';
+import { facesHtml } from '@/lib/person';
+import { roleLine, shortCount } from '@/lib/profile-identity';
+import type { Direction, HeaderView } from '@/lib/profile-header';
+interface Props { v: HeaderView; dir?: Direction; canvas?: boolean; locale?: string }
+const { v, dir = 'c', canvas = false, locale = 'en-US' } = Astro.props;
+const ed = (k: string) => (canvas ? k : undefined);
+const { shown: roles, more: rolesMore } = roleLine(v.roles, 4);
+const facts = [
+  v.place && { k: 'place', text: v.place.label, href: v.place.href, title: 'Open in World' },
+  v.nowIn && { k: 'now-in', text: 'Now in ' + v.nowIn.label, href: v.nowIn.href, title: 'Open in World' },
+  v.age !== null && { k: 'age', text: v.age + ' years old', href: null, title: '' },
+  v.birthday && { k: 'birthday', text: v.birthdayToday ? 'Birthday today' : 'Born ' + v.birthday, href: null, title: '' },
+  v.since > 0 && { k: 'since', text: 'Creating since ' + v.since, href: null, title: '' },
+].filter(Boolean) as { k: string; text: string; href: string | null; title: string }[];
+const social = socialLinks(v.links);
+const long = v.bio.length > 180 || v.bio.split('\n').length > 3;
+---
+<header class:list={['pf-hd', { 'has-bn': !!v.banner }]} data-dir={dir}>
+  {(v.banner || canvas) && (
+    <div class:list={['pf-bn', { 'is-empty': !v.banner }]} data-edit={ed('banner')}>
+      {v.banner && <img src={v.banner.src} alt="" width="1600" height="640" decoding="async" fetchpriority="high" style={v.banner.style} data-banner-img />}
+      {v.banner && <i class="pf-bn__dim" style={`opacity:${v.banner.dim / 100}`} data-banner-dim></i>}
+      {!v.banner && <span class="pf-bn__add">Add a banner</span>}
+    </div>
+  )}
+  <div class:list={['pf-hd__av', { 'is-art': v.photoIsArt, 'st-blank': !v.photo }]} data-pid={v.pid} data-face data-edit={ed('photo')} style={`view-transition-name:pf-${v.handle}`}>
+    {v.photo
+      ? <img src={v.photo} alt={v.photoAlt} width="160" height="160" decoding="async" fetchpriority={v.banner ? 'auto' : 'high'} />
+      : <span class="sr-only">No photo yet</span>}
+  </div>
+  <div class="pf-hd__act"><slot name="actions" /></div>
+  <div class="pf-hd__id">
+    <h1 class:list={['pf-hd__name', { 'is-long': v.name.length > 20, 'is-xlong': v.name.length > 34 }]} data-edit={ed('displayName')}>
+      <span dir="auto">{v.name}</span>
+      {v.verified && (
+        <details class="mp__vf">
+          <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={20} /></summary>
+          <div role="note">
+            <b>Opus Verified</b>
+            <p>Given by Opus, one person at a time, for real creative work. It can’t be bought or applied for.</p>
+          </div>
+        </details>
+      )}
+    </h1>
+    <p class="pf-hd__user">@{v.handle}{v.relation && <span class="pf-hd__fy">{v.relation}</span>}</p>
+    {roles.length > 0 && (
+      <p class="pf-hd__roles" data-edit={ed('roles')}>
+        {roles.map((r, i) => <span class={i === 0 ? 'is-main' : undefined}>{r}</span>)}
+        {rolesMore > 0 && <span title={v.roles.slice(4).join(', ')}><span aria-hidden="true">+{rolesMore}</span><span class="sr-only">and {v.roles.slice(4).join(', ')}</span></span>}
+      </p>
+    )}
+    {(v.bio || canvas) && (
+      <div class:list={['pf-hd__bio', { 'is-long': long, 'is-empty': !v.bio }]} data-hbio data-edit={ed('tagline')}>
+        <p dir="auto">{v.bio || 'Say who you are in a line or two'}</p>
+        {long && <button type="button" class="pf-hd__bmore" data-hbio-more aria-expanded="false">more</button>}
+      </div>
+    )}
+  </div>
+  {v.stats.length > 0 && (
+    <ul class="pf-hd__st" role="list" aria-label="At a glance">
+      {v.stats.map((s) => {
+        const full = `${s.n.toLocaleString(locale)} ${s.label}`;
+        const inner = <><b>{shortCount(s.n, locale)}</b><span>{s.label}</span></>;
+        return <li data-stat={s.key}>{s.opens === 'works' ? <button type="button" data-goto-works aria-label={full + '. Open'}>{inner}</button>
+          : s.opens === 'people' ? <button type="button" data-people={s.key} data-of={v.handle} aria-haspopup="dialog" aria-label={full + '. See who'}>{inner}</button>
+          : <div aria-label={full} role="group">{inner}</div>}</li>;
+      })}
+    </ul>
+  )}
+  <div class="pf-hd__ctx">
+    {v.now && (
+      <p class:list={['pf-hd__now', 'is-' + v.now.tone]} role="status">
+        <i aria-hidden="true"></i>
+        {v.now.href ? <a href={v.now.href}>{v.now.label}</a> : <b>{v.now.label}</b>}
+        {v.now.detail && <span>{v.now.detail}</span>}
+        {v.now.href && v.now.act && <a class="btn-app btn-app--sm" href={v.now.href}>{v.now.act}</a>}
+      </p>
+    )}
+    {facts.length > 0 && (
+      <ul class="pf-hd__facts" role="list">
+        {facts.map((f) => <li data-fact={f.k} data-edit={ed(f.k)}>{f.href ? <a href={f.href} title={f.title}>{f.text}</a> : f.text}</li>)}
+      </ul>
+    )}
+    {(v.orgs.length > 0 || v.availability) && (
+      <ul class="pf-hd__facts pf-hd__facts--b" role="list">
+        {v.orgs.slice(0, 2).map((o) => (
+          <li data-edit={ed('orgs')}><a class="pf-hd__org" href={o.href}>{o.photo && <img src={o.photo} alt="" width="20" height="20" loading="lazy" decoding="async" />}<span>{o.role} <b>{o.name}</b></span></a></li>
+        ))}
+        {v.orgs.length > 2 && <li>{v.orgs.length - 2} more</li>}
+        {v.availability && <li class:list={['pf-hd__av8', { 'is-open': v.availability.open }]} data-edit={ed('availability')}>{v.availability.sheet ? <button type="button" data-sheet-open={v.availability.sheet} aria-haspopup="dialog">{v.availability.label}</button> : <span>{v.availability.label}</span>}</li>}
+      </ul>
+    )}
+    {(social.length > 0 || v.custom.length > 0 || v.artist || v.sound) && (
+      <div class="pf-hd__links" data-edit={ed('links')}>
+        {v.sound && (
+          <button type="button" class="pf-hd__snd" data-psound={JSON.stringify(v.sound)} aria-label={`Play ${v.sound.title}`} data-edit={ed('sound')}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="i-play" d="M8 5.500v13l11-6.500z" fill="currentColor"/><path class="i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor"/></svg>
+            <span>{v.sound.title}</span>
+          </button>
+        )}
+        {social.length > 0 && <SocialRow links={v.links} size={20} />}
+        {v.artist && <a class="pf-hd__cl" href={v.artist.href} target="_blank" rel="noopener nofollow"><i class="sp-mark" aria-hidden="true"></i>{v.artist.name}<small>{v.artist.state}</small></a>}
+        {v.custom.map((l) => <a class="pf-hd__cl" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label}<i aria-hidden="true">↗</i></a>)}
+      </div>
+    )}
+    {v.mutual && (
+      <button type="button" class="pf-hd__mut" data-people="mutuals" data-of={v.handle} aria-haspopup="dialog">
+        {v.mutual.people.length > 0 && <Fragment set:html={facesHtml(v.mutual.people, 3)} />}
+        <span>{v.mutual.line}</span>
+      </button>
+    )}
+    {v.together.length > 0 && (
+      <p class="pf-hd__tog">You both worked on {v.together.slice(0, 2).map((w, i) => <>{i > 0 && ', '}<a href={`/r/${w.id}`}>{w.title}</a></>)}{v.together.length > 2 && ` and ${v.together.length - 2} more`}</p>
+    )}
+  </div>
+</header>
+
+<dialog class="sheet ppl" data-people-dlg aria-labelledby="ppl-t">
+  <div class="sheet__head"><h2 id="ppl-t" data-ppl-t></h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close">×</button></div>
+  <div class="sheet__body"><ul class="ppl__l" role="list" data-ppl-l></ul><div data-ppl-s></div><button type="button" class="btn-app btn-app--ghost btn-app--sm ppl__m" data-ppl-m hidden>Show more</button></div>
+</dialog>
+
+<script>
+  import { initProfileHeader } from '@/scripts/profile-header';
+  initProfileHeader();
+</script>

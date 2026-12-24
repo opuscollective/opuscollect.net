@@ -1,0 +1,184 @@
+/* The profile header (src/components/profile/ProfileHeader.astro). One markup, three compositions chosen by `data-dir`:
+   a  Social-first       one centred stack: picture, name, numbers, words, actions. Familiar and quick.
+   b  Cinematic identity the photograph fills the first screen and the name stands on it.
+   c  Opus signature     the photograph as a band, the picture over its edge, and the numbers as a counterweight to the
+                         name. This is what members get.
+   Not scoped, so the preview pages use exactly the same file. */
+.pf-hd { --av: 148px; position: relative; display: grid; min-width: 0; }
+.pf-hd ul { margin: 0; padding: 0; list-style: none; }
+.pf-hd p { margin: 0; }
+.pf-hd button { font: inherit; }
+.pf-hd :is(a, button):focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-xs); }
+
+/* The banner: their photograph, sharp. A soft foot only where words stand on it (b). */
+.pf-bn { position: relative; grid-area: bn; min-width: 0; height: clamp(180px, 21vw, 280px); overflow: hidden; border-radius: var(--r-lg); background: var(--fill); }
+.pf-bn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pf-bn__dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.pf-bn.is-empty { display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line-faint); }
+.pf-bn__add { font-size: var(--fs-sub); color: var(--text-2); }
+
+.pf-hd__av { position: relative; grid-area: av; width: var(--av); aspect-ratio: 1; border-radius: 50%; background-color: var(--surface-sunken); box-shadow: 0 0 0 4px var(--bg); }
+.pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: inherit; }
+.pf-hd__av.is-art { border-radius: var(--r-lg); }
+.pf-hd__av.st-blank::before { width: 30%; max-width: 44px; }
+.pf-hd__av .st-dot { right: 8%; bottom: 8%; width: 18px; height: 18px; box-shadow: 0 0 0 3px var(--bg); }
+
+.pf-hd__act { grid-area: act; display: flex; align-items: center; gap: 8px; }
+.pf-hd__act > .btn-app { min-height: 40px; padding: 0 20px; font-size: var(--fs-sub); white-space: nowrap; }
+.pf-hd__act .mp__more summary.pf-more { width: 40px; height: 40px; box-shadow: none; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+@media (hover: hover) { .pf-hd__act .mp__more summary.pf-more:hover { background: color-mix(in srgb, var(--text) 13%, transparent); } }
+
+.pf-hd__act > [aria-disabled='true'] { cursor: default; }
+.pf-ico { display: none; }
+
+/* Name first, then the handle, what they do, and their own words. */
+.pf-hd__id { grid-area: id; min-width: 0; }
+.pf-hd__name { display: flex; align-items: center; gap: 10px; margin: 0; font-size: clamp(34px, 1.6rem + 1.3vw, 44px); font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.05; }
+.pf-hd__name.is-long { font-size: clamp(28px, 1.4rem + .9vw, 36px); }
+.pf-hd__name.is-xlong { font-size: clamp(24px, 1.2rem + .6vw, 28px); line-height: 1.15; }
+.pf-hd__name > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.pf-hd__user { margin-top: 6px !important; font-size: var(--fs-ui); color: var(--text-3); overflow-wrap: anywhere; }
+.pf-hd__fy { margin-left: 8px; padding: 2px 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 8%, transparent); font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; }
+.pf-hd__roles { margin-top: 14px !important; font-size: var(--fs-body); color: var(--text-2); }
+/* A dot stands before each item and is cut off at the start of a line, so no line ever ends or begins with one. */
+.pf-hd .pf-hd__roles, .pf-hd .pf-hd__facts { overflow-x: clip; margin-left: -4px; padding-left: 4px; }
+.pf-hd__roles { display: flex; flex-wrap: wrap; }
+.pf-hd__roles > span, .pf-hd__facts > li { position: relative; margin-right: 1.15em; }
+.pf-hd__roles > span::before, .pf-hd__facts > li::before { content: '·'; position: absolute; left: -.72em; color: var(--text-3); font-weight: 400; }
+.pf-hd__roles > .is-main { color: var(--text); font-weight: var(--fw-title); }
+.pf-hd__bio { max-width: 54ch; margin-top: 8px; font-size: 1.0625rem; line-height: 1.5; color: var(--text); }
+.pf-hd__bio p { white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
+.pf-hd__bio.is-long:not(.is-open) p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-hd__bio.is-empty { color: var(--text-3); }
+.pf-hd__bmore { position: relative; padding: 0; border: 0; background: none; color: var(--text-2); font-size: var(--fs-sub) !important; font-weight: var(--fw-ui) !important; cursor: pointer; }
+.pf-hd__bmore::after { content: ''; position: absolute; inset: -12px -14px; }
+
+/* The numbers. */
+.pf-hd__st { grid-area: st; display: flex; align-items: flex-start; }
+.pf-hd__st li { min-width: 0; }
+.pf-hd__st :is(button, div) { display: grid; gap: 3px; min-height: 44px; padding: 0 22px; border: 0; background: none; color: inherit; text-align: center; }
+.pf-hd__st button { cursor: pointer; }
+.pf-hd__st b { font-size: 1.5rem; font-weight: var(--fw-title); letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.pf-hd__st span { font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; }
+.pf-hd__st li + li { box-shadow: inset 1px 0 0 var(--line-faint); }
+@media (hover: hover) { .pf-hd__st button:hover span { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+
+/* Everything true about them, said once each, as sentences and not as chips. */
+.pf-hd__ctx { grid-area: ctx; display: grid; justify-items: start; gap: 10px; min-width: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--text-2); }
+.pf-hd__ctx a, .pf-hd__ctx button { color: inherit; text-decoration: none; }
+.pf-hd__ctx button { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+@media (hover: hover) { .pf-hd__facts :is(a, button):hover, .pf-hd__tog a:hover, .pf-hd__cl:hover, .pf-hd__mut:hover span:last-child, .pf-hd__now a:hover { color: var(--text) !important; text-decoration: underline !important; text-underline-offset: 3px; } }
+.pf-hd__facts { display: flex; flex-wrap: wrap; row-gap: 4px; }
+.pf-hd__facts > li { min-width: 0; overflow-wrap: anywhere; }
+.pf-hd__facts + .pf-hd__facts--b { margin-top: -4px; }
+.pf-hd__facts b { font-weight: var(--fw-title); color: var(--text); }
+.pf-hd__org { display: inline-flex; align-items: center; gap: 7px; vertical-align: top; }
+.pf-hd__org img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
+.pf-hd__av8.is-open > :first-child::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--c-live, #9fcaa9); vertical-align: .1em; }
+.pf-hd__now { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.pf-hd__now > i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.pf-hd__now.is-live > i { background: var(--now, #e5484d); } .pf-hd__now.is-open > i { background: var(--c-live, #9fcaa9); }
+.pf-hd__now > :is(a:not(.btn-app), b) { color: var(--text); font-weight: var(--fw-title); }
+.pf-hd__now .btn-app { margin-left: 4px; color: var(--btn-ink, var(--bg)); text-decoration: none !important; }
+.pf-hd__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-width: 100%; }
+.pf-hd__links .soc { justify-content: flex-start; gap: 0; margin: 0 0 0 -11px; }
+.pf-hd .pf-hd__links .soc.soc a { width: 42px; height: 42px; box-shadow: none; color: var(--text-2); }
+.pf-hd__cl { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 100%; color: var(--text) !important; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+.pf-hd__cl i { font-style: normal; color: var(--text-3); } .pf-hd__cl small { font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
+.pf-hd__snd { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 260px); min-height: 38px; padding: 0 16px 0 11px !important; border-radius: var(--r-pill) !important; background: color-mix(in srgb, var(--text) 8%, transparent) !important; color: var(--text) !important; font-size: var(--fs-sub) !important; font-weight: var(--fw-ui) !important; }
+.pf-hd__snd[hidden] { display: none; }
+.pf-hd__snd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pf-hd__snd svg { flex: none; }
+.pf-hd__snd .i-pause, .pf-hd__snd[data-playing] .i-play { display: none; } .pf-hd__snd[data-playing] .i-pause { display: block; }
+.pf-hd__mut { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; font-size: var(--fs-sub); }
+.pf-hd__tog { font-size: var(--fs-sub); } .pf-hd__tog a { color: var(--text); font-weight: var(--fw-ui); }
+
+/* The Verified note. */
+.mp__vf { position: relative; flex: none; display: grid; font-size: var(--fs-sub); font-weight: 400; letter-spacing: 0; line-height: 1.5; color: var(--text-2); }
+.mp__vf summary { position: relative; display: grid; place-items: center; border-radius: 50%; list-style: none; cursor: pointer; }
+.mp__vf summary::after { content: ''; position: absolute; inset: -12px; }
+.mp__vf summary::-webkit-details-marker { display: none; }
+.mp__vf summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.mp__vf > div { position: absolute; z-index: 6; top: calc(100% + 10px); left: 50%; width: min(280px, 72vw); padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); transform: translateX(-50%); text-align: left; }
+.mp__vf b { display: block; margin-bottom: 4px; color: var(--text); font-weight: var(--fw-ui); }
+
+/* The people behind a number. */
+.ppl__l { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ppl__l li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.ppl__l li > .person { flex: 1; min-width: 0; } .ppl__l li > small { flex: none; color: var(--text-3); font-size: var(--fs-meta); }
+.ppl .sheet__body { min-height: min(320px, 50dvh); }
+.ppl__sk { justify-content: flex-start !important; } .ppl__sk i:first-child { width: 40px; height: 40px; border-radius: 50%; } .ppl__sk i:last-child { width: 45%; height: 14px; border-radius: 4px; }
+.ppl__m { margin-top: 12px; }
+
+/* ───────── c · Opus signature ───────── */
+.pf-hd[data-dir='c'] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 36px);
+  grid-template-areas: 'av id act' 'av id st' 'av ctx ctx'; grid-template-rows: auto 1fr auto; }
+.pf-hd[data-dir='c'] .pf-hd__ctx { margin-top: 16px; }
+.pf-hd[data-dir='c'] .pf-hd__st { justify-self: end; align-self: end; } .pf-hd[data-dir='c'] .pf-hd__st li:last-child > * { padding-right: 0; }
+.pf-hd[data-dir='c'] .pf-hd__act { justify-self: end; }
+.pf-hd[data-dir='c'].has-bn, .pf-hd[data-dir='c']:has(.pf-bn) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: none;
+  grid-template-areas: 'bn bn bn' 'av . act' 'id id st' 'ctx ctx ctx'; }
+.pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__av { margin: calc(var(--av) * -.56) 0 0 24px; }
+.pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__act { margin-top: 16px; align-self: start; }
+.pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__id { margin-top: 16px; }
+.pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__st { align-self: start; margin-top: 22px; }
+
+/* ───────── a · Social-first ───────── */
+.pf-hd[data-dir='a'] { --av: 128px; justify-items: center; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'av' 'id' 'st' 'act' 'ctx'; text-align: center; }
+.pf-hd[data-dir='a']:has(.pf-bn) { grid-template-areas: 'bn' 'av' 'id' 'st' 'act' 'ctx'; }
+.pf-hd[data-dir='a'] .pf-bn { width: 100%; height: clamp(120px, 13vw, 180px); }
+.pf-hd[data-dir='a']:has(.pf-bn) .pf-hd__av { margin-top: calc(var(--av) * -.5); }
+.pf-hd[data-dir='a'] .pf-hd__id { margin-top: 14px; } .pf-hd[data-dir='a'] .pf-hd__name { justify-content: center; font-size: 30px; } .pf-hd[data-dir='a'] .pf-hd__name.is-long { font-size: 26px; }
+.pf-hd[data-dir='a'] .pf-hd__bio { margin-inline: auto; }
+.pf-hd[data-dir='a'] .pf-hd__st { margin-top: 20px; } .pf-hd[data-dir='a'] .pf-hd__st li + li { box-shadow: none; }
+.pf-hd[data-dir='a'] .pf-hd__act { margin-top: 18px; }
+.pf-hd[data-dir='a'] .pf-hd__ctx { justify-items: center; margin-top: 18px; } .pf-hd[data-dir='a'] :is(.pf-hd__facts, .pf-hd__links, .pf-hd__now) { justify-content: center; } .pf-hd[data-dir='a'] .pf-hd__links .soc { margin: 0; }
+
+/* ───────── b · Cinematic identity ───────── */
+.pf-hd[data-dir='b'] { --av: 76px; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 20px; grid-template-areas: 'av id st' 'ctx ctx act'; row-gap: 20px; align-items: end; }
+.pf-hd[data-dir='b'] .pf-hd__name { font-size: clamp(44px, 6vw, 88px); line-height: .98; } .pf-hd[data-dir='b'] .pf-hd__name.is-long { font-size: clamp(34px, 4.2vw, 56px); } .pf-hd[data-dir='b'] .pf-hd__name.is-xlong { font-size: clamp(26px, 3vw, 40px); }
+.pf-hd[data-dir='b'] .pf-hd__act { align-self: start; }
+.pf-hd[data-dir='b']:has(.pf-bn) { grid-template-rows: auto auto auto; }
+.pf-hd[data-dir='b']:has(.pf-bn) .pf-bn { grid-area: 1 / 1 / 2 / -1; height: clamp(440px, 46vw, 620px); }
+.pf-hd[data-dir='b']:has(.pf-bn) :is(.pf-hd__av, .pf-hd__id, .pf-hd__st) { position: relative; z-index: 1; grid-row: 1; align-self: end; margin-bottom: 32px; color: #fff; --text: #fff; --text-2: rgb(255 255 255 / .84); --text-3: rgb(255 255 255 / .7); --line-faint: rgb(255 255 255 / .28); }
+.pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__av { grid-column: 1; margin-left: 32px; box-shadow: 0 0 0 2px rgb(255 255 255 / .9); } .pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__id { grid-column: 2; } .pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__st { grid-column: 3; margin-right: 10px; }
+.pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__ctx { grid-area: 2 / 1 / 3 / 3; } .pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__act { grid-area: 2 / 3 / 3 / 4; }
+.pf-hd[data-dir='b'] .pf-bn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / .8)); }
+
+/* Between: the numbers go under the words before anything is squeezed. */
+@media (max-width: 1100px) {
+  .pf-hd[data-dir='c'] { --av: 128px; grid-template-areas: 'av id act' 'av st st' 'av ctx ctx'; grid-template-rows: auto; }
+  .pf-hd[data-dir='c'] .pf-hd__st { justify-self: start; margin: 18px 0 0 -22px; } .pf-hd[data-dir='c'] .pf-hd__st li:last-child > * { padding-right: 22px; }
+  .pf-hd[data-dir='c']:has(.pf-bn) { grid-template-areas: 'bn bn bn' 'av . act' 'id id id' 'st st st' 'ctx ctx ctx'; }
+  .pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__st { margin-top: 18px; }
+}
+/* Phones. */
+@media (max-width: 640px) {
+  .pf-hd { --av: 96px; }
+  .pf-hd .pf-bn { height: auto; aspect-ratio: 12 / 5; margin-inline: calc(var(--gutter) * -1); border-radius: 0; }
+  .pf-hd[data-dir='a'] .pf-bn { width: calc(100% + var(--gutter) * 2); height: auto; }
+  .pf-hd__name, .pf-hd[data-dir='a'] .pf-hd__name { font-size: 28px; gap: 8px; } .pf-hd__name.is-long, .pf-hd[data-dir='a'] .pf-hd__name.is-long { font-size: 24px; } .pf-hd__name.is-xlong { font-size: 21px; }
+  .pf-hd__user { margin-top: 4px !important; } .pf-hd__roles { margin-top: 10px !important; } .pf-hd__bio { margin-top: 6px; font-size: var(--fs-body); }
+  .pf-hd__st b { font-size: 1.25rem; } .pf-hd__st :is(button, div) { padding: 0 6px; align-content: center; }
+  .pf-hd__facts a, .pf-hd__facts button { position: relative; } .pf-hd__facts :is(a, button)::after { content: ''; position: absolute; inset: -11px 0; }
+  .pf-hd__mut { min-height: 44px; margin-block: -6px; } .pf-hd__links .soc a { width: 44px; height: 44px; }
+  .pf-hd__act { width: 100%; }
+  .pf-hd__act > .btn-app { position: relative; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 10px; } .pf-hd__act .mp__more summary.pf-more { width: 44px; height: 44px; }
+  .pf-hd__act > .pf-msg.btn-app--soft { flex: 0 0 44px; } .pf-hd__act > .pf-msg.btn-app--soft .pf-ico { display: block; } .pf-hd__act > .pf-msg.btn-app--soft .pf-lbl { display: none; }
+  /* c: the numbers stand beside the picture, so who, how much and what to do are one screen. */
+  .pf-hd[data-dir='c'] { --av: 96px; column-gap: 14px; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'av st' 'id id' 'act act' 'ctx ctx'; }
+  .pf-hd[data-dir='c']:has(.pf-bn) { column-gap: 14px; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'bn bn' 'av st' 'id id' 'act act' 'ctx ctx'; }
+  .pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__av { margin: calc(var(--av) * -.42) 0 0; }
+  .pf-hd[data-dir='c'] .pf-hd__st, .pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__st { justify-self: stretch; align-self: center; margin: 0; } .pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__st { align-self: end; margin-top: 10px; }
+  .pf-hd[data-dir='c'] .pf-hd__st li { flex: 1 1 0; } .pf-hd[data-dir='c'] .pf-hd__st li > :is(button, div) { width: 100%; padding: 0; }
+  .pf-hd[data-dir='c'] .pf-hd__id, .pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__id { margin-top: 12px; }
+  .pf-hd[data-dir='c'] .pf-hd__act, .pf-hd[data-dir='c']:has(.pf-bn) .pf-hd__act { justify-self: stretch; margin-top: 16px; }
+  .pf-hd[data-dir='c'] .pf-hd__ctx { margin-top: 16px; }
+  .pf-hd[data-dir='a'] { --av: 104px; } .pf-hd[data-dir='a'] .pf-hd__st li > :is(button, div) { padding: 0 16px; }
+  .pf-hd[data-dir='b'], .pf-hd[data-dir='b']:has(.pf-bn) { --av: 56px; column-gap: 14px; row-gap: 16px; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'av id' 'st st' 'act act' 'ctx ctx'; grid-template-rows: none; }
+  .pf-hd[data-dir='b']:has(.pf-bn) .pf-bn { grid-area: 1 / 1 / 2 / -1; height: auto; aspect-ratio: 4 / 5; }
+  .pf-hd[data-dir='b']:has(.pf-bn) :is(.pf-hd__av, .pf-hd__id) { margin-bottom: 20px; margin-left: 0; } .pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__st { grid-area: st; margin: 0; color: inherit; --text: inherit; --text-2: inherit; }
+  .pf-hd[data-dir='b'] .pf-hd__name { font-size: 40px; } .pf-hd[data-dir='b'] .pf-hd__name.is-long { font-size: 30px; }
+  .pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__ctx { grid-area: ctx; } .pf-hd[data-dir='b']:has(.pf-bn) .pf-hd__act { grid-area: act; }
+  .pf-hd .mp__vf { margin: -12px 0 -12px -12px; }
+  .mp__vf > div { position: fixed; left: 20px; right: 20px; top: auto; bottom: calc(var(--tabs-h, 0px) + 24px + env(safe-area-inset-bottom)); width: auto; transform: none; }
+}

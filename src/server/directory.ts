@@ -11,6 +11,8 @@
  */
 import { proofLine, sinceIndex } from './page-config';
 import { hasInWorld, hasTable } from './schema';
+import { narrowed } from './identity';
+import { maySee, type VisKey } from '@/lib/profile-identity';
 import { HIRE_ENABLED } from '@/lib/features';
 import { MIN_LOCALITY_GROUP } from '@/data/places';
 import type { MusicianListing, StudioListing, OrganizationListing, Listing, StudioType, StudioVerification, GeoPoint, LocationVisibility } from '@/types/directory';
@@ -131,7 +133,10 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
     ORDER BY pub.updated_at DESC
     LIMIT 5000`).bind(...(onlyId ? [onlyId] : [])).all<Row>();
 
+  // A list is drawn for everyone on Opus: a fact its owner keeps to connections or to themselves is not in it.
+  const vis = await narrowed(db, onlyId);
   return results.filter((r) => !hide?.has(r.owner_user_id)).map((r) => {
+    const v = vis.get(r.id), open = (k: VisKey) => !v || maySee(v, k, 'all');
     const pp = publicPlace(r, r.show_on_map !== 0);
     return {
       id: r.id,
@@ -141,13 +146,13 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       href: `/${r.handle}`,
       photo: mediaUrl(r.photo_key) ?? undefined,
       art: mediaUrl(r.art_key) ?? undefined,
-      credits: r.credits_n || undefined,
-      collaborators: r.collab_n || undefined,
+      credits: (open('worksCount') && r.credits_n) || undefined,
+      collaborators: (open('collaborators') && r.collab_n) || undefined,
       ...pp,
       primarySpecialty: r.primary_specialty,
       // Only specialties backed by real work show to others (src/lib/specialty-proof.ts); the primary always does.
-      specialties: backedOnly((r.specialties ? r.specialties.split(',') : []) as Specialty[], { roles: r.roles_have ? r.roles_have.split(',') : [], photos: r.photos_n ?? 0, links: r.links_n ?? 0 }),
-      genres: r.genres ? r.genres.split('|') : [],
+      specialties: !open('roles') ? [] : backedOnly((r.specialties ? r.specialties.split(',') : []) as Specialty[], { roles: r.roles_have ? r.roles_have.split(',') : [], photos: r.photos_n ?? 0, links: r.links_n ?? 0 }),
+      genres: r.genres && open('genres') ? r.genres.split('|') : [],
       verification: r.verification === 'verified' ? 'verified' : 'none',
       forHire: HIRE_ENABLED && r.hire_n > 0,
       highlight: SELF_ACHIEVEMENTS_SHOWN ? firstAchievement(r.achievements) : undefined,

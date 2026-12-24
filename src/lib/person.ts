@@ -15,6 +15,7 @@ export interface PersonView {
   line?: string | null;
   /** A second, quieter line (real counts only). */
   note?: string | null;
+  verified?: boolean;
 }
 export interface PersonOpts { size?: 'sm' | 'md' | 'lg' | 'xl'; stack?: boolean; className?: string; title?: string; /** Profile id: marks the person for live status (live-status.ts) and the picture as its face. */ pid?: string | null }
 
@@ -26,7 +27,7 @@ export const facePic = (photo?: string | null, label = '', face = false) =>
 
 export function personHtml(p: PersonView, o: PersonOpts = {}): string {
   const cls = ['person', o.size && o.size !== 'md' ? `person--${o.size}` : '', o.stack ? 'person--stack' : '', o.className ?? ''].filter(Boolean).join(' ');
-  const inner = facePic(p.photo, '', !!o.pid) + `<span class="person__t"><b>${esc(p.name)}</b>${p.line ? `<small>${esc(p.line)}</small>` : ''}${p.note ? `<small class="person__n">${esc(p.note)}</small>` : ''}</span>`;
+  const inner = facePic(p.photo, '', !!o.pid) + `<span class="person__t"><b>${esc(p.name)}${p.verified ? SEAL_SVG : ''}</b>${p.line ? `<small>${esc(p.line)}</small>` : ''}${p.note ? `<small class="person__n">${esc(p.note)}</small>` : ''}</span>`;
   const title = (o.title ? ` title="${esc(o.title)}"` : '') + (o.pid ? ` data-pid="${esc(o.pid)}"` : '');
   return p.href ? `<a class="${cls}" href="${esc(p.href)}"${title}>${inner}</a>` : `<span class="${cls}"${title}>${inner}</span>`;
 }

@@ -1,5 +1,5 @@
 ---
-/** Customize your page: tagline, featured work, link buttons, section order. The same settings drive your profile and your link-in-bio page. */
+/** Customize a GROUP's page (?group=<handle>); a member's own is /account/profile. Before that it was for both: tagline, featured work, link buttons, section order. The same settings drive your profile and your link-in-bio page. */
 import { SOCIALS, handleOf, handleShape } from '@/data/socials';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getMyProfile } from '@/server/profiles';
@@ -21,6 +21,8 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/page');
 const env = Astro.locals.runtime.env;
 const groupHandle = Astro.url.searchParams.get('group');
+// A member's own page is edited on one screen, Edit profile; this one is for groups.
+if (!groupHandle) return Astro.redirect('/account/profile');
 const clan = groupHandle ? await getClanByHandle(env.DB, groupHandle) : null;
 if (groupHandle && (!clan || !(await isClanAdmin(env.DB, clan, user.id)))) return Astro.redirect('/clans/mine');
 const p = clan ? { id: clan.id, handle: clan.handle } : await getMyProfile(env.DB, user.id);

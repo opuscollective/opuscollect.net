@@ -7,7 +7,7 @@
 import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { SOCIALS } from '@/data/socials';
 import { connectionCount } from './messages';
-import type { Listing } from '@/types/directory';
+import type { Listing, LocationVisibility } from '@/types/directory';
 import { madeWith, profileReleases } from './releases';
 import { RELEASE_KINDS } from '@/data/music';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
@@ -16,7 +16,9 @@ import { hiddenOwners, publicClans, publicMusicians, publicStudios, withProof } 
 import { membershipsOf, roster } from './clans';
 import { money } from '@/lib/booking-time';
 import { feedbackReady, tracksBy } from './feedback';
-import { getPageConfig, yearsLine } from './page-config';
+import { yearsLine } from './page-config';
+import { identityFor, readIdentity, viewerOf } from './identity';
+
 
 export interface PreviewLink { key: string; label: string; url: string }
 export interface PreviewService { name: string; detail: string; price: string; description: string }
@@ -77,14 +79,14 @@ const platformOf = (url: string) => {
   } catch { return ''; }
 };
 
-interface DetailRow { owner_user_id: string; bio: string; cover_key: string | null; links: string; credits: string; achievements: string; portfolio: string }
+interface DetailRow { owner_user_id: string; location_visibility: LocationVisibility | null; bio: string; cover_key: string | null; links: string; credits: string; achievements: string; portfolio: string }
 
 /** The card names at most two credits on a work, then "+N more"; every credit is on the work's own page and the full profile. */
 export const creditLine = (roles: string[]) => roles.slice(0, 2).join(', ') + (roles.length > 2 ? ` +${roles.length - 2} more` : '');
 
 async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promise<ProfileDetail | null> {
   const db = env.DB;
-  const r = await db.prepare("SELECT owner_user_id, bio, cover_key, links, credits, achievements, portfolio FROM profiles WHERE id = ? AND status = 'published'").bind(l.id).first<DetailRow>();
+  const r = await db.prepare("SELECT owner_user_id, location_visibility, bio, cover_key, links, credits, achievements, portfolio FROM profiles WHERE id = ? AND status = 'published'").bind(l.id).first<DetailRow>();
   if (!r) return null;
   const own = !!viewerId && viewerId === r.owner_user_id;
   const rels = l.kind === 'musician' ? await profileReleases(db, r.owner_user_id).catch(() => []) : [];
@@ -108,29 +110,34 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
     services: [] as PreviewService[], equipment: [] as string[], projects: [] as string[],
   };
   if (l.kind === 'musician') {
+    // The member's own choices of who sees what (src/server/identity.ts). Age and birthday are never on a card.
+    const id = await readIdentity(env, { id: l.id, locationVisibility: r.location_visibility ?? 'city' }), page = id.page;
+    const { can } = identityFor(id, { placeId: null }, await viewerOf(db, viewerId, r.owner_user_id));
+    const worksOpen = can('works') || can('credits');
+    const shownRels = rels.filter((x) => can(x.own || x.roles.includes('Primary Artist') ? 'works' : 'credits'));
     // What answers "would I work with them?": their line, a song to hear, who they've made work with, their groups.
-    const [page, song, made, groups] = await Promise.all([
-      getPageConfig(env.WAITLIST, l.id).catch(() => null),
+    const [song, made, groups] = await Promise.all([
       feedbackReady(db).then((ok) => (ok ? tracksBy(db, r.owner_user_id, null, 1) : [])).catch(() => []),
       madeWith(db, rels.map((x) => x.id), r.owner_user_id),
       membershipsOf(db, r.owner_user_id).catch(() => []),
     ]);
     const seen = new Map<string, { name: string; photo: string | null }>();
     for (const m of made.values()) for (const x of m.people) if (!seen.has(x.name)) seen.set(x.name, { name: x.name, photo: mediaUrl(x.photoKey) });
-    const lead = [...(page?.essentials ?? []), page?.featured ?? ''];
-    const ranked = [...rels.filter((x) => lead.includes(x.id)).sort((a, b) => lead.indexOf(a.id) - lead.indexOf(b.id)), ...rels.filter((x) => !lead.includes(x.id))];
+    const lead = [...page.essentials, page.featured ?? ''];
+    const ranked = [...shownRels.filter((x) => lead.includes(x.id)).sort((a, b) => lead.indexOf(a.id) - lead.indexOf(b.id)), ...shownRels.filter((x) => !lead.includes(x.id))];
     return {
       ...base,
-      years: yearsLine(page?.since ?? 0) || undefined,
+      links: can('links') ? base.links : [], releases: worksOpen ? base.releases.filter((x) => shownRels.some((y) => '/r/' + y.id === x.url)) : [], credits: can('credits') ? base.credits : [], featured: can('about') ? base.featured : [],
+      years: (can('since') && yearsLine(page.since)) || undefined,
       top: ranked.slice(0, 3).map((x) => ({ id: x.id, title: x.title, url: '/r/' + x.id, cover: mediaUrl(x.coverKey),
         line: [creditLine(x.roles.filter((r) => r !== 'Primary Artist' || !x.own)) || RELEASE_KINDS[x.kind], x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),
-      worksTotal: rels.length,
-      tagline: page?.tagline || undefined,
+      worksTotal: worksOpen && can('worksCount') ? shownRels.length : undefined,
+      tagline: page.tagline || undefined,
       song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,
-      workedWith: seen.size ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
-      groups: groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })),
-      // The count is the member's to show: with Connections switched off on their page nobody else is sent it.
-      connections: own || (page && !page.hide.includes('connections')) ? await connectionCount(db, r.owner_user_id).catch(() => undefined) : undefined,
+      workedWith: seen.size && can('collaborators') ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
+      groups: can('orgs') ? groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })) : undefined,
+      // The count is the member's to show: with Connections kept to themselves nobody else is sent it.
+      connections: can('connections') ? await connectionCount(db, r.owner_user_id).catch(() => undefined) : undefined,
       // Their own card: nobody connects with themselves. The owner edits, or opens the page everyone else sees.
       own: own || undefined,
       actions: {

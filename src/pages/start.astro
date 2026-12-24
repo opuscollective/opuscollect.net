@@ -18,7 +18,7 @@ import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { INTENTS } from '@/lib/intent';
 import { hasTable } from '@/server/schema';
 import { MEMBER_LANDING } from '@/lib/features';
-import { getPageConfig } from '@/server/page-config';
+import { getMemberPage } from '@/server/identity';
 import { PROFILE_LINK_NOTE } from '@/lib/link-copy';
 import '@/styles/app.css';
 export const prerender = false;
@@ -38,7 +38,7 @@ const canPublish = user.emailVerified;
 const stillMissing = profile && !live ? missingForPublish(profile, true) : [];
 // 1 You (the form) · 2 Confirm (check your email, or one tap to go live once confirmed) · 3 Live
 const step = live ? 3 : !profile ? 1 : !canPublish ? 2 : stillMissing.length ? 1 : 2;
-const since = profile ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, profile.id).catch(() => null))?.since ?? 0 : 0;
+const since = profile ? (await getMemberPage(Astro.locals.runtime.env, profile.id).catch(() => null))?.since ?? 0 : 0;
 
 // The Releases step: asked once after the page goes live, while Spotify's catalogue is on. KV relstep:<userId> is
 // 'done' or 'later'; a member who already linked their artist page has been through it.

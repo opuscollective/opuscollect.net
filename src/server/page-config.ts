@@ -4,6 +4,7 @@
  */
 import { cleanBannerY } from '@/lib/banner';
 import { customRole } from '@/data/taxonomy';
+import { cleanTagline } from '@/lib/profile-identity';
 
 /** Only a role that is not already on the list is kept as typed (a listed one is chosen in the picker instead). */
 const cleanRole = (v: unknown) => { const r = customRole(v); return r && 'label' in r ? r.label : ''; };
@@ -11,8 +12,9 @@ import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
 
-export const PAGE_SECTIONS: Record<string, string> = { works: 'Discography', journey: 'Level and achievements', credits: 'Credits', about: 'Highlights',
-  demos: 'Sounds', photos: 'Photos', availability: 'Availability', posts: 'Posts', cities: 'Cities',
+/** In the order a new page has them. Who sees each one is `vis` in src/server/identity.ts; `hide` lists those not open to everyone. */
+export const PAGE_SECTIONS: Record<string, string> = { works: 'Discography', demos: 'Sounds', credits: 'Credits', posts: 'Posts', about: 'Highlights', photos: 'Photos',
+  availability: 'Availability', collaborators: 'Works with', journey: 'Level and achievements', cities: 'Cities',
   // Who a member is connected to: the faces and the count. Off = only they see them (mutuals are still shown to the people who share them).
   connections: 'Connections' };
 /** Groups arrange their own sections. */
@@ -51,12 +53,12 @@ export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); ret
 /** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
 export const yearsLine = (since: number) => creatingSince(since);
 
-export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50, role: '' };
+export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: Object.keys(PAGE_SECTIONS), hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50, role: '' };
 
 export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_SECTIONS): PageConfig {
   const keys = Object.keys(sections);
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const tagline = String(o.tagline ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
+  const tagline = cleanTagline(o.tagline);
   // A release id, `demo:<id>` for a sound, `hl:<id>` for a highlight, or `none`: nothing is featured (Bogo 2026-12-21). null = automatic.
   const featured = typeof o.featured === 'string' && /^(demo:|hl:)?[\w-]{1,40}$/.test(o.featured) ? o.featured : null;
   const links: PageLink[] = [];

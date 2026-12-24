@@ -72,7 +72,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const res = await next();
   res.headers.set('x-content-type-options', 'nosniff');
   if (!res.headers.has('referrer-policy')) res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-  res.headers.set('x-frame-options', 'DENY');
+  // Nobody may frame Opus, and Opus frames only one thing: a member's own profile inside its editor's preview.
+  res.headers.set('x-frame-options', ctx.url.searchParams.get('embed') === '1' ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
   if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');
   return res;

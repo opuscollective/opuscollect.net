@@ -97,12 +97,7 @@ export const GUIDES: GuideItem[] = [
     title: 'Connections are your people',
     body: 'Connecting is mutual. You see when each other is online, and you can share sounds with your connections alone.',
   },
-  {
-    id: 'tour-profile', version: 1, kind: 'hint', tour: true, order: 6,
-    anchor: '.btn-app[href$="?edit=1"]',
-    title: 'This page is your portfolio',
-    body: 'Add your releases, credits and photos, and choose what leads. It’s what people see before they connect.',
-  },
+  // The hint beside Edit profile is gone (Bogo 2026-12-24): the owner's own page carries one quiet next step instead.
   // 'demos-private' (a hint about Demos on Home and Discover) was removed in the 2026-12-14 mobile pass: Discover's
   // "Upload demo" action says what Demos is, and who can hear a Demo is decided (and explained) on the upload page.
   {

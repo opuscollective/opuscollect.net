@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { GROUP_SECTIONS, getPageConfig, savePageConfig } from '@/server/page-config';
+import { getMemberPage, saveMemberPage } from '@/server/identity';
 import { getClanByHandle, isClanAdmin } from '@/server/clans';
 import { getMyProfile, saveLinks } from '@/server/profiles';
 import { canShowcase } from '@/lib/showcase';
@@ -21,7 +22,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     }
     const p = await getMyProfile(env.DB, locals.user.id);
     if (!p) throw new HttpError(404, 'Set up your profile first.');
-    return json({ page: await getPageConfig(env.WAITLIST, p.id) });
+    return json({ page: await getMemberPage(env, p.id) });
   } catch (e) { return fail(e); }
 };
 export const POST: APIRoute = async ({ locals, request, url }) => {
@@ -43,7 +44,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
     const p = await getMyProfile(env.DB, locals.user.id);
     if (!p) throw new HttpError(404, 'Set up your profile first.');
     let body = await readJson<Record<string, unknown>>(request);
-    const cur0 = await getPageConfig(env.WAITLIST, p.id);
+    const cur0 = await getMemberPage(env, p.id);
     // Years making music is asked on its own (setup, the add-a-credit screen): only that one answer changes.
     if (body.sinceOnly === true) body = { ...cur0, since: body.since };
     else if (body.bannerOnly === true) body = { ...cur0, bannerY: body.bannerY };
@@ -51,9 +52,9 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
     else { if (!('since' in body)) body.since = cur0.since; if (!('bannerY' in body)) body.bannerY = cur0.bannerY; if (!('role' in body)) body.role = cur0.role; }
     // The full showcase is for Verified members. Picks and lines saved earlier are kept, never dropped,
     // so they return when the member is verified.
-    if (!canShowcase(p.verification)) { const cur = await getPageConfig(env.WAITLIST, p.id); body.essentials = cur.essentials; body.notes = cur.notes; }
+    if (!canShowcase(p.verification)) { const cur = await getMemberPage(env, p.id); body.essentials = cur.essentials; body.notes = cur.notes; }
     // Social links live on the profile itself; they are edited here so links have one home.
     const socials = body.socials && typeof body.socials === 'object' ? await saveLinks(env.DB, p.id, body.socials) : undefined;
-    return json({ page: await savePageConfig(env.WAITLIST, p.id, body), socials });
+    return json({ page: await saveMemberPage(env, p.id, body), socials });
   } catch (e) { return fail(e); }
 };

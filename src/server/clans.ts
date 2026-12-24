@@ -30,7 +30,7 @@ export const GROUP_TYPES: Record<GroupType, { label: string; membersStep: string
 };
 export const isGroupType = (v: unknown): v is GroupType => typeof v === 'string' && v in GROUP_TYPES;
 /** Quick picks for a member's role. Free text is fine too. */
-export const ROLE_SUGGESTIONS = ['Lead vocals', 'Backing vocals', 'Guitar', 'Bass', 'Drums', 'Keys', 'Producer', 'DJ', 'Engineer', 'Songwriter', 'Manager'];
+export const ROLE_SUGGESTIONS = ['Lead vocals', 'Backing vocals', 'Guitar', 'Bass', 'Drums', 'Keys', 'Producer', 'DJ', 'Engineer', 'Songwriter', 'Manager', 'Founder'];
 
 const MAX_ROSTER = 40;
 const MAX_WORKS = 24;
