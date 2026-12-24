@@ -133,6 +133,11 @@
 .pf-hd[data-dir='a'] .pf-hd__act { margin-top: 18px; }
 .pf-hd[data-dir='a'] .pf-hd__ctx { justify-items: center; margin-top: 18px; } .pf-hd[data-dir='a'] :is(.pf-hd__facts, .pf-hd__links, .pf-hd__now) { justify-content: center; } .pf-hd[data-dir='a'] .pf-hd__links .soc { margin: 0; }
 
+/* Centred lines wrap anywhere, so space separates them: a dot would open every new line. */
+.pf-hd[data-dir='a'] :is(.pf-hd__roles, .pf-hd__facts) { justify-content: center; column-gap: 1.1em; margin-left: 0; padding-left: 0; }
+.pf-hd[data-dir='a'] :is(.pf-hd__roles > span, .pf-hd__facts > li) { margin-right: 0; }
+.pf-hd[data-dir='a'] :is(.pf-hd__roles > span, .pf-hd__facts > li)::before { content: none; }
+
 /* ───────── b · Cinematic identity ───────── */
 .pf-hd[data-dir='b'] { --av: 76px; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 20px; grid-template-areas: 'av id st' 'ctx ctx act'; row-gap: 20px; align-items: end; }
 .pf-hd[data-dir='b'] .pf-hd__name { font-size: clamp(44px, 6vw, 88px); line-height: .98; } .pf-hd[data-dir='b'] .pf-hd__name.is-long { font-size: clamp(34px, 4.2vw, 56px); } .pf-hd[data-dir='b'] .pf-hd__name.is-xlong { font-size: clamp(26px, 3vw, 40px); }
