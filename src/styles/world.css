@@ -88,7 +88,7 @@
 .wp__head { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 6px; }
 .wp__greet { margin: 6px 2px 2px; font-size: 19px; font-weight: var(--fw-ui); letter-spacing: -0.02em; line-height: 1.2; color: var(--text); }
 .wp__greet[hidden] { display: none; }
-.wp__greet button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-3); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+.wp__greet button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-3); cursor: pointer; text-decoration: none; font-weight: var(--fw-ui); }
 .wp__greet button:hover { color: var(--text); }
 .wp__greet button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
 .world[data-view='list'] .wp__greet { grid-column: 1 / -1; }
@@ -1109,7 +1109,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .wp__sec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 18px 0 2px; padding: 0 4px; color: var(--c-text); }
 .wp__sec:first-child { margin-top: 6px; }
 .wp__sec--solo { margin: 0 0 2px; }
-.wp__sec-a { margin-left: auto; font-size: var(--wt-sub); font-weight: 500; letter-spacing: 0; color: var(--c-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.wp__sec-a { margin-left: auto; font-size: var(--wt-sub); font-weight: 500; letter-spacing: 0; color: var(--c-text); text-decoration: none; }
 .wp__sec span { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-faint); font-variant-numeric: tabular-nums; }
 .world .wp__results.is-sectioned { grid-auto-flow: row; }
 /* The pill. */
@@ -1245,7 +1245,7 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .pv__top a { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
 .pv__top b { font-size: var(--wt-body, 16px); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__top small { font-size: var(--wt-sub, 14px); color: var(--c-fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv__top a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.pv__top a:hover b { opacity: 0.76; }
 
 
 /* ---------- Refinement milestone 2 (2026-12-08) ---------- */
@@ -1338,7 +1338,7 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
 .pv__dt { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none; min-width: 0; }
 .pv__dt b { font-size: var(--fs-body, 16px); font-weight: var(--fw-ui, 500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__dt small { font-size: var(--fs-meta, 13px); color: var(--c-fg-faint); }
-.pv__dt:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.pv__dt:hover b { opacity: 0.76; }
 .pv__list--svc a { display: flex; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
 .pv__list--svc em { font-style: normal; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
 /* While a profile slides away it no longer takes taps: the next card can be opened at once (rapid repeated use). */

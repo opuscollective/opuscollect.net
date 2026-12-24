@@ -175,7 +175,7 @@ html:not([data-motion='fluid']) .skel { animation: none; }
 .biz__switch li a:hover { color: var(--text); }
 .biz__switch li a[aria-current] { color: var(--text); background: var(--c-line); }
 .biz__add { color: var(--c-fg-ghost); text-decoration: none; }
-.biz__add:hover { color: var(--text); text-decoration: underline; }
+.biz__add:hover { color: var(--text); }
 @media (max-width: 900px) { .biz__switch { display: none; } }
 
 /* Studio page: the space first. */
@@ -300,7 +300,7 @@ html[data-theme='light'] .hw__h::after { background: rgba(255, 255, 255, .55); }
 .hw__h--r { right: 0; } .hw__h--r::after { right: 5px; }
 .hw__hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-meta); color: var(--text-3); pointer-events: none; }
 .hw__sum { font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hw__copy { border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0 4px; }
+.hw__copy { border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); cursor: pointer; padding: 0 4px; text-decoration: none; font-weight: var(--fw-ui); }
 .hw__fine { margin-top: 16px; font-size: 13px; }
 /* Days off calendar */
 .hc { max-width: 380px; margin-top: 16px; }

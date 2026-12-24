@@ -1,0 +1,16 @@
+---
+/** The type of a look, on the words Opus actually shows. */
+const F = [['system', 'This device'], ['inter', 'Inter'], ['geist', 'Geist'], ['native', 'Native stack']];
+---
+<section class="app"><div class="pg">
+  <header class="pg-head"><h1 class="pg-title">Type</h1></header>
+  <div class="lab-ty">
+    <p class="op-name">Maya Okafor</p><p class="lab-cap">Display name</p>
+    <p class="pg-title">Sessions</p><p class="lab-cap">Page title</p>
+    <div class="sec-head"><h2>Coming up</h2></div><p class="lab-cap">Section</p>
+    <p class="lab-ty__b">Spent a year convinced the bridge was the problem. It was the second verse the whole time. If you are stuck on a song, mute everything but the vocal and listen to it walking around the block.</p><p class="lab-cap">Body</p>
+    <p class="lab-ty__s">Hosted by Dre Halston · Birmingham</p><p class="lab-ty__m">Tonight, 9:30 PM · 3 of 6 in</p><p class="lab-cap">Supporting, metadata</p>
+  </div>
+  <h2 class="lab-h">Same words, four families</h2>
+  <div class="lab-fam">{F.map(([k, n]) => <div data-lab-fam={k}><p class="lab-fam__n">Late Night Recording</p><p class="lab-fam__b">Rough bounce from last night. The drums are pulled back so the vocal has room. 0123456789</p><p class="lab-cap">{n}</p></div>)}</div>
+</div></section>

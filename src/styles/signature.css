@@ -35,15 +35,15 @@
 }
 
 /* ---- the one filled button is metal; outline, danger and text buttons stay quiet ---- */
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft)), .px-btn--solid, .px-btn--go, .ds-btn--solid {
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft, .btn-app--quiet)), .px-btn--solid, .px-btn--go, .ds-btn--solid {
   background: var(--sig-metal); color: var(--sig-metal-ink); border-color: transparent; box-shadow: var(--sig-metal-edge);
 }
 /* Press is one small, tactile step (Bogo 2026-12-17: no sheen, no exaggerated scaling). */
 .btn-app, .px-btn, .ds-btn, .icon-btn { transition: transform var(--m-hover) var(--m-ease), background-color var(--m-hover) ease, color var(--m-hover) ease, opacity var(--m-hover) ease, filter var(--m-hover) ease; }
 .btn-app:active:not(:disabled), .px-btn:active:not(:disabled), .ds-btn:active:not(:disabled) { transform: scale(var(--m-press)); }
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { filter: brightness(.94); }
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft, .btn-app--quiet)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { filter: brightness(.94); }
 @media (hover: hover) {
-  .btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft)):hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover { background: var(--sig-metal); opacity: 1; filter: brightness(1.06); }
+  .btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft, .btn-app--quiet)):hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover { background: var(--sig-metal); opacity: 1; filter: brightness(1.06); }
 }
 
 /* ---- a switch: a metal knob that glides ---- */

@@ -1,0 +1,190 @@
+/* Looks (preview and local builds only; docs/visual-identity.md). `lookCss` (src/lib/look.ts) states the values as
+   --lk-*; this sheet gives them to the app's own tokens and components, so what is compared is Opus itself. It is
+   served by /lab/identity/look.css and by nothing else. When a direction is chosen, its values move into tokens.css and
+   the rules below that survive move beside the component they belong to; then this file goes.
+
+   Every rule sits under one selector that outranks the feature sheets once, instead of each rule fighting its own. */
+
+@property --lk-lit { syntax: '<color>'; inherits: false; initial-value: transparent; }
+
+:is(html[data-look], #_) {
+  /* ---------- colour roles ---------- */
+  --bg: var(--lk-canvas); --surface: var(--lk-surface); --surface-sunken: var(--lk-surface); --surface-hover: var(--lk-hover); --surface-raised: var(--lk-elevated);
+  --fill: var(--lk-surface); --fill-2: var(--lk-hover); --nav-hover: var(--lk-hover);
+  --text: var(--lk-text); --text-2: var(--lk-text2); --text-3: var(--lk-text3);
+  --line-faint: var(--lk-divider); --line: var(--lk-border); --line-strong: color-mix(in srgb, var(--lk-text) 24%, transparent);
+  --shadow-pop: var(--lk-inner), var(--lk-shadow), 0 0 0 1px var(--lk-divider);
+  --glass: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); --glass-header: color-mix(in srgb, var(--lk-canvas) var(--lk-alpha), transparent);
+  --lk-blurs: blur(var(--lk-blur)) saturate(1.35);
+
+  /* ---------- type ---------- */
+  --font-sans: var(--lk-font);
+  --fw-copy: var(--lk-wBody); --fw-ui: var(--lk-wName); --fw-title: var(--lk-wHead); --fw-display: var(--lk-wDisplay);
+  --fs-title: var(--lk-fsTitle); --fs-head: var(--lk-fsHead); --fs-sec: calc(var(--lk-fsHead) - 2px); --fs-body: var(--lk-fsBody); --fs-ui: 15px; --fs-sub: 14px; --fs-meta: 13px;
+
+  /* ---------- shape ---------- */
+  --r-sm: var(--lk-rSm); --r-md: var(--lk-rMd); --r-card: var(--lk-rMd); --r-lg: var(--lk-rPanel); --r-panel: var(--lk-rLg); --r-xl: calc(var(--lk-rPanel) + 6px);
+  --tab-h: 36px; --tab-r: 18px;
+
+  /* ---------- motion: every length keeps following the Motion setting ---------- */
+  --m-hover: calc(var(--lk-mHover) * var(--m-scale)); --m-control: calc(var(--lk-mSel) * var(--m-scale)); --m-menu: calc(var(--lk-mMenu) * var(--m-scale));
+  --m-card: calc(var(--lk-mSel) * var(--m-scale)); --m-modal: calc(var(--lk-mModal) * var(--m-scale)); --m-page: calc(var(--lk-mPage) * var(--m-scale)); --m-travel: calc(var(--lk-mSel) * var(--m-scale));
+  --m-press: var(--lk-press); --m-ease: var(--lk-ease); --m-arrive: var(--lk-ease); --m-pop: var(--lk-ease); --m-spring: var(--lk-ease);
+
+  /* ---------- what the bars and controls read ---------- */
+  --sig-metal: var(--lk-text); --sig-metal-ink: var(--lk-canvas); --sig-lens: var(--lk-selected); --sig-lens-edge: none;
+  --rail-on: var(--lk-wNavOn); --rail-ink: var(--lk-text2); --rail-hover: var(--lk-hover); --rail-ic: var(--lk-icon); --rail-fs: 15.5px; --rail-quiet: var(--lk-selected);
+  --tab-on: var(--lk-selected); --tab-shadow: none;
+
+  letter-spacing: 0;
+
+  & body { font-family: var(--lk-font); font-weight: var(--lk-wBody); line-height: var(--lk-lh); }
+  /* Muted type is measured against the canvas; standing on a selected surface it steps up to secondary. */
+  & :is(.ms-row[aria-current='true'], .rowi:hover, .menu__row:hover) { --text-3: var(--lk-text2); }
+
+  & :is(.pg-title, .app__title, .ms-title) { font-size: var(--lk-fsTitle); font-weight: var(--lk-wHead); letter-spacing: calc(var(--lk-track) * 1.6); line-height: 1.15; }
+  & :is(.sec-head h2, .state h2, .state h3, .on__head h2, .on__head h3, .sheet__head h2) { font-weight: var(--lk-wHead); letter-spacing: var(--lk-track); }
+  & .op-name { font-size: var(--lk-fsDisplay); font-weight: var(--lk-wDisplay); letter-spacing: calc(var(--lk-track) * 1.8); }
+  & :is(.fp__txt, .fp__body) { font-size: var(--lk-fsBody); line-height: var(--lk-lh); }
+
+  /* ---------- buttons ---------- */
+  & :is(.btn-app, .px-btn, .ds-btn, .rail__create, .ms-card__b, .ms-ask button) { font-weight: var(--lk-wUi); border-radius: var(--lk-rBtn); transition-duration: var(--m-hover); }
+  & :is(.btn-app, .px-btn, .ds-btn, .icon-btn, .ms-send, .rail__create):active { transform: scale(var(--lk-press)); transition-duration: calc(var(--lk-mPress) * var(--m-scale)); }
+  & .btn-app:is(.btn-app--ghost) { background: none; color: var(--lk-text); border-color: var(--lk-border); }
+  & .btn-app--soft { background: var(--lk-hover); }
+  &[data-lk-btn='soft'] { --lk-main: color-mix(in srgb, var(--lk-text) 93%, var(--lk-canvas)); --lk-main-ink: var(--lk-canvas); }
+  &[data-lk-btn='solid'] { --lk-main: var(--lk-text); --lk-main-ink: var(--lk-canvas); }
+  &[data-lk-btn='tonal'] { --lk-main: var(--lk-selected); --lk-main-ink: var(--lk-text); }
+  & :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .px-btn--solid, .px-btn--go, .rail__create, .ms-send:not(:disabled), .ms-card__b:not(.is-quiet)) { background: var(--lk-main); color: var(--lk-main-ink) !important; border-color: transparent; }
+  &[data-lk-btn='tonal'] :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .rail__create, .ms-card__b) { box-shadow: var(--lk-inner); }
+  & .is-over .ms-card__b { background: var(--lk-hover); color: var(--lk-text) !important; }
+  &[data-lk-create='quiet'] .rail__create { background: var(--lk-hover); color: var(--lk-text) !important; box-shadow: var(--lk-inner); }
+  @media (hover: hover) {
+    & :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .rail__create, .ms-card__b:not(.is-quiet)):hover { opacity: 1; filter: brightness(.93); }
+    &[data-lk-btn='tonal'] :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .rail__create):hover { filter: brightness(1.12); }
+    & .btn-app--ghost:hover, & .btn-app--soft:hover { background: var(--lk-selected); filter: none; }
+    /* Brighten: the surface stays still and the words come up. */
+    &[data-lk-hover='bright'] :is(.menu__row, .rowi, .rail__i, .railm__row, .ms-row, .ms-menu > button, .icon-btn):not([aria-current], [aria-selected='true']):hover { background-color: transparent; color: var(--lk-text); }
+    &[data-lk-hover='bright'] :is(.menu__row, .rowi, .railm__row, .ms-menu > button):not(:hover) { color: var(--lk-text2); }
+  }
+
+  /* ---------- fields ---------- */
+  & :is(.input, .select, .textarea) { border-radius: var(--lk-rFind); border-color: transparent; background: var(--lk-surface); padding-inline: 16px; }
+  & :is(.sheet, .panel, .state) :is(.input, .select, .textarea) { background: var(--lk-hover); }
+  & :is(.input, .select, .textarea):focus { border-color: transparent; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--lk-text) 46%, transparent); background: var(--lk-surface); }
+  & :is(.ms-find, .rsp__find, .snd-find, .dx-find) { border-radius: var(--lk-rFind); background: var(--lk-surface); }
+
+  /* ---------- tabs: one place, drawn three ways ---------- */
+  & .tab-lens, & .ms-tabs > i { transition-timing-function: var(--lk-ease); transition-duration: var(--m-control); }
+  & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button) { font-weight: var(--lk-wUi); }
+  &[data-lk-tabs='soft'] { --tab-on: var(--lk-selected); --tab-shadow: var(--lk-inner); }
+  &[data-lk-tabs='quiet'] { --tab-on: var(--lk-surface); --tab-r: var(--lk-rMd); }
+  &[data-lk-tabs='track'] { --tab-on: var(--lk-selected); --tab-shadow: var(--lk-inner), 0 1px 3px rgb(0 0 0 / .16); --tab-h: 34px; }
+  &[data-lk-tabs='track'][data-theme='light'] { --tab-on: var(--lk-elevated); }
+  &[data-lk-tabs='track'] :is(.tabs, .fd-tabs:not(.fd-tabs--one)) { isolation: isolate; }
+  &[data-lk-tabs='track'] .tabs { width: fit-content; max-width: 100%; border-radius: 21px; background: var(--lk-surface); padding-inline: 4px; }
+  &[data-lk-tabs='track'] .fd-tabs:not(.fd-tabs--one) { width: fit-content; margin-inline: auto; padding-inline: 4px; border-radius: 26px; background: linear-gradient(var(--lk-surface), var(--lk-surface)) center / 100% 42px no-repeat; clip-path: inset(5px 0 round 21px); }
+  /* The inbox is one narrow column: the track fills it and the three share it evenly. */
+  &[data-lk-tabs='track'] .ms-tabs { height: 54px; background: var(--lk-canvas); }
+  &[data-lk-tabs='track'] .ms-tabs::before { content: ''; position: absolute; inset: 6px 8px; border-radius: 21px; background: var(--lk-surface); }
+  &[data-lk-tabs='track'] .ms-tabs button { flex: 1; justify-content: center; }
+
+  /* ---------- where you are ---------- */
+  & #app-rail .rail__l { font-weight: var(--lk-wNav); }
+  & #app-rail :is(.rail__i[aria-current], .rail__i--on) .rail__l { font-weight: var(--lk-wNavOn); }
+  & #app-rail .rail__lens, & #app-rail .rail__lens.is-on, & #app-rail:not(.is-drag) .rail__lens { background: var(--lk-selected); border-radius: var(--lk-rMd); box-shadow: none; }
+  &[data-lk-nav='floating'] #app-rail .rail__lens { background: var(--lk-selected); box-shadow: var(--lk-inner), 0 4px 14px -6px rgb(0 0 0 / .4); }
+  &[data-lk-nav='plain'] #app-rail .rail__lens { background: transparent; }
+  & #app-rail .rail__i { border-radius: var(--lk-rMd); }
+  @media (min-width: 961px) {
+    --rail-row: min(var(--lk-railRow), max(38px, calc((100vh - 232px) / 10)));
+    /* The bar is its own tone; the step in tone is the boundary, so no line is drawn beside it. */
+    & #app-rail { background: var(--lk-nav); }
+    & .rail__create { box-shadow: none; }
+    & #rail-search, & dialog.sheet.nts { background: var(--lk-nav); }
+  }
+  @media (min-width: 1280px) { &:not([data-rail='collapsed']) { --rail-w: var(--lk-railW); } }
+  @media (max-width: 640px) {
+    & #app-rail { background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
+    & #app-rail .rail__lens, & #app-rail:not(.is-drag) .rail__lens { border-radius: 27px; background: color-mix(in srgb, var(--lk-text) 11%, transparent); }
+    &[data-lk-nav='plain'] #app-rail:not(.is-drag) .rail__lens { background: transparent; }
+    &[data-lk-nav='plain'] #app-rail .rail__i:not([aria-current]) { color: var(--lk-text3); }
+    &[data-lk-navmat='solid'] #app-rail { background: var(--lk-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    &[data-lk-navmat='clear'] #app-rail { background: color-mix(in srgb, var(--lk-elevated) 58%, transparent); }
+    & .mtop { background: color-mix(in srgb, var(--lk-canvas) 94%, transparent); }
+  }
+
+  /* ---------- menus, dialogs, sheets ---------- */
+  & :is(.menu, .ms-menu, .rcm, #rail-menu) { border-radius: var(--lk-rPanel); background: var(--lk-elevated); box-shadow: var(--shadow-pop); border: 0; animation-duration: var(--m-menu); }
+  & :is(.menu__row, .ms-menu > button, .railm__row) { border-radius: calc(var(--lk-rPanel) - 6px); font-weight: var(--lk-wBody); font-size: 15px; }
+  & dialog.sheet:not(.nts) { background: var(--lk-elevated); box-shadow: var(--shadow-pop); --surface-hover: var(--lk-selected); --fill: var(--lk-hover); --fill-2: var(--lk-selected); }
+  & .toast { background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--shadow-pop); font-weight: var(--lk-wUi); }
+  & .toast--error { background: var(--lk-elevated); color: var(--danger); }
+  & .rtip { background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--shadow-pop); font-weight: var(--lk-wBody); }
+
+  /* ---------- Messages ---------- */
+  & .ms { --ms-bub: var(--lk-hover); }
+  & .ms-in { background: var(--lk-canvas); }
+  & .ms-row { border-radius: var(--lk-rMd); padding-block: calc(var(--lk-padY) * var(--lk-density)); }
+  & .ms-row[aria-current='true'] { background: var(--lk-selected); }
+  & .ms-row .ms-name { font-weight: var(--lk-wName); }
+  & .ms-row.is-new .ms-name { font-weight: 600; }
+  & .ms-row.is-new .ms-row__p { font-weight: var(--lk-wUi); }
+  & .ms-b { border-radius: var(--lk-rBub); padding: 10px 15px; font-size: var(--lk-fsBody); line-height: var(--lk-lh); }
+  & .ms-m.is-mine .ms-b:not(.ms-b--big, .ms-b--gone) { background: var(--lk-text); color: var(--lk-canvas); }
+  &[data-lk-bub='soft'] .ms-m.is-mine .ms-b:not(.ms-b--big, .ms-b--gone) { background: color-mix(in srgb, var(--lk-text) 92%, var(--lk-canvas)); }
+  &[data-lk-bub='tonal'] .ms-m.is-mine .ms-b:not(.ms-b--big, .ms-b--gone) { background: color-mix(in srgb, var(--lk-text) 17%, var(--lk-canvas)); color: var(--lk-text); }
+  &[data-lk-bub='tonal'] .ms { --ms-bub: var(--lk-surface); }
+  & .ms-form { min-height: 52px; padding: 6px; border-radius: 26px; background: var(--lk-surface); box-shadow: inset 0 0 0 1px transparent; }
+  &[data-lk-compmat='lifted'] .ms-form { background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), 0 8px 24px -16px rgb(0 0 0 / .4); }
+  &[data-lk-compmat='line'] .ms-form { background: transparent; box-shadow: inset 0 0 0 1px var(--lk-border); }
+  & .ms-form:focus-within { box-shadow: var(--lk-inner), 0 0 0 1px color-mix(in srgb, var(--lk-text) 26%, transparent); }
+  & .ms-form textarea { font-size: 16px; font-weight: var(--lk-wBody); line-height: 24px; padding-block: 8px; }
+  & .ms-send:disabled { background: var(--lk-hover); color: var(--lk-text3) !important; }
+
+  /* ---------- a Session invitation ---------- */
+  & .ms-card { border-radius: var(--lk-rLg); }
+  & .ms-card--ses { --inv-face: 40px; --inv-cut: var(--lk-surface); position: relative; width: 332px; padding: 18px; isolation: isolate; overflow: hidden; }
+  & .ms-card--ses .ms-card__t { font-size: 18px; font-weight: var(--lk-wHead); letter-spacing: var(--lk-track); }
+  & .ms-card--ses .ms-card__s { font-size: 14px; }
+  & .ms-card__k { font-weight: var(--lk-wUi); font-size: 13px; }
+  & .ms-card__f { margin-top: 16px; font-size: 13.5px; }
+  & .ms-card__b { height: 44px; font-size: 15px; }
+  /* A: part of the conversation. The bubble's own tone; the action is quiet. */
+  &[data-lk-inv='bubble'] .ms-card--ses { --inv-cut: var(--ms-bub); background: var(--ms-bub); border-radius: var(--lk-rBub); padding: 15px; width: 300px; --inv-face: 36px; }
+  &[data-lk-inv='bubble'] .ms-card--ses .ms-card__b:not(.is-quiet) { height: 40px; background: color-mix(in srgb, var(--lk-text) 13%, transparent); color: var(--lk-text) !important; }
+  /* B: an activity in its own right, raised from the conversation. */
+  &[data-lk-inv='card'] .ms-card--ses { --inv-cut: var(--lk-elevated); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
+  /* C: the same card with the light of the room in it: the host's own picture, blurred once, under a veil dense enough
+     for its words at any colour. Only while it is live; afterwards it is the plain card. */
+  &[data-lk-inv='atmos'] .ms-card--ses { --inv-cut: color-mix(in srgb, var(--lk-elevated) 82%, transparent); background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
+  &[data-lk-inv='atmos'] .ms-card--ses.is-live::before { content: ''; position: absolute; z-index: -1; inset: -30%; background: linear-gradient(color-mix(in srgb, var(--lk-elevated) 58%, transparent), color-mix(in srgb, var(--lk-elevated) 80%, transparent)), var(--inv-art, none) center / cover; filter: blur(34px) saturate(1.25); opacity: calc(var(--lk-art) + 30%); }
+  & .ms-card[data-inv='ended'], & .ms-card[data-inv='expired'] { box-shadow: 0 0 0 1px var(--lk-divider); background: transparent; }
+  & .ms-card[data-inv='ended'] .ms-card__t, & .ms-card[data-inv='expired'] .ms-card__t { color: var(--lk-text2); }
+
+  /* ---------- people ---------- */
+  &[data-lk-face='plain'] :is(.person__pic, .ms-pic, .on-p__pic img) { box-shadow: none; }
+  &[data-lk-face='hairline'] :is(.person__pic, .ms-pic) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lk-text) 12%, transparent); }
+  &[data-lk-face='cut'] :is(.person__pic, .ms-pic) { box-shadow: 0 0 0 2.5px var(--lk-canvas), 0 0 0 3.5px var(--lk-border); }
+  & .ms-faces .person__pic, & .ms-faces__n { box-shadow: 0 0 0 2.5px var(--inv-cut); }
+  /* Presence is a state, not an alarm: nothing on Opus beats for as long as it is on screen. */
+  & :is(.on-wave b, .live-word i, .sx__live i, .ms-live) { animation: none; }
+  &[data-lk-live='dot'] .on { --on-ring: transparent; }
+  &[data-lk-live='fine'] .on-p__pic { outline-width: 1px; }
+
+  /* ---------- music: the light comes from the artwork that is playing (--lk-lit, look-light.ts) ---------- */
+  & .atmos { opacity: var(--lk-ambient); }
+  & .pdock { overflow: hidden; border: 0; border-radius: 28px; background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
+  & .pdock::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--lk-lit), transparent 78%); opacity: var(--lk-art); transition: --lk-lit calc(var(--lk-mAtm) * var(--m-scale)) linear; --lk-lit: var(--lk-cover, transparent); }
+  & .pdock__cover { border-radius: var(--lk-rSm); }
+
+  /* ---------- lists and groups ---------- */
+  & .rowi { min-height: calc(54px * var(--lk-density)); }
+  & .rows { border-radius: var(--lk-rLg); }
+
+  /* ---------- people who asked for less, or for more ---------- */
+  @media (prefers-reduced-transparency: reduce) { --lk-alpha: 100%; --lk-blurs: none; --lk-ambient: 0%; --lk-art: 0%; }
+  @media (prefers-contrast: more) { --lk-text2: var(--lk-text); --lk-text3: var(--lk-text); --lk-divider: color-mix(in srgb, var(--lk-text) 40%, transparent); --lk-border: color-mix(in srgb, var(--lk-text) 60%, transparent); --lk-ambient: 0%; }
+  @media (forced-colors: active) { & :is(.tab-lens, .rail__lens) { outline: 2px solid SelectedItem; } }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :is(html[data-look], #_) { --lk-alpha: 100%; } }

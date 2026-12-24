@@ -49,6 +49,7 @@
       $('[data-pdock-by]').textContent = t.by;
       $('[data-pdock-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : '';
       $<HTMLAnchorElement>('[data-pdock-open]').href = t.href || '/';
+      if ('look' in document.documentElement.dataset) void import('@/scripts/look-light').then((m) => m.light(dock, t.cover)); // previews of a look only
       try {
         if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.by, album: 'Opus', artwork: t.cover && !t.cover.startsWith('data:') ? [{ src: t.cover }] : [] });
       } catch { /* not supported here */ }

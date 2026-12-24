@@ -6,6 +6,7 @@ import { homeDay } from './lib/insights';
 import { isRevoked } from './server/revoke';
 import { parseAdminEmails, roleChange } from './lib/admin-role';
 import { EVENTS_ENABLED, MEMBER_LANDING } from './lib/features';
+import { labOpen } from './lib/private-access';
 
 /**
  * Loads the signed-in member (if any) for server-rendered pages and API routes,
@@ -72,7 +73,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const res = await next();
   res.headers.set('x-content-type-options', 'nosniff');
   if (!res.headers.has('referrer-policy')) res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-  res.headers.set('x-frame-options', 'DENY');
+  // The identity playground shows its own screens in frames: that one page, on previews and local builds, from this site only.
+  const framed = ctx.url.pathname === '/lab/identity/frame' && labOpen(ctx.url.pathname, ctx.request.method, env?.SITE_ENV);
+  res.headers.set('x-frame-options', framed ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
   if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');
   return res;

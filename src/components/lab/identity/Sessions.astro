@@ -1,0 +1,26 @@
+---
+/** World's Sessions panel: its category control, search, and the real Session rows. The map needs map tiles, so a still
+ *  stands in for it; the panel is what is being looked at. */
+import '@/styles/world.css';
+import '@/styles/sessions.css';
+---
+<section class="app lab-ses">
+  <div class="lab-ses__p">
+    <header class="pg-head"><h1 class="pg-title">Sessions</h1><div class="pg-acts"><button class="btn-app" type="button">Start session</button></div></header>
+    <div class="tabs" role="tablist" aria-label="Show">
+      {['Sessions', 'People', 'Studios', 'Groups'].map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i ? 'false' : 'true'} data-lab-seg>{x}</button>)}
+    </div>
+    <h2 class="lab-h">Live now</h2><ul class="sx-list lab-ul" role="list" data-lab-live></ul>
+    <h2 class="lab-h">Coming up</h2><ul class="sx-list lab-ul" role="list" data-lab-next></ul>
+  </div>
+  <div class="lab-ses__m" aria-hidden="true"><span style="left:46%;top:40%">Live 2</span><span style="left:68%;top:62%">Live 1</span></div>
+</section>
+<script>
+  import { sesCard } from '@/scripts/hap-card';
+  import { FACES } from '@/data/lab/identity';
+  const H = 3_600_000, t = Date.now();
+  const row = (o: object) => sesCard({ kind: 'session', href: '#', title: 'Late Night Recording', host: 'Dre Halston', city: 'Birmingham', image: FACES[0], round: true, live: true, at: t - 9 * 60_000, faces: FACES.slice(0, 3), taken: 3, spots: 6, need: 'Vocalist', ...o } as never);
+  document.querySelector('[data-lab-live]')?.append(row({ role: 'invited' }), row({ title: 'Mixing the EP, open ears wanted', host: 'Kira Bell', image: FACES[3], faces: FACES.slice(3, 5), taken: 2, spots: 4, need: '', at: t - 52 * 60_000 }), row({ title: 'Beats until sunrise', host: 'Theo Marsh', city: 'Chicago', image: FACES[4], faces: FACES, taken: 6, spots: 8, need: 'Songwriter', at: t - 2 * H }));
+  document.querySelector('[data-lab-next]')?.append(row({ live: false, at: t + 20 * H, title: 'Writing room', host: 'Maya Okafor', city: 'Atlanta', image: FACES[1], faces: FACES.slice(1, 3), taken: 2 }), row({ live: false, at: t + 70 * H, title: 'String day', host: 'Ana Reyes', city: 'Nashville', image: FACES[5], faces: [], taken: 0, need: '' }));
+  document.querySelectorAll<HTMLElement>('[data-lab-seg]').forEach((b) => b.addEventListener('click', () => b.parentElement!.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)))));
+</script>

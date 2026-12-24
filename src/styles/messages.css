@@ -32,7 +32,7 @@ html.has-player .ms { bottom: 84px; }
 .ms-seal { flex: none; display: inline-grid; width: 15px; height: 15px; color: var(--c-verified); }
 .ms-seal .s { fill: var(--c-verified); }
 .ms-seal .c { fill: none; stroke: var(--c-verified-ink, #fff); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.ms-link { padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); cursor: pointer; }
+.ms-link { padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .ms-spin { display: block; width: 22px; height: 22px; margin: 14px auto; border: 2px solid var(--line); border-top-color: var(--text-2); border-radius: 50%; animation: ms-spin 800ms linear infinite; }
 @keyframes ms-spin { to { transform: rotate(1turn); } }
 html:is([data-motion='reduced'], [data-motion='off']) .ms-spin { animation-duration: 2.4s; }
@@ -58,12 +58,12 @@ html:is([data-motion='reduced'], [data-motion='off']) .ms-spin { animation-durat
 .ms .ms-on[hidden] { display: none; }
 .ms .ms-on .on__list { padding: 8px 8px 6px; }
 
-.ms-tabs { position: sticky; z-index: 3; top: 0; display: flex; gap: 24px; height: 46px; padding: 0 20px; background: var(--bg); border-bottom: 1px solid var(--line-faint); }
-.ms-tabs button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 14.5px; font-weight: 550; cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
+.ms-tabs { position: sticky; z-index: 3; top: 0; display: flex; gap: 2px; height: 48px; padding: 0 12px; background: var(--bg); }
+.ms-tabs button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 13px; border: 0; background: none; color: var(--text-2); font-size: 14.5px; font-weight: var(--fw-ui); cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
 .ms-tabs button[aria-selected='true'] { color: var(--text); }
 @media (hover: hover) { .ms-tabs button:hover { color: var(--text); } }
 .ms-tabs [data-n] { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--fill-2); color: var(--text); font-size: 11.5px; font-weight: 650; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
-.ms-tabs > i { position: absolute; left: 0; bottom: -1px; width: 0; height: 2px; border-radius: 1px; background: var(--text); transition: transform calc(180ms * var(--m-scale, 1)) var(--m-ease), width calc(180ms * var(--m-scale, 1)) var(--m-ease); }
+.ms-tabs > i { position: absolute; z-index: 0; left: 0; top: 50%; width: 0; height: var(--tab-h); margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); pointer-events: none; transition: transform var(--m-control) var(--m-ease), width var(--m-control) var(--m-ease); }
 .ms-arch { display: none; justify-content: space-between; align-items: center; margin: 0; padding: 10px 20px; font-size: 14.5px; font-weight: 600; }
 .ms[data-filter='archived'] .ms-arch { display: flex; }
 .ms[data-filter='archived'] .ms-tabs { display: none; }
@@ -170,7 +170,7 @@ html:is([data-motion='reduced'], [data-motion='off']) .ms-spin { animation-durat
 @media (hover: none) { .ms-tools button:not(:focus-visible) { opacity: 0; pointer-events: none; width: 8px; } .ms-m__s { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
 .ms-foot { margin: 5px 4px 0; color: var(--text-3); font-size: 12px; line-height: 1.4; }
 .ms-foot--bad { color: var(--danger); }
-.ms-foot--bad button { padding: 4px; border: 0; background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ms-foot--bad button { padding: 4px; border: 0; background: none; color: var(--text); font-weight: 600; cursor: pointer; text-decoration: none; }
 .ms-sklog { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 28px; }
 .ms-sklog .skel { height: 38px; max-width: 420px; border-radius: 19px; }
 .ms-sklog .is-mine { align-self: flex-end; }
@@ -187,10 +187,15 @@ html[data-motion='fluid'] .ms-i.is-in .ms-m__s { animation: ms-in 200ms var(--m-
 .ms-live { width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--now); }
 .ms-card--ses .ms-card__t { font-size: 17px; }
 .ms-card__f { display: flex; align-items: center; gap: 9px; margin: 12px 0 0; color: var(--text-2); font-size: 13px; }
-.ms-faces { display: flex; --ms-pic: 26px; }
+.ms-faces { display: flex; align-items: center; --inv-face: 36px; }
 .ms-faces:empty { display: none; }
-.ms-faces .ms-pic + .ms-pic { margin-left: -7px; }
-.ms-faces .ms-pic { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 7%, var(--bg)); }
+.ms-faces > * + * { margin-left: -10px; }
+.ms-faces .person__pic { width: var(--inv-face); height: var(--inv-face); box-shadow: 0 0 0 2.5px var(--inv-cut, color-mix(in srgb, var(--text) 8%, var(--bg))); }
+.ms-faces__n { display: grid; place-items: center; min-width: var(--inv-face); height: var(--inv-face); padding: 0 6px; border-radius: 99px; background: var(--fill-2); box-shadow: 0 0 0 2.5px var(--inv-cut, color-mix(in srgb, var(--text) 8%, var(--bg))); color: var(--text); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ms-card__b.is-quiet { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
+.ms-card__e { display: block; margin-top: 12px; color: var(--danger); font-size: 13px; }
+.ms-card[data-inv='joining'] .ms-card__b { grid-auto-flow: column; justify-content: center; gap: 8px; opacity: .8; }
+.ms-card[data-inv='joining'] .ms-card__b::before { content: ''; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ms-spin 800ms linear infinite; }
 .ms-card__b { display: grid; place-items: center; height: 40px; margin-top: 14px; border-radius: 20px; background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600; }
 .is-over .ms-card__b { background: var(--fill-2); color: var(--text); }
 .ms-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
