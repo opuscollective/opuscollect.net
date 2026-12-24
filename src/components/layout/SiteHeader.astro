@@ -47,7 +47,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
             <div class="navp" id={`nav-${i}`} data-nav-panel hidden>
               <div class:list={['navp__card', { 'navp__card--wide': item.groups.length > 1 }]}>
                 <div class="navp__head">
-                  <p class="navp__name">{item.label}{item.soon && <span class="navp__soon">Coming soon</span>}</p>
+                  <p class="navp__name">{item.label}</p>
                   <p class="navp__line">{item.line}</p>
                 </div>
                 <div class="navp__groups">
@@ -116,7 +116,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
         {NAV_ITEMS.map((item, i) => (
           <li style={`--i:${i}`}>
             <a href={item.href} aria-current={current(item.href) ? 'page' : undefined}>
-              <span class="mmenu__name">{item.label}{item.soon && <span class="mmenu__soon">Soon</span>}{item.label === 'Network' && <span class="hdr__count" data-req-count hidden></span>}</span>
+              <span class="mmenu__name">{item.label}{item.label === 'Network' && <span class="hdr__count" data-req-count hidden></span>}</span>
               <span class="mmenu__line">{item.line}</span>
             </a>
           </li>

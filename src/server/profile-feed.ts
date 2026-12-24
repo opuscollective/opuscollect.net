@@ -3,6 +3,7 @@
  * Every item is read from rows that already exist (works, confirmed credits, groups, listening parties, events).
  * Nothing is written and nothing is invented; a source whose table is missing is simply skipped.
  */
+import { EVENTS_ENABLED } from '@/lib/features';
 import { RELEASE_KINDS, roleLabel, type ReleaseKind } from '@/data/music';
 import { mediaUrl } from '@/server/profiles';
 
@@ -46,7 +47,7 @@ export async function profileFeed(db: D1Database, userId: string, profileId: str
       `SELECT pa.id, pa.starts_at, pa.status, r.title, r.cover_key FROM parties pa JOIN releases r ON r.id = pa.release_id
        WHERE pa.host_user_id = ? AND pa.status != 'canceled' AND r.status = 'published' ORDER BY pa.starts_at DESC LIMIT ?`).bind(userId, limit)
       .all<{ id: string; starts_at: number; status: string; title: string; cover_key: string | null }>()).results),
-    safe(async () => (await db.prepare(
+    safe(async () => !EVENTS_ENABLED ? [] : (await db.prepare(
       `SELECT e.id, e.title, e.venue, e.start_at, e.image_key, (e.organizer_profile_id = ?) AS hosting FROM events e
        WHERE e.visibility = 'public' AND e.status = 'scheduled'
          AND (e.organizer_profile_id = ? OR EXISTS (SELECT 1 FROM event_performers x WHERE x.event_id = e.id AND x.profile_id = ? AND x.status = 'confirmed'))

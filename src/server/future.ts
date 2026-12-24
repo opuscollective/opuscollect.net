@@ -1,4 +1,5 @@
 /** Gathers a member's Future: sessions, planned releases and the events they host, perform at or saved. */
+import { EVENTS_ENABLED } from '@/lib/features';
 import { listMyBookings, listBusinessBookings, STATUS_LABEL } from './bookings';
 import { listMyStudios } from './business';
 import { listMyReleases } from './releases';
@@ -14,6 +15,7 @@ const KIND_NAME: Record<string, string> = { single: 'Single', ep: 'EP', album: '
 
 /** Collective events from src/data/events.ts. Announced facts only: undated ones stay undated. */
 export function collectiveItems(): FutureItem[] {
+  if (!EVENTS_ENABLED) return [];
   return EVENTS.map((e) => ({ id: `opus-${e.id}`, kind: 'event', title: e.title, detail: `Opus Collective · ${e.place}`, when: e.when, day: e.when.startsWith('Dates') ? null : e.sortDay, at: 0, href: e.href }));
 }
 

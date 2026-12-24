@@ -45,6 +45,24 @@ export const SCORE_ENABLED = false;
 export const HAPPENING_ENABLED = false;
 
 /**
+ * Events are OFF everywhere (Bogo 2026-12-24: "There should be no events anywhere on Opus site... Take that feature
+ * out for right now"). While false: /events and its pages go to the member's landing, /api/events writes answer 404,
+ * the list functions in src/server/events.ts return nothing (so Home, World's city card and pins, Future, group pages
+ * and profile activity draw none), and nothing links to Events. Pages, tables and rows are kept: set true to bring
+ * all of it back.
+ */
+export const EVENTS_ENABLED = false;
+
+/**
+ * Members connecting their OWN Discord server is OFF (Bogo 2026-12-24: "They should not be able to add their Discord
+ * server. The only server that they are funneling into right now is Opus Collective"). While false: /account/discord
+ * has no "Your server" section, connecting answers 404, and already connected servers are no longer read, so nothing
+ * on Opus leads into another server. A member's own Discord account, Sessions from the server and the Opus Collective
+ * voice rooms are untouched. The table and its rows are kept.
+ */
+export const DISCORD_SERVERS_ENABLED = false;
+
+/**
  * The social feed (Bogo 2026-12-21: "Make Home the primary social feed"): Home is For You / Following, posts carry
  * words, pictures, audio or a shared sound or release, and members follow one another. It is on only where migration
  * 0050 is on the database too (`socialReady` in src/server/feed.ts); false returns Home to what it was. The older
