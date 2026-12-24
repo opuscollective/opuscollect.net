@@ -276,7 +276,7 @@ function init(panel: HTMLElement, home: HTMLElement) {
     sheetList.replaceChildren(skel(3));
     try {
       const d = await api<{ sessions: Shareable[] }>(`/api/group-chat/${encodeURIComponent(room.id)}?share=1`);
-      if (!d.sessions.length) { sheetList.replaceChildren(el('p', 'om-share__empty', 'Nothing on your Future with a set time yet. Book a session or add an event, and it shows up here to share.')); return; }
+      if (!d.sessions.length) { sheetList.replaceChildren(el('p', 'om-share__empty', 'Nothing on your Future with a set time yet. Book a session, and it shows up here to share.')); return; }
       const f = document.createDocumentFragment();
       for (const s of d.sessions) {
         const b = el('button', 'om-row'); b.type = 'button';

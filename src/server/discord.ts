@@ -22,6 +22,7 @@
  * Off until DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET (secret) and DISCORD_BOT_TOKEN (secret) are set and
  * migration 0022 is applied.
  */
+import { DISCORD_SERVERS_ENABLED } from '@/lib/features';
 import { appIdFromToken } from '@/lib/discord-link';
 import { PLACE_BY_ID } from '@/data/places';
 import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
@@ -140,6 +141,7 @@ export async function myServersWithIcons(env: Env, userId: string): Promise<Disc
 
 /** Step 1: where to send the member. The state is single use, ten minutes, and belongs to this member. */
 export async function connectUrl(env: Env, user: SessionUser, origin: string): Promise<string> {
+  if (!DISCORD_SERVERS_ENABLED) throw new HttpError(404, 'Not found.');
   if (!discordOn(env) || !(await externalReady(env.DB))) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   await publishedMember(env.DB, user.id);
   await limit(env.DB, `discord-connect:${user.id}`, 10, 3_600_000);
@@ -152,6 +154,7 @@ export async function connectUrl(env: Env, user: SessionUser, origin: string): P
 
 /** Step 3: Discord sent the member back. Returns the server's name. Trusts only Discord's own answer about which server. */
 export async function completeConnect(env: Env, user: SessionUser, code: string, state: string, origin: string): Promise<string> {
+  if (!DISCORD_SERVERS_ENABLED) throw new HttpError(404, 'Not found.');
   if (!discordOn(env) || !(await externalReady(env.DB))) throw new HttpError(503, 'Connecting Discord isn’t available right now.');
   const key = `discord:state:${str(state, 80)}`;
   const owner = state ? await env.WAITLIST.get(key) : null;
@@ -284,7 +287,7 @@ export async function syncVoice(env: Env, t = now()): Promise<'off' | 'fresh' | 
 let last = 0;
 /** Refreshes the connected servers that have waited longest (over a minute), a few per pass. Never throws. */
 export async function syncDiscord(env: Env, t = now()): Promise<'off' | 'fresh' | 'synced'> {
-  if (!env.DISCORD_BOT_TOKEN || !(await externalReady(env.DB))) return 'off';
+  if (!DISCORD_SERVERS_ENABLED || !env.DISCORD_BOT_TOKEN || !(await externalReady(env.DB))) return 'off';
   if (t - last < 10_000) return 'fresh';
   last = t;
   try {

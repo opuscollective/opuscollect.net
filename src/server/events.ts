@@ -8,6 +8,7 @@
  * - Saving, Interested and Going are a member's own notes. They are never a ticket or an RSVP.
  * - Unlisted events open by link only; they never appear in Our Future or World.
  */
+import { EVENTS_ENABLED } from '@/lib/features';
 import { ensurePlace } from './places';
 import { HttpError, now, randomId, str, audit } from './util';
 import { limit } from './ratelimit';
@@ -119,7 +120,8 @@ export async function listPerformers(db: D1Database, eventId: string, all = fals
 
 /** Public, scheduled events that have not ended, soonest first. Our Future and the Events page. */
 /** placeId: one city (with its suburbs). metroIds: several cities at once (the cities a member follows). */
-export async function listPublicEvents(db: D1Database, opts: { placeId?: string; metroIds?: string[]; limit?: number } = {}, at = now()) {
+export async function listPublicEvents(db: D1Database, opts: { placeId?: string; metroIds?: string[]; limit?: number } = {}, at = now()): Promise<EventView[]> {
+  if (!EVENTS_ENABLED) return [];
   const metro = opts.placeId ? PLACE_BY_ID.get(opts.placeId)?.metroId : undefined;
   const metros = metro ? new Set([metro]) : opts.metroIds ? new Set(opts.metroIds) : null;
   if (metros && !metros.size) return [];
@@ -134,7 +136,8 @@ export async function listPublicEvents(db: D1Database, opts: { placeId?: string;
 }
 
 /** Upcoming public events hosted by one profile (a Clan page). */
-export async function listHostedEvents(db: D1Database, profileId: string, at = now()) {
+export async function listHostedEvents(db: D1Database, profileId: string, at = now()): Promise<EventView[]> {
+  if (!EVENTS_ENABLED) return [];
   const { results } = await db.prepare(`${SELECT} WHERE e.organizer_profile_id = ? AND e.visibility = 'public' AND e.status = 'scheduled'
     AND COALESCE(e.end_at, e.start_at + 10800000) >= ? ORDER BY e.start_at LIMIT 20`).bind(profileId, at).all<Row>();
   return results.map((r) => view(r, at));
@@ -295,6 +298,7 @@ export interface MyEvent { event: EventView; role: MyRole }
  * Includes events that ended in the last 30 days so My Future can show what just happened.
  */
 export async function myEvents(db: D1Database, userId: string, at = now()): Promise<MyEvent[]> {
+  if (!EVENTS_ENABLED) return [];
   const since = at - 30 * 86_400_000;
   const ended = 'COALESCE(e.end_at, e.start_at + 10800000) >= ?';
   const [hosting, perf, saved] = await Promise.all([

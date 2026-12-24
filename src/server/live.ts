@@ -8,6 +8,7 @@
  * indexed GROUP BY per source, a few hundred rows out at most, remembered for a few seconds), and the sessions
  * themselves are read a page at a time, only for the city someone opens. Real rows only.
  */
+import { DISCORD_SERVERS_ENABLED, EVENTS_ENABLED } from '@/lib/features';
 import { lockedRooms, sweepRooms } from './discord-link';
 import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
@@ -129,7 +130,7 @@ export async function upcomingExternal(env: Env, t = now(), max = 12): Promise<(
   if (!(await externalReady(env.DB))) return [];
   try {
     const { results } = await env.DB.prepare(`SELECT id, source, title, image_url, host_name, join_url, start_at, people, status, metro_id FROM external_sessions
-      WHERE (status = 'live' AND updated_at > ?1 - ${STALE_MS}) OR (status = 'scheduled' AND start_at > ?1 - 3600000 AND start_at < ?1 + 2678400000)
+      WHERE ${DISCORD_SERVERS_ENABLED ? '' : "source != 'discord' AND "}((status = 'live' AND updated_at > ?1 - ${STALE_MS}) OR (status = 'scheduled' AND start_at > ?1 - 3600000 AND start_at < ?1 + 2678400000))
       ORDER BY (status = 'live') DESC, start_at LIMIT ?2`).bind(t, max)
       .all<{ id: string; source: string; title: string; image_url: string | null; host_name: string; join_url: string; start_at: number; people: number; status: string; metro_id: string | null }>();
     return results.map((x) => ({ ...externalRow(x, x.status === 'live'), metroId: x.metro_id }));
@@ -141,6 +142,7 @@ const isRoom = (r: HapRow) => r.src !== 'discord' || r.voice != null;
 
 /** Discord server Events that are live or coming up, for the Events page. */
 export async function discordEvents(env: Env, t = now()): Promise<HapRow[]> {
+  if (!EVENTS_ENABLED || !DISCORD_SERVERS_ENABLED) return [];
   await within(syncDiscord(env, t));
   return (await upcomingExternal(env, t, 40)).filter((r) => !isRoom(r)).map(({ metroId: _m, ...r }) => r);
 }

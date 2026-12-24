@@ -32,7 +32,7 @@ export interface NavItem { label: string; href: string; line: string; soon?: boo
  * Main navigation (Chunk 1.5, 2026-11-14): all ten Opus products, each directly in the header.
  * Desktop: one row; each word opens a compact panel sized to its links. Narrower screens move the
  * last few into "More" rather than squeezing the type. Phones: every product in the menu, nothing hover-only.
- * Products still in development say "Coming soon" and open a page that says so.
+ * Only what works is listed (Bogo 2026-12-21, again 2026-12-24): Venues, Airplay, Charts and Events have no entry.
  */
 export const NAV: NavItem[] = [
   {
@@ -76,38 +76,10 @@ export const NAV: NavItem[] = [
     ] }],
   },
   {
-    label: 'Venues', href: '/venues', line: 'Find your stage.', soon: true,
-    groups: [{ links: [
-      { label: 'What’s coming', href: '/venues' },
-      { label: 'Create an event at a venue', href: '/events/new' },
-    ] }],
-  },
-  {
-    label: 'Events', href: '/events', line: 'Make something happen.',
-    groups: [{ links: [
-      { label: 'Upcoming events', href: '/events' },
-      { label: 'Create an event', href: '/events/new' },
-    ] }],
-  },
-  {
-    label: 'Airplay', href: '/airplay', line: 'Get your music heard.', soon: true,
-    groups: [{ links: [
-      { label: 'What’s coming', href: '/airplay' },
-      { label: 'Get your works ready', href: '/works' },
-    ] }],
-  },
-  {
     label: 'Future', href: '/future', line: 'What’s ahead for you, and for all of us.',
     groups: [{ links: [
       { label: 'My Future', href: '/future?tab=mine' },
       { label: 'Our Future', href: '/future?tab=our' },
-      { label: 'Create an event', href: '/events/new' },
-    ] }],
-  },
-  {
-    label: 'Charts', href: '/charts', line: 'Every city has a sound. No pay-to-rank.', soon: true,
-    groups: [{ links: [
-      { label: 'About Charts', href: '/charts' },
     ] }],
   },
   {

@@ -145,7 +145,7 @@ const body = (o: unknown) => JSON.stringify(o);
           </div>
         )}
         {p.payState !== 'none' && p.priceCents != null && role === 'client' && !admin && <p class="sv-fine" style="margin-top:var(--s-4)">You pay {money(p.priceCents, p.currency)}. Opus adds nothing on top.{pay.test && ' This is a test: no real money moves.'}</p>}
-        {p.payState === 'none' && !['inquiry', 'proposed'].includes(p.status) && !closed && <p class="sv-fine" style="margin-top:var(--s-4)">Opus did not handle payment for this project, so it is not recorded as paid here. Payment is directly between the two of you, and Opus does not protect or guarantee it. Payments through Opus are coming soon.</p>}
+        {p.payState === 'none' && !['inquiry', 'proposed'].includes(p.status) && !closed && <p class="sv-fine" style="margin-top:var(--s-4)">Opus did not handle payment for this project, so it is not recorded as paid here. Payment is directly between the two of you, and Opus does not protect or guarantee it.</p>}
       </section>
 
       {!admin && !['inquiry', 'proposed'].includes(p.status) && !closed && (

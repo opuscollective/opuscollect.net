@@ -1,10 +1,13 @@
 ---
 /**
+ * The member's own Discord. Connecting a server of their own is off (Bogo 2026-12-24, DISCORD_SERVERS_ENABLED):
+ * everyone funnels into the Opus Collective server. Before that:
  * Connect a Discord server (Bogo 2026-12-02: any server owner can connect their server to Opus).
  * One button: Discord's own screen asks which server, and its events then show in World as live sessions,
  * marked Remote. Few words, one action. Rules live in src/server/discord.ts.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { DISCORD_SERVERS_ENABLED } from '@/lib/features';
 import { discordMissing, discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
 import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
 import { gatewayStatus } from '@/server/gateway';
@@ -16,7 +19,7 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/discord');
 const env = Astro.locals.runtime.env;
 const open = discordOn(env) && (await externalReady(env.DB));
-const servers = await myServersWithIcons(env, user.id);
+const servers = DISCORD_SERVERS_ENABLED ? await myServersWithIcons(env, user.id) : [];
 const connected = Astro.url.searchParams.get('connected');
 // The member's own Discord (remote sessions happen in voice channels on the Opus Discord).
 const meOn = linkOn(env);
@@ -64,6 +67,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
         </ul>
       </section>
 
+      {DISCORD_SERVERS_ENABLED && (
       <section class="dsc__sec" aria-labelledby="dsc-srv">
         <div class="sec-head"><h2 id="dsc-srv">Your server <small>Optional</small></h2></div>
         <ul class="rows" role="list" data-dsc-list>
@@ -87,6 +91,8 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
         </ul>
         <p class="notice notice--error dsc__msg" data-dsc-msg role="alert" hidden></p>
       </section>
+      )}
+      {!DISCORD_SERVERS_ENABLED && <p class="notice notice--error dsc__msg" data-dsc-msg role="alert" hidden></p>}
 
       {bot !== undefined && (
         <section class="dsc__sec" aria-labelledby="dsc-bot">
