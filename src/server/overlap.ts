@@ -37,7 +37,8 @@ export async function overlap(env: Env, viewerId: string, of: { userId: string; 
     getPageConfig(env.WAITLIST, of.profileId),
     hiddenOwners(env, viewerId),
     db.prepare(`${both} SELECT DISTINCT mine.u, p.handle, p.display_name, p.photo_key FROM mine JOIN theirs USING (u)
-        LEFT JOIN profiles p ON p.owner_user_id = mine.u AND p.kind = 'musician' AND p.status = 'published' ORDER BY p.display_name`)
+        LEFT JOIN profiles p ON p.owner_user_id = mine.u AND p.kind = 'musician' AND p.status = 'published'
+        WHERE NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = mine.u) OR (k.blocker_id = mine.u AND k.blocked_id = ?1)) ORDER BY p.display_name`)
       .bind(viewerId, ownerId).all<{ u: string; handle: string | null; display_name: string; photo_key: string | null }>(),
     // A work counts for someone when they own it or hold a confirmed credit on it.
     db.prepare(`SELECT r.id, r.title, r.cover_key, r.release_date FROM releases r
