@@ -12,6 +12,7 @@
 import { initTabLens } from './tab-lens';
 import { confirm, confirmCarried } from '@/scripts/motion/confirm';
 import { clearRecent, noteRecent } from './recent';
+import { dragSheet, initRubberRows } from './rubber';
 export interface ToastOptions { error?: boolean; ms?: number }
 
 let stack: HTMLElement | null = null;
@@ -103,6 +104,7 @@ function installModals(): void {
     native.call(this);
     // Opened by touch or mouse, the browser's first focus lands on Close and rings it: hold the focus on the dialog instead.
     if (document.activeElement instanceof HTMLElement && document.activeElement.matches('[data-sheet-close]') && this.contains(document.activeElement) && !byKeys) { this.tabIndex = -1; this.focus({ preventScroll: true }); }
+    if (this.classList.contains('sheet')) dragSheet(this); // phones: it follows the finger (rubber.ts)
     const depth = open.length + 1;
     open.push({ d: this, opener, depth });
     lockScroll();
@@ -163,31 +165,5 @@ export function initUi(): void {
     }
   });
 
-  // Phones: pull a sheet down by its top to put it away.
-  let drag: { d: HTMLDialogElement; y: number; dy: number } | null = null;
-  const phone = matchMedia('(max-width: 640px)');
-  document.addEventListener('touchstart', (e) => {
-    if (!phone.matches) return;
-    const d = (e.target as Element | null)?.closest?.('dialog.sheet[open]') as HTMLDialogElement | null;
-    if (!d || d.hasAttribute('data-sheet-stay')) return;
-    const y = e.touches[0].clientY;
-    const body = d.querySelector('.sheet__body');
-    // Start only from the handle and header, or from the body when it is scrolled to its top.
-    if (y - d.getBoundingClientRect().top > 72 && !(body && body.contains(e.target as Node) && body.scrollTop <= 0)) return;
-    drag = { d, y, dy: 0 };
-  }, { passive: true });
-  document.addEventListener('touchmove', (e) => {
-    if (!drag) return;
-    drag.dy = Math.max(0, e.touches[0].clientY - drag.y);
-    if (drag.dy > 6) { drag.d.style.transition = 'none'; drag.d.style.transform = 'translateY(' + drag.dy + 'px)'; }
-  }, { passive: true });
-  const end = () => {
-    if (!drag) return;
-    const { d, dy } = drag; drag = null;
-    d.style.transition = 'transform 200ms cubic-bezier(0.25,0.8,0.25,1)';
-    if (dy > 90) { d.style.transform = 'translateY(100%)'; setTimeout(() => { d.close(); d.style.transform = ''; d.style.transition = ''; }, 180); }
-    else { d.style.transform = ''; setTimeout(() => { d.style.transition = ''; }, 220); }
-  };
-  document.addEventListener('touchend', end, { passive: true });
-  document.addEventListener('touchcancel', end, { passive: true });
+  initRubberRows();
 }

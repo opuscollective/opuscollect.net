@@ -1,0 +1,52 @@
+/* ============================================================================================================
+   Touch (Bogo 2026-12-24: "Fitts law for sure", "Rubber band past edge... so it feels real").
+   Reach: what a finger can hit is larger than what is drawn, at least 44px wherever the neighbours leave room. The drawing
+   does not change: an invisible ::after (or ::before) carries the extra area. A new small control gets a line here.
+   Feel: src/scripts/rubber.ts. Loaded last; phones and tablets only.
+   ============================================================================================================ */
+@media (max-width: 960px) {
+  /* The tab bar reaches the bottom of the screen: a thumb that lands under the glass still lands on a tab. */
+  html.is-signed-in .rail .rail__i:not([data-guide-dot])::after { content: ''; position: absolute; inset: 0; }
+
+  /* Filter chips: drawn 34px, hit at 44. The row's own padding makes the room, since a scroller clips what leaves it. */
+  html .dv-find__scopes, html .dv-find__filters { margin-block: 7px -5px; padding-block: 7px; }
+  .dv-chip { position: relative; }
+  .dv-chip::after { content: ''; position: absolute; inset: -5px -4px; }
+
+  /* Tabs: a short word is still a full target. The space between two tabs is shared by both. */
+  .tabs__tab::before { content: ''; position: absolute; inset: 0 -12px; }
+
+  /* A post: its actions are full height, and the name and the time carry the space around them. */
+  html .fp__acts { margin-block: 6px -2px; }
+  html .fp__act { height: 44px; }
+  .fp__name, .fp__meta a { position: relative; }
+  .fp__name::after { content: ''; position: absolute; inset: -14px 0 -1px; }
+  html .fp__meta { padding: 0 14px 12px 0; margin-bottom: -12px; }
+  .fp__meta a::after { content: ''; position: absolute; inset: 0 -14px -12px -12px; }
+  .fa__title a { position: relative; }
+  .fa__title a::after { content: ''; position: absolute; inset: -12px 0 -10px; }
+
+  .pf-see { position: relative; }
+  .pf-see::after { content: ''; position: absolute; inset: -6px -8px; }
+  a.hj-row__txt { position: relative; }
+  a.hj-row__txt::after { content: ''; position: absolute; inset: -6px 0; }
+  html .sw input { inset: -6px -4px; width: calc(100% + 8px); height: calc(100% + 12px); }
+  /* A long page name used to push the bell under Messages; it is cut a little sooner instead. */
+  html.is-signed-in .mtop .mtop__t { max-width: calc(100vw - 208px); }
+  html .announce__x { width: 44px; height: 44px; top: 4px; right: 4px; }
+}
+@media (max-width: 640px) {
+  html.is-signed-in .rail .rail__i:not([data-guide-dot])::after { inset: -4px 0 calc(-14px - env(safe-area-inset-bottom)); }
+
+  /* A sheet pulled up past its place: its own colour continues under it, so the page never shows through the gap. */
+  dialog.sheet.is-lifted { box-shadow: 0 96px 0 0 var(--surface-raised); }
+}
+@media (max-width: 960px) {
+  .world__preview[data-pv='sheet'].is-lifted, .world__panel.is-dragging { box-shadow: 0 96px 0 0 var(--c-surface-1); }
+}
+
+/* Opened from the home screen, a page gives at its ends like every other app on the phone, without pull-to-refresh
+   (SUPERSEDES 2026-12-18, which switched the bounce off there). World stays still: its map fills the screen. */
+@media (display-mode: standalone) {
+  html:not(:has(.world)), html:not(:has(.world)) body { overscroll-behavior-y: contain; }
+}

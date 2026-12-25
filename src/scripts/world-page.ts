@@ -9,6 +9,7 @@
  *   and remounted at the same camera position when you come back.
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
+import { SHEET_LIMIT, stretch } from './rubber';
 import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
@@ -1374,7 +1375,7 @@ export async function initWorld(root: HTMLElement) {
     // Close from wherever the sheet is (a drag may have moved it): the transition carries on from that point.
     pv.style.transition = '';
     pv.style.transform = '';
-    pv.classList.remove('is-open', 'is-settled');
+    pv.classList.remove('is-open', 'is-settled', 'is-lifted');
     hideScrim();
     panel.removeAttribute('inert'); host.removeAttribute('inert');
     // Hidden only once the motion has finished (it used to be cut at 260ms, before the 360ms slide ended).
@@ -1410,28 +1411,29 @@ export async function initWorld(root: HTMLElement) {
   // fades with it, and letting go either closes it (pulled past a quarter, or flicked) or springs it back.
   // It only takes the gesture while the profile is scrolled to the top (or on the handle bar), so scrolling the
   // profile never fights the sheet, and the page's own rubber-band is held off while dragging.
-  let sw: { y0: number; y: number; t: number; v: number; h: number; on: boolean; bar: boolean } | null = null;
+  let sw: { y0: number; y: number; t: number; v: number; h: number; on: boolean; free: boolean } | null = null;
   pv.addEventListener('touchstart', (e) => {
     if (pv.dataset.pv !== 'sheet' || e.touches.length !== 1 || !previewId) { sw = null; return; }
     const bar = !!(e.target as Element).closest('.pvw__bar');
     if (!bar && pvBody.scrollTop > 0) { sw = null; return; }
     const y = e.touches[0]!.clientY;
-    sw = { y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, bar };
+    // `free`: nothing under the finger scrolls, so an upward pull is the sheet's too (it stretches and springs back).
+    sw = { y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, free: bar || pvBody.scrollHeight <= pvBody.clientHeight + 1 };
   }, { passive: true });
   pv.addEventListener('touchmove', (e) => {
     if (!sw) return;
     const y = e.touches[0]!.clientY, dy = y - sw.y0;
     if (!sw.on) {
-      if (dy < -4 && !sw.bar) { sw = null; return; } // scrolling up into the profile: leave it to the scroller
-      if (dy < 8) return;
-      if (!sw.bar && pvBody.scrollTop > 0) { sw = null; return; }
-      sw.on = true; pv.style.transition = 'none'; scrim.style.transition = 'none';
+      if (dy < -4 && !sw.free) { sw = null; return; } // scrolling up into the profile: leave it to the scroller
+      if (Math.abs(dy) < 8) return;
+      if (!sw.free && pvBody.scrollTop > 0) { sw = null; return; }
+      sw.on = true; pv.classList.add('is-lifted'); pv.style.transition = 'none'; scrim.style.transition = 'none';
     }
     e.preventDefault();
-    const d = Math.max(0, dy);
+    const d = dy < 0 ? stretch(dy, SHEET_LIMIT) : dy;
     sw.v = (y - sw.y) / Math.max(1, e.timeStamp - sw.t); sw.y = y; sw.t = e.timeStamp;
     pv.style.transform = `translate3d(0, ${d}px, 0)`;
-    scrim.style.opacity = String(Math.max(0, 1 - d / sw.h));
+    scrim.style.opacity = String(Math.min(1, Math.max(0, 1 - d / sw.h)));
   }, { passive: false });
   const swEnd = () => {
     if (!sw) return;
@@ -1439,8 +1441,8 @@ export async function initWorld(root: HTMLElement) {
     if (!g.on) return;
     scrim.style.transition = '';
     const d = Math.max(0, g.y - g.y0);
-    if (d > g.h * 0.25 || g.v > 0.6) closePreview();
-    else { pv.style.transition = ''; pv.style.transform = ''; scrim.style.opacity = ''; }
+    if (d > g.h * 0.25 || (d > 16 && g.v > 0.6)) closePreview();
+    else { pv.style.transition = ''; pv.style.transform = ''; scrim.style.opacity = ''; setTimeout(() => { if (!sw?.on) pv.classList.remove('is-lifted'); }, 500); }
   };
   pv.addEventListener('touchend', swEnd);
   pv.addEventListener('touchcancel', swEnd);
@@ -1484,9 +1486,10 @@ export async function initWorld(root: HTMLElement) {
     if (!dragMoved && Math.abs(dy) < 6) return;
     if (!dragMoved) { dragMoved = true; panel.classList.add('is-dragging'); (document.activeElement as HTMLElement | null)?.blur?.(); }
     // Heights are read once when the drag starts; every move is a transform write only.
-    const y = Math.max(0, Math.min(dragMax, dragBase + dy));
+    // Past either end it gives a little and comes back (rubber.ts); where it settles is decided by the clamped position.
+    const want = dragBase + dy, y = Math.max(0, Math.min(dragMax, want));
     dragY = y;
-    panel.style.transform = `translate3d(0, ${y}px, 0)`;
+    panel.style.transform = `translate3d(0, ${y + stretch(want - y, want < 0 ? SHEET_LIMIT : 40)}px, 0)`;
     vel = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
   });
   const endDrag = () => {

@@ -30,8 +30,9 @@
   "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "GlobalChat" }] },
   "migrations": [{ "tag": "v1-global-chat", "new_sqlite_classes": ["GlobalChat"] }],
   // The timer (Bogo's OK 2026-12-03): every five minutes the Worker clears empty and finished session rooms in the
-  // Opus Discord (`scheduled` in src/worker.ts). Free. Runs on production only; previews have no timer.
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Opus Discord, and two minutes later brings a few members' roles there in line (off until an admin turns it on)
+  // (`scheduled` in src/worker.ts). Free. Runs on production only; previews have no timer.
+  "triggers": { "crons": ["*/5 * * * *", "2-59/5 * * * *"] },
   // EARLY_ACCESS "1": creating an account needs an invitation (src/server/access.ts). ADMIN_EMAILS is set in Cloudflare, never here.
   // SERVICES_LIVE "1": Services as listings and inquiries for Founding Creatives (Bogo 2026-12-13). No payment of any
   // kind runs on production (pay.ts refuses there until LIVE_PAYMENTS_APPROVED); never set PAY_MODE here.

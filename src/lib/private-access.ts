@@ -20,11 +20,11 @@ const OPEN_FILES = new Set(['/images/oc-logo.png', '/data/countries-110m.json'])
  * APIs a visitor needs: signing up, in and back in, the invitation check, Discord sign-in (login, and `linked`, where
  * Discord sends them back; it checks its own one-time state), Continue with Spotify (login, return, and the email
  * step `finish`, each checking its own one-time state or ticket), the waitlist ("I don't have an invitation" on /sign-up,
- * rate limited), the Stripe webhook
+ * rate limited), the Opus bot's commands (every call is refused unless Discord signed it), the Stripe webhook
  * (signed by Stripe, payments off), and browser error notes from the open pages. Each still checks its own rules.
  */
 const OPEN_API_PREFIXES = ['/api/auth/'];
-const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', '/api/discord/linked', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help']);
+const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', '/api/discord/linked', '/api/discord/interactions', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help']);
 
 /**
  * Design previews (the motion playground): open without signing in on preview and local builds only, so Bogo can
