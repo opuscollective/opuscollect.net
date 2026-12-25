@@ -31,5 +31,8 @@ export async function leave(gone: HTMLElement[]): Promise<void> {
   const next = gone[gone.length - 1]!.nextElementSibling ?? gone[0]!.previousElementSibling;
   if (motion() !== 'off') await Promise.race([Promise.all(gone.map((g) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(130), easing: 'ease-in', fill: 'forwards' }).finished.catch(() => undefined))), new Promise((r) => setTimeout(r, 260))]);
   flip(() => [...list.children] as HTMLElement[], () => gone.forEach((g) => g.remove()), { ms: 220 });
-  if (had) (next?.querySelector<HTMLElement>('a[href], button') ?? (next as HTMLElement | null))?.focus?.({ preventScroll: true });
+  if (!had) return;
+  const to = next?.querySelector<HTMLElement>('a[href], button') ?? list;
+  if (to === list) list.tabIndex = -1; // the last one has gone: the list itself holds the place
+  to.focus({ preventScroll: true });
 }

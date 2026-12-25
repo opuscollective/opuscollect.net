@@ -130,7 +130,7 @@ function create() {
     });
     sock.addEventListener('close', (e) => {
       clearInterval(ping);
-      ws = null; link(false);
+      ws = null; if (e.code !== 4000) link(false);
       for (const k of [...acks.keys()]) settle(k, 'Couldn’t send. Check your connection and try again.');
       startPolling();
       // 4000: this member has too many tabs open; this one keeps asking instead.

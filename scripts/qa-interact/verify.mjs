@@ -57,6 +57,24 @@ const T = {
     ok('no post is listed twice', ids === 0, String(ids));
     await c.close();
   },
+  async apart() {
+    // Two pages that both hold a feed: neither may be given the other's posts, whichever way you go.
+    const { c, p } = await at(HOME), ids = () => p.evaluate(() => [...document.querySelectorAll('[data-feed] [data-feed-list]:not([hidden]) [data-post]')].map((x) => x.dataset.post)), go = async (h) => { await p.evaluate((x) => window.opusGo(x), h); await p.waitForTimeout(1100); };
+    const WHO = '/bogo-fixture#posts';
+    await go('/bogo-fixture'); const his = await ids(), lists = await p.locator('[data-feed] [data-feed-list]').count(); const authors = () => p.evaluate(() => new Set([...document.querySelectorAll('[data-feed] [data-feed-list]:not([hidden]) article a[href^="/"]')].map((a) => a.getAttribute('href').split('/')[1])).size);
+    ok('the profile holds a feed ' + WHO, lists > 0 && his.length > 0, `${lists} ${his.length}`); const n = await authors();
+    await go('/account/world'); await p.goBack(); await p.waitForTimeout(1100);
+    ok('Back to a profile shows only its own posts', JSON.stringify(await ids()) === JSON.stringify(his) && (await authors()) === n, `${his.length} -> ${(await ids()).length}`);
+    await p.goBack(); await p.waitForTimeout(1100); const home = await ids(); ok('Back to Home holds each post once', home.length === new Set(home).size && home.length > 1);
+    await c.close();
+  },
+  async forms() {
+    const { c, p } = await at(BASE + '/sounds/new?kind=beat'); const f = p.locator('form [name="title"]').first();
+    await f.fill('Working title'); await p.waitForTimeout(500); await p.reload(); await p.waitForTimeout(700);
+    ok('a form keeps its words and says so', (await f.inputValue()) === 'Working title' && await p.locator('.fnew__kept').first().isVisible());
+    await p.locator('.fnew__kept button').first().click(); ok('and lets them go', (await f.inputValue()) !== 'Working title' && !(await p.locator('.fnew__kept').count())); await c.close();
+    const s = await at(BASE + '/sessions/new?kind=remote'); const note = s.p.locator('[name="lookingFor"]'); if (await note.count()) { await note.evaluate((e) => { e.value = 'A singer'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await s.p.waitForTimeout(500); await s.p.reload(); await s.p.waitForTimeout(700); ok('nothing restored stays folded away', await note.isVisible() && (await note.inputValue()) === 'A singer'); } await s.c.close();
+  },
   async drafts() {
     const { c, p } = await at(HOME);
     const open = async (pg) => { await pg.evaluate(() => document.querySelector('[data-sheet-open="fd-new"]').click()); await pg.waitForTimeout(400); };
@@ -167,7 +185,9 @@ const T = {
 const names = Object.keys(T).filter((n) => !only || only.split(',').includes(n));
 // Three at a time: a small machine, and each has its own browser context.
 const run = async (n) => { try { await T[n](); } catch (e) { bad.push(n + ' threw: ' + e.message.split('\n')[0]); console.log('FAIL', n, e.message.split('\n').slice(0, 6).join(' ')); } };
-const q = [...names]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await run(q.shift()); }));
+const q = names.filter((n) => n !== 'upload'); await Promise.all([0, 1, 2].map(async () => { while (q.length) await run(q.shift()); }));
+// This one publishes a post, which would move the first post under the others' feet.
+if (names.includes('upload')) await run('upload');
 await b.close();
 ok('no page errors', errs.length === 0, [...new Set(errs)].slice(0, 4).join(' | '));
 console.log(`${pass} passed, ${bad.length} failed`); process.exit(bad.length ? 1 : 0);

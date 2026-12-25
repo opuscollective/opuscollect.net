@@ -56,6 +56,7 @@ function wirePlayer() {
   w.__feedPlayerWired = true;
   window.addEventListener('opus:player', (e) => paintAudio((e as CustomEvent<PlayerState>).detail));
   window.addEventListener('opus:going', keepPlace);
+  window.addEventListener('opus:page', () => { shownAt = here(); });
   window.addEventListener('opus:put', (e) => { if ((e as CustomEvent<{ how: string }>).detail.how === 'pop') putBack(); });
 }
 
@@ -65,13 +66,15 @@ function wirePlayer() {
 interface Kept { at: number; html: string; next: string; post: string; top: number }
 const kept = new Map<string, Kept>();
 const here = () => location.pathname + location.search;
+/** The address of the page that is showing. On Back the browser's address is already the next page's while this one is still up. */
+let shownAt = here();
 const liveList = () => document.querySelector<HTMLElement>('[data-feed] [data-feed-list]:not([hidden])');
 const topPost = (list: HTMLElement) => [...list.children].find((c): c is HTMLElement => c instanceof HTMLElement && !!c.dataset.key && c.getBoundingClientRect().bottom > 80);
 function keepPlace() {
   const list = liveList(), p = list && topPost(list);
   if (!list || !p || !list.offsetParent || list.children.length < 2) return;
-  kept.delete(here());
-  kept.set(here(), { at: Date.now(), html: list.innerHTML, next: list.dataset.next ?? '', post: p.dataset.key!, top: p.getBoundingClientRect().top });
+  kept.delete(shownAt);
+  kept.set(shownAt, { at: Date.now(), html: list.innerHTML, next: list.dataset.next ?? '', post: p.dataset.key!, top: p.getBoundingClientRect().top });
   if (kept.size > 4) kept.delete(kept.keys().next().value!);
 }
 function putBack() {
@@ -298,6 +301,7 @@ function bindList(root: HTMLElement) {
         btn.dataset.busy = '1';
         await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
         if (post.classList.contains('fp--single')) { location.href = '/account/world'; return; }
+        kept.clear();
         for (const x of document.querySelectorAll<HTMLElement>(`article[data-post="${CSS.escape(id)}"]`)) void leave([x]);
         toast('Post deleted');
       }
@@ -351,7 +355,7 @@ function bindTabs(root: HTMLElement) {
     const list = root.querySelector<HTMLElement>(`[data-feed-list][data-tab="${name}"]`);
     const u = new URL(location.href);
     if (name === 'for-you') u.searchParams.delete('tab'); else u.searchParams.set('tab', name);
-    history.replaceState(history.state, '', u);
+    history.replaceState(history.state, '', u); shownAt = here();
     if (list && !list.dataset.loaded) {
       list.dataset.loaded = '1';
       list.innerHTML = '<div class="fd-more">Loading</div>';

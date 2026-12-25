@@ -8,7 +8,8 @@ export function initLink() {
   let el: HTMLElement | null = null, t = 0;
   const say = (text: string, kind: 'off' | 'on') => {
     if (!el) { el = document.createElement('div'); el.className = 'linkbar'; el.setAttribute('role', 'status'); document.body.append(el); void el.offsetWidth; }
-    clearTimeout(t); el.dataset.kind = kind; el.textContent = text; el.classList.add('is-on');
+    clearTimeout(t); const line = el; line.dataset.kind = kind; line.classList.add('is-on');
+    requestAnimationFrame(() => { line.textContent = text; }); // after the live region exists, so it is read out
     if (kind === 'on') t = window.setTimeout(() => el!.classList.remove('is-on'), 2200);
   };
   const off = () => say(linkWords({ up: false, offline: true, tries: 0, inMs: 0 }).text, 'off');

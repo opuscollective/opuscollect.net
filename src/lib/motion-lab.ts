@@ -114,7 +114,7 @@ export const DEMOS: DemoInfo[] = [
     ['theme', 'Theme change', 'try', 'The new theme opens from the button.'],
   ]),
   ...d('Lists', [
-    ['filter', 'Filter results', 'app', 'What stays keeps its identity and glides to its new place.'],
+    ['filter', 'Filter results', 'lab', 'What stays keeps its identity and glides to its new place.'],
     ['order', 'Reorder a playlist', 'lab', 'Drag the handle, or select it and use the arrow keys. A tap on the handle shows Up and Down.'],
     ['swipe', 'Swipe actions', 'lab', 'Swipe a row left. The same actions are always behind its button.'],
     ['remove', 'Remove and undo', 'app', 'The row goes, the gap closes, and Undo puts it back where it was.'],

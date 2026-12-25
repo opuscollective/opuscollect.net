@@ -277,18 +277,19 @@ const hostFirst = s.host.name.split(' ')[0];
     // Told the moment the call changes (the Discord listener, when it is awake): the socket carries no data, the
     // page just asks again. Without it, or if it drops, the ten-second check above still runs.
     if (call) {
-      let tries = 0, soon = 0;
+      let tries = 0, soon = 0, open = false;
       const listen = () => {
         if (tries++ > 6) return;
         let up = 0;
         let ws: WebSocket;
         try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/sessions/socket?id=' + encodeURIComponent(sid ?? '')); } catch { return; }
         const ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 30_000);
+        open = true;
         ws.addEventListener('open', () => { up = Date.now(); });
         ws.addEventListener('message', (e) => { if (e.data !== 'v') return; clearTimeout(soon); soon = window.setTimeout(load, 300); });
         // Ask again only after a pause that grows, and start the count over only once a connection has held a minute.
         ws.addEventListener('close', (e) => {
-          clearInterval(ping);
+          clearInterval(ping); open = false;
           if (e.code === 4000) return;
           if (up && Date.now() - up > 60_000) tries = 0;
           setTimeout(listen, 5_000 + Math.random() * 5_000 + 15_000 * tries);
@@ -296,7 +297,7 @@ const hostFirst = s.host.name.split(' ')[0];
       };
       listen();
       // After a long gap the tries run out; coming back online starts them over.
-      addEventListener('online', () => { if (tries > 6) { tries = 0; listen(); } void load(); });
+      addEventListener('online', () => { if (tries > 6 && !open) { tries = 0; listen(); } void load(); });
     }
     // The running time, kept current.
     const since = document.querySelector<HTMLElement>('[data-live-since]');
