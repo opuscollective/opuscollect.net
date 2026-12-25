@@ -60,7 +60,7 @@ const first = env.EMAIL || env.RESEND_API_KEY || env.SITE_ENV !== 'production' ?
       (function () {
         var f = document.querySelector('[data-si-form]'), m = document.querySelector('[data-signin-mount]').dataset.first, w = f.querySelector('[data-si-pw]');
         try { m = localStorage.getItem('opus.signin.way') || m; } catch (e) {}
-        if (m === 'password') { w.classList.remove('is-folded'); w.removeAttribute('aria-hidden'); f.querySelector('[data-si-lead]').textContent = 'Use your email and password.'; f.querySelector('[data-si-go]').textContent = 'Sign in'; }
+        if (m === 'password') { w.classList.remove('is-folded'); w.removeAttribute('aria-hidden'); w.querySelectorAll('[tabindex]').forEach(function (e) { e.removeAttribute('tabindex'); }); f.querySelector('[data-si-lead]').textContent = 'Use your email and password.'; f.querySelector('[data-si-go]').textContent = 'Sign in'; }
         f.addEventListener('submit', function (e) { if (f.dataset.ready === undefined) { e.preventDefault(); e.stopImmediatePropagation(); f.dataset.early = ''; } });
       })();
     </script>

@@ -22,7 +22,7 @@ export const signinHtml = (uid: string) => `
 <form class="si__f" data-si-form method="post" action="/sign-in" novalidate>
   <p class="au__lead" data-si-lead>We’ll email you a code.</p>
   <div class="field"><label for="${uid}-email">Email</label><input class="input" id="${uid}-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="${uid}-msg" required /></div>
-  <div class="field sm__pw is-folded" data-si-pw aria-hidden="true"><label for="${uid}-pw">Password</label><span class="pw-box"><input class="input" id="${uid}-pw" name="password" type="password" autocomplete="current-password" enterkeyhint="go" aria-describedby="${uid}-msg" tabindex="-1" />${peekButton}</span><a href="/forgot-password" tabindex="-1">Forgot password?</a></div>
+  <div class="field sm__pw is-folded" data-si-pw aria-hidden="true"><label for="${uid}-pw">Password</label><span class="pw-box"><input class="input" id="${uid}-pw" name="password" type="password" autocomplete="current-password" enterkeyhint="go" aria-describedby="${uid}-msg" tabindex="-1" />${peekButton.replace('<button', '<button tabindex="-1"')}</span><a href="/forgot-password" tabindex="-1">Forgot password?</a></div>
   <p class="si__msg" id="${uid}-msg" data-si-msg role="alert"></p>
   <button class="btn-app btn-app--lg btn-app--block" type="submit" data-si-go>Continue</button>
 </form>

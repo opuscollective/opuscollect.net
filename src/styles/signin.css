@@ -85,7 +85,7 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .si__f { display: flex; flex-direction: column; gap: 16px; }
 .si__f[hidden], .si [hidden] { display: none; }
 /* One place for what went wrong, kept open under the fields so nothing moves when it is needed. */
-.si__msg { margin: -11px 0 -7px; min-height: 19px; font-size: var(--fs-meta); line-height: 19px; color: var(--danger); }
+.si__msg { margin: -12px 0 -8px; min-height: 18px; font-size: var(--fs-meta); line-height: 18px; color: var(--danger); }
 .si__msg.is-ok { color: var(--text-2); }
 .si__to { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; color: var(--text); }
 .si__to .au__link { padding-inline: 4px; margin-block: -10px; }

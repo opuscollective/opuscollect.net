@@ -33,13 +33,14 @@
 
 /* ── The place ── */
 .au--world {
-  --bar: 72px; --w: 408px; --mark: 52px; --lift: 40px;
+  --bar: 72px; --w: 408px; --mark: 52px; --lift: 58px;
   --top: max(calc(var(--bar) + var(--mark) + var(--lift)), calc(50svh - 214px));
-  --d: 176vw; --rise: -20px; --sun: .26 .96; --turn: -1.42;
+  --d: 176vw; --rise: -30px; --sun: .26 .96; --turn: -1.42;
   position: relative; isolation: isolate; overflow: hidden; overflow: clip; background: var(--sky);
   min-height: 100vh; min-height: 100svh; align-items: start; justify-items: center;
   padding: var(--top) 16px max(56px, env(safe-area-inset-bottom) + 32px);
 }
+@media (max-aspect-ratio: 1/1) { .au--world { --d: 250vw; } }
 @media (min-aspect-ratio: 2/1) { .au--world { --d: 200vw; } }
 @media (min-aspect-ratio: 28/10) { .au--world { --d: 250vw; } }
 .au--world .au__grid { position: relative; width: 100%; max-width: var(--w); margin: 0; display: block; }
@@ -84,9 +85,9 @@
 .auk .au__each { flex: 1; }
 .auk .au__foot { margin-top: 10px; font-size: .875rem; color: var(--text-2); }
 .auk .au__foot p { margin: 0; }
-.auk .au__link, .auk .au__foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-family: inherit; font-size: .875rem; font-weight: 450; font-variant-numeric: tabular-nums; color: var(--text); text-decoration: none; transition: opacity var(--hov) ease, color var(--hov) ease; }
+.auk .au__link, .auk .au__foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-family: inherit; font-size: .875rem; font-weight: 450; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--text) 80%, var(--text-3)); text-decoration: none; transition: opacity var(--hov) ease, color var(--hov) ease; }
 .auk .au__link:disabled { opacity: 1; color: var(--text-3); }
-@media (hover: hover) { .auk .au__link:not(:disabled):hover { opacity: .72; } }
+@media (hover: hover) { .auk :is(.au__link:not(:disabled), .au__foot a):hover { opacity: 1; color: var(--text); } }
 .auk :is(.au__link, .au__foot a):focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: 8px; box-shadow: 0 0 0 6px transparent; }
 .auk .au__new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* While the code is being typed there is one thing to do. */
@@ -162,10 +163,10 @@
 
 /* ── Phones: no card at all. The planet stands behind the symbol and sinks into the ground the form is set on. ── */
 @media (max-width: 640px) {
-  .au--world { --bar: 56px; --w: none; --ground: #0d0d0f; --mark: 46px; --top: clamp(228px, 38svh, 344px); --lift: calc(var(--top) * .62); --d: 250vw; --rise: calc(var(--top) * -.54); padding: var(--top) 0 0; align-items: stretch; }
+  .au--world { --bar: 56px; --w: none; --ground: #0d0d0f; --mark: 46px; --top: clamp(228px, 41svh, 372px); --in: #18181b; --in-hover: #1b1b1e; --in-focus: #141416; --in-line: transparent; --lift: calc(var(--top) * .62); --d: 250vw; --rise: calc(var(--top) * -.54); padding: var(--top) 0 0; align-items: stretch; }
   .au__globe i { background-image: url(/images/earth/auth-still-dark-1280.webp); }
   [data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-light-1280.webp); }
-  [data-theme="light"] .au--world { --ground: #ececef; --sky: linear-gradient(180deg, #f3f3f5, #ececef 40svh); --in: #fdfdfd; --in-hover: #fff; --in-focus: #fff; --soft: rgba(24, 24, 27, .07); --soft-hover: rgba(24, 24, 27, .11); }
+  [data-theme="light"] .au--world { --ground: #ececef; --sky: linear-gradient(180deg, #f3f3f5, #ececef 40svh); --in: #fdfdfd; --in-hover: #fff; --in-focus: #fff; --in-line: rgba(24, 24, 27, .13); --soft: rgba(24, 24, 27, .07); --soft-hover: rgba(24, 24, 27, .11); }
   .au--world .au__main { min-height: 100%; padding: 0 max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom) + 12px) max(24px, env(safe-area-inset-left)); border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .au--world .au__main::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--top) * -.46) 0 0; background: linear-gradient(color-mix(in srgb, var(--ground) 0%, transparent), color-mix(in srgb, var(--ground) 62%, transparent) calc(var(--top) * .24), var(--ground) calc(var(--top) * .44)); }
   .auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn) { min-height: 50px; border-radius: 25px; font-size: 1rem; }

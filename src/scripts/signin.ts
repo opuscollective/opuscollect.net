@@ -176,20 +176,22 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   });
   form.addEventListener('input', () => { if (msg.textContent) quiet(); });
   // A password manager filled both halves: open the field it filled, so what will be sent is what is seen.
-  const filled = () => { if (method === 'code' && pw.value) setMethod('password'); };
+  // Someone who has just chosen codes meant it: a manager filling again doesn't turn the form back.
+  let choseCode = false;
+  const filled = () => { if (choseCode) return; if (method === 'code' && pw.value) setMethod('password'); };
   pw.addEventListener('input', filled); pw.addEventListener('change', filled);
   // Either way the address already typed stays, and nothing is sent until Continue is pressed.
   swap.addEventListener('click', () => {
     if (busy) return;
-    if (method === 'code') { setMethod('password'); (email.value.trim() ? pw : email).focus(); return; }
-    pw.value = ''; setMethod('code'); (email.value.trim() ? go : email).focus();
+    if (method === 'code') { choseCode = false; setMethod('password'); (email.value.trim() ? pw : email).focus(); return; }
+    pw.value = ''; choseCode = true; setMethod('code'); (email.value.trim() ? go : email).focus();
   });
   codeForm.addEventListener('submit', (e) => { e.preventDefault(); void verify(); });
-  $('[data-si-resend]').addEventListener('click', async () => { if (await send(codeForm, msg2)) { say(msg2, 'A new code is on its way.', true); otp.clear(); } otp.input.focus(); });
+  $('[data-si-resend]').addEventListener('click', async () => { otp.input.readOnly = true; const sent = await send(codeForm, msg2); otp.input.readOnly = false; if (sent) { say(msg2, 'A new code is on its way.', true); otp.clear(); } otp.input.focus(); });
   $('[data-si-email]').addEventListener('click', () => { if (busy) return; step(false); setMethod('code'); email.focus(); email.select(); });
   $('[data-si-usepw]').addEventListener('click', () => { if (busy) return; step(false); setMethod('password'); pw.focus(); });
   // Back from the next page (Safari keeps pages whole): the form is ready again, not stuck on its spinner.
-  addEventListener('pageshow', (e) => { if (e.persisted) { setBusy(form, false); setBusy(codeForm, false); root.closest('.au')?.classList.remove('is-leaving'); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { pw.value = ''; otp.clear(); setBusy(form, false); setBusy(codeForm, false); root.closest('.au')?.classList.remove('is-leaving'); } });
 
   setMethod(usualWay(opts.first ?? 'code')); filled();
   form.dataset.ready = '';

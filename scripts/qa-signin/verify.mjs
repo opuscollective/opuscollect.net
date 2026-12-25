@@ -138,6 +138,8 @@ await Promise.all([
     }
     const r = await q.request.post(BASE + '/api/auth/register', { headers: { origin: BASE }, data: { email: `no-${stamp}@test.local`, password: PASS, agree: true, adult: true, invite: 'usedaaaa' } });
     is('and the Worker refuses the account itself', r.status() === 403, r.status());
+    const known = await q.request.post(BASE + '/api/auth/register', { headers: { origin: BASE }, data: { email, password: PASS, agree: true, adult: true } });
+    is('without an invitation, a member’s address gets the same answer', known.status() === 403, known.status());
     await go(q, '/sign-up?ask=1'); await q.fill('[data-ask] [name=email]', `ask-${stamp}@test.local`); await q.check('[name=consent]'); await q.click('[data-ask] [type=submit]');
     await q.waitForFunction(() => document.querySelector('h1')?.textContent === 'You’re on the list'); is('early access can be requested', true);
     await go(q, '/forgot-password'); await q.fill('[name=email]', 'nobody@test.local'); await q.click('[type=submit]'); await q.waitForSelector('.notice--ok'); is('reset never says who has an account', /If that email/.test(await q.locator('.notice--ok').textContent()));

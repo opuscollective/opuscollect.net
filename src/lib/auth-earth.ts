@@ -76,8 +76,8 @@ void main(){
     float lit=1.-smoothstep(.0,.95,z);
     // On white the forests must count as land too, so the shore is found much nearer the sea's own tone.
     float shore=smoothstep(.124,.172,dt);
-    float sea=.70+.10*lit;
-    float col=clamp(mix(sea,.86+.11*smoothstep(.15,.65,dt),shore*(.62+.38*geo)),0.,1.);
+    float sea=.765+.085*lit;
+    float col=clamp(mix(sea,.885+.085*smoothstep(.15,.65,dt),shore*(.62+.38*geo)),0.,1.);
     col=mix(col,1.,clamp(haze*.55+rim*.6,0.,1.)*k);
     float air2=(.62*exp(-d*120.)+.38*exp(-d*15.))*out0;
     float c=mix(1.,col,edge)+dn;float a=mix(air2,1.,edge);
