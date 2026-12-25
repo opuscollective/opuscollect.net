@@ -4,25 +4,25 @@
  * (see BaseLayout). Nothing here trusts the browser: the Worker checks everything (/api/auth/login, login-verify).
  */
 import '@/styles/signin.css';
+import '@/styles/auth.css';
 import { EMAIL_SENDING, PRIVATE_EARLY_ACCESS } from '@/lib/features';
 import { entryFor } from '@/lib/auth-entry';
-import { signinHtml } from '@/lib/signin-html';
+import { signinHtml, switchButton } from '@/lib/signin-html';
 
-/** How this person signed in last time on this device, so the form opens on it. Never the email or anything secret. */
-const METHOD_KEY = 'opus.signin.method';
+/**
+ * The form opens on the emailed code. Someone who last signed in here with a password finds the password field open:
+ * only that one word is kept on the device, never the email. The page reads it before the first paint (sign-in.astro).
+ */
+const WAY_KEY = 'opus.signin.way';
 type Method = 'code' | 'password';
-const savedMethod = (): Method => {
-  try { const m = localStorage.getItem(METHOD_KEY); if (m === 'code' || m === 'password') return m; } catch { /* default below */ }
-  // Nothing remembered: emailed codes when email works, the password form while it doesn't (see features.ts).
-  return EMAIL_SENDING ? 'code' : 'password';
-};
-const remember = (m: Method) => { try { localStorage.setItem(METHOD_KEY, m); } catch { /* fine */ } };
+const usualWay = (fallback: Method): Method => { try { if (localStorage.getItem(WAY_KEY) === 'password') return 'password'; } catch { /* fine */ } return fallback; };
+const remember = (m: Method) => { try { if (m === 'password') localStorage.setItem(WAY_KEY, m); else localStorage.removeItem(WAY_KEY); } catch { /* fine */ } };
 /** The Worker's own limit for a sign-in code (CODE_TTL_S in server/auth.ts). Here it only words the message. */
 const CODE_LASTS = 600_000;
 const RESEND_AFTER = 30;
 
 type Done = { joined?: { href?: string } | null };
-interface Opts { invite?: string; /** The heading that follows the step (outside the form on /sign-in). */ title?: HTMLElement | null; onDone?: (d: Done) => void }
+interface Opts { invite?: string; /** The heading that follows the step (outside the form on /sign-in). */ title?: HTMLElement | null; /** Where the "Use a password" button is looked for: it stands outside the form. */ scope?: ParentNode; /** Which way opens first: codes, unless this Worker can't send email. */ first?: Method; onDone?: (d: Done) => void }
 
 const post = async (action: string, body: unknown) => {
   let r: Response;
@@ -89,13 +89,13 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   const form = $<HTMLFormElement>('[data-si-form]'), codeForm = $<HTMLFormElement>('[data-si-code]');
   const titleEl = opts.title ?? root.querySelector<HTMLElement>('[data-si-title]'), startTitle = titleEl?.textContent ?? '';
   const email = form.elements.namedItem('email') as HTMLInputElement, pw = form.elements.namedItem('password') as HTMLInputElement;
-  const pwField = $('[data-si-pw]'), go = $<HTMLButtonElement>('[data-si-go]'), swap = $<HTMLButtonElement>('[data-si-switch]');
+  const pwField = $('[data-si-pw]'), go = $<HTMLButtonElement>('[data-si-go]'), swap = $<HTMLButtonElement>('[data-si-switch]', opts.scope ?? root), lead = $('[data-si-lead]');
   const msg = $('[data-si-msg]', form), msg2 = $('[data-si-msg]', codeForm), dev = $('[data-si-dev]');
   const otp = bindOtp($('[data-otp]', codeForm), () => void verify());
   const hold = cooldown($<HTMLButtonElement>('[data-si-resend]'));
   bindPeek(root);
 
-  let method: Method = 'password', busy = false, sentAt = 0;
+  let method: Method = 'code', busy = false, sentAt = 0;
   const say = (el: HTMLElement, text: string, ok = false) => { el.textContent = text; el.classList.toggle('is-ok', ok); };
   const bad = (input: HTMLInputElement, on = true) => { input.closest('.field')?.classList.toggle('has-error', on); if (on) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); };
   const quiet = () => { say(msg, ''); bad(email, false); bad(pw, false); };
@@ -107,9 +107,13 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   };
   const setMethod = (m: Method) => {
     method = m; quiet();
-    pwField.hidden = m === 'code'; pw.disabled = m === 'code';
-    go.textContent = m === 'code' ? 'Email me a code' : 'Sign in';
-    swap.textContent = m === 'code' ? 'Use a password' : 'Use an email code';
+    const open = m === 'password';
+    pwField.classList.toggle('is-folded', !open);
+    if (open) pwField.removeAttribute('aria-hidden'); else pwField.setAttribute('aria-hidden', 'true');
+    pwField.querySelectorAll('input, button, a').forEach((el) => { if (open) el.removeAttribute('tabindex'); else el.setAttribute('tabindex', '-1'); });
+    lead.textContent = open ? 'Use your email and password.' : 'We’ll email you a code.';
+    go.textContent = open ? 'Sign in' : 'Continue';
+    swap.textContent = open ? 'Use an email code' : 'Use a password';
   };
   const emailOk = () => {
     if (email.value.trim() && email.checkValidity()) return true;
@@ -118,7 +122,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   };
   const step = (code: boolean) => {
     form.hidden = code; codeForm.hidden = !code;
-    root.toggleAttribute('data-code', code);
+    (root.closest('.au__main') ?? root).toggleAttribute('data-code', code);
     if (titleEl) titleEl.textContent = code ? 'Check your email' : startTitle;
   };
 
@@ -171,12 +175,14 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
     catch (err) { setBusy(form, false); say(msg, (err as Error).message); bad(pw); pw.select(); pw.focus(); }
   });
   form.addEventListener('input', () => { if (msg.textContent) quiet(); });
+  // A password manager filled both halves: open the field it filled, so what will be sent is what is seen.
+  const filled = () => { if (method === 'code' && pw.value) setMethod('password'); };
+  pw.addEventListener('input', filled); pw.addEventListener('change', filled);
+  // Either way the address already typed stays, and nothing is sent until Continue is pressed.
   swap.addEventListener('click', () => {
     if (busy) return;
     if (method === 'code') { setMethod('password'); (email.value.trim() ? pw : email).focus(); return; }
-    setMethod('code');
-    // With a good address already typed the code goes out at once; nobody types it twice.
-    if (email.value.trim() && email.checkValidity()) void toCode(); else email.focus();
+    pw.value = ''; setMethod('code'); (email.value.trim() ? go : email).focus();
   });
   codeForm.addEventListener('submit', (e) => { e.preventDefault(); void verify(); });
   $('[data-si-resend]').addEventListener('click', async () => { if (await send(codeForm, msg2)) { say(msg2, 'A new code is on its way.', true); otp.clear(); } otp.input.focus(); });
@@ -185,7 +191,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   // Back from the next page (Safari keeps pages whole): the form is ready again, not stuck on its spinner.
   addEventListener('pageshow', (e) => { if (e.persisted) { setBusy(form, false); setBusy(codeForm, false); root.closest('.au')?.classList.remove('is-leaving'); } });
 
-  setMethod(savedMethod());
+  setMethod(usualWay(opts.first ?? 'code')); filled();
   form.dataset.ready = '';
   if (form.dataset.early !== undefined) { delete form.dataset.early; form.requestSubmit(); } // sent before the script was here
   else if (matchMedia('(hover: hover)').matches && (document.activeElement === document.body || root.closest('dialog'))) email.focus({ preventScroll: true });
@@ -196,7 +202,7 @@ let dlg: HTMLDialogElement | null = null;
 export function openSignin(next?: string) {
   if (!dlg) {
     dlg = document.createElement('dialog');
-    dlg.className = 'sm';
+    dlg.className = 'sm auk';
     dlg.setAttribute('aria-label', 'Sign in');
     dlg.innerHTML = '<button type="button" class="sm__x" aria-label="Close">×</button><div class="si" data-mount></div>';
     document.body.append(dlg);
@@ -206,7 +212,7 @@ export function openSignin(next?: string) {
   const box = dlg.querySelector<HTMLElement>('[data-mount]')!;
   const way = entryFor({ gated: PRIVATE_EARLY_ACCESS, next });
   box.removeAttribute('data-code');
-  box.innerHTML = `<h2 class="sm__title" data-si-title>Sign in</h2>${signinHtml('sm')}<p class="sm__alt">${way.lead} <a href="${way.href}">${way.label}</a></p>`;
+  box.innerHTML = `<h2 class="au__t" data-si-title>Sign in</h2>${signinHtml('sm')}<div class="au__foot">${switchButton}<p><span class="au__new">${way.lead} </span><a href="${way.href}">${way.label}</a></p></div>`;
   dlg.showModal();
-  mountSignin(box, { onDone: (d) => { if (d.joined?.href) location.href = d.joined.href; else if (next) location.href = next; else location.reload(); } });
+  mountSignin(box, { first: EMAIL_SENDING ? 'code' : 'password', onDone: (d) => { if (d.joined?.href) location.href = d.joined.href; else if (next) location.href = next; else location.reload(); } });
 }

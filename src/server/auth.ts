@@ -24,7 +24,7 @@ const MIN = 60_000;
 const ENDED = 'Your access to Opus has ended.';
 const RESET_TTL = 60 * MIN;
 
-interface Ctx { env: Env; cookies: AstroCookies; request: Request; ip: string; origin: string; secure: boolean }
+interface Ctx { env: Env; cookies: AstroCookies; request: Request; ip: string; origin: string; secure: boolean; /** Work that may finish after the answer (the Worker's waitUntil). */ later?: (p: Promise<unknown>) => void }
 
 const normEmail = (e: unknown) => (typeof e === 'string' ? e.trim().toLowerCase() : '');
 
@@ -156,10 +156,17 @@ export async function requestLoginCode(ctx: Ctx, body: { email?: unknown }) {
   const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first<{ id: string; email: string }>();
   if (!user) return { ok: true as const };
   const code = sixDigits();
-  await ctx.env.WAITLIST.put(`login:${email}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
-  const sent = await sendMail(ctx.env, loginCodeMail(user.email, code));
-  await audit(db, user.id, 'account.login_code_sent');
-  return { ok: true as const, ...(sent === 'logged' && devCodes(ctx.env) ? { devCode: code } : {}) };
+  const issue = async () => {
+    await ctx.env.WAITLIST.put(`login:${email}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
+    const sent = await sendMail(ctx.env, loginCodeMail(user.email, code));
+    await audit(db, user.id, 'account.login_code_sent');
+    return sent;
+  };
+  // With codes shown on screen (never production) the answer waits for the code. Everywhere else the email is written
+  // after the answer has left: how long it takes, or a mail service that refuses, would say that the account exists.
+  if (devCodes(ctx.env) || !ctx.later) { const sent = await issue(); return { ok: true as const, ...(sent === 'logged' && devCodes(ctx.env) ? { devCode: code } : {}) }; }
+  ctx.later(issue().catch((e) => console.error('login code mail', e)));
+  return { ok: true as const };
 }
 
 export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: unknown }) {
@@ -218,9 +225,13 @@ export async function requestReset(ctx: Ctx, body: { email?: unknown }) {
   await limit(db, `reset:email:${email}`, 3, 60 * MIN);
   const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first<{ id: string; email: string }>();
   if (!user) return { ok: true };
-  const token = await issueToken(db, user.id, 'reset_password', RESET_TTL);
-  await sendMail(ctx.env, resetPasswordMail(user.email, `${ctx.origin}/reset-password?token=${token}`));
-  await audit(db, user.id, 'account.reset_requested');
+  const issue = async () => {
+    const token = await issueToken(db, user.id, 'reset_password', RESET_TTL);
+    await sendMail(ctx.env, resetPasswordMail(user.email, `${ctx.origin}/reset-password?token=${token}`));
+    await audit(db, user.id, 'account.reset_requested');
+  };
+  // After the answer, as for a sign-in code: neither the wait nor a mail failure tells who has an account.
+  if (ctx.later) ctx.later(issue().catch((e) => console.error('reset mail', e))); else await issue();
   return { ok: true };
 }
 
@@ -333,12 +344,13 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   }
 }
 
-export function ctxFrom(env: Env, cookies: AstroCookies, request: Request): Ctx {
+export function ctxFrom(env: Env, cookies: AstroCookies, request: Request, later?: Ctx['later']): Ctx {
   const url = new URL(request.url);
   return {
     env, cookies, request,
     ip: request.headers.get('cf-connecting-ip') ?? '0.0.0.0',
     origin: url.origin,
     secure: url.protocol === 'https:',
+    later,
   };
 }

@@ -2,13 +2,13 @@
  * Makes the sign-in family's Earth from the NASA layers already in public/images/earth (see SOURCES.md):
  *   auth-day-{4096,2048}.webp, auth-night-{4096,2048}.webp   the band of latitudes the horizon ever shows, in grey,
  *                                                            sized to powers of two so the shader can repeat and filter them
- *   auth-still-{dark,light}{,-1280}.webp                     the opening frame, drawn by the very shader the page runs
+ *   auth-still{,-side}-{dark,light}{,-1280}.webp             the opening frames, drawn by the very shader the page runs
  * The stills are what everyone sees first, and all that is seen without WebGL, with data saving or before the
  * textures arrive. Run it again after changing src/lib/auth-earth.ts:  node scripts/make-auth-earth.mjs [--stills]
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { BAND, FRAG, LOOK, STILL, VERT } from '../src/lib/auth-earth.ts';
+import { BAND, FRAG, LOOK, STILLS, VERT } from '../src/lib/auth-earth.ts';
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
 const dir = new URL('../public/images/earth/', import.meta.url).pathname;
@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await b.newPage();
 const url = (f) => 'data:image/webp;base64,' + fs.readFileSync(dir + f).toString('base64');
-for (const theme of ['dark', 'light']) {
+for (const still of STILLS) for (const theme of ['dark', 'light']) {
   const png = await page.evaluate(async ({ VERT, FRAG, look, S, day, night, light, tilt, base }) => {
     const { paint } = await (async () => {
       const load = (s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = s; });
@@ -48,10 +48,10 @@ for (const theme of ['dark', 'light']) {
       return { paint: c.toDataURL('image/png') };
     })();
     return paint;
-  }, { VERT, FRAG, look: LOOK[theme], S: { w: STILL.width, box: STILL.box }, day: url('auth-day-4096.webp'), night: url('auth-night-4096.webp'), light: theme === 'light' ? 1 : 0, tilt: LOOK.tilt, base: LOOK.base });
+  }, { VERT, FRAG, look: still, S: { w: still.width, box: still.box }, day: url('auth-day-4096.webp'), night: url('auth-night-4096.webp'), light: theme === 'light' ? 1 : 0, tilt: LOOK.tilt, base: still.turn });
   const buf = Buffer.from(png.split(',')[1], 'base64');
-  await sharp(buf).webp({ quality: 74, alphaQuality: 90, effort: 6 }).toFile(`${dir}auth-still-${theme}.webp`);
-  await sharp(buf).resize(STILL.small).webp({ quality: 72, alphaQuality: 88, effort: 6 }).toFile(`${dir}auth-still-${theme}-${STILL.small}.webp`);
+  await sharp(buf).webp({ quality: 74, alphaQuality: 90, effort: 6 }).toFile(`${dir}auth-still${still.name}-${theme}.webp`);
+  if (still.small) await sharp(buf).resize(still.small).webp({ quality: 72, alphaQuality: 88, effort: 6 }).toFile(`${dir}auth-still${still.name}-${theme}-${still.small}.webp`);
 }
 await b.close();
 for (const f of fs.readdirSync(dir).filter((x) => x.startsWith('auth-'))) console.log(f, Math.round(fs.statSync(dir + f).size / 1024) + ' KB');

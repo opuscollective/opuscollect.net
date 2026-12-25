@@ -1,19 +1,22 @@
 ---
 /**
  * The one frame for every focused visitor flow. With `aside` (the default: sign-in, sign-up, invitation, reset,
- * verify) it is Glass and Horizon: the symbol, one heading and the form in a pane of glass, World's horizon behind it,
- * the name and the theme in the corners. No statement, no points (Bogo 2026-12-15; refined 2026-12-24).
- * Without it (404, setup) it is a plain centred column.
- * Styles: src/styles/signin.css (shared pieces) and src/styles/auth.css (the glass, these screens only).
- * The `under` slot is the one line beneath the pane.
+ * verify) it is Opus's own place: the symbol, one light heading and one thing to do, over World's horizon, with the
+ * name and the theme in the corners (Bogo 2026-12-15; recomposed 2026-12-25). Without it (404, setup) it is a plain column.
+ * Styles: src/styles/signin.css (shared pieces) and src/styles/auth.css (this family). The `foot` slot is the quiet
+ * lines that end every screen. On previews the four compositions being compared can be worn by the real pages
+ * (`?d=a|b|c|d`, kept for the tab: styles/lab/auth-directions.css); production never sends that sheet.
  */
 import OpusMark from '@/components/ui/OpusMark.astro';
 import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
 import '@/styles/app.css';
 import '@/styles/signin.css';
 import '@/styles/auth.css';
-interface Props { aside?: boolean; wide?: boolean; mark?: boolean; /** A pane with little in it: the horizon rises with it, so its light never runs through the line beneath. */ short?: boolean }
+import directions from '@/styles/lab/auth-directions.css?url';
+import { labOpen } from '@/lib/private-access';
+interface Props { aside?: boolean; wide?: boolean; mark?: boolean; /** A screen with little on it: the horizon stands higher. */ short?: boolean }
 const { aside = true, wide = false, mark = true, short = false } = Astro.props;
+const compare = aside && labOpen('/lab/sign-in', 'GET', Astro.locals.runtime.env.SITE_ENV);
 ---
 {aside && <script is:inline>
   /* These screens are one place for everyone: no member rail while someone who isn't let in yet confirms an email.
@@ -23,22 +26,27 @@ const { aside = true, wide = false, mark = true, short = false } = Astro.props;
     addEventListener('pagereveal', function (e) { if (!e.viewTransition) d.classList.add('au-first'); });
   })();
 </script>}
-<section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world', short && 'au--short']}>
+{aside && <link rel="preload" href="/fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin />}
+{compare && <link rel="stylesheet" href={directions} />}
+{compare && <script is:inline>
+  (function () { var d = (/[?&]d=([abcd])(?:&|$)/.exec(location.search) || [])[1]; try { if (d) sessionStorage.setItem('opus.auth.d', d); else d = sessionStorage.getItem('opus.auth.d'); } catch (e) {} if (/^[abcd]$/.test(d || '')) document.documentElement.dataset.dir = d; })();
+</script>}
+<section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world auk', short && 'au--short']}>
   {aside && (<>
-    {/* The first glimpse of World: decoration only. No controls, labels, members or map. */}
-    <div class="au__globe" aria-hidden="true"><i></i><canvas data-auth-globe></canvas></div>
     <div class="au__bar">
       <a class="au__name wordmark" href="/">Opus Collective</a>
       <ThemeSwitch />
     </div>
   </>)}
   <div class="au__grid">
+    {/* The first glimpse of World: decoration only. No controls, labels, members or map. It hangs from the form, so its horizon always stands clear of what is pressed. */}
+    {aside && <div class="au__globe" aria-hidden="true"><i></i><canvas data-auth-globe></canvas></div>}
     <div class="au__main">
       {mark && !aside && <a class="au__mark" href="/" aria-label="Opus Collective"><OpusMark size={40} /></a>}
       {aside && <span class="au__brand" aria-hidden="true"><OpusMark size={48} /></span>}
       <slot />
+      {Astro.slots.has('foot') && <div class="au__foot"><slot name="foot" /></div>}
     </div>
-    {Astro.slots.has('under') && <div class="au__under"><slot name="under" /></div>}
   </div>
 </section>
 

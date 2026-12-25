@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { discordFirst, entryFor, inviteState } from '../src/lib/auth-entry.ts';
 
 test('the line under the card follows the access policy', () => {
-  assert.equal(entryFor({ gated: true }).label, 'Request early access');
+  assert.equal(entryFor({ gated: true }).label, 'Request access');
   assert.equal(entryFor({ gated: true }).href, '/sign-up?ask=1');
   assert.equal(entryFor({ gated: true, holdsInvite: true }).label, 'Claim your invitation');
   assert.equal(entryFor({ gated: false }).label, 'Create an account');

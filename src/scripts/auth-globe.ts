@@ -6,7 +6,7 @@
  * shouldn't run (no WebGL, data saving, motion reduced or off, a lost context) the picture simply stays.
  * Paused while the tab is hidden or the horizon is scrolled away.
  */
-import { FRAG, LOOK, VERT } from '@/lib/auth-earth';
+import { FRAG, LOOK, STILLS, VERT } from '@/lib/auth-earth';
 
 const TURN = 2_400_000, BREATH = 96_000, FRAME = 40; // one turn, one breath of light, about 25 frames a second
 const AIR = 0.15; // how far above the planet its light reaches, in radii (out0 in the shader)
@@ -49,14 +49,18 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
     const uRot = U('rot'), uLight = U('light'), uSun = U('sun'), uPx = U('px'), uBox = U('box');
     gl.uniform1i(U('day'), 0); gl.uniform1i(U('night'), 1); gl.uniform1f(U('tl'), LOOK.tilt);
 
-    const host = canvas.parentElement!, frame = host.parentElement!;
+    const host = canvas.parentElement!, frame = host.closest<HTMLElement>('.au')!;
     let raf = 0, last = 0, began = 0, seen = true, dead = false, stale = true;
+    let sun = STILLS[0].sun, turn = STILLS[0].turn;
     let view: { x: number; y: number; w: number; h: number; px: number } | null = null;
 
     // Only the part of the planet that is in the frame is drawn, plus the air above it, so a planet several screens
     // wide keeps a sharp edge and costs no more than the pixels it shows.
     const measure = () => {
       stale = false;
+      const css = getComputedStyle(host), at = css.getPropertyValue('--sun').trim().split(/\s+/).map(Number), to = parseFloat(css.getPropertyValue('--turn'));
+      if (at.length === 2 && at.every(Number.isFinite)) sun = [at[0], at[1]];
+      if (Number.isFinite(to)) turn = to;
       const g = host.getBoundingClientRect(), f = frame.getBoundingClientRect(), R = g.width / 2;
       const x0 = Math.max(g.left, f.left), x1 = Math.min(g.right, f.right), y0 = Math.max(g.top - R * AIR, f.top), y1 = Math.min(g.bottom, f.bottom);
       const cw = Math.ceil(x1 - x0), ch = Math.ceil(y1 - y0);
@@ -72,12 +76,12 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
     const draw = (t: number) => {
       if (stale) measure();
       if (!view || dead) return;
-      const light = root.dataset.theme === 'light', sun = light ? LOOK.light.sun : LOOK.dark.sun, on = t - began;
+      const light = root.dataset.theme === 'light', on = t - began;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform4f(uBox, view.x, view.y, view.w, view.h); gl.uniform1f(uPx, view.px);
       gl.uniform1f(uLight, light ? 1 : 0);
       gl.uniform2f(uSun, sun[0] + 0.09 * Math.sin((on / BREATH) * Math.PI * 2), sun[1]);
-      gl.uniform1f(uRot, LOOK.base + (on / TURN) * Math.PI * 2);
+      gl.uniform1f(uRot, turn + (on / TURN) * Math.PI * 2);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     const loop = (t: number) => { if (t - last >= FRAME - 4) { last = t; draw(t); } raf = requestAnimationFrame(loop); };

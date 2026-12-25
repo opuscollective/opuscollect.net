@@ -1,51 +1,56 @@
-/* Glass and Horizon: the sign-in family's own place (Bogo 2026-12-15; refined 2026-12-24). These screens only: do not
-   spread the glass through the app.
+/* Horizon: the sign-in family's own place (Bogo 2026-12-15; recomposed 2026-12-25 from the first Opus sign-in's
+   lightness and Atmospheric Black). These screens only.
 
-   Three layers. The Earth, a picture first and a slow turning one after it. One pane of glass with everything in it.
-   The name and the theme, standing in the corners of the screen itself.
+   Three layers. The Earth: a picture first and a slow turning one after it. The form: one light heading, one question,
+   one warm button, everything on the same left edge. The name and the theme, in the corners of the screen itself.
 
-   The horizon belongs to the screen, not to the width of the page: `--d` (the planet's diameter) follows the screen's
-   shape, so its edge falls away by about the same share of the height on a square monitor, a laptop and an ultra-wide,
-   and `--horizon` is measured from the middle, where the pane stands, so the lit edge is always below the main button. */
+   Two rules hold every state together. The top of the form never moves (`--top` belongs to the screen, not to what the
+   form holds), and the Earth hangs from the form (`--rise`), so its bright edge never runs behind anything to press. */
+@font-face { font-family: 'Geist'; font-weight: 100 900; font-style: normal; font-display: swap; src: url('/fonts/geist-var.woff2') format('woff2'); }
+
+/* ── The material: dark first. Hierarchy is made with surfaces, not with lines. ── */
+.auk {
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --sky: #0d0d0f;
+  --pane: rgba(27, 27, 29, .94); --pane-solid: #1b1b1d; --pane-blur: blur(24px); --edge: rgba(255, 255, 255, .055); --pane-shadow: 0 40px 80px -40px rgba(0, 0, 0, .8);
+  --in: #111113; --in-hover: #0e0e10; --in-focus: #0c0c0e; --in-line: rgba(255, 255, 255, .07);
+  --go: #f2f1ec; --go-on: #151515; --go-hover: #e3e2dc;
+  --soft: #2a2a2d; --soft-hover: #333337;
+  --text: #f3f3f1; --text-2: #aeaeaf; --text-3: #98989c; --danger: #ff9a92;
+  --ring: 0 0 0 3px rgba(255, 255, 255, .13);
+  --press: 90ms; --hov: 140ms; --foc: 170ms; --swap: 220ms; --arrive: 420ms; --sky-in: 800ms; --e: cubic-bezier(.2, .8, .2, 1);
+  font-family: var(--font-sans); color: var(--text);
+}
+[data-theme="light"] .auk {
+  --sky: linear-gradient(180deg, #f1f1f3, #e7e8eb);
+  --pane: rgba(253, 253, 253, .94); --pane-solid: #fdfdfd; --edge: rgba(24, 24, 27, .05); --pane-shadow: 0 34px 70px -40px rgba(24, 28, 36, .38);
+  --in: #f0f0f2; --in-hover: #ececef; --in-focus: #f6f6f7; --in-line: rgba(24, 24, 27, .09);
+  --go: #1b1a18; --go-on: #f7f6f2; --go-hover: #33312d;
+  --soft: #ececef; --soft-hover: #e2e2e6;
+  --text: #18181b; --text-2: #55555c; --text-3: #65656c; --danger: #b3261e;
+  --ring: 0 0 0 3px rgba(24, 24, 27, .10);
+}
+
+/* ── The place ── */
 .au--world {
-  --d: 165vw; --horizon: calc(50% + 172px); --bar: 72px;
-  --sky: radial-gradient(120% 70% at 50% 100%, #101113, transparent 70%), #0a0a0b;
-  /* The glass. Colour, blur, edge and shadow are the whole material; a comparison (lab/sign-in) sets only these. */
-  /* Denser at the top, where the words are; clearer toward the horizon, whose light it lets in. */
-  --pane: radial-gradient(90% 34% at 50% 84%, rgba(255, 255, 255, .035), transparent), linear-gradient(180deg, rgba(34, 35, 38, .50), rgba(26, 27, 30, .42) 55%, rgba(20, 21, 24, .26));
-  --pane-blur: blur(18px) brightness(.76); --pane-solid: rgba(20, 20, 22, .95);
-  --pane-edge: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .055) 32%, rgba(255, 255, 255, .05) 72%, rgba(255, 255, 255, .11));
-  --pane-shadow: 0 30px 70px -34px rgba(0, 0, 0, .7);
-  --in: rgba(255, 255, 255, .062); --in-hover: rgba(255, 255, 255, .088); --in-focus: rgba(255, 255, 255, .10); --in-line: rgba(255, 255, 255, .085);
-  --go: #f3f3f4; --go-on: #111112; --go-hover: #e4e4e6;
-  --soft: rgba(255, 255, 255, .078); --soft-hover: rgba(255, 255, 255, .125);
-  --text: #f3f3f4; --text-2: #bcbcc1; --text-3: #a3a3a9; --rule: rgba(255, 255, 255, .11); --danger: #ff9a92;
-  --ring: 0 0 0 3px rgba(255, 255, 255, .20);
-  --press: 90ms; --hov: 140ms; --foc: 170ms; --swap: 220ms; --arrive: 380ms; --sky-in: 800ms; --e: cubic-bezier(.2, .8, .2, 1);
-  position: relative; isolation: isolate; overflow: hidden; overflow: clip; color: var(--text); background: var(--sky);
-  min-height: 100vh; min-height: 100svh; align-items: center; justify-items: center;
-  padding: max(var(--bar), env(safe-area-inset-top) + 56px) 16px max(40px, env(safe-area-inset-bottom) + 24px);
+  --bar: 72px; --w: 408px; --mark: 52px; --lift: 40px;
+  --top: max(calc(var(--bar) + var(--mark) + var(--lift)), calc(50svh - 214px));
+  --d: 176vw; --rise: -20px; --sun: .26 .96; --turn: -1.42;
+  position: relative; isolation: isolate; overflow: hidden; overflow: clip; background: var(--sky);
+  min-height: 100vh; min-height: 100svh; align-items: start; justify-items: center;
+  padding: var(--top) 16px max(56px, env(safe-area-inset-bottom) + 32px);
 }
-[data-theme="light"] .au--world {
-  --sky: linear-gradient(180deg, #f3f4f6, #e6e8ec 42%, #d6dae0 78%); /* deepening toward the horizon, so the air there can be the brightest thing */
-  --pane: linear-gradient(180deg, rgba(255, 255, 255, .60), rgba(255, 255, 255, .50));
-  --pane-blur: blur(20px) saturate(1.2); --pane-solid: rgba(255, 255, 255, .96);
-  --pane-edge: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .5) 40%, rgba(30, 34, 42, .07));
-  --pane-shadow: 0 0 0 .5px rgba(24, 28, 36, .07), 0 28px 64px -36px rgba(24, 28, 36, .34);
-  --in: rgba(255, 255, 255, .66); --in-hover: rgba(255, 255, 255, .84); --in-focus: rgba(255, 255, 255, .96); --in-line: rgba(24, 28, 36, .13);
-  --go: #18181a; --go-on: #fff; --go-hover: #2e2e31;
-  --soft: rgba(24, 28, 36, .065); --soft-hover: rgba(24, 28, 36, .105);
-  --text: #18181a; --text-2: #48484d; --text-3: #5b5b61; --rule: rgba(24, 28, 36, .12); --danger: #b3261e;
-  --ring: 0 0 0 3px rgba(24, 28, 36, .14);
+@media (min-aspect-ratio: 2/1) { .au--world { --d: 200vw; } }
+@media (min-aspect-ratio: 28/10) { .au--world { --d: 250vw; } }
+.au--world .au__grid { position: relative; width: 100%; max-width: var(--w); margin: 0; display: block; }
+.au--world .au__main { position: relative; z-index: 2; max-width: none; margin: 0; padding: 36px 38px 28px; border-radius: 26px; background: var(--pane-solid); box-shadow: inset 0 0 0 1px var(--edge), var(--pane-shadow); transition: opacity 260ms var(--e), transform 260ms var(--e); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .au--world .au__main { background: var(--pane); -webkit-backdrop-filter: var(--pane-blur); backdrop-filter: var(--pane-blur); }
 }
-@media (min-aspect-ratio: 17/10) { .au--world { --d: 182vw; } }
-@media (min-aspect-ratio: 2/1) { .au--world { --d: 208vw; } }
-@media (min-aspect-ratio: 23/10) { .au--world { --d: 236vw; } }
-@media (min-aspect-ratio: 28/10) { .au--world { --d: 290vw; } }
-@media (min-aspect-ratio: 34/10) { .au--world { --d: 345vw; } }
+@media (prefers-reduced-transparency: reduce) { .au--world .au__main { background: var(--pane-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* ── The Earth ── */
-.au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--d); aspect-ratio: 1; left: 50%; top: var(--horizon); transform: translateX(-50%); }
+.au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--d); aspect-ratio: 1; left: 50%; top: var(--rise); transform: translateX(-50%); }
 /* The opening frame as a picture: STILL.box in lib/auth-earth.ts, in halves of the diameter (centre 0, .72; 1.3 by .86). */
 .au__globe i { position: absolute; left: 17.5%; top: -7.5%; width: 65%; height: 43%; background: url(/images/earth/auth-still-dark.webp) center / 100% 100% no-repeat; transition: opacity var(--sky-in) ease; }
 [data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-light.webp); }
@@ -54,145 +59,135 @@
 .au__globe:has(canvas.is-on) i { opacity: 0; }
 
 /* ── The corners: always at the edges of the screen, however wide it is ── */
-.au__bar { position: absolute; z-index: 3; inset: 0 0 auto; height: var(--bar); padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); box-sizing: content-box; height: calc(var(--bar) - 8px); display: flex; align-items: center; justify-content: space-between; }
+.au__bar { position: absolute; z-index: 3; inset: 0 0 auto; height: calc(var(--bar) - 8px); padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); box-sizing: content-box; display: flex; align-items: center; justify-content: space-between; }
 .au__name { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; color: var(--text-2); text-decoration: none; transition: color var(--hov) ease; }
 @media (hover: hover) { .au__name:hover { color: var(--text); } }
 .au__name:focus-visible { outline: var(--focus-ring); outline-offset: 6px; border-radius: 4px; }
 .au__bar .theme__btn { width: 44px; height: 44px; margin-right: -13px; color: var(--text-2); }
 
-/* ── The pane ── */
-.au--world .au__grid { position: relative; z-index: 2; width: 100%; max-width: 400px; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.au--world .au__main { position: relative; max-width: none; margin: 0; justify-self: stretch; padding: 30px 32px 32px; border-radius: 28px; background: var(--pane-solid); box-shadow: var(--pane-shadow); transition: opacity 260ms var(--e), transform 260ms var(--e); }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .au--world .au__main { background: var(--pane); -webkit-backdrop-filter: var(--pane-blur); backdrop-filter: var(--pane-blur); }
-}
-@media (prefers-reduced-transparency: reduce) { .au--world .au__main { background: var(--pane-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-/* Its edge: one hairline, a little brighter where the light comes from. */
-.au--world .au__main::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: var(--pane-edge); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.au__brand { display: block; width: max-content; margin: 0 auto 14px; color: var(--text); }
-.au__brand svg { display: block; width: 48px; height: auto; }
-.au--world :is(.sm__title, .au__t) { margin: 0; font-size: 1.5rem; font-weight: 580; letter-spacing: -.021em; line-height: 1.2; text-align: center; }
-.au--world .si .sm__title { margin-bottom: 22px; }
-.au--world :is(.au__lead, .sm__lead) { text-align: center; font-size: .9375rem; line-height: 1.45; }
-.au--world .au__lead { margin-top: 8px; }
-.au--world .si .sm__lead { margin-top: -12px; }
-.au--world :is(.au__form, .au__opts, .au__acts) { margin-top: 24px; }
-.au--world .au__form { gap: 14px; }
-.au.au--world .au__main .dcc__note { margin: 0 0 18px; }
-.au--short { --horizon: calc(50% + 118px); }
+/* ── The symbol: in the sky, over the horizon, apart from the form ── */
+.au__brand { position: absolute; left: 50%; bottom: calc(100% + var(--lift)); transform: translateX(-50%); color: var(--text); }
+.au__brand svg { display: block; width: var(--mark); height: auto; }
 
-/* Beneath the glass, on the Earth itself. */
-.au__under { margin: 8px 0 0; text-align: center; font-size: var(--fs-sub); color: var(--text-2); }
-/* A soft shade behind the words, so a coastline of city lights never runs through them. */
-.au__under p { position: relative; }
-.au__under p::before { content: ""; position: absolute; z-index: -1; inset: -6px 4%; background: radial-gradient(closest-side, rgba(6, 6, 7, .82), rgba(6, 6, 7, .55) 55%, transparent); }
-[data-theme="light"] .au__under p::before { background: radial-gradient(closest-side, rgba(255, 255, 255, .62), rgba(255, 255, 255, .4) 55%, transparent); }
-.au__under p { margin: 0; }
-.au__under a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--text); font-weight: 520; text-decoration: none; transition: opacity var(--hov) ease; }
-.au__under a:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: 10px; }
-.au--world .au__alt { margin-top: 12px; font-weight: 400; }
-.au--world .au__alt a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 450; color: var(--text-2); }
-@media (hover: hover) { .au--world .au__alt a:hover { color: var(--text); opacity: 1; } }
-/* An address stands on its own line and only breaks where it must. */
-.au--world :is(.au__lead, .sm__lead) b { display: block; word-break: normal; overflow-wrap: anywhere; font-weight: 520; }
+/* ── The words ── */
+.auk .au__t { margin: 0; font-size: 1.875rem; font-weight: 380; letter-spacing: -.032em; line-height: 1.15; text-align: left; color: var(--text); text-wrap: balance; }
+.auk .au__t:focus { outline: none; }
+.auk .au__lead { margin: 10px 0 0; font-size: .9375rem; font-weight: 400; line-height: 1.5; letter-spacing: -.003em; text-align: left; color: var(--text-2); }
+.auk .si__f > .au__lead { margin-bottom: 10px; }
+.auk .au__lead b { font-weight: 450; color: var(--text); word-break: normal; overflow-wrap: anywhere; }
+.auk .au__lead + .au__lead, .auk .au__lead + .si .au__lead { margin-top: 4px; }
+.auk :is(.au__form, .au__opts, .au__acts) { margin-top: 26px; }
+.auk .au__form { gap: 16px; }
 
-/* ── What sits in it ── */
-.au--world .field { gap: 7px; }
-.au--world .field:not(.check) > :is(span:not(.pw-box), label) { font-size: var(--fs-meta); font-weight: 450; letter-spacing: 0; color: var(--text-2); }
-.au--world .field small { color: var(--text-3); }
-.au.au--world .input { height: 48px; min-height: 48px; padding-inline: 16px; border: 1px solid var(--in-line); border-radius: 16px; background: var(--in); box-shadow: none; color: var(--text); font-size: 16px; font-weight: 400; letter-spacing: -.005em; outline: none; transition: background-color var(--foc) ease, border-color var(--foc) ease, box-shadow var(--foc) ease; }
-.au.au--world .pw-box .input { padding-right: 52px; }
-.au.au--world .input::placeholder { color: var(--text-3); }
-@media (hover: hover) { .au.au--world .input:hover { background: var(--in-hover); border-color: var(--in-line); } }
-.au.au--world .input:focus { background: var(--in-focus); border-color: color-mix(in srgb, var(--text) 62%, transparent); box-shadow: var(--ring); }
-.au.au--world .has-error .input { border-color: var(--danger); }
-.au.au--world .has-error .input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 26%, transparent); }
-/* A browser that fills the field paints it its own colour; waiting forever to change to it leaves the glass alone. */
-.au.au--world .input:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus) { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 99999s ease 99999s, border-color var(--foc) ease, box-shadow var(--foc) ease; }
-.au.au--world .input:-webkit-autofill:not(:focus) { box-shadow: none; }
-.au.au--world .input:-webkit-autofill:focus { box-shadow: var(--ring); }
-.au--world .field__error { margin: 0; font-size: var(--fs-meta); color: var(--danger); }
-
-.au--world .btn-app { min-height: 48px; border-radius: 24px; font-size: 1rem; font-weight: 540; letter-spacing: -.008em; transition: transform var(--press) var(--e), background-color var(--hov) ease, opacity var(--hov) ease; }
-.au--world .btn-app:not(.btn-app--ghost, .btn-app--soft) { background: var(--go); color: var(--go-on); }
-@media (hover: hover) { .au--world .btn-app:not(.btn-app--ghost, .btn-app--soft):hover { background: var(--go-hover); filter: none; } }
-.au--world .btn-app[data-busy] { opacity: 1; background: var(--go-hover); }
-.au--world .btn-app--soft { background: var(--soft); }
-:is(.au--world .dcc .dcc__btn, .au--world .spc .spc__btn) { min-height: 48px; border-radius: 24px; background: var(--soft); color: var(--text); font-size: 1rem; font-weight: 500; letter-spacing: -.008em; filter: none; transition: transform var(--press) var(--e), background-color var(--hov) ease; }
-@media (hover: hover) { :is(.au--world .dcc .dcc__btn, .au--world .spc .spc__btn):hover { background: var(--soft-hover); filter: none; } }
-:is(.au--world .dcc .dcc__btn, .au--world .spc .spc__btn):active { transform: scale(.985); }
-:is(.au--world .dcc .dcc__btn, .au--world .spc .spc__btn):focus-visible { outline: var(--focus-ring); outline-offset: 3px; filter: none; }
-.au--world [data-way][data-busy] { background: var(--soft-hover); }
-.au--world [data-way][data-busy] i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; background: none; -webkit-mask: none; mask: none; animation: spin .7s linear infinite; }
-.au--world [data-way][data-busy] i::before { content: none; }
-.au--world :is(.dcc, .spc) { gap: 12px; margin: 0; }
-.au--world .si + :is(.dcc, .spc) { margin-top: 4px; }
-.au--world .au__form + :is(.dcc, .spc) { margin-top: 18px; }
-.au--world .dcc + .spc, .au--world .spc + .dcc { margin-top: 10px; }
-.au--world .is-first { margin: 0 0 14px; }
-.au--world :is(.dcc__or, .spc__or) { margin: 0; font-size: var(--fs-meta); color: var(--text-2); }
-.au--world :is(.dcc__or, .spc__or)::before, .au--world :is(.dcc__or, .spc__or)::after { background: var(--rule); }
-/* Someone who came through the Opus Discord: its button leads, a step brighter. White stays with Sign in. */
-.au--world .is-first :is(.dcc__btn, .spc__btn) { background: var(--soft-hover); }
+/* The quiet lines that end every screen, on the form's own two edges. */
+.auk .au__foot, .auk .au__each { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
+.auk .au__each { flex: 1; }
+.auk .au__foot { margin-top: 10px; font-size: .875rem; color: var(--text-2); }
+.auk .au__foot p { margin: 0; }
+.auk .au__link, .auk .au__foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-family: inherit; font-size: .875rem; font-weight: 450; font-variant-numeric: tabular-nums; color: var(--text); text-decoration: none; transition: opacity var(--hov) ease, color var(--hov) ease; }
+.auk .au__link:disabled { opacity: 1; color: var(--text-3); }
+@media (hover: hover) { .auk .au__link:not(:disabled):hover { opacity: .72; } }
+.auk :is(.au__link, .au__foot a):focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: 8px; box-shadow: 0 0 0 6px transparent; }
+.auk .au__new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* While the code is being typed there is one thing to do. */
-.au--world .si[data-code] ~ :is(.dcc, .spc), .au--world :is(.dcc, .spc):has(~ .si[data-code]) { display: none; }
+.auk[data-code] :is(.dcc, .spc, .au__foot [data-si-switch]), .auk [data-code] :is(.dcc, .spc, .au__foot [data-si-switch], .dcc__note) { display: none; }
+.auk[data-code] .au__foot, .auk [data-code] .au__foot { justify-content: flex-start; margin-top: -4px; }
+.auk[data-code] .au__new, .auk [data-code] .au__new { position: static; width: auto; height: auto; clip-path: none; margin-right: 5px; }
+.auk[data-code] .au__foot p, .auk [data-code] .au__foot p { display: flex; align-items: center; }
 
-.au--world :is(.au__err, .au__ok, .sm__dev, .dcc__note, .form-status.notice) { margin-block: 0; padding: 11px 14px; border: 0; border-radius: 14px; background: var(--soft); box-shadow: none; font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
-.au--world :is(.au__err, .dcc__note, .form-status.notice--error) { color: var(--danger); }
-.au.au--world .au__main .dcc__note { margin-bottom: 12px; }
-.au--world .otp { gap: 8px; }
-.au--world .otp__c { height: 56px; border: 1px solid var(--in-line); border-radius: 14px; background: var(--in); font-size: 1.5rem; font-weight: 520; transition: border-color var(--foc) ease, background-color var(--foc) ease, box-shadow var(--foc) ease; }
-.au--world .otp.is-focus .otp__c.is-on { border-color: color-mix(in srgb, var(--text) 62%, transparent); background: var(--in-focus); box-shadow: var(--ring); }
-.au--world .otp.is-bad .otp__c { border-color: var(--danger); }
-.au--world .cc { gap: 12px; margin-top: 22px; }
-.au--world .au__opts { gap: 8px; }
-.au--world .au__opt { min-height: 68px; padding: 10px 16px; border-radius: 18px; background: var(--in); transition: background-color var(--hov) ease; }
-@media (hover: hover) { .au--world a.au__opt:hover { background: var(--in-hover); } }
-.au--world .au__ico { width: 30px; height: 30px; }
-.au--world .check, .au--world .check.su__consent { font-size: var(--fs-meta); gap: 10px; margin: 0; min-height: 0; color: var(--text-2); }
-.au--world .check :is(a, .link), .au--world .si__link .link { color: var(--text); font-weight: 500; text-decoration: none; }
-/* The box to tick: one of the glass's own fields, filled like the main button once it is ticked. */
-.au--world .check input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border: 1px solid color-mix(in srgb, var(--text) 42%, transparent); border-radius: 6px; background: var(--in) center / 12px no-repeat; cursor: pointer; }
-.au--world .check input[type='checkbox']:checked { border-color: var(--go); background-color: var(--go); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230b0b0c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
-:root[data-theme='light'] .au--world .check input[type='checkbox']:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
-.au--world .check input[type='checkbox']:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.au--world .check a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
+/* ── What is filled in ── */
+.auk .field { gap: 8px; }
+.auk .field:not(.check) > :is(span:not(.pw-box), label) { font-size: .8125rem; font-weight: 400; letter-spacing: 0; color: var(--text-2); }
+.auk .field small { font-size: .8125rem; color: var(--text-3); }
+.auk.auk .input { width: 100%; height: 48px; min-height: 48px; padding-inline: 16px; border: 1px solid var(--in-line); border-radius: 13px; background: var(--in); box-shadow: none; color: var(--text); font-family: inherit; font-size: 16px; font-weight: 400; letter-spacing: -.006em; outline: none; transition: background-color var(--foc) ease, border-color var(--foc) ease, box-shadow var(--foc) ease; }
+.auk.auk .pw-box .input { padding-right: 52px; }
+.auk.auk .input::placeholder { color: var(--text-3); }
+@media (hover: hover) { .auk.auk .input:hover { background: var(--in-hover); border-color: var(--in-line); } }
+.auk.auk .input:focus { background: var(--in-focus); border-color: color-mix(in srgb, var(--text) 46%, transparent); box-shadow: var(--ring); }
+.auk.auk .has-error .input { border-color: var(--danger); }
+.auk.auk .has-error .input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
+/* A browser that fills the field paints it its own colour; waiting forever to change to it leaves the material alone. */
+.auk.auk .input:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus) { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 99999s ease 99999s, border-color var(--foc) ease, box-shadow var(--foc) ease; }
+.auk.auk .input:-webkit-autofill:not(:focus) { box-shadow: none; }
+.auk.auk .input:-webkit-autofill:focus { box-shadow: var(--ring); }
+.auk .field__error { margin: 0; font-size: .8125rem; color: var(--danger); }
 
-/* ── Phones: the same place, held closer. The pane is lighter and its edge nearly gone, so the form reads as standing
-      in the scene, not as a card laid over a small screen. ── */
+/* ── What is pressed: one warm button, then its quieter neighbours ── */
+.auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn) { min-height: 48px; border-radius: 24px; font-family: inherit; font-size: .9688rem; font-weight: 500; letter-spacing: -.008em; filter: none; transition: transform var(--press) var(--e), background-color var(--hov) ease, opacity var(--hov) ease; }
+.auk .btn-app:not(.btn-app--ghost, .btn-app--soft) { background: var(--go); color: var(--go-on); }
+.auk .btn-app[data-busy] { opacity: 1; background: var(--go-hover); }
+.auk :is(.btn-app--soft, .dcc .dcc__btn, .spc .spc__btn) { background: var(--soft); color: var(--text); }
+@media (hover: hover) {
+  .auk .btn-app:not(.btn-app--ghost, .btn-app--soft):hover { background: var(--go-hover); filter: none; }
+  .auk :is(.btn-app--soft, .dcc .dcc__btn, .spc .spc__btn):hover { background: var(--soft-hover); filter: none; }
+}
+.auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn):active { transform: scale(.985); }
+.auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn):focus-visible { outline: var(--focus-ring); outline-offset: 3px; filter: none; }
+.auk [data-way][data-busy] { background: var(--soft-hover); }
+.auk [data-way][data-busy] i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; background: none; -webkit-mask: none; mask: none; animation: spin .7s linear infinite; }
+.auk [data-way][data-busy] i::before { content: none; }
+.auk :is(.dcc, .spc, .au__other) { gap: 10px; margin: 12px 0 0; }
+.auk .dcc .dc-mark { font-size: 19px; }
+/* Someone who came through the Opus Discord: its button leads. The warm button stays with the form. */
+.auk .is-first { margin: 22px 0 -4px; }
+
+/* ── Answers, codes, choices, the box to tick ── */
+.auk :is(.au__err, .au__ok, .sm__dev, .dcc__note, .form-status.notice) { margin-block: 0; padding: 12px 14px; border: 0; border-radius: 13px; background: var(--in); box-shadow: none; font-size: .875rem; line-height: 1.45; color: var(--text); }
+.auk :is(.au__err, .dcc__note, .form-status.notice--error) { color: var(--danger); }
+.auk.auk .au__main .dcc__note { margin: 18px 0 4px; }
+.auk .sm__dev { color: var(--text-2); }
+.auk .otp { gap: 8px; }
+.auk .otp__c { height: 56px; border: 1px solid var(--in-line); border-radius: 13px; background: var(--in); font-size: 1.375rem; font-weight: 450; transition: border-color var(--foc) ease, background-color var(--foc) ease, box-shadow var(--foc) ease; }
+.auk .otp.is-focus .otp__c.is-on { border-color: color-mix(in srgb, var(--text) 46%, transparent); background: var(--in-focus); box-shadow: var(--ring); }
+.auk .otp.is-bad .otp__c { border-color: var(--danger); }
+.auk .cc { gap: 14px; margin-top: 24px; }
+.auk .cc__msg { font-size: .8125rem; text-align: left; }
+.auk .cc__alt { text-align: left; }
+.auk .au__fine { font-size: .8125rem; text-align: left; }
+.auk .au__opts { gap: 10px; }
+.auk .au__opt { min-height: 70px; padding: 10px 16px; border-radius: 16px; background: var(--in); transition: background-color var(--hov) ease; }
+@media (hover: hover) { .auk a.au__opt:hover { background: var(--soft); } }
+.auk .au__opt b { font-size: 1rem; font-weight: 500; }
+.auk .au__opt small { font-size: .875rem; }
+.auk .au__ico { width: 28px; height: 28px; color: var(--text-2); }
+.auk .check, .auk .check.su__consent { font-size: .8125rem; line-height: 1.5; gap: 12px; margin: 0; min-height: 0; color: var(--text-2); }
+.auk .au__form .check.su__consent { padding-block: 2px; }
+.auk .check > span { font-size: inherit; font-weight: 400; color: inherit; }
+.auk .check :is(a, .link) { color: var(--text); font-weight: 450; text-decoration: none; }
+.auk .check input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border: 1px solid color-mix(in srgb, var(--text) 38%, transparent); border-radius: 6px; background: var(--in) center / 12px no-repeat; cursor: pointer; }
+.auk .check input[type='checkbox']:checked { border-color: var(--go); background-color: var(--go); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23151515' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
+:root[data-theme='light'] .auk .check input[type='checkbox']:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
+.auk .check input[type='checkbox']:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.auk .check a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
+
+/* ── Phones: no card at all. The planet stands behind the symbol and sinks into the ground the form is set on. ── */
 @media (max-width: 640px) {
-  .au--world { --bar: 60px; --d: 225vw; --horizon: calc(50% + 184px); padding-inline: 12px; }
+  .au--world { --bar: 56px; --w: none; --ground: #0d0d0f; --mark: 46px; --top: clamp(228px, 38svh, 344px); --lift: calc(var(--top) * .62); --d: 250vw; --rise: calc(var(--top) * -.54); padding: var(--top) 0 0; align-items: stretch; }
   .au__globe i { background-image: url(/images/earth/auth-still-dark-1280.webp); }
   [data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-light-1280.webp); }
-  .au--world.au--short { --horizon: calc(50% + 126px); }
-  .au--world .au__main { padding: 24px 20px; border-radius: 26px; }
+  [data-theme="light"] .au--world { --ground: #ececef; --sky: linear-gradient(180deg, #f3f3f5, #ececef 40svh); --in: #fdfdfd; --in-hover: #fff; --in-focus: #fff; --soft: rgba(24, 24, 27, .07); --soft-hover: rgba(24, 24, 27, .11); }
+  .au--world .au__main { min-height: 100%; padding: 0 max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom) + 12px) max(24px, env(safe-area-inset-left)); border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .au--world .au__main::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--top) * -.46) 0 0; background: linear-gradient(color-mix(in srgb, var(--ground) 0%, transparent), color-mix(in srgb, var(--ground) 62%, transparent) calc(var(--top) * .24), var(--ground) calc(var(--top) * .44)); }
+  .auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn) { min-height: 50px; border-radius: 25px; font-size: 1rem; }
+  .auk.auk .input { height: 50px; min-height: 50px; }
   .au__bar { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
 }
-@media (max-width: 340px) { .au--world { padding-inline: 6px; } .au--world .au__main { padding-inline: 16px; } }
-/* Short screens (a phone on its side, a small window): start at the top and let the page scroll. */
-@media (max-height: 620px) { .au--world { --bar: 56px; align-items: start; --horizon: 66%; } .au__brand svg { width: 40px; } }
-
-/* A phone on its side: the symbol moves beside the heading and everything closes up, so the main button is on the first screen. */
-@media (max-height: 480px) and (min-width: 560px) {
-  .au--world { --bar: 44px; padding-top: 44px; }
-  .au--world .au__main { padding: 14px 24px 18px; }
-  .au__brand { position: absolute; left: 24px; top: 17px; margin: 0; } .au__brand svg { width: 34px; }
-  .au--world :is(.sm__title, .au__t) { font-size: 1.25rem; }
-  .au--world .si .sm__title, .au--world .si__h { margin-bottom: 10px; }
-  .au--world .field { gap: 4px; } .au--world :is(.si, .au__form) { gap: 8px; } .au--world .au__form { margin-top: 14px; }
-}
-/* A large monitor is sat further from: the pane grows with it. */
-@media (min-width: 2200px) and (min-height: 1200px) { .au--world .au__grid { zoom: 1.16; } .au--world:not(.au--short) { --horizon: calc(50% + 200px); } .au--short { --horizon: calc(50% + 137px); } .au__bar { padding-inline: 36px; } .au__name { font-size: 13px; } }
+@media (max-width: 340px) { .auk .otp { gap: 6px; } .au--world .au__main { padding-inline: 18px; } }
+/* Short windows and a phone on its side: the symbol steps aside so the question is on the first screen. */
+@media (max-height: 640px) and (min-width: 641px) { .au--world { --mark: 38px; --lift: 34px; --rise: -14px; } }
+@media (max-height: 520px) { .au--world { --bar: 48px; --top: 84px; --lift: 18px; --mark: 30px; --rise: -10px; } .au--world .au__main::before { content: none; } }
+/* A large monitor is sat further from: the form grows with it. */
+@media (min-width: 2200px) and (min-height: 1200px) { .au--world .au__main { zoom: 1.16; } .au--world { --w: 474px; --top: calc(50svh - 250px); } .au__bar { padding-inline: 36px; } .au__name { font-size: 13px; } }
 
 /* ── Arriving, stepping and leaving ── */
 @keyframes au-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes au-swap { from { opacity: 0; transform: translateY(4px); } }
-html[data-motion="fluid"].au-first .au--world .au__main > * { animation: au-in var(--arrive) var(--e) backwards; }
-html[data-motion="fluid"] .au--world .si[data-code] > *, html[data-motion="fluid"] .au--world [data-su-code]:not([hidden]) { animation: au-swap var(--swap) var(--e) backwards; }
-html[data-motion="fluid"] .au--world.is-leaving .au__main { opacity: 0; transform: scale(.985); transition-delay: 60ms; }
+html[data-motion="fluid"].au-first .au--world .au__main > :not(.au__brand) { animation: au-in var(--arrive) var(--e) backwards; }
+html[data-motion="fluid"] .auk .si__f--code:not([hidden]) > *, html[data-motion="fluid"] .auk .sm__pw:not(.is-folded), html[data-motion="fluid"] .au--world [data-su-code]:not([hidden]) { animation: au-swap var(--swap) var(--e) backwards; }
+html[data-motion="fluid"] .au--world.is-leaving .au__main { opacity: 0; transition-delay: 60ms; }
 html:not([data-motion="fluid"]) :is(.au__globe i, .au__globe canvas, .au--world .au__main) { transition: none; }
 
-/* From one of these screens to the next the Earth and the corners hold still and only the glass changes. */
+/* From one of these screens to the next the corners hold still, the Earth settles and only the form changes. */
 body:has(.au--world) .au__globe { view-transition-name: au-earth; }
 body:has(.au--world) .au__bar { view-transition-name: au-bar; }
 body:has(.au--world) .au__main { view-transition-name: au-pane; }

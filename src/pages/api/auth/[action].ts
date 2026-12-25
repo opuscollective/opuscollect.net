@@ -9,7 +9,8 @@ export const prerender = false;
 /** POST /api/auth/{register|login|logout|forgot|reset|resend-verification} */
 export const POST: APIRoute = async ({ params, request, cookies, locals }) => {
   const env = locals.runtime.env;
-  const ctx = ctxFrom(env, cookies, request);
+  const run = locals.runtime.ctx;
+  const ctx = ctxFrom(env, cookies, request, run ? (p) => run.waitUntil(p) : undefined);
   try {
     switch (params.action) {
       case 'register': {

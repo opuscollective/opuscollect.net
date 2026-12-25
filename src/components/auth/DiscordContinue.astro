@@ -1,11 +1,11 @@
 ---
 /**
- * Continue with Discord (Bogo 2026-12-04: every entry point as easy as possible). One blurple button above the
- * email form on sign-in and sign-up. Discord's confirmed email stands in for the emailed code, and their Discord
+ * Continue with Discord (Bogo 2026-12-04: every entry point as easy as possible). One quiet button with
+ * Discord's mark under the email form on sign-in and sign-up. Discord's confirmed email stands in for the emailed code, and their Discord
  * arrives connected. Drawn only when Discord is set up on the Worker (src/server/discord-link.ts).
  */
 import { linkOn } from '@/server/discord-link';
-interface Props { next?: string; /** Sign-up: the button needs the page's one 18+ and terms box (`[data-consent]`, drawn by sign-up.astro). */ terms?: boolean; /** Sign-in: under the form, in its column, "or" first. */ under?: boolean; /** Above the form, for someone who came through the Opus Discord. */ first?: boolean }
+interface Props { next?: string; /** Sign-up: the button needs the page's one 18+ and terms box (`[data-consent]`, drawn by sign-up.astro). */ terms?: boolean; /** Sign-in: under the form, in its column, set apart by its quieter surface. */ under?: boolean; /** Above the form, for someone who came through the Opus Discord. */ first?: boolean }
 const { next = '', terms = false, under = false, first = false } = Astro.props;
 const on = linkOn(Astro.locals.runtime.env);
 ---
@@ -13,7 +13,6 @@ const on = linkOn(Astro.locals.runtime.env);
   <div class:list={['dcc', under && 'dcc--under', first && 'is-first']}>
     <a class="dcc__btn" data-way data-dcc-go={terms ? '' : undefined} href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
     {terms && <p class="dcc__need" data-dcc-need role="alert" hidden>Tick the box above first: Opus is for people 18 and older.</p>}
-    <p class="dcc__or" aria-hidden="true"><span>or</span></p>
   </div>
 )}
 <script>
@@ -32,11 +31,9 @@ const on = linkOn(Astro.locals.runtime.env);
 <style>
   .dcc__need { margin: 0; font-size: var(--fs-sub); color: var(--text); }
   .dcc { display: grid; gap: 10px; margin: 28px 0 20px; }
-  .dcc--under { margin: 8px 0 0; } .dcc--under .dcc__or { order: -1; margin: 0 0 6px; }
+  .dcc--under { margin: 12px 0 0; }
   .dcc__btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: var(--h-ctl-lg); padding: 0 18px; border-radius: var(--r-pill); background: var(--dc); color: #fff; font-size: var(--fs-body); font-weight: var(--fw-ui); text-decoration: none; }
   .dcc__btn:hover, .dcc__btn:focus-visible { filter: brightness(1.08); outline: none; }
   .dcc__btn .dc-mark { font-size: 20px; }
   .dcc__fine { margin: 0; font-size: var(--fs-meta); line-height: 1.45; color: var(--text-3); text-align: center; }
-  .dcc__or { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
-  .dcc__or::before, .dcc__or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 </style>

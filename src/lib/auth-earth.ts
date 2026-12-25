@@ -9,16 +9,17 @@
 /** The latitudes the horizon ever shows; the textures hold only these. */
 export const BAND = { north: 62, south: -28 };
 
-/** `sun` is where along the limb the light is strongest (x to the right, y how high behind the planet it stands). */
+/** The page says where the sun stands (`--sun` on the Earth's frame, styles/auth.css): where along the limb the light is strongest (x to the right, y how high behind the planet it stands). */
+/** `turn` is the meridian facing us, in radians (`--turn` on the page). */
 export const LOOK = {
   tilt: -0.55,
-  base: -1.42,
-  dark: { sun: [0.3, 0.95] as [number, number] },
-  light: { sun: [0.3, 0.95] as [number, number] },
 };
 
-/** The still's rectangle: x and y of its middle, then its width and height, in radii. styles/signin.css places it (`.au__globe i`). */
-export const STILL = { width: 2560, small: 1280, box: [0, 0.72, 1.3, 0.86] as [number, number, number, number] };
+/** The opening frames. `box`: x and y of its middle, then its width and height, in radii; styles/auth.css places it (`.au__globe i`). */
+export const STILLS = [
+  { name: '', width: 2560, small: 1280, sun: [0.26, 0.96] as [number, number], turn: -1.42, box: [0, 0.72, 1.3, 0.86] as [number, number, number, number] },
+  { name: '-side', width: 2560, small: 0, sun: [-0.62, 0.78] as [number, number], turn: -0.62, box: [0, 0.46, 2.24, 1.32] as [number, number, number, number] }, // the comparison's D, seen from the side
+];
 
 export const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
 
@@ -60,11 +61,11 @@ void main(){
     float k=.42+.58*day0;
     float lit=(1.-smoothstep(.10,.80,z))*(.35+.65*day0);  // daylight reaching over the horizon
     float dusk=1.-smoothstep(.0,.95,z);
-    float body=geo*(lit*.50+dusk*.05+.014)+.020*dusk;
+    float body=geo*(lit*.46+dusk*.07+.022)+.020*dusk;
     float city=(smoothstep(.22,.85,nt)+smoothstep(.05,.22,nt)*.09)*smoothstep(.22,.62,z);
     vec3 cool=vec3(.945,.968,1.);
-    vec3 col=vec3(.95,.97,1.)*body+cool*(haze*.17+rim*.66)*k+vec3(1.,.985,.955)*city*.85;
-    vec3 sky=cool*air*k*.80;
+    vec3 col=vec3(.95,.97,1.)*body+cool*(haze*.13+rim*.46)*k+vec3(1.,.985,.955)*city*.72+vec3(.043,.043,.049); // its night is the page's own dark, not a hole in it
+    vec3 sky=cool*air*k*.62;
     col=clamp(mix(sky,col,edge),0.,1.);
     float solid=max(col.r,max(col.g,col.b)); // before the grain, or the picture's transparency is all noise
     col=clamp(col+dn,0.,1.);

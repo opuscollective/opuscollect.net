@@ -12,16 +12,13 @@ interface Props { next?: string; terms?: boolean; under?: boolean }
 const { next = '', terms = false, under = false } = Astro.props;
 const env = Astro.locals.runtime.env;
 const on = providerOn(env, 'spotify');
-// Discord's block already draws the tick and the "or" line; Spotify draws its own only when it stands alone.
 const alone = !linkOn(env);
 const href = '/api/connect/spotify/login' + (next ? '?next=' + encodeURIComponent(next) : '');
 ---
 {on && (
   <div class:list={['spc', under && 'spc--under', alone && 'is-alone', !alone && !under && 'spc--first']}>
-    {under && alone && <p class="spc__or" aria-hidden="true"><span>or</span></p>}
     <a class="spc__btn" data-way data-spc-go={terms ? '' : undefined} href={href}><i class="sp-mark" aria-hidden="true"></i>Continue with Spotify</a>
     {terms && <p class="spc__need" data-spc-need role="alert" hidden>Tick the box above first: Opus is for people 18 and older.</p>}
-    {!under && alone && <p class="spc__or" aria-hidden="true"><span>or</span></p>}
   </div>
 )}
 <script>
@@ -47,7 +44,4 @@ const href = '/api/connect/spotify/login' + (next ? '?next=' + encodeURIComponen
   .spc__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .spc__btn .sp-mark { font-size: 20px; }
   .spc__need { margin: 0; font-size: var(--fs-sub); color: var(--text); }
-  .spc__or { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
-  .spc--under .spc__or { margin: 0 0 6px; }
-  .spc__or::before, .spc__or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 </style>

@@ -17,6 +17,7 @@ const open = async (o = {}) => { const c = await b.newContext({ viewport: { widt
 const go = (p, u) => p.goto(BASE + u);
 const ready = (p) => p.waitForSelector('[data-si-form][data-ready]', { state: 'attached' });
 const path = (p) => new URL(p.url()).pathname;
+const usePassword = (p) => p.click('.au__foot [data-si-switch]');
 const devCode = async (p, s) => (await p.locator(s).textContent()).match(/\d{6}/)[0];
 
 // One account first, through the invitation and the code, as a new person would.
@@ -26,8 +27,8 @@ const email = `si-${stamp}@test.local`;
   await go(p, '/invite/liveaaaa');
   is('live invitation offers Accept', await p.getByRole('link', { name: 'Accept invitation' }).isVisible());
   await go(p, '/sign-in');
-  is('a held invitation is claimed from sign-in', (await p.locator('.au__under a').textContent()) === 'Claim your invitation');
-  await p.locator('.au__under a').click(); await p.waitForURL('**/sign-up?setup=individual');
+  is('a held invitation is claimed from sign-in', (await p.locator('.au__foot p a').textContent()) === 'Claim your invitation');
+  await p.locator('.au__foot p a').click(); await p.waitForURL('**/sign-up?setup=individual');
   const box = p.locator('[data-consent]');
   is('email comes first by default', await p.evaluate(() => !!(document.querySelector('[data-signup]').compareDocumentPosition(document.querySelector('.dcc')) & 4)));
   await p.locator('.dcc__btn').click();
@@ -48,13 +49,16 @@ const email = `si-${stamp}@test.local`;
 await Promise.all([
   (async () => { // password
     const p = await open(); await go(p, '/sign-in?next=/account'); await ready(p);
-    is('uninvited people are offered early access', (await p.locator('.au__under a').getAttribute('href')) === '/sign-up?ask=1');
+    is('uninvited people are offered early access', (await p.locator('.au__foot p a').getAttribute('href')) === '/sign-up?ask=1');
+    is('it opens on the email alone', (await p.locator('[data-si-go]').textContent()) === 'Continue' && await p.evaluate(() => document.querySelector('[data-si-pw]').closest('.sm__pw').classList.contains('is-folded')));
     const h = () => p.locator('.au__main').evaluate((e) => e.getBoundingClientRect().height);
     const before = await h();
     await p.click('[data-si-go]');
     is('empty: asks for the email and goes there', (await p.locator('[data-si-form] [data-si-msg]').textContent()) === 'Enter your email address.' && await p.evaluate(() => document.activeElement?.name === 'email'));
     is('an error moves nothing', Math.abs((await h()) - before) < 1, `${before} ${await h()}`);
     await p.fill('[name=email]', email); is('typing clears the error', (await p.locator('[data-si-form] [data-si-msg]').textContent()) === '');
+    await usePassword(p); is('asking for a password keeps the email and goes to it', (await p.inputValue('[name=email]')) === email && await p.evaluate(() => document.activeElement?.name === 'password'));
+    is('and offers its recovery', await p.getByRole('link', { name: 'Forgot password?' }).isVisible());
     await p.fill('[name=password]', 'wrong-password'); await p.press('[name=password]', 'Enter');
     await p.waitForFunction(() => document.querySelector('[data-si-form] [data-si-msg]').textContent);
     is('wrong password: said beside the field, marked for screen readers', (await p.getAttribute('[name=password]', 'aria-invalid')) === 'true');
@@ -71,13 +75,14 @@ await Promise.all([
   })(),
   (async () => { // code
     const p = await open(); await go(p, '/sign-in'); await ready(p);
-    await p.click('[data-si-switch]');
-    is('no email yet: the form changes to codes', (await p.locator('[data-si-go]').textContent()) === 'Email me a code' && !(await p.locator('[data-si-pw]').isVisible()));
     await p.fill('[name=email]', 'nonsense'); await p.click('[data-si-go]');
     is('a bad address is caught before sending', (await p.locator('[data-si-form] [data-si-msg]').textContent()) === 'That email doesn’t look right.');
-    await p.click('[data-si-switch]'); await p.fill('[name=email]', email); await p.click('[data-si-switch]');
+    await p.fill('[name=email]', email); let sent = 0; p.on('request', (r) => { if (r.url().endsWith('/api/auth/login-code')) sent++; });
+    await usePassword(p); await usePassword(p); await p.waitForTimeout(300);
+    is('changing one’s mind sends nothing', sent === 0 && (await p.inputValue('[name=email]')) === email, sent);
+    await p.click('[data-si-go]');
     await p.waitForSelector('[data-si-code]:not([hidden])');
-    is('with an address typed, the code goes at once', (await p.locator('[data-si-to]').textContent()) === email);
+    is('Continue sends the code there', (await p.locator('[data-si-to]').textContent()) === email);
     is('the heading follows', (await p.locator('h1').textContent()) === 'Check your email');
     is('one h1 on the page', (await p.locator('h1:visible').count()) === 1);
     is('Discord steps aside while a code is typed', !(await p.locator('.dcc').isVisible()));
@@ -87,18 +92,18 @@ await Promise.all([
     await paste(wrong); await p.waitForSelector('[data-si-code] .otp.is-bad');
     is('a wrong code is said in words', (await p.locator('[data-si-code] [data-si-msg]').textContent()).length > 5);
     await p.click('[data-si-email]'); is('Change email keeps what was typed', (await p.inputValue('[name=email]')) === email && await p.locator('.dcc').isVisible());
-    await p.click('[data-si-switch]'); is('and a password is one press away', await p.locator('[data-si-pw]').isVisible());
-    await p.click('[data-si-switch]'); await p.waitForSelector('[data-si-code]:not([hidden])');
+    await p.waitForTimeout(100); await usePassword(p); is('and a password is one press away', !(await p.evaluate(() => document.querySelector('[data-si-pw]').closest('.sm__pw').classList.contains('is-folded'))));
+    await usePassword(p); await p.click('[data-si-go]'); await p.waitForSelector('[data-si-code]:not([hidden])');
     const fresh = await devCode(p, '[data-si-dev]');
     await paste(`Your code: ${fresh.slice(0, 3)} ${fresh.slice(3)}`);
     await p.waitForURL((u) => u.pathname !== '/sign-in'); is('a pasted code signs in by itself', true);
     const p2 = await p.context().newPage(); await p.context().clearCookies(); await go(p2, '/sign-in');
-    is('next time it opens on codes', (await p2.locator('[data-si-go]').textContent()) === 'Email me a code');
+    is('next time it opens on codes', (await p2.locator('[data-si-go]').textContent()) === 'Continue');
     await p.context().close();
   })(),
   (async () => { // expiry, words only: the Worker's own answer is the same for wrong and expired
     const p = await open(); await p.clock.install(); await p.route('**/api/auth/login-code', (r) => r.fulfill({ json: { ok: true } })); await p.route('**/api/auth/login-verify', (r) => r.fulfill({ status: 400, json: { error: 'That code didn’t work.' } }));
-    await go(p, '/sign-in'); await p.clock.runFor(3000); await ready(p); await p.fill('[name=email]', 'x@test.local'); await p.click('[data-si-switch]'); await p.waitForSelector('[data-si-code]:not([hidden])');
+    await go(p, '/sign-in'); await p.clock.runFor(3000); await ready(p); await p.fill('[name=email]', 'x@test.local'); await p.click('[data-si-go]'); await p.waitForSelector('[data-si-code]:not([hidden])');
     await p.clock.fastForward(31_000); await p.clock.runFor(1000); is('resend opens after half a minute', await p.locator('[data-si-resend]').isEnabled());
     await p.clock.fastForward(601_000); await p.locator('[data-si-code] input').fill('123456'); await p.waitForSelector('[data-si-code] .is-bad');
     is('an old code is called expired', (await p.locator('[data-si-code] [data-si-msg]').textContent()) === 'That code has expired. Send a new one.');
@@ -108,9 +113,9 @@ await Promise.all([
     const p = await open(); let free; const gate = new Promise((r) => (free = r));
     await p.route(/\/_astro\/.*\.js/, async (r) => { await gate; await r.continue(); });
     await p.goto(BASE + '/sign-in', { waitUntil: 'commit' }); await p.waitForSelector('[data-si-go]');
-    await p.fill('[name=email]', email); await p.fill('[name=password]', PASS); await p.click('[data-si-go]');
+    await p.fill('[name=email]', email); await p.click('[data-si-go]');
     is('pressed before the script: stays, and nothing in the address', path(p) === '/sign-in' && !p.url().includes('password'));
-    free(); await p.waitForURL((u) => u.pathname !== '/sign-in', { timeout: 15000 }); is('then it signs in by itself', true);
+    free(); await p.waitForSelector('[data-si-code]:not([hidden])', { timeout: 15000 }); is('then the code goes by itself', true);
     await p.context().close();
     const q = await open({ javaScriptEnabled: false }); await go(q, '/sign-in'); is('without scripts the form is still drawn', await q.locator('[data-si-go]').isVisible());
     is('and posts, never a password in the address', (await q.locator('[data-si-form]').getAttribute('method')) === 'post'); await q.context().close();
@@ -133,7 +138,7 @@ await Promise.all([
     }
     const r = await q.request.post(BASE + '/api/auth/register', { headers: { origin: BASE }, data: { email: `no-${stamp}@test.local`, password: PASS, agree: true, adult: true, invite: 'usedaaaa' } });
     is('and the Worker refuses the account itself', r.status() === 403, r.status());
-    await go(q, '/sign-up?ask=1'); await q.fill('[name=name]', 'Test'); await q.fill('[data-ask] [name=email]', `ask-${stamp}@test.local`); await q.check('[name=consent]'); await q.click('[data-ask] [type=submit]');
+    await go(q, '/sign-up?ask=1'); await q.fill('[data-ask] [name=email]', `ask-${stamp}@test.local`); await q.check('[name=consent]'); await q.click('[data-ask] [type=submit]');
     await q.waitForFunction(() => document.querySelector('h1')?.textContent === 'You’re on the list'); is('early access can be requested', true);
     await go(q, '/forgot-password'); await q.fill('[name=email]', 'nobody@test.local'); await q.click('[type=submit]'); await q.waitForSelector('.notice--ok'); is('reset never says who has an account', /If that email/.test(await q.locator('.notice--ok').textContent()));
     await go(q, '/reset-password?token=bad'); await q.fill('#rs-pw', PASS); await q.click('[type=submit]'); await q.waitForSelector('.notice--error, .field__error'); is('a bad reset link says so', true);
@@ -153,8 +158,12 @@ await Promise.all([
       is(`${u}: one heading`, (await p.locator('h1:visible').count()) === 1);
     }
     await p.context().clearCookies(); await go(p, '/sign-in'); await ready(p);
-    const order = []; for (let i = 0; i < 7; i++) { order.push(await p.evaluate(() => { const e = document.activeElement; return e.name || e.getAttribute('aria-label') || e.textContent.trim(); })); await p.keyboard.press('Tab'); }
-    is('the keyboard goes down the form', order.join('|') === 'email|password|Show password|Forgot password?|Sign in|Use an email code|Continue with Discord', order.join('|'));
+    const order = []; for (let i = 0; i < 5; i++) { order.push(await p.evaluate(() => { const e = document.activeElement; return e.name || e.getAttribute('aria-label') || e.textContent.trim(); })); await p.keyboard.press('Tab'); }
+    is('the keyboard goes down the form', order.join('|') === 'email|Continue|Continue with Discord|Use a password|Request access', order.join('|'));
+    await go(p, '/sign-in'); await ready(p); await p.locator('[name=password]').evaluate((e) => { e.value = 'filled-by-a-manager'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    is('a password manager’s fill opens the password', (await p.locator('[data-si-go]').textContent()) === 'Sign in');
+    await go(p, '/sign-up?ask=1'); is('request access asks for one thing', (await p.locator('[data-ask] input:not([type=checkbox], [type=hidden])').count()) === 1);
+    await p.click('[data-su-other]'); await p.waitForTimeout(400); is('the invitation code is one press away', (await p.locator('h1:visible').textContent()) === 'Join Opus');
     await p.context().close();
   })(),
 ]);

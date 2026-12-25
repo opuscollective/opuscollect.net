@@ -32,22 +32,23 @@ cameFromDiscord(Astro);
   <AuthFrame short>
     {inv?.live ? (
       <>
-        {by && <span class="iv__face"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /></span>}
-        <h1 class="au__t">{by ? `${by.name} invited you to Opus` : 'You’re invited to Opus'}</h1>
-        <p class="au__lead">Find the people, sessions and studios to finish your music.</p>
+        <h1 class="au__t">You’re invited</h1>
+        <p class="au__lead">Opus is where you find the people, sessions and studios to finish your music.</p>
+        {by && <p class="iv__by"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /><span><b>{by.name}</b> invited you</span></p>}
         <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up?setup=individual">Accept invitation</a></div>
       </>
     ) : (
       <>
         <h1 class="au__t">{says!.title}</h1>
         <p class="au__lead">{says!.lead}</p>
-        <div class="au__acts">{state === 'used' && <a class="btn-app btn-app--lg btn-app--block" href="/sign-in">Sign in</a>}<a class:list={['btn-app btn-app--lg btn-app--block', state === 'used' && 'btn-app--soft']} href={open ? '/sign-up' : '/sign-up?ask=1'}>{open ? 'Join Opus' : 'Request early access'}</a></div>
+        <div class="au__acts">{state === 'used' && <a class="btn-app btn-app--lg btn-app--block" href="/sign-in">Sign in</a>}<a class:list={['btn-app btn-app--lg btn-app--block', state === 'used' && 'btn-app--soft']} href={open ? '/sign-up' : '/sign-up?ask=1'}>{open ? 'Join Opus' : 'Request access'}</a></div>
       </>
     )}
-    {state !== 'used' && <p slot="under">Already a member? <a href="/sign-in">Sign in</a></p>}
+    {state !== 'used' && <p slot="foot">Already a member? <a href="/sign-in">Sign in</a></p>}
   </AuthFrame>
 </BaseLayout>
 <style>
-  .iv__face { display: block; width: max-content; margin: 4px auto 16px; }
-  .iv__face :global(.person__pic) { --person: 72px; display: block; }
+  .iv__by { display: flex; align-items: center; gap: 12px; margin: 24px 0 0; font-size: 15px; color: var(--text-2); }
+  .iv__by b { font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+  .iv__by :global(.person__pic) { --person: 40px; display: block; flex: none; }
 </style>

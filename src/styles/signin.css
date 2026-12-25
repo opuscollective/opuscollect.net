@@ -21,7 +21,7 @@
 .au__alt { margin: 24px 0 0; font-size: var(--fs-sub); color: var(--text-2); text-align: center; }
 /* No underlines anywhere (Bogo 2026-12-24): a link is the brighter words in the line, and hover only brightens it. */
 .au__alt a, .au__quiet { color: var(--text); font-weight: var(--fw-ui); text-decoration: none; transition: opacity var(--dur, .15s) ease; }
-@media (hover: hover) { :is(.au__alt a, .au__quiet, .sm__alt a, .au__under a):hover { opacity: .72; } }
+@media (hover: hover) { :is(.au__alt a, .au__quiet, .au__foot a):hover { opacity: .72; } }
 .au__alt a:focus-visible, .au__quiet:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 .au__fine { margin: 0; font-size: var(--fs-meta); line-height: 1.5; color: var(--text-3); text-align: center; }
 .au__acts { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
@@ -53,38 +53,17 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .au__link:disabled { opacity: .55; cursor: default; }
 
 /* Sign-in popup (opened from any visitor page) and the inline form on /sign-in. Fields, button and errors match the shared form. */
-.sm { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-faint), 0 40px 90px -30px rgba(0, 0, 0, 0.6); overflow: auto; }
+.sm { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 24px; background: var(--pane-solid); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge), 0 40px 90px -30px rgba(0, 0, 0, .6); overflow: auto; }
 .sm::backdrop { background: var(--scrim, rgba(10, 10, 10, 0.5)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .sm[open] { animation: sm-in var(--m-modal, 360ms) var(--m-ease, ease) both; }
 .sm[open]::backdrop { animation: sm-fade var(--m-modal, 360ms) ease both; }
 @keyframes sm-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 @keyframes sm-fade { from { opacity: 0; } }
 .sm__x { position: absolute; z-index: 2; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); font-size: 26px; line-height: 1; cursor: pointer; }
-.sm__x:hover { background: var(--fill); color: var(--text); }
+.sm__x:hover { background: var(--soft); color: var(--text); }
 .sm__x:focus-visible { outline: var(--focus-ring); }
-.sm [data-mount] { padding: clamp(24px, 5vw, 36px); }
+.sm [data-mount] { padding: 36px clamp(24px, 6vw, 38px) 26px; }
 .sm * { box-sizing: border-box; }
-.sm__step { display: flex; flex-direction: column; gap: 16px; }
-.sm__step[hidden] { display: none; }
-.sm__title { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-display); letter-spacing: -0.04em; line-height: 1.05; }
-.sm__lead { margin: -4px 0 4px; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
-.sm__lead b { color: var(--text); font-weight: var(--fw-ui); word-break: break-all; }
-.sm .field { display: flex; flex-direction: column; gap: 8px; }
-.sm .field > span { font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); }
-.sm .input { width: 100%; min-height: var(--h-ctl-lg); padding: 0 14px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--fill); color: var(--text); font: inherit; font-size: max(16px, var(--fs-body)); outline: none; transition: border-color var(--dur, .15s) var(--ease, ease), background var(--dur, .15s) var(--ease, ease); }
-.sm .input:hover { background: var(--fill-2); }
-.sm .input:focus { border-color: var(--text); background: var(--fill); }
-.sm .field.has-error .input { border-color: var(--danger); }
-.sm__msg { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); box-shadow: inset 3px 0 0 var(--danger); font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
-.sm__msg[hidden] { display: none; }
-.sm__msg.is-ok { box-shadow: inset 3px 0 0 var(--live); }
-.sm__dev { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); font-size: var(--fs-sub); line-height: 1.45; color: var(--text-2); }
-.sm__alt { margin: 0; text-align: center; font-size: var(--fs-sub); color: var(--text-2); }
-.sm__alt a { color: var(--text); font-weight: var(--fw-ui); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
-.sm__link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sub); color: var(--text-2); font-variant-numeric: tabular-nums; cursor: pointer; transition: color var(--dur, .15s) ease; }
-@media (hover: hover) { .sm__link:not(:disabled):hover { color: var(--text); } }
-.sm__alt a:focus-visible, .sm__link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
-.sm__link:disabled { opacity: .8; cursor: default; }
 @media (max-width: 560px) {
   /* On a phone the popup is a sheet from the bottom, with the keyboard clear of the fields. */
   .sm { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); }
@@ -103,27 +82,24 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .au .input:disabled, .sm .input:disabled { opacity: .6; }
 /* The form itself (src/lib/signin-html.ts), the same on /sign-in and in the popup. */
 .si { min-width: 0; }
-.si__f { display: flex; flex-direction: column; gap: 14px; }
+.si__f { display: flex; flex-direction: column; gap: 16px; }
 .si__f[hidden], .si [hidden] { display: none; }
-.si .sm__title { margin-bottom: 24px; }
-.sm .si__f { gap: 16px; }
-.si__f .field { gap: 7px; }
-.si__f .field > label { font-size: var(--fs-meta); font-weight: 450; color: var(--text-2); }
-.si__f .sm__link { align-self: center; margin-top: -6px; }
-.si__f .sm__lead { margin: -12px 0 2px; font-size: var(--fs-sub); text-wrap: balance; }
 /* One place for what went wrong, kept open under the fields so nothing moves when it is needed. */
-.si__msg { margin: -8px 0 -6px; min-height: 19px; font-size: var(--fs-meta); line-height: 19px; color: var(--danger); }
+.si__msg { margin: -11px 0 -7px; min-height: 19px; font-size: var(--fs-meta); line-height: 19px; color: var(--danger); }
 .si__msg.is-ok { color: var(--text-2); }
-.si__back { display: flex; justify-content: center; gap: 4px; margin: -14px 0 0; }
-.si__back .sm__link { margin: 0; }
+.si__to { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; color: var(--text); }
+.si__to .au__link { padding-inline: 4px; margin-block: -10px; }
+.si__row { display: flex; justify-content: space-between; margin: -8px 0 0; }
 /* Password: the label and "Forgot password?" share a line; the link comes after the field for the keyboard. */
-.field.sm__pw { display: grid; text-align: start; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 7px; }
+.field.sm__pw { display: grid; text-align: start; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 8px; }
 .sm__pw > label { grid-area: 1 / 1; }
 .sm__pw > .pw-box { grid-area: 2 / 1 / 3 / 3; }
 .sm__pw > a { grid-area: 1 / 2; position: relative; font-size: var(--fs-meta); color: var(--text-2); text-decoration: none; transition: color var(--dur, .15s) ease; }
 .sm__pw > a::after { content: ""; position: absolute; inset: -13px -8px -10px; }
 .sm__pw > a:hover { color: var(--text); }
 .sm__pw > a:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
+/* Folded: not seen, not reached, takes no room, and still a field a password manager can recognise and fill. */
+.field.sm__pw.is-folded { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
 /* Show / hide: inside the field, a full 44px to press. */
 .pw-box { position: relative; display: block; }
 :is(.au, .sm) .pw-box .input { padding-right: 52px; }

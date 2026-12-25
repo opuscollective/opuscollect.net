@@ -51,7 +51,7 @@ const OPTIONS = [
 const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
 // Email leads; someone who came through the Opus Discord sees its button first. Presentation only.
 const viaDiscord = cameFromDiscord(Astro) && !joining && linkOn(env);
-// Two views of the closed door: the code box, and the request (`?ask=1`, what "Request early access" opens).
+// Two views of the closed door: the code box, and the request (`?ask=1`, what "Request access" opens).
 const asking = Astro.url.searchParams.get('ask') === '1';
 
 ---
@@ -59,17 +59,15 @@ const asking = Astro.url.searchParams.get('ask') === '1';
   <AuthFrame short={gated && !adminDoor && !asking}>
       {gated && !adminDoor && asking ? (
         <div data-ask-view>
-          <h1 class="au__t">Request early access</h1>
-          <p class="au__lead">Leave your email and we’ll send an invitation as places open.</p>
+          <h1 class="au__t">Request access</h1>
+          <p class="au__lead">We’ll email your invitation as places open.</p>
           <form class="au__form" data-ask novalidate>
-            <label class="field"><span>Your name</span><input class="input" name="name" autocomplete="name" maxlength="120" required /></label>
             <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" inputmode="email" required /></label>
-            <label class="field"><span>What you do (optional)</span><input class="input" name="artist_name" maxlength="120" placeholder="Producer in Atlanta" /></label>
-            <label class="field check su__consent"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation.</span></label>
+            <label class="field check su__consent"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation. How we use it: <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span></label>
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit">Request access</button>
           </form>
-          <p class="au__alt"><a href="/sign-up">I have an invitation code</a></p>
+          <a class="btn-app btn-app--soft btn-app--lg btn-app--block au__other" data-su-other href="/sign-up">I have an invitation code</a>
         </div>
       ) : gated && !adminDoor ? (
         <div class="su__gate">
@@ -83,12 +81,12 @@ const asking = Astro.url.searchParams.get('ask') === '1';
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button>
           </form>
-          <p class="au__alt"><a href="/sign-up?ask=1">Request early access</a></p>
+          <a class="btn-app btn-app--soft btn-app--lg btn-app--block au__other" href="/sign-up?ask=1">Request access</a>
         </div>
       ) : choosing ? (
         <>
-          <h1 class="au__t">What are you setting up on Opus?</h1>
-          <p class="au__lead">Start with you. You can add a group or a studio later from the same account.</p>
+          <h1 class="au__t">Create account</h1>
+          <p class="au__lead">Start with you. You can add a group or a studio later.</p>
           <ul class="au__opts" role="list">
             {OPTIONS.map((o) => {
               const inner = (
@@ -112,7 +110,7 @@ const asking = Astro.url.searchParams.get('ask') === '1';
       ) : (
         <>
           <div data-su-account>
-          <h1 class="au__t">Create your account</h1>
+          <h1 class="au__t">Create account</h1>
           {joining && <p class="au__lead">{`You’ll join ${inviteClan!.name} once it’s ready.`}</p>}
           <WayNote />
           {viaDiscord && <><div class="su__first"><ConsentRow /></div><DiscordContinue next={after} terms first /></>}
@@ -131,19 +129,22 @@ const asking = Astro.url.searchParams.get('ask') === '1';
           </form>
           {social && !viaDiscord && <DiscordContinue next={after} terms under />}
           {social && <SpotifyContinue next={after} terms under />}
-          {!adminDoor && !joining && goal !== 'individual' && <p class="au__alt"><a href="/sign-up">Change what you’re setting up</a></p>}
-          {(adminDoor || joining) && <p class="au__alt"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up?team=1'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>}
           </div>
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>
             <h1 class="au__t" tabindex="-1" data-su-code-title>Check your email</h1>
-            <p class="au__lead">Enter the code we sent to <b data-su-email></b>.</p>
+            <p class="au__lead">Enter the six-digit code we sent to <b data-su-email></b></p>
             <ConfirmCode />
             <p class="au__fine" style="margin-top:4px"><a class="au__quiet" href={after} data-su-later>Confirm later</a></p>
           </div>
         </>
       )}
-    <p slot="under" data-su-under>Already a member? <a href={signInHref}>Sign in</a></p>
+    <Fragment slot="foot">
+      <div class="au__each" data-su-under>
+        {!(gated && !adminDoor) && !choosing && (adminDoor || joining || goal !== 'individual') && <a class="au__link" href={joining ? `/clans/invite/${inviteToken}` : adminDoor ? '/sign-up?team=1' : '/sign-up'}>{joining ? 'Back' : 'Change account type'}</a>}
+        <p>Already a member? <a href={signInHref}>Sign in</a></p>
+      </div>
+    </Fragment>
   </AuthFrame>
   {turnstileKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </BaseLayout>
@@ -156,6 +157,7 @@ const asking = Astro.url.searchParams.get('ask') === '1';
   if (askForm) bindForm(askForm, { url: '/api/waitlist', body: (f) => ({ ...values(f), source: 'early-access' }), busyLabel: 'Sending…',
     onSuccess: () => { 
       document.querySelector<HTMLElement>('[data-ask-view]')!.innerHTML = '<h1 class="au__t" tabindex="-1">You’re on the list</h1><p class="au__lead">We’ll email your invitation as places open.</p>';
+      document.querySelector('[data-su-other]')?.remove();
       document.querySelector<HTMLElement>('[data-ask-view] h1')!.focus({ preventScroll: true }); } });
   const form = document.querySelector<HTMLFormElement>('[data-signup]');
   const consentBox = document.querySelector<HTMLInputElement>('[data-consent]');
@@ -181,7 +183,6 @@ const asking = Astro.url.searchParams.get('ask') === '1';
       }
     },
     onSuccess: (d) => {
-      try { localStorage.setItem('opus.signin.method', 'password'); } catch { /* fine */ }
       const next = (d.joined as { href?: string } | null)?.href || (form.dataset.invite ? `/clans/invite/${form.dataset.invite}` : form.dataset.next || '/start');
       // The account exists and the code is on its way: show the code box right here.
       const box = document.querySelector<HTMLElement>('[data-su-code]')!;
