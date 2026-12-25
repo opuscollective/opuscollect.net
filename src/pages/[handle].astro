@@ -117,7 +117,7 @@ const { following, followsYou } = canFollow ? await followState(db, viewer!.id, 
 const cxOpen = isOwner || !page.hide.includes('connections');
 const faces = social && cxOpen && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
-const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
+const shared = viewer && !isOwner ? await overlap(Astro.locals.runtime.env, viewer.id, { userId: ownerId, profileId: p.id }).catch(() => NO_OVERLAP) : NO_OVERLAP;
 // Under the location: how many people they are connected to, and how many of those the viewer knows. Real accepted
 // connections only, for members only. Nobody else is shown a zero; the owner sees theirs, as the door to their Network.
 const connN = viewer && cxOpen ? await connectionCount(db, ownerId).catch(() => 0) : 0;
