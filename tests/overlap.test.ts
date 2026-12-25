@@ -14,7 +14,7 @@ registerHooks({
     return next(hit ? hit.href : spec, ctx);
   },
 });
-const { overlap } = await import('../src/server/overlap.ts');
+const { mutualCounts, overlap } = await import('../src/server/overlap.ts');
 
 /** A viewer and a member who both know Ada, Ben and Dee, whose access has ended. `blocks` are [blocker, blocked]. */
 function world({ page = {}, blocks = [] as [string, string][] } = {}) {
@@ -71,4 +71,25 @@ test('someone blocked in either direction is not counted or named', async () => 
     assert.equal(o.mutualCount, 1);
     assert.deepEqual(o.mutuals.map((m) => m.name), ['Ben']);
   }
+});
+
+/** For suggestions: who knows whom, seen from the viewer. */
+const links = {
+  friends: new Map([['member', new Set(['ada', 'ben', 'dee', 'eve'])], ['other', new Set(['ada'])], ['stranger', new Set(['eve'])]]),
+  mine: new Set(['ada', 'ben', 'dee']), hidden: new Set(['dee']),
+};
+const people = [member, { userId: 'other', profileId: 'p-other' }, { userId: 'stranger', profileId: 'p-stranger' }];
+
+test('suggestions count mutual connections, without anyone whose access has ended or who is blocked', async () => {
+  assert.deepEqual([...(await mutualCounts(world(), people, links))], [['member', 2], ['other', 1]]);
+});
+
+test('suggestions have no mutual count for someone who switched Connections off', async () => {
+  assert.deepEqual([...(await mutualCounts(world({ page: { hide: ['connections'] } }), people, links))], [['other', 1]]);
+});
+
+test('suggestions show no count when the settings cannot be read', async () => {
+  const env = world();
+  env.WAITLIST.get = (async () => { throw new Error('KV'); }) as never;
+  assert.equal((await mutualCounts(env, people, links)).size, 0);
 });

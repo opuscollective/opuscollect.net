@@ -3,7 +3,7 @@
  * they both appear on. Real rows only; empty when there is no overlap. Never cached publicly.
  */
 import { hiddenOwners } from './directory';
-import { getPageConfig } from './page-config';
+import { connectionsShown, getPageConfig } from './page-config';
 import { mediaUrl } from './profiles';
 
 export interface Overlap {
@@ -21,6 +21,21 @@ export async function connectionCount(db: D1Database, userId: string): Promise<n
   const r = await db.prepare("SELECT COUNT(DISTINCT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END) AS n FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'")
     .bind(userId).first<{ n: number }>();
   return r?.n ?? 0;
+}
+
+/** One settings read per person with mutual connections, so the most are capped; past it a count is left out, never guessed. */
+const MUTUALS_MAX = 100;
+
+/**
+ * How many connections a member shares with each of these people, for suggestions (their order and the "N mutual" line).
+ * The same rules as overlap() below: nothing for someone who switched Connections off, and people in `hidden` (access
+ * ended, or blocked either way) are not counted. Anyone not in the answer has no count to show.
+ */
+export async function mutualCounts(env: Env, people: { userId: string; profileId: string }[], links: { friends: Map<string, Set<string>>; mine: Set<string>; hidden: Set<string> }): Promise<Map<string, number>> {
+  const known = people.map((p) => ({ ...p, n: [...(links.friends.get(p.userId) ?? [])].filter((u) => links.mine.has(u) && !links.hidden.has(u)).length }))
+    .filter((p) => p.n > 0).sort((a, b) => b.n - a.n).slice(0, MUTUALS_MAX);
+  const shown = await connectionsShown(env.WAITLIST, known.map((p) => p.profileId));
+  return new Map(known.filter((p) => shown.has(p.profileId)).map((p) => [p.userId, p.n]));
 }
 
 /**
