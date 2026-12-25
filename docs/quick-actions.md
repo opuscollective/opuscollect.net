@@ -26,7 +26,7 @@ Brief: Bogo, 2026-12-25 ("A user who already knows what they want to accomplish 
 A chosen or recorded file waits on the device only (`hand-off.ts`, 30 minutes), is never uploaded until the member publishes, and is dropped at sign-out.
 
 ## Where they are
-- **Home, desktop**: top of the right column, above Creatives to follow. Three looks: `?actions=a` (2 by 2, the default and the recommendation), `b` (list), `c` (coloured icons). `/lab/actions` compares them for each discipline. Neither exists on production.
+- **Home, desktop**: top of the right column, above Creatives to follow. Two by two, monochrome (Bogo 2026-12-25, by card: "A, two by two"). The list and the coloured icons that were compared are gone.
 - **Create**: the circle grows into the menu with every action, pinned first.
 - **Phones**: a round plus beside the tab bar (foot of the side bar on tablets) opens one bottom sheet, two across.
 - **Cmd+K / Ctrl+K**: actions stand above search results in the search that already existed. On a Mac, Ctrl+K stays with the text field.

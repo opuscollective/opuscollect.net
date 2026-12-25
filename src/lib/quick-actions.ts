@@ -31,34 +31,32 @@ export interface ActionDef {
   link: string;
   /** Whether the bot may offer it as a link button. Nothing is ever done from Discord: the button opens Opus. */
   bot: boolean;
-  /** The colour of its tile in option C, as an OKLCH hue. Nowhere else is an action coloured. */
-  hue: number;
   /** Phosphor, 256 box, 16 stroke (src/data/lab/licenses/phosphor-MIT.txt). */
   icon: string;
 }
 
 export const ACTIONS: readonly ActionDef[] = [
-  { key: 'session', name: 'Start session', line: 'Open a private room', words: 'call room collaborate live meet write together', behaviour: 'go', link: '/sessions/new?private=1', bot: true, hue: 25,
+  { key: 'session', name: 'Start session', line: 'Open a private room', words: 'call room collaborate live meet write together', behaviour: 'go', link: '/sessions/new?private=1', bot: true,
     icon: '<path d="M48 96v64M88 32v192M128 64v128M168 96v64M208 80v96"/>' },
-  { key: 'sound', name: 'Upload sound', line: 'Choose audio from this device', words: 'demo song beat audio file track music add', behaviour: 'file', link: '/sounds/new?kind=demo', bot: true, hue: 265,
+  { key: 'sound', name: 'Upload sound', line: 'Choose audio from this device', words: 'demo song beat audio file track music add', behaviour: 'file', link: '/sounds/new?kind=demo', bot: true,
     icon: '<path d="M128 144V32M216 144v64H40v-64M88 72l40-40 40 40"/>' },
-  { key: 'post', name: 'Create post', line: 'Words, pictures or audio', words: 'new post write share update feed', behaviour: 'compose', link: '/account/world?do=post', bot: true, hue: 235,
+  { key: 'post', name: 'Create post', line: 'Words, pictures or audio', words: 'new post write share update feed', behaviour: 'compose', link: '/account/world?do=post', bot: true,
     icon: '<path d="M92.690 216H48a8 8 0 0 1-8-8v-44.690a8 8 0 0 1 2.340-5.650L165.660 34.340a8 8 0 0 1 11.310 0L221.660 79a8 8 0 0 1 0 11.310L98.340 213.660a8 8 0 0 1-5.650 2.340ZM136 64l56 56"/>' },
-  { key: 'feedback', name: 'Request feedback', line: 'Ask for ears on an unfinished Sound', words: 'notes critique review opinion listen', behaviour: 'feedback', link: '/account/world?do=feedback', bot: true, hue: 85,
+  { key: 'feedback', name: 'Request feedback', line: 'Ask for ears on an unfinished Sound', words: 'notes critique review opinion listen', behaviour: 'feedback', link: '/account/world?do=feedback', bot: true,
     icon: '<path d="M96 112h68M96 144h68M132 216H48a8 8 0 0 1-8-8v-84a92 92 0 0 1 92-92 92 92 0 0 1 92 92 92 92 0 0 1-92 92Z"/>' },
-  { key: 'work', name: 'Add work', line: 'Find a release or credit and add it', words: 'release credit song album discography portfolio resume', behaviour: 'go', link: '/works/add', bot: true, hue: 300,
+  { key: 'work', name: 'Add work', line: 'Find a release or credit and add it', words: 'release credit song album discography portfolio resume', behaviour: 'go', link: '/works/add', bot: true,
     icon: '<circle cx="128" cy="128" r="96"/><circle cx="128" cy="128" r="24"/><path d="M64 128a64 64 0 0 1 64-64M192 128a64 64 0 0 1-64 64"/>' },
-  { key: 'idea', name: 'Record idea', line: 'Capture it before it goes. Only you hear it', words: 'voice memo microphone hum melody lyrics note', behaviour: 'record', link: '/account/world?do=idea', bot: false, hue: 5,
+  { key: 'idea', name: 'Record idea', line: 'Capture it before it goes. Only you hear it', words: 'voice memo microphone hum melody lyrics note', behaviour: 'record', link: '/account/world?do=idea', bot: false,
     icon: '<rect x="88" y="24" width="80" height="144" rx="40"/><path d="M128 200v40M200 128a72 72 0 0 1-144 0"/>' },
-  { key: 'people', name: 'Find collaborators', line: 'Search creatives by what they do', words: 'people creatives producer vocalist engineer network connect', behaviour: 'go', link: '/search?scope=people', bot: true, hue: 155,
+  { key: 'people', name: 'Find collaborators', line: 'Search creatives by what they do', words: 'people creatives producer vocalist engineer network connect', behaviour: 'go', link: '/search?scope=people', bot: true,
     icon: '<circle cx="84" cy="108" r="52"/><path d="M10.230 200a88 88 0 0 1 147.540 0M172 160a87.930 87.930 0 0 1 73.770 40M152.690 59.700A52 52 0 1 1 172 160"/>' },
-  { key: 'studio', name: 'Book studio', line: 'See studios and request a time', words: 'studios room recording rent space', behaviour: 'go', link: '/studios', bot: true, hue: 195,
+  { key: 'studio', name: 'Book studio', line: 'See studios and request a time', words: 'studios room recording rent space', behaviour: 'go', link: '/studios', bot: true,
     icon: '<path d="M128 120v96M128 40v48M200 200v16M200 40v128M224 168h-48M56 168v48M56 40v96M32 136h48M152 88h-48"/>' },
-  { key: 'share', name: 'Share music', line: 'Post one of your Sounds or releases', words: 'post song release promote feed', behaviour: 'attach', link: '/account/world?do=share', bot: true, hue: 215,
+  { key: 'share', name: 'Share music', line: 'Post one of your Sounds or releases', words: 'post song release promote feed', behaviour: 'attach', link: '/account/world?do=share', bot: true,
     icon: '<path d="m108 148 52-52M223.690 42.180a8 8 0 0 0-9.870-9.870l-192 58.220a8 8 0 0 0-1.250 14.930L108 148l42.540 87.420a8 8 0 0 0 14.930-1.250Z"/>' },
-  { key: 'profile', name: 'Edit profile', line: 'Change what people see first', words: 'bio photo page settings banner', behaviour: 'go', link: '/account/profile', bot: true, hue: 280,
+  { key: 'profile', name: 'Edit profile', line: 'Change what people see first', words: 'bio photo page settings banner', behaviour: 'go', link: '/account/profile', bot: true,
     icon: '<circle cx="128" cy="128" r="96"/><circle cx="128" cy="120" r="40"/><path d="M63.800 199.370a72 72 0 0 1 128.400 0"/>' },
-  { key: 'opportunity', name: 'Create opportunity', line: 'Post paid work', words: 'hire job paid service gig', behaviour: 'go', link: '/opportunities/new', bot: true, hue: 60,
+  { key: 'opportunity', name: 'Create opportunity', line: 'Post paid work', words: 'hire job paid service gig', behaviour: 'go', link: '/opportunities/new', bot: true,
     icon: '<rect x="32" y="64" width="192" height="144" rx="8"/><path d="M168 64V48a16 16 0 0 0-16-16h-48a16 16 0 0 0-16 16v16M224 118.310A191.090 191.090 0 0 1 128 144a191.140 191.140 0 0 1-96-25.680M112 112h32"/>' },
 ];
 export const ACTION = Object.fromEntries(ACTIONS.map((a) => [a.key, a])) as Record<ActionKey, ActionDef>;

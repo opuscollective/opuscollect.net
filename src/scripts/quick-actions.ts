@@ -8,7 +8,7 @@
  * it and whose it is.
  */
 import { ACTION, MAX_PINS, actionIcon, findActions, isAction, linkOf, withPins, type ActionKey, type QuickState } from '@/lib/quick-actions';
-import { gridHtml, homeHtml, isLook, menuHtml } from '@/lib/quick-actions-html';
+import { gridHtml, homeHtml, menuHtml } from '@/lib/quick-actions-html';
 import { ACCEPT } from '@/lib/demos';
 import { softPlace } from '@/lib/soft-place';
 import { dur, motion } from '@/lib/motion';
@@ -60,7 +60,7 @@ function paint() {
   if (!state) return;
   const m = menu();
   if (m) { const html = menuHtml(state); if (m.dataset.was !== html) { m.dataset.was = html; m.innerHTML = html; } }
-  document.querySelectorAll<HTMLElement>('[data-qa-home]').forEach((h) => { h.innerHTML = homeHtml(state!, isLook(h.dataset.look) ? h.dataset.look : 'a'); h.hidden = !state!.pins.length; });
+  document.querySelectorAll<HTMLElement>('[data-qa-home]').forEach((h) => { h.innerHTML = homeHtml(state!); h.hidden = !state!.pins.length; });
   if (sheet()?.open && view === 'menu') $('[data-qa-body]', sheet()!)!.innerHTML = gridHtml(state);
 }
 

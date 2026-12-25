@@ -2,19 +2,16 @@
 import { ACTION, actionIcon, linkOf, type ActionKey, type QuickState } from './quick-actions.ts';
 
 type Order = Pick<QuickState, 'pins' | 'rest' | 'remote'>;
-/** Home's three layouts: A a two by two grid, B a list of shortcuts, C app icons with a soft colour. */
-export type HomeLook = 'a' | 'b' | 'c';
-export const isLook = (v: unknown): v is HomeLook => v === 'a' || v === 'b' || v === 'c';
 
 /** One action. It is always a real link to where the action lives; the script does it in place where this page can. */
 export const actionLink = (key: ActionKey, s: Order, cls: string, attrs = '', line = false) => {
   const a = ACTION[key];
-  return '<a class="' + cls + '" href="' + linkOf(key, s) + '" data-qa="' + key + '"' + (line ? '' : ' title="' + a.line + '"') + (attrs ? ' ' + attrs : '') + '><span class="qa-pic" style="--qa-h:' + a.hue + '">' + actionIcon(key) + '</span><span class="qa-t"><b>' + a.name + '</b>' + (line ? '<small>' + a.line + '</small>' : '') + '</span></a>';
+  return '<a class="' + cls + '" href="' + linkOf(key, s) + '" data-qa="' + key + '"' + (line ? '' : ' title="' + a.line + '"') + (attrs ? ' ' + attrs : '') + '><span class="qa-pic">' + actionIcon(key) + '</span><span class="qa-t"><b>' + a.name + '</b>' + (line ? '<small>' + a.line + '</small>' : '') + '</span></a>';
 };
 
-/** Home's section, or nothing when the member has pinned nothing. */
-export const homeHtml = (s: Order, look: HomeLook) => s.pins.length
-  ? '<div class="qa-home__h"><h2 id="qa-home-h">Quick actions</h2><button type="button" class="qa-edit" data-qa-edit>Edit</button></div><ul class="qa-home__l qa-home__l--' + look + '" role="list">' + s.pins.map((k) => '<li>' + actionLink(k, s, 'qa-it') + '</li>').join('') + '</ul>'
+/** Home's section, two by two (Bogo 2026-12-25), or nothing when the member has pinned nothing. */
+export const homeHtml = (s: Order) => s.pins.length
+  ? '<div class="qa-home__h"><h2 id="qa-home-h">Quick actions</h2><button type="button" class="qa-edit" data-qa-edit>Edit</button></div><ul class="qa-home__l" role="list">' + s.pins.map((k) => '<li>' + actionLink(k, s, 'qa-it') + '</li>').join('') + '</ul>'
   : '';
 
 /** The phone sheet: everything they can start, theirs first, two across. */

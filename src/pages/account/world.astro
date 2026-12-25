@@ -20,7 +20,7 @@ import { discover } from '@/server/discover';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
 import { quickState } from '@/server/quick-actions';
-import { homeHtml, isLook } from '@/lib/quick-actions-html';
+import { homeHtml } from '@/lib/quick-actions-html';
 import { actionIcon } from '@/lib/quick-actions';
 import '@/styles/app.css';
 import '@/styles/home.css';
@@ -46,9 +46,6 @@ const [page, d, me, waiting, live, quick] = await Promise.all([
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
   quickState(env, user).catch((e) => { console.error('quick actions', e); return null; }),
 ]);
-// How Quick Actions look here. The other two are for comparing, on preview and local builds only (?actions=a|b|c, /lab/actions).
-const tried = env.SITE_ENV !== 'production' ? Astro.url.searchParams.get('actions') : null;
-const look = isLook(tried) ? tried : 'a';
 // Preview and local builds only: ?online=many|one|none shows labelled example people (null everywhere else).
 const example = onlineFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
 const online = live && example ? { ...live, people: example, total: example.length } : live;
@@ -117,7 +114,7 @@ const PEN = actionIcon('post');
       </div>
 
       <aside class="fd__side" aria-label="Around Opus">
-        {quick && <section class="fd-sec qa-home" aria-labelledby="qa-home-h" data-qa-home data-look={look} data-state={JSON.stringify(quick)} hidden={!quick.pins.length} set:html={homeHtml(quick, look)} />}
+        {quick && <section class="fd-sec qa-home" aria-labelledby="qa-home-h" data-qa-home data-state={JSON.stringify(quick)} hidden={!quick.pins.length} set:html={homeHtml(quick)} />}
         {sessions.length > 0 && (
           <section class="fd-sec">
             <h2>Sessions</h2>

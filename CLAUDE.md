@@ -445,7 +445,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 ## Quick Actions (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/quick-actions.md`)
 - His rule: someone who knows what they want to do begins it "within one or two interactions". "Only expose functioning, authorized actions." Never skip consent, publication review or payment confirmation.
 - **One list**: `src/lib/quick-actions.ts`. Home, Create, the phone sheet, Cmd/Ctrl+K and later the Discord bot all read it. A new thing to make or start is an entry there, never a row written into one menu. An action that cannot work for this member is left out.
-- **Places**: Home's right column above Creatives to follow (looks A, B, C by `?actions=`; A is the default and my recommendation), the Create circle (every action, pinned first), a round plus beside the phone tab bar, and the existing search. Do not add another menu of actions.
+- **Places**: Home's right column above Creatives to follow (two by two and monochrome, his pick 2026-12-25 by card; the list and the coloured icons are deleted, do not bring them back), the Create circle (every action, pinned first), a round plus beside the phone tab bar, and the existing search. Do not add another menu of actions.
 - **Pins**: up to four, KV `qa:v1:<userId>`, defaults by Primary Specialty, saved by themselves.
 - A chosen or recorded file waits on the device (`hand-off.ts`) and is uploaded only by the ordinary publish.
 - My choices, unconfirmed: Start session begins as Invite only (the ordinary `/sessions/new` still begins Public); four pins; the plus stands beside the tab bar; the pencil on Home's phone tabs stays, because removing it cost a press.
@@ -511,7 +511,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
-- 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). Awaiting his pick of A, B or C on Home.
+- 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). He picked A, two by two, for Home the same day; still preview only.
 - 2026-12-25: Bogo's nine UX principles and nine questions made permanent (Part 1, "UX principles"). Built with the audit, PREVIEW ONLY: First steps on Your Opus, setup steps that name only what this person will meet, "Choose who can hear" after a first private Sound, an ended Session's wording and Message. My choices, unconfirmed: the five steps and their words, First steps living on Your Opus rather than Home.
 - 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.
 - 2026-12-24 (9:31 PM CT): Bogo chose A, Monochrome, for the side bar (my recommendation was F). The rose, teal and tile drawings in the entry below are therefore not used. Preview only.

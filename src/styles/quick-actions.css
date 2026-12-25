@@ -1,7 +1,6 @@
 /*
- * Quick Actions: the icons, Home's section (three layouts, one in use), the phone's plus, and the sheet with its views.
- * Markup is src/lib/quick-actions-html.ts and src/scripts/quick-actions.ts. Monochrome, like the side bar; colour is
- * option C's tiles alone.
+ * Quick Actions: the icons, Home's section (two by two), the phone's plus, and the sheet with its views.
+ * Markup is src/lib/quick-actions-html.ts and src/scripts/quick-actions.ts. Monochrome, like the side bar.
  */
 svg.qa-ic, .rcm__row svg.qa-ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
 svg.qa-ic--dots { fill: currentColor; stroke: none; }
@@ -26,26 +25,13 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
 .qa-home__h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .fd-sec.qa-home .qa-home__h h2 { margin: 0; }
 .qa-home__h .qa-edit { margin-right: -8px; }
-.qa-home__l { display: grid; margin: 0; padding: 0; list-style: none; }
+.qa-home__l { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .qa-it { display: flex; align-items: center; color: var(--text); text-decoration: none; -webkit-tap-highlight-color: transparent; transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
 .qa-it:active { transform: scale(var(--m-press)); }
 .qa-it b { font-size: var(--fs-sub); line-height: 1.25; letter-spacing: -.005em; }
-/* A: two by two, quiet */
-.qa-home__l--a { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; }
-.qa-home__l--a li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.qa-home__l--a .qa-it { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 100%; min-height: 84px; padding: 12px; border-radius: 16px; background: var(--fill); }
-@media (hover: hover) { .qa-home__l--a .qa-it:hover { background: var(--fill-2); } }
-/* B: a list */
-.qa-home__l--b { margin-inline: -10px; }
-.qa-home__l--b .qa-it { gap: 14px; min-height: 44px; padding: 0 10px; border-radius: 12px; }
-@media (hover: hover) { .qa-home__l--b .qa-it:hover { background: var(--fill); } }
-/* C: app icons, two by two so a name of two words never meets its neighbour's */
-.qa-home__l--c { grid-template-columns: 1fr 1fr; gap: 12px 8px; padding-top: 4px; }
-.qa-home__l--c .qa-it { gap: 9px; border-radius: 14px; }
-.qa-home__l--c .qa-pic { width: 44px; height: 44px; border-radius: 13px; background: oklch(.34 .055 var(--qa-h)); color: oklch(.92 .05 var(--qa-h)); transition: filter var(--m-hover) var(--m-ease); }
-[data-theme='light'] .qa-home__l--c .qa-pic { background: oklch(.93 .04 var(--qa-h)); color: oklch(.4 .1 var(--qa-h)); }
-.qa-home__l--c b { font-size: var(--fs-meta); line-height: 1.2; letter-spacing: -.015em; }
-@media (hover: hover) { .qa-home__l--c .qa-it:hover .qa-pic { filter: brightness(1.12); } }
+.qa-home__l li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.qa-home__l .qa-it { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 100%; min-height: 84px; padding: 12px; border-radius: 16px; background: var(--fill); }
+@media (hover: hover) { .qa-home__l .qa-it:hover { background: var(--fill-2); } }
 
 /* New post in the feed's tabs, phones */
 .fd-fab svg.qa-ic { width: 20px; height: 20px; }

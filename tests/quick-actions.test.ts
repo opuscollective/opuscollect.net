@@ -53,7 +53,7 @@ test('a saved list is made safe, and an action that stops working gives its plac
   const saved: ActionKey[] = ['studio', 'post'];
   assert.deepEqual(resolve(saved, 'music', { ...all, studios: 0 }).pins, ['post']);
   assert.deepEqual(resolve(saved, 'music', all).pins, saved);
-  assert.deepEqual(resolve([], 'music', all).pins, []); assert.equal(homeHtml(resolve([], 'music', all), 'a'), '');
+  assert.deepEqual(resolve([], 'music', all).pins, []); assert.equal(homeHtml(resolve([], 'music', all)), '');
 });
 
 test('changing pins on the page matches what the server works out', () => {

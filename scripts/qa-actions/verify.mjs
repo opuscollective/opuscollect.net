@@ -26,7 +26,7 @@ const T = {
     ok('Home shows four, above Creatives to follow', (await pinsOf(p)).split(',').length === 4 && await p.evaluate(() => { const h = [...document.querySelectorAll('.fd__side h2')].map((x) => x.textContent); return h.indexOf('Quick actions') === 0 && h.length > 1; }));
     ok('a songwriter starts with Record idea', (await pinsOf(p)).startsWith('idea,session'), await pinsOf(p));
     ok('every one is a link with a name and an icon', await p.$$eval('.qa-home [data-qa]', (l) => l.every((x) => x.href && x.textContent.trim() && x.title && x.querySelector('svg path, svg rect'))));
-    for (const k of ['b', 'c']) { await p.goto(BASE + '/account/world?actions=' + k); await p.waitForTimeout(300); ok('option ' + k + ' draws, nothing cut or overlapping', await p.$$eval('.qa-home__l--' + k + ' b', (l) => l.length === 4 && l.every((x) => x.scrollWidth <= x.parentElement.clientWidth + 1))); }
+    ok('nothing in it is cut', await p.$$eval('.qa-home__l b', (l) => l.length === 4 && l.every((x) => x.scrollWidth <= x.parentElement.clientWidth + 1)));
     await c.close();
     const other = await at('/account/world', { as: 'producer-test' });
     ok('a producer starts elsewhere', (await pinsOf(other.p)).startsWith('sound,session'), await pinsOf(other.p)); await other.c.close();
