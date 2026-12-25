@@ -1,17 +1,19 @@
 ---
 /**
- * Three side bars on one app (Bogo 2026-12-25). Everything except the bar is the same look, his own Atmospheric Black.
- *   ?c=<look>  ?s=home|messages|profile|sessions  ?r=open|narrow  ?t=dark|light
- * Each is a real screen (./identity/frame) at its true size, cropped to the bar and the page beside it, never scaled.
- * "Full size" opens that screen alone with nothing of this page around it. Preview and local builds only.
+ * The side bar, being refined on Atmospheric Black with Soft Graphite (Bogo 2026-12-25). Two views of the same settings:
+ *   v=compare  the four icon families side by side, everything else identical.   v=app  one of them with the whole app.
+ *   c=<look>  s=<screen>  r=open|narrow  t=dark|light
+ * Each is a real screen (./identity/frame) at its true size, cropped, never scaled. "Full size" opens that screen alone
+ * with nothing of this page around it. Controls: src/scripts/lab/sidebar.ts. Preview and local builds only.
  */
 import { PICK } from '@/lib/look';
 
 export const prerender = false;
 const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
 if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
-const BARS = [['a', 'A', 'Integrated', 'The page carries on into the bar'], ['b', 'B', 'Soft Graphite', 'A charcoal of its own, more room'], ['c', 'C', 'Opus Signature', 'In between, larger icons, one edge']];
-const SCREENS = [['home', 'Home'], ['messages', 'Messages'], ['profile', 'Profile'], ['sessions', 'Sessions']];
+const SCREENS = [['home', 'Home'], ['messages', 'Messages'], ['profile', 'Profile'], ['sessions', 'Sessions'], ['world', 'World'], ['settings', 'Settings']];
+const seg = (k: string, name: string, all: string[][]) => ({ k, name, all });
+const SEGS = [seg('v', 'View', [['compare', 'Compare icons'], ['app', 'In the app']]), seg('r', 'Side bar', [['open', 'Open'], ['narrow', 'Narrow']]), seg('t', 'Theme', [['dark', 'Dark'], ['light', 'Light']])];
 ---
 <!doctype html>
 <html lang="en">
@@ -20,55 +22,27 @@ const SCREENS = [['home', 'Home'], ['messages', 'Messages'], ['profile', 'Profil
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#0c0c0d" />
-    <title>Opus side bar, three ways</title>
+    <title>Opus side bar</title>
   </head>
   <body data-pick={PICK}>
     <header>
-      <h1>Side bar</h1>
-      <div class="seg" role="group" aria-label="Screen">{SCREENS.map(([k, n]) => <button type="button" data-s={k}>{n}</button>)}</div>
-      <div class="seg" role="group" aria-label="Side bar"><button type="button" data-r="open">Expanded</button><button type="button" data-r="narrow">Collapsed</button></div>
-      <div class="seg" role="group" aria-label="Theme"><button type="button" data-t="dark">Dark</button><button type="button" data-t="light">Light</button></div>
-      <button type="button" class="copy" data-copy>Copy settings</button>
+      <h1 class="sr">Side bar</h1>
+      {SEGS.map((g) => <div class="seg" role="group" aria-label={g.name}>{g.all.map(([k, n]) => <button type="button" {...{ ['data-' + g.k]: k }}>{n}</button>)}</div>)}
+      <label class="pick"><span class="sr">Screen</span><select data-screen>{SCREENS.map(([k, n]) => <option value={k}>{n}</option>)}</select></label>
+      <button type="button" class="act" data-create>Open Create</button>
+      <a class="act" data-full href="#" target="_blank" rel="noopener">Full size</a>
+      <button type="button" class="act act--tune" data-tune aria-expanded="false" aria-controls="tune">Adjust</button>
     </header>
-    <main tabindex="0" aria-label="Three side bars">
-      {BARS.map(([k, l, n, line]) => (
-        <section aria-labelledby={'bar-' + k}>
-          <div class="cap"><h2 id={'bar-' + k}><b>{l}</b> {n}</h2><p>{line}</p><a data-full={k} href="#" target="_blank" rel="noopener">Full size</a></div>
-          <div class="win" data-win={k}></div>
-        </section>
-      ))}
-    </main>
-    <script>
-      import { PICK, decode, encode, look, setValue } from '@/lib/look';
-      const q = new URLSearchParams(location.search), $$ = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
-      const one = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? '') ? q.get(k)! : d);
-      let s = one('s', ['home', 'messages', 'profile', 'sessions'], 'home'), r = one('r', ['open', 'narrow'], 'open'), t = one('t', ['dark', 'light'], 'dark');
-      // Whose Atmospheric Black this is: the one in the address, else the newest kept in this browser by the playground, else what we know of the pick.
-      const kept = () => { try { return (JSON.parse(localStorage.getItem('opus.lab.looks') ?? '[]') as { c: string }[]).map((x) => decode(x?.c)).find((x) => x?.id === 'c'); } catch { return undefined; } };
-      const base = decode(q.get('c')) ?? kept() ?? decode(PICK) ?? look('c');
-      const src = (bar: string, w = false) => '/lab/identity/frame?' + new URLSearchParams({ s, c: encode(setValue(base, 'dark', 'tBar', bar)), t, r, ...(s === 'profile' && { id: 'vivid' }), ...(w && { w: '1440' }) });
-      const frames = () => $$<HTMLIFrameElement>('iframe');
-      function draw(load: boolean) {
-        for (const w of $$('[data-win]')) {
-          const f = w.querySelector('iframe') ?? w.appendChild(document.createElement('iframe'));
-          f.title = 'Side bar ' + w.dataset.win!.toUpperCase();
-          if (load) { if (f.contentWindow && f.src) f.contentWindow.location.replace(src(w.dataset.win!)); else f.src = src(w.dataset.win!); }
-        }
-        $$<HTMLAnchorElement>('[data-full]').forEach((a) => { a.href = src(a.dataset.full!, true); });
-        for (const [k, v] of [['s', s], ['r', r], ['t', t]] as const) $$('[data-' + k + ']').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[k] === v)));
-        const p = new URLSearchParams({ s, r, t }); if (encode(base) !== encode(decode(PICK)!)) p.set('c', encode(base));
-        history.replaceState(null, '', '?' + p);
-      }
-      const say = (m: object) => frames().forEach((f) => f.contentWindow?.postMessage(m, location.origin));
-      $$('[data-s]').forEach((b) => b.addEventListener('click', () => { s = b.dataset.s!; draw(true); }));
-      $$('[data-r]').forEach((b) => b.addEventListener('click', () => { r = b.dataset.r!; say({ opusLab: 'rail', narrow: r === 'narrow' }); draw(false); }));
-      $$('[data-t]').forEach((b) => b.addEventListener('click', () => { t = b.dataset.t!; $$('[data-win]').forEach((w) => w.querySelector('iframe')?.contentWindow?.postMessage({ opusLab: 'look', c: encode(setValue(base, 'dark', 'tBar', w.dataset.win!)), t }, location.origin)); draw(false); }));
-      const copy = $$('[data-copy]')[0]!;
-      copy.addEventListener('click', async () => { const text = encode(base); try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { prompt('Copy this', text); } setTimeout(() => { copy.textContent = 'Copy settings'; }, 1600); });
-      // A place chosen inside one bar opens in all three, so they always show the same screen.
-      addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusLab === 'go' && ['home', 'messages', 'profile', 'sessions'].includes(e.data.s)) { s = e.data.s; draw(true); } });
-      draw(true);
-    </script>
+    <div class="body">
+      <main tabindex="0" aria-label="Side bars" data-stage></main>
+      <aside id="tune" aria-label="Adjust">
+        <div class="tune__h"><h2>Adjust</h2><button type="button" data-done>Done</button></div>
+        <div data-values></div>
+        <div class="tune__f"><button type="button" class="act" data-reset>Reset all</button><button type="button" class="act act--main" data-copy>Copy settings</button></div>
+      </aside>
+    </div>
+    <p class="sr" role="status" data-say></p>
+    <script>import '@/scripts/lab/sidebar';</script>
   </body>
 </html>
 <style is:global>
@@ -76,23 +50,42 @@ const SCREENS = [['home', 'Home'], ['messages', 'Messages'], ['profile', 'Profil
   :root { color-scheme: dark; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: #060607; color: #f3f3f4; font: 400 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-text-size-adjust: 100%; }
-  h1, h2, p { margin: 0; } h1 { margin-right: auto; font-size: 16px; font-weight: 600; } h2 { font-size: 15px; font-weight: 550; } h2 b { font-weight: 550; color: #a9a9b0; margin-right: 4px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; }
-  .seg { display: flex; padding: 3px; border-radius: 13px; background: #17171a; }
-  .seg button { min-height: 36px; padding: 0 13px; border: 0; border-radius: 10px; background: none; color: #a9a9b0; font: inherit; cursor: pointer; }
-  .seg button:hover { color: #f3f3f4; } .seg button[aria-pressed='true'] { background: #323238; color: #f3f3f4; }
-  .copy { flex: none; min-height: 42px; padding: 0 14px; border: 0; border-radius: 13px; background: #17171a; color: #a9a9b0; font: inherit; cursor: pointer; } .copy:hover { color: #f3f3f4; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  h2, p { margin: 0; } h2 { font-size: 14px; font-weight: 550; }
+  header { position: relative; flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; overflow-x: auto; scrollbar-width: none; }
+  button, select { font: inherit; color: inherit; }
+  .seg { flex: none; display: flex; padding: 3px; border-radius: 12px; background: #17171a; }
+  .seg button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: #a9a9b0; white-space: nowrap; cursor: pointer; }
+  .seg button:hover { color: #f3f3f4; } .seg button[aria-pressed='true'] { background: #303036; color: #f3f3f4; }
+  select, .act { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: #17171a; color: #d6d6da; white-space: nowrap; cursor: pointer; }
+  .act { display: inline-grid; place-items: center; text-decoration: none; } .act:hover { background: #232327; color: #fff; }
+  .act--main { background: #f3f3f4; color: #0c0c0d; } .act--main:hover { background: #fff; color: #0c0c0d; }
+  header .act[data-create] { margin-left: auto; } .act--tune, .tune__h button { display: none; }
   :focus-visible { outline: 2px solid #f3f3f4; outline-offset: 2px; } main:focus-visible { outline: 0; }
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 4px 16px 16px; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 12px; padding: 0 12px 12px; }
+  main { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; min-width: 0; min-height: 0; }
   section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 4px 2px 10px; } .cap p { grid-row: 2; color: #a9a9b0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cap a { grid-area: 1 / 2 / 3 / 3; display: grid; place-items: center; min-height: 40px; padding: 0 15px; border-radius: 20px; background: #232327; color: #f3f3f4; text-decoration: none; } .cap a:hover { background: #323238; }
-  .win { flex: 1; min-height: 0; overflow: hidden; border-radius: 14px; background: #121214; }
-  iframe { display: block; width: 1440px; height: 100%; border: 0; }
-  @media (max-width: 1100px) {
-    main { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-padding-inline: 12px; padding-inline: 12px; }
-    section { flex: 0 0 min(88vw, 480px); scroll-snap-align: start; }
-    h1 { display: none; } header { gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 12px 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .seg { flex: none; } .seg button { min-height: 40px; }
-    .cap a { min-height: 44px; } main { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .cap { display: flex; align-items: baseline; gap: 8px; padding: 8px 2px 10px; } .cap p { flex: 1; min-width: 0; color: #a9a9b0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cap button { min-height: 32px; margin: -6px 0; padding: 0 12px; border: 0; border-radius: 16px; background: #232327; cursor: pointer; } .cap button[aria-pressed='true'] { background: #f3f3f4; color: #0c0c0d; }
+  .win { flex: 1; min-height: 0; overflow: hidden; border-radius: 12px; background: #121214; }
+  iframe { display: block; width: max(100%, 1440px); height: 100%; border: 0; }
+  aside { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; background: #111113; }
+  .tune__h { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; }
+  [data-values] { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; scrollbar-width: thin; }
+  .grp { margin: 18px 0 8px; color: #8f8f97; font-size: 13px; font-weight: 500; }
+  .val { padding: 7px 0; } .val__t { display: flex; align-items: center; gap: 8px; min-height: 22px; } .val__t > :first-child { flex: 1; } .val output { color: #a9a9b0; font-variant-numeric: tabular-nums; }
+  .val__u { padding: 0 4px; border: 0; background: none; color: #a9a9b0; font-size: 12.5px; cursor: pointer; } .val__u:hover { color: #fff; }
+  .val input { display: block; width: 100%; height: 24px; margin: 2px 0 0; accent-color: #d9d9dd; cursor: pointer; }
+  .opts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .opts button { min-height: 32px; padding: 0 11px; border: 0; border-radius: 9px; background: #1c1c20; color: #a9a9b0; cursor: pointer; } .opts button[aria-pressed='true'] { background: #38383f; color: #fff; }
+  .tune__f { display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 12px; }
+  @media (max-width: 900px) {
+    header { padding: calc(8px + env(safe-area-inset-top)) 12px 8px; } .seg button { min-height: 40px; } select, .act { min-height: 46px; }
+    .act--tune { display: inline-grid; position: sticky; right: 0; z-index: 1; order: 9; background: #303036; box-shadow: 0 0 0 8px #060607; }
+    html, body { overflow: hidden; } .tune__h button { display: block; min-height: 44px; padding: 0 8px; border: 0; background: none; }
+    .body { grid-template-columns: minmax(0, 1fr); } main { grid-auto-columns: min(84vw, 420px); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: env(safe-area-inset-bottom); } section { scroll-snap-align: center; }
+    main[data-view='app'] { grid-auto-columns: 100%; }
+    /* Adjusting on a phone leaves the top half of the bar in view above the controls. */
+    aside { display: none; position: fixed; z-index: 5; inset: auto 0 0; height: 46dvh; border-radius: 18px 18px 0 0; background: #17171a; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -12px 40px rgb(0 0 0 / .5); }
+    .is-tuning aside { display: flex; } .val input { height: 36px; } .opts button { min-height: 42px; background: #232327; } .opts button[aria-pressed='true'] { background: #44444c; }
   }
 </style>

@@ -57,3 +57,8 @@
 .lab-fam .lab-fam__b { margin: 8px 0; font-size: var(--fs-body); line-height: 1.5; }
 [data-lab-fam='inter'] { font-family: 'Inter Variable', sans-serif; } [data-lab-fam='geist'] { font-family: 'Geist Variable', sans-serif; } [data-lab-fam='native'] { font-family: ui-sans-serif, system-ui, sans-serif; }
 .lab-ses .pg-head { align-items: center; }
+
+/* World: a turned globe, as the map looks from furthest out. */
+.lab-wo__r { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .lab-wo__r .ptr { width: 100%; }
+.lab-wo__m { display: grid; place-items: center; overflow: hidden; background: none; }
+.lab-wo__m i { width: min(92%, 620px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 30%, transparent 42%, rgb(0 0 0 / .62) 74%), url('/images/earth/earth-day-2048.webp') 27% 38% / 330% auto; box-shadow: inset 0 0 40px rgb(255 255 255 / .08); }

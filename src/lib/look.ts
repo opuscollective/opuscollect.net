@@ -17,8 +17,8 @@ export interface ColorToken extends Base { type: 'color' }
 export interface RangeToken extends Base { type: 'range'; min: number; max: number; step: number; unit: string }
 export interface PickToken extends Base { type: 'pick'; options: [string, string][] }
 export type Token = ColorToken | RangeToken | PickToken;
-export type Group = 'Color' | 'Type' | 'Shape' | 'Material' | 'Motion' | 'Treatment';
-export const GROUPS: Group[] = ['Color', 'Type', 'Shape', 'Material', 'Motion', 'Treatment'];
+export type Group = 'Color' | 'Type' | 'Shape' | 'Material' | 'Motion' | 'Treatment' | 'Side bar';
+export const GROUPS: Group[] = ['Color', 'Type', 'Shape', 'Material', 'Motion', 'Treatment', 'Side bar'];
 
 const c = (key: string, label: string): ColorToken => ({ key, label, group: 'Color', type: 'color' });
 const r = (group: Group, key: string, label: string, min: number, max: number, step: number, unit = ''): RangeToken => ({ key, label, group, type: 'range', min, max, step, unit });
@@ -51,7 +51,6 @@ export const TOKENS: Token[] = [
   p('Motion', 'ease', 'Easing', [['settle', 'Settle'], ['swift', 'Swift'], ['even', 'Even']]), r('Motion', 'press', 'Press depth', 0, 6, 0.5, '%'),
 
   p('Treatment', 'tNav', 'Current place', [['surface', 'Soft surface'], ['floating', 'Raised surface'], ['plain', 'Icon and weight only']]),
-  p('Treatment', 'tBar', 'Side bar', [['now', 'As it was'], ['a', 'Integrated'], ['b', 'Soft Graphite'], ['c', 'Opus Signature']]),
   p('Treatment', 'tTabs', 'Tabs', [['soft', 'Soft selection'], ['track', 'Floating in a track'], ['quiet', 'Quiet tone']]),
   p('Treatment', 'tHover', 'Hover', [['surface', 'Surface'], ['bright', 'Brighten']]),
   p('Treatment', 'tBtn', 'Main button', [['solid', 'Solid'], ['soft', 'Softened'], ['tonal', 'Tonal']]),
@@ -60,6 +59,18 @@ export const TOKENS: Token[] = [
   p('Treatment', 'tInv', 'Session invitation', [['bubble', 'In the bubble'], ['card', 'Activity card'], ['atmos', 'Atmospheric']]),
   p('Treatment', 'tFace', 'Pictures', [['plain', 'Plain'], ['hairline', 'Hairline'], ['cut', 'Cut from the page']]),
   p('Treatment', 'tLive', 'Presence', [['ring', 'Ring and dot'], ['dot', 'Dot only'], ['fine', 'Fine ring']]),
+
+  // Soft Graphite, the side bar chosen 2026-12-25, and what is still being decided about it (/lab/sidebar). The older
+  // navigation values above (weight, row, width, icon) move only the bar as it was.
+  p('Side bar', 'tBar', 'Side bar', [['now', 'As it was'], ['b', 'Soft Graphite']]),
+  p('Side bar', 'tIcon', 'Family', [['native', 'Native'], ['phosphor', 'Phosphor'], ['iconoir', 'Iconoir'], ['opus', 'Opus']]),
+  r('Side bar', 'bSize', 'Icon size', 18, 22, 0.5, 'px'), r('Side bar', 'bStroke', 'Stroke', 1.2, 2, 0.05, 'px'), r('Side bar', 'bInk', 'Icon strength', 50, 100, 1, '%'),
+  p('Side bar', 'bFont', 'Typeface', [['app', 'As the app'], ['geist', 'Geist'], ['inter', 'Inter'], ['system', 'System'], ['instrument', 'Instrument']]),
+  r('Side bar', 'bFs', 'Text size', 14, 16, 0.25, 'px'), r('Side bar', 'bW', 'Weight', 380, 500, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 600, 10),
+  r('Side bar', 'bRow', 'Row height', 38, 50, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 10, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 216, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
+  p('Side bar', 'tCount', 'Counts', [['number', 'Number'], ['pill', 'Soft pill'], ['dot', 'Dot']]), p('Side bar', 'tAcct', 'Account', [['rest', 'Lifts when used'], ['surface', 'Always a surface']]),
+  p('Side bar', 'tMake', 'Create', [['centre', 'Centred'], ['disc', 'Round']]), p('Side bar', 'tOpen', 'Create opens', [['smart', 'Fan when narrow'], ['fan', 'Always a fan'], ['menu', 'Always a menu']]),
+  r('Side bar', 'bR', 'Fan curve', 110, 280, 5, 'px'), r('Side bar', 'bMs', 'Fan time', 0, 400, 10, 'ms'),
 ];
 export const TOKEN = new Map(TOKENS.map((t) => [t.key, t]));
 
@@ -77,7 +88,8 @@ const COMMON: Values = {
   rSm: 9, rMd: 12, rLg: 18, rPanel: 16, rBub: 20, rBtn: 22, rFind: 16, padX: 20, padY: 10, gap: 36, railW: 244, railRow: 44, icon: 23,
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
-  tNav: 'surface', tBar: 'now', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
+  tBar: 'now', tIcon: 'opus', bSize: 20, bStroke: 1.5, bInk: 86, bFont: 'app', bFs: 14.5, bW: 430, bWOn: 530, bRow: 42, bGap: 13, bWidth: 240, bSel: 6, tCount: 'number', tAcct: 'rest', tMake: 'centre', tOpen: 'smart', bR: 160, bMs: 240,
+  tNav: 'surface', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
 };
 
 export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
@@ -92,7 +104,7 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
   c: { id: 'c', name: 'Atmospheric Black', line: 'Soft black, a trace of cool',
     dark: pal('121214 19191C 1D1D20 242427 2B2B2F 303034 F4F4F5 B2B2B8 96969E', { divider: 5.5, border: 10, shadow: 44 }),
     light: pal('FBFBFC F3F3F5 F1F1F4 FFFFFF EAEAEE E1E1E6 18181B 4F4F57 696972', { divider: 7, border: 12, shadow: 14 }),
-    shared: { ...COMMON, art: 30, ambient: 8, tTabs: 'track', tBub: 'soft', tInv: 'card', compMat: 'lifted' } },
+    shared: { ...COMMON, art: 30, ambient: 8, tTabs: 'track', tBub: 'soft', tInv: 'card', compMat: 'lifted', tBar: 'b' } },
   d: { id: 'd', name: 'Studio', line: 'The artwork lights the room',
     dark: pal('0A0A0B 0A0A0B 161618 1E1E21 262629 2D2D31 F1F1F2 B0B0B4 94949A', { divider: 4, border: 8, shadow: 64 }),
     light: pal('F4F4F5 F4F4F5 FCFCFD FFFFFF EAEAED E0E0E4 19191B 4C4C52 63636A', { divider: 6, border: 9, shadow: 18 }),
@@ -102,8 +114,8 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
     light: pal('FBFBFB F4F4F5 F1F1F2 FFFFFF EBEBED E3E3E5 18181A 4E4E53 66666C', { divider: 6.5, border: 11, shadow: 14 }),
     shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 60, ambient: 30, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'solid', tCreate: 'quiet', compMat: 'lifted' } },
 };
-/** Bogo's own C, chosen 2026-12-25 as the primary direction. Kept as he set it, and the start of every side bar being
- *  compared. (His current-place weight, 510, is his; `lookVars` is what keeps it above the 520 around it.) */
+/** Bogo's own C, chosen 2026-12-25 as the primary direction, with Soft Graphite as its side bar. Kept as he set it. (His
+ *  two navigation weights are the earlier bar's; Soft Graphite has its own.) */
 export const PICK = 'c_family-geist_wNav-520_wNavOn-510';
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
@@ -176,7 +188,7 @@ export function palette(l: Look, theme: Theme): Record<string, string> {
 const EASE: Record<string, string> = { settle: 'cubic-bezier(.2,.8,.2,1)', swift: 'cubic-bezier(.32,.72,0,1)', even: 'cubic-bezier(.4,0,.2,1)' };
 const FAMILY: Record<string, string> = {
   system: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-  inter: "'Inter Variable', system-ui, sans-serif", geist: "'Geist Variable', system-ui, sans-serif", native: 'ui-sans-serif, system-ui, sans-serif',
+  inter: "'Inter Variable', system-ui, sans-serif", instrument: "'Instrument Sans Variable', system-ui, sans-serif", geist: "'Geist Variable', system-ui, sans-serif", native: 'ui-sans-serif, system-ui, sans-serif',
 };
 
 /** Every custom property look.css reads, for one theme. */
@@ -199,6 +211,11 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
   }
   // Where you are always outweighs where you could go, whatever the two sliders say.
   out['--lk-wNavOn'] = String(Math.min(750, Math.max(Number(out['--lk-wNavOn']), Number(out['--lk-wNav']) + 60)));
+  out['--lk-bWOn'] = String(Math.max(n('bWOn'), n('bW') + 40));
+  // Strokes are chosen in screen pixels and drawn in each family's own units, so what the drawings need is the ratio.
+  out['--lk-bK'] = String(Math.round((n('bStroke') / n('bSize')) * 1e4) / 1e4);
+  const own = String(valueOf(l, theme, 'bFont'));
+  out['--lk-bFont'] = own === 'app' ? 'inherit' : FAMILY[own]!;
   out['--lk-ease'] = EASE[String(valueOf(l, theme, 'ease'))]!;
   out['--lk-font'] = FAMILY[String(valueOf(l, theme, 'family'))]!;
   return out;
@@ -206,7 +223,7 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
 /** The treatments, as attributes on <html>: `data-lk-tabs="soft"`. */
 export function lookAttrs(l: Look): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const t of TOKENS) if (t.type === 'pick' && t.key !== 'family' && t.key !== 'ease') out['data-lk-' + t.key.replace(/^t(?=[A-Z])/, '').toLowerCase()] = String(valueOf(l, 'dark', t.key));
+  for (const t of TOKENS) if (t.type === 'pick' && !['family', 'ease', 'bFont'].includes(t.key)) out['data-lk-' + t.key.replace(/^t(?=[A-Z])/, '').toLowerCase()] = String(valueOf(l, 'dark', t.key));
   return out;
 }
 /** Both themes as CSS, for a page whose theme can change after it loads. */

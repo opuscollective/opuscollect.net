@@ -6,7 +6,7 @@ Status: **preview only. Bogo chose C, Atmospheric Black, in his own version (Gei
 - Wear a look across the real app on a preview: playground, More, "Use across the preview" (cookie `opus_look`).
 - Recommendation at the time: E, Opus Synthesis (not chosen).
 
-## The side bar pass (2026-12-25)
+## The side bar pass (2026-12-25, superseded by the last section: B was chosen)
 
 `/lab/sidebar`: three bars on the same page look, on Home, Messages, Profile and Sessions, open and collapsed, dark and light. "Full size" opens one alone with no controls (keys 1, 2, 3 change the bar and B collapses it). The look comes from `?c=`, else the newest C saved in that browser, else `PICK`.
 
@@ -97,3 +97,19 @@ Shared fixes only: underlines, one tab surface, "See all" chevrons, larger touch
 1. Move the preset's values into `tokens.css` (both themes) and the surviving rules of `look.css` beside their components.
 2. Delete `look.css`, `look-preview.ts`, `/lab/identity`, `src/components/lab/identity`, the lab fonts and the cookie branch in `worker.ts`.
 3. Run the checks above, then on a real iPhone (`docs/mobile-device-checklist.md`), then ask for production.
+
+## Side bar: icons, type and Create (2026-12-25)
+
+Bogo chose **Atmospheric Black for the app and Soft Graphite for the side bar**, with the centred Create. `/lab/sidebar` now compares the details; every other bar is gone. Preview and local only.
+
+**Audit of the old icons**: 23px boxes with 1.75px lines beside 15.5px names (icons louder than words); Sounds and Sessions close to one idea; mixed corners (square note, round bubble); a globe with too many crossings at that size.
+
+**Four families** (`src/data/lab/nav-icons.ts`; same box, colour and on-screen line, each glyph fitted by eye): Native (drawn for this), Phosphor, Iconoir (both MIT, licences in `src/data/lab/licenses`), Opus (drawn from the mark: soft shoulders, its narrow counter as World's meridian and Home's door, Sessions as a room around a sound).
+
+**Defaults**: Opus icons, 20px, 1.5px; the app's typeface (Geist), 14.5px at 430, the current place 530; rows 42px, 13px between icon and name; bar 240px, 72px closed; counts are plain numbers, a dot when closed (white for Messages, grey for the rest); the account row has no surface until used. Instrument Sans (OFL) is the fourth typeface.
+
+**Create**: `Smart` opens a menu under the button when the bar is open and the fan when it is closed. Measured from the button to the nearest edge of each action (first version): open bar, menu 94px on average, fan 146; closed bar, menu 75, fan 94. So the fan is identity, not speed, and only where it costs little. Rows come from the existing Create menu, pressed through it. "Upload to Library" is Upload sound (the Library is the member's Sounds), so it is not listed twice.
+
+**Two independent reviews**, neither told which was preferred. Visual: Opus icons first, then Native, Phosphor, Iconoir; Geist first. Interaction: menu for the open bar, fan acceptable closed. Fixed from them: places no longer move when the bar closes; Create no lighter than the current place; quieter dots; Home, Sounds, Sessions and Connections redrawn; even, flatter fan that opens from the middle and never bunches while closing; a press outside the fan only closes it; no doubled fan on quick reopening; Down Arrow and first letters. Not taken: a bar darker than the page (Soft Graphite is his choice), a lighter mark (brand).
+
+**Checked** in local Chromium: 163 checks (five window sizes, open and closed, every way of opening, keyboard, focus, double click, reduced motion, contrast: names 11 to 1, quietest text 4.9). Not verified: Safari, a real device, a screen reader. "System" was seen only as this machine's fallback, not as San Francisco.
