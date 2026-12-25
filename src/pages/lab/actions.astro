@@ -1,0 +1,62 @@
+---
+/**
+ * Quick Actions, compared (Bogo 2026-12-25, section 03): Home's three layouts at the true width of its right column, with the
+ * real markup and styles, for a discipline and a theme. Reads nothing of any member's; pressing one here goes nowhere.
+ * Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/feed.css';
+import { defaults, type Facts, type Start } from '@/lib/quick-actions';
+import { homeHtml } from '@/lib/quick-actions-html';
+import { PICK, decode, lookAttrs } from '@/lib/look';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const all: Facts = { confirmed: true, published: true, profile: true, feed: true, sounds: true, services: true, sessions: true, remote: true, shareable: 3, studios: 4 };
+const WHO: [Start, string][] = [['producer', 'Producer'], ['voice', 'Vocalist or songwriter'], ['music', 'Other music role'], ['audio', 'Engineer'], ['visual', 'Photographer or designer'], ['business', 'Manager or label'], ['none', 'Nothing chosen']];
+const asked = Astro.url.searchParams.get('who'), who = WHO.find(([k]) => k === asked)?.[0] ?? 'producer';
+const theme = Astro.url.searchParams.get('t') === 'light' ? 'light' : 'dark';
+const s = { pins: defaults(who, all), rest: [], remote: true };
+const LOOKS = [['a', 'A', 'Two by two'], ['b', 'B', 'List'], ['c', 'C', 'App icons']] as const;
+const look = decode(PICK)!;
+const to = (w: string, t: string) => '/lab/actions?who=' + w + '&t=' + t;
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-motion="fluid" data-look={look.id} {...lookAttrs(look)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Opus Quick Actions</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body>
+    <main class="qal">
+      <h1>Quick actions on Home</h1>
+      <nav aria-label="Discipline">{WHO.map(([k, n]) => <a class="chip" href={to(k, theme)} aria-current={k === who ? 'true' : undefined}>{n}</a>)}<a class="chip" href={to(who, theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? 'Light' : 'Dark'}</a></nav>
+      <div class="qal__g">
+        {LOOKS.map(([k, letter, name]) => (
+          <section aria-label={'Option ' + letter}>
+            <h2>{letter}<span>{name}</span></h2>
+            <div class="fd-sec qa-home" set:html={homeHtml(s, k)} />
+            <a class="btn-app btn-app--sm btn-app--ghost" href={'/account/world?actions=' + k}>See it on Home</a>
+          </section>
+        ))}
+      </div>
+    </main>
+    <script>
+      document.addEventListener('click', (e) => { if ((e.target as Element).closest('.qa-home')) e.preventDefault(); });
+    </script>
+  </body>
+</html>
+<style is:global>
+  .qal { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  .qal h1 { margin: 0 0 16px; font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: -.03em; }
+  .qal nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
+  .qal nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); background: var(--fill); font-size: 14px; text-decoration: none; } .qal nav a[aria-current] { background: var(--text); color: var(--bg); }
+  .qal__g { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 300px)); gap: 48px; }
+  .qal__g > section > h2 { display: flex; gap: 8px; margin: 0 0 20px; font-size: var(--fs-head); font-weight: var(--fw-title); } .qal__g h2 span { color: var(--text-3); font-weight: var(--fw-copy); }
+  .qal__g .qa-home { min-height: 230px; margin-bottom: 20px; } .qal .qa-home__h h2 { font-size: 16px; font-weight: var(--fw-title); }
+</style>
