@@ -549,7 +549,14 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Shell scripts run once: anything they wire inside `<main>` must listen for `opus:page` (the theme choice in Settings was dead after moving between pages until this).
 - Checks: `scripts/qa-mobile/shell.mjs`, `tests/material.test.ts`. Chromium only; Safari and a real iPhone are not verified.
 
+## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
+- Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
+- **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
+- Do not start a native app or imitate system surfaces inside the website.
+
 # Part 2 — Reference and decision history
+
+- 2026-12-25 (12:40 PM CT): Bogo put native operating system integration on the long-term roadmap (Part 1, "Native integration"). My proposals, unconfirmed: a Capacitor shell with SwiftUI for the system surfaces, the four stages, private by default on a locked phone.
 
 - 2026-12-25 (10:56 and 10:58 AM CT): Bogo's phone redesign and visual elevation briefs, with "It was also glitching a lil bit on my iPhone 14 Pro Max". Built together on a preview (Part 1, "Phones and Opus Glass"). Independent review, one blocker (World's edges), fixed.
 
