@@ -69,6 +69,9 @@ test('a private room never opens from Discord, and its cover name never becomes 
 });
 test('a channel someone else made keeps its own name and size', () => {
   assert.deepEqual(roomChanges({ ...facts, own: false }, { name: 'General', limit: 0, locked: false }, same), {});
+  // A channel closed by the server's own team is not this Session's lock; Opus's own lock, opened there, is over.
+  assert.deepEqual(roomChanges({ ...facts, own: false }, { name: 'Staff', limit: 0, locked: true }, same), {});
+  assert.deepEqual(roomChanges({ ...facts, own: false, locked: true }, { name: 'General', limit: 0, locked: false }, same), { locked: false });
 });
 test('Discord sizes become spots, with no limit read as the most Opus holds', () => {
   assert.equal(spotsOf(6), 5); assert.equal(spotsOf(0), ROOM_MAX - 1); assert.equal(spotsOf(99), ROOM_MAX - 1); assert.equal(spotsOf(1), 1);

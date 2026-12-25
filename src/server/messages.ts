@@ -328,11 +328,14 @@ export async function sendDm(env: Env, user: SessionUser, id: string, raw: unkno
 
   const reply = plus && Number(replyTo) > 0 && await db.prepare('SELECT 1 FROM dm_messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL').bind(Number(replyTo), id).first() ? Number(replyTo) : null;
   const t = now();
+  // A request whose words never arrived was never sent: the next try is the first one again.
+  const undo = async () => { if (may.first) await db.prepare("UPDATE conversations SET request_by = NULL, request_state = NULL WHERE id = ? AND request_state = 'pending' AND last_message_at IS NULL").bind(id).run().catch(() => undefined); };
   const ins = await db.prepare(`INSERT OR IGNORE INTO dm_messages (conversation_id, sender_id, body, client_id, created_at${plus ? ', reply_to' : ''}) VALUES (?, ?, ?, ?, ?${plus ? ', ?' : ''}) RETURNING *`)
-    .bind(...[id, me, body, clientId, t], ...(plus ? [reply] : [])).first<MsgRow>();
+    .bind(...[id, me, body, clientId, t], ...(plus ? [reply] : [])).first<MsgRow>().catch(async (e) => { await undo(); throw e; });
   if (!ins) {
     const p = await again();
     if (p) return out(p);
+    await undo();
     throw new HttpError(500, 'Couldn’t send. Try again.');
   }
   const side = me < other ? 'a' : 'b';

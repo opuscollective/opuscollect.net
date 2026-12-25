@@ -444,7 +444,12 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     const ses = await env.DB.prepare('SELECT status, start_at, end_at FROM open_sessions WHERE id = ?').bind(id).first<{ status: string; start_at: number; end_at: number | null }>().catch(() => undefined);
     if (ses === undefined) continue;
     // Ended or canceled on Opus, but Discord didn't confirm the room's end at the time: now.
-    if (!ses || ses.status !== 'open' || (ses.end_at != null && ses.end_at <= t)) { await closeRoom(env, id); continue; }
+    if (!ses || ses.status !== 'open' || (ses.end_at != null && ses.end_at <= t)) {
+      // Its time ran out while Discord wasn't giving a clear answer: people seen there lately may still be talking.
+      const talking = ses?.status === 'open' && ses.end_at! > t - HOUR_MS && t - (room.seen ?? 0) < HOUR_MS;
+      if (talking && (await roomState(env, id, room.channel).catch(() => 'unknown' as const)) === 'unknown') continue;
+      await closeRoom(env, id); continue;
+    }
     // Renamed, resized, locked or removed in Discord itself while nobody was looking at it on Opus.
     const at = now(), look = await gatewayLook(env, guildId(env), room.channel).catch(() => null);
     if (look && (await import('./session-control').then((m) => m.reconcile(env, id, { ...look, at })).catch(() => false)) && look.gone) continue;
@@ -666,9 +671,14 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
   const cr = await discordFetch(`${API}/channels/${room.channel}`, { headers: bot(env), signal: AbortSignal.timeout(5000) }).catch(() => null);
   if (!cr?.ok) await refuse(cr, 'read');
   const ows = ((await cr!.json()) as { permission_overwrites?: { id: string; type: number; allow: string; deny: string }[] }).permission_overwrites ?? [];
-  if (on && !(await rememberPrior(env, sessionId, room, ows))) await refuse(null, 'remember');
   const every = ows.find((o) => o.id === guild);
   let allow = BigInt(every?.allow ?? '0'), deny = BigInt(every?.deny ?? '0');
+  // A channel Opus did not make, closed or opened there by someone else, is theirs to open. Opus only undoes its own lock.
+  if (room.own === false && !room.locked) {
+    if (!on) return { ok: true as const, locked: false };
+    if (deny & (CONNECT | VIEW)) throw new HttpError(409, 'This room is already limited in Discord, so Opus leaves it as it is.');
+  }
+  if (on && !(await rememberPrior(env, sessionId, room, ows))) await refuse(null, 'remember');
   const let_: string[] = [];
   if (on) {
     // The bot's own way in comes first: Discord hides a voice channel from a bot that can't connect to it, so without

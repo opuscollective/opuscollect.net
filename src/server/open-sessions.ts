@@ -67,13 +67,16 @@ export interface SessionSeat {
 interface Row {
   id: string; host_user_id: string; title: string; note: string; looking_for: string; start_at: number; end_at: number | null; timezone: string; place_id: string; studio: string; address: string;
   spots: number; status: 'open' | 'canceled'; taken: number; handle: string; display_name: string; photo_key: string | null;
-  remote?: number; studio_profile_id?: string | null; visibility?: string;
+  location_visibility?: string | null; remote?: number; studio_profile_id?: string | null; visibility?: string;
 }
-const SELECT = `SELECT s.*, p.handle, p.display_name, p.photo_key,
+const SELECT = `SELECT s.*, p.handle, p.display_name, p.photo_key, p.location_visibility,
     (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'accepted') AS taken
   FROM open_sessions s JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'`;
 const endsAt = (r: { start_at: number; end_at: number | null }) => r.end_at ?? r.start_at + 4 * 3_600_000;
-function view(r: Row, t = now()): OpenSession {
+/** A remote Session stands under its host's city, so a host who doesn't show their city has one without a place or its clock. */
+const placeless = (r: Row) => !!r.remote && !['city', 'metro'].includes(r.location_visibility ?? 'city');
+function view(r0: Row, t = now()): OpenSession {
+  const r = placeless(r0) ? { ...r0, place_id: '', timezone: 'UTC' } : r0;
   const pl = PLACE_BY_ID.get(r.place_id);
   return {
     id: r.id, href: '/sessions/' + r.id, title: r.title, note: r.note, lookingFor: r.looking_for ?? '', startAt: r.start_at, endAt: r.end_at, timezone: r.timezone, when: formatEventWhen(r.start_at, r.end_at, r.timezone, t),

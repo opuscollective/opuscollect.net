@@ -73,7 +73,7 @@ const T = {
     await f.fill('Working title'); await p.waitForTimeout(500); await p.reload(); await p.waitForTimeout(700);
     ok('a form keeps its words and says so', (await f.inputValue()) === 'Working title' && await p.locator('.fnew__kept').first().isVisible());
     await p.locator('.fnew__kept button').first().click(); ok('and lets them go', (await f.inputValue()) !== 'Working title' && !(await p.locator('.fnew__kept').count())); await c.close();
-    const s = await at(BASE + '/sessions/new?kind=remote'); const note = s.p.locator('[name="lookingFor"]'); if (await note.count()) { await note.evaluate((e) => { e.value = 'A singer'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await s.p.waitForTimeout(500); await s.p.reload(); await s.p.waitForTimeout(700); ok('nothing restored stays folded away', await note.isVisible() && (await note.inputValue()) === 'A singer'); } await s.c.close();
+    const s = await at(BASE + '/sessions/new?kind=remote'); const note = s.p.locator('[name="lookingFor"]'); if (await note.count()) { await note.evaluate((e) => { e.value = 'A singer'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await s.p.waitForTimeout(500); await s.p.reload(); await s.p.waitForTimeout(700); ok('words kept in Options are announced', (await note.inputValue()) === 'A singer' && await s.p.locator('.fnew__kept').isVisible()); } await s.c.close();
   },
   async drafts() {
     const { c, p } = await at(HOME);

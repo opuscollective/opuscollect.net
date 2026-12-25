@@ -13,7 +13,7 @@ const first = name.split(' ')[0];
 const dur = (m: number) => (m < 60 ? m + ' min' : m % 60 ? (m / 60).toFixed(1) + ' hr' : m / 60 + (m === 60 ? ' hr' : ' hrs'));
 const bothModes = avail.remote && avail.inPerson;
 ---
-<dialog class="sheet rq" id="rq-sheet" aria-labelledby="rq-h" data-rq data-handle={handle} data-first={first} data-mode={avail.mode} data-tz={avail.tz}>
+<dialog class="sheet rq" id="rq-sheet" aria-labelledby="rq-h" data-rq data-handle={handle} data-first={first} data-mode={avail.mode} data-tz={avail.showTz ? avail.tz : undefined}>
   <header class="sheet__head"><h2 id="rq-h">Request a session</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></header>
   <form class="sheet__body rq__f" data-rq-form novalidate>
     <p class="rq__who">With <b>{name}</b> · {avail.statusLabel}</p>
@@ -109,7 +109,7 @@ const bothModes = avail.remote && avail.inPerson;
     const key = (ts: number) => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
     let byDay = new Map<string, number[]>(), day = '', start = 0, loaded = 0, seq = 0;
     if (zone) zone.textContent = 'your time' + (myTz ? ' · ' + myTz.split('/').pop()!.replace(/_/g, ' ') : '');
-    // By inquiry: any time can be suggested, in the reader's own time, with theirs beside it (their published zone).
+    // By inquiry: any time can be suggested, in the reader's own time, with theirs beside it (only when they show their city).
     const picker = dlg.querySelector<HTMLElement>('[data-when-picker]');
     const when = picker ? mountWhen(picker, { startOnly: true, len: Number(form.querySelector<HTMLInputElement>('[name=minutes]:checked')?.value) || 60, others: dlg.dataset.tz ? [{ tz: dlg.dataset.tz, name: dlg.dataset.first }] : [] }) : null;
     const val = (n: string) => (new FormData(form).get(n) as string | null) ?? '';

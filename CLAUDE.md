@@ -6,6 +6,11 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 
 # Part 1 — Current standards (as of 2026-12-12)
 
+## Release of 2026-12-25 (read this before any "PREVIEW ONLY" line below)
+- Bogo 2026-12-25 10:32 AM CT: "Get it ready. this all MUST go to production". One release holds: Messages and navigation, the visual identity and side bar, the motion and interaction system, First steps, Quick Actions, Sessions as a studio, studios / clocks / the scheduler, the Opus Discord code. If this file is on `main`, those sections are in production and their "PREVIEW ONLY" marks are history. Playgrounds (`/lab/*`) stay 404 there.
+- **Migration 0052 goes on a database BEFORE this code.** Rolling the code back afterwards: the older code shows unsent words and pending or declined message requests as ordinary conversations, so first blank `body` where `deleted_at` is set and clear `last_message_at` on those requests (keep a copy of the values).
+- From the independent review, keep: a Discord room Opus did not make is never locked, muted or renamed by Opus; a remote Session of a host who hides their city carries no city and no time zone; availability gives a time zone only when the city is public; message drafts are per account.
+
 ## Phase: early access (Bogo 2026-12-12; supersedes "refinement, not expansion")
 - Real creatives start using Opus the week of **2026-12-14 to 20**. Fewer, reliable, connected experiences beat more incomplete ones. The full brief is in the project chat (2026-12-12); its priorities: A launch foundations, B Demos, C Discover, D studios / Business / available for hire, E integration, F early-access preparation.
 - Threads: "Prepare Opus for early access" owns A and F plus onboarding, navigation, notifications, trust and legal, mobile, early-access access and feedback. "Build Demos for unfinished music" owns B. Discover (C) and commercial (D) start after Demos lands.
@@ -463,7 +468,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Side bar, decided** (Bogo 2026-12-25, two briefs): Atmospheric Black C for the app, Soft Graphite for the bar, **Phosphor** icons, about 220px, 12px from icon to name, near-white names at a regular weight and slightly stronger for the current place, the account surface always at the foot, a **circular Create** that opens upward out of its own circle into a menu and folds back (about 240ms, no bounce; supersedes the fan and the wide button). Order: Home, Search, World, Sounds, Sessions, Messages, Notifications, Create, account. **Connections is not in the bar**: it is reached from profiles, Settings and notifications, and `/network` still works. The bar should "almost disappear from conscious attention".
 - **Unread is one red badge everywhere** (`setBadge` in `src/lib/badge.ts`, `--c-alert`): small numbers, 99+, nothing at zero, a spoken name ("Messages, 3 unread"), one short arrival, never a pulse. Red for a live Session is a ring or a waveform, never a number. The counts are the server's: Messages = dm + group + messageRequests, Notifications = notifications.
 - **The bar is monochrome** (Bogo 2026-12-25, by card: "A, Monochrome"): near-white Phosphor lines, the solid drawing for the current place, no colour for any place. The only colour in the bar is the red unread badge (and the blue seal beside a name). The coloured directions (B to F, `tHue` in `look.ts`) stay in `/lab/sidebar` for reference only; do not bring them into the product.
-- **On a preview every page wears `PICK` by default** (`look-preview.ts`; the cookie `opus_look=now` shows Opus as on production). Production never does.
+- **Every page wears `PICK`, production included** (release 2026-12-25; `src/server/wear-look.ts`, the sheet is `/look.css?v=<hash>` from `look-sheet.ts`). `LOOK_ENABLED = false` in `features.ts` takes it off again. The cookie `opus_look=now` shows the older Opus on previews only.
 - A look is data: `src/lib/look.ts` (values, `tests/look.test.ts`) read by `src/styles/look.css`, served only by the playground and to a preview browser with the `opus_look` cookie. Never import `look.css` in a product page.
 - Shared rules that do apply now: **no underline on a control, name or navigation item** (`tests/no-underlines.test.ts`; only links inside a sentence); tabs are `.tabs` with the one gliding surface (`tab-lens.ts`, `--tab-*`), never a line under a tab; "See all" is `.see-all`; the third action is `.btn-app--quiet`; a Session in a message is `inviteHtml` (`src/lib/session-invite.ts`), whose action is always one the server would accept.
 
@@ -536,6 +541,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-25 (10:32 AM CT): Bogo asked for the whole preview stack to be made ready for production (Part 1, "Release of 2026-12-25"). My reading: with the Atmospheric Black look. Not in it: PRs 119, 122, 123.
 - 2026-12-25 (1:40 AM CT): Bogo asked for studios in the Session form, local times in World, a World Clock and a new scheduler. Built on a preview (Part 1, "Studios, clocks and scheduling"); the saved World Clock stays a playground, by his order of priority.
 - 2026-12-25 (5:41 AM UTC): Bogo's Start Session and "Seamless Discord Control" brief. Built on a preview with three directions (Part 1, "Sessions as a studio, run from Opus"). He chose Studio light the same day; still preview only.
 - 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). He picked A, two by two, for Home the same day; still preview only.

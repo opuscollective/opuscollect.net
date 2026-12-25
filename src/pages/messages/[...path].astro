@@ -54,7 +54,7 @@ const tabs: [string, string, number][] = [['all', 'All', 0], ['unread', 'Unread'
 const chosen = place.view === 'requests' ? 'requests' : 'all';
 ---
 <BaseLayout title="Messages" noindex assistant={false} hideFooter>
-  <section class="ms" data-ms data-view={place.view === 'thread' ? 'thread' : 'inbox'} data-filter={chosen} data-still aria-label="Messages">
+  <section class="ms" data-ms data-uid={user.id} data-view={place.view === 'thread' ? 'thread' : 'inbox'} data-filter={chosen} data-still aria-label="Messages">
     <div class="ms-in">
       <header class="ms-in__hd">
         <button class="ms-ib ms-out" type="button" data-ms-out aria-label="Back" set:html={IC.back} />

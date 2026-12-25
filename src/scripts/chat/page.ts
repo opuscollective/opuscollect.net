@@ -15,7 +15,7 @@ import { IC, esc, msgHtml, nameHtml, personRow, pic, rowHtml, rowsSkeleton, stat
 import { decorate, watchLive } from '@/scripts/live-status';
 import { confirmSheet } from '@/scripts/confirm-sheet';
 import { closeSheet, openSheet, toast } from '@/scripts/ui';
-import { ApiError, chat, drafts, globalSeen, messageMember, newCid, type GMsg } from './store';
+import { ApiError, chat, drafts as draftsOf, globalSeen, messageMember, newCid, type GMsg } from './store';
 import { liveNet, sampleNet, type DmData, type InboxPage, type Net, type SampleData, type Share, type ThreadData } from './net';
 
 export interface PageInit { place: Place; inbox: InboxPage | null; thread: ThreadData | null; missing: boolean; takes: boolean; here: Record<string, string>; hosting: string | null; global: GMsg[] | null; sample: SampleData | null }
@@ -27,6 +27,7 @@ const GLOBAL: ThreadRef = { kind: 'global', id: 'global' };
 const GLOBAL_MAX = 500, DM_MAX = 2000;
 
 export function mountMessages(root: HTMLElement): void {
+  const drafts = draftsOf(root.dataset.uid ?? '');
   const init = JSON.parse(root.querySelector('[data-ms-init]')?.textContent || '{}') as PageInit;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const store = chat();

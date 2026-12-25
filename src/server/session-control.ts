@@ -121,6 +121,8 @@ async function target(env: Env, s: Mine, room: Room, who: { userId?: unknown; gu
     if (!d) throw new HttpError(404, 'They aren’t in this room.');
     return { discordId: d.id, userId };
   }
+  // Whoever walks into a channel Opus did not make isn't the host's guest: the server's moderators look after it.
+  if (room.own === false) throw new HttpError(403, 'This room belongs to the Opus Discord, so its moderators look after guests.');
   if (!/^\d{5,25}$/.test(guest) || guest === host?.id || guest === (await botUserId(env))) throw new HttpError(400, 'Choose someone else.');
   if ((await voiceOf(env, guest)) !== room.channel) throw new HttpError(404, 'They aren’t in this room any more.');
   return { discordId: guest, userId: null };

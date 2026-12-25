@@ -12,7 +12,7 @@
  */
 import { initTabLens } from './tab-lens';
 import { confirm, confirmCarried } from '@/scripts/motion/confirm';
-import { clearRecent, noteRecent } from './recent';
+import { clearRecent, dropOldDrafts, noteRecent } from './recent';
 import { dragSheet, initRubberRows } from './rubber';
 import { flip } from './interact/leave';
 import { initMenus } from './interact/menus';
@@ -172,7 +172,7 @@ export function closeSheet(d: HTMLDialogElement | null): void { if (d?.open) d.c
 export function initUi(): void {
   installModals();
   initTabLens();
-  noteRecent();
+  noteRecent(); dropOldDrafts();
   // Signing out (any Sign out control) clears Home's "Jump back in" places kept on this device. Capture: before the sign-out handler navigates.
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-logout]')) clearRecent(); }, true);
   (window as unknown as { opusToast: typeof toast }).opusToast = toast;

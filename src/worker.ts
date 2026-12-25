@@ -14,7 +14,7 @@ import { gatewaySocket } from './server/gateway';
 import { tidyDiscordEnv, useDiscordMock } from './server/discord';
 import { observe } from './server/insight-events';
 import { finish, privateGate } from './server/private-gate';
-import { withLook } from './server/look-preview';
+import { withLook } from './server/wear-look';
 import { isRevoked } from './server/revoke';
 
 export { GlobalChat };
