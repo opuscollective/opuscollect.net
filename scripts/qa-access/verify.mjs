@@ -121,8 +121,8 @@ const extra = [`/demos/${demo.id}?k=${demo.link_token ?? 'qa-k-missing'}`, `/dem
   `/api/demos/${demoFile.demo}/files/${demoFile.file}`, `/api/demos/qa-missing/files/qa-missing`, `/m/${member.handle}`, `/m/qa-missing`, `/${member.handle}/links`, `/c/qa-missing`,
   '/data/geo/hubs.txt', '/images/bogo-profile.jpg', '/images/releases/x.jpg', '/images/placeholders/x.jpg', '/api/chat/socket', '/api/parties/socket', '/api/waitlist-export', '/api/chat/history'];
 const all = [...new Set([...fromFiles, ...fromDoc, ...extra])];
-const OPEN = new Set(['/', '/sign-in', '/sign-up', '/sign-up/spotify', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content']);
-const isOpen = (p) => { const b = p.split('?')[0]; return OPEN.has(b) || b.startsWith('/invite/') || b.startsWith('/api/auth/') || /^\/calendar\/qa-missing-token/.test(b) || ['/api/access', '/api/waitlist', '/api/discord/login', '/api/discord/linked', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help'].includes(b); };
+const OPEN = new Set(['/', '/sign-in', '/look.css', '/sign-up', '/sign-up/spotify', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content']);
+const isOpen = (p) => { const b = p.split('?')[0]; return OPEN.has(b) || b.startsWith('/invite/') || b.startsWith('/api/auth/') || /^\/calendar\/qa-missing-token/.test(b) || ['/api/access', '/api/waitlist', '/api/discord/login', '/api/discord/linked', '/api/discord/interactions', '/api/connect/spotify/login', '/api/connect/spotify/return', '/api/connect/spotify/finish', '/api/pay/webhook', '/api/help'].includes(b); };
 const kindOf = (p) => p.startsWith('/api/') ? 'api' : p.startsWith('/media/') ? 'media' : 'page';
 const closed = all.filter((p) => !isOpen(p));
 console.log(`addresses: ${all.length} (${files.length} files under src/pages, ${fromDoc.length} from route-status.md), protected: ${closed.length}`);
@@ -156,7 +156,7 @@ console.log(`addresses: ${all.length} (${files.length} files under src/pages, ${
     check(/noindex/.test(x.robots), p + ' is noindex', x.robots);
   }
   const m = await call('member', '/');
-  check(m.status === 302 && /^\/(discover|world)/.test(m.loc), 'a member at / goes to the app', m.status + ' ' + m.loc);
+  check(m.status === 302 && /^\/(account\/world|discover|world)/.test(m.loc), 'a member at / goes to the app', m.status + ' ' + m.loc);
 }
 
 // ---------- 2. outsiders: same answer for every protected address, existing or not ----------
@@ -258,7 +258,7 @@ for (const p of ['/404', '/invite/qa-missing', '/sign-up', '/legal/privacy']) {
 
 // ---------- 3. people who are in ----------
 for (const who of ['noprof', 'member', 'admin']) {
-  const r = await call(who, '/discover');
+  const r = await call(who, '/search');
   check(r.status === 200 || (r.status === 302 && !r.loc.startsWith('/sign-in')), who + ': /discover opens (or sends on inside the app)', r.status + ' ' + r.loc);
   const a = await call(who, '/api/notifications');
   check(a.status !== 401, who + ': an API answers', String(a.status));
@@ -297,7 +297,7 @@ for (const p of ['/account/access', '/account/moderation']) {
 
 // ---------- 5. revocation takes effect on the next request, the chat socket included ----------
 {
-  const before = await call('live', '/discover');
+  const before = await call('live', '/search');
   check(before.status === 200, 'live member opens /discover before', String(before.status));
   const WebSocket = require('ws');
   const ws = new WebSocket(BASE.replace(/^http/, 'ws') + '/api/chat/socket', { headers: { cookie: 'opus_session=' + tok.live, origin: ORIGIN } });
@@ -305,7 +305,7 @@ for (const p of ['/account/access', '/account/moderation']) {
   check(opened, 'live member opens the chat socket');
   const r = await call('admin', '/api/access', { method: 'POST', body: { action: 'end-member', member: ids.live } });
   check(r.status === 200, 'admin ends the live member');
-  const page = await call('live', '/discover');
+  const page = await call('live', '/search');
   check(page.status === 302 && page.loc.startsWith('/sign-in'), 'the next page request is refused', page.status + ' ' + page.loc);
   const api = await call('live', '/api/notifications');
   check(api.status === 401, 'the next API request is refused', String(api.status));

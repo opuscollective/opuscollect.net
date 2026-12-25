@@ -61,7 +61,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   // "Do they return?" One row per member per day, on a page view only; a cookie keeps it to one database write a day.
   const user = ctx.locals.user;
-  if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/')) {
+  if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/') && ctx.url.pathname !== '/look.css') {
     // The day is Opus's home day (Central Time), the same day the dashboard counts in.
     const day = String(homeDay(Date.now()));
     if (ctx.cookies.get('opus_day')?.value !== day) {

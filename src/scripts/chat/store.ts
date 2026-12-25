@@ -26,7 +26,8 @@ export async function api<T>(url: string, body?: unknown): Promise<T> {
 export const newCid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 const local = { get: (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, set: (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } } };
-export const drafts = { get: (key: string) => local.get('opus.msg.draft.' + key), set: (key: string, v: string) => local.set('opus.msg.draft.' + key, v) };
+/** Unsent words, per account: two people sharing a browser share conversation ids, never drafts. */
+export const drafts = (uid: string) => { const at = (key: string) => `opus.msg.draft.${uid}.${key}`; return { get: (key: string) => (uid ? local.get(at(key)) : ''), set: (key: string, v: string) => { if (uid) local.set(at(key), v); } }; };
 /** Global is one public room: what I've seen of it and whether it is muted stay on this device and never touch the badge. */
 export const globalSeen = { at: () => Number(local.get('opus.global.read')) || 0, mark: (at: number) => { if (at > globalSeen.at()) local.set('opus.global.read', String(at)); }, muted: () => local.get('opus.global.muted') === '1', mute: (on: boolean) => local.set('opus.global.muted', on ? '1' : '') };
 

@@ -64,7 +64,7 @@ export async function roomView(env: Env, user: SessionUser | null, id: string, c
     remote: s.remote, private: s.inviteOnly, locked: lock, city: s.city, studio: studio ? { name: studio.name, href: '/studios/' + studio.handle } : s.studio ? { name: s.studio, href: null } : null,
     address: inside && !s.remote && seat.address ? seat.address : null,
     host: { id: s.host.userId, handle: s.host.handle, name: s.host.name, photo: s.host.photo },
-    people, guests: inside ? (call?.guests ?? call?.others.map((name) => ({ id: '', name, muted: false, hushed: false })) ?? []).map((g) => ({ id: host ? g.id : '', name: g.name, muted: g.muted, hushed: host && g.hushed })) : [],
+    people, guests: inside ? (call?.guests ?? call?.others.map((name) => ({ id: '', name, muted: false, hushed: false })) ?? []).map((g) => ({ id: host && room?.own !== false ? g.id : '', name: g.name, muted: g.muted, hushed: host && g.hushed })) : [],
     count: s.taken + 1, capacity: s.spots + 1, callKnown: !!call,
     asking: host ? seat.requests.map(thin) : [], invited: host ? seat.invited.map(thin) : [],
     room: hasCall, own: room ? room.own !== false : false, noRoom, open: inside && s.inviteOnly && !!room && !room.priv,
@@ -78,6 +78,7 @@ const thin = (p: { userId: string; handle: string; name: string; photo: string |
 /** The lock as Discord last said it, when the listener knows; else as Opus last confirmed it. A private room is always closed. */
 function lockOf(room: NonNullable<Awaited<ReturnType<typeof getRoom>>>, call: CallPeople | null) {
   if (room.priv) return true;
+  if (room.own === false) return !!room.locked;
   return call?.ch && call.at > (room.setAt ?? 0) ? call.ch.locked : !!room.locked;
 }
 function mergePeople(h: { userId: string; handle: string; name: string; photo: string | null }, going: { userId: string; handle: string; name: string; photo: string | null }[], call: CallPeople | null, me: string | null, may: ((u: string) => boolean) | null): RoomPerson[] {

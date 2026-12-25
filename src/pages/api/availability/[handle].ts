@@ -17,6 +17,6 @@ export const GET: APIRoute = async ({ locals, params, url }) => {
     const handle = String(params.handle ?? '').replace(/^@/, '').toLowerCase().slice(0, 60);
     const p = await env.DB.prepare("SELECT owner_user_id AS id FROM profiles WHERE handle = ? AND kind = 'musician' AND status = 'published'").bind(handle).first<{ id: string }>();
     const a = p ? await publicAvailability(env, p.id, locals.user.id, { minutes: Number(url.searchParams.get('minutes')) || undefined, from: cleanDay(url.searchParams.get('from')), days: Number(url.searchParams.get('days')) || undefined }) : null;
-    return json(a ? { available: true, availability: a } : { available: false });
+    return json(a ? { available: true, availability: a.showTz ? a : { ...a, tz: undefined, tzLabel: undefined } } : { available: false });
   } catch (e) { return fail(e); }
 };
