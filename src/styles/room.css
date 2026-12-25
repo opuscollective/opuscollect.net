@@ -1,0 +1,216 @@
+/* ============================================================================================================
+   Sessions: the start screen and the room (Bogo 2026-12-25: "Sessions should have their own atmosphere within Opus").
+   One idea carries both: the host's own picture is the light in the room. It is low while you set up, comes up when you
+   press Start, and drops a little when the door is closed. Black and white everywhere else; red is Live and nothing
+   else. One centred column, so the picture and the name can travel from one screen to the other in a straight line.
+   ============================================================================================================ */
+.app:has(> .rm) { padding-top: 0; padding-bottom: 0; }
+.rm { --rm-w: 440px; position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: calc(100svh - var(--hdr-h, 0px)); margin-inline: calc(-1 * var(--page-x, 0px)); padding: 40px 20px 32px; }
+.rm > form, .rm > article { flex: none; width: 100%; max-width: var(--rm-w); margin: auto; }
+.rm[data-rm='room'] { --rm-w: 620px; }
+
+/* ---- the light ---- */
+.rm__light { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 40%, transparent 92%); mask-image: linear-gradient(#000 40%, transparent 92%); }
+.rm__light::before, .rm__light i { content: ''; position: absolute; left: 50%; top: 50%; width: min(1100px, 190vw); aspect-ratio: 1; translate: -50% -58%; border-radius: 50%; transform: scale(.84); transition: opacity var(--m-ambient) var(--m-drift), transform var(--m-ambient) var(--m-drift);
+  -webkit-mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .2) 64%, transparent); mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .2) 64%, transparent); }
+/* A room always has some light of its own; the picture gives it its tone. */
+.rm__light::before { background: var(--text); opacity: .018; }
+.rm__light i { background: center / cover no-repeat; filter: blur(70px) saturate(1.3) brightness(1.7); opacity: .16; }
+.rm__light i.st-blank { display: none; }
+[data-theme='dark'] .rm__light::before { opacity: .075; }
+[data-theme='dark'] .rm__light i { filter: blur(70px) saturate(.6) brightness(1.7); opacity: .3; }
+:is(.rm[data-lit], .rm[data-state='live']) .rm__light::before { transform: none; opacity: .03; }
+:is(.rm[data-lit], .rm[data-state='live']) .rm__light i { transform: none; opacity: .26; }
+[data-theme='dark'] :is(.rm[data-lit], .rm[data-state='live']) .rm__light::before { opacity: .14; }
+[data-theme='dark'] :is(.rm[data-lit], .rm[data-state='live']) .rm__light i { opacity: .5; }
+/* The door is closed: the light draws in. */
+.rm[data-state='live'][data-door='closed'] .rm__light i { transform: scale(.72); }
+.rm[data-state='live'][data-door='closed'] .rm__light::before { transform: scale(.72); }
+.rm:is([data-state='ended'], [data-state='canceled']) .rm__light i { opacity: .07 !important; }
+
+.ph { display: inline-block; vertical-align: -.2em; width: 1.25em; height: 1.25em; fill: currentColor; stroke: none; flex: none; }
+.rm .icon-btn .ph, .rm-sheet .icon-btn .ph { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+.rp__p { position: relative; display: block; width: var(--p, 132px); height: var(--p, 132px); }
+.rp__p .person__pic { display: block; width: 100%; height: 100%; }
+
+/* ---- starting ---- */
+.rs { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.rs__sw.tabs { flex: none; margin: 0 0 36px; padding: 3px; overflow: visible; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 6%, transparent); isolation: isolate; }
+.rs__sw .tabs__tab { min-height: 38px; padding: 0 16px; font-size: var(--fs-sub); gap: 7px; }
+.rs__me { margin-bottom: 20px; }
+.rs__me .rp__p { --p: 144px; border-radius: 50%; }
+.rs__me .rp__p::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 1.5px solid var(--text); opacity: 0; transition: opacity var(--m-card) var(--m-ease); }
+/* Waiting for Discord: an open ring that turns. It never pretends to know how long. */
+.rs[data-starting] .rs__me .rp__p::after { opacity: .9; border-color: var(--text) transparent transparent; animation: spin 1.1s linear infinite; }
+/* The name is as wide and as tall as what is written: a hidden copy of the words holds the space, the field lies on it. */
+.rs__name { position: relative; display: inline-grid; max-width: 100%; min-width: 180px; padding: 4px 38px; border-radius: var(--r-md); cursor: text; transition: background-color var(--m-hover) var(--m-ease); }
+.rs__name:focus-within { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.rs__name :is(textarea, [data-copy]) { margin: 0; padding: 0; border: 0; font: inherit; font-size: 30px; font-weight: var(--fw-title); letter-spacing: -0.028em; line-height: 1.16; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rs__name [data-copy] { visibility: hidden; min-height: 1.16em; }
+.rs__name textarea { position: absolute; inset: 4px 34px; width: calc(100% - 68px); height: calc(100% - 8px); padding: 0 4px; background: none; color: var(--text); resize: none; overflow: hidden; outline: none; }
+.rs__name i { position: absolute; right: 12px; bottom: 12px; display: grid; color: var(--text-3); font-size: 14px; pointer-events: none; transition: opacity var(--m-hover); }
+.rs__name:focus-within i { opacity: 0; }
+@media (hover: hover) { .rs__name:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
+.rs__with { margin: 6px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
+
+.rs__people { display: flex; gap: 2px; width: 100%; margin: 28px 0 0; padding: 4px 0; list-style: none; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; justify-content: safe center; }
+.rs__people::-webkit-scrollbar { display: none; }
+.rs-p { display: grid; justify-items: center; gap: 7px; width: 72px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.rs-p__f { position: relative; display: block; width: 54px; height: 54px; transition: transform var(--m-hover) var(--m-ease); }
+.rs-p:active .rs-p__f { transform: scale(var(--m-tap-sm)); }
+.rs-p__f .person__pic { display: block; width: 100%; height: 100%; }
+.rs-p__f--add { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 18px; }
+.rs-p small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); color: var(--text-2); }
+.rs-p__f i { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 11px; opacity: 0; transform: scale(.6); transition: opacity var(--m-toggle) var(--m-ease), transform var(--m-toggle) var(--m-out); }
+.rs-p[aria-pressed='true'] i { opacity: 1; transform: none; }
+.rs-p__f .person__pic { transition: box-shadow var(--m-toggle) var(--m-ease); }
+.rs-p[aria-pressed='true'] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.rs-p[aria-pressed='true'] small { color: var(--text); }
+:is(.rs-p__f, .rm-pick__f).is-on::after { content: ''; position: absolute; right: 1px; top: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--c-live, var(--live)); box-shadow: 0 0 0 2px var(--bg); }
+
+.rs__go { display: grid; justify-items: center; width: 100%; margin-top: 28px; }
+.rs__err { margin: 0; font-size: var(--fs-sub); color: var(--danger); }
+.rs__err:not(:empty) { margin-bottom: 12px; }
+.btn-app.rs__start { width: 100%; max-width: 340px; min-height: 58px; font-size: 17px; letter-spacing: -0.015em; }
+.rs[data-starting] .rs__start { opacity: 1; }
+.rs__dc { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0; font-size: var(--fs-meta); color: var(--text-2); }
+.rs__dc img { margin: 0 0 0 6px; border-radius: 50%; }
+.rs__sum { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); cursor: pointer; transition: background-color var(--m-hover), color var(--m-hover); }
+@media (hover: hover) { .rs__sum:hover { background: var(--nav-hover); color: var(--text); } }
+[data-calm] { transition: opacity var(--m-card) var(--m-ease); }
+.rs[data-starting] [data-calm] { opacity: .28; }
+.rs [hidden] { display: none !important; }
+.rs .fnew__kept { order: -1; margin: 0 0 12px; font-size: var(--fs-meta); color: var(--text-2); }
+.rs .fnew__kept button { padding: 8px; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--fw-title); cursor: pointer; }
+
+.rs__place { width: 100%; margin-top: 24px; text-align: left; }
+.rs__where, .rs__manual { display: grid; gap: 10px; }
+.rm-find { position: relative; display: block; }
+.rm-find .ph { position: absolute; left: 14px; top: 50%; margin-top: -9px; width: 18px; height: 18px; color: var(--text-3); pointer-events: none; }
+.rm-find .input { width: 100%; padding-left: 40px; border-radius: var(--r-pill); }
+.rs-res { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.rs-st { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { button.rs-st:hover { background: var(--nav-hover); } }
+.rs-st--on { padding: 0; cursor: default; }
+.rs-st__i { flex: none; width: 64px; height: 46px; border-radius: var(--r-sm); background: var(--fill-2) center / cover no-repeat; }
+.rs-st__t, .rm-pick__t { flex: 1; display: grid; min-width: 0; }
+.rs-st__t b, .rm-pick__t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-title); }
+.rs-st__t small, .rm-pick__t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); color: var(--text-2); }
+.rs__alt { display: flex; justify-content: center; gap: 4px; margin: 0; }
+.rs__alt > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); text-decoration: none; cursor: pointer; }
+.rs__when { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+.rs__when .field { margin: 0; min-width: 0; }
+.rs__when .input { min-width: 0; padding-inline: 10px; }
+.rs-f { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.rs-f legend, .rs-f > span { padding: 0; margin-bottom: 8px; font-size: var(--fs-sub); color: var(--text-2); }
+.rs-f--row { display: flex; align-items: center; justify-content: space-between; } .rs-f--row > span { margin: 0; }
+.rs-seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.rs-seg label { position: relative; cursor: pointer; }
+.rs-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rs-seg span { display: grid; place-items: center; min-height: 40px; border-radius: var(--r-pill); font-size: var(--fs-sub); color: var(--text-2); transition: background-color var(--m-select) var(--m-ease), color var(--m-select); }
+.rs-seg input:checked + span { background: color-mix(in srgb, var(--text) 13%, transparent); color: var(--text); font-weight: var(--fw-title); }
+.rs-seg input:focus-visible + span { outline: var(--focus-ring); }
+.rm-step { display: inline-flex; align-items: center; gap: 4px; }
+.rm-step button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; transition: opacity var(--m-hover), transform var(--m-hover); }
+.rm-step button:active { transform: scale(var(--m-tap-sm)); } .rm-step button:disabled { opacity: .35; cursor: default; }
+.rm-step output { min-width: 56px; text-align: center; font-size: 26px; font-weight: var(--fw-title); letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.rm-step[data-busy] output { opacity: .5; }
+[data-opts] .rm-step output { font-size: 20px; min-width: 40px; }
+
+/* ---- the room ---- */
+.rm__room { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.rm__head { width: 100%; }
+.rm__state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 0 0 10px; font-size: var(--fs-sub); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rm__n b { color: var(--text); font-weight: var(--fw-title); }
+.rm__door { display: inline-flex; align-items: center; gap: 5px; color: var(--text); }
+.rm__title { margin: 0; outline: none; font-size: 30px; font-weight: var(--fw-title); letter-spacing: -0.028em; line-height: 1.14; text-wrap: balance; overflow-wrap: anywhere; }
+.rm__title button { position: relative; max-width: 100%; padding: 4px 12px; border: 0; border-radius: var(--r-md); background: none; color: inherit; font: inherit; letter-spacing: inherit; text-wrap: balance; cursor: pointer; }
+.rm__title .ph { width: 15px; height: 15px; margin-left: 10px; vertical-align: .02em; color: var(--text-3); }
+@media (hover: hover) { .rm__title button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
+.rm__line { margin: 8px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
+.rm__line .link { display: inline; }
+.rm__people { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 20px; width: 100%; margin: 40px 0 0; padding: 0; list-style: none; }
+.rm__people[data-size='xl'] { --p: 132px; } .rm__people[data-size='lg'] { --p: 108px; } .rm__people[data-size='md'] { --p: 84px; } .rm__people[data-size='sm'] { --p: 64px; gap: 18px 12px; }
+.rp { display: grid; justify-items: center; gap: 8px; width: calc(var(--p) + 12px); min-width: 0; }
+.rp__b { display: grid; justify-items: center; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-decoration: none; }
+button.rp__b { cursor: pointer; }
+.rp__b > b { max-width: 100%; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-title); letter-spacing: -0.01em; }
+.rp__b > small { min-height: 1.4em; max-width: 100%; font-size: var(--fs-meta); line-height: 1.4; color: var(--text-2); }
+.rp__p .person__pic { transition: opacity var(--m-card) var(--m-ease), filter var(--m-card) var(--m-ease); }
+.rp.is-away .person__pic, .rp.is-asked .person__pic { opacity: .42; filter: grayscale(1); }
+.rp__mic { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: clamp(24px, calc(var(--p) * .27), 34px); aspect-ratio: 1; border-radius: 50%; background: var(--text); color: var(--bg); box-shadow: 0 0 0 3px var(--bg); font-size: 13px; }
+.rp--add .rp__p, .rp--n .rp__p { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: calc(var(--p) * .2); transition: background-color var(--m-hover) var(--m-ease); }
+.rp--n i { font-style: normal; }
+@media (hover: hover) { .rp--add button:hover .rp__p { background: color-mix(in srgb, var(--text) 12%, transparent); } }
+.rp__b:active .rp__p { transform: scale(var(--m-tap)); } .rp__p { transition: transform var(--m-hover) var(--m-ease); }
+@keyframes rm-in { from { opacity: 0; transform: scale(.9); } }
+html[data-motion='fluid'] .is-new { animation: rm-in var(--m-card) var(--m-out) both; }
+
+.rm__knocks { display: grid; gap: 8px; width: 100%; max-width: 440px; margin: 28px 0 0; padding: 0; list-style: none; text-align: left; }
+.rm__knocks li { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 12px; border-radius: var(--r-panel, 22px); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.rm__who { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+.rm__who > span:last-child { display: grid; min-width: 0; } .rm__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-title); } .rm__who small { font-size: var(--fs-meta); color: var(--text-2); }
+
+.rm__go { display: grid; justify-items: center; gap: 12px; width: 100%; margin-top: 32px; }
+.rm__go:empty { display: none; }
+.btn-app.rm__cta { width: 100%; max-width: 340px; min-height: 56px; font-size: 17px; letter-spacing: -0.015em; }
+.rm__say { margin: 0; font-size: var(--fs-sub); color: var(--text-2); text-wrap: balance; } .rm__say b { color: var(--text); font-weight: var(--fw-title); }
+.rm__in { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
+.rm__pair { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .rm__pair .btn-app { min-width: 140px; }
+.rm__addr { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-body); }
+.rm__facts { width: 100%; max-width: 440px; margin: 32px 0 0; text-align: left; font-size: var(--fs-sub); }
+.rm__facts > div { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 11px 0; } .rm__facts > div + div { border-top: 1px solid var(--line-faint); }
+.rm__facts dt { color: var(--text-2); } .rm__facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.rm__lacks { max-width: 420px; margin-top: 20px; font-size: var(--fs-meta); }
+.rm__report { min-height: 44px; margin-top: 16px; padding: 0 12px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+
+/* The controls: the one thing that floats here, so the one thing made of glass. */
+.rm__dock { position: sticky; z-index: 5; bottom: 20px; display: flex; gap: 2px; margin-top: 36px; padding: 8px; border-radius: 30px; background: color-mix(in srgb, var(--surface-raised) 74%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); box-shadow: var(--shadow-pop); }
+.rm__c { display: grid; justify-items: center; gap: 5px; width: 72px; padding: 4px 0 2px; border: 0; border-radius: 20px; background: none; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rm__c i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--text) 9%, transparent); font-size: 18px; transition: background-color var(--m-toggle) var(--m-ease), color var(--m-toggle) var(--m-ease), transform var(--m-hover) var(--m-ease); }
+.rm__c span { color: var(--text-2); }
+.rm__c:active i { transform: scale(var(--m-tap-sm)); }
+@media (hover: hover) { .rm__c:hover i { background: color-mix(in srgb, var(--text) 15%, transparent); } }
+.rm__c.is-on i { background: var(--text); color: var(--bg); } .rm__c.is-on span { color: var(--text); }
+.rm__c.is-end i { background: color-mix(in srgb, var(--now) 16%, transparent); color: var(--now); }
+@media (hover: hover) { .rm__c.is-end:hover i { background: var(--now); color: #fff; } }
+/* Asked, not yet answered: the control turns a thin ring and keeps saying what is still true. */
+.rm__c[data-busy] { pointer-events: none; } .rm__c[data-busy] i { position: relative; } .rm__c[data-busy] i::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--text); border-color: var(--text) transparent transparent; animation: spin .8s linear infinite; }
+:is(.rs, .rm__room, .rm-sheet) :is(button, a):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+/* Arriving from the start screen: the picture and the name travel (session-start.ts), the rest comes up behind them. */
+@keyframes rm-up { from { opacity: 0; transform: translateY(var(--m-step)); } }
+html[data-motion='fluid'] .is-entering :is(.rm__state, .rm__line, .rp:not(:first-child), .rp > .rp__b > :is(b, small), .rm__go, .rm__dock, .rm__facts) { animation: rm-up var(--m-share) var(--m-out) 90ms both; }
+
+/* ---- sheets ---- */
+.rm-rows { display: grid; margin: 4px -12px 0; } .rm-rows--foot { margin-top: 12px; }
+.rm-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-body); text-align: left; text-decoration: none; cursor: pointer; }
+.rm-row .ph { width: 21px; height: 21px; color: var(--text-2); } .rm-row.is-danger, .rm-row.is-danger .ph { color: var(--danger); }
+.rm-row[data-busy] { opacity: .5; }
+@media (hover: hover) { .rm-row:hover { background: var(--nav-hover); } }
+.rm-sheet .rm__facts { margin-top: 12px; }
+.rm-sheet .rm-step { display: flex; justify-content: center; margin: 12px 0 8px; } .rm-sheet .rs-f .rm-step { margin: 0; }
+.rm-pick { display: grid; min-height: 220px; align-content: start; margin: 10px 0 0; padding: 0; list-style: none; }
+.rm-pick li { display: flex; align-items: center; gap: 12px; min-height: 58px; }
+.rm-pick__f { position: relative; flex: none; } .rm-pick__f .person__pic { display: block; width: 42px; height: 42px; }
+.rm-pick__t b { color: var(--text); }
+.rm-pick li.rm-pick__none, .rs-res .rm-pick__none { min-height: 44px; font-size: var(--fs-sub); color: var(--text-2); }
+
+/* ---- phones: the room is a remote control. Its controls take the tab bar's place, under the thumb. ---- */
+@media (max-width: 960px) {
+  html.is-signed-in:has(.rm) { --rm-tabs: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); }
+  .rm { min-height: calc(100svh - 56px - env(safe-area-inset-top) - var(--rm-tabs, 0px)); padding: 16px 20px 20px; }
+  .rs__sw.tabs { margin-bottom: 28px; } .rs__sw .tabs__tab { min-height: 44px; }
+  .rs__me .rp__p { --p: 132px; }
+  .rs__name :is(textarea, [data-copy]), .rm__title { font-size: 28px; }
+  .rs__people { width: calc(100% + 40px); margin-inline: -20px; padding-inline: 20px; }
+  html:has(.rm[data-inside]) #app-rail, html:has(.rm[data-inside]) body::after { visibility: hidden; }
+  html.is-signed-in:has(.rm[data-inside]) { --tabs-h: 0px; }
+  .rm[data-inside] { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .rm__dock { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); margin: 0; transform: translateX(-50%); justify-content: space-between; padding: 10px 8px; border-radius: 34px; }
+  .rm__c { flex: 1; width: auto; } .rm__c i { width: 52px; height: 52px; font-size: 19px; }
+  .rm__people { gap: 20px 14px; margin-top: 32px; } .rm__people[data-size='xl'] { --p: 124px; } .rm__people[data-size='lg'] { --p: 94px; gap: 20px 10px; }
+  .rs__when { grid-template-columns: 1fr 1fr; } .rs__when .field:first-child { grid-column: 1 / -1; }
+}
+/* The room is this Session, so the bar that leads back to it steps aside here. */
+html:has(.rm[data-inside]) .sdock { display: none !important; }

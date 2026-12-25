@@ -330,22 +330,6 @@ export function connected(row: HTMLElement, btn: HTMLElement, name: string): voi
   anim(done.querySelector('span'), [{ opacity: 0, transform: 'translateX(-4px)' }, { opacity: 1, transform: 'none' }], 300, { delay: 520 });
 }
 
-/** The Session the member just started: a red Line draws under the title and the Live mark answers it, once. */
-export function sessionLive(article: HTMLElement): void {
-  const title = article.querySelector<HTMLElement>('.os__title'), live = article.querySelector<HTMLElement>('.live-word');
-  if (!title || !live) return;
-  say('Session started. You are live.');
-  haptic('success');
-  if (mode() !== 'full') { fadeIn(live); return; }
-  const rule = document.createElement('i');
-  rule.className = 'mo-rule'; rule.setAttribute('aria-hidden', 'true');
-  title.append(rule);
-  const a = anim(rule, [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.55 }, { transform: 'scaleX(1)', opacity: 0 }], 1100, { ease: EASE.inOut, hold: true });
-  if (a) a.onfinish = () => rule.remove(); else rule.remove();
-  anim(live, [{ transform: 'scale(0.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 560, { delay: 420, ease: settle(0.35) });
-  anim(live.querySelector('i'), [{ boxShadow: '0 0 0 0 color-mix(in srgb, var(--now) 60%, transparent)' }, { boxShadow: '0 0 0 10px transparent' }], 900, { delay: 700, ease: 'ease-out' });
-}
-
 /** A Demo just published, on its own page: the waveform opens out of the flat line, then light crosses it once. */
 export function demoArrived(player: HTMLElement | null): void {
   if (!player || mode() !== 'full') return;

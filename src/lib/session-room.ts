@@ -81,3 +81,47 @@ export function voiceFlags(v: { mute?: boolean; self_mute?: boolean; deaf?: bool
   const deaf = !!(v.deaf || v.self_deaf);
   return { muted: deaf || !!(v.mute || v.self_mute || v.suppress), deaf };
 }
+
+// ---------- the room, controlled from Opus (Bogo 2026-12-25: "Seamless Discord Control") ----------
+
+/** Useful, not required: without them everything above still works, and only the thing named here doesn't. */
+export const BOT_EXTRAS = [
+  { bit: 1n << 22n, name: 'Mute Members', why: 'let a host mute someone from Opus' },
+  { bit: 1n << 11n, name: 'Send Messages', why: 'say in the room’s own chat when it is locked, resized or handed over' },
+] as const;
+export const botExtrasMissing = (perms: bigint): string[] => BOT_EXTRAS.filter((n) => (perms & n.bit) === 0n).map((n) => n.name);
+
+/** People in a room, the host included. Discord's own limit for a voice channel is 99; Opus stops at 21. */
+export const ROOM_MIN = 2, ROOM_MAX = 21;
+/** The spots a voice channel's size stands for (its host has one place). Discord's 0 means "no limit". */
+export const spotsOf = (limit: number) => (limit <= 0 ? ROOM_MAX - 1 : Math.min(ROOM_MAX - 1, Math.max(1, limit - 1)));
+
+export interface RoomFacts { title: string; spots: number; locked: boolean; /** Made by Opus: its name and size are Opus's to keep in step. */ own: boolean; priv: boolean; /** Its channel deliberately doesn't carry the session's name. */ plain: boolean }
+export interface RoomChange { title?: string; spots?: number; locked?: boolean }
+/**
+ * What changed in Discord that Opus doesn't know yet. Opus sends its own changes to Discord first and only then
+ * records them, so a difference seen here was made in Discord and Opus follows it. `named` turns a title into the
+ * channel name Opus would give it. An invite-only room stays closed whatever Discord says; a room someone else made
+ * keeps its own name and size.
+ */
+export function roomChanges(f: RoomFacts, ch: { name: string; limit: number; locked: boolean }, named: (title: string) => string): RoomChange {
+  const out: RoomChange = {};
+  const name = ch.name.trim();
+  if (f.own && !f.plain && name.length >= 3 && name !== named(f.title)) out.title = name.slice(0, 80);
+  if (f.own && spotsOf(ch.limit) !== f.spots) out.spots = spotsOf(ch.limit);
+  if (!f.priv && ch.locked !== f.locked) out.locked = ch.locked;
+  return out;
+}
+
+/** A name inside a bot message: no markdown, no mention, no link, one line. */
+export const plainName = (s: string) => s.normalize('NFKC').replace(/[\u0000-\u001f\u007f@#`*_~|<>\\[\]()]/g, ' ').replace(/https?:\/\/|discord\.gg/gi, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'The host';
+export type RoomNews = { do: 'lock' } | { do: 'unlock' } | { do: 'size'; to: number } | { do: 'host'; to: string };
+/** What the Opus bot says in the room's own chat. Only these: joins, leaves and names already show in Discord by themselves. */
+export function roomNews(who: string, n: RoomNews): string {
+  if (n.do === 'lock') return `🔒 ${plainName(who)} locked the session.`;
+  if (n.do === 'unlock') return `🔓 ${plainName(who)} unlocked the session.`;
+  if (n.do === 'size') return `👥 Session capacity changed to ${n.to}.`;
+  return `🎙️ ${plainName(who)} transferred host to ${plainName(n.to)}.`;
+}
+/** "about 6 minutes", from the wait Discord asks for. */
+export const waitWords = (seconds: number) => { const m = Math.ceil(Math.max(1, seconds) / 60); return seconds < 45 ? 'a few seconds' : m === 1 ? 'a minute' : `${m} minutes`; };

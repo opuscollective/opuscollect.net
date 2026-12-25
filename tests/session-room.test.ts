@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { andList, botMissing, botPermissions, discordProblem, liveFor, maskMark, maySeeActivity, presenceLabel, roomState, voiceFlags, type SessionMark } from '../src/lib/session-room.ts';
+import { ROOM_MAX, plainName, roomChanges, roomNews, spotsOf, waitWords, andList, botMissing, botPermissions, discordProblem, liveFor, maskMark, maySeeActivity, presenceLabel, roomState, voiceFlags, type SessionMark } from '../src/lib/session-room.ts';
 
 const G = '100';
 const bit = (n: number) => String(1n << BigInt(n));
@@ -54,3 +54,34 @@ test('running time and voice flags', () => {
   assert.deepEqual(voiceFlags({ deaf: true }), { muted: true, deaf: true });
   assert.deepEqual(voiceFlags({}), { muted: false, deaf: false });
 });
+
+// ---- the host's controls (2026-12-25) ----
+const facts = { title: 'Late Night', spots: 5, locked: false, own: true, priv: false, plain: false };
+const same = (t: string) => t;
+
+test('a change made in Discord is followed: name, size and lock', () => {
+  assert.deepEqual(roomChanges(facts, { name: 'Late Night', limit: 6, locked: false }, same), {});
+  assert.deepEqual(roomChanges(facts, { name: 'New Name', limit: 8, locked: true }, same), { title: 'New Name', spots: 7, locked: true });
+});
+test('a private room never opens from Discord, and its cover name never becomes the title', () => {
+  assert.deepEqual(roomChanges({ ...facts, priv: true, locked: true }, { name: 'Late Night', limit: 6, locked: false }, same), {});
+  assert.deepEqual(roomChanges({ ...facts, plain: true }, { name: 'Private Session', limit: 6, locked: false }, same), {});
+});
+test('a channel someone else made keeps its own name and size', () => {
+  assert.deepEqual(roomChanges({ ...facts, own: false }, { name: 'General', limit: 0, locked: false }, same), {});
+});
+test('Discord sizes become spots, with no limit read as the most Opus holds', () => {
+  assert.equal(spotsOf(6), 5); assert.equal(spotsOf(0), ROOM_MAX - 1); assert.equal(spotsOf(99), ROOM_MAX - 1); assert.equal(spotsOf(1), 1);
+});
+test('a name in a bot message can’t ping, format or link', () => {
+  const bad = plainName('@everyone **Bo\ngo** [x](https://evil.example) <@123> discord.gg/abc');
+  assert.ok(!/[@*[\]()<>\n]|https?:|discord\.gg/i.test(bad), bad);
+  assert.equal(plainName('  '), 'The host'); assert.ok(plainName('x'.repeat(200)).length <= 40);
+});
+test('the bot’s four lines', () => {
+  assert.equal(roomNews('Bogo', { do: 'lock' }), '🔒 Bogo locked the session.');
+  assert.equal(roomNews('Bogo', { do: 'unlock' }), '🔓 Bogo unlocked the session.');
+  assert.equal(roomNews('Bogo', { do: 'size', to: 6 }), '👥 Session capacity changed to 6.');
+  assert.equal(roomNews('Bogo', { do: 'host', to: 'Meadow' }), '🎙️ Bogo transferred host to Meadow.');
+});
+test('Discord’s wait in words', () => { assert.equal(waitWords(10), 'a few seconds'); assert.equal(waitWords(60), 'a minute'); assert.equal(waitWords(421), '8 minutes'); });

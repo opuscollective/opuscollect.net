@@ -13,7 +13,7 @@ import { botCheck, cardOn, linkOn, myDiscord } from '@/server/discord-link';
 import { serverSettings } from '@/server/discord-ecosystem';
 import { gatewayStatus } from '@/server/gateway';
 import { presenceIntent, studioOf, studioOffered, studioOn } from '@/server/studio';
-import { BOT_NEEDS } from '@/lib/session-room';
+import { BOT_EXTRAS, BOT_NEEDS } from '@/lib/session-room';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -126,13 +126,13 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
           {bot === null ? <p class="notice">Discord couldn’t be asked just now. Reload to try again.</p>
           : !bot.inServer ? <p class="notice notice--error">The Opus bot isn’t in the Opus Discord server (or its key was refused).</p>
           : <ul class="rows" role="list">
-              {BOT_NEEDS.map((n) => { const ok = !bot.missing.some((m) => m.name === n.name); return (
+              {[...BOT_NEEDS, ...BOT_EXTRAS].map((n) => { const ok = !bot.missing.some((m) => m.name === n.name) && !(bot.extras ?? []).includes(n.name); return (
                 <li class="rowi"><span class="rowi__t"><b>{n.name}</b><small>Needed to {n.why}.</small></span><span class:list={['dsc__ok', { 'is-no': !ok }]}>{ok ? 'Allowed' : 'Missing'}</span></li>
               ); })}
             </ul>}
           {gwLine && <p class="pg-sub dsc__fix" data-gw={gw?.state}><b>Live call list.</b> {gwLine}</p>}
           {intentLine && <p class="pg-sub dsc__fix" data-intent={String(intent)}><b>Automatic status (Presence intent).</b> {intentLine}</p>}
-          {bot?.inServer && !bot.ok && <p class="pg-sub dsc__fix">In Discord: Server Settings, Roles, the Opus bot’s role, then switch on what is missing.</p>}
+          {bot?.inServer && (!bot.ok || !!bot.extras?.length) && <p class="pg-sub dsc__fix">In Discord: Server Settings, Roles, the Opus bot’s role, then switch on what is missing.</p>}
         </section>
       )}
     </div>

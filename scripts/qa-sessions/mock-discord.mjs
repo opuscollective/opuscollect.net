@@ -3,6 +3,8 @@
 // It keeps Discord-like state in memory (guild, roles, channels with permission overwrites, invites, members, voice states)
 // and answers the endpoints src/server/discord-link.ts uses, with Discord's status codes and error bodies.
 // Control API for the test script under /__ctl/: reset, bot-perms, voice, member, delete-channel, fail, state,
+// latency { ms } (every Discord answer takes that long), calls (what was asked, in order; { reset: true } empties the list),
+// channel { id, name, user_limit, lock } (someone changes a channel inside Discord),
 // intent { on } (the Presence intent, off after a reset) and presence { user, status, activities } (what Discord shows for someone).
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
@@ -11,8 +13,9 @@ const PORT = Number(process.argv[2] || process.env.MOCK_DISCORD_PORT || 8793);
 export const GUILD = process.env.MOCK_GUILD || '800000000000000001';
 export const BOT = '900000000000000099';
 const BOT_ROLE = '800000000000000777';
+const MUTE = 1n << 22n, SEND = 1n << 11n;
 const CONNECT = 1n << 20n, MANAGE_ROLES = 1n << 28n, MOVE = 1n << 24n, ADMIN = 1n << 3n;
-const ALL_BOT = String((1n << 10n) | (1n << 20n) | (1n << 4n) | (1n << 0n) | MANAGE_ROLES | MOVE);
+const ALL_BOT = String((1n << 10n) | (1n << 20n) | (1n << 4n) | (1n << 0n) | MANAGE_ROLES | MOVE | MUTE | SEND);
 
 let S;
 let nextId = 810000000000000000n;
@@ -22,6 +25,7 @@ function fresh() {
     roles: [{ id: GUILD, name: '@everyone', permissions: String((1n << 10n) | (1n << 20n)) }, { id: BOT_ROLE, name: 'Opus', permissions: ALL_BOT, position: 50, managed: true, tags: { bot_id: BOT } }],
     botRoles: [BOT_ROLE], members: new Set([BOT]), channels: [], invites: [], voice: {}, fail: null, usernames: {}, intent: false, presence: {},
     held: {}, commands: [], messages: [], endpoint: null, patches: [],
+    latency: S?.latency ?? 0, calls: [], renames: {},
   };
 }
 fresh();
@@ -90,7 +94,7 @@ async function api(method, path, body, res) {
       const type = Number(body.type ?? 0);
       if (type === 4 || type === 2) {
         if (!(botPerms() & (1n << 4n))) return send(403, err(50013, 'Missing Permissions'));
-        const c = { id: newId(), type, name: String(body.name || 'channel'), parent_id: body.parent_id ?? null, user_limit: Number(body.user_limit ?? 0), position: Number(body.position ?? 0), permission_overwrites: [] };
+        const c = { id: newId(), type, name: String(body.name || 'channel'), parent_id: body.parent_id ?? null, user_limit: Number(body.user_limit ?? 0), position: Number(body.position ?? 0), permission_overwrites: (body.permission_overwrites ?? []).map((o) => ({ id: String(o.id), type: Number(o.type), allow: String(o.allow ?? '0'), deny: String(o.deny ?? '0') })) };
         S.channels.push(c);
         return send(201, c);
       }
@@ -113,9 +117,15 @@ async function api(method, path, body, res) {
       }
       if (method === 'PUT') { const had = S.members.has(u); S.members.add(u); return had ? send(204) : send(201, { user: { id: u }, roles: [] }); }
       if (method === 'PATCH') {
-        if (!(botPerms() & MOVE)) return send(403, err(50013, 'Missing Permissions'));
+        if (('channel_id' in body && !(botPerms() & MOVE)) || ('mute' in body && !(botPerms() & MUTE))) return send(403, err(50013, 'Missing Permissions'));
         if (!S.members.has(u)) return send(404, err(10007, 'Unknown Member'));
+        if ('mute' in body) {
+          if (!S.voice[u]) return send(400, err(40032, 'Target user is not connected to voice.'));
+          S.voice[u].mute = !!body.mute;
+          if (!('channel_id' in body)) return send(200, { user: { id: u } });
+        }
         const to = body.channel_id ?? null;
+        if (to === null && !S.voice[u]) return send(400, err(40032, 'Target user is not connected to voice.'));
         if (to === null) { delete S.voice[u]; return send(200, { user: { id: u } }); }
         if (!S.voice[u]) return send(400, err(40032, 'Target user is not connected to voice.'));
         if (!chan(to)) return send(404, err(10003, 'Unknown Channel'));
@@ -128,13 +138,27 @@ async function api(method, path, body, res) {
     const c = chan(m[1]), rest = m[2] || '';
     if (!c) return send(404, err(10003, 'Unknown Channel'));
     if (rest === '' && method === 'GET') return send(200, c);
+    if (rest === '' && method === 'PATCH') {
+      if (!(botPerms() & (1n << 4n))) return send(403, err(50013, 'Missing Permissions'));
+      // Discord lets a channel be renamed twice in ten minutes; the limit on people has no such cap.
+      if (body.name !== undefined && body.name !== c.name) {
+        const r = (S.renames[c.id] = (S.renames[c.id] ?? []).filter((t) => Date.now() - t < 600_000));
+        if (r.length >= 2) { const wait = Math.ceil((600_000 - (Date.now() - r[0])) / 1000); res.setHeader('retry-after', String(wait)); return send(429, { message: 'You are being rate limited.', retry_after: wait, global: false }); }
+        r.push(Date.now()); c.name = String(body.name);
+      }
+      if (body.user_limit !== undefined) { if (body.user_limit < 0 || body.user_limit > 99) return send(400, err(50035, 'Invalid Form Body')); c.user_limit = Number(body.user_limit); }
+      if (body.permission_overwrites) { if (!(botPerms() & MANAGE_ROLES)) return send(403, err(50013, 'Missing Permissions')); c.permission_overwrites = body.permission_overwrites.map((o) => ({ id: String(o.id), type: Number(o.type), allow: String(o.allow ?? '0'), deny: String(o.deny ?? '0') })); }
+      return send(200, c);
+    }
     if (rest === '' && method === 'DELETE') {
       if (!(botPerms() & (1n << 4n))) return send(403, err(50013, 'Missing Permissions'));
       S.channels = S.channels.filter((x) => x.id !== c.id);
       for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === c.id) delete S.voice[u];
       return send(200, c);
     }
-    if (rest === '/messages' && method === 'POST') { const x = { id: newId(), channel_id: c.id, ...body }; S.messages.push(x); return send(200, x); }
+    if (rest === '/messages' && method === 'POST') {
+      if (!(botPerms() & SEND)) return send(403, err(50013, 'Missing Permissions'));
+       const x = { id: newId(), channel_id: c.id, ...body }; S.messages.push(x); return send(200, x); }
     if ((m = rest.match(/^\/messages\/(\d+)$/)) && method === 'PATCH') { const x = S.messages.find((y) => y.id === m[1]); if (!x) return send(404, err(10008, 'Unknown Message')); Object.assign(x, body); x.edits = (x.edits ?? 0) + 1; return send(200, x); }
     if (rest === '/invites' && method === 'POST') {
       const code = Math.random().toString(36).slice(2, 10).padEnd(8, 'x');
@@ -171,7 +195,9 @@ async function ctl(path, body, res) {
     if (body.channel == null) { delete S.voice[u]; return ok(); }
     const c = chan(String(body.channel));
     if (!c) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'unknown-channel' })); return 200; }
-    if (!S.voice[u] && !canConnect(c, u)) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'locked' })); return 200; }
+    const inside = Object.values(S.voice).filter((v) => v.channel_id === c.id).length;
+    if (S.voice[u]?.channel_id !== c.id && c.user_limit && inside >= c.user_limit) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'full' })); return 200; }
+    if (S.voice[u]?.channel_id !== c.id && !canConnect(c, u)) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, reason: 'locked' })); return 200; }
     S.voice[u] = { ...(S.voice[u] || {}), channel_id: c.id, ...(body.self_mute !== undefined ? { self_mute: !!body.self_mute } : {}), ...(body.self_deaf !== undefined ? { self_deaf: !!body.self_deaf } : {}) };
     return ok();
   }
@@ -187,6 +213,15 @@ async function ctl(path, body, res) {
     return ok();
   }
   if (path === '/__ctl/delete-channel') { S.channels = S.channels.filter((c) => c.id !== String(body.id)); for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === String(body.id)) delete S.voice[u]; return ok(); }
+  if (path === '/__ctl/latency') { S.latency = Number(body.ms) || 0; return ok({ ms: S.latency }); }
+  if (path === '/__ctl/calls') { const calls = S.calls; if (body.reset) S.calls = []; return ok({ calls }); }
+  if (path === '/__ctl/channel') {
+    const c = chan(String(body.id)); if (!c) return ok({ found: false });
+    if (body.name !== undefined) c.name = String(body.name);
+    if (body.user_limit !== undefined) c.user_limit = Number(body.user_limit);
+    if (body.lock !== undefined) { c.permission_overwrites = c.permission_overwrites.filter((o) => o.id !== GUILD); if (body.lock) c.permission_overwrites.push({ id: GUILD, type: 0, allow: '0', deny: String(CONNECT) }); }
+    return ok({ found: true });
+  }
   if (path === '/__ctl/fail') { S.fail = body.mode || null; return ok({ mode: S.fail }); }
   if (path === '/__ctl/state') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ...S, members: [...S.members], fail: S.fail })); return 200; }
   res.writeHead(404); res.end(); return 404;
@@ -195,7 +230,7 @@ async function ctl(path, body, res) {
 // The Gateway (ws://127.0.0.1:<port>/gateway): Hello, Identify, READY, GUILD_CREATE with everyone in voice, heartbeat
 // acks, and a VOICE_STATE_UPDATE for every change to who is in voice, however it happened (control API or a bot move).
 // Control: /__ctl/gateway { close: <code> } drops every connection with that code; /__ctl/gateway {} reports counts.
-const GW = { clients: new Set(), identifies: 0, presenceIdentifies: 0, asked: [], sent: {}, seq: 0, refuse: 0 };
+const GW = { clients: new Set(), identifies: 0, presenceIdentifies: 0, asked: [], sent: {}, chans: {}, seq: 0, refuse: 0 };
 const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), bot: u === BOT } });
 const voiceOf = (u) => ({ guild_id: GUILD, user_id: u, channel_id: S.voice[u]?.channel_id ?? null, ...stateOf(u), member: memberOf(u) });
 const presenceOf = (u) => ({ user: { id: u }, guild_id: GUILD, status: S.presence[u]?.status ?? 'offline', activities: S.presence[u]?.activities ?? [], client_status: {} });
@@ -207,6 +242,13 @@ function syncGateway() {
     for (const ws of GW.clients) if (ws.identified) gwSend(ws, { op: 0, t: 'VOICE_STATE_UPDATE', s: ++GW.seq, d: voiceOf(u) });
   }
   GW.sent = now;
+  const chans = Object.fromEntries(S.channels.filter((c) => c.type === 2).map((c) => [c.id, JSON.stringify({ ...c, guild_id: GUILD })]));
+  for (const id of new Set([...Object.keys(chans), ...Object.keys(GW.chans)])) {
+    if (chans[id] === GW.chans[id]) continue;
+    const t = !chans[id] ? 'CHANNEL_DELETE' : GW.chans[id] ? 'CHANNEL_UPDATE' : 'CHANNEL_CREATE';
+    for (const ws of GW.clients) if (ws.identified) gwSend(ws, { op: 0, t, s: ++GW.seq, d: JSON.parse(chans[id] ?? GW.chans[id]) });
+  }
+  GW.chans = chans;
 }
 const wss = new WebSocketServer({ noServer: true });
 wss.on('connection', (ws) => {
@@ -223,7 +265,7 @@ wss.on('connection', (ws) => {
       ws.identified = true; ws.presence = m.d.intents === 385; GW.presenceIdentifies += ws.presence ? 1 : 0;
       gwSend(ws, { op: 0, t: 'READY', s: ++GW.seq, d: { v: 10, session_id: 'mock', guilds: [{ id: GUILD, unavailable: true }] } });
       const us = Object.keys(S.voice);
-      gwSend(ws, { op: 0, t: 'GUILD_CREATE', s: ++GW.seq, d: { id: GUILD, voice_states: us.map((u) => ({ user_id: u, channel_id: S.voice[u].channel_id, ...stateOf(u) })), members: [memberOf(BOT), ...us.map(memberOf)], ...(ws.presence ? { presences: Object.keys(S.presence).map(presenceOf) } : {}) } });
+      gwSend(ws, { op: 0, t: 'GUILD_CREATE', s: ++GW.seq, d: { id: GUILD, channels: S.channels, voice_states: us.map((u) => ({ user_id: u, channel_id: S.voice[u].channel_id, ...stateOf(u) })), members: [memberOf(BOT), ...us.map(memberOf)], ...(ws.presence ? { presences: Object.keys(S.presence).map(presenceOf) } : {}) } });
     }
     // Request Guild Members for named users: their presence comes back only with the Presence intent.
     if (m.op === 8 && ws.identified) {
@@ -251,7 +293,7 @@ const server = http.createServer(async (req, res) => {
     else if (S.fail === 'down') { /* hang past every timeout, then drop */ await new Promise((r) => setTimeout(r, 15_000)); res.destroy(); status = 0; }
     else if (S.fail === '429') { res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' }); res.end(JSON.stringify({ message: 'You are being rate limited.', retry_after: 1, global: false })); status = 429; }
     else if (S.fail === '500') { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: 'Internal Server Error' })); status = 500; }
-    else status = await api(req.method, path, body, res);
+    else { S.calls.push(`${req.method} ${path}`); if (S.latency) await new Promise((r) => setTimeout(r, S.latency)); status = await api(req.method, path, body, res); }
   } catch (e) { try { res.writeHead(500); res.end(String(e)); } catch { /* */ } status = 500; }
   syncGateway();
   log(req.method, u.pathname, status);

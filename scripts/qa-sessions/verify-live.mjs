@@ -11,131 +11,9 @@
 // It seeds KV links (dc:u:/dc:d:) for three fixtures, resets only rows of the four QA fixtures, and removes the dc:room:*
 // keys of the sessions it made. Logins are cached in /tmp/qa-sl/. Takes about 3 minutes (waits out the 8 s call memo and
 // the 20 s status memo only where needed). Exit 1 on any FAIL.
-import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-const require = createRequire(import.meta.url);
-const { request } = require('playwright');
+import { BASE, MOCK, UID, GUILD, DISCORD_INVITE, DC, ALL_BOT, NO_ROLES, CONNECT, check, eq, sleep, sql, kvPut, kvDel, kvList, linkMember, ctl, mockState, voice, voiceChannels, gwCtl, listenAs, ctxFor, get, post, act, active, room, until, startNow, reset, made, PID, ROOT, wrangler, score, prepare } from './lib-live.mjs';
 
-const BASE = process.env.BASE || 'http://localhost:8792';
-const MOCK = process.env.MOCK || 'http://127.0.0.1:8793';
-const ROOT = new URL('../..', import.meta.url).pathname;
-const CRED = JSON.parse(fs.readFileSync(new URL('../qa-profiles/owner.json', import.meta.url)));
-const STATE = process.env.QA_STATE || '/tmp/qa-sl';
-const UID = (h) => 'qa-u-' + h;
-const QA = ['bogo-fixture', 'producer-test', 'writer-test', 'demos-test'].map(UID);
-const inQa = `(${QA.map((u) => `'${u}'`).join(',')})`;
-const GUILD = '800000000000000001';
-const DISCORD_INVITE = (fs.readFileSync(path.join(ROOT, 'src/data/site.ts'), 'utf8').match(/DISCORD_INVITE = '([^']+)'/) || [])[1];
-const DC = { 'bogo-fixture': '700000000000000001', 'producer-test': '700000000000000002', 'writer-test': '700000000000000003' };
-const ALL_BOT = String((1n << 10n) | (1n << 20n) | (1n << 4n) | (1n << 0n) | (1n << 28n) | (1n << 24n));
-const NO_ROLES = String((1n << 10n) | (1n << 20n) | (1n << 4n) | (1n << 0n) | (1n << 24n));
-const CONNECT = 1n << 20n;
-
-let fails = 0, passes = 0;
-function check(name, ok, detail = '') {
-  if (ok) passes++; else fails++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : detail ? '  [' + detail + ']' : ''}`);
-}
-const eq = (name, got, want) => check(name, Array.isArray(want) ? want.includes(got) : got === want, `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const wrangler = (args) => execFileSync('npx', ['wrangler', ...args], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
-
-function sql(statements, json = false) {
-  const f = path.join(os.tmpdir(), `qa-sl-${process.pid}-${Math.random().toString(36).slice(2)}.sql`);
-  fs.writeFileSync(f, statements.join(';\n') + ';\n');
-  try {
-    const out = wrangler(['d1', 'execute', 'opus-db', '--local', '--file', f, ...(json ? ['--json'] : [])]);
-    if (!json) return null;
-    return JSON.parse(out.slice(out.indexOf('['))).flatMap((r) => r.results ?? []);
-  } finally { fs.rmSync(f, { force: true }); }
-}
-const kvPut = (k, v) => wrangler(['kv', 'key', 'put', '--local', '--binding', 'WAITLIST', k, typeof v === 'string' ? v : JSON.stringify(v)]);
-const kvDel = (k) => { try { wrangler(['kv', 'key', 'delete', '--local', '--binding', 'WAITLIST', k]); } catch { /* absent */ } };
-const kvList = (prefix) => { try { const o = wrangler(['kv', 'key', 'list', '--local', '--binding', 'WAITLIST', '--prefix', prefix]); return JSON.parse(o.slice(o.indexOf('['))).map((k) => k.name); } catch { return []; } };
-const linkDoc = (h, extra = {}) => ({ id: DC[h], name: h.split('-')[0] + '_dc', at: 1, ...extra });
-const linkMember = (h, extra) => { kvPut('dc:u:' + UID(h), linkDoc(h, extra)); kvPut('dc:d:' + DC[h], UID(h)); };
-
-// ---- mock control ----
-const ctl = async (p, body = {}) => (await fetch(MOCK + '/__ctl/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-const mockState = async () => (await fetch(MOCK + '/__ctl/state', { method: 'POST' })).json();
-const voice = (h, channel, extra = {}) => ctl('voice', { user: DC[h], channel, ...extra });
-const voiceChannels = (st) => st.channels.filter((c) => c.type === 2);
-
-// ---- the listener (Discord Gateway, simulated by the mock) ----
-const gwCtl = async (body = {}) => (await fetch(MOCK + '/__ctl/gateway', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-const { WebSocket: NodeWS } = createRequire(import.meta.url)('ws');
-/** Open the Session page's "the call changed" socket as this member. Resolves { status } when refused, else { ws, got: [] }. */
-async function listenAs(c, id, origin = BASE) {
-  const cookies = c ? (await c.storageState()).cookies.map((k) => k.name + '=' + k.value).join('; ') : '';
-  return new Promise((done) => {
-    const ws = new NodeWS(BASE.replace(/^http/, 'ws') + '/api/sessions/socket?id=' + encodeURIComponent(id), { headers: { origin, ...(cookies ? { cookie: cookies } : {}) } });
-    const got = [];
-    ws.on('message', (d) => got.push(String(d)));
-    ws.on('open', () => done({ ws, got }));
-    ws.on('unexpected-response', (_q, r) => done({ status: r.statusCode }));
-    ws.on('error', () => done({ status: 0 }));
-  });
-}
-
-// ---- http ----
-const text = async (r) => { try { return await r.text(); } catch { return ''; } };
-async function ctxFor(h) {
-  fs.mkdirSync(STATE, { recursive: true });
-  const file = `${STATE}/${h}.json`;
-  if (fs.existsSync(file)) {
-    const c = await request.newContext({ baseURL: BASE, storageState: file, extraHTTPHeaders: { origin: BASE }, maxRedirects: 0 });
-    if ((await c.get('/api/messages/unread')).ok()) return c;
-    await c.dispose();
-  }
-  const c = await request.newContext({ baseURL: BASE, extraHTTPHeaders: { origin: BASE }, maxRedirects: 0 });
-  const r = await c.post('/api/auth/login', { data: CRED.logins?.[h] ?? CRED.owner });
-  if (!r.ok()) throw new Error(`login ${h}: ${r.status()} ${await text(r)}`);
-  await c.storageState({ path: file });
-  return c;
-}
-const timed = async (fn) => { const t = Date.now(); const v = await fn(); return { ...v, ms: Date.now() - t }; };
-const get = (c, u) => timed(async () => { const r = await c.get(u, { timeout: 60_000 }); const t = await text(r); let j = null; try { j = JSON.parse(t); } catch { /* */ } return { s: r.status(), t, j, h: r.headers() }; });
-const post = (c, u, data) => timed(async () => { const r = await c.post(u, { data, timeout: 60_000 }); const t = await text(r); let j = null; try { j = JSON.parse(t); } catch { /* */ } return { s: r.status(), j, t, h: r.headers() }; });
-const act = (c, id, action, userId) => post(c, `/api/sessions/${id}`, { action, userId });
-const active = async (c) => (await get(c, '/api/sessions/active')).j?.session ?? null;
-const room = async (c, id) => (await get(c, `/api/sessions/${id}`)).j;
-async function until(fn, ms = 14_000, step = 1000) {
-  const end = Date.now() + ms; let v;
-  while (Date.now() < end) { v = await fn(); if (v) return v; await sleep(step); }
-  return fn();
-}
-const startNow = (c, title, extra = {}) => post(c, '/api/sessions', { title, where: 'remote', now: true, spots: 4, address: DISCORD_INVITE, visibility: 'public', ...extra });
-
-function reset() {
-  sql([
-    `DELETE FROM open_session_invites WHERE session_id IN (SELECT id FROM open_sessions WHERE host_user_id IN ${inQa})`,
-    `DELETE FROM open_session_joins WHERE session_id IN (SELECT id FROM open_sessions WHERE host_user_id IN ${inQa}) OR user_id IN ${inQa}`,
-    `DELETE FROM open_sessions WHERE host_user_id IN ${inQa}`,
-    `DELETE FROM notifications WHERE user_id IN ${inQa}`,
-    `DELETE FROM rate_limits WHERE key LIKE 'osession%' OR key LIKE 'discord-%'`,
-  ]);
-}
-const made = [];
-
-console.log(`BASE ${BASE}  MOCK ${MOCK}  invite ${DISCORD_INVITE}`);
-try { const r = await fetch(MOCK + '/__ctl/state', { method: 'POST' }); if (!r.ok) throw new Error(String(r.status)); } catch (e) { console.error('The mock Discord is not running:', e.message); process.exit(2); }
-await ctl('reset');
-await ctl('bot-perms', { permissions: ALL_BOT });
-for (const h of Object.keys(DC)) await ctl('member', { user: DC[h], in: true, name: h.split('-')[0] + '_dc' });
-reset();
-for (const k of kvList('dc:room:')) kvDel(k);
-kvDel('dc:bot');
-for (const h of Object.keys(DC)) linkMember(h);
-kvPut('dc:all', Object.keys(DC).map((h) => [UID(h), DC[h]]));
-kvDel('dc:u:' + UID('demos-test'));
-kvPut('status:v1', { off: [], quiet: [], conn: [], notes: {} });
-const profiles = Object.fromEntries(sql([`SELECT id, owner_user_id FROM profiles WHERE owner_user_id IN ${inQa} AND kind = 'musician'`], true).map((r) => [r.owner_user_id, r.id]));
-const PID = (h) => profiles[UID(h)];
-
-const B = await ctxFor('bogo-fixture'), P = await ctxFor('producer-test'), W = await ctxFor('writer-test'), M = await ctxFor('demos-test');
+const { B, P, W, M } = await prepare();
 // Make sure the local KV seeded from the CLI is what the running Worker reads.
 {
   const a = await get(B, '/api/sessions/active');
@@ -153,8 +31,10 @@ let st = await mockState();
 const rooms1 = voiceChannels(st).filter((c) => c.name.toLowerCase().includes('qa'));
 check('1 a voice channel for it exists in the mock', rooms1.length === 1, `voice channels: ${voiceChannels(st).map((c) => c.name).join('|')}`);
 const CH = rooms1[0]?.id;
-const addr = q1(`SELECT address FROM open_sessions WHERE id = '${SID}'`)?.address ?? '';
+// The invitation follows the start by a moment, so nobody waits for it.
+const addr = (await until(async () => { const x = q1(`SELECT address FROM open_sessions WHERE id = '${SID}'`)?.address ?? ''; return x && x !== DISCORD_INVITE ? x : null; }, 6000, 500)) ?? '';
 function q1(s) { return sql([s], true)[0] ?? null; }
+st = await mockState();
 check('1 the session address became a discord.gg invite for that room', /^https:\/\/discord\.gg\/\w+$/.test(addr) && addr !== DISCORD_INVITE && st.invites.some((i) => addr.endsWith(i.code) && i.channel_id === CH), addr);
 check('1 the channel sits under a Sessions category', !!st.channels.find((c) => c.id === CH)?.parent_id);
 
@@ -270,15 +150,14 @@ eq('5 /api/status mark for the host has k:1', mk?.k, 1);
 // ============ 6. locked room ============
 console.log('\n--- 6. locked room ---');
 const w1 = await act(W, SID, 'join');
-eq('6 writer cannot ask to join a locked room: 409', w1.s, 409);
-check('6 message mentions locked', /locked/i.test(w1.j?.error ?? w1.t), w1.t.slice(0, 160));
+eq('6 writer can knock on a locked room: 200', w1.s, 200);
+eq('6 ...which lets nobody in: role is asked', w1.j?.room?.role, 'asked');
 const wv = await voice('writer-test', CH);
 check('6 the mock refuses the writer\'s voice join', wv.ok === false && wv.reason === 'locked', JSON.stringify(wv));
 const pv = await voice('producer-test', CH);
 check('6 the accepted member can rejoin voice', pv.ok === true, JSON.stringify(pv));
 await voice('producer-test', CH, { self_mute: false });
 eq('6 unlock: 200', (await act(B, SID, 'unlock')).s, 200);
-eq('6 writer can now ask to join: 200', (await act(W, SID, 'join')).s, 200);
 eq('6 room reads locked false', (await room(B, SID)).locked, false);
 
 // ============ 8. Discord failing ============
@@ -359,7 +238,7 @@ eq('11 host removes the member: 200', (await act(B, SID, 'remove', UID('producer
 eq('11 the member\'s active session is null', await active(P), null);
 st = await mockState();
 check('11 the mock disconnected them from the channel', !st.voice[DC['producer-test']]);
-check('11 their overwrite was removed', !st.channels.find((c) => c.id === CH).permission_overwrites.some((o) => o.id === DC['producer-test']));
+check('11 their way in became a closed door', st.channels.find((c) => c.id === CH).permission_overwrites.some((o) => o.id === DC['producer-test'] && (BigInt(o.deny) & CONNECT) !== 0n && (BigInt(o.allow) & CONNECT) === 0n));
 eq('11 host unlocks: 200', (await act(B, SID, 'unlock')).s, 200);
 
 // ============ 12. posts removed ============
@@ -389,7 +268,8 @@ console.log('\n--- 7. channel deleted in Discord ---');
 const s7 = await startNow(B, 'QA Gone Room ' + Date.now().toString(36)); made.push(s7.j?.id);
 eq('7 (setup) new session: 200', s7.s, 200);
 st = await mockState();
-const row7 = q1(`SELECT address FROM open_sessions WHERE id = '${s7.j?.id}'`);
+const row7 = await until(async () => { const x = q1(`SELECT address FROM open_sessions WHERE id = '${s7.j?.id}'`); return x?.address && x.address !== DISCORD_INVITE ? x : null; }, 6000, 500);
+st = await mockState();
 const code7 = (row7?.address ?? '').split('/').pop();
 const ch7 = st.invites.find((i) => i.code === code7)?.channel_id;
 check('7 (setup) found its channel', !!ch7, row7?.address);
@@ -413,18 +293,12 @@ eq('10e GET /api/sessions/<id> for the outsider says gone', (await room(W, SECRE
 eq('10e the session page is 404 for the outsider', (await get(W, `/sessions/${SECRET}`)).s, 404);
 eq('10e the Session socket is 404 for the outsider', (await listenAs(W, SECRET)).status, 404);
 
-// ============ 14. non-Discord path ============
-console.log('\n--- 14. host\'s own link ---');
+// ============ 14. an outside link is never used ============
+console.log('\n--- 14. outside link ---');
 const s14 = await startNow(B, 'QA Own Link ' + Date.now().toString(36), { address: 'https://example.com/call' }); made.push(s14.j?.id);
-eq('14 a remote session with the host\'s own link: 200', s14.s, 200);
-const j14 = await act(M, s14.j?.id, 'join');
-eq('14 a member with NO Discord link can ask to join (no 403)', j14.s, 200);
-eq('14 host accepts', (await act(B, s14.j?.id, 'accept', UID('demos-test'))).s, 200);
-const a14 = await active(B);
-check('14 host active is this session', a14?.id === s14.j?.id, a14?.id);
-eq('14 locked is null', a14?.locked, null);
-eq('14 call is null', a14?.call, null);
-eq('14 member active role in', (await active(M))?.role, 'in');
+eq('14 a remote session sent with an outside link: 200', s14.s, 200);
+check('14 the link is not kept', !(q1(`SELECT address FROM open_sessions WHERE id = '${s14.j?.id}'`)?.address ?? '').includes('example.com'));
+eq('14 a member with NO Discord link is asked to connect: 403', (await act(M, s14.j?.id, 'join')).s, 403);
 
 // ============ 15. Discord refuses the listener for good: nothing breaks ============
 console.log('\n--- 15. listener refused ---');
@@ -464,5 +338,5 @@ if (process.env.SLEEP === '1') {
 for (const id of made.filter(Boolean)) kvDel('dc:room:' + id);
 await act(B, s14.j?.id, 'cancel').catch(() => undefined);
 reset();
-console.log(`\n${passes} PASS, ${fails} FAIL`);
-process.exit(fails ? 1 : 0);
+console.log(`\n${score.passes} PASS, ${score.fails} FAIL`);
+process.exit(score.fails ? 1 : 0);
