@@ -1,0 +1,71 @@
+---
+/**
+ * The new profile header and the calmer app around it, to try before anything reaches production (Bogo 2026-12-25:
+ * "Explore circular and rounded-square avatars before deciding"; "both light and dark"). The frame is the real component
+ * and the real shell with example people. "Use on this preview" puts a choice on this browser's own Opus preview.
+ * ?t=dark|light &f=circle &id=own|bright|none|long &s=top|home|… &w=phone|desktop &before=1. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/discover.css';
+import '@/styles/lab/profile-top.css';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+import { EXAMPLES } from '@/data/lab/profile-top';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
+const theme = q.get('t') === 'light' ? 'light' : 'dark';
+const GROUPS = [
+  ['f', 'Picture', [['', 'Rounded'], ['circle', 'Circle']]],
+  ['t', 'Theme', [['dark', 'Dark'], ['light', 'Light']]],
+  ['w', 'Screen', [['phone', 'Phone'], ['desktop', 'Desktop']]],
+  ['before', 'App', [['', 'New'], ['1', 'Before']]],
+] as const;
+const SCREENS = [...Object.entries(EXAMPLES).map(([k, e]) => ['top:' + k, e.tab]), ['home:', 'Home'], ['messages:', 'Messages'], ['settings:', 'Settings'], ['sounds:', 'Sounds']];
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Profile header · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="pt">
+    <header class="pt__top"><h1>Profile header</h1><p>Example people, real component. Nothing here is saved.</p></header>
+    <div class="pt__opts">
+      <div class="pt__scr" role="group" aria-label="What to look at">{SCREENS.map(([k, n]) => <button class="dv-chip" type="button" data-scr={k}>{n}</button>)}</div>
+      {GROUPS.map(([k, n, o]) => <div class="tabs" role="group" aria-label={n}>{o.map(([v, t]) => <button class="tabs__tab" type="button" data-k={k} data-v={v}>{t}</button>)}</div>)}
+    </div>
+    <div class="pt__stage"><iframe title="Preview" data-c={PICK}></iframe></div>
+    <footer class="pt__foot"><button class="btn-app" type="button" data-wear>Use on this preview</button><p role="status" data-say>Puts the picture shape and the app finish you chose here on your own preview, in this browser only.</p></footer>
+    <script>
+      const frame = document.querySelector('iframe')!, stage = document.querySelector<HTMLElement>('.pt__stage')!, say = document.querySelector<HTMLElement>('[data-say]')!;
+      const q = new URLSearchParams(location.search), v = { f: q.get('f') === 'circle' ? 'circle' : '', t: q.get('t') === 'light' ? 'light' : 'dark', w: q.get('w') ?? (innerWidth > 900 ? 'desktop' : 'phone'), before: q.get('before') === '1' ? '1' : '', scr: q.get('s') && q.get('s') !== 'top' ? q.get('s') + ':' : 'top:' + (q.get('id') || 'own') } as Record<string, string>;
+      const size = () => { const w = v.w === 'desktop' ? 1360 : 390, h = v.w === 'desktop' ? 860 : 800, k = Math.min(1, stage.clientWidth / w); frame.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});margin-bottom:${-h * (1 - k)}px;margin-right:${-w * (1 - k)}px`; };
+      const draw = (load = true) => {
+        document.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => b.setAttribute('aria-selected', String(v[b.dataset.k!] === b.dataset.v)));
+        document.querySelectorAll<HTMLElement>('[data-scr]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scr === v.scr)));
+        document.documentElement.dataset.theme = v.t; stage.dataset.w = v.w; size();
+        const [s, id] = v.scr!.split(':'), p = new URLSearchParams({ s: s!, id: id ?? '', t: v.t!, n: '3' });
+        if (v.f) p.set('f', v.f); if (v.before) p.set('before', '1');
+        if (load) frame.src = '/lab/identity/frame?' + p + '&c=' + frame.dataset.c;
+        const a = new URLSearchParams({ s: s!, id: id ?? '', t: v.t!, w: v.w! }); if (v.f) a.set('f', v.f); if (v.before) a.set('before', '1');
+        history.replaceState(null, '', '?' + a);
+      };
+      document.addEventListener('click', (e) => {
+        const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
+        if (b.dataset.k) { v[b.dataset.k] = b.dataset.v!; draw(b.dataset.k !== 'w'); }
+        if (b.dataset.scr) { v.scr = b.dataset.scr; draw(); }
+        if (b.hasAttribute('data-wear')) {
+          const keep = '; path=/; samesite=lax; max-age=';
+          document.cookie = 'opus_face=circle' + keep + (v.f ? 1209600 : 0); document.cookie = 'opus_shell=today' + keep + (v.before ? 1209600 : 0);
+          say.innerHTML = 'Done, in this browser only. <a class="link" href="/me">Open your profile</a>';
+        }
+      });
+      // A place pressed in the frame's own bars is shown here too.
+      addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusLab === 'go' && document.querySelector(`[data-scr="${CSS.escape(e.data.s)}:"]`)) { v.scr = e.data.s + ':'; draw(); } });
+      addEventListener('resize', size); draw();
+    </script>
+  </body>
+</html>

@@ -549,12 +549,22 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Shell scripts run once: anything they wire inside `<main>` must listen for `opus:page` (the theme choice in Settings was dead after moving between pages until this).
 - Checks: `scripts/qa-mobile/shell.mjs`, `tests/material.test.ts`. Chromium only; Safari and a real iPhone are not verified.
 
+## Profile header and the calmer shell (Bogo 2026-12-25; PREVIEW ONLY until he approves; full detail `docs/profile-header.md`)
+- His words: "maturity of Claude, the interaction quality of ChatGPT, the material sophistication of Apple and the creative atmosphere of a world-class recording studio"; "The banner should feel like part of the environment"; "Do not introduce new public statistics simply because they appear in the mockup"; "Do not revert to the existing generic profile composition."
+- **One header**: `ProfileTop.astro` (`.pf-bn`, `.pf-hd`, `.pf-st`). Picture beside the name, then roles, city, Works / Connections / Mutuals with availability, biography. No follower counts. Where this differs from any profile text in this file, it wins.
+- **Words over a picture** go through `profile-stage.ts` (measured brightness, 4.5:1). Never a fixed dark band.
+- **The shell** is `look-calm.css`: titles at 500, lists without boxes, one strong thing per screen. Do not put boxes back around `.rows`.
+- My choices, unconfirmed: a rounded-square picture on a person's own page and circles in every list; the tagline moves to About when there is a biography.
+- PR 119 also rebuilds the header and must be fitted to this one.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-25 (12:50 PM CT): Bogo sent a profile header mockup and named ChatGPT and Claude as references, both themes, preview first (Part 1, "Profile header and the calmer shell").
 
 - 2026-12-25 (12:40 PM CT): Bogo put native operating system integration on the long-term roadmap (Part 1, "Native integration"). My proposals, unconfirmed: a Capacitor shell with SwiftUI for the system surfaces, the four stages, private by default on a locked phone.
 

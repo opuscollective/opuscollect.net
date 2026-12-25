@@ -8,8 +8,8 @@ import { arriveFrom, onScreen, spot, type Spot } from './object';
 const FACE = '.ptr__pic, .person__pic, .on-p__pic, .ms-pic, .fp__av, .wt__pic, img';
 const PORTRAIT = '.pf-hd__av:not(.st-blank)';
 const faceIn = (a: Element) => { const f = a.matches(FACE) ? a : a.querySelector(FACE); return f instanceof HTMLElement && !f.matches('.st-blank, .skel') ? f : null; };
-/** Two pictures of one person: both round, or neither. */
-const alike = (a: Spot, b: Spot) => Math.abs(a.w / a.h - b.w / b.h) < 0.05 && (a.r >= a.w * 0.45) === (b.r >= b.w * 0.45);
+/** Two pictures of one shape can be one picture on its way; a round one opens into the portrait's rounded square as it goes. */
+const alike = (a: Spot, b: Spot) => Math.abs(a.w / a.h - b.w / b.h) < 0.05;
 
 let went: { path: string; el: HTMLElement; s: Spot; at: number } | null = null; // a face that was pressed
 let left: { path: string; s: Spot; near: Spot | null } | null = null; // a profile being left

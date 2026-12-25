@@ -2,7 +2,7 @@
  * The light a picture gives the page, made once instead of blurred live. A cover is read at 32 by 32, blurred and coloured
  * up there, and that tiny picture is what the page stretches: the same soft light as a 44px blur, with nothing for the
  * phone to work out again as the page scrolls. A picture this page may not read gives no light.
- *   .atmos i, .hj-amb i   the page's own light (background-image)
+ *   .atmos i, .hj-amb i   the page's own light (background-image); .pf-bn i, a profile's with no banner
  *   .fa, .fr              an audio post's (--fa-art)
  *   .ft__amb img          a profile's featured release (src)
  */
@@ -52,7 +52,7 @@ function draw(el: HTMLElement): void {
     el.dataset.soft = '';
   });
 }
-const WHAT = '.atmos i, .hj-amb i, .fa, .fr, .ft__amb img';
+const WHAT = '.atmos i, .pf-bn i, .hj-amb i, .fa, .fr, .ft__amb img';
 export function startAmbient(): void {
   const main = document.getElementById('main');
   if (!main) return;

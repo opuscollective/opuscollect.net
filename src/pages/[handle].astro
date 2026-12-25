@@ -3,8 +3,7 @@ import RecentMark from '@/components/ui/RecentMark.astro';
 import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import Atmosphere from '@/components/ui/Atmosphere.astro';
-import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import ProfileTop, { type Stat } from '@/components/profile/ProfileTop.astro';
 import Person from '@/components/ui/Person.astro';
 import { facesHtml, facePic } from '@/lib/person';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
@@ -38,7 +37,7 @@ import '@/styles/sounds.css';
 import { profileDemos } from '@/server/demos';
 import { getAvailability, publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
-import { AVAIL_STATUS, typeLabel } from '@/lib/availability';
+import { AVAIL_STATUS, AVAIL_STATUS_HINT, typeLabel } from '@/lib/availability';
 import RequestSession from '@/components/profile/RequestSession.astro';
 import ProfileEditor from '@/components/profile/ProfileEditor.astro';
 import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
@@ -339,15 +338,12 @@ const sideHas = (!portfolioMode && shots.length > 0 && sec('photos')) || hasPeop
 const hasSide = !!p.bio || facts.length > 0 || hasLinks || sideHas;
 const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
 const hasMain = showPortfolio || showReel || (show('works') && works.length > 0) || (show('credits') && creditN > 0) || (demos.length > 0 && sec('demos')) || (stream.length > 0 && sec('posts')) || (social && sec('posts') && (hasPosts || isOwner)) || ahead.length > 0 || !!live || !!featDemo || !!featCredit || !!featHl;
-const BIO_CLAMP = 320;
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
 // ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
-// The header carries the bio (the tagline stands in when there is no bio); About keeps the facts.
-// With the feed on, About also carries the short bio itself (the owner's brief for this pass).
-const aboutBio = feedOn ? p.bio.trim() : '';
+// The header carries their own words (Bogo 2026-12-25); the one-line tagline, when there is a bio too, opens About.
+const bio = p.bio.trim(), tagline = (page.tagline ?? '').trim();
+const aboutBio = bio && tagline && tagline !== bio ? tagline : '';
 const aboutShown = !!aboutBio || facts.length > 0 || hasLinks || !!artistRow || factsMore.some((f) => f.k !== 'On Opus since');
-const headBio = ((feedOn && aboutBio ? page.tagline : p.bio || page.tagline) || '').trim();
-const HEAD_BIO = 190;
 // Tabs, only for what has something in it (Bogo: "Avoid adding tabs that lead to empty or unfinished experiences").
 const worksN = (show('works') ? works.length : 0) + (show('credits') ? creditN : 0);
 const photosTitle = portfolioMode ? portfolioTitle : 'Photos';
@@ -362,6 +358,22 @@ const tabs = [
 ];
 const tabbed = tabs.length > 1;
 const hasTab = (id: string) => tabs.some((t) => t.id === id);
+// Their numbers: what they made or worked on (each once), who they are connected to, and who you both know. No follower
+// count: following is private (Bogo 2026-12-22). A hidden section is not counted.
+const songKey = (t: string, a?: string | null) => (t + '|' + (a ?? '')).toLowerCase().trim();
+const statWorks = new Set([...(show('works') ? works.map((x) => songKey(x.title, x.artist)) : []), ...(show('credits') ? [...creditRows.map((x) => songKey(x.title, x.artist)), ...p.credits.map((c) => songKey(c.title, c.artist))] : [])]).size;
+const topStats: Stat[] = [
+  ...(statWorks > 0 ? [{ n: statWorks, label: statWorks === 1 ? 'Work' : 'Works', tab: hasTab('works') ? 'works' : undefined }] : []),
+  ...(viewer && (connN > 0 || isOwner) ? [{ n: connN, label: connN === 1 ? 'Connection' : 'Connections', href: isOwner ? '/network' : undefined }] : []),
+  ...(shared.mutualCount > 0 ? [{ n: shared.mutualCount, label: shared.mutualCount === 1 ? 'Mutual' : 'Mutuals', sheet: shared.mutuals.length > 0 ? 'pf-mutuals' : undefined }] : []),
+];
+const topStatus = editing ? null
+  : isOwner && reqReady ? (ownAvail && ownAvail.types.length > 0
+    ? { label: AVAIL_STATUS[ownAvail.status], on: ownAvail.status === 'open' || ownAvail.status === 'inquiry', as: 'set' as const, href: '/account/availability' }
+    : { label: 'Set availability', on: false, as: 'link' as const, href: '/account/availability' })
+  : !isOwner && availShown && sec('availability') ? { label: availShown.statusLabel, on: availShown.mode !== 'connections-only', as: canRequest ? 'ask' as const : 'say' as const } : null;
+const topStatuses = ownAvail ? (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL_STATUS)[]).map((k) => ({ key: k, label: AVAIL_STATUS[k], hint: AVAIL_STATUS_HINT[k], on: k === ownAvail.status })) : [];
+const stageLight = works.find((x) => x.cover)?.cover ?? ownPhoto;
 // Overview: a curated introduction. A few of each, never the whole list, never the featured work twice.
 const OV_WORKS = 4, OV_CREDITS = 3, OV_SOUNDS = 3, OV_PHOTOS = 6;
 const ovDisco = discoList.filter((x) => x.id !== featItem?.id).slice(0, OV_WORKS);
@@ -391,133 +403,82 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class="mp pf" style={look.css}>
-    <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />
     <div class:list={['op', { 'is-editing': editing, 'has-banner': !!banner }]}>
-      {/* The member's own banner, shown sharp and whole across the top; they choose which band shows (bannerY). */}
-      {banner && (
-        <div class="pf-bn">
-          <img src={banner} alt="" width="1600" height="400" decoding="async" fetchpriority="high" style={`object-position:50% ${page.bannerY}%`} />
-        </div>
-      )}
-      {/* Identity, stacked (Bogo 2026-12-19): the name with its check, @username, the one profession, the bio,
-          then where they are as a quiet door into World. The portrait overlaps the banner; actions sit beside it on
-          desktop and as one row under the identity on phones. */}
-      <header class:list={['pf-hd', { 'has-bn': !!banner }]}>
-        <div class="pf-hd__top">
-          <div class:list={['pf-hd__av', { 'is-art': !ownPhoto && !!hero, 'st-blank': !hero }]} data-pid={p.id} data-face style={`view-transition-name:pf-${p.handle}`}>
-            {hero
-              ? <img src={hero} alt={ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`} width="160" height="160" decoding="async" fetchpriority={banner ? "auto" : "high"} />
-              : <span class="sr-only">No photo yet</span>}
-          </div>
-          <div class:list={['pf-hd__act', { 'is-ed': editing, 'has-follow': canFollow }]}>
-            {editing ? (
-              <>
-                <a class="btn-app btn-app--soft" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
-                <button class="btn-app" type="button" data-ed-save>Save</button>
-              </>
-            ) : isOwner ? (
-              <>
-                <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
-                {reqReady && <a class="btn-app btn-app--soft pf-wide" href="/account/availability">Availability</a>}
-                <button class="btn-app btn-app--soft pf-slim" type="button" data-share data-guide="share-own">Share profile</button>
-                <details class="mp__more">
-                  <summary class="pf-more" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
-                  <div>
-                    <button type="button" class="mp__more-plain pf-wide" data-share data-guide="share-own">Share profile</button>
-                    {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
-                    <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
-                    {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
-                  </div>
-                </details>
-              </>
-            ) : !viewer ? (
-              <>
-                {/* A visitor gets one way in; connecting and messaging are for members. */}
-                <a class="btn-app" href="/sign-up">Join Opus</a>
-                <a class="btn-app btn-app--soft" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
-              </>
-            ) : (
-              <>
-                {/* Follow is one-way and independent of Connect. */}
-                {canFollow && <button class:list={['btn-app', 'pf-follow', 'btn-app--soft']} type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'} title="Follow: see their posts. One-way.">{following ? 'Following' : 'Follow'}</button>}
-                {/* Connect, Message, ··· (Bogo 2026-12-21). Message becomes the primary once connected; Request session is in the menu and under Availability. */}
-                {rel?.state === 'connected' ? (
-                  <button class="btn-app pf-msg" type="button" data-message-handle={p.handle}>Message</button>
-                ) : rel?.state === 'none' ? (
-                  <>
-                    <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog" title="Connect: a mutual professional connection.">Connect</button>
-                    <button class="btn-app btn-app--soft pf-msg" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message" title="Connect first to message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
-                  </>
-                ) : rel?.state === 'sent' ? (
-                  <button class="btn-app btn-app--soft pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
-                ) : rel?.state === 'received' ? (
-                  <>
-                    <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
-                    <button class="btn-app btn-app--soft" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
-                  </>
-                ) : null}
-                <details class="mp__more">
-                  <summary class="pf-more" aria-label="More actions"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
-                  <div>
-                    {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request session</button>}
-                    <button type="button" class="mp__more-plain" data-share>Share profile</button>
-                    {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
-                    {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
-                    <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
-                    <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
-                  </div>
-                </details>
-              </>
-            )}
-          </div>
-        </div>
-        <div class="pf-hd__id">
-          <h1 class:list={['pf-hd__name', { 'is-long': p.displayName.length > 24, 'is-xlong': p.displayName.length > 36 }]}>
-            <span>{p.displayName}</span>
-            {p.verification === 'verified' && (
-              <details class="mp__vf">
-                <summary aria-label="Opus Verified. What it means"><VerifiedBadge size={20} /></summary>
-                <div role="note">
-                  <b>Opus Verified</b>
-                  <p>Given by Opus, one person at a time, for real creative work. It can’t be bought or applied for.</p>
-                </div>
-              </details>
-            )}
-          </h1>
-          <p class="pf-hd__user">@{p.handle}</p>
-          {(roles[0] || where) && <p class:list={['pf-hd__role', { 'is-where': !roles[0] }]}>{roles[0]}{where && <span class="pf-hd__city">{roles[0] && <i aria-hidden="true">·</i>}{worldCity ? <a href={cityHref(worldCity)}>{where}</a> : where}</span>}</p>}
-          {headBio && (
-            <div class:list={['pf-hd__bio', { 'is-long': headBio.length > HEAD_BIO }]} data-hbio>
-              <p>{headBio}</p>
-              {headBio.length > HEAD_BIO && <button type="button" class="pf-hd__bmore" data-hbio-more aria-expanded="false">more</button>}
-            </div>
+      <ProfileTop name={p.displayName} handle={p.handle} pid={p.id} verified={p.verification === 'verified'} own={isOwner && !editing}
+        face={hero ? { src: hero, art: !ownPhoto } : null}
+        stage={banner ? { kind: 'banner', src: banner, y: page.bannerY } : stageLight ? { kind: 'light', src: stageLight } : null}
+        roles={roles} place={where ? { label: where, href: worldCity ? cityHref(worldCity) : undefined, title: worldCity ? `${worldCity} in World` : undefined } : null}
+        stats={topStats} status={topStatus} statuses={topStatuses} note={followsYou && !isOwner ? 'Follows you' : undefined}
+        bio={bio || tagline} bioKind={bio ? 'bio' : 'tagline'}>
+        <Fragment slot="act">
+          {editing ? (
+            <>
+              <a class="btn-app btn-app--soft" href={`/${p.handle}`} data-ed-cancel>Cancel</a>
+              <button class="btn-app" type="button" data-ed-save>Save</button>
+            </>
+          ) : isOwner ? (
+            <a class="btn-app btn-app--soft" href={`/${p.handle}?edit=1`} aria-label="Edit profile">Edit</a>
+          ) : !viewer ? (
+            <>
+              {/* A visitor gets one way in; connecting and messaging are for members. */}
+              <a class="btn-app" href="/sign-up">Join Opus</a>
+              <a class="btn-app btn-app--soft" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
+            </>
+          ) : (
+            <>
+              {/* Connect is the one solid action, Message once connected; Follow is one-way and quiet. */}
+              {rel?.state === 'connected' ? (
+                <button class="btn-app pf-msg" type="button" data-message-handle={p.handle}>Message</button>
+              ) : rel?.state === 'none' ? (
+                <>
+                  <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog" title="Connect: a mutual professional connection.">Connect</button>
+                  <button class="btn-app btn-app--soft pf-msg" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message" title="Connect first to message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
+                </>
+              ) : rel?.state === 'sent' ? (
+                <button class="btn-app btn-app--soft pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
+              ) : rel?.state === 'received' ? (
+                <>
+                  <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
+                  <button class="btn-app btn-app--soft" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
+                </>
+              ) : null}
+              {canFollow && <button class:list={['btn-app', 'pf-follow', 'btn-app--soft']} type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'} title="Follow: see their posts. One-way.">{following ? 'Following' : 'Follow'}</button>}
+            </>
           )}
-          {where && (
-            <p class="pf-hd__loc">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>
-              {worldCity ? <a href={cityHref(worldCity)} title={`${worldCity} in World`}>{where}</a> : <span>{where}</span>}
-            </p>
-          )}
-          {viewer && (connN > 0 || isOwner || followsYou) && (
-            <p class="pf-hd__conn">
-              {(connN > 0 || isOwner) && (isOwner ? <a href="/network"><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</a> : <span><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</span>)}
-              {shared.mutualCount > 0 && <><i aria-hidden="true">·</i>{shared.mutuals.length > 0 ? <button class="pf-hd__mut" type="button" data-sheet-open="pf-mutuals" aria-haspopup="dialog"><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}<Fragment set:html={facesHtml(shared.mutuals, 3)} /></button> : <span class="pf-hd__mut"><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}</span>}</>}
-              {followsYou && !isOwner && <>{(connN > 0 || shared.mutualCount > 0) && <i aria-hidden="true">·</i>}<span>Follows you</span></>}
-            </p>
-          )}
-          {/* Phones: whether they are open to work is part of who they are, one tap from doing something about it. */}
-          {isOwner && !editing && reqReady ? (
-            <a class="pf-hd__av1" href="/account/availability"><i class:list={['pf-av__dot', { 'is-on': !!availShown }]} aria-hidden="true"></i>{availShown ? availShown.statusLabel : 'Set your availability'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.500 15 12l-5.500 5.500"/></svg></a>
-          ) : availShown && canRequest && sec('availability') && (
-            <button class="pf-hd__av1" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog"><i class:list={['pf-av__dot', { 'is-on': availShown.mode !== 'connections-only' }]} aria-hidden="true"></i>{availShown.statusLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.500 15 12l-5.500 5.500"/></svg></button>
-          )}
+        </Fragment>
+        <Fragment slot="more">
+          {editing ? null : isOwner ? (
+            <details class="mp__more">
+              <summary class="pf-more" aria-label="More" data-guide="share-own"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
+              <div>
+                <button type="button" class="mp__more-plain" data-share>Share profile</button>
+                {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
+                <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
+                {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
+              </div>
+            </details>
+          ) : viewer ? (
+            <details class="mp__more">
+              <summary class="pf-more" aria-label="More actions"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
+              <div>
+                {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request session</button>}
+                <button type="button" class="mp__more-plain" data-share>Share profile</button>
+                {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
+                {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
+                <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+                <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
+              </div>
+            </details>
+          ) : null}
+        </Fragment>
+        <Fragment slot="after">
           {shared.works.length > 0 && (
             <div class="mp__shared">
               <p>Together on {shared.works.slice(0, 2).map((w, i) => <>{i > 0 && ', '}<a href={`/r/${w.id}`}>{w.title}</a></>)}{shared.works.length > 2 && ` and ${shared.works.length - 2} more`}</p>
             </div>
           )}
-        </div>
-      </header>
+        </Fragment>
+      </ProfileTop>
       {editing && <ProfileEditor handle={p.handle} page={page} todo={todo} reqReady={reqReady}
         releases={works.map((x) => ({ id: x.id, title: x.title, sub: [RELEASE_KINDS[(kindOf.get(x.id) ?? 'single') as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ') }))}
         credits={creditRows.map((x) => ({ id: x.id, title: x.title, sub: [x.artist, x.roles.join(', ')].filter(Boolean).join(' · ') }))}
@@ -848,7 +809,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             {aboutShown && (
               <section class="pf-about pf-sec pf-sec--s" aria-label={`About ${p.displayName}`} data-about>
                 <div class="pf-sec__h"><h2>About</h2></div>
-                {aboutBio && <div class:list={['pf-bio', { 'is-long': aboutBio.length > BIO_CLAMP }]} data-bio><p>{aboutBio}</p></div>}
+                {aboutBio && <div class="pf-bio" data-bio><p class="pf-hd__tag">{aboutBio}</p></div>}
                 {facts.length > 0 && (
                   <dl class="pf-facts">{facts.map((f) => (
                     <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
@@ -866,7 +827,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                     <div><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>
                   ))}</dl>
                 )}
-                {((factsMore.length > 0 && (facts.length > 0 || hasLinks)) || aboutBio.length > BIO_CLAMP) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
+                {((factsMore.length > 0 && (facts.length > 0 || hasLinks))) && <button type="button" class="pf-bio__more" data-bio-more aria-expanded="false">More about {p.displayName.split(' ')[0]}</button>}
                 {hasLinks && (
                   <div class="pf-links">
                     {links.length > 0 && <div class="mp__soc"><SocialRow links={p.links} size={20} /></div>}
@@ -1008,11 +969,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   :global(.mp__sheet button), :global(.mp__sheet .mp__more-link) { width: 100%; min-height: var(--h-ctl-lg); padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-body); text-decoration: none; display: flex; align-items: center; }
   :global(.mp__sheet button[data-block]), :global(.mp__sheet button[data-report-kind]), :global(.mp__sheet button[data-conn-act='remove']) { color: var(--danger); }
   :global(.mp__sheet button.mp__more-plain) { color: var(--text); }
-  .mp__vf { position: relative; display: grid; flex: none; font-size: var(--fs-body); font-weight: 400; letter-spacing: 0; line-height: 1.5; }
-  .mp__vf summary { list-style: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
-  .mp__vf > div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: min(300px, 78vw); padding: 14px 16px; font-size: var(--fs-sub); color: var(--text-2); }
-  .mp__vf b { display: block; margin-bottom: 4px; font-weight: var(--fw-ui); color: var(--text); }
-  .mp__vf p { margin: 0; }
   .mp__shared { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; }
   .mp__shared p { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
   .mp__shared b { font-weight: var(--fw-ui); color: var(--text); }
@@ -1287,76 +1243,19 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
      Identity stacked under the portrait, which overlaps the banner; actions beside the portrait on desktop and in one
      row under the identity on phones; one tab bar (Overview, Works, Library, Photos: only what has something in it);
      the work in a wide column, the person beside it. One primary action, quiet filled secondaries, no outlines. */
-  .op { --pf-av: 116px; --pf-in: 0px; }
   /* Secondary text stands on the artwork's light here, so both greys are a step stronger than on a plain page. */
   .op { --text-2: #3a3a3a; --text-3: #555555; }
   :global([data-theme='dark']) .op { --text-2: #cacaca; --text-3: #adadad; }
   @media (prefers-color-scheme: dark) { :global(html:not([data-theme])) .op { --text-2: #cacaca; --text-3: #adadad; } }
-  @media (min-width: 961px) { .op.has-banner { padding-top: 24px; } }
   /* The fixed top edge was a near-opaque band: the name and the buttons scrolled under a dark bar (Bogo's screenshot).
      On the profile the sticky tab bar is the edge; the band is not drawn. */
   :global(html.is-signed-in:has(.op)) :global(body)::before { content: none; }
-  @media (max-width: 640px) { :global(html.is-signed-in:has(.op.has-banner:not(.is-past)) .mtop)::after { content: none; } :global(html.is-signed-in:has(.op.has-banner:not(.is-past)) .mtop__brand) { color: #fff; } }
   /* Nor the bottom one on desktop: it washed white over the Featured artwork and About wherever the window ended. */
   @media (min-width: 961px) { :global(html.is-signed-in:has(.op)) :global(body)::after { content: none; } }
-  /* The banner is the column's width: the portrait, the name, the tabs and the work share one left line. */
-  .pf-bn { position: relative; height: clamp(144px, 13.5vw, 200px); overflow: hidden; border-radius: var(--r-lg); background: var(--fill); }
-  .pf-bn img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .pf-hd { display: block; }
-  .pf-hd__top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-inline: var(--pf-in); }
-  .pf-hd.has-bn .pf-hd__top { margin-top: calc(var(--pf-av) * -0.6); }
-  .pf-hd__av { position: relative; flex: none; width: var(--pf-av); aspect-ratio: 1; border-radius: 50%; background: var(--fill); box-shadow: 0 0 0 4px var(--bg); }
-  .pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: inherit; }
-  .pf-hd__av.is-art { border-radius: var(--r-lg); }
-  .pf-hd__av.st-blank::before { width: 30%; max-width: 44px; }
-  .pf-hd__av :global(.st-dot) { right: 9%; bottom: 9%; width: 14px; height: 14px; box-shadow: 0 0 0 3px var(--bg); }
-  .pf-hd__act { display: flex; align-items: center; gap: 8px; }
-  .pf-hd__act > :global(.btn-app) { min-height: 38px; padding: 0 18px; font-size: var(--fs-sub); white-space: nowrap; }
-  .pf-hd__act .mp__more summary.pf-more { width: 38px; height: 38px; box-shadow: none; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
-  @media (hover: hover) { .pf-hd__act .mp__more summary.pf-more:hover { background: color-mix(in srgb, var(--text) 13%, transparent); } }
-  .pf-hd__act .mp__more summary.pf-more:active { transform: scale(var(--m-press, .98)); }
-  .pf-hd__id { min-width: 0; max-width: 620px; margin-top: 10px; padding-inline: var(--pf-in); }
-  .pf-hd__city, .pf-slim, .pf-hd__av1, .pf-hd__role.is-where { display: none; }
-  .pf-hd__name { display: flex; align-items: center; gap: 8px; margin: 0; font-size: clamp(28px, 1.35rem + .8vw, 34px); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.12; }
-  .pf-hd__name.is-long { font-size: clamp(26px, 1.25rem + .6vw, 30px); }
-  .pf-hd__name.is-xlong { font-size: clamp(23px, 1.15rem + .4vw, 26px); }
-  .pf-hd__name > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
-  .pf-hd__name .mp__vf { flex: none; }
-  .pf-hd__user { margin: 2px 0 0; font-size: var(--fs-body); color: var(--text-3); overflow-wrap: anywhere; }
-  .pf-hd__role { margin: 8px 0 0; font-size: var(--fs-body); font-weight: var(--fw-ui); color: var(--text); }
-  .pf-hd__bio { margin-top: 4px; max-width: 58ch; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
-  .pf-hd__bio p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
-  .pf-hd__bio.is-long:not(.is-open) p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .pf-hd__bmore { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--fw-ui); cursor: pointer; }
-  .pf-hd__bmore:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .pf-hd__loc { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
-  .pf-hd__loc svg { flex: none; }
-  .pf-hd__loc a { color: inherit; text-decoration: none; transition: color var(--m-hover) var(--m-ease); }
-  .pf-hd__loc a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .pf-hd__conn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; min-height: 24px; font-size: var(--fs-sub); color: var(--text-3); }
-  .pf-hd__conn b { font-weight: var(--fw-title); color: var(--text); font-variant-numeric: tabular-nums; }
-  .pf-hd__conn i { font-style: normal; }
-  .pf-hd__conn a { color: inherit; text-decoration: none; }
-  .pf-hd__conn a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .pf-hd__mut { display: inline-flex; align-items: center; gap: 8px; }
-  .pf-hd__mut > b { margin-right: -4px; }
-  button.pf-hd__mut { position: relative; margin: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
-  button.pf-hd__mut::after { content: ''; position: absolute; inset: -12px -8px; }
-  button.pf-hd__mut:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
   .pf-mut { display: grid; gap: 14px; margin: 0; padding: 0 0 4px; list-style: none; }
   .pf-mut__more { margin: 14px 0 0; color: var(--text-3); font-size: var(--fs-sub); }
-  .pf-hd .mp__shared { margin-top: 6px; }
   .mp__shared a { font-weight: var(--fw-ui); color: var(--text); text-decoration: none; }
   .mp__shared a:hover { text-decoration: underline; text-underline-offset: 3px; }
-  /* No banner: the portrait stands beside the identity (Instagram's composition), actions at the name's height. */
-  @media (min-width: 641px) {
-    .pf-hd:not(.has-bn) { --pf-av: 120px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'av id act'; column-gap: clamp(24px, 3vw, 36px); align-items: start; }
-    .pf-hd:not(.has-bn) .pf-hd__top { display: contents; }
-    .pf-hd:not(.has-bn) .pf-hd__av { grid-area: av; }
-    .pf-hd:not(.has-bn) .pf-hd__id { grid-area: id; margin-top: 6px; }
-    .pf-hd:not(.has-bn) .pf-hd__act { grid-area: act; padding: 0; margin-top: 6px; }
-  }
-
   /* Tabs: one quiet bar, the current one on the shared surface (tab-lens.ts). Sticky, so it is the page's edge. */
   .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; transition: background-color var(--m-control) var(--m-ease); }
   /* Only once it is holding the top does the bar take the page colour, so it never cuts across the artwork's light. */
@@ -1464,8 +1363,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
 
   /* Tablet: one column; the person's column follows the work, two across, on Overview only. */
   @media (max-width: 960px) {
-    .pf-bn { height: auto; aspect-ratio: 4 / 1; }
-    .op { --pf-av: 112px; }
     .pf-body, .pf-body.no-side { grid-template-columns: minmax(0, 1fr); row-gap: 48px; }
     .pf-side { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 40px; }
     .op[data-tab]:not([data-tab='overview']) .pf-side { display: none; }
@@ -1475,33 +1372,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   /* Phones: the banner runs edge to edge, the portrait overlaps it, the identity stacks under it, then one row of
      actions, then the tabs, which stick under the top bar. */
   @media (max-width: 640px) {
-    .op { --pf-av: 80px; }
-    /* The banner is the top of the screen: it runs up behind the bar's glass controls, shaded only where they stand. */
-    .op.has-banner { padding-top: 0; }
-    .pf-bn { height: calc(var(--hdr-h) + 25vw); margin-top: calc(var(--hdr-h) * -1); margin-inline: calc(var(--gutter) * -1); border-radius: 0; }
-    .pf-bn::after { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--hdr-h) + 24px); background: linear-gradient(rgb(0 0 0 / .42), transparent); pointer-events: none; }
-    .pf-hd { display: grid; grid-template-areas: 'av' 'id' 'act'; }
-    .pf-hd__top { display: contents; }
-    .pf-hd__av { grid-area: av; }
-    .pf-hd.has-bn .pf-hd__av { margin-top: calc(var(--pf-av) * -0.56); }
-    .pf-hd__av :global(.st-dot) { width: 12px; height: 12px; box-shadow: 0 0 0 2.5px var(--bg); }
-    /* Who they are in three short lines: the name, what they do and where, and who they know. */
-    .pf-hd__id { grid-area: id; margin-top: 10px; }
-    .pf-hd__name { font-size: 24px; } .pf-hd__name.is-long { font-size: 22px; } .pf-hd__name.is-xlong { font-size: 20px; }
-    .pf-hd__user, .pf-hd__loc, .pf-wide { display: none; }
-    .pf-hd__act .btn-app.pf-wide, .pf-hd__act .mp__more-plain.pf-wide { display: none; }
-    .pf-slim { display: inline-flex; }
-    .pf-hd__role, .pf-hd__role.is-where { display: block; margin-top: 3px; font-size: 15px; font-weight: var(--fw-copy); line-height: 1.4; color: var(--text-2); }
-    .pf-hd__city { display: inline; } .pf-hd__city i { margin: 0 6px; font-style: normal; } .pf-hd__city a { color: inherit; text-decoration: none; }
-    .pf-hd__bio { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--text); }
-    .pf-hd__conn { display: inline-flex; margin: 8px 14px 0 0; vertical-align: middle; font-size: 14px; }
-    .pf-hd__av1 { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 24px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-decoration: none; vertical-align: middle; cursor: pointer; }
-    .pf-hd__av1::after { content: ''; position: absolute; inset: -10px -6px; }
-    .pf-hd__av1 svg { width: 14px; height: 14px; margin-left: -3px; fill: none; stroke: var(--text-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .pf-hd__act { grid-area: act; margin-top: 14px; padding: 0; }
-    .pf-hd__act > :global(.btn-app) { position: relative; flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0 10px; }
-    .pf-hd__act > :global(.btn-app)::after { content: ''; position: absolute; inset: -3px 0; }
-    .pf-hd__act .mp__more summary.pf-more { width: 38px; height: 38px; }
     .ptabs { margin: 14px calc(var(--gutter) * -1) 0; padding-inline: var(--gutter); }
     .ptabs__in { gap: 0; }
     .ptabs__t { flex: 1 1 auto; min-height: 48px; padding: 0; }
@@ -1513,13 +1383,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .ft__bar { margin-top: 8px; } .ft__ext { min-height: var(--h-ctl); } .ft__time { display: none; }
   }
   @media (max-width: 359px) { .ptabs__t { font-size: 14px; } }
-  /* Follow makes up to four controls: on the narrowest phones Message becomes its icon so the row stays one line. */
-  @media (max-width: 380px) {
-    .pf-hd__act.has-follow > .btn-app { padding: 0 4px; }
-    .pf-hd__act.has-follow > .pf-msg.btn-app--soft { flex: 0 0 40px; }
-    .pf-hd__act.has-follow > .pf-msg.btn-app--soft .pf-ico { display: block; }
-    .pf-hd__act.has-follow > .pf-msg.btn-app--soft .pf-lbl { display: none; }
-  }
 </style>
 
 <script>
@@ -1537,12 +1400,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { decorate, watchLive } from '@/scripts/live-status';
   import { initFeed, follow } from '@/scripts/feed';
   import { glide } from '@/lib/motion';
+  import { initStage, initStatus } from '@/scripts/profile-stage';
   import { viewer } from '@/scripts/interact/object';
   import { flip } from '@/scripts/interact/leave';
   // The portrait carries the same Online dot and In Session ring as every other picture of a person.
-  // Phones: the top bar stands on the banner bare; once the banner has gone, the page dissolves behind it as everywhere.
-  const bn = document.querySelector<HTMLElement>('.pf-bn');
-  if (bn) new IntersectionObserver(([en]) => bn.closest('.op')?.classList.toggle('is-past', !en?.isIntersecting), { rootMargin: '-72px 0px 0px 0px' }).observe(bn);
+  // The app's controls stand on the picture bare; once the portrait reaches them, the page dissolves behind them as everywhere.
+  const air = document.querySelector<HTMLElement>('[data-stage-air]');
+  if (air) new IntersectionObserver(([en]) => air.closest('.op')?.classList.toggle('is-past', !en?.isIntersecting), { rootMargin: '-72px 0px 0px 0px' }).observe(air);
+  initStage();
   const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
   if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
   // Tabs (Bogo 2026-12-19): Overview, Works, Library, Photos. The page never reloads; the address keeps the tab
@@ -1644,6 +1509,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   if (cx && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(cx));
   // Share: the phone's own share sheet, else the address is copied and a toast says so at once.
   const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
+  initStatus(toast);
   document.querySelectorAll<HTMLButtonElement>('[data-share]').forEach((b) => b.addEventListener('click', async () => {
     const url = location.origin + location.pathname;
     try { if (navigator.share && !b.hasAttribute('data-quiet') && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: document.title, url }); return; } } catch { return; }
