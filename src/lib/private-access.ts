@@ -10,7 +10,7 @@ export const CANONICAL_HOST = 'opuscollect.net';
 export const INDEXABLE = new Set(['/']);
 
 /** Pages a visitor needs to get in, and the legal disclosures. */
-const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/sign-up/spotify', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest']);
+const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/sign-up/spotify', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest', '/look.css']);
 const OPEN_PREFIXES = ['/invite/', '/_astro/', '/fonts/', '/icons/', '/images/earth/', '/images/og/', '/.well-known/'];
 /** A member's private calendar feed: the unguessable token in the address is the credential (src/server/calendar.ts). */
 const CALENDAR_FEED = /^\/calendar\/[\w-]{20,64}\.ics$/;
