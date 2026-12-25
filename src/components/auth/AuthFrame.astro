@@ -1,32 +1,61 @@
 ---
 /**
- * The one frame for every focused visitor flow (sign-in, sign-up, invitation, reset, verify, 404): the form in one
- * comfortable centred column. With `aside` (the default) it is Glass and Horizon: the symbol, heading and form in one pane of glass with
- * World's horizon behind it; no statement, no points (Bogo 2026-12-15). The signature of these screens only.
- * Styles live in src/styles/signin.css (imported here), so every screen draws the same title, lead and fields.
+ * The one frame for every focused visitor flow. With `aside` (the default: sign-in, sign-up, invitation, reset,
+ * verify) it is Glass and Horizon: the symbol, one heading and the form in a pane of glass, World's horizon behind it,
+ * the name and the theme in the corners. No statement, no points (Bogo 2026-12-15; refined 2026-12-24).
+ * Without it (404, setup) it is a plain centred column.
+ * Styles: src/styles/signin.css (shared pieces) and src/styles/auth.css (the glass, these screens only).
+ * The `under` slot is the one line beneath the pane.
  */
 import OpusMark from '@/components/ui/OpusMark.astro';
+import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
 import '@/styles/app.css';
 import '@/styles/signin.css';
+import '@/styles/auth.css';
 interface Props { aside?: boolean; wide?: boolean; mark?: boolean }
 const { aside = true, wide = false, mark = true } = Astro.props;
 ---
+{aside && <script is:inline>
+  /* These screens are one place for everyone: no member rail while someone who isn't let in yet confirms an email.
+     `au-first` marks a real arrival (not a step within the family), which is the only time the pane eases in. */
+  (function () {
+    var d = document.documentElement; d.classList.remove('is-signed-in');
+    addEventListener('pagereveal', function (e) { if (!e.viewTransition) d.classList.add('au-first'); });
+  })();
+</script>}
 <section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world']}>
-  {aside && (
-    /* The first glimpse of World (Bogo 2026-12-15): decoration only. No controls, labels, members or map. */
-    <div class="au__globe" aria-hidden="true"><canvas data-auth-globe></canvas></div>
-  )}
+  {aside && (<>
+    {/* The first glimpse of World: decoration only. No controls, labels, members or map. */}
+    <div class="au__globe" aria-hidden="true"><i></i><canvas data-auth-globe></canvas></div>
+    <div class="au__bar">
+      <a class="au__name wordmark" href="/">Opus Collective</a>
+      <ThemeSwitch />
+    </div>
+  </>)}
   <div class="au__grid">
     <div class="au__main">
       {mark && !aside && <a class="au__mark" href="/" aria-label="Opus Collective"><OpusMark size={40} /></a>}
-      {aside && <a class="au__brand" href="/" aria-label="Opus Collective"><OpusMark size={64} /></a>}
+      {aside && <span class="au__brand" aria-hidden="true"><OpusMark size={48} /></span>}
       <slot />
     </div>
+    {Astro.slots.has('under') && <div class="au__under"><slot name="under" /></div>}
   </div>
 </section>
 
 <script>
-    import { mountAuthGlobe } from '@/scripts/auth-globe';
-    const c = document.querySelector<HTMLCanvasElement>('[data-auth-globe]');
-    if (c) mountAuthGlobe(c);
+  import { mountAuthGlobe } from '@/scripts/auth-globe';
+  import { bindPeek } from '@/scripts/signin';
+  const c = document.querySelector<HTMLCanvasElement>('[data-auth-globe]');
+  if (c) mountAuthGlobe(c);
+  bindPeek(document);
+  // A way out to Discord or Spotify answers the press at once and can't be pressed twice. Back undoes it.
+  const ways = document.querySelectorAll<HTMLAnchorElement>('[data-way]');
+  document.addEventListener('click', (e) => { // on the document, so a button that held itself back (no consent yet) is known by now
+    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('[data-way]');
+    if (!a) return;
+    if (a.hasAttribute('data-busy')) { e.preventDefault(); return; }
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    a.setAttribute('data-busy', ''); a.setAttribute('aria-busy', 'true');
+  });
+  addEventListener('pageshow', () => ways.forEach((a) => { a.removeAttribute('data-busy'); a.removeAttribute('aria-busy'); }));
 </script>

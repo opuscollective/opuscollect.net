@@ -10,6 +10,8 @@ import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
 import { passesGate } from '@/server/private-gate';
+import { INVITE_SAYS, inviteState } from '@/lib/auth-entry';
+import { cameFromDiscord } from '@/server/arrival';
 import { MEMBER_LANDING } from '@/lib/features';
 import '@/styles/app.css';
 export const prerender = false;
@@ -21,28 +23,31 @@ if (inv?.live) rememberInvite(Astro.cookies, inv.code, Astro.url.protocol === 'h
 const by = inv ? await env.DB.prepare(`SELECT p.display_name AS name, p.photo_key AS photo, p.handle FROM access_invites i JOIN profiles p ON p.owner_user_id = i.created_by AND p.kind = 'musician' AND p.status = 'published' WHERE i.code = ?`)
   .bind(inv.code).first<{ name: string; photo: string | null; handle: string }>().catch(() => null) : null;
 const open = !earlyAccess(env);
+const state = inviteState(inv);
+const says = state === 'live' ? null : INVITE_SAYS[state];
+// An invitation shared in the Opus Discord carries ?from=discord: the next screen then shows Discord first.
+cameFromDiscord(Astro);
 ---
 <BaseLayout title="You’re invited" description="Opus is where music gets made together: find people, share unfinished songs, book studios." noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
     {inv?.live ? (
       <>
         {by && <span class="iv__face"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /></span>}
-        <h1 class="au__t">{by ? `${by.name} invited you to Opus.` : 'You’re invited to Opus.'}</h1>
+        <h1 class="au__t">{by ? `${by.name} invited you to Opus` : 'You’re invited to Opus'}</h1>
         <p class="au__lead">Find the people, sessions and studios to finish your music.</p>
         <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up?setup=individual">Accept invitation</a></div>
-        <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
       </>
     ) : (
       <>
-        <h1 class="au__t">{inv ? 'This invitation has been used.' : 'That invitation isn’t valid.'}</h1>
-        <p class="au__lead">{inv ? 'Ask the person who sent it for a new one.' : 'Check the link, or ask for it again.'}</p>
-        <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up">{open ? 'Join Opus' : 'Ask for an invitation'}</a></div>
-        <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+        <h1 class="au__t">{says!.title}</h1>
+        <p class="au__lead">{says!.lead}</p>
+        <div class="au__acts">{state === 'used' && <a class="btn-app btn-app--lg btn-app--block" href="/sign-in">Sign in</a>}<a class:list={['btn-app btn-app--lg btn-app--block', state === 'used' && 'btn-app--soft']} href={open ? '/sign-up' : '/sign-up?ask=1'}>{open ? 'Join Opus' : 'Request early access'}</a></div>
       </>
     )}
+    {state !== 'used' && <p slot="under">Already a member? <a href="/sign-in">Sign in</a></p>}
   </AuthFrame>
 </BaseLayout>
 <style>
-  .iv__face { display: inline-block; margin-bottom: 20px; }
-  .iv__face :global(.person__pic) { --person: 88px; display: block; }
+  .iv__face { display: block; width: max-content; margin: 4px auto 16px; }
+  .iv__face :global(.person__pic) { --person: 72px; display: block; }
 </style>

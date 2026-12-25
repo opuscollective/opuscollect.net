@@ -19,7 +19,7 @@ const { next = '' } = Astro.props;
   <p class="cc__alt"><button type="button" class="au__link" data-cc-resend>Send a new code</button></p>
 </form>
 <script>
-  import { bindOtp } from '@/scripts/signin';
+  import { bindOtp, cooldown } from '@/scripts/signin';
   type Sent = { emailStatus?: string; devCode?: string; next?: string; error?: string };
   document.querySelectorAll<HTMLFormElement>('[data-cc]').forEach((form) => {
     const msg = form.querySelector<HTMLElement>('[data-cc-msg]')!;
@@ -29,10 +29,7 @@ const { next = '' } = Astro.props;
     const code = otp.input;
     const say = (t: string, bad = false) => { msg.textContent = t; msg.classList.toggle('is-bad', bad); };
     // A short pause between new codes, so a double tap does not send two.
-    const cool = () => {
-      let n = 30; resend.disabled = true; resend.textContent = `Send a new code in ${n}s`;
-      const t = setInterval(() => { n -= 1; if (n <= 0) { clearInterval(t); resend.disabled = false; resend.textContent = 'Send a new code'; } else resend.textContent = `Send a new code in ${n}s`; }, 1000);
-    };
+    const cool = cooldown(resend);
     // What happened to the email: sent, or (previews with no email service) the code itself. Production never returns a code.
     const sent = (d: Sent) => {
       if (d.next) form.dataset.next = d.next;
@@ -41,7 +38,7 @@ const { next = '' } = Astro.props;
       else if (d.emailStatus === 'failed') say('We couldn’t send your code just now. Tap Send again in a moment.', true);
       else if (d.emailStatus) say('Sent. It can take a few seconds to arrive.');
     };
-    form.addEventListener('opus:cc', (e) => { sent((e as CustomEvent<Sent>).detail); code.focus(); });
+    form.addEventListener('opus:cc', (e) => { sent((e as CustomEvent<Sent>).detail); code.focus(); if ((e as CustomEvent<Sent>).detail.emailStatus !== 'failed') cool(); });
     let busy = false;
     async function confirm() {
       if (busy) return;
@@ -71,6 +68,8 @@ const { next = '' } = Astro.props;
   .cc { display: flex; flex-direction: column; gap: 16px; margin-top: 28px; }
   .cc__msg { margin: 0; font-size: var(--fs-sub); line-height: 1.45; color: var(--text-2); }
   .cc__msg.is-bad { color: var(--danger); }
-  .cc__msg:empty { display: none; }
+  
+  /* Its line is always open, so a wrong code moves nothing. */
+  .cc__msg { min-height: 1.45em; text-align: center; }
   .cc__alt { margin: 0; text-align: center; }
 </style>

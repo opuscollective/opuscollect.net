@@ -24,13 +24,13 @@ if (ok && me) {
   <AuthFrame>
     {ok ? (
       <>
-        <h1 class="au__t">Your email is confirmed.</h1>
+        <h1 class="au__t">Your email is confirmed</h1>
         <p class="au__lead">{EMAIL_CONFIRM_REQUIRED ? 'You can now publish and connect with other members.' : 'Your account is secured.'}</p>
         <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href={me ? dest.href : '/sign-in?next=/account'}>{me ? dest.label : 'Sign in to continue'}</a></div>
       </>
     ) : (
       <>
-        <h1 class="au__t">This link didn’t work.</h1>
+        <h1 class="au__t">This link didn’t work</h1>
         <p class="au__lead">It may have expired (links last 24 hours) or already been used. Sign in and send a new one from your account page.</p>
         <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/account">Go to your account</a></div>
       </>

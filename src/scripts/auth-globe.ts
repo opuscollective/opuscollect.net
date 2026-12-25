@@ -1,150 +1,106 @@
 /**
- * The decorative globe behind the sign-in family of pages (AuthFrame.astro): the same Earth as World and the
- * entrance, in black and white. One small WebGL shader, no three.js or globe.gl. Two public NASA layers the site
- * already ships (surface at 2K, city lights at 2K on phones and 4K on desktop), fetched only after the page is idle, so the form is never
- * waiting on it. It asks the server nothing about anyone: two static images and no API.
- * Without WebGL, or with data saving on, the CSS sphere under the canvas is the whole picture. With motion reduced
- * or off the globe is drawn once and stays still. Paused while the tab is hidden; about 30 frames a second.
+ * Turns the Earth behind the sign-in family (AuthFrame.astro). The page already shows the opening frame as a picture
+ * (`.au__globe`, styles/auth.css); this draws the same view with the same shader (src/lib/auth-earth.ts), fades in over
+ * it and lets it move: a turn in forty minutes and a slow breath in the light, both below what the eye follows.
+ * It asks the server nothing about anyone: two static images, fetched once the page is idle. Whenever it can't or
+ * shouldn't run (no WebGL, data saving, motion reduced or off, a lost context) the picture simply stays.
+ * Paused while the tab is hidden or the horizon is scrolled away.
  */
-const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
-const FRAG = `precision highp float;
-varying vec2 v;uniform sampler2D day;uniform sampler2D night;
-uniform float rot;uniform float light;uniform float amt;uniform float edge;uniform vec3 sun;uniform float rimk;uniform float tl;uniform vec4 box;
-const float PI=3.14159265;const float R=.86;
-float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
-void main(){
-  vec2 p=(box.xy+v*box.zw)/R;float r=length(p);
-  vec3 L=normalize(sun);
-  if(r>1.){
-    // A breath of atmosphere outside the limb, only on the side the light reaches.
-    float h=exp(-(r-1.)*26.)*clamp(dot(normalize(vec3(p,0.)),L)*.9+.25,0.,1.)*amt+exp(-(r-1.)*60.)*rimk*.5;
-    if(light<.5){float a=h*.30;gl_FragColor=vec4(vec3(.86,.88,.91)*a,a);}
-    else{float a=h*.10;gl_FragColor=vec4(vec3(.55)*a,a);}
-    return;
-  }
-  float z=sqrt(1.-r*r);vec3 N=vec3(p,z);
-  float y=p.y*cos(tl)+z*sin(tl);float zz=-p.y*sin(tl)+z*cos(tl);
-  float lon=atan(p.x,zz)+rot;float lat=asin(clamp(y,-1.,1.));
-  vec2 uv=vec2(fract(lon/(2.*PI)+.5),.5-lat/PI);
-  float d=lum(texture2D(day,uv).rgb);float n=lum(texture2D(night,uv).rgb);
-  // Land against sea in one tone: the surface's own brightness, flattened into quiet relief.
-  float land=smoothstep(.10,.42,d);float geo=land*(.55+.45*smoothstep(.2,.8,d));
-  float city=smoothstep(.20,.85,n)*1.1+smoothstep(.04,.20,n)*.10;
-  float diff=dot(N,L);float lit=smoothstep(-.10,.55,diff);
-  float fres=pow(1.-z,3.5);
-  float a=smoothstep(1.,1.-edge,r);
-  vec3 col;float alpha;
-  if(light<.5){
-    // Out of darkness: silver light on the near side, the cities on the far one, nothing where neither reaches.
-    vec3 silver=vec3(.86,.88,.91);
-    float body=(lit*(.05+geo*.34)+geo*.022)*amt;
-    float rim=fres*(lit*.55+.04)*amt+pow(1.-z,7.)*rimk;
-    float lights=city*(1.-smoothstep(-.02,.42,diff))*smoothstep(0.,.4,z)*(.5+.5*amt);
-    col=silver*(body+rim)+vec3(1.,.98,.95)*lights*1.15;
-    alpha=clamp(max(max(col.r,col.g),col.b)*1.6+lit*.5*amt,0.,1.);
-    gl_FragColor=vec4(col*a,alpha*a);
-  }else{
-    // In light: a pale silver sphere, land a tone darker than sea, cities as fine dark points on the shaded side.
-    float shade=(1.-lit)*.12*amt;
-    float g=geo*(.14+.06*lit)*amt;
-    float rim=fres*(1.-lit)*.10*amt+pow(1.-z,4.)*rimk*.22;
-    float pts=city*(1.-smoothstep(-.05,.4,diff))*smoothstep(0.,.45,z)*.62*(.4+.6*amt);
-    float ink=clamp(shade+g+rim+pts,0.,1.);
-    gl_FragColor=vec4(vec3(.10,.10,.11)*ink*a,ink*a);
-  }
-}`;
+import { FRAG, LOOK, VERT } from '@/lib/auth-earth';
 
-/**
- * How the horizon is lit: [sun x, y, z, limb light] per theme, the globe's tilt and the longitude it opens on.
- * Dark: the sun stands behind the planet's top edge, so the limb is silver and the face is city lights.
- * Light: ink on white, so the shaded side is the one that shows.
- */
-const LOOK = { tilt: -0.55, base: -1.25, dark: [0, 0.9, -0.32, 0.9], light: [0, -0.7, 0.6, 0.9] };
+const TURN = 2_400_000, BREATH = 96_000, FRAME = 40; // one turn, one breath of light, about 25 frames a second
+const AIR = 0.15; // how far above the planet its light reaches, in radii (out0 in the shader)
 
-const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 300));
+const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 400));
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 export function mountAuthGlobe(canvas: HTMLCanvasElement) {
   const root = document.documentElement;
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (conn?.saveData) return;
-  const start = () => idle(() => void run().catch(() => { /* decoration only: the CSS sphere stays */ }));
+  if (conn?.saveData || (root.dataset.motion && root.dataset.motion !== 'fluid')) return;
+  const start = () => idle(() => void run().catch(() => { /* decoration only: the picture stays */ }));
   if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
 
   async function run() {
-    const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true, powerPreference: 'low-power' });
+    const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true, depth: false, powerPreference: 'low-power' });
     if (!gl) return;
     const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const prog = gl.createProgram()!;
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
-    let imgs: HTMLImageElement[];
-    try { imgs = await Promise.all([load('/images/earth/earth-day-2048.webp'), load(matchMedia('(min-width: 960px)').matches ? '/images/earth/earth-night-4096.webp' : '/images/earth/earth-night-2048.webp')]); } catch { return; }
+    const size = matchMedia('(min-width: 960px)').matches && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048;
+    const imgs = await Promise.all([load(`/images/earth/auth-day-${size}.webp`), load(`/images/earth/auth-night-${size}.webp`)]);
     gl.useProgram(prog);
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = (n: string) => gl.getUniformLocation(prog, n);
-    const uRot = U('rot'), uLight = U('light'), uAmt = U('amt'), uEdge = U('edge'), uSun = U('sun'), uRim = U('rimk'), uTilt = U('tl'), uBox = U('box');
+    // The surface is seen almost edge-on near the horizon: without this it smears there.
+    const fine = gl.getExtension('EXT_texture_filter_anisotropic');
     imgs.forEach((img, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, img);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     });
-    gl.uniform1i(U('day'), 0); gl.uniform1i(U('night'), 1);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const U = (n: string) => gl.getUniformLocation(prog, n);
+    const uRot = U('rot'), uLight = U('light'), uSun = U('sun'), uPx = U('px'), uBox = U('box');
+    gl.uniform1i(U('day'), 0); gl.uniform1i(U('night'), 1); gl.uniform1f(U('tl'), LOOK.tilt);
 
-    // Motion setting: anything but Fluid (Reduced, Off, or the entrance's own 'still') draws once and holds.
-    const still = !!root.dataset.motion && root.dataset.motion !== 'fluid';
-    const t0 = performance.now();
-    const TURN = 480_000; // one turn in eight minutes
-    let raf = 0, last = 0, seen = true, placed = '';
+    const host = canvas.parentElement!, frame = host.parentElement!;
+    let raf = 0, last = 0, began = 0, seen = true, dead = false, stale = true;
+    let view: { x: number; y: number; w: number; h: number; px: number } | null = null;
 
-    const draw = (t: number) => {
-      // Only the part of the globe that is on screen is drawn: the canvas is that rectangle of the globe's square,
-      // so a planet several screens wide keeps a sharp limb and costs no more than the pixels it shows.
-      const host = canvas.parentElement!, frame = host.parentElement!;
-      const g = host.getBoundingClientRect(), f = frame.getBoundingClientRect();
-      if (!g.width) return;
-      const x0 = Math.max(g.left, f.left), x1 = Math.min(g.right, f.right), y0 = Math.max(g.top, f.top), y1 = Math.min(g.bottom, f.bottom);
+    // Only the part of the planet that is in the frame is drawn, plus the air above it, so a planet several screens
+    // wide keeps a sharp edge and costs no more than the pixels it shows.
+    const measure = () => {
+      stale = false;
+      const g = host.getBoundingClientRect(), f = frame.getBoundingClientRect(), R = g.width / 2;
+      const x0 = Math.max(g.left, f.left), x1 = Math.min(g.right, f.right), y0 = Math.max(g.top - R * AIR, f.top), y1 = Math.min(g.bottom, f.bottom);
       const cw = Math.ceil(x1 - x0), ch = Math.ceil(y1 - y0);
-      if (cw <= 0 || ch <= 0) return;
-      const key = [Math.round(x0 - g.left), Math.round(y0 - g.top), cw, ch].join(' ');
-      if (key !== placed) { placed = key; const s = canvas.style; s.left = x0 - g.left + 'px'; s.top = y0 - g.top + 'px'; s.width = cw + 'px'; s.height = ch + 'px'; }
-      const dpr = Math.min(devicePixelRatio || 1, 1.5) * Math.min(1, 2000 / (Math.max(cw, ch) * Math.min(devicePixelRatio || 1, 1.5)));
+      if (!R || cw <= 0 || ch <= 0) { view = null; return; }
+      Object.assign(canvas.style, { left: x0 - g.left + 'px', top: y0 - g.top + 'px', width: cw + 'px', height: ch + 'px' });
+      // Sharp on every screen without letting an ultra-wide or a 5K display decide how hard the graphics chip works.
+      const most = cw > 900 ? 3_200_000 : 1_100_000;
+      const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (cw * ch)));
       const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      gl.viewport(0, 0, w, h);
-      gl.uniform4f(uBox, ((x0 + cw / 2 - g.left) / g.width) * 2 - 1, 1 - ((y0 + ch / 2 - g.top) / g.height) * 2, cw / g.width, ch / g.height);
-      const lightTheme = root.dataset.theme === 'light';
-      gl.uniform1f(uEdge, 3 / (g.width * dpr));
-      gl.uniform1f(uLight, lightTheme ? 1 : 0);
-      gl.uniform1f(uAmt, 1);
-      const k = lightTheme ? LOOK.light : LOOK.dark;
-      gl.uniform3f(uSun, k[0], k[1], k[2]); gl.uniform1f(uRim, k[3]); gl.uniform1f(uTilt, LOOK.tilt);
-      gl.uniform1f(uRot, LOOK.base + (still ? 0 : ((t - t0) / TURN) * Math.PI * 2));
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      view = { x: (x0 + cw / 2 - (g.left + R)) / R, y: (g.top + R - (y0 + ch / 2)) / R, w: cw / 2 / R, h: ch / 2 / R, px: 1 / (R * dpr) };
+    };
+    const draw = (t: number) => {
+      if (stale) measure();
+      if (!view || dead) return;
+      const light = root.dataset.theme === 'light', sun = light ? LOOK.light.sun : LOOK.dark.sun, on = t - began;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform4f(uBox, view.x, view.y, view.w, view.h); gl.uniform1f(uPx, view.px);
+      gl.uniform1f(uLight, light ? 1 : 0);
+      gl.uniform2f(uSun, sun[0] + 0.09 * Math.sin((on / BREATH) * Math.PI * 2), sun[1]);
+      gl.uniform1f(uRot, LOOK.base + (on / TURN) * Math.PI * 2);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
-    const loop = (t: number) => { if (t - last > 32) { last = t; draw(t); } raf = requestAnimationFrame(loop); };
-    const play = () => { cancelAnimationFrame(raf); if (!still && !document.hidden && seen) raf = requestAnimationFrame(loop); };
-
-    draw(t0);
+    const loop = (t: number) => { if (t - last >= FRAME - 4) { last = t; draw(t); } raf = requestAnimationFrame(loop); };
+    // Coming back to the tab continues from where the planet was, never from a jump ahead.
+    let away = 0;
+    const play = () => {
+      cancelAnimationFrame(raf); raf = 0;
+      if (document.hidden || !seen || dead) { away ||= performance.now(); return; }
+      if (away) { began += performance.now() - away; away = 0; }
+      raf = requestAnimationFrame(loop);
+    };
+    began = performance.now(); draw(began);
     canvas.classList.add('is-on');
-    // A lost context leaves a blank canvas: stop and hand the picture back to the CSS sphere.
-    canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); seen = false; canvas.classList.remove('is-on'); });
+    canvas.addEventListener('webglcontextlost', () => { dead = true; cancelAnimationFrame(raf); canvas.classList.remove('is-on'); });
     play();
-    let rz = 0;
-    addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => draw(performance.now()), 120); });
-    // A form that grows (an error, another step) moves the horizon: draw the new part of the planet.
-    if ('ResizeObserver' in window) new ResizeObserver(() => { clearTimeout(rz); rz = window.setTimeout(() => draw(performance.now()), 60); }).observe(canvas.parentElement!.parentElement!);
+    const moved = () => { stale = true; };
+    addEventListener('resize', moved);
+    if ('ResizeObserver' in window) new ResizeObserver(moved).observe(frame); // a form that grows moves the horizon
     document.addEventListener('visibilitychange', play);
     new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; play(); }).observe(canvas);
-    new MutationObserver(() => draw(performance.now())).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(() => {
+      if (root.dataset.motion && root.dataset.motion !== 'fluid') { dead = true; cancelAnimationFrame(raf); canvas.classList.remove('is-on'); } // Motion turned down while here
+      else draw(performance.now());
+    }).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-motion'] });
   }
 }

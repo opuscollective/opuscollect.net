@@ -1,10 +1,12 @@
 /**
- * Sign in by emailed code, as a popup. Any click on a link to /sign-in opens it (see BaseLayout); /sign-in itself
- * mounts the same flow inline. Step 1: email. Step 2: the 6-digit code. Nothing here trusts the browser:
- * the Worker checks the code (/api/auth/login-verify).
+ * Signing in with an email: a password, or a six-digit code we send. /sign-in arrives with the form already in the
+ * page (src/lib/signin-html.ts) and this brings it to life; any other visitor page opens the same form as a popup
+ * (see BaseLayout). Nothing here trusts the browser: the Worker checks everything (/api/auth/login, login-verify).
  */
 import '@/styles/signin.css';
-import { EMAIL_SENDING } from '@/lib/features';
+import { EMAIL_SENDING, PRIVATE_EARLY_ACCESS } from '@/lib/features';
+import { entryFor } from '@/lib/auth-entry';
+import { signinHtml } from '@/lib/signin-html';
 
 /** How this person signed in last time on this device, so the form opens on it. Never the email or anything secret. */
 const METHOD_KEY = 'opus.signin.method';
@@ -15,18 +17,21 @@ const savedMethod = (): Method => {
   return EMAIL_SENDING ? 'code' : 'password';
 };
 const remember = (m: Method) => { try { localStorage.setItem(METHOD_KEY, m); } catch { /* fine */ } };
+/** The Worker's own limit for a sign-in code (CODE_TTL_S in server/auth.ts). Here it only words the message. */
+const CODE_LASTS = 600_000;
+const RESEND_AFTER = 30;
 
-interface Opts { page?: boolean; next?: string; invite?: string; onDone?: (d: { joined?: { href?: string } | null }) => void; signUpHref?: string }
+type Done = { joined?: { href?: string } | null };
+interface Opts { invite?: string; /** The heading that follows the step (outside the form on /sign-in). */ title?: HTMLElement | null; onDone?: (d: Done) => void }
 
 const post = async (action: string, body: unknown) => {
-  const r = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  let r: Response;
+  try { r = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch { throw new Error('We couldn’t reach Opus. Check your connection and try again.'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((d as { error?: string }).error || 'Something went wrong. Try again.');
   return d as Record<string, unknown>;
 };
-
-/** Markup for the six-digit cells over one real input. Pair with bindOtp. */
-export const otpMarkup = (id: string) => `<div class="otp" data-otp>${'<span class="otp__c" aria-hidden="true"></span>'.repeat(6)}<input id="${id}" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Six-digit code" required /></div>`;
 
 /** Fills the cells as digits arrive (typed, pasted or offered by the phone's keyboard); onFull runs at six digits. */
 export function bindOtp(box: HTMLElement, onFull: () => void) {
@@ -37,108 +42,153 @@ export function bindOtp(box: HTMLElement, onFull: () => void) {
     cells.forEach((c, i) => { c.textContent = v[i] ?? ''; c.classList.toggle('is-on', i === Math.min(v.length, 5)); });
   };
   input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); box.classList.remove('is-bad'); paint(); if (input.value.length === 6) onFull(); });
+  // A code copied as "123 456" or with words around it: the field's own six-character limit would cut it, so take the digits first.
+  input.addEventListener('paste', (e) => {
+    const digits = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, '');
+    if (!digits) return;
+    e.preventDefault(); input.value = digits.slice(0, 6); input.dispatchEvent(new Event('input'));
+  });
   input.addEventListener('focus', () => { box.classList.add('is-focus'); paint(); });
   input.addEventListener('blur', () => box.classList.remove('is-focus'));
-  input.addEventListener('paste', () => setTimeout(() => input.dispatchEvent(new Event('input')), 0));
   return { input, paint, bad: (on = true) => box.classList.toggle('is-bad', on), clear: () => { input.value = ''; box.classList.remove('is-bad'); paint(); } };
 }
 
-export function mountSignin(root: HTMLElement, opts: Opts = {}) {
-  const H = opts.page ? 'h1' : 'h2';
-  const title = opts.page ? 'Sign in to Opus' : 'Sign in';
-  const pwId = 'sm-pw-' + Math.random().toString(36).slice(2, 7);
-  root.innerHTML = `
-    <form class="sm__step" data-s1 novalidate>
-      <${H} class="sm__title">${title}</${H}>
-      <p class="sm__lead">We’ll email you a code. No password needed.</p>
-      <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required /></label>
-      <p class="sm__msg" data-msg role="alert" hidden></p>
-      <button class="btn-app btn-app--lg btn-app--block" type="submit">Email me a code</button>
-      <p class="sm__alt sm__alt--switch"><button type="button" class="sm__link" data-topw>Use a password instead</button></p>
-      <p class="sm__alt">New to Opus? <a href="${opts.signUpHref ?? '/sign-up'}">Create an account</a></p>
-    </form>
-    <form class="sm__step" data-s3 novalidate hidden>
-      <${H} class="sm__title">${title}</${H}>
-      <p class="sm__lead">Welcome back.</p>
-      <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required /></label>
-      <div class="field sm__pw" data-pwf><label for="${pwId}">Password</label><input class="input" id="${pwId}" name="password" type="password" autocomplete="current-password" required /><a href="/forgot-password">Forgot your password?</a></div>
-      <p class="sm__msg" data-msg3 role="alert" hidden></p>
-      <button class="btn-app btn-app--lg btn-app--block" type="submit">Sign in</button>
-      <p class="sm__alt sm__alt--switch"><button type="button" class="sm__link" data-tocode>Email me a code instead</button></p>
-    </form>
-    <form class="sm__step" data-s2 novalidate hidden>
-      <${H} class="sm__title">Check your email</${H}>
-      <p class="sm__lead">We sent a six-digit code to <b data-to></b>.</p>
-      <p class="sm__dev" data-dev hidden></p>
-      ${otpMarkup('sm-code-' + Math.random().toString(36).slice(2, 7))}
-      <p class="sm__msg" data-msg2 role="alert" hidden></p>
-      <button class="btn-app btn-app--lg btn-app--block" type="submit">Sign in</button>
-      <p class="sm__alt"><button type="button" class="sm__link" data-resend>Send a new code</button> · <button type="button" class="sm__link" data-back>Use a different email</button></p>
-    </form>`;
-  const s1 = root.querySelector<HTMLFormElement>('[data-s1]')!;
-  const s2 = root.querySelector<HTMLFormElement>('[data-s2]')!;
-  const s3 = root.querySelector<HTMLFormElement>('[data-s3]')!;
-  const msg3 = s3.querySelector<HTMLElement>('[data-msg3]')!;
-  const msg1 = s1.querySelector<HTMLElement>('[data-msg]')!;
-  const msg2 = s2.querySelector<HTMLElement>('[data-msg2]')!;
-  const dev = s2.querySelector<HTMLElement>('[data-dev]')!;
-  const email = s1.elements.namedItem('email') as HTMLInputElement;
-  const otp = bindOtp(s2.querySelector<HTMLElement>('[data-otp]')!, () => void verify());
-  const code = otp.input;
-  const show = (el: HTMLElement, text: string, ok = false) => { el.textContent = text; el.hidden = !text; el.classList.toggle('is-ok', ok); };
-  const busy = (f: HTMLFormElement, on: boolean) => { f.querySelectorAll('button, input').forEach((x) => ((x as HTMLButtonElement).disabled = on)); f.querySelector('.btn-app')?.toggleAttribute('data-busy', on); };
+/** The eye beside a password. The field keeps its place, its value and the cursor; it hides again when the form is sent. */
+export function bindPeek(root: ParentNode) {
+  root.querySelectorAll<HTMLButtonElement>('[data-peek]:not([data-wired])').forEach((b) => {
+    b.dataset.wired = '';
+    const input = b.parentElement!.querySelector<HTMLInputElement>('input')!;
+    const set = (on: boolean) => { input.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', String(on)); };
+    // Keep the keyboard up on phones: pressing the eye never takes focus from the field.
+    b.addEventListener('pointerdown', (e) => { if (document.activeElement === input) e.preventDefault(); });
+    b.addEventListener('click', () => {
+      const a = input.selectionStart, z = input.selectionEnd;
+      set(input.type === 'password');
+      if (document.activeElement === input && a !== null) input.setSelectionRange(a, z);
+    });
+    input.form?.addEventListener('submit', () => set(false), true);
+  });
+}
 
-  async function send(): Promise<boolean> {
-    show(msg1, ''); busy(s1, true);
+/** "Send a new code", held for half a minute after each send so a double tap doesn't send two. */
+export function cooldown(btn: HTMLButtonElement, label = 'Send a new code') {
+  let t = 0;
+  return () => {
+    const until = Date.now() + RESEND_AFTER * 1000;
+    const tick = () => {
+      const n = Math.ceil((until - Date.now()) / 1000);
+      btn.disabled = n > 0; btn.textContent = n > 0 ? `New code in ${n}s` : label;
+      if (n <= 0) clearInterval(t);
+    };
+    clearInterval(t); t = window.setInterval(tick, 500); tick();
+  };
+}
+
+export function mountSignin(root: HTMLElement, opts: Opts = {}) {
+  const $ = <T extends HTMLElement>(s: string, from: ParentNode = root) => from.querySelector<T>(s)!;
+  const form = $<HTMLFormElement>('[data-si-form]'), codeForm = $<HTMLFormElement>('[data-si-code]');
+  const titleEl = opts.title ?? root.querySelector<HTMLElement>('[data-si-title]'), startTitle = titleEl?.textContent ?? '';
+  const email = form.elements.namedItem('email') as HTMLInputElement, pw = form.elements.namedItem('password') as HTMLInputElement;
+  const pwField = $('[data-si-pw]'), go = $<HTMLButtonElement>('[data-si-go]'), swap = $<HTMLButtonElement>('[data-si-switch]');
+  const msg = $('[data-si-msg]', form), msg2 = $('[data-si-msg]', codeForm), dev = $('[data-si-dev]');
+  const otp = bindOtp($('[data-otp]', codeForm), () => void verify());
+  const hold = cooldown($<HTMLButtonElement>('[data-si-resend]'));
+  bindPeek(root);
+
+  let method: Method = 'password', busy = false, sentAt = 0;
+  const say = (el: HTMLElement, text: string, ok = false) => { el.textContent = text; el.classList.toggle('is-ok', ok); };
+  const bad = (input: HTMLInputElement, on = true) => { input.closest('.field')?.classList.toggle('has-error', on); if (on) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); };
+  const quiet = () => { say(msg, ''); bad(email, false); bad(pw, false); };
+  const setBusy = (f: HTMLFormElement, on: boolean) => {
+    busy = on;
+    // The fields stay enabled (a disabled field drops the phone's keyboard); `busy` stops a second send.
+    f.setAttribute('aria-busy', String(on));
+    f.querySelector('.btn-app')!.toggleAttribute('data-busy', on);
+  };
+  const setMethod = (m: Method) => {
+    method = m; quiet();
+    pwField.hidden = m === 'code'; pw.disabled = m === 'code';
+    go.textContent = m === 'code' ? 'Email me a code' : 'Sign in';
+    swap.textContent = m === 'code' ? 'Use a password' : 'Use an email code';
+  };
+  const emailOk = () => {
+    if (email.value.trim() && email.checkValidity()) return true;
+    say(msg, email.value.trim() ? 'That email doesn’t look right.' : 'Enter your email address.'); bad(email); email.focus();
+    return false;
+  };
+  const step = (code: boolean) => {
+    form.hidden = code; codeForm.hidden = !code;
+    root.toggleAttribute('data-code', code);
+    if (titleEl) titleEl.textContent = code ? 'Check your email' : startTitle;
+  };
+
+  async function send(f: HTMLFormElement, into: HTMLElement): Promise<boolean> {
+    if (busy) return false;
+    say(into, ''); setBusy(f, true);
     try {
-      const d = await post('login-code', { email: email.value });
-      s2.querySelector('[data-to]')!.textContent = email.value.trim();
+      const d = await post('login-code', { email: email.value.trim() });
+      $('[data-si-to]').textContent = email.value.trim();
       // Previews without an email provider return the code so the flow can be tested. Production never does.
-      show(dev, typeof d.devCode === 'string' ? `Preview only: email isn’t set up here yet. Your code is ${d.devCode}.` : '');
+      dev.hidden = typeof d.devCode !== 'string';
+      dev.textContent = dev.hidden ? '' : `Preview only: email isn’t set up here yet. Your code is ${d.devCode}.`;
+      sentAt = Date.now(); hold();
       return true;
-    } catch (e) { show(msg1, (e as Error).message); return false; }
-    finally { busy(s1, false); }
+    } catch (e) { say(into, (e as Error).message); return false; }
+    finally { setBusy(f, false); }
   }
-  s1.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!(await send())) return;
-    s1.hidden = true; s2.hidden = false; otp.clear(); code.focus();
-  });
+  async function toCode() {
+    if (!emailOk() || !(await send(form, msg))) return;
+    step(true); otp.clear(); say(msg2, ''); otp.input.focus();
+  }
+  async function finish(action: 'login' | 'login-verify', body: object) {
+    const d = await post(action, { email: email.value.trim(), ...body, ...(opts.invite ? { invite: opts.invite, join: true } : {}) });
+    remember(action === 'login' ? 'password' : 'code');
+    // Left busy on purpose: the page is on its way out.
+    root.closest('.au')?.classList.add('is-leaving');
+    opts.onDone?.(d as Done);
+  }
   async function verify() {
-    show(msg2, ''); busy(s2, true);
-    try {
-      const d = await post('login-verify', { email: email.value, code: code.value, ...(opts.invite ? { invite: opts.invite, join: true } : {}) });
-      remember('code');
-      opts.onDone?.(d as { joined?: { href?: string } | null });
-    } catch (e) { show(msg2, (e as Error).message); busy(s2, false); otp.bad(); code.select(); code.focus(); }
+    if (busy) return;
+    if (otp.input.value.length < 6) { say(msg2, 'Enter the six digits from the email.'); otp.bad(); otp.input.focus(); return; }
+    say(msg2, ''); setBusy(codeForm, true);
+    try { await finish('login-verify', { code: otp.input.value }); }
+    catch (e) {
+      setBusy(codeForm, false);
+      say(msg2, sentAt && Date.now() - sentAt > CODE_LASTS ? 'That code has expired. Send a new one.' : (e as Error).message);
+      otp.bad(); otp.input.select(); otp.input.focus();
+    }
   }
-  s2.addEventListener('submit', (e) => { e.preventDefault(); if (code.value.length === 6) void verify(); else { show(msg2, 'Enter the six digits from the email.'); otp.bad(); } });
-  const resend = s2.querySelector<HTMLButtonElement>('[data-resend]')!;
-  resend.addEventListener('click', async () => {
-    if (await send()) { show(msg2, 'A new code is on its way.', true); otp.clear(); code.focus(); } else show(msg2, msg1.textContent || '');
-    let n = 30; resend.disabled = true;
-    const t = setInterval(() => { n -= 1; if (n <= 0) { clearInterval(t); resend.disabled = false; resend.textContent = 'Send a new code'; } else resend.textContent = `Send a new code in ${n}s`; }, 1000);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    quiet();
+    if (method === 'code') return void toCode();
+    if (!emailOk()) return;
+    if (!pw.value) { say(msg, 'Enter your password.'); bad(pw); pw.focus(); return; }
+    setBusy(form, true);
+    try { await finish('login', { password: pw.value }); }
+    catch (err) { setBusy(form, false); say(msg, (err as Error).message); bad(pw); pw.select(); pw.focus(); }
   });
-  s2.querySelector('[data-back]')!.addEventListener('click', () => { s2.hidden = true; s1.hidden = false; email.focus(); });
-  // Password option: same account, same session, no code.
-  const email3 = s3.elements.namedItem('email') as HTMLInputElement;
-  const pw = s3.elements.namedItem('password') as HTMLInputElement;
-  const pwf = s3.querySelector<HTMLElement>('[data-pwf]')!;
-  s1.querySelector('[data-topw]')!.addEventListener('click', () => { email3.value = email.value; s1.hidden = true; s3.hidden = false; (email3.value ? pw : email3).focus(); });
-  s3.querySelector('[data-tocode]')!.addEventListener('click', () => { email.value = email3.value; s3.hidden = true; s1.hidden = false; email.focus(); });
-  pw.addEventListener('input', () => pwf.classList.remove('has-error'));
-  s3.addEventListener('submit', async (e) => {
-    e.preventDefault(); show(msg3, ''); pwf.classList.remove('has-error');
-    if (!email3.value.trim() || !pw.value) { show(msg3, !email3.value.trim() ? 'Enter your email address.' : 'Enter your password.'); return; }
-    busy(s3, true);
-    try {
-      const d = await post('login', { email: email3.value, password: pw.value, ...(opts.invite ? { invite: opts.invite, join: true } : {}) });
-      remember('password');
-      opts.onDone?.(d as { joined?: { href?: string } | null });
-    } catch (err) { show(msg3, (err as Error).message); pwf.classList.add('has-error'); busy(s3, false); pw.select(); pw.focus(); }
+  form.addEventListener('input', () => { if (msg.textContent) quiet(); });
+  swap.addEventListener('click', () => {
+    if (busy) return;
+    if (method === 'code') { setMethod('password'); (email.value.trim() ? pw : email).focus(); return; }
+    setMethod('code');
+    // With a good address already typed the code goes out at once; nobody types it twice.
+    if (email.value.trim() && email.checkValidity()) void toCode(); else email.focus();
   });
-  if (savedMethod() === 'password') { s1.hidden = true; s3.hidden = false; email3.focus(); }
-  else email.focus();
+  codeForm.addEventListener('submit', (e) => { e.preventDefault(); void verify(); });
+  $('[data-si-resend]').addEventListener('click', async () => { if (await send(codeForm, msg2)) { say(msg2, 'A new code is on its way.', true); otp.clear(); } otp.input.focus(); });
+  $('[data-si-email]').addEventListener('click', () => { if (busy) return; step(false); setMethod('code'); email.focus(); email.select(); });
+  $('[data-si-usepw]').addEventListener('click', () => { if (busy) return; step(false); setMethod('password'); pw.focus(); });
+  // Back from the next page (Safari keeps pages whole): the form is ready again, not stuck on its spinner.
+  addEventListener('pageshow', (e) => { if (e.persisted) { setBusy(form, false); setBusy(codeForm, false); root.closest('.au')?.classList.remove('is-leaving'); } });
+
+  setMethod(savedMethod());
+  form.dataset.ready = '';
+  if (form.dataset.early !== undefined) { delete form.dataset.early; form.requestSubmit(); } // sent before the script was here
+  else if (matchMedia('(hover: hover)').matches && (document.activeElement === document.body || root.closest('dialog'))) email.focus({ preventScroll: true });
 }
 
 let dlg: HTMLDialogElement | null = null;
@@ -148,14 +198,15 @@ export function openSignin(next?: string) {
     dlg = document.createElement('dialog');
     dlg.className = 'sm';
     dlg.setAttribute('aria-label', 'Sign in');
-    dlg.innerHTML = '<button type="button" class="sm__x" aria-label="Close">×</button><div data-mount></div>';
+    dlg.innerHTML = '<button type="button" class="sm__x" aria-label="Close">×</button><div class="si" data-mount></div>';
     document.body.append(dlg);
     dlg.querySelector('.sm__x')!.addEventListener('click', () => dlg!.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg!.close(); });
   }
-  mountSignin(dlg.querySelector<HTMLElement>('[data-mount]')!, {
-    signUpHref: next ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up',
-    onDone: (d) => { if (d.joined?.href) location.href = d.joined.href; else if (next) location.href = next; else location.reload(); },
-  });
+  const box = dlg.querySelector<HTMLElement>('[data-mount]')!;
+  const way = entryFor({ gated: PRIVATE_EARLY_ACCESS, next });
+  box.removeAttribute('data-code');
+  box.innerHTML = `<h2 class="sm__title" data-si-title>Sign in</h2>${signinHtml('sm')}<p class="sm__alt">${way.lead} <a href="${way.href}">${way.label}</a></p>`;
   dlg.showModal();
+  mountSignin(box, { onDone: (d) => { if (d.joined?.href) location.href = d.joined.href; else if (next) location.href = next; else location.reload(); } });
 }

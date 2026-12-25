@@ -10,6 +10,10 @@ import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import { passesGate } from '@/server/private-gate';
+import { signinHtml } from '@/lib/signin-html';
+import { entryFor } from '@/lib/auth-entry';
+import { cameFromDiscord } from '@/server/arrival';
+import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import '@/styles/app.css';
 export const prerender = false;
 // Only allow same-site relative redirects after sign-in.
@@ -26,22 +30,41 @@ const fromProfileLink = PRIVATE_EARLY_ACCESS && !invite && isProfileNext(next);
 // Signed in but not yet let in (neither confirmed nor invited): the code box, never a bounce into the app and back.
 const waiting = !!Astro.locals.user && !(await passesGate(Astro.request, Astro.locals.runtime.env));
 if (Astro.locals.user && !waiting) return Astro.redirect(invite ? `/clans/invite/${invite}` : next);
+// The line under the pane follows the access policy: an invitation on this device is claimed, otherwise asked for.
+const env = Astro.locals.runtime.env;
+const gated = earlyAccess(env);
+const onward = next === '/account' ? '' : next;
+const way = entryFor({ gated, holdsInvite: gated && !!(await findInvite(env.DB, rememberedInvite(Astro.cookies)))?.live, groupInvite: invite, next: onward });
+const viaDiscord = !invite && cameFromDiscord(Astro);
 ---
 <BaseLayout title={fromProfileLink ? 'Private early access' : 'Sign in'} description={fromProfileLink ? `${PROFILE_SIGNIN_LINE} Sign in, or enter with an invitation.` : undefined} noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
     {waiting ? (
       <>
-        <h1 class="au__t">Confirm your email.</h1>
+        <h1 class="au__t">Confirm your email</h1>
         <p class="au__lead">Enter the code from your email, <b>{Astro.locals.user!.email}</b>, or send a new one.</p>
         <ConfirmCode next={next} />
-        <p class="au__alt"><button type="button" class="au__link" data-signout>Use another account</button></p>
       </>
     ) : (<>
-    {fromProfileLink && <p class="si__link">{PROFILE_SIGNIN_LINE} Sign in, or <a class="link" href="/sign-up">enter with an invitation</a>.</p>}
-    <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite}></div>
-    {!invite && <DiscordContinue next={next === '/account' ? '' : next} under />}
-    {!invite && <SpotifyContinue next={next === '/account' ? '' : next} under />}
+    <h1 class="sm__title si__h" data-si-title>Sign in to Opus</h1>
+    {fromProfileLink && <p class="si__link">{PROFILE_SIGNIN_LINE}</p>}
+    {viaDiscord && <DiscordContinue next={onward} first />}
+    <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite} set:html={signinHtml('si')} />
+    <script is:inline>
+      /* Before the first paint: the way this person signed in last time here, so the form never changes shape under them.
+         And a form sent before its script has arrived waits for it instead of leaving the page. */
+      (function () {
+        var f = document.querySelector('[data-si-form]'), m;
+        try { m = localStorage.getItem('opus.signin.method'); } catch (e) {}
+        if (m === 'code') { f.querySelector('[data-si-pw]').hidden = true; f.querySelector('[data-si-go]').textContent = 'Email me a code'; f.querySelector('[data-si-switch]').textContent = 'Use a password'; }
+        f.addEventListener('submit', function (e) { if (f.dataset.ready === undefined) { e.preventDefault(); e.stopImmediatePropagation(); f.dataset.early = ''; } });
+      })();
+    </script>
+    {!viaDiscord && !invite && <DiscordContinue next={onward} under />}
+    {!invite && <SpotifyContinue next={onward} under />}
     </>)}
+    {waiting && <p slot="under"><button type="button" class="au__link" data-signout>Use another account</button></p>}
+    {!waiting && <p slot="under">{way.lead} <a href={way.href}>{way.label}</a></p>}
   </AuthFrame>
 </BaseLayout>
 <script>
@@ -54,14 +77,13 @@ if (Astro.locals.user && !waiting) return Astro.redirect(invite ? `/clans/invite
   if (el) {
   const next = el.dataset.next || '/account', invite = el.dataset.invite || '';
   mountSignin(el, {
-    page: true, next, invite,
-    signUpHref: invite ? `/sign-up?invite=${invite}&join=1` : next !== '/account' ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up',
+    invite, title: document.querySelector<HTMLElement>('[data-si-title]'),
     onDone: (d) => { location.href = d.joined?.href || (invite ? `/clans/invite/${invite}` : el.dataset.landing || next); },
   });
   }
 </script>
 
 <style is:global>
-  .si { min-width: 0; }
-  .si__link { margin: 0 0 var(--s-4); font-size: var(--fs-sub); color: var(--text-2); line-height: 1.5; }
+  .au--world .si__h { margin-bottom: 22px; }
+  .au--world .si__link { margin: -12px 0 20px; font-size: var(--fs-sub); color: var(--text-2); line-height: 1.45; text-align: center; text-wrap: balance; }
 </style>

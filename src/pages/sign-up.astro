@@ -11,6 +11,8 @@ import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import { passesGate } from '@/server/private-gate';
 import { providerOn } from '@/server/connected';
 import { linkOn } from '@/server/discord-link';
+import { cameFromDiscord } from '@/server/arrival';
+import { peekButton } from '@/lib/signin-html';
 import '@/styles/app.css';
 export const prerender = false;
 const raw = Astro.url.searchParams.get('next') ?? '';
@@ -44,13 +46,31 @@ const OPTIONS = [
   { key: 'group', title: 'Group', line: 'Bands and collectives', href: '/sign-up?setup=group' + door },
 ];
 // One confirmation for every way in (Spotify, Discord, email); the server still needs both yeses (consent.ts).
-// With a Spotify or Discord button it stands above them, so it is read before any of them is pressed; otherwise under the password.
+// It stands above every button it covers: under the password with email first, at the top with Discord first.
 const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
+// Email leads; someone who came through the Opus Discord sees its button first. Presentation only.
+const viaDiscord = cameFromDiscord(Astro) && !joining && linkOn(env);
+// Two views of the closed door: the code box, and the request (`?ask=1`, what "Request early access" opens).
+const asking = Astro.url.searchParams.get('ask') === '1';
 
 ---
 <BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with creatives around the world." noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
-      {gated && !adminDoor ? (
+      {gated && !adminDoor && asking ? (
+        <div data-ask-view>
+          <h1 class="au__t">Request early access</h1>
+          <p class="au__lead">Leave your email and we’ll send an invitation as places open.</p>
+          <form class="au__form" data-ask novalidate>
+            <label class="field"><span>Your name</span><input class="input" name="name" autocomplete="name" maxlength="120" required /></label>
+            <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" inputmode="email" required /></label>
+            <label class="field"><span>What you do (optional)</span><input class="input" name="artist_name" maxlength="120" placeholder="Producer in Atlanta" /></label>
+            <label class="field check su__consent"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation.</span></label>
+            <div data-status class="form-status"></div>
+            <button class="btn-app btn-app--lg btn-app--block" type="submit">Request access</button>
+          </form>
+          <p class="au__alt"><a href="/sign-up">I have an invitation code</a></p>
+        </div>
+      ) : gated && !adminDoor ? (
         <div class="su__gate">
           <h1 class="au__t">Join Opus</h1>
           <p class="au__lead">Enter your invitation code to get started.</p>
@@ -62,19 +82,7 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button>
           </form>
-          <details class="su__ask">
-            <summary>I don’t have an invitation</summary>
-            <form class="au__form" data-ask novalidate>
-              <p class="au__lead" style="margin:0">Leave your email and we’ll send you one as places open.</p>
-              <label class="field"><span>Your name</span><input class="input" name="name" autocomplete="name" maxlength="120" required /></label>
-              <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email" required /></label>
-              <label class="field"><span>What you do <small>(optional)</small></span><input class="input" name="artist_name" maxlength="120" placeholder="Producer in Atlanta" /></label>
-              <label class="field check"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation.</span></label>
-              <div data-status class="form-status"></div>
-              <button class="btn-app btn-app--ghost btn-app--lg btn-app--block" type="submit">Ask for an invitation</button>
-            </form>
-          </details>
-          <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
+          <p class="au__alt"><a href="/sign-up?ask=1">Request early access</a></p>
         </div>
       ) : choosing ? (
         <>
@@ -99,42 +107,41 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
               );
             })}
           </ul>
-          <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a></p>
         </>
       ) : (
         <>
           <div data-su-account>
-          <h1 class="au__t">Create your account.</h1>
+          <h1 class="au__t">Create your account</h1>
           {joining && <p class="au__lead">{`You’ll join ${inviteClan!.name} once it’s ready.`}</p>}
-          {social && <ConsentRow />}
-          {!joining && <SpotifyContinue next={after} terms />}
-          {!joining && <DiscordContinue next={after} terms />}
+          {viaDiscord && <><div class="su__first"><ConsentRow /></div><DiscordContinue next={after} terms first /></>}
           <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
             <label class="field"><span>Email</span>
               <input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" required inputmode="email" />
             </label>
-            <label class="field"><span>Password</span>
-              <input class="input" name="password" type="password" autocomplete="new-password" required minlength="10" />
-              <small>At least 10 characters.</small>
-            </label>
-            {!social && <ConsentRow />}
+            <div class="field"><label for="su-pw">Password</label>
+              <span class="pw-box"><input class="input" id="su-pw" name="password" type="password" autocomplete="new-password" aria-describedby="su-pw-note" required minlength="10" /><Fragment set:html={peekButton} /></span>
+              <small id="su-pw-note">At least 10 characters.</small>
+            </div>
+            {!viaDiscord && <ConsentRow />}
             {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-theme="auto" data-size="flexible" data-action="signup"></div>}
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit">Create account</button>
           </form>
-          <p class="au__alt">Already a member? <a href={signInHref}>Sign in</a></p>
-          {!adminDoor && !joining && goal !== 'individual' && <p class="au__alt" style="margin-top:4px"><a href="/sign-up">Change what you’re setting up</a></p>}
-          {(adminDoor || joining) && <p class="au__alt" style="margin-top:4px"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up?team=1'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>}
+          {social && !viaDiscord && <DiscordContinue next={after} terms under />}
+          {social && <SpotifyContinue next={after} terms under />}
+          {!adminDoor && !joining && goal !== 'individual' && <p class="au__alt"><a href="/sign-up">Change what you’re setting up</a></p>}
+          {(adminDoor || joining) && <p class="au__alt"><a href={joining ? `/clans/invite/${inviteToken}` : '/sign-up?team=1'}>{joining ? 'Back' : 'Change what you’re setting up'}</a></p>}
           </div>
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>
-            <h1 class="au__t" tabindex="-1" data-su-code-title>Check your email.</h1>
+            <h1 class="au__t" tabindex="-1" data-su-code-title>Check your email</h1>
             <p class="au__lead">Enter the code we sent to <b data-su-email></b>.</p>
             <ConfirmCode />
-            <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href={after} data-su-later>Confirm later</a></p>
+            <p class="au__fine" style="margin-top:4px"><a class="au__quiet" href={after} data-su-later>Confirm later</a></p>
           </div>
         </>
       )}
+    <p slot="under" data-su-under>Already a member? <a href={signInHref}>Sign in</a></p>
   </AuthFrame>
   {turnstileKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </BaseLayout>
@@ -145,7 +152,9 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
   if (codeForm) bindForm(codeForm, { url: '/api/access', body: (f) => ({ action: 'check', code: String(new FormData(f).get('code') ?? '').trim().toLowerCase() }), busyLabel: 'Checking…', onSuccess: () => { location.href = '/sign-up?setup=individual'; } });
   const askForm = document.querySelector<HTMLFormElement>('[data-ask]');
   if (askForm) bindForm(askForm, { url: '/api/waitlist', body: (f) => ({ ...values(f), source: 'early-access' }), busyLabel: 'Sending…',
-    onSuccess: () => { askForm.innerHTML = '<p class="notice" role="status">You’re on the list. We’ll email your invitation as places open.</p>'; } });
+    onSuccess: () => { 
+      document.querySelector<HTMLElement>('[data-ask-view]')!.innerHTML = '<h1 class="au__t" tabindex="-1">You’re on the list</h1><p class="au__lead">We’ll email your invitation as places open.</p>';
+      document.querySelector<HTMLElement>('[data-ask-view] h1')!.focus({ preventScroll: true }); } });
   const form = document.querySelector<HTMLFormElement>('[data-signup]');
   const consentBox = document.querySelector<HTMLInputElement>('[data-consent]');
   const consentRow = document.querySelector<HTMLElement>('[data-consent-row]');
@@ -175,7 +184,7 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
       // The account exists and the code is on its way: show the code box right here.
       const box = document.querySelector<HTMLElement>('[data-su-code]')!;
       document.querySelector<HTMLElement>('[data-su-account]')!.hidden = true;
-      box.hidden = false;
+      box.hidden = false; document.querySelector<HTMLElement>('[data-su-under]')!.hidden = true;
       box.querySelector('[data-su-email]')!.textContent = String((form.elements.namedItem('email') as HTMLInputElement).value).trim();
       box.querySelector<HTMLAnchorElement>('[data-su-later]')!.href = next;
       box.querySelector('[data-cc]')!.dispatchEvent(new CustomEvent('opus:cc', { detail: { emailStatus: d.emailStatus, devCode: d.devCode, next } }));
@@ -186,10 +195,5 @@ const social = !joining && (providerOn(env, 'spotify') || linkOn(env));
   });
 </script>
 <style>
-  .su__ask { margin-top: 24px; padding-top: 8px; }
-  .su__ask summary { cursor: pointer; min-height: var(--h-ctl); display: flex; align-items: center; font-size: var(--fs-ui); color: var(--text-2); list-style: none; }
-  .su__ask summary::-webkit-details-marker { display: none; }
-  .su__ask summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--text-3); }
-  .su__ask[open] summary::after { content: '–'; }
-  .su__ask summary:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: var(--r-sm); }
+  .su__first { margin: 20px 0 14px; }
 </style>

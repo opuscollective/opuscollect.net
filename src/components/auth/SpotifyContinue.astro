@@ -19,7 +19,7 @@ const href = '/api/connect/spotify/login' + (next ? '?next=' + encodeURIComponen
 {on && (
   <div class:list={['spc', under && 'spc--under', alone && 'is-alone', !alone && !under && 'spc--first']}>
     {under && alone && <p class="spc__or" aria-hidden="true"><span>or</span></p>}
-    <a class="spc__btn" data-spc-go={terms ? '' : undefined} href={href}><i class="sp-mark" aria-hidden="true"></i>Continue with Spotify</a>
+    <a class="spc__btn" data-way data-spc-go={terms ? '' : undefined} href={href}><i class="sp-mark" aria-hidden="true"></i>Continue with Spotify</a>
     {terms && <p class="spc__need" data-spc-need role="alert" hidden>Tick the box above first: Opus is for people 18 and older.</p>}
     {!under && alone && <p class="spc__or" aria-hidden="true"><span>or</span></p>}
   </div>

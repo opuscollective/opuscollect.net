@@ -5,16 +5,16 @@
  * arrives connected. Drawn only when Discord is set up on the Worker (src/server/discord-link.ts).
  */
 import { linkOn } from '@/server/discord-link';
-interface Props { next?: string; /** Sign-up: the button needs the page's one 18+ and terms box (`[data-consent]`, drawn by sign-up.astro). */ terms?: boolean; /** Sign-in: under the form, in its column, "or" first. */ under?: boolean }
-const { next = '', terms = false, under = false } = Astro.props;
+interface Props { next?: string; /** Sign-up: the button needs the page's one 18+ and terms box (`[data-consent]`, drawn by sign-up.astro). */ terms?: boolean; /** Sign-in: under the form, in its column, "or" first. */ under?: boolean; /** Above the form, for someone who came through the Opus Discord. */ first?: boolean }
+const { next = '', terms = false, under = false, first = false } = Astro.props;
 const on = linkOn(Astro.locals.runtime.env);
 const raw = Astro.url.searchParams.get('note');
 const note = raw ? raw.slice(0, 160) : '';
 ---
 {note && <p class="dcc__note" role="alert">{note}</p>}
 {on && (
-  <div class:list={['dcc', under && 'dcc--under']}>
-    <a class="dcc__btn" data-dcc-go={terms ? '' : undefined} href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
+  <div class:list={['dcc', under && 'dcc--under', first && 'is-first']}>
+    <a class="dcc__btn" data-way data-dcc-go={terms ? '' : undefined} href={'/api/discord/login' + (next ? '?next=' + encodeURIComponent(next) : '')}><i class="dc-mark" aria-hidden="true"></i>Continue with Discord</a>
     {terms && <p class="dcc__need" data-dcc-need role="alert" hidden>Tick the box above first: Opus is for people 18 and older.</p>}
     <p class="dcc__or" aria-hidden="true"><span>or</span></p>
   </div>

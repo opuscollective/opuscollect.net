@@ -1,0 +1,85 @@
+---
+/**
+ * Sign-in comparison (previews and local builds only: LAB_PAGES in lib/private-access.ts; production answers 404).
+ * The real frame, form and styles, with the choices Bogo asked to compare 2026-12-24:
+ *   ?g= a current refined, b clear, c atmospheric, (none) the recommended one     ?o= email | discord
+ *   ?b= 1 wordmark, 2 small home, 3 symbol alone                                  ?t= dark | light
+ *   ?s= signin error code create request claim invite used expired ended forgot   ?bar=0 hides the strip
+ * Names on it are examples. The sign-in form is live; every other screen is a still.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import AuthFrame from '@/components/auth/AuthFrame.astro';
+import DiscordContinue from '@/components/auth/DiscordContinue.astro';
+import ConsentRow from '@/components/auth/ConsentRow.astro';
+import { otpMarkup, peekButton, signinHtml } from '@/lib/signin-html';
+import { INVITE_SAYS, entryFor } from '@/lib/auth-entry';
+import { labOpen } from '@/lib/private-access';
+import '@/styles/lab/sign-in.css';
+export const prerender = false;
+if (!labOpen('/lab/sign-in', 'GET', Astro.locals.runtime.env.SITE_ENV)) return new Response(null, { status: 404 });
+const q = Astro.url.searchParams;
+const pick = (k: string, all: string[]) => (all.includes(q.get(k) ?? '') ? q.get(k)! : all[0]);
+const g = pick('g', ['final', 'a', 'b', 'c']), o = pick('o', ['email', 'discord']), b = pick('b', ['1', '2', '3']), t = pick('t', ['dark', 'light']);
+const s = pick('s', ['signin', 'error', 'code', 'create', 'request', 'claim', 'invite', 'used', 'expired', 'ended', 'forgot']);
+const go = (k: string, v: string) => { const u = new URLSearchParams({ g, o, b, t, s }); u.set(k, v); return '/lab/sign-in?' + u; };
+const strip: [string, [string, string][]][] = [
+  ['Glass, order and theme', [['g', 'final|Recommended'], ['g', 'a|A Current'], ['g', 'b|B Clear'], ['g', 'c|C Atmospheric']]],
+  ['Order, theme and name', [['o', 'email|Email first'], ['o', 'discord|Discord first'], ['t', 'dark|Dark'], ['t', 'light|Light'], ['b', '1|Name + symbol'], ['b', '2|Home + symbol'], ['b', '3|Symbol only']]],
+  ['Screen', [['s', 'signin|Sign in'], ['s', 'error|Error'], ['s', 'code|Email code'], ['s', 'create|Create account'], ['s', 'request|Request access'], ['s', 'claim|Claim'], ['s', 'invite|Invitation'], ['s', 'used|Used'], ['s', 'expired|Expired'], ['s', 'ended|Ended'], ['s', 'forgot|Reset']]],
+];
+const now: Record<string, string> = { g, o, b, t, s };
+const bad = s === 'used' || s === 'expired' || s === 'ended' ? INVITE_SAYS[s] : null;
+const form = s === 'signin' || s === 'error' || s === 'claim';
+const way = entryFor({ gated: true, holdsInvite: s === 'claim' });
+---
+<BaseLayout title="Sign-in comparison" noindex assistant={false} messages={false} hideFooter social={false}>
+  <script is:inline define:vars={{ g, b, t, bar: q.get('bar') }}>
+    var d = document.documentElement; d.dataset.theme = t; d.dataset.glass = g; d.dataset.brand = b; if (bar) d.dataset.bar = bar;
+  </script>
+  <a class="lb-home" href="/" aria-label="Opus home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></a>
+  <AuthFrame>
+    {form && <>
+      <h1 class="sm__title lb-t" data-si-title>Sign in to Opus</h1>
+      {o === 'discord' && <DiscordContinue first />}
+      <div class="si" data-lab-signin data-error={s === 'error' ? '1' : undefined} set:html={signinHtml('lab')} />
+      {o === 'email' && <DiscordContinue under />}
+    </>}
+    {s === 'code' && <>
+      <h1 class="au__t">Check your email</h1>
+      <p class="au__lead">We sent a six-digit code to <b>you@example.com</b></p>
+      <form class="au__form si__f"><Fragment set:html={otpMarkup('lab-code')} /><p class="si__msg"></p><button class="btn-app btn-app--lg btn-app--block" type="button">Sign in</button><button type="button" class="sm__link" disabled>New code in 24s</button><p class="si__back"><button type="button" class="sm__link">Change email</button><button type="button" class="sm__link">Use a password</button></p></form>
+    </>}
+    {s === 'create' && <>
+      <h1 class="au__t">Create your account</h1>
+      {o === 'discord' && <><div style="margin: 20px 0 14px"><ConsentRow /></div><DiscordContinue terms first /></>}
+      <form class="au__form"><label class="field"><span>Email</span><input class="input" type="email" /></label><div class="field"><label for="lab-n">Password</label><span class="pw-box"><input class="input" id="lab-n" type="password" /><Fragment set:html={peekButton} /></span><small>At least 10 characters.</small></div>{o === 'email' && <ConsentRow />}<button class="btn-app btn-app--lg btn-app--block" type="button">Create account</button></form>
+      {o === 'email' && <DiscordContinue terms under />}
+    </>}
+    {s === 'request' && <>
+      <h1 class="au__t">Request early access</h1><p class="au__lead">Leave your email and we’ll send an invitation as places open.</p>
+      <form class="au__form"><label class="field"><span>Your name</span><input class="input" /></label><label class="field"><span>Email</span><input class="input" type="email" /></label><label class="field"><span>What you do (optional)</span><input class="input" placeholder="Producer in Atlanta" /></label><label class="field check su__consent"><input type="checkbox" /><span>Email me about my Opus invitation.</span></label><button class="btn-app btn-app--lg btn-app--block" type="button">Request access</button></form>
+      <p class="au__alt"><a href="#">I have an invitation code</a></p>
+    </>}
+    {s === 'invite' && <><h1 class="au__t">Example Artist invited you to Opus</h1><p class="au__lead">Find the people, sessions and studios to finish your music.</p><div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="#">Accept invitation</a></div></>}
+    {bad && <><h1 class="au__t">{bad.title}</h1><p class="au__lead">{bad.lead}</p><div class="au__acts">{s === 'used' && <a class="btn-app btn-app--lg btn-app--block" href="#">Sign in</a>}<a class:list={['btn-app btn-app--lg btn-app--block', s === 'used' && 'btn-app--soft']} href="#">Request early access</a></div></>}
+    {s === 'forgot' && <><h1 class="au__t">Reset your password</h1><p class="au__lead">We’ll email you a link to choose a new one.</p><form class="au__form"><label class="field"><span>Email</span><input class="input" type="email" /></label><button class="btn-app btn-app--lg btn-app--block" type="button">Send reset link</button></form></>}
+    <p slot="under">{form ? <>{way.lead} <a href={way.href}>{way.label}</a></> : s === 'forgot' || s === 'code' ? <a href={go('s', 'signin')}>Back to sign in</a> : <>Already a member? <a href={go('s', 'signin')}>Sign in</a></>}</p>
+  </AuthFrame>
+  <nav class="lb" aria-label="Compare">
+    {strip.map(([label, items]) => <div class="lb__r" role="group" aria-label={label}>{items.map(([k, v]) => { const [val, name] = v.split('|'); return <a href={go(k, val)} aria-current={now[k] === val ? 'true' : undefined}>{name}</a>; })}</div>)}
+  </nav>
+</BaseLayout>
+<script>
+  import { mountSignin } from '@/scripts/signin';
+  const el = document.querySelector<HTMLElement>('[data-lab-signin]');
+  if (el) {
+    mountSignin(el, { title: document.querySelector<HTMLElement>('[data-si-title]'), onDone: () => { location.href = '/account'; } });
+    if (el.dataset.error) {
+      el.querySelector<HTMLInputElement>('[name=email]')!.value = 'you@example.com';
+      el.querySelector('[data-si-msg]')!.textContent = 'That email and password don’t match.';
+      el.querySelector('[data-si-pw]')!.classList.add('has-error');
+    }
+  }
+  document.querySelectorAll<HTMLElement>('.lb__r').forEach((r) => { const on = [...r.querySelectorAll<HTMLElement>('[aria-current]')].pop(); if (on && on.offsetLeft + on.offsetWidth > r.clientWidth) r.scrollLeft = on.offsetLeft - 60; });
+</script>
+<style is:global>.au--world .lb-t { margin-bottom: 22px; }</style>
