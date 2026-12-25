@@ -3,6 +3,7 @@
  * the first (the API returns this same markup). One function, so a post never looks different in two places.
  * Behaviour is src/scripts/feed.ts; styles are src/styles/feed.css. Everything a member wrote is escaped here.
  */
+import { sizeInName } from './interact.ts';
 import { esc } from './html.ts';
 import { clock } from './demos.ts';
 import { countLabel, shortAgo } from './feed.ts';
@@ -101,8 +102,10 @@ function refHtml(p: PostLike): string {
 
 function picsHtml(p: PostLike): string {
   const n = Math.min(4, p.pics.length);
+  // One picture alone keeps its own shape: its size is in its name, so nothing under it moves when it arrives.
+  const room = (u: string) => { const z = n === 1 ? sizeInName(u) : null; return z ? ` width="${z.w}" height="${z.h}"` : ''; };
   return `<div class="fp__pics fp__pics--${n}">${p.pics.slice(0, 4).map((u, i) =>
-    `<button class="fp__pic" type="button" data-pic="${esc(u)}" aria-label="Open picture ${i + 1} of ${n}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" /></button>`).join('')}</div>`;
+    `<button class="fp__pic" type="button" data-pic="${esc(u)}" aria-label="Open picture ${i + 1} of ${n}"><img src="${esc(u)}" alt=""${room(u)} loading="lazy" decoding="async" /></button>`).join('')}</div>`;
 }
 
 const act = (name: string, label: string, icon: string, n: number, on = false) =>

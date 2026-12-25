@@ -72,6 +72,8 @@
 .hj-n { font-size: var(--fs-sub); color: var(--text-3); }
 .hj-rows { margin: 0; padding: 0; list-style: none; }
 .hj-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
+/* Two answers to one request stand under its words (NotesSheet.astro holds the rest of .nts__acts). */
+.hj-row:has(> .nts__acts > :nth-child(2)) > .nts__acts { grid-column: 2 / -1; }
 .hj-row + .hj-row { border-top: 1px solid var(--line-faint); }
 .hj-row__who { display: block; width: 44px; height: 44px; border-radius: 50%; }
 .hj-row__who .person__pic { display: block; width: 44px; height: 44px; border-radius: 50%; }
@@ -223,7 +225,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .hj-t { opacity: .62; transition: opacity calc(300ms * var(--m-scale)) var(--m-arrive); }
 .hj-t__pic { transform-origin: 50% 100%; transition: transform calc(450ms * var(--m-scale)) var(--m-pop), box-shadow calc(300ms * var(--m-scale)) ease; }
 .hj-t.is-on .hj-t__pic { transform: scale(1.045); }
-.hj-amb i { transition: opacity calc(900ms * var(--m-scale)) var(--m-arrive); }
+.hj-amb i { transition: opacity var(--m-ambient) var(--m-arrive); }
 
 /* ---- Polish (Bogo 2026-12-19: "make home look really nice") ----
    Nothing on Home that says nothing: the caught-up line shows only when the bell lands on it. My Opus is an even

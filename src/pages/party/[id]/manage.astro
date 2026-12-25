@@ -3,6 +3,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getParty, listTracks } from '@/server/parties';
 import { clock, MAX_AUDIO_BYTES } from '@/lib/party';
+import WhenPicker from '@/components/ui/WhenPicker.astro';
 import '@/styles/app.css';
 import '@/styles/party.css';
 export const prerender = false;
@@ -61,10 +62,7 @@ const share = new URL(p.href, Astro.url).href;
 
       <form class="panel form" data-party-edit novalidate style="margin-top:16px">
         <h2>When</h2>
-        <div class="grid-2">
-          <label class="field"><span>Date *</span><input class="input" type="date" name="date" required /></label>
-          <label class="field"><span>Start time *</span><input class="input" type="time" name="time" required /><small data-tz-note></small></label>
-        </div>
+        <div class="field"><span>Starts</span><WhenPicker label="Starts" end={null} /></div>
         <label class="field"><span>A line for the party page</span><input class="input" name="note" maxlength="280" value={p.note} /></label>
         <label class="check"><input type="checkbox" name="showOnMap" checked={!!p.place} /><span>Show the party in World on my city.</span></label>
         <div data-status class="form-status"></div>
@@ -78,6 +76,8 @@ const share = new URL(p.href, Astro.url).href;
 </BaseLayout>
 
 <script>
+  import { localDay, partsIn } from '@/lib/booking-time';
+  import { mountWhen } from '@/scripts/when';
   import { confirmSheet } from '@/scripts/confirm-sheet';
   import { bindForm, status, values } from '@/scripts/form';
   const root = document.querySelector<HTMLElement>('[data-party-manage]');
@@ -85,15 +85,12 @@ const share = new URL(p.href, Astro.url).href;
     const id = root.dataset.id!;
     const form = root.querySelector<HTMLFormElement>('[data-party-edit]')!;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const d = new Date(Number(root.dataset.starts));
-    form.querySelector<HTMLInputElement>('[name="date"]')!.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    form.querySelector<HTMLInputElement>('[name="time"]')!.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    form.querySelector('[data-tz-note]')!.textContent = `Your time (${tz.replace(/_/g, ' ')}).`;
+    const at = Number(root.dataset.starts), p = partsIn(at, tz);
+    const when = mountWhen(form.querySelector('[data-when-picker]')!, { startOnly: true, value: { day: localDay(at, tz), start: p.h * 60 + p.min, len: 0 } });
     const notes = () => Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-track]')].map((t) => [t.dataset.track!, t.querySelector<HTMLInputElement>('[data-note]')!.value]));
     const body = () => {
       const v = values(form) as Record<string, string>;
-      return { note: v.note, showOnMap: v.showOnMap, timezone: tz, startsAt: v.date && v.time ? new Date(`${v.date}T${v.time}`).getTime() : null, notes: notes() };
+      return { note: v.note, showOnMap: v.showOnMap, timezone: tz, startsAt: when.start(), notes: notes() };
     };
     bindForm(form, { url: `/api/parties/${id}`, body, busyLabel: 'Saving…', onSuccess: () => status(form, 'Saved.', 'ok') });
     // Notes save on their own when you leave the field.

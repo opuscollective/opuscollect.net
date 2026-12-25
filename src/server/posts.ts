@@ -6,6 +6,7 @@
  * Pictures go to R2 under po/<post>/pic-…, shrunk in the browser first and stripped of metadata here.
  * Every reader checks `postsReady`, so the site is safe before migration 0020 reaches a database.
  */
+import { imageSize } from '@/lib/image-size';
 import { POSTS } from '@/lib/posts';
 import { REF_KINDS } from '@/lib/activity';
 import { FEED } from '@/lib/feed';
@@ -214,7 +215,9 @@ export async function addPicture(env: Env, user: SessionUser, id: string, reques
   if (n >= POSTS.picsMax) throw new HttpError(400, `Up to ${POSTS.picsMax} pictures on a post.`);
   await limit(db, `postpic:${user.id}`, 80, 3_600_000);
   const { clean, ext, type } = await cleanUpload(request);
-  const key = `po/${id}/pic-${randomId(12)}.${ext}`;
+  // Its size goes in its name, so the feed keeps the right room for it before it loads (no column needed).
+  const size = imageSize(clean);
+  const key = `po/${id}/pic-${randomId(12)}${size ? `-${size.w}x${size.h}` : ''}.${ext}`;
   await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'private, max-age=300' } }).then(() => undefined);
   await db.prepare('INSERT INTO post_media (id, post_id, key, position, created_at) VALUES (?, ?, ?, ?, ?)').bind(randomId(), id, key, n, now()).run();
   return { ok: true };

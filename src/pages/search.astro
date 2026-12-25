@@ -152,7 +152,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       {/* Nothing with a picture to suggest, but Sessions are coming up: those, as quiet dated lines. */}
       {d && !tiles.length && d.upcoming.length > 0 && (
         <section class="dv-sec" aria-labelledby="dv-up">
-          <div class="sec-head"><h2 id="dv-up">Coming up</h2><a href="/world?show=sessions">See all</a></div>
+          <div class="sec-head"><h2 id="dv-up">Coming up</h2><a class="see-all" href="/world?show=sessions">See all</a></div>
           <ul class="dv-ups" role="list">
             {d.upcoming.map(({ item: s }) => (
               <li class="dv-up" data-item={s.key}>
@@ -203,6 +203,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
   import { watchLive } from '@/scripts/live-status';
   import { removeWords } from '@/lib/sounds';
   import { PIN, searchOpus, type Hit, type SearchResult } from '@/scripts/search-client';
+  import { actionRows } from '@/scripts/quick-actions';
   watchLive();
 
   // ---- Search. One request per pause in typing; the newest answer wins. Nothing typed and "All" = the page itself.
@@ -229,12 +230,14 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       const draw = () => {
         if (!last) return;
         drawFacts();
+        const acts = scope === 'all' && q.value.trim() ? actionRows(q.value) : []; // things to do, not found: said first
         const hits = last.hits.filter((h) => [...on].every((t) => h.tags.includes(t)));
         filters.hidden = !last.filters.length;
         filters.innerHTML = last.filters.map((t) => '<button type="button" class="dv-chip dv-chip--f" aria-pressed="' + on.has(t) + '" data-filter="' + esc(t) + '">' + esc(t) + '</button>').join('');
         out.innerHTML = hits.length
           ? '<ul class="dv-hits" role="list">' + hits.map(row).join('') + '</ul>' + (last.total > last.hits.length && !on.size ? '<p class="dv-find__more">Showing the first ' + last.hits.length + ' of ' + last.total + '. Keep typing to narrow it.</p>' : '')
-          : '<p class="dv-find__none">' + (q.value.trim() ? 'Nothing matches “' + esc(q.value.trim()) + '”.' : 'Nothing here yet.') + '</p>';
+          : acts.length ? '' : '<p class="dv-find__none">' + (q.value.trim() ? 'Nothing matches “' + esc(q.value.trim()) + '”.' : 'Nothing here yet.') + '</p>';
+        if (acts.length) { const box = document.createElement('div'); box.className = 'qa-found'; box.append(...acts); out.prepend(box); }
       };
       const run = async () => {
         const term = q.value.trim(), idle = !term && (mode === 'auto' || scope === 'all');

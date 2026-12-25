@@ -57,7 +57,7 @@ html[data-motion='fluid'] .lp.is-playing .lp__wash { animation: lp-drift 26s eas
 .lp__reacts { display: flex; gap: 6px; margin-top: 8px; }
 .lp__reacts button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(244, 244, 244, 0.08); font-size: 20px; cursor: pointer; transition: transform var(--dur-fast), background var(--dur-fast); }
 .lp__reacts button:hover { background: rgba(244, 244, 244, 0.16); }
-.lp__reacts button:active { transform: scale(0.9); }
+.lp__reacts button:active { transform: scale(var(--m-tap-sm)); }
 .lp__where { margin: 0; font-size: 12.5px; letter-spacing: 0.01em; color: rgba(244, 244, 244, 0.6); text-align: center; }
 
 /* Beside the stage: tracks, credits, chat. */
@@ -144,6 +144,6 @@ html[data-motion='fluid'] .lp-credits--roll li, html[data-motion='fluid'] .lp-cr
 .pm-file:hover { background: var(--surface-hover); }
 .pm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .pm-file:focus-within { outline: var(--focus-ring); outline-offset: 2px; }
-.pm-quiet { border: 0; background: none; padding: 0 4px; font: inherit; font-size: 13px; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pm-quiet { border: 0; background: none; padding: 0 4px; font: inherit; font-size: 13px; color: var(--text-3); cursor: pointer; text-decoration: none; font-weight: var(--fw-ui); }
 .pm-progress { height: 2px; background: var(--line); }
 .pm-progress i { display: block; height: 100%; width: 0; background: var(--text); transition: width 0.2s linear; }

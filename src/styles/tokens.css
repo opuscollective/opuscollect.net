@@ -192,6 +192,7 @@
   --c-live: var(--live);
   --c-live-dim: var(--live-soft);
   /* Opus Verified: one saturated blue seal with a white check, the same in light and dark. */
+  --c-alert: #e22e2c;          /* Unread, waiting for you: a small red badge, always with a number or a dot. Live is a ring or a word (--now), never a badge. White on it is 4.5:1 */
   --c-verified: #2f80ff;
   --c-verified-ink: #ffffff;
 }
@@ -290,11 +291,33 @@
   --m-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
   /* The materials playground's two curves (Bogo 2026-12-17: "This is the blueprint"): what arrives, and what travels and settles. */
-  --m-arrive: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-arrive: cubic-bezier(0.16, 1, 0.3, 1);
   --m-pop: cubic-bezier(0.3, 1.45, 0.5, 1);
   --m-travel: calc(500ms * var(--m-scale));
   /* A critically damped spring (no bounce) for things that travel: sheets, drawers, the profile panel. */
   --m-spring: linear(0, 0.0487, 0.1558, 0.2826, 0.4082, 0.5221, 0.6204, 0.7023, 0.7689, 0.8222, 0.8641, 0.8968, 0.922, 0.9414, 0.9561, 0.9672, 0.9756, 0.9819, 0.9866, 0.9901, 1);
+  /* One name per interaction (Bogo 2026-12-25, docs/opus-motion-system.md). The numbers live in src/lib/motion-system.ts;
+     tests/motion-system.test.ts keeps the two the same. */
+  --m-feedback: calc(80ms * var(--m-scale));   /* the first sign that a press was taken */
+  --m-focus: calc(140ms * var(--m-scale));     /* focus moving */
+  --m-icon: calc(160ms * var(--m-scale));      /* an icon changing face or colour */
+  --m-toggle: calc(180ms * var(--m-scale));    /* a switch */
+  --m-select: calc(200ms * var(--m-scale));    /* the selected surface gliding */
+  --m-fan: calc(200ms * var(--m-scale));       /* overlapped faces opening */
+  --m-fold: calc(220ms * var(--m-scale));      /* accordions, and a row leaving its list */
+  --m-rail: calc(240ms * var(--m-scale));      /* the side bar and Create opening */
+  --m-reflow: calc(250ms * var(--m-scale));    /* results changing places */
+  --m-resolve: calc(260ms * var(--m-scale));   /* a picture arriving */
+  --m-sheet: calc(300ms * var(--m-scale));     /* a sheet on a phone */
+  --m-share: calc(300ms * var(--m-scale));     /* one object becoming another */
+  --m-count: calc(450ms * var(--m-scale));     /* digits rolling */
+  --m-ambient: calc(750ms * var(--m-scale));   /* light behind a page */
+  --m-out: cubic-bezier(0.22, 1, 0.36, 1);      /* arriving: quick, then settles */
+  --m-spatial: cubic-bezier(0.32, 0.72, 0, 1);  /* travelling or changing size */
+  --m-drift: cubic-bezier(0.45, 0, 0.55, 1);    /* ambient, both ends soft */
+  --m-tap: 0.97;                                /* chips, tabs and cards give a little more than --m-press */
+  --m-tap-sm: 0.94;                             /* icon buttons: smaller, so they need more to be felt */
+  --m-step: 8px;                                /* how far something comes from when it arrives */
   --ease: var(--m-ease);
   --ease-glide: var(--m-spring);
   --dur-fast: var(--m-hover);
@@ -316,5 +339,5 @@
 @media (max-width: 960px) { :root { --hdr-h: 56px; } }
 
 /* Motion modes: set on <html data-motion> before first paint (BaseLayout). */
-html[data-motion='reduced'] { --m-scale: 0.5; }
-html[data-motion='off'] { --m-scale: 0; }
+html[data-motion='reduced'] { --m-scale: 0.5; --m-step: 0px; --m-tap: 1; --m-tap-sm: 1; --m-press: 1; }
+html[data-motion='off'] { --m-scale: 0; --m-step: 0px; --m-tap: 1; --m-tap-sm: 1; --m-press: 1; }

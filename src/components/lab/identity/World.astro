@@ -1,0 +1,20 @@
+---
+/** World beside the side bar: its panel and a still of the map (the real one needs map tiles). Example people. */
+import { FACES } from '@/data/lab/identity';
+import { portraitHtml } from '@/lib/person';
+import '@/styles/portraits.css';
+const P = [['Kira Bell', 'Songwriter', 3], ['Dre Halston', 'Producer', 0], ['Maya Okafor', 'Vocalist', 1], ['Theo Marsh', 'DJ', 4], ['Ana Reyes', 'Recording Artist', 5], ['Luis Ferro', 'Mixing Engineer', 2]] as const;
+const row = (from: number) => P.slice(from, from + 3).map(([name, line, i]) => portraitHtml({ name, line, photo: FACES[i], href: '#' } as never)).join('');
+---
+<section class="app lab-ses lab-wo">
+  <div class="lab-ses__p">
+    <header class="pg-head"><h1 class="pg-title">World</h1></header>
+    <div class="tabs" role="tablist" aria-label="Show">
+      {['All', 'People', 'Studios', 'Groups'].map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i ? 'false' : 'true'} data-lab-seg>{x}</button>)}
+    </div>
+    <h2 class="lab-h">Birmingham</h2><ul class="lab-ul lab-wo__r" role="list" set:html={row(0)} />
+    <h2 class="lab-h">New here</h2><ul class="lab-ul lab-wo__r" role="list" set:html={row(3)} />
+  </div>
+  <div class="lab-ses__m lab-wo__m" aria-hidden="true"><i></i><span style="left:44%;top:38%">Live 4</span><span style="left:62%;top:57%">Live 1</span></div>
+</section>
+<script>document.querySelectorAll<HTMLElement>('[data-lab-seg]').forEach((b) => b.addEventListener('click', () => b.parentElement!.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)))));</script>

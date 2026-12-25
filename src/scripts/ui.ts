@@ -2,6 +2,7 @@
  * Shared interface behaviour, loaded on every page (BaseLayout): toasts and sheets. Styles: system.css.
  *   window.opusToast('Saved')                      a short confirmation, read out politely
  *   window.opusToast('Could not save', { error })   the same, for a failure
+ *   window.opusToast('Archived', { action: { label: 'Undo', run } })   with one way back
  *   window.opusConfirm('Profile updated')           the centred glass confirmation, for a completion (motion language)
  *   <dialog class="sheet" id="x">                  opened by [data-sheet-open="x"], closed by [data-sheet-close],
  *                                                   a tap outside, Escape, or a downward swipe on phones
@@ -9,9 +10,16 @@
  * and is where it was when the dialog closes, the browser's Back button closes it, and focus returns to the control
  * that opened it (`installModals`). The same scroll lock serves the navigation drawer (`lockScroll`).
  */
+import { initTabLens } from './tab-lens';
 import { confirm, confirmCarried } from '@/scripts/motion/confirm';
-import { clearRecent, noteRecent } from './recent';
-export interface ToastOptions { error?: boolean; ms?: number }
+import { clearRecent, dropOldDrafts, noteRecent } from './recent';
+import { dragSheet, initRubberRows } from './rubber';
+import { flip } from './interact/leave';
+import { initMenus } from './interact/menus';
+import { initImages } from './interact/images';
+import { initLink } from './interact/link';
+/** `action` is one short way back ("Undo"), always also possible elsewhere. A toast with one stays long enough to reach. */
+export interface ToastOptions { error?: boolean; ms?: number; action?: { label: string; run: () => void } }
 
 let stack: HTMLElement | null = null;
 /**
@@ -38,15 +46,36 @@ export function toast(text: string, o: ToastOptions = {}): void {
   t.className = 'toast m-essential' + (o.error ? ' toast--error' : '');
   t.innerHTML = o.error ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
   t.append(document.createTextNode(text));
-  // The same words twice (a handler bound twice, a retry) are one toast, not a stack of two (QA-16).
-  for (const e of Array.from(stack.children)) if (e.textContent === text) e.remove();
-  while (stack.children.length > 1) stack.firstElementChild?.remove();
+  if (o.action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast__do'; b.textContent = o.action.label;
+    b.addEventListener('click', () => { gone(); o.action!.run(); });
+    t.append(b);
+  }
+  // The same words twice (a handler bound twice, a retry) are one toast, not a stack of two (QA-16). At most three stand
+  // at once: the oldest without an action gives way first.
+  const all = () => (Array.from(stack!.children) as HTMLElement[]).filter((e) => !e.classList.contains('is-out'));
+  flip(all, () => {
+    for (const e of all()) if (e.textContent === t.textContent) e.remove();
+    const old = all();
+    if (old.length > 2) (old.find((e) => !e.querySelector('.toast__do')) ?? old[0]!).remove();
+  }, { ms: 200 });
+  const before = all().map((e) => [e, e.getBoundingClientRect().top] as const);
   stack.append(t);
   // Above a pinned bar (and the tab bar), plus the safe area when nothing is pinned.
   const lift = pinnedClearance();
   stack.style.bottom = lift > 0 ? lift + 16 + 'px' : '';
-  const gone = () => { t.classList.add('is-out'); setTimeout(() => t.remove(), 180); };
-  setTimeout(gone, o.ms ?? (o.error ? 5000 : 2600));
+  // What was already there moves up to make room, from where it stood.
+  if (document.documentElement.dataset.motion === 'fluid') for (const [e, y] of before) { const d = y - e.getBoundingClientRect().top; if (d) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }); }
+  let timer = 0, left = o.ms ?? (o.action ? 7000 : o.error ? 5000 : 2600), at = 0;
+  const gone = () => { clearTimeout(timer); if (t.classList.contains('is-out')) return; t.classList.add('is-out'); setTimeout(() => flip(all, () => t.remove(), { ms: 200 }), 180); };
+  // Reading or reaching for it holds it.
+  const go = () => { at = Date.now(); clearTimeout(timer); timer = window.setTimeout(gone, left); };
+  const hold = () => { clearTimeout(timer); left = Math.max(1200, left - (Date.now() - at)); };
+  t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hold(); });
+  t.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') go(); });
+  t.addEventListener('focusin', hold); t.addEventListener('focusout', go);
+  go();
 }
 
 // ---- One scroll lock for everything that takes the screen (sheets, the drawer). The page keeps its place.
@@ -102,6 +131,7 @@ function installModals(): void {
     native.call(this);
     // Opened by touch or mouse, the browser's first focus lands on Close and rings it: hold the focus on the dialog instead.
     if (document.activeElement instanceof HTMLElement && document.activeElement.matches('[data-sheet-close]') && this.contains(document.activeElement) && !byKeys) { this.tabIndex = -1; this.focus({ preventScroll: true }); }
+    if (this.classList.contains('sheet')) dragSheet(this); // phones: it follows the finger (rubber.ts)
     const depth = open.length + 1;
     open.push({ d: this, opener, depth });
     lockScroll();
@@ -138,7 +168,8 @@ export function closeSheet(d: HTMLDialogElement | null): void { if (d?.open) d.c
 
 export function initUi(): void {
   installModals();
-  noteRecent();
+  initTabLens();
+  noteRecent(); dropOldDrafts();
   // Signing out (any Sign out control) clears Home's "Jump back in" places kept on this device. Capture: before the sign-out handler navigates.
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-logout]')) clearRecent(); }, true);
   (window as unknown as { opusToast: typeof toast }).opusToast = toast;
@@ -161,31 +192,6 @@ export function initUi(): void {
     }
   });
 
-  // Phones: pull a sheet down by its top to put it away.
-  let drag: { d: HTMLDialogElement; y: number; dy: number } | null = null;
-  const phone = matchMedia('(max-width: 640px)');
-  document.addEventListener('touchstart', (e) => {
-    if (!phone.matches) return;
-    const d = (e.target as Element | null)?.closest?.('dialog.sheet[open]') as HTMLDialogElement | null;
-    if (!d || d.hasAttribute('data-sheet-stay')) return;
-    const y = e.touches[0].clientY;
-    const body = d.querySelector('.sheet__body');
-    // Start only from the handle and header, or from the body when it is scrolled to its top.
-    if (y - d.getBoundingClientRect().top > 72 && !(body && body.contains(e.target as Node) && body.scrollTop <= 0)) return;
-    drag = { d, y, dy: 0 };
-  }, { passive: true });
-  document.addEventListener('touchmove', (e) => {
-    if (!drag) return;
-    drag.dy = Math.max(0, e.touches[0].clientY - drag.y);
-    if (drag.dy > 6) { drag.d.style.transition = 'none'; drag.d.style.transform = 'translateY(' + drag.dy + 'px)'; }
-  }, { passive: true });
-  const end = () => {
-    if (!drag) return;
-    const { d, dy } = drag; drag = null;
-    d.style.transition = 'transform 200ms cubic-bezier(0.25,0.8,0.25,1)';
-    if (dy > 90) { d.style.transform = 'translateY(100%)'; setTimeout(() => { d.close(); d.style.transform = ''; d.style.transition = ''; }, 180); }
-    else { d.style.transform = ''; setTimeout(() => { d.style.transition = ''; }, 220); }
-  };
-  document.addEventListener('touchend', end, { passive: true });
-  document.addEventListener('touchcancel', end, { passive: true });
+  initRubberRows();
+  initMenus(); initImages(); initLink();
 }

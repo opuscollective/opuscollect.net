@@ -49,6 +49,7 @@
       $('[data-pdock-by]').textContent = t.by;
       $('[data-pdock-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : '';
       $<HTMLAnchorElement>('[data-pdock-open]').href = t.href || '/';
+      if ('look' in document.documentElement.dataset) void import('@/scripts/look-light').then((m) => m.light(dock, t.cover)); // previews of a look only
       try {
         if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.by, album: 'Opus', artwork: t.cover && !t.cover.startsWith('data:') ? [{ src: t.cover }] : [] });
       } catch { /* not supported here */ }
@@ -97,7 +98,7 @@
   .pdock__t b { font-size: var(--fs-sub); font-weight: var(--fw-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pdock__t span { font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pdock__btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: transform var(--m-hover) var(--m-ease); }
-  .pdock__btn:active { transform: scale(0.94); }
+  .pdock__btn:active { transform: scale(var(--m-tap-sm)); }
   .pdock__btn:focus-visible { outline: var(--focus-ring); outline-offset: -4px; }
   .pdock__btn svg { width: 22px; height: 22px; fill: currentColor; }
   .pdock__btn--x { color: var(--text-2); }

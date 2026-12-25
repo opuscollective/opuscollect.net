@@ -30,6 +30,9 @@ const W = SOUNDS_ENABLED ? 'sound' : 'demo';
 const asked = Astro.url.searchParams.get('kind');
 const kind = typed ? (isKind(asked) ? asked : '') : 'demo';
 const chooser = typed && !kind;
+// From Upload sound, Record idea or Request feedback: the file is waiting in this browser (hand-off.ts), and choosing another type keeps it.
+const carry = (Astro.url.searchParams.get('file') === '1' ? '&file=1' : '') + (Astro.url.searchParams.get('need') === 'feedback' ? '&need=feedback' : '');
+const forFeedback = carry.includes('need');
 const songs = !kind || isSongKind(kind);
 const tempo = hasTempo(kind || 'demo');
 const full = use.used >= use.max;
@@ -52,15 +55,15 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
             <section aria-labelledby={'k-' + g}>
               <h2 id={'k-' + g}>{SOUND_GROUPS[g]}</h2>
               <ul role="list">{SOUND_KINDS.filter((k) => k.group === g).map((k) => (
-                <li><a class="snd-pick" href={'/sounds/new?kind=' + k.key}><span class="snd-pick__g" set:html={soundGlyph(k.key)}></span><span class="snd-pick__t"><b>{k.label}</b><small>{k.line}</small></span></a></li>
+                <li><a class="snd-pick" href={'/sounds/new?kind=' + k.key + carry}><span class="snd-pick__g" set:html={soundGlyph(k.key)}></span><span class="snd-pick__t"><b>{k.label}</b><small>{k.line}</small></span></a></li>
               ))}</ul>
             </section>
           ))}
         </div>
       )}
-      {typed && !chooser && <p class="snd-kindbar"><b>{kindLabel(kind)}</b><a class="link" href="/sounds/new">Change</a></p>}
+      {typed && !chooser && <p class="snd-kindbar"><b>{kindLabel(kind)}</b><a class="link" href={'/sounds/new' + carry.replace('&', '?')}>Change</a></p>}
 
-      {!chooser && <form class="dmn" data-new data-kind={kind} data-songs={songs ? '1' : '0'} data-me={me?.name ?? 'You'} data-photo={mediaUrl(me?.photo ?? null) ?? ''} novalidate>
+      {!chooser && <form class="dmn" data-new data-uid={user?.id} data-kind={kind} data-songs={songs ? '1' : '0'} data-me={me?.name ?? 'You'} data-photo={mediaUrl(me?.photo ?? null) ?? ''} novalidate>
         <div class="dmn__main">
           {postOn && (
             <div class="dmn__src" role="radiogroup" aria-label="Where the audio is">
@@ -108,7 +111,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
             </div>
           </fieldset>
 
-          <details class="dmn__more">
+          <details class="dmn__more" open={forFeedback}>
             <summary>Details</summary>
             {postOn && (
               <div class="field">
@@ -124,7 +127,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
             {songs && (
               <fieldset class="field">
                 <legend>Looking for</legend>
-                <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} /><span>{label}</span></label>)}</div>
+                <div class="chips">{NEEDS.map(([k, label]) => <label class="chip"><input type="checkbox" name="needs" value={k} checked={forFeedback && k === 'feedback'} /><span>{label}</span></label>)}</div>
               </fieldset>
             )}
             <div class="snd-fields">
@@ -182,6 +185,8 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
   import { measure, problemWith, sendFile, titleFrom, type Measured } from '@/scripts/demo-upload';
   import { initPlayers, pauseAll } from '@/scripts/demo-player';
   import { prepareImage } from '@/scripts/image';
+  import { keepForm } from '@/scripts/interact/drafts';
+  import { dropFile, heldFile } from '@/scripts/hand-off';
   import { normKey, instrumentLabel, moodLabel } from '@/lib/sounds';
   import { AUDIENCE, clock, needLabel, parsePeaks, playerHtml, linkPlayerHtml, sizeLabel, wavePath, type Audience } from '@/lib/demos';
   import { parseDemoLink, listenName, titleFromLink } from '@/lib/integrations';
@@ -243,6 +248,8 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
       });
     };
     input.addEventListener('change', () => pick(input.files?.[0] ?? null));
+    // Chosen or recorded a moment ago, before this page: it starts with the file in it.
+    if (new URLSearchParams(location.search).get('file') === '1') void heldFile(form.dataset.uid ?? '').then((f) => { if (f && !file) pick(f); });
     $('[data-file-retry]').addEventListener('click', () => input.click());
     drop.addEventListener('click', (e) => { if (busy) e.preventDefault(); });
     drop.addEventListener('dragover', (e) => { e.preventDefault(); if (!busy) drop.classList.add('is-over'); });
@@ -290,6 +297,9 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
     const fd = () => new FormData(form);
     const keyOf = () => { const n = String(fd().get('key_note') ?? ''); return n ? normKey(n + ' ' + String(fd().get('key_mode') ?? 'major')) : ''; };
     const audience = () => (fd().get('audience') as Audience) || 'private';
+
+    // The words are kept if this is interrupted; the audio itself has to be chosen again, and nothing says otherwise.
+    const sent = keepForm(form, form.dataset.uid, 'sound.' + (form.dataset.kind ?? ''), ['title', 'context', 'bpm', 'genre']);
 
     // Step 1 → preview.
     form.addEventListener('submit', async (e) => {
@@ -382,6 +392,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
           if (!ra?.ok) sessionStorage.setItem('opus.demo.toast', 'Published. The artwork didn’t upload; add it from Edit.');
         }
         if (!sessionStorage.getItem('opus.demo.toast')) sessionStorage.setItem('opus.demo.toast', asPrivate || audience() === 'private' ? 'Saved. Only you can hear it.' : 'Published');
+        sent(); if (s === 'upload') await dropFile();
         location.href = href;
       } catch (x) {
         // A Demo made but whose audio never arrived stays invisible ("pending") and is swept later; nothing is half public.

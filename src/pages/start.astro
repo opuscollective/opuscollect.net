@@ -44,7 +44,7 @@ const since = profile ? (await getPageConfig(Astro.locals.runtime.env.WAITLIST, 
 // 'done' or 'later'; a member who already linked their artist page has been through it.
 const env = Astro.locals.runtime.env;
 // Only for someone who makes music (Bogo 2026-12-19: Opus is for every creative; a makeup artist has no Spotify releases).
-const makesMusic = !profile || [profile.primarySpecialty, ...profile.specialties].some((x) => x && isMusicSpecialty(x));
+const makesMusic = !!profile && [profile.primarySpecialty, ...profile.specialties].some((x) => x && isMusicSpecialty(x));
 const relOn = artistLinkOn(env) && makesMusic;
 const relAnswer = Astro.url.searchParams.get('releases');
 if (live && relOn && (relAnswer === 'later' || relAnswer === 'done')) {
@@ -57,7 +57,9 @@ const relState = live && relOn
 if (live && relOn && !relState) return Astro.redirect('/works/spotify?from=start');
 
 // Only the steps this person will actually take: someone whose email is already confirmed never sees "Confirm".
-const STEPS = [...(canPublish ? ['You'] : ['You', 'Confirm']), ...(relOn ? ['Releases'] : []), 'Live'];
+// Releases is for people who make music: until a role is chosen the step waits, unseen, and choosing a music role brings it in.
+const relStep = artistLinkOn(env);
+const STEPS = [...(canPublish ? ['You'] : ['You', 'Confirm']), ...(relStep && (relOn || step === 1) ? ['Releases'] : []), 'Live'];
 const here = canPublish ? 1 : step;
 const FIRST_NAME = (profile?.displayName ?? '').trim();
 const intents = INTENTS.filter((i) => !i.needs || demosLive);
@@ -70,7 +72,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
   <AuthFrame aside={false} mark={false} wide>
       {step < 3 && STEPS.length > 1 && (
         <ol class="st__steps" aria-label="Setup steps">
-          {STEPS.map((s, i) => <li class:list={{ 'is-done': i + 1 < here, 'is-now': i + 1 === here }} aria-current={i + 1 === here ? 'step' : undefined}><span>{i + 1 < here ? '✓' : i + 1}</span>{s}</li>)}
+          {STEPS.map((s, i) => <li class:list={{ 'is-done': i + 1 < here, 'is-now': i + 1 === here }} aria-current={i + 1 === here ? 'step' : undefined} data-rel={s === 'Releases' ? '' : undefined} hidden={s === 'Releases' && !relOn}><span class:list={{ 'is-n': i + 1 >= here }}>{i + 1 < here ? '✓' : ''}</span>{s}{s === 'Releases' && <small>Optional</small>}</li>)}
         </ol>
       )}
 
@@ -102,7 +104,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
                     <div class="specp__g" data-spec-group={g.key}>
                       <p class="specp__h">{g.label}</p>
                       <div class="chips">
-                        {g.items.map((k) => <label class="chip" data-spec={k} data-words={[SPECIALTIES[k].label, ...(SPECIALTY_WORDS[k] ?? [])].join(' | ')}><input type="radio" name="primarySpecialty" value={k} checked={profile?.primarySpecialty === k} /><span>{SPECIALTIES[k].label}</span></label>)}
+                        {g.items.map((k) => <label class="chip" data-spec={k} data-music={isMusicSpecialty(k) ? '' : undefined} data-words={[SPECIALTIES[k].label, ...(SPECIALTY_WORDS[k] ?? [])].join(' | ')}><input type="radio" name="primarySpecialty" value={k} checked={profile?.primarySpecialty === k} /><span>{SPECIALTIES[k].label}</span></label>)}
                       </div>
                     </div>
                   ))}
@@ -114,7 +116,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
               <PlaceSelect selected={profile?.placeId ?? null} required />
               <small>Only your city is shown.</small>
             </label>
-            <div class="field"><span>When did you start creating?</span>
+            <div class="field"><span>When did you start creating? <small>Optional</small></span>
               <SinceRow since={since} />
             </div>
             <div data-status class="form-status"></div>
@@ -222,6 +224,10 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
     if (d0.name) nameIn.value = d0.name;
     if (d0.role) { const r = form.querySelector<HTMLInputElement>(`[name="primarySpecialty"][value="${CSS.escape(d0.role)}"]`); if (r) r.checked = true; }
     initSpecPickers(form);
+    // The steps above say only what this person will meet: Releases appears with a music role and leaves with any other.
+    const rel = document.querySelector<HTMLElement>('.st__steps [data-rel]');
+    const sayRel = () => { const r = form.querySelector<HTMLInputElement>('[name="primarySpecialty"]:checked'); if (rel) rel.hidden = !r?.closest('[data-music]'); };
+    form.addEventListener('change', sayRel); sayRel();
     if (d0.city && cityText && cityVal) { cityVal.value = d0.city; cityText.value = d0.cityLabel ?? ''; }
     if (d0.since && yearIn) { yearIn.value = d0.since; yearIn.dispatchEvent(new Event('input', { bubbles: true })); }
     let keep = 0;
@@ -360,8 +366,11 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
 <style>
   /* Setup is a focused flow: on phones the tab bar steps aside until the page is live, so Go live is never under it. */
   @media (max-width: 960px) { :global(html:has([data-basics], [data-confirm], [data-publish]) .rail) { display: none !important; } }
-  .st__steps { display: flex; gap: 8px 22px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: var(--fs-sub); color: var(--text-3); }
-  .st__steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
+  .st__steps { counter-reset: st; display: flex; gap: 8px 22px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: var(--fs-sub); color: var(--text-3); }
+  .st__steps li { counter-increment: st; display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
+  .st__steps li[hidden] { display: none; }
+  .st__steps .is-n::before { content: counter(st); }
+  .st__steps small { font-size: var(--fs-meta); font-weight: var(--fw-copy); color: var(--text-3); }
   .st__steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: var(--fs-meta); }
   .st__steps .is-now { color: var(--text); font-weight: var(--fw-ui); }
   .st__steps .is-now span { background: var(--text); color: var(--bg); }

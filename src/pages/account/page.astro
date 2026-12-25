@@ -220,7 +220,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .so__pre { flex: none; color: var(--text-3); font-size: 15px; white-space: nowrap; }
   .so__row.is-link .so__pre { display: none; }
   .so__f input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
-  .so__open { font-size: 13px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+  .so__open { font-size: 13px; color: var(--text-2); text-decoration: none; font-weight: var(--fw-ui); }
   .so__x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font-size: 20px; line-height: 1; cursor: pointer; }
   .so__x:hover { color: var(--text); background: var(--surface-hover); }
   .so__hint { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs-meta); }
@@ -259,7 +259,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__cityadd { max-width: 320px; }
   .pg__row { display: flex; flex-wrap: wrap; gap: 10px; }
   .pg__share { margin: 0; font-size: var(--fs-sub); color: var(--text-3); } .pg__share b { color: var(--text-2); font-weight: var(--fw-ui); word-break: break-all; }
-  .pg__copy { border: 0; background: none; color: var(--text); text-decoration: underline; cursor: pointer; font: inherit; }
+  .pg__copy { border: 0; background: none; color: var(--text); cursor: pointer; font: inherit; text-decoration: none; font-weight: var(--fw-ui); }
   @media (max-width: 430px) {
     /* The username field keeps room to type: the Check link drops under it instead of beside it. */
     .so__row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -396,6 +396,8 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 
   const dirtyEl = form.querySelector<HTMLElement>('[data-dirty]');
   const markDirty = () => { if (dirtyEl) { dirtyEl.textContent = 'Unsaved changes'; dirtyEl.classList.add('is-dirty'); } };
+  // Leaving with changes that were not saved asks first (this page is always left by a real navigation because of it).
+  window.addEventListener('beforeunload', (e) => { if (form.isConnected && dirtyEl?.classList.contains('is-dirty')) e.preventDefault(); });
   form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy])')) markDirty(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

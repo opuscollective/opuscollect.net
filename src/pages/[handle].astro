@@ -297,7 +297,7 @@ const avail = reqReady && viewer && !isOwner ? await publicAvailability(env, own
 const ownAvail = reqReady && isOwner ? await getAvailability(env, ownerId).catch(() => null) : null;
 const canRequest = !!avail && avail.mode !== 'connections-only' && avail.types.length > 0;
 const availShown = avail ?? (ownAvail && ownAvail.status !== 'off' ? { statusLabel: AVAIL_STATUS[ownAvail.status], remote: ownAvail.remote, inPerson: ownAvail.inPerson, types: ownAvail.types, mode: 'own' as const } : null);
-const nextFree = avail?.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
+const nextFree = avail?.showTz && avail.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
 // What can lead the page: a release they picked, a Demo (`demo:<id>`), or a contribution to someone else's record.
 const demoKinds = SOUND_KINDS.map((k) => k.key).filter((k) => demos.some((d) => d.kind === k));
 const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;

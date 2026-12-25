@@ -1,0 +1,35 @@
+/* The Sessions playground's own frame, and the two directions that were not taken. A is src/styles/room.css as it is. */
+.ls { min-height: 100svh; margin: 0; background: var(--bg); color: var(--text); }
+.ls__bar { position: sticky; z-index: 9; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; background: var(--bg); }
+.ls__bar .tabs { margin: 0; } .ls__bar a { text-decoration: none; } .ls__r { display: flex; gap: 8px; align-items: center; } .ls__r .input { min-height: 40px; width: 180px; padding-block: 0; }
+.ls .app { padding: 0; max-width: none; } .ls .rm { min-height: calc(100svh - 60px - 40px); margin: 0; } .ls__note { margin: 0; padding: 8px 16px 16px; text-align: center; font-size: var(--fs-meta); color: var(--text-3); }
+.ls .toasts { bottom: 130px; }
+@media (max-width: 640px) { .ls__bar { flex-wrap: wrap; padding: 6px 8px; } .ls__bar .tabs__tab { padding: 0 11px; font-size: 14px; } .ls__r { flex: 1; } .ls__r .input { flex: 1; width: auto; font-size: 16px; } .ls .app { padding: 0; max-width: none; } .ls .rm { min-height: calc(100svh - 104px - 40px); } .ls:has([data-inside]) .ls__note { display: none; } }
+
+/* ---- B, Party: a console's party panel. Flat, fast, everyone a row, seats you can count. ---- */
+[data-dir='b'] .rm__light { display: none; }
+[data-dir='b'] .rm > :is(form, article) { max-width: 560px; }
+[data-dir='b'] .rs { display: grid; grid-template-columns: 76px 1fr; column-gap: 16px; align-items: center; justify-items: start; padding: 24px; border-radius: 24px; background: color-mix(in srgb, var(--text) 5%, transparent); text-align: left; }
+[data-dir='b'] .rs > :not(.rs__me, .rs__name) { grid-column: 1 / -1; }
+[data-dir='b'] .rs__sw { margin-bottom: 22px; } [data-dir='b'] .rs__me { margin: 0; } [data-dir='b'] .rs__me .rp__p { --p: 76px; }
+[data-dir='b'] .rs__name { padding-left: 8px; } [data-dir='b'] .rs__name textarea { left: 4px; width: calc(100% - 38px); } [data-dir='b'] .rs__name :is(textarea, [data-copy]) { text-align: left; font-size: 24px; }
+[data-dir='b'] .rs__people { justify-content: flex-start; margin-inline: 0; width: 100%; padding-inline: 0; } [data-dir='b'] .btn-app.rs__start { max-width: none; border-radius: 14px; }
+[data-dir='b'] .rm__room { align-items: stretch; padding: 24px; border-radius: 24px; background: color-mix(in srgb, var(--text) 5%, transparent); text-align: left; }
+[data-dir='b'] .rm__state { justify-content: flex-start; } [data-dir='b'] .rm__title { font-size: 24px; } [data-dir='b'] .rm__title button { margin-left: -12px; text-align: left; }
+[data-dir='b'] .rm__people { --p: 44px !important; display: grid; justify-content: stretch; gap: 2px; margin-top: 20px; }
+[data-dir='b'] .rp { display: block; width: 100%; } [data-dir='b'] .rp__b { grid-template-columns: 44px 1fr auto; justify-items: start; align-items: center; gap: 14px; min-height: 60px; padding: 0 10px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+[data-dir='b'] .rp__b > b { margin: 0; } [data-dir='b'] .rm__go { justify-items: stretch; } [data-dir='b'] .btn-app.rm__cta { max-width: none; border-radius: 14px; } [data-dir='b'] .rm__in { justify-content: center; }
+[data-dir='b'] .rm__dock { position: static; width: auto; margin-top: 24px; padding: 0; transform: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; gap: 8px; }
+[data-dir='b'] .rm__c { flex: 1; width: auto; padding: 14px 0 12px; border-radius: 16px; background: color-mix(in srgb, var(--text) 7%, transparent); } [data-dir='b'] .rm__c i { width: 28px; height: 28px; background: none !important; font-size: 20px; } [data-dir='b'] .rm__c.is-on { background: var(--text); } [data-dir='b'] .rm__c.is-on :is(i, span) { color: var(--bg); }
+[data-dir='b'] .rm[data-inside] { padding-bottom: 24px; }
+
+/* ---- C, Cover: the host's photograph is the room, edge to edge, like a record on a player. ---- */
+[data-dir='c'] .rm { color-scheme: dark; --text: #f6f6f6; --text-2: rgb(255 255 255 / .78); --text-3: rgb(255 255 255 / .62); --bg: #0a0a0a; --surface-raised: #1c1c1c; color: var(--text); overflow: hidden; }
+[data-dir='c'] .rm__light, [data-dir='c'] .rm__light i { -webkit-mask-image: none; mask-image: none; }
+[data-dir='c'] .rm__light { background: #0a0a0a; } [data-dir='c'] .rm__light::before { display: none; } [data-dir='c'] .rm__light i { inset: 0; translate: none; width: auto; aspect-ratio: auto; margin: 0; border-radius: 0; filter: grayscale(.35); opacity: .72 !important; transform: none !important; background-position: 50% 20%; }
+[data-dir='c'] .rm__light::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(10 10 10 / .3), transparent 26%, rgb(10 10 10 / .72) 58%, #0a0a0a 92%); }
+[data-dir='c'] .rm > :is(form, article) { flex: 1; justify-content: flex-end; margin-bottom: 0; }
+[data-dir='c'] .rs__me { visibility: hidden; height: 0; margin: 0; } [data-dir='c'] .rs__sw { margin-bottom: auto; background: rgb(20 20 20 / .5); }
+[data-dir='c'] :is(.rs__name :is(textarea, [data-copy]), .rm__title) { font-size: clamp(34px, 6vw, 54px); }
+[data-dir='c'] .rs__name i { display: none; }
+[data-dir='c'] .rm__people { --p: 60px !important; gap: 14px; margin-top: 22px; } [data-dir='c'] .rm__head { margin-top: auto; }

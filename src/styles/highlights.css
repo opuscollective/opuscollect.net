@@ -18,7 +18,7 @@
   .hl__frame:hover .hl__img { transform: scale(1.035); }
   .hl__frame:hover .hl__play { transform: scale(1.06); }
 }
-.hl__frame:active .hl__play { transform: scale(.96); }
+.hl__frame:active .hl__play { transform: scale(var(--m-tap)); }
 
 /* A highlight with no picture of its own (a link, or a still YouTube doesn't have): a quiet plate, never a provider's logo. */
 .hl__frame--plate { display: grid; place-items: center; color: var(--text-3); background: var(--fill); text-decoration: none; }

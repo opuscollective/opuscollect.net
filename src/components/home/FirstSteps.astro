@@ -1,0 +1,65 @@
+---
+/**
+ * First steps on Your Opus: real progress for a new member (rules in src/lib/first-steps.ts). Quiet rows, a count and
+ * a thin row of segments, one per step. Put away for good with the ×; gone by itself when everything is done.
+ */
+import { firstProgress, type FirstStep } from '@/lib/first-steps';
+interface Props { steps: FirstStep[] }
+const { steps } = Astro.props;
+const p = firstProgress(steps);
+---
+{p && (
+  <section class="fst" aria-labelledby="fst-h" data-first-steps>
+    <div class="fst__head">
+      <h2 id="fst-h">First steps</h2>
+      <span class="fst__n">{p.done} of {p.of}</span>
+      <button class="icon-btn fst__x" type="button" aria-label="Put first steps away" data-first-steps-x>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="fst__bar" aria-hidden="true">{steps.map((s) => <i class:list={{ 'is-done': s.done }} />)}</div>
+    <ul role="list">
+      {steps.map((s) => (
+        <li>{s.done
+          ? <span class="fst__row is-done"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.300 2.800 2.700L16 9.500" /></svg><b>{s.title}</b><span class="sr-only">Done</span></span>
+          : <a class="fst__row" href={s.href}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /></svg><b>{s.title}</b>{s.note && <small>{s.note}</small>}<svg class="fst__go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>}</li>
+      ))}
+    </ul>
+    <p class="fst__fine">All optional, in any order.</p>
+  </section>
+)}
+
+<script>
+  import { FIRST_STEPS_ID } from '@/lib/first-steps';
+  document.querySelector<HTMLButtonElement>('[data-first-steps-x]')?.addEventListener('click', async (e) => {
+    const box = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-first-steps]')!;
+    const say = (m: string, error = false) => window.opusToast?.(m, { error });
+    box.hidden = true;
+    const r = await fetch('/api/guide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seen: { [FIRST_STEPS_ID]: 1 } }) }).catch(() => null);
+    if (r?.ok) say('First steps put away'); else { box.hidden = false; say('That didn’t save. Try again.', true); }
+  });
+</script>
+
+<style>
+  .fst { max-width: 560px; margin-top: clamp(32px, 4.4vw, 48px); }
+  .fst__head { display: flex; align-items: center; gap: 10px; min-height: var(--h-ctl); }
+  .fst__head h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
+  .fst__n { color: var(--text-2); font-size: var(--fs-sub); font-variant-numeric: tabular-nums; }
+  .fst__x { margin-left: auto; margin-right: -12px; color: var(--text-3); }
+  .fst__bar { display: flex; gap: 4px; margin: 4px 0 8px; }
+  .fst__bar i { flex: 1; height: 3px; border-radius: var(--r-pill); background: var(--fill-2); }
+  .fst__bar i.is-done { background: var(--text); }
+  .fst ul { margin: 0; padding: 0; list-style: none; }
+  .fst__row { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--text); text-decoration: none; border-radius: var(--r-sm); }
+  .fst__row svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.600; stroke-linecap: round; stroke-linejoin: round; color: var(--text-3); }
+  .fst__row b { min-width: 0; font-size: var(--fs-body); font-weight: var(--fw-ui); }
+  .fst__row small { margin-left: auto; color: var(--text-2); font-size: var(--fs-meta); white-space: nowrap; }
+  .fst__row .fst__go { width: 18px; height: 18px; margin-left: auto; }
+  .fst__row small + .fst__go { margin-left: 0; }
+  .fst__row.is-done { color: var(--text-2); }
+  .fst__row.is-done svg { color: var(--text); }
+  a.fst__row:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  a.fst__row:active { transform: scale(var(--m-press)); }
+  @media (hover: hover) { a.fst__row:hover .fst__go { color: var(--text); } }
+  .fst__fine { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--text-2); }
+</style>

@@ -57,6 +57,19 @@ export function applyVoice(map: VoiceMap, v: RawVoice): string[] {
   return was && was.channel !== ch ? [was.channel, ch] : [ch];
 }
 
+/** What Opus follows about a voice channel itself: its name, its size (0 = no limit) and whether everyone is kept out. */
+export interface ChannelFact { name: string; limit: number; locked: boolean }
+export interface RawChannel { id?: string; type?: number; name?: string; user_limit?: number; permission_overwrites?: { id?: string; type?: number; deny?: string }[] }
+const CONNECT = 1n << 20n;
+/** One voice channel as Discord sends it. Null = not a voice channel. `guild` is the server's id, which is also the id of "everyone". */
+export function channelFact(c: RawChannel, guild: string): ChannelFact | null {
+  if (Number(c?.type) !== 2 || !ID.test(String(c.id ?? ''))) return null;
+  let deny = 0n;
+  try { deny = BigInt((c.permission_overwrites ?? []).find((o) => String(o?.id) === guild)?.deny ?? '0'); } catch { /* not a number: open */ }
+  return { name: String(c.name ?? '').slice(0, 100), limit: Math.max(0, Math.round(Number(c.user_limit) || 0)), locked: (deny & CONNECT) !== 0n };
+}
+export const sameFact = (a?: ChannelFact | null, b?: ChannelFact | null) => !!a && !!b && a.name === b.name && a.limit === b.limit && a.locked === b.locked;
+
 export const inChannel = (map: VoiceMap, channel: string): VoicePerson[] => [...map.values()].filter((p) => p.channel === channel);
 
 /** Wait before reconnecting: 2 s, 4 s, 8 s ... capped at five minutes (Discord allows 1,000 identifies a day). */

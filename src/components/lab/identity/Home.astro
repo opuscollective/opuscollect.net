@@ -1,0 +1,49 @@
+---
+/** Home as Opus draws it: the Online row, the feed's tabs and composer, real post markup, the right column. */
+import OnlineRow from '@/components/home/OnlineRow.astro';
+import OnlineKit from '@/components/home/OnlineKit.astro';
+import FeedKit from '@/components/feed/FeedKit.astro';
+import { onlineFixture } from '@/data/lab/online';
+import { FACES, posts } from '@/data/lab/identity';
+import { postHtml } from '@/lib/feed-html';
+import { facePic } from '@/lib/person';
+import night from '@/assets/lab/audio/night.mp3';
+import '@/styles/feed.css';
+const t = Date.now(), photo = '/images/scenic-cover.jpg';
+const people = onlineFixture('preview', 'many')!;
+const me = { name: 'Bogo', photo, handle: 'bogo', status: null, invisible: false, canSet: true, shareListening: false, hosting: null, studio: null } as never;
+const all = posts(t, night), list = { 'for-you': all, following: all.slice(1) };
+const TABS = [['for-you', 'For You'], ['following', 'Following']] as const;
+const side = [['Sessions', [['Late Night Recording', 'Live · Dre Halston', 0], ['Writing room', 'Tomorrow, 7 PM · Maya Okafor', 1]]], ['Creatives to follow', [['Kira Bell', 'Mixing Engineer', 3], ['Jules Tran', 'Songwriter', 2], ['Ana Reyes', 'Recording Artist', 5]]]] as const;
+---
+<section class="app">
+  <div class="pg fd" data-feed>
+    <h1 class="sr-only">Home</h1>
+    <div class="fd__main">
+      <OnlineRow now={{ me, people, total: people.length }} t={t} example />
+      <div class="fd-tabs">
+        <div class="fd-tabs__l" role="tablist" aria-label="Feed">
+          {TABS.map(([k, label], i) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={i ? 'false' : 'true'} tabindex={i ? -1 : 0} data-feed-tab={k}>{label}</button>)}
+        </div>
+      </div>
+      <button class="fd-new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">What are you making?</span><span class="fd-new__go">Post</span></button>
+      {TABS.map(([k], i) => <div class="fd-list" data-feed-list data-tab={k} data-loaded hidden={!!i} set:html={list[k].map((e) => postHtml(e, t)).join('')} />)}
+    </div>
+    <aside class="fd__side" aria-label="Around Opus">
+      {side.map(([h, rows], n) => (
+        <section class="fd-sec"><h2>{h}</h2><ul class="fd-rows" role="list">
+          {rows.map(([a, b, f]) => <li class="fd-row"><a href="#"><Fragment set:html={facePic(FACES[f])} /><span class="fd-row__t"><b>{a}</b><span>{b}</span></span></a>{n === 1 && <button class="fd-follow" type="button" aria-pressed="false" data-lab-press>Follow</button>}</li>)}
+        </ul></section>
+      ))}
+    </aside>
+  </div>
+</section>
+<OnlineKit me={me} />
+<FeedKit photo={photo} />
+<script>
+  import { initFeed } from '@/scripts/feed';
+  import { initOnline } from '@/scripts/online';
+  initFeed();
+  initOnline();
+  document.querySelectorAll<HTMLElement>('[data-lab-press]').forEach((b) => b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Following' : 'Follow'; }));
+</script>

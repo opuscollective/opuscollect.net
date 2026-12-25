@@ -108,7 +108,7 @@ if (user && data && connected.length === 0) {
             <div class="pg-acts">
               {social && <a class="nw__follow" href="/account/following">Following</a>}
               {!(connected.length === 0 && near.length === 0) && <a class="btn-app btn-app--ghost" href="/musicians">Find people</a>}
-              <button class="btn-app nw__msgbtn" type="button" data-open-messages="private">Messages</button>
+              <a class="btn-app nw__msgbtn" href="/messages">Messages</a>
             </div>
           </header>
 
@@ -281,11 +281,6 @@ if (user && data && connected.length === 0) {
     if (!a || e.metaKey || e.ctrlKey) return;
     e.preventDefault(); show(a.dataset.tab!);
   });
-  // Arriving from the Messages link in the header opens the Messages panel.
-  if (new URLSearchParams(location.search).has('messages')) {
-    window.addEventListener('load', () => document.querySelector<HTMLButtonElement>('[data-open-messages]')?.click());
-  }
-
   // Search and specialty filter, on what is already on the page.
   const search = document.querySelector<HTMLInputElement>('[data-search]');
   const spec = document.querySelector<HTMLSelectElement>('[data-spec]');

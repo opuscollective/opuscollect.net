@@ -5,7 +5,7 @@
 .mu-cover { background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--c-ink-600); }
 .mu-list { margin-top: 14px; }
 .mu-item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--c-line); color: var(--text); }
-.mu-item:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.mu-item:hover b { opacity: 0.76; }
 .mu-item__cover, .mu-req__cover { width: 56px; height: 56px; flex-shrink: 0; border-radius: 6px; background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--c-ink-600); }
 .mu-item__text { flex: 1; min-width: 0; }
 .mu-item__text b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

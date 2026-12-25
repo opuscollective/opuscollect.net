@@ -35,15 +35,15 @@
 }
 
 /* ---- the one filled button is metal; outline, danger and text buttons stay quiet ---- */
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft)), .px-btn--solid, .px-btn--go, .ds-btn--solid {
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft, .btn-app--quiet)), .px-btn--solid, .px-btn--go, .ds-btn--solid {
   background: var(--sig-metal); color: var(--sig-metal-ink); border-color: transparent; box-shadow: var(--sig-metal-edge);
 }
 /* Press is one small, tactile step (Bogo 2026-12-17: no sheen, no exaggerated scaling). */
 .btn-app, .px-btn, .ds-btn, .icon-btn { transition: transform var(--m-hover) var(--m-ease), background-color var(--m-hover) ease, color var(--m-hover) ease, opacity var(--m-hover) ease, filter var(--m-hover) ease; }
 .btn-app:active:not(:disabled), .px-btn:active:not(:disabled), .ds-btn:active:not(:disabled) { transform: scale(var(--m-press)); }
-.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { filter: brightness(.94); }
+.btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft, .btn-app--quiet)):active, .px-btn--solid:active, .px-btn--go:active, .ds-btn--solid:active { filter: brightness(.94); }
 @media (hover: hover) {
-  .btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft)):hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover { background: var(--sig-metal); opacity: 1; filter: brightness(1.06); }
+  .btn-app:where(:not(.btn-app--ghost, .btn-app--danger, .btn-app--soft, .btn-app--quiet)):hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover { background: var(--sig-metal); opacity: 1; filter: brightness(1.06); }
 }
 
 /* ---- a switch: a metal knob that glides ---- */
@@ -80,7 +80,7 @@
   html.is-signed-in .rail .rail__i[aria-current] .rail__ic { background: var(--sig-metal); color: var(--sig-metal-ink); box-shadow: var(--sig-metal-edge); }
   /* what scrolls under the bar dims into the page, so its labels always read */
   html.is-signed-in body::after { content: ''; position: fixed; z-index: 45; left: 0; right: 0; bottom: 0; height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 28px); background: linear-gradient(transparent, var(--bg) 82%); pointer-events: none; }
-  html.is-signed-in.kb-open body::after, html.om-open body::after, html:has(.sp__steps) body::after { content: none; }
+  html.is-signed-in.kb-open body::after, html:has(.sp__steps) body::after { content: none; }
   /* the session bar stands on the tab bar as the same glass */
   html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 134px; }
   html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 70px; }
@@ -152,12 +152,6 @@ html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) 
 
 /* ---- Messages open: it is the one lit place on the rail; the page underneath gives its mark up ---- */
 @media (min-width: 961px) {
-  :is(html, #_).is-signed-in.om-open .rail .rail__i[data-open-messages] { background: none; color: var(--text); }
-  html.is-signed-in.om-open .rail .rail__i[data-open-messages] .rail__ic::before { content: ''; position: absolute; inset: 5px 6px; border-radius: 12px; background: var(--sig-metal); box-shadow: var(--sig-metal-edge); }
-  html.is-signed-in.om-open .rail .rail__i[data-open-messages] .rail__ic svg { color: var(--sig-metal-ink); }
-  html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic::before { content: none; }
-  html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic svg:not(.opus-mark) { color: inherit; }
-  html.is-signed-in.om-open .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) { color: var(--text-2); }
 }
 
 /* ---- tablets (641 to 960; Bogo 2026-12-17, his pick: "Glass side bar of icons"): the five places stand in one
@@ -198,7 +192,7 @@ html.is-signed-in body::before { content: ''; position: fixed; z-index: 45; top:
   html.is-signed-in .mtop { border-bottom: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); }
   html.is-signed-in .mtop::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 22px; pointer-events: none; background: linear-gradient(var(--bg), transparent); opacity: .9; }
 }
-html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after, html.om-open body::before, html.om-open body::after,
+html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after,
 html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content: none; }
 
 /* ============================================================================================================
@@ -282,7 +276,7 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
   html.is-signed-in .rail[data-lens] .rail__i[aria-current] .rail__ic { background: none; box-shadow: none; view-transition-name: none; }
   html.is-signed-in .rail .rail__i .rail__ic { transition: color calc(180ms * var(--m-scale)) ease calc(90ms * var(--m-scale)); }
 }
-.sw i::after { transition-duration: calc(420ms * var(--m-scale)); transition-timing-function: var(--m-pop); }
+.sw i::after { transition-duration: var(--m-toggle); transition-timing-function: var(--m-out); }
 @media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens { transition: none; } .sw i::after { transition-duration: .01ms; } }
 
 /* ============================================================================================================

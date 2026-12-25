@@ -1,0 +1,86 @@
+---
+/**
+ * The start screen (Bogo 2026-12-25: "I want starting a session to feel like entering your own creative studio").
+ * Your picture is the light in the room and the name under it is the name of the Session: both are the things that
+ * travel into the room when it opens (src/scripts/session-start.ts). Three decisions stand here (its name, who, start);
+ * everything else already has an answer, said in one line that opens the options.
+ */
+import WhenPicker from '@/components/ui/WhenPicker.astro';
+import PlaceSelect from '@/components/business/PlaceSelect.astro';
+import { facePic } from '@/lib/person';
+import { roomIcon as ic } from '@/lib/room-icons';
+import { stepperHtml } from '@/lib/room-html';
+import { ROOM_MAX, ROOM_MIN } from '@/lib/session-room';
+
+export interface Props {
+  uid?: string; name: string; photo: string | null; title: string; kind: 'remote' | 'place';
+  /** Before migration 0021 there is no online Session, so there is nothing to switch. */
+  both: boolean; placeId?: string | null;
+  discord: { on: boolean; name: string | null; face: string | null };
+  likely: { handle: string; name: string; photo: string | null; on: boolean; city?: string | null; tz?: string | null }[];
+  /** The clock an online Session is kept in: the host's own city. */
+  tz?: string | null; tzPlace?: string | null;
+  invites: boolean; closed?: boolean; seed?: unknown; seedLine?: { title: string; href: string; name: string | null } | null; talk?: unknown; talkName?: string | null; pre?: unknown; next?: string;
+}
+const p = Astro.props;
+const people = 5;
+const json = (x: unknown) => (x ? JSON.stringify(x) : undefined);
+const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessions/new');
+---
+<form class="rs" data-start data-uid={p.uid} data-tz={p.tz ?? undefined} data-tz-place={p.tzPlace ?? undefined} data-kind={p.kind} data-likely={json(p.likely)} data-seed={json(p.seed)} data-chat={json(p.talk)} data-private={p.closed ? '' : undefined} novalidate>
+  {p.both && <div class="tabs rs__sw" role="tablist" aria-label="Where" data-calm>
+    <button class="tabs__tab" type="button" role="tab" aria-selected={p.kind === 'remote' ? 'true' : 'false'} data-kind-to="remote"><Fragment set:html={ic('online')} />Online</button>
+    <button class="tabs__tab" type="button" role="tab" aria-selected={p.kind === 'place' ? 'true' : 'false'} data-kind-to="place"><Fragment set:html={ic('place')} />In person</button>
+  </div>}
+
+  <div class="rs__me"><span class="rp__p" data-hero><Fragment set:html={facePic(p.photo)} /></span></div>
+  <h1 class="sr-only">Start a Session</h1>
+  <label class="rs__name"><span class="sr-only">Session name</span><span data-copy aria-hidden="true">{p.title}</span><textarea name="title" rows="1" maxlength="80" required autocapitalize="words" enterkeyhint="done" spellcheck="false">{p.title}</textarea><i set:html={ic('pencil')} /></label>
+  {(p.seedLine || p.talkName) && <p class="rs__with">{p.seedLine && <>Working on <a class="link" href={p.seedLine.href}>{p.seedLine.title}</a></>}{(p.seedLine?.name ?? p.talkName) && <>{p.seedLine ? ' with ' : 'With '}{p.seedLine?.name ?? p.talkName}</>}</p>}
+
+  <div class="rs__place" data-only="place" data-calm hidden={p.kind !== 'place'}>
+    <div class="rs__where" data-where>
+      <div class="rs__where" data-place>
+        <PlaceSelect selected={p.placeId ?? null} />
+        <label class="rm-find"><Fragment set:html={ic('find')} /><input class="input" type="text" name="studio" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Studio or room" aria-label="Studio or room. Suggests studios on Opus" aria-describedby="rs-found" data-studio-find data-pre={json(p.pre)} /></label>
+        <p class="sr-only" id="rs-found" role="status" data-found></p>
+        <ul class="rs-res" role="list" data-res hidden></ul>
+        <input class="input" name="address" maxlength="200" autocomplete="off" placeholder="Address, only your people see it" aria-label="Address, seen only by people in the Session" data-address hidden />
+      </div>
+      <div data-studio hidden></div>
+      <div data-when-place></div>
+    </div>
+  </div>
+
+  {p.invites && <ul class="rs__people" role="list" data-people data-calm aria-label="Invite people">
+    <li><button class="rs-p" type="button" data-find aria-haspopup="dialog"><span class="rs-p__f rs-p__f--add" set:html={ic('add')} /><small>Invite</small></button></li>
+  </ul>}
+
+  <div class="rs__go">
+    <p class="rs__err" data-err role="alert"></p>
+    {/* Without Discord there is no room to open, so connecting is the one button, not an error after a press. */}
+    {p.discord.on && !p.discord.name && <a class="btn-app rs__start" href={connect} data-only="remote" hidden={p.kind !== 'remote'}><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord to start</span></a>}
+    <button class="btn-app rs__start" type="submit" data-go data-only={p.discord.on && p.discord.name ? undefined : 'place'} hidden={!(p.discord.on && p.discord.name) && p.kind === 'remote'}><span>Start Session</span></button>
+    <p class="rs__dc" data-only="remote" hidden={p.kind !== 'remote'}>{!p.discord.on ? 'Online Sessions aren’t available right now.' : p.discord.name
+      ? <><i class="dc-mark" aria-hidden="true"></i>Opus Collective{p.discord.face ? <img src={p.discord.face} alt="" width="18" height="18" referrerpolicy="no-referrer" /> : ' · '}{p.discord.name}</>
+      : 'Once. It’s where everyone hears each other.'}</p>
+    <button class="rs__sum" type="button" data-opts-open data-calm aria-haspopup="dialog"><span data-sum>{`Anyone can ask · ${people} people · Now`}</span><Fragment set:html={ic('tune')} /></button>
+  </div>
+
+  <input type="hidden" name="people" value={people} />
+  <dialog class="sheet rm-sheet" data-opts aria-labelledby="rs-opts">
+    <div class="sheet__head"><h2 id="rs-opts">Options</h2><button class="icon-btn" type="button" data-opts-x aria-label="Close" set:html={ic('x')} /></div>
+    <div class="sheet__body rs-opt">
+      <fieldset class="rs-f"><legend>Who can come in</legend><div class="rs-seg">
+        <label><input type="radio" name="visibility" value="public" checked /><span>Anyone can ask</span></label><label><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label></div></fieldset>
+      <div class="rs-f rs-f--row"><span>People, with you</span><Fragment set:html={stepperHtml(people, ROOM_MIN, ROOM_MAX)} /></div>
+      <div data-only="remote" hidden={p.kind !== 'remote'}>
+        <fieldset class="rs-f"><legend>Starts</legend><div class="rs-seg"><label><input type="radio" name="start" value="now" checked /><span>Now</span></label><label><input type="radio" name="start" value="later" /><span>Later</span></label></div></fieldset>
+        <div data-when-later><div class="rs__when" data-when hidden><WhenPicker label="When" /></div></div>
+      </div>
+      <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
+      <label class="field"><span>What you’re making</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Two R&B records, one hook each"></textarea></label>
+    </div>
+    <div class="sheet__foot"><button class="btn-app btn-app--block" type="button" data-opts-x>Done</button></div>
+  </dialog>
+</form>

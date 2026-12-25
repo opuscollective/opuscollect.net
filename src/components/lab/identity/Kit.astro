@@ -1,0 +1,42 @@
+---
+/** Every control in every state, on one page. */
+import { NAV_ICONS } from '@/data/site';
+import { FACES } from '@/data/lab/identity';
+import { facePic } from '@/lib/person';
+const X = 'M6 6l12 12M18 6L6 18';
+---
+<section class="app"><div class="pg lab-kit">
+  <header class="pg-head"><h1 class="pg-title">Controls</h1></header>
+  <h2 class="lab-h">Buttons</h2>
+  <div class="lab-row"><button class="btn-app">Primary</button><button class="btn-app btn-app--soft">Secondary</button><button class="btn-app btn-app--ghost">Outlined</button><button class="btn-app btn-app--quiet">Subtle</button><button class="btn-app btn-app--danger">Delete</button><button class="btn-app" disabled>Disabled</button><button class="btn-app" data-busy>Saving</button><button class="icon-btn" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.700" /><circle cx="12" cy="12" r="1.700" /><circle cx="19" cy="12" r="1.700" /></svg></button><a class="see-all" href="#">See all</a></div>
+  <h2 class="lab-h">Tabs</h2>
+  <div class="tabs" role="tablist" aria-label="Example">{['Overview', 'Works', 'Library', 'Photos'].map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i ? 'false' : 'true'} data-lab-seg>{x}</button>)}</div>
+  <div class="lab-cols">
+    <div><h2 class="lab-h">Fields</h2>
+      <label class="field"><span>Session name</span><input class="input" value="Late Night Recording" /></label>
+      <label class="field"><span>Looking for</span><input class="input" placeholder="Vocalist, songwriter" /></label>
+      <label class="field"><span>Notes</span><textarea class="textarea" rows="3" placeholder="What are you working on?"></textarea></label>
+      <label class="field has-error"><span>Email</span><input class="input" value="bogo@" /><small class="lab-err">That address isn’t complete.</small></label></div>
+    <div><h2 class="lab-h">Choices</h2>
+      <ul class="rows" role="list"><li><label class="rowi"><span class="rowi__t"><b>Public</b><small>Anyone on Opus can ask to join.</small></span><span class="sw"><input type="checkbox" checked /><i aria-hidden="true"></i></span></label></li><li><label class="rowi"><span class="rowi__t"><b>Locked</b></span><span class="sw"><input type="checkbox" /><i aria-hidden="true"></i></span></label></li></ul>
+      <input class="lab-range" type="range" value="62" aria-label="Volume" />
+      <h2 class="lab-h">Menu</h2>
+      <div class="menu lab-menu" role="menu">{[['user', 'View profile'], ['link', 'Copy link'], ['bell', 'Mute']].map(([i, x]) => <button class="menu__row" role="menuitem"><span>{x}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" set:html={NAV_ICONS[i]} /></button>)}</div>
+      <div class="lab-row lab-row--top"><button class="btn-app btn-app--soft" data-sheet-open="lab-sheet">Open a dialog</button><button class="btn-app btn-app--soft" data-lab-toast>Show a toast</button><button class="btn-app btn-app--soft" data-lab-play>Play a sound</button></div></div>
+  </div>
+  <h2 class="lab-h">Empty and loading</h2>
+  <div class="lab-cols"><div class="state"><h3>No Sessions tonight</h3><p>Start one and the people you know will see it.</p><button class="btn-app">Start session</button></div>
+    <div class="lab-sk" aria-hidden="true">{[0, 1, 2].map(() => <p><span class="skel skel--circle"></span><span class="skel skel--line"></span></p>)}</div></div>
+</div></section>
+<dialog class="sheet" id="lab-sheet" aria-labelledby="lab-sheet-h">
+  <header class="sheet__head"><h2 id="lab-sheet-h">Invite to Session</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"><path d={X} /></svg></button></header>
+  <div class="sheet__body"><ul class="rows" role="list">{['Dre Halston', 'Maya Okafor', 'Jules Tran'].map((n, i) => <li><label class="rowi"><Fragment set:html={facePic(FACES[i])} /><span class="rowi__t"><b>{n}</b></span><span class="sw"><input type="checkbox" checked={!i} /><i aria-hidden="true"></i></span></label></li>)}</ul></div>
+  <footer class="sheet__foot"><button class="btn-app btn-app--block" data-sheet-close>Done</button></footer>
+</dialog>
+<script>
+  import night from '@/assets/lab/audio/night.mp3';
+  const w = window as unknown as { opusToast?: (t: string) => void; opusPlayer?: { play(t: object): void } };
+  document.querySelectorAll<HTMLElement>('[data-lab-seg]').forEach((b) => b.addEventListener('click', () => b.parentElement!.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)))));
+  document.querySelector('[data-lab-toast]')?.addEventListener('click', () => w.opusToast?.('Link copied'));
+  document.querySelector('[data-lab-play]')?.addEventListener('click', () => w.opusPlayer?.play({ src: night, title: 'Late Night (rough)', by: 'Dre Halston', cover: '/images/scenic-cover.jpg', href: '#', ms: 24_000 }));
+</script>
