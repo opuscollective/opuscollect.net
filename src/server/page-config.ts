@@ -13,7 +13,7 @@ import { PLACE_BY_ID } from '@/data/places';
 
 export const PAGE_SECTIONS: Record<string, string> = { works: 'Discography', journey: 'Level and achievements', credits: 'Credits', about: 'Highlights',
   demos: 'Sounds', photos: 'Photos', availability: 'Availability', posts: 'Posts', cities: 'Cities',
-  // Who a member is connected to: the faces and the count. Off = only they see them (mutuals are still shown to the people who share them).
+  // Who a member is connected to: the faces, the count and the mutual connections. Off = only they see them.
   connections: 'Connections' };
 /** Groups arrange their own sections. */
 export const GROUP_SECTIONS: Record<string, string> = { members: 'Members', works: 'Works', events: 'Upcoming' };
