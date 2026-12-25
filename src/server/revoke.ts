@@ -21,6 +21,15 @@ export async function isRevoked(env: Env, userId: string): Promise<boolean> {
   catch (e) { console.error('isRevoked: KV read failed', e); return false; }
 }
 
+/** An unused invitation the Opus bot gave them ends, and their roles in the Opus Discord follow (nothing happens while role sync is off, or without a connected Discord). */
+async function discordRoles(env: Env, userId: string, out: boolean) {
+  try {
+    const { myDiscord, roles } = await import('./discord-link'), mine = await myDiscord(env, userId);
+    if (out) await import('./discord-ecosystem').then((m) => m.endDoorInvites(env, userId, mine?.id));
+    if (mine) await roles((m) => (out ? m.clearMember(env, mine.id) : m.syncMember(env, userId)));
+  } catch (e) { console.error('revoke: discord roles', e); }
+}
+
 async function target(env: Env, raw: unknown) {
   const id = typeof raw === 'string' ? raw.trim().slice(0, 64) : '';
   if (!id) throw new HttpError(400, 'Choose a member.');
@@ -37,6 +46,7 @@ export async function revokeMember(env: Env, admin: SessionUser, raw: unknown) {
   if (u.role === 'admin' && isAdminEmail(env, u.email)) throw new HttpError(400, 'Remove them from the admin list in Cloudflare first.');
   await env.WAITLIST.put(key(u.id), JSON.stringify({ by: admin.id, at: Date.now() }));
   await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run();
+  await discordRoles(env, u.id, true);
   await audit(env.DB, admin.id, 'access.revoked', { member: u.id });
   return { ok: true };
 }
@@ -45,6 +55,7 @@ export async function restoreMember(env: Env, admin: SessionUser, raw: unknown) 
   if (admin.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
   const u = await target(env, raw);
   await env.WAITLIST.delete(key(u.id));
+  await discordRoles(env, u.id, false);
   await audit(env.DB, admin.id, 'access.restored', { member: u.id });
   return { ok: true };
 }
