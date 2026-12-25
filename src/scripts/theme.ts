@@ -46,6 +46,8 @@ export function initThemeSwitches() {
     media().addEventListener('change', () => { if (getPref() === 'system') apply('system'); });
     // Another tab changed it.
     window.addEventListener('storage', (e) => { if (e.key === KEY) apply(getPref()); });
+    // This file belongs to the shell and runs once: a page put in without a reload brings switches of its own.
+    window.addEventListener('opus:page', initThemeSwitches);
   }
   document.querySelectorAll<HTMLElement>('[data-theme-switch]:not([data-ready])').forEach((sw) => {
     sw.dataset.ready = '';

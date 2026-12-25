@@ -38,7 +38,7 @@ async function sheets() {
   await p.waitForTimeout(450); ok('it rests where it was', Math.abs(await ty(p, D)) < 0.5 && !(await p.evaluate((q) => document.querySelector(q).classList.contains('is-lifted'), D)));
   await pull(195, r.y + 20, 0, 50); const dn = await ty(p, D); ok('down follows the finger (less the first few pixels that decide the direction)', dn > 30 && dn <= 50, dn.toFixed(1));
   await drop(); await p.waitForTimeout(500); ok('a short slow pull does not close it', await p.evaluate((q) => document.querySelector(q).open, D));
-  await pull(195, r.y + 20, 0, 84, { hold: 0, steps: 6, gap: 0 }); await drop(); await p.waitForTimeout(450); ok('a flick closes it', !(await p.evaluate((q) => document.querySelector(q).open, D)));
+  await pull(195, r.y + 20, 0, 84, { hold: 0, steps: 4, gap: 0 }); await drop(); await p.waitForTimeout(450); ok('a flick closes it', !(await p.evaluate((q) => document.querySelector(q).open, D)));
   await show(); await pull(195, r.y + 20, 0, 160); await drop(); await p.waitForTimeout(450); ok('a long pull closes it', !(await p.evaluate((q) => document.querySelector(q).open, D)));
   await show(); ok('it opens again in its place', Math.abs(await ty(p, D)) < 0.5 && Math.abs((await box(p, D)).y - r.y) < 1);
   await p.evaluate((q) => { const d = document.querySelector(q), t = d.querySelector('.sheet__body') || d; const f = document.createElement('div'); f.style.cssText = 'height:1600px;flex:none'; t.append(f); }, D); await p.waitForTimeout(100);

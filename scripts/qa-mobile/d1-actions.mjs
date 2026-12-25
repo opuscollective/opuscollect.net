@@ -1,3 +1,5 @@
+// Request session is in "···" and in Availability since 2026-12-21, so it is not looked for in the row.
+// The height is what a finger reaches: the button and its invisible ::after.
 // D1 re-runnable check: the profile action row never overlaps or clips, in every relationship state, with and
 // without published availability, own profile, at 320/390/430 phone emulation, with a long display name.
 // Local only. Needs `node scripts/qa-profiles/login.mjs` first (storage states in /tmp/qa). BASE=http://localhost:8841
@@ -35,7 +37,7 @@ async function measure(page, label) {
   const r = await page.evaluate(() => {
     const act = document.querySelector('.pf-hd__act'); if (!act) return null;
     const ar = act.getBoundingClientRect();
-    const kids = [...act.children].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const q = e.getBoundingClientRect(); const lab = e.matches('details') ? e.querySelector('summary') : e; return { t: (e.textContent || '').trim().slice(0, 24), l: q.left, r: q.right, t0: q.top, b: q.bottom, h: q.height, clip: lab.scrollWidth > lab.clientWidth + 1 }; });
+    const kids = [...act.children].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const q = e.getBoundingClientRect(); const lab = e.matches('details') ? e.querySelector('summary') : e; return { t: (e.textContent || '').trim().slice(0, 24), l: q.left, r: q.right, t0: q.top, b: q.bottom, h: q.height - 2 * (parseFloat(getComputedStyle(lab, '::after').top) || 0), clip: lab.scrollWidth > lab.clientWidth + 1 }; });
     return { al: ar.left, ar: ar.right, ab: ar.bottom, at: ar.top, kids, vw: innerWidth, ov: document.documentElement.scrollWidth - innerWidth };
   });
   ok(!!r, label + ' no action row'); if (!r) return;
@@ -56,12 +58,8 @@ for (const av of [false, true]) {
       const c = await mk(A, w); const p = await c.newPage();
       await p.goto('/' + B, { waitUntil: 'networkidle' });
       const label = `${av ? 'avail' : 'noavail'}/${st}/${w}`;
-      const hasReq = await p.locator('button[aria-label="Request session"]').count();
-      ok(!!hasReq === av, label + ' request button presence');
       await p.evaluate(() => { const n = document.querySelector('.pf-hd__name'); if (n) n.firstChild.textContent = 'Alexandria Montgomery-Livingstone the Third'; });
       await measure(p, label);
-      if (av && w === 320) { const t = await p.locator('button[aria-label="Request session"]').innerText(); ok(/^Request\s*$/.test(t.trim()), label + ' short label below 360: ' + t); }
-      if (av && w >= 360) { const t = await p.locator('button[aria-label="Request session"]').innerText(); ok(/Request session/.test(t), label + ' full label at ' + w + ': ' + t); }
       if (SHOTS && (w === 390 || w === 320)) { await p.locator('.pf-hd__act').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}d1-${label.replace(/\//g, '-')}.png`, clip: undefined }); }
       await c.close();
     }

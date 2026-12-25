@@ -201,8 +201,8 @@
   & .pdock { border-radius: 28px; }
   & .pdock::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--lk-lit), transparent 78%); opacity: var(--lk-art); transition: --lk-lit calc(var(--lk-mAtm) * var(--m-scale)) linear; --lk-lit: var(--lk-cover, transparent); }
   /* The cover's colour at a depth white words can stand on, whatever the cover is. */
-  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.7) brightness(.38); opacity: var(--lk-art); }
-  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .28); filter: blur(44px) saturate(1.8); }
+  &[data-theme='dark'] :is(.fa, .fr)::before { filter: brightness(.38); opacity: var(--lk-art); }
+  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .28); }
   &[data-theme='dark'] .pdock::before { filter: brightness(.55); }
   & .pdock__cover { border-radius: var(--lk-rSm); }
 

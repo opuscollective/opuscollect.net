@@ -285,7 +285,7 @@ const T = {
   async composer() {
     const { c, p } = await at(HOME);
     await p.evaluate(() => { window.__g = 0; const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (this.id === 'fd-new') window.__g++; return a.call(this, k, o); }; });
-    await p.click('[data-rail-create]'); await p.waitForTimeout(350); await p.locator('.nvg [role="menuitem"]').first().click(); await p.waitForTimeout(450);
+    await p.click('[data-rail-create]'); await p.waitForTimeout(350); await p.locator('.nvg [role="menuitem"]', { hasText: 'Create post' }).click(); await p.waitForTimeout(450);
     ok('Create grows into the composer', await p.locator('#fd-new[open]').count() === 1 && (await p.evaluate(() => window.__g)) === 1);
     await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok('and Escape closes it', await p.locator('#fd-new[open]').count() === 0);
     await c.close();

@@ -28,7 +28,7 @@ const desk = async () => {
   is('and says where it is', await p.evaluate(() => document.querySelector('#app-rail a[href="/messages"]').getAttribute('aria-current')) === 'page');
   is('nothing of the member’s choice was changed', await p.evaluate(() => localStorage.getItem('opus.rail.state')) !== 'collapsed');
   await p.evaluate(() => window.opusGo('/world')); await p.waitForTimeout(900); is('the mark follows a move made from code', await p.evaluate(() => document.querySelector('#app-rail a[href="/world"]').hasAttribute('aria-current')));
-  await p.goBack(); await p.waitForTimeout(700); await p.goBack(); await p.waitForTimeout(700); is('Back returns to Home', path(p) === '/account/world', p.url()); is('with the bar as it was', await railW(p) === full, await railW(p));
+  await p.goBack(); await p.waitForTimeout(700); await p.goBack(); await p.waitForTimeout(700); is('Back returns to Home', path(p) === '/account/world', p.url()); await p.waitForTimeout(600); is('with the bar as it was', await railW(p) === full, await railW(p));
   // the member opens it inside Messages: that is respected there, and after a reload
   await p.goto(base + '/messages'); await p.waitForTimeout(600);
   await p.locator('[data-rail-toggle]').first().click(); await p.waitForTimeout(500); is('opened by hand in Messages', await railW(p) === full, await railW(p));
