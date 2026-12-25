@@ -71,9 +71,9 @@ const long = v.bio.length > 180 || v.bio.split('\n').length > 3;
     <ul class="pf-hd__st" role="list" aria-label="At a glance">
       {v.stats.map((s) => {
         const full = `${s.n.toLocaleString(locale)} ${s.label}`;
-        const inner = <><b>{shortCount(s.n, locale)}</b><span>{s.label}</span></>;
+        const inner = <><em class="pf-hd__n"><b>{shortCount(s.n, locale)}</b>{s.only && <svg class="pf-hd__lock" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>}</em><span><i data-word>{s.label}</i></span></>;
         return <li data-stat={s.key}>{s.opens === 'works' ? <button type="button" data-goto-works aria-label={full + '. Open'}>{inner}</button>
-          : s.opens === 'people' ? <button type="button" data-people={s.key} data-of={v.handle} aria-haspopup="dialog" aria-label={full + '. See who'}>{inner}</button>
+          : s.opens === 'people' ? <button type="button" data-people={s.key} data-of={v.handle} data-n={s.n} data-own={v.own ? '' : undefined} title={s.only ? 'Only you see this number' : undefined} aria-haspopup="dialog" aria-label={full + (s.only ? ', only you see this' : '') + '. See who'}>{inner}</button>
           : <div aria-label={full} role="group">{inner}</div>}</li>;
       })}
     </ul>
@@ -115,7 +115,7 @@ const long = v.bio.length > 180 || v.bio.split('\n').length > 3;
       </div>
     )}
     {v.mutual && (
-      <button type="button" class="pf-hd__mut" data-people="mutuals" data-of={v.handle} aria-haspopup="dialog">
+      <button type="button" class="pf-hd__mut" data-people="mutuals" data-of={v.handle} data-only={v.stats.some((x) => x.key === 'connections') ? undefined : ''} aria-haspopup="dialog">
         {v.mutual.people.length > 0 && <Fragment set:html={facesHtml(v.mutual.people, 3)} />}
         <span>{v.mutual.line}</span>
       </button>
@@ -128,7 +128,12 @@ const long = v.bio.length > 180 || v.bio.split('\n').length > 3;
 
 <dialog class="sheet ppl" data-people-dlg aria-labelledby="ppl-t">
   <div class="sheet__head"><h2 id="ppl-t" data-ppl-t></h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close">×</button></div>
-  <div class="sheet__body"><ul class="ppl__l" role="list" data-ppl-l></ul><div data-ppl-s></div><button type="button" class="btn-app btn-app--ghost btn-app--sm ppl__m" data-ppl-m hidden>Show more</button></div>
+  <div class="sheet__body">
+    <div class="tabs ppl__tabs" role="tablist" aria-label="Lists" data-ppl-tabs hidden></div>
+    <input class="input ppl__q" type="search" placeholder="Search" aria-label="Search people" autocomplete="off" maxlength="60" data-ppl-q hidden />
+    <ul class="ppl__l" role="list" data-ppl-l></ul><div data-ppl-s></div><button type="button" class="btn-app btn-app--ghost btn-app--sm ppl__m" data-ppl-m hidden>Show more</button>
+    <a class="ppl__all" href="/network" data-ppl-all hidden>Who’s online, and blocked members</a>
+  </div>
 </dialog>
 
 <script>

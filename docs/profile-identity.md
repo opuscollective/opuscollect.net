@@ -37,6 +37,16 @@ A social first (centred stack), B cinematic (photograph with the name on it), C 
 - Hiding Recent posts empties the profile and its own address; the posts themselves are still in Home's feed, as each post is shared there.
 - Reviewed independently 2026-12-24: the year never leaked in 141 responses. Six gaps found beside the profile (links on the World card, posts, hours, Sounds, a credit on the link page, crossing saves) and seven smaller ones were fixed; `privacy.mjs` repeats them.
 
+## Connections, from the profile
+
+The Connections number is where a member's network is managed (Bogo 2026-12-24). One sheet, `src/scripts/profile-people.ts`.
+
+- Your own: All (search, message, remove), Requests (accept, decline), Sent (cancel). Same rules and same rows as `/network`, through `/api/connections`.
+- Someone else's: All and Mutual, with search on the server.
+- Hiding the number hides it from others only. You keep it, with a small lock, and everything behind it.
+- `/me#connections` and `/me#requests` open it from anywhere. `/network` and its tabs still work, and hold who is online and blocked members.
+- A request answered somewhere else is refused by the server; the sheet says so and reloads.
+
 ## Presses for everyday tasks (from Edit profile)
 
 | Task | Presses |
@@ -54,6 +64,6 @@ A social first (centred stack), B cinematic (photograph with the name on it), C 
 
 ## Checked, and not
 
-Local Chromium at 390 and 1440: `privacy.mjs` 262, `edit.mjs` 33 at each width, unit tests 460. Not checked: Safari, a real iPhone (pinch on the crops, the keyboard), the deployed preview with the table, real Apple previews as a profile sound.
+Local Chromium at 390 and 1440: `privacy.mjs` 262, `edit.mjs` 33 and `connections.mjs` 34 at each width, unit tests 460. Not checked: Safari, a real iPhone (pinch on the crops, the keyboard), the deployed preview with the table, real Apple previews as a profile sound.
 
 Left out on purpose: monthly listeners or any outside statistic (no source gives them), extra templates for the page.

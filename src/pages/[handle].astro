@@ -382,7 +382,7 @@ const canList = !!viewer && viewer.emailVerified && !preview;
 const stats = ([
   fact('worksCount') && { key: 'works', n: worksTotal, label: plural(worksTotal, 'Work'), opens: worksTotal > 0 ? 'works' : null },
   viewer && feedOn && fact('followers') && { key: 'followers', n: counts.followers, label: plural(counts.followers, 'Follower'), opens: canList ? 'people' : null },
-  viewer && fact('connections') && { key: 'connections', n: counts.connections, label: plural(counts.connections, 'Connection'), opens: canList ? 'people' : null },
+  viewer && (isOwner || fact('connections')) && { key: 'connections', n: counts.connections, label: plural(counts.connections, 'Connection'), opens: canList || (isOwner && !canvas) ? 'people' : null, only: !fact('connections') },
   // A newcomer is never introduced by a zero; the owner sees theirs.
 ].filter(Boolean) as HeaderStat[]).filter((x) => x.n > 0 || isOwner);
 // What is true right now: a Session, else the status they set for their connections (src/server/online.ts).
@@ -405,7 +405,7 @@ const soundOf = async (): Promise<HeaderSound | null> => {
 };
 const bannerSrc = banner ?? (dir === 'b' ? hero : null);
 const head: HeaderView = {
-  pid: p.id, handle: p.handle, name: p.displayName, photo: hero, photoIsArt: !ownPhoto && !!hero, photoAlt: ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`,
+  pid: p.id, handle: p.handle, own: isOwner, name: p.displayName, photo: hero, photoIsArt: !ownPhoto && !!hero, photoAlt: ownPhoto ? `Photo of ${p.displayName}` : `Artwork by ${p.displayName}`,
   verified: p.verification === 'verified', relation: rel?.state === 'connected' ? 'Connected' : followsYou ? 'Follows you' : '',
   roles, bio: headBio,
   place: where ? { label: where, href: worldCity ? cityHref(worldCity) : null } : null,
@@ -893,7 +893,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
             )}
             {faces.length > 0 && (
               <section class="pf-sec pf-sec--s" aria-labelledby="h-cx" data-sec="connections" data-off={off('connections')} style={at('connections')}>
-                <div class="pf-sec__h"><h2 id="h-cx">Connections</h2>{shared.mutualCount > 0 && <small>{shared.mutualCount} mutual</small>}</div>
+                <div class="pf-sec__h"><h2 id="h-cx">Connections</h2>{shared.mutualCount > 0 && <small>{shared.mutualCount} mutual</small>}{(canList || isOwner) && !canvas && <button type="button" class="pf-see" data-people="connections" data-of={p.handle} data-own={isOwner ? '' : undefined} aria-haspopup="dialog">See all</button>}</div>
                 <ul class="pf-cx" role="list" data-cx>{faces.map((f) => (
                   <li data-pid={f.pid}><a href={'/' + f.handle} aria-label={f.name} title={f.name}><Fragment set:html={facePic(f.photo, '', true)} /></a></li>
                 ))}</ul>

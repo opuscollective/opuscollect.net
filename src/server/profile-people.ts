@@ -34,7 +34,7 @@ export async function peopleCounts(db: D1Database, ownerId: string): Promise<{ c
   return { connections: r?.c ?? 0, followers: r?.f ?? 0 };
 }
 
-export async function listPeople(env: Env, viewer: SessionUser, handle: string, list: PeopleList, cursor: unknown): Promise<{ people: ListedPerson[]; next: string | null }> {
+export async function listPeople(env: Env, viewer: SessionUser, handle: string, list: PeopleList, cursor: unknown, words: unknown = ''): Promise<{ people: ListedPerson[]; next: string | null }> {
   const db = env.DB;
   const found = await getPublicProfile(db, handle, viewer.id);
   if (!found) throw new HttpError(404, 'Not found.');
@@ -45,10 +45,12 @@ export async function listPeople(env: Env, viewer: SessionUser, handle: string, 
   if ((list === 'connections' && !can('connections')) || (list === 'followers' && (!can('followers') || !(await socialReady(db))))) throw new HttpError(403, 'This list is private.');
   const from = Math.max(0, Math.min(5000, Math.floor(Number(cursor)) || 0));
   const hide = await hiddenOwners(env, viewer.id);
+  // Every typed word somewhere in the name or the @name; what the list may hold is decided above and never by the search.
+  const find = String(words ?? '').trim().slice(0, 60).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4).map((w) => '%' + w.replace(/^@/, '').replace(/[\\%_]/g, '\\$&') + '%');
   const mutual = "EXISTS (SELECT 1 FROM connections m WHERE m.status = 'accepted' AND ((m.requester_id = ?2 AND m.addressee_id = t.u) OR (m.requester_id = t.u AND m.addressee_id = ?2)))";
   const { results } = await db.prepare(`SELECT t.u, p.handle, p.display_name, p.photo_key, p.verification, p.distinction, p.primary_specialty, p.place_id, p.location_visibility, (?1 <> ?2 AND ${mutual}) AS mutual
-      FROM (${list === 'followers' ? FOLLOWERS : CONNS}) t ${LIVE} ${list === 'mutuals' ? `WHERE ?1 <> ?2 AND ${mutual}` : ''}
-      ORDER BY mutual DESC, t.at DESC, t.u LIMIT ${PAGE + 1} OFFSET ?3`).bind(ownerId, viewer.id, from)
+      FROM (${list === 'followers' ? FOLLOWERS : CONNS}) t ${LIVE} WHERE ${list === 'mutuals' ? `?1 <> ?2 AND ${mutual}` : '1'}${find.map((_, i) => ` AND (lower(p.display_name) LIKE ?${i + 4} ESCAPE '\\' OR p.handle LIKE ?${i + 4} ESCAPE '\\')`).join('')}
+      ORDER BY mutual DESC, t.at DESC, t.u LIMIT ${PAGE + 1} OFFSET ?3`).bind(ownerId, viewer.id, from, ...find)
     .all<{ u: string; handle: string; display_name: string; photo_key: string | null; verification: string; distinction: string | null; primary_specialty: string | null; place_id: string | null; location_visibility: LocationVisibility | null; mutual: number }>();
   return {
     people: results.slice(0, PAGE).filter((r) => !hide.has(r.u)).map((r) => ({

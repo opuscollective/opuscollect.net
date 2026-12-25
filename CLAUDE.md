@@ -440,6 +440,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **Edit profile is ONE screen** (`/account/profile`, his words: "There should not be any in-between screen"): the banner and photo on top, rows under them, everything saves by itself with Undo. No second editor, panel or `?edit=1`. `/account/page` is for groups only.
 - **Who sees what**: every item is Everyone / Connections / Only me. `identityFor(...).can(k)` (`src/server/identity.ts`) is the one rule on pages and `mayOpen` beside them; hidden means not sent. Anything new about a member needs a key in `profile-identity.ts` and one of those two checks. Hiding never deletes.
 - **Birthday is private.** Age and birthday are separate switches, both off by default. The year never leaves the owner's editor; neither is ever in World, search, cards, metadata or another API. Under 18 is refused.
+- **Connections are managed from the profile's Connections number** (Bogo 2026-12-24; `src/scripts/profile-people.ts`): All, Requests, Sent and search on your own; All and Mutual on others'. Hiding the number never takes it from its owner (a small lock). Doors: `/me#connections`, `/me#requests`; `/network` stays. Check: `connections.mjs`.
 - Checks (local): `scripts/qa-profiles/identity.py`, `privacy.mjs` (who is sent what), `edit.mjs` (the editor in a browser).
 
 ## Profile: locked architecture (Bogo 2026-12-21: "I wouldn't authorize another fundamental redesign. I'd lock in this architecture and move into precision refinement"; in production since 2026-12-21, PR 107)

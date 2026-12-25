@@ -8,10 +8,10 @@ export type Direction = 'a' | 'b' | 'c';
 export const DIRECTIONS: Record<Direction, string> = { a: 'Social-first', b: 'Cinematic identity', c: 'Opus signature' };
 export const isDirection = (v: unknown): v is Direction => v === 'a' || v === 'b' || v === 'c';
 
-export interface HeaderStat { key: 'works' | 'followers' | 'connections'; n: number; label: string; /** What pressing it opens: a tab of the page, or the list of people. Null: only a number. */ opens: 'works' | 'people' | null }
+export interface HeaderStat { key: 'works' | 'followers' | 'connections'; n: number; label: string; /** What pressing it opens: a tab of the page, or the list of people. Null: only a number. */ opens: 'works' | 'people' | null; /** Hidden from everyone else; the owner keeps the door to manage them. */ only?: boolean }
 export interface HeaderSound { src: string; title: string; by: string; cover: string; href: string; ms: number; /** A release: the clip's address is asked for on the press. */ ask?: string }
 export interface HeaderView {
-  pid: string; handle: string; name: string;
+  pid: string; handle: string; name: string; /** The viewer's own profile. */ own: boolean;
   photo: string | null; /** The picture is a release's cover, standing in for a photograph. */ photoIsArt: boolean; photoAlt: string;
   verified: boolean; /** "Connected", "Follows you" or ''. */ relation: string;
   roles: string[]; bio: string;
