@@ -22,7 +22,7 @@ export const earlyAccess = (env: Env) => env.EARLY_ACCESS === '1';
 export const adminEmails = (env: Env) => parseAdminEmails(env.ADMIN_EMAILS);
 export const isAdminEmail = (env: Env, email: string) => adminEmails(env).includes(email.toLowerCase());
 
-function newCode() {
+export function newCode() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   const b = new Uint8Array(8); crypto.getRandomValues(b);
   return [...b].map((x) => abc[x % abc.length]).join('');
@@ -130,8 +130,10 @@ export async function createInvite(env: Env, user: SessionUser, body: { note?: u
   if (left < uses) throw new HttpError(403, left ? `You have ${left} invitation${left === 1 ? '' : 's'} left.` : 'You have no invitations left right now.');
   const days = admin ? Math.min(90, Math.max(1, Math.round(Number(body.days) || 14))) : 14;
   const code = newCode();
+  // "Discord: … (id)" is how the bot's own invitations are found again (doorFor in discord-ecosystem.ts): nobody types one.
+  const note = str(body.note, 80).replace(/^(discord\s*:\s*)+/i, '');
   await db.prepare('INSERT INTO access_invites (code, note, max_uses, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(code, str(body.note, 80), uses, user.id, now(), now() + days * 86_400_000).run();
+    .bind(code, note, uses, user.id, now(), now() + days * 86_400_000).run();
   await audit(db, user.id, 'invite.created', { code, uses });
   await track(env, user.id, 'invite_made');
   return { code, path: `/invite/${code}` };

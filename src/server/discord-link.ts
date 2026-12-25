@@ -108,15 +108,19 @@ async function addToServer(env: Env, id: string, token: string) {
 async function saveLink(env: Env, userId: string, who: Who) {
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const before = await myDiscord(env, userId);
-  if (before && before.id !== id) await env.WAITLIST.delete(`dc:d:${before.id}`);
+  if (before && before.id !== id) { await import('./discord-ecosystem').then((m) => m.rememberDiscord(env, before.id, userId)); await env.WAITLIST.delete(`dc:d:${before.id}`); await env.WAITLIST.delete('dc:card:' + userId); await roles((m) => m.clearMember(env, before.id)); }
   // A different Discord starts with automatic status off. The same one (every Continue with Discord comes through here) keeps the choice.
   if (before && before.id !== id) await import('./studio.ts').then((m) => m.forgetStudio(env, userId)).catch(() => undefined);
   await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, userId);
+  await import('./discord-ecosystem').then((m) => m.endDoorInvites(env, userId, id)).catch((e) => console.error('door invites', e));
   const all = withoutMember(await linked(env), userId);
   all.push([userId, id]);
   await env.WAITLIST.put(ALL_KEY, JSON.stringify(all));
 }
+/** Roles in the server follow the link (src/server/discord-ecosystem.ts; does nothing while role sync is off). Never stops what called it, and never holds it up for more than a second and a half: the timer finishes what is left. */
+export const roles = (f: (m: typeof import('./discord-ecosystem')) => Promise<unknown>): Promise<unknown> => Promise.race([import('./discord-ecosystem').then(f).catch((e) => console.error('discord roles', e)), new Promise((r) => setTimeout(r, 1500))]);
+export const linkedMembers = (env: Env) => linked(env);
 const ALL_KEY = 'dc:all';
 /** Every linked member as [Opus user, Discord id]. Built once from the existing links, then kept by saveLink and unlink. */
 async function linked(env: Env): Promise<[string, string][]> {
@@ -145,6 +149,7 @@ export async function completeLink(env: Env, user: SessionUser, code: string, st
   if (linkTaken(owner, ownerExists, user.id)) throw new HttpError(409, 'That Discord account is already connected to another Opus member.');
   await addToServer(env, id, token);
   await saveLink(env, user.id, who);
+  await roles((m) => m.syncMember(env, user.id));
   await audit(env.DB, user.id, 'discord.link');
   return held.next;
 }
@@ -155,6 +160,14 @@ export async function setAuto(env: Env, user: SessionUser, on: boolean) {
   if (!mine) throw new HttpError(400, 'Connect your Discord first.');
   await env.WAITLIST.put(`dc:u:${user.id}`, JSON.stringify({ ...mine, auto: on } satisfies MyDiscord));
   return { ok: true as const, auto: on };
+}
+/** The member's switch: the Opus bot may show their profile, Verified and a role for what they do in the server. Off by default. */
+export async function setCard(env: Env, user: SessionUser, on: boolean) {
+  const mine = await myDiscord(env, user.id);
+  if (!mine) throw new HttpError(400, 'Connect your Discord first.');
+  if (on) await env.WAITLIST.put('dc:card:' + user.id, '1'); else await env.WAITLIST.delete('dc:card:' + user.id);
+  await roles((m) => m.syncMember(env, user.id, on));
+  return { ok: true as const, card: on };
 }
 
 /**
@@ -228,6 +241,7 @@ export async function completeLogin(env: Env, code: string, state: string, origi
     await saveLink(env, userId, who);
   }
   await addToServer(env, id, token);
+  await roles((m) => m.syncMember(env, userId!));
   await promoteIfAdmin(env, userId);
   await audit(db, userId, 'account.signed_in', { via: 'discord' });
   return { userId, next: held.next, created };
@@ -238,15 +252,22 @@ export async function forgetMember(env: Env, userId: string) {
   const all = await linked(env);
   const rest = withoutMember(all, userId);
   if (rest.length !== all.length) await env.WAITLIST.put(ALL_KEY, JSON.stringify(rest));
+  const mine = await myDiscord(env, userId);
+  if (mine) await roles((m) => m.clearMember(env, mine.id));
+  await import('./discord-ecosystem').then((m) => m.forgetDiscords(env, userId)).catch((e) => console.error('forget discords', e));
 }
+
+export const cardOn = async (env: Env, userId: string) => (await env.WAITLIST.get('dc:card:' + userId)) !== null;
 
 /** Forget the member's Discord here. They stay in the server; leaving it is theirs to do in Discord. */
 export async function unlink(env: Env, user: SessionUser) {
   const mine = await myDiscord(env, user.id);
   if (mine) {
-    await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`);
+    await import('./discord-ecosystem').then((m) => m.rememberDiscord(env, mine.id, user.id)); 
+    await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`); await env.WAITLIST.delete('dc:card:' + user.id);
     await env.WAITLIST.put(ALL_KEY, JSON.stringify(withoutMember(await linked(env), user.id)));
     await import('./studio.ts').then((m) => m.forgetStudio(env, user.id)).catch(() => undefined);
+    await roles((m) => m.clearMember(env, mine.id));
     await audit(env.DB, user.id, 'discord.unlink');
   }
   return { ok: true as const };

@@ -37,7 +37,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
           <p class="ea__back"><a href="/account/access">Insights</a></p>
           <h1 class="pg-title">Manage</h1>
         </div>
-        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation{sum.openReports ? ` (${sum.openReports} open)` : ''}</a></div>
+        <div class="pg-acts"><a class="btn-app btn-app--ghost" href="/account/access/discord">Discord</a><a class="btn-app btn-app--ghost" href="/account/moderation">Moderation{sum.openReports ? ` (${sum.openReports} open)` : ''}</a></div>
       </header>
       {!ready && <p class="notice">The early-access tables aren’t in this database yet (migration 0030). Invitations and reports start once it is applied.</p>}
       <nav class="ea__jump" aria-label="On this page">
