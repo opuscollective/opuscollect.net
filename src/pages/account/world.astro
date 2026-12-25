@@ -15,6 +15,7 @@ import { onlineNow } from '@/server/online';
 import { onlineFixture } from '@/data/lab/online';
 import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
+import { unreadNotices } from '@/server/notify';
 import { discover } from '@/server/discover';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
@@ -37,7 +38,7 @@ const [page, d, me, waiting, live] = await Promise.all([
   (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
   discover(env, user, t).catch(() => null),
   env.DB.prepare("SELECT photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; status: string }>().catch(() => null),
-  env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0).catch(() => 0),
+  unreadNotices(env.DB, user.id).catch(() => 0),
   // Who is on Opus now, above the tabs (Bogo 2026-12-23). Saved is a list of its own and does not carry it.
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
 ]);

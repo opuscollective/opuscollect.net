@@ -175,3 +175,6 @@ export const MAX_PINS = 5;
 export const REQUESTS_A_DAY = 10;
 export const FILTERS = ['all', 'unread', 'requests', 'archived'] as const;
 export type Filter = (typeof FILTERS)[number];
+
+/** Where the viewer stands with the other person, apart from the conversation. `following` null = following isn't available. */
+export interface Relation { conn: 'none' | 'sent' | 'received' | 'connected'; connId: string; following: boolean | null; followsYou: boolean }

@@ -3,6 +3,8 @@
  * A notification says who did what and gives one place to act. Add a kind here when a feature starts sending it;
  * an unknown kind is skipped by the list, never shown as raw text.
  */
+import { esc } from './html.ts';
+
 export interface NoticeData { title?: string; href?: string }
 export interface NoticeText { /** After the person's name: "asked to join Late Night Session". */ line: string; /** Button label. */ act: string; /** Where the button goes. */ href: string }
 
@@ -70,3 +72,32 @@ export function noticeText(kind: string, data: NoticeData, refId: string | null)
 export const NOTICE_KINDS = Object.keys(KINDS);
 /** Kinds that wait for the member's answer; they stay at the top of "For you". */
 export const NEEDS_ANSWER = new Set(['connection_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
+
+/** What is true right now between the member and the person or thing a notification is about (read fresh by src/server/notify.ts). */
+export interface NoticeFacts { /** The connection's own status. */ conn?: string; connId?: string | null; /** Do I follow them already? Undefined = following isn't available. */ following?: boolean; /** The Session's state, for an invitation. */ session?: 'live' | 'soon'; /** Can this person still be reached (a published page)? */ handle?: string }
+/** A thing the member can do on the spot. `go` is a link; everything else is answered in place. */
+export interface NoticeAct { do: 'accept' | 'decline' | 'follow' | 'join' | 'go'; label: string; /** The connection, person or Session it acts on; for `go`, the address. */ on: string; strong?: boolean }
+
+/**
+ * The actions a notification offers (Bogo 2026-12-25: "an actionable centre"). They follow what is true now, never what
+ * was true when it was sent: a request answered elsewhere, someone already followed or a Session that is over offers nothing old.
+ * `done` is the quiet word that stands there instead.
+ */
+export function noticeActs(kind: string, f: NoticeFacts, text: NoticeText): { acts: NoticeAct[]; done: string } {
+  const none = { acts: [], done: '' };
+  if (kind === 'connection_request') return f.conn === 'pending' && f.connId ? { acts: [{ do: 'accept', label: 'Accept', on: f.connId, strong: true }, { do: 'decline', label: 'Decline', on: f.connId }], done: '' } : none;
+  if (kind === 'connection_accepted') return f.conn === 'accepted' && f.handle ? { acts: [{ do: 'go', label: 'Message', on: '/messages?to=' + encodeURIComponent(f.handle) }], done: '' } : none;
+  if (kind === 'follow') return f.following === undefined || !f.handle ? none : f.following ? { acts: [], done: 'Following' } : { acts: [{ do: 'follow', label: 'Follow back', on: f.handle }], done: '' };
+  if (kind === 'session_invite') { const id = /^\/sessions\/([\w-]+)$/.exec(text.href)?.[1]; return id && f.session ? { acts: [{ do: 'join', label: f.session === 'live' ? 'Join now' : 'Join', on: id, strong: true }], done: '' } : { acts: [{ do: 'go', label: 'View', on: text.href }], done: '' }; }
+  return text.act && text.href ? { acts: [{ do: 'go', label: text.act, on: text.href, strong: NEEDS_ANSWER.has(kind) }], done: '' } : none;
+}
+
+/** Those actions as markup, the same in the Notifications panel and on Your Opus. Answered by src/scripts/notice-acts.ts. */
+export function noticeActsHtml(x: { id: string; unread: boolean; who: { name: string }; acts: NoticeAct[]; done: string }): string {
+  if (!x.acts.length) return x.done ? '<span class="nts__done">' + esc(x.done) + '</span>' : '';
+  return '<span class="nts__acts" data-nt-acts>' + x.acts.map((a) => {
+    const cls = 'btn-app btn-app--sm' + (a.strong && x.unread ? '' : ' btn-app--ghost'), name = ' aria-label="' + esc(a.label + ': ' + x.who.name) + '"';
+    return a.do === 'go' ? '<a class="' + cls + '" href="' + esc(a.on) + '" data-nt-go="' + esc(x.id) + '"' + name + '>' + esc(a.label) + '</a>'
+      : '<button class="' + cls + '" type="button" data-nt-do="' + a.do + '" data-on="' + esc(a.on) + '" data-id="' + esc(x.id) + '"' + name + '>' + esc(a.label) + '</button>';
+  }).join('') + '</span>';
+}

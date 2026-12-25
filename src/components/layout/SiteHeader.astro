@@ -257,17 +257,6 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   window.addEventListener('resize', () => { if (openItem) { if (desktop()) place(openItem); else show(null); } });
   document.addEventListener('astro:before-swap', () => show(null));
 
-  // Pending connection requests: one real count, shown on Network.
-  if (document.documentElement.classList.contains('is-signed-in')) {
-    fetch('/api/messages/unread').then((r) => (r.ok ? r.json() : null)).then((d: { requests?: number } | null) => {
-      const n = d?.requests ?? 0;
-      document.querySelectorAll<HTMLElement>('[data-req-count]').forEach((el) => {
-        el.textContent = n > 9 ? '9+' : String(n); el.hidden = n === 0;
-        el.setAttribute('aria-label', `${n} pending connection ${n === 1 ? 'request' : 'requests'}`);
-      });
-    }).catch(() => {});
-  }
-
   // Account menu (signed in)
   const acctBtn = document.querySelector<HTMLButtonElement>('[data-acct-toggle]');
   const acctMenu = document.querySelector<HTMLElement>('[data-acct-menu]');
@@ -293,23 +282,25 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
       try {
         const r = await fetch('/api/messages/unread', { credentials: 'same-origin' });
         if (!r.ok) return;
-        const u = await r.json() as { dm?: number; group?: number; requests?: number; sessions?: number; sessionHref?: string | null; notifications?: number; inbox?: boolean; me?: unknown; discord?: string | null };
+        const u = await r.json() as { dm?: number; group?: number; messageRequests?: number; requests?: number; sessions?: number; sessionHref?: string | null; notifications?: number; inbox?: boolean; me?: unknown; discord?: string | null };
         window.dispatchEvent(new CustomEvent('opus:me', { detail: { me: u.me ?? null, discord: u.discord ?? null, studio: (u as { studio?: boolean }).studio === true, services: (u as { services?: boolean }).services === true } }));
-        set('[data-hdr-msg]', (u.dm ?? 0) + (u.group ?? 0));
-        document.dispatchEvent(new CustomEvent('opus:counts', { detail: { dm: u.dm ?? 0, group: u.group ?? 0, messageRequests: (u as { messageRequests?: number }).messageRequests ?? 0, notifications: u.notifications ?? 0 } }));
-        set('[data-hdr-req], [data-req-count]', u.requests ?? 0);
-        // The rail: session asks sit with their own row in More; More's badge is everything waiting inside it.
-        set('[data-hdr-ses]', u.sessions ?? 0);
-        // Home carries the one notification count (what waits for an answer, and what happened). Once notifications hold
-        // session activity too (migration 0030, `inbox`), More no longer repeats it.
+        // One event, one place (Bogo 2026-12-25). Messages: conversations with something new, and message requests waiting.
+        set('[data-hdr-msg]', (u.dm ?? 0) + (u.group ?? 0) + (u.messageRequests ?? 0));
+        document.dispatchEvent(new CustomEvent('opus:counts', { detail: { dm: u.dm ?? 0, group: u.group ?? 0, messageRequests: u.messageRequests ?? 0, notifications: u.notifications ?? 0 } }));
+        // Notifications: what is new, with every connection request, Session invitation and ask to join. So none of those
+        // three is counted a second time beside another place (before notifications could hold Sessions, `inbox`, they are).
         set('[data-hdr-home]', u.notifications ?? 0);
-        set('[data-hdr-more]', u.inbox ? 0 : (u.requests ?? 0) + (u.sessions ?? 0));
+        set('[data-hdr-req], [data-req-count]', 0);
+        set('[data-hdr-ses], [data-hdr-more]', u.inbox ? 0 : u.sessions ?? 0);
         document.querySelectorAll<HTMLAnchorElement>('[data-hdr-ses-link]').forEach((a) => { a.closest('li')!.hidden = !(u.sessions && u.sessionHref); if (u.sessionHref) a.href = u.sessionHref; });
       } catch { /* offline */ }
     };
     pull();
     setInterval(() => { if (!document.hidden) void pull(); }, 60000);
-    window.addEventListener('opus:me-refresh', () => { void pull(); });
+    // Something was read or answered here: the other open tabs ask again too.
+    const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('opus.counts') : null;
+    if (tabs) tabs.onmessage = () => { if (!document.hidden) void pull(); };
+    window.addEventListener('opus:me-refresh', () => { void pull(); tabs?.postMessage(1); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   }
 </script>
