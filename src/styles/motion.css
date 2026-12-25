@@ -11,8 +11,7 @@
   --m-line-draw: calc(460ms * var(--m-scale, 1));
   --m-line-morph: calc(760ms * var(--m-scale, 1));
   --m-line-sheen: calc(900ms * var(--m-scale, 1));
-  /* Easing: arrive (things landing), leave (things going), and the subtle spring (about 5% over). */
-  --m-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Easing (--m-arrive, things landing, is in tokens.css): leave (things going), and the subtle spring (about 5% over). */
   --m-leave: cubic-bezier(0.4, 0, 1, 1);
   --m-settle: linear(0, 0.065, 0.214, 0.398, 0.582, 0.744, 0.873, 0.966, 1.026, 1.058, 1.07, 1.068, 1.057, 1.043, 1.029, 1.017, 1.008, 1.002, 0.999, 0.998, 0.998, 0.999, 1);
 

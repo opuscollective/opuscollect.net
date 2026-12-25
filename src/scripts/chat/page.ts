@@ -7,6 +7,7 @@
  * - A message is shown the moment it is sent, and stays with "Try again" if it could not be.
  * - Everything outside the page's own element is bound to `off`, so leaving the page leaves nothing behind.
  */
+import { linkLine } from '@/scripts/interact/link';
 import { MAX_PINS, REACTIONS, clockTime, dayLabel, inboxOrder, parsePlace, previewLine, shapes, stamp, threadKey, threadPath, type Counts, type Filter, type InboxRow, type Msg, type MsgCard, type Place, type ThreadRef, type Who } from '@/lib/chat';
 import { IC, esc, msgHtml, nameHtml, personRow, pic, rowHtml, rowsSkeleton, stateHtml, threadSkeleton, type LiveMsg } from '@/lib/chat-html';
 import { decorate, watchLive } from '@/scripts/live-status';
@@ -726,6 +727,7 @@ export function mountMessages(root: HTMLElement): void {
 
   /* ================= keeping up ================= */
   let queue = 0;
+  const lineOf = linkLine($('[data-ms-offline]'), ctl.signal);
   const soonRefresh = () => { clearTimeout(queue); queue = window.setTimeout(refresh, 200); };
   if (!net.sample) {
     const subs = [
@@ -733,7 +735,7 @@ export function mountMessages(root: HTMLElement): void {
       store.on('grp', ({ id }) => { if (!visible()) { stale = true; return; } if (cur?.ref.kind === 'grp' && (!id || id === cur.ref.id) && cur.state === 'ready') void pull(); soonRefresh(); }),
       store.on('global', () => { if (cur?.key === 'global') syncGlobal(); else drawList(); }),
       store.on('me', () => { if (cur?.key === 'global') syncGlobal(); }),
-      store.on('link', ({ up }) => { $('[data-ms-offline]').hidden = up || !wasUp; wasUp ||= up; }),
+      store.on('link', (l) => { if (l.up || wasUp) lineOf(l); wasUp ||= l.up; }),
     ];
     ctl.signal.addEventListener('abort', () => subs.forEach((f) => f()));
     if (!store.st.globalReady) void store.loadGlobal().catch(() => undefined);

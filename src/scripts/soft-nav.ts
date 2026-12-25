@@ -35,8 +35,9 @@ const idNow = () => DOC + ':' + (S?.count ?? 0);
 const stamp = (st: unknown) => (st === null || st === undefined || (typeof st === 'object' && !Array.isArray(st)) ? { ...((st as object | null) ?? {}), softId: idNow() } : st);
 let ours = false;
 let shown = key(location);          // the address whose content is in <main>
+let claimed = '';                   // the address being gone to: never given up as a guess
 let run = 0;                        // the latest request wins
-const ready = new Map<string, { at: number; p: Promise<{ doc: Document; url: URL } | null> }>();
+const ready = new Map<string, { at: number; stop: AbortController; got?: boolean; p: Promise<{ doc: Document; url: URL } | null> }>();
 const seenScripts = new Set<string>();
 let visits = 0;
 
@@ -50,7 +51,8 @@ const eligible = (a: HTMLAnchorElement | URL): URL | null => {
 function get(u: URL): Promise<{ doc: Document; url: URL } | null> {
   const k = key(u), hit = ready.get(k);
   if (hit && Date.now() - hit.at < 12_000) return hit.p;
-  const p = fetch(u.href, { headers: { accept: 'text/html' }, credentials: 'same-origin' }).then(async (r) => {
+  const stop = new AbortController();
+  const p = fetch(u.href, { signal: stop.signal, headers: { accept: 'text/html' }, credentials: 'same-origin' }).then(async (r) => {
     const url = new URL(r.url);
     if (!r.ok || url.origin !== location.origin || !softPlace(url.pathname) || !(r.headers.get('content-type') ?? '').includes('text/html')) return null;
     const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
@@ -58,7 +60,9 @@ function get(u: URL): Promise<{ doc: Document; url: URL } | null> {
     url.hash = u.hash;
     return { doc, url };
   }).catch(() => null);
-  ready.set(k, { at: Date.now(), p });
+  const row: { at: number; stop: AbortController; got?: boolean; p: typeof p } = { at: Date.now(), stop, p };
+  ready.set(k, row);
+  void p.then(() => { row.got = true; });
   if (ready.size > 8) ready.delete(ready.keys().next().value!);
   return p;
 }
@@ -144,6 +148,7 @@ const tabY = new Map<string, number>();
 async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void> {
   const me = ++run, root = document.documentElement;
   root.classList.add('is-going');
+  claimed = key(u);
   const got = await get(u);
   if (me !== run) return;
   if (!got) { if (how === 'pop') location.reload(); else if (how === 'replace') location.replace(u.href); else location.assign(u.href); return; }
@@ -181,6 +186,8 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
     document.title = doc.title;
     shell(doc, url);
     done();
+    // The page is in place and not yet scrolled: a list that had loaded more puts it back now, so Back lands where it was (feed.ts).
+    dispatchEvent(new CustomEvent('opus:put', { detail: { how } }));
     // The arrival starts in the same frame the new page is put in, so it is never seen standing still first.
     const to = railAt();
     main.style.setProperty('--dir', to >= 0 && at >= 0 && to < at ? '-1' : '1');
@@ -248,16 +255,29 @@ export function initSoftNav(): void {
     void go(u, key(u) === key(location) ? 'replace' : 'push');
   });
 
-  // The next place is asked for as soon as a finger or pointer shows intent.
-  const warm = (e: Event) => {
+  // The next place is asked for as soon as a finger, a resting pointer or the keyboard shows intent: one place at a
+  // time. A place passed over is given up, and nothing is fetched ahead for someone saving data or on a very slow line.
+  // Opening a conversation marks it read, so a conversation is only ever fetched by really going there.
+  const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  const READS = /^\/messages\/(g\/)?[\w-]+$/;
+  let guess = '';
+  const drop = () => { const r = guess ? ready.get(guess) : null; if (r && !r.got && guess !== claimed) { r.stop.abort(); ready.delete(guess); } guess = ''; };
+  const warm = (e: Event, sure: boolean) => {
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-    if (!a || a.target || a.closest('[data-ms]')) return; // Messages moves between its own conversations itself
+    if (!a || a.target || a.closest('[data-ms]') || net?.saveData || /2g/.test(net?.effectiveType ?? '')) return; // Messages moves between its own conversations itself
     const u = eligible(a);
-    if (u && key(u) !== key(location) && !blocked()) void get(u);
+    if (!u || key(u) === key(location) || READS.test(u.pathname) || blocked()) return;
+    if (guess !== key(u)) drop();
+    guess = sure ? '' : key(u);
+    void get(u);
   };
-  addEventListener('pointerdown', warm, { passive: true, capture: true });
+  addEventListener('pointerdown', (e) => warm(e, true), { passive: true, capture: true });
   let hover = 0;
-  addEventListener('mouseover', (e) => { clearTimeout(hover); hover = window.setTimeout(() => warm(e), 70); }, { passive: true });
+  const soon = (e: Event, ms: number) => { clearTimeout(hover); hover = window.setTimeout(() => warm(e, false), ms); };
+  addEventListener('mouseover', (e) => soon(e, 80), { passive: true });
+  addEventListener('focusin', (e) => { if ((e.target as Element).matches?.('a[href]:focus-visible')) soon(e, 180); });
+  // The browser's own fetching ahead of the navigation (BaseLayout) would ask for the same places a second time.
+  document.querySelectorAll('script[type="speculationrules"]').forEach((x) => x.remove());
 
   // A page's own steps of history are stamped with the page they belong to (see softId above).
   const H = history, push = H.pushState.bind(H), rep = H.replaceState.bind(H);

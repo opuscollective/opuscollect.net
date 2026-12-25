@@ -32,7 +32,7 @@
   .on__go--l svg { transform: rotate(180deg); }
   .on__go--r { right: -6px; }
   .on__row[data-more~='l'] .on__go--l, .on__row[data-more~='r'] .on__go--r { opacity: 1; visibility: visible; }
-  .on__go:active { transform: scale(0.96); }
+  .on__go:active { transform: scale(var(--m-tap)); }
 }
 
 .on-p { flex: none; width: var(--on-w); scroll-snap-align: start; }

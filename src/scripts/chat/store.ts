@@ -5,12 +5,13 @@
  *
  * The server decides everything that matters (the cooldown, the rules, who may write to whom).
  */
+import { waitFor } from '@/lib/interact';
 import type { Who } from '@/lib/chat';
 
 export interface GMsg { id: number; body: string; at: number; author: Who }
 export interface ChatMe { handle?: string | null; mod?: boolean; blocker?: null | 'verify' | 'profile'; restriction?: { kind: string; until: number | null } | null; blocked?: string[]; live?: boolean }
 export interface Unread { dm: number; group: number; messageRequests: number; notifications: number }
-interface Events { global: { kind: 'reset' | 'add' | 'cut' }; dm: { id: string }; grp: { id: string }; link: { up: boolean }; me: ChatMe; counts: Unread; tick: null }
+interface Events { global: { kind: 'reset' | 'add' | 'cut' }; dm: { id: string }; grp: { id: string }; link: { up: boolean; tries?: number; at?: number }; me: ChatMe; counts: Unread; tick: null }
 type Name = keyof Events;
 export class ApiError extends Error { constructor(m: string, readonly status: number, readonly data: Record<string, unknown>) { super(m); } }
 
@@ -136,7 +137,12 @@ function create() {
       if (e.code !== 4000) retry();
     });
   }
-  function retry() { clearTimeout(again); again = window.setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, Math.min(30_000, 1000 * 2 ** tries++) * (0.7 + Math.random() * 0.6)); }
+  function retry() {
+    clearTimeout(again);
+    const ms = waitFor(tries++) * (0.7 + Math.random() * 0.6);
+    emit('link', { up: false, tries, at: Date.now() + ms }); // Messages counts down to it
+    again = window.setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, ms);
+  }
   function startPolling() {
     if (poll) return;
     poll = window.setInterval(() => {
@@ -147,6 +153,7 @@ function create() {
   }
   const wake = () => { if (document.visibilityState !== 'visible' || !signedIn() || ws) return; tries = 0; clearTimeout(again); connect(); };
   document.addEventListener('visibilitychange', wake);
+  window.addEventListener('opus:reconnect', wake);
   window.addEventListener('online', wake);
 
   if (signedIn()) {

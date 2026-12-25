@@ -396,6 +396,8 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 
   const dirtyEl = form.querySelector<HTMLElement>('[data-dirty]');
   const markDirty = () => { if (dirtyEl) { dirtyEl.textContent = 'Unsaved changes'; dirtyEl.classList.add('is-dirty'); } };
+  // Leaving with changes that were not saved asks first (this page is always left by a real navigation because of it).
+  window.addEventListener('beforeunload', (e) => { if (form.isConnected && dirtyEl?.classList.contains('is-dirty')) e.preventDefault(); });
   form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy])')) markDirty(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

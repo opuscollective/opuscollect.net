@@ -1,7 +1,7 @@
 // Accept a connection request right where it is listed ("For you" on Discover and Home): one tap, the existing
 // connections API, and the row leaves once it has worked. A failure keeps the row and says so (QA D16).
 import { connected } from '@/scripts/motion/moments';
-import { mode } from '@/scripts/motion/core';
+import { leave } from '@/scripts/interact/leave';
 declare global { interface Window { opusToast?: (m: string, o?: { error?: boolean }) => void } }
 document.querySelectorAll<HTMLButtonElement>('[data-accept-conn]').forEach((b) => b.addEventListener('click', async () => {
   if (b.dataset.busy !== undefined) return;
@@ -14,9 +14,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-accept-conn]').forEach((b) =
     // says Connected, and the row leaves a moment later.
     if (row) connected(row, b, row.querySelector('b')?.textContent?.trim() || 'them');
     setTimeout(() => {
-      const gone = () => { row?.remove(); if (list && !list.children.length) sec?.remove(); };
-      const a = row?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: mode() === 'off' ? 0 : 260, easing: 'ease-in', fill: 'forwards' });
-      if (a) a.onfinish = gone; else gone();
+      if (row) void leave([row]).then(() => { if (list && !list.children.length) sec?.remove(); });
     }, 2200);
   } catch (e) {
     delete b.dataset.busy; b.disabled = false;

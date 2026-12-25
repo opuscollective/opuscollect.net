@@ -2,6 +2,7 @@
  * Shared interface behaviour, loaded on every page (BaseLayout): toasts and sheets. Styles: system.css.
  *   window.opusToast('Saved')                      a short confirmation, read out politely
  *   window.opusToast('Could not save', { error })   the same, for a failure
+ *   window.opusToast('Archived', { action: { label: 'Undo', run } })   with one way back
  *   window.opusConfirm('Profile updated')           the centred glass confirmation, for a completion (motion language)
  *   <dialog class="sheet" id="x">                  opened by [data-sheet-open="x"], closed by [data-sheet-close],
  *                                                   a tap outside, Escape, or a downward swipe on phones
@@ -13,7 +14,12 @@ import { initTabLens } from './tab-lens';
 import { confirm, confirmCarried } from '@/scripts/motion/confirm';
 import { clearRecent, noteRecent } from './recent';
 import { dragSheet, initRubberRows } from './rubber';
-export interface ToastOptions { error?: boolean; ms?: number }
+import { flip } from './interact/leave';
+import { initMenus } from './interact/menus';
+import { initImages } from './interact/images';
+import { initLink } from './interact/link';
+/** `action` is one short way back ("Undo"), always also possible elsewhere. A toast with one stays long enough to reach. */
+export interface ToastOptions { error?: boolean; ms?: number; action?: { label: string; run: () => void } }
 
 let stack: HTMLElement | null = null;
 /**
@@ -40,15 +46,36 @@ export function toast(text: string, o: ToastOptions = {}): void {
   t.className = 'toast m-essential' + (o.error ? ' toast--error' : '');
   t.innerHTML = o.error ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
   t.append(document.createTextNode(text));
-  // The same words twice (a handler bound twice, a retry) are one toast, not a stack of two (QA-16).
-  for (const e of Array.from(stack.children)) if (e.textContent === text) e.remove();
-  while (stack.children.length > 1) stack.firstElementChild?.remove();
+  if (o.action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast__do'; b.textContent = o.action.label;
+    b.addEventListener('click', () => { gone(); o.action!.run(); });
+    t.append(b);
+  }
+  // The same words twice (a handler bound twice, a retry) are one toast, not a stack of two (QA-16). At most three stand
+  // at once: the oldest without an action gives way first.
+  const all = () => (Array.from(stack!.children) as HTMLElement[]).filter((e) => !e.classList.contains('is-out'));
+  flip(all, () => {
+    for (const e of all()) if (e.textContent === t.textContent) e.remove();
+    const old = all();
+    if (old.length > 2) (old.find((e) => !e.querySelector('.toast__do')) ?? old[0]!).remove();
+  }, { ms: 200 });
+  const before = all().map((e) => [e, e.getBoundingClientRect().top] as const);
   stack.append(t);
   // Above a pinned bar (and the tab bar), plus the safe area when nothing is pinned.
   const lift = pinnedClearance();
   stack.style.bottom = lift > 0 ? lift + 16 + 'px' : '';
-  const gone = () => { t.classList.add('is-out'); setTimeout(() => t.remove(), 180); };
-  setTimeout(gone, o.ms ?? (o.error ? 5000 : 2600));
+  // What was already there moves up to make room, from where it stood.
+  if (document.documentElement.dataset.motion === 'fluid') for (const [e, y] of before) { const d = y - e.getBoundingClientRect().top; if (d) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }); }
+  let timer = 0, left = o.ms ?? (o.action ? 7000 : o.error ? 5000 : 2600), at = 0;
+  const gone = () => { clearTimeout(timer); if (t.classList.contains('is-out')) return; t.classList.add('is-out'); setTimeout(() => flip(all, () => t.remove(), { ms: 200 }), 180); };
+  // Reading or reaching for it holds it.
+  const go = () => { at = Date.now(); clearTimeout(timer); timer = window.setTimeout(gone, left); };
+  const hold = () => { clearTimeout(timer); left = Math.max(1200, left - (Date.now() - at)); };
+  t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hold(); });
+  t.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') go(); });
+  t.addEventListener('focusin', hold); t.addEventListener('focusout', go);
+  go();
 }
 
 // ---- One scroll lock for everything that takes the screen (sheets, the drawer). The page keeps its place.
@@ -166,4 +193,5 @@ export function initUi(): void {
   });
 
   initRubberRows();
+  initMenus(); initImages(); initLink();
 }

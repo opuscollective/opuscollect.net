@@ -14,7 +14,7 @@
 .dp { --p: 0%; --b: 0%; --h: 0%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-width: 0; }
 .dp__play { position: relative; flex: none; display: grid; place-items: center; width: var(--h-ctl); height: var(--h-ctl); border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover); }
 .dp__play:hover { opacity: 0.86; }
-.dp__play:active { transform: scale(0.94); }
+.dp__play:active { transform: scale(var(--m-tap-sm)); }
 .dp__play:focus-visible, .dp__wave:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .dp__play svg { width: 20px; height: 20px; fill: currentColor; }
 .dp__i-pause { display: none; }

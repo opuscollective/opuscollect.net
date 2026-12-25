@@ -94,9 +94,9 @@
 }
 .snd[data-scheme='light'] .snd__play { --play-sh: inset 0 1px 0 #fff, inset 0 -1px 1px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 1px 1.5px rgba(0, 0, 0, 0.16), 0 8px 18px -8px rgba(0, 0, 0, 0.32); }
 .snd__play svg { width: 38%; height: 38%; fill: currentColor; overflow: visible; }
-.snd__play:active { transform: scale(0.94); }
+.snd__play:active { transform: scale(var(--m-tap-sm)); }
 .snd[data-state='playing'] .snd__play { box-shadow: var(--play-sh), 0 0 26px -2px rgb(var(--c1) / 0.6); }
-@media (hover: hover) { .snd__play:hover { transform: scale(1.04); } .snd__play:hover:active { transform: scale(0.96); } }
+@media (hover: hover) { .snd__play:hover { transform: scale(1.04); } .snd__play:hover:active { transform: scale(var(--m-tap)); } }
 .snd__play:focus-visible, .snd__wave:focus-visible, .snd__next:focus-visible, .snd__close:focus-visible { outline: 2px solid var(--snd-ink); outline-offset: 3px; }
 
 .snd__wave { grid-area: wave; position: relative; min-width: 0; height: 64px; cursor: pointer; touch-action: pan-y; border-radius: 4px; }

@@ -8,10 +8,12 @@ import { facePic } from '@/lib/person';
 import { ACCEPT } from '@/lib/demos';
 interface Props { photo: string | null; composer?: boolean }
 const { photo, composer = true } = Astro.props;
+// Whose words these are: drafts are kept on the device under the member's own id (src/scripts/interact/drafts.ts).
+const uid = (Astro.locals as { user?: { id: string } | null }).user?.id;
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 ---
 {composer && (
-  <dialog class="sheet fnew" id="fd-new" aria-labelledby="fd-new-h">
+  <dialog class="sheet fnew" id="fd-new" data-uid={uid} aria-labelledby="fd-new-h">
     <header class="sheet__head"><h2 id="fd-new-h">New post</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
     <div class="sheet__body">
       <div class="fnew__me">
@@ -21,6 +23,8 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
       <div class="fnew__pics" data-new-pics></div>
       <div class="fnew__chip" data-new-chip hidden></div>
       <div class="fnew__attach" data-new-attach hidden></div>
+      <p class="fnew__kept" data-new-kept hidden>Your draft from earlier. <button type="button" data-new-drop>Discard</button></p>
+      <p class="fnew__sent" data-new-sent hidden><span data-new-sent-t role="status">Sending</span><span class="meter" aria-hidden="true"><i data-new-meter></i></span></p>
       <p class="fnew__err" data-new-err role="alert" hidden></p>
       <input type="file" accept="image/*" multiple hidden data-new-pic-in />
       <input type="file" accept={ACCEPT} hidden data-new-aud-in />
@@ -36,7 +40,7 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
     </footer>
   </dialog>
 )}
-<dialog class="sheet" id="fd-comments" aria-labelledby="fd-com-h">
+<dialog class="sheet" id="fd-comments" data-uid={uid} aria-labelledby="fd-com-h">
   <header class="sheet__head"><h2 id="fd-com-h">Comments</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
   <div class="sheet__body"><Comments /></div>
 </dialog>

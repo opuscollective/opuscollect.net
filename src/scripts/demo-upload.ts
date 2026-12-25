@@ -4,6 +4,7 @@
  * samples: the loudest point of each of 160 slices. A file this browser can't decode is sent without one and
  * plays with a plain line instead.
  */
+import { uploading } from './interact/busy';
 import { DEMO_AUDIO, DEMO_LIMITS, TYPE_BY_EXT } from '@/lib/demos';
 
 /** The audio type we will send: the browser's, else by the file's extension. '' = not an audio file we take. */
@@ -69,7 +70,8 @@ export async function measure(file: File): Promise<Measured> {
 export interface SendMeta { role: 'version' | 'file' | 'contribution'; kind?: string; label?: string; note?: string }
 /** Sends the file. Rejects with a message that is safe to show. */
 export function sendFile(demoId: string, file: File, m: Measured, meta: SendMeta, onProgress: (fraction: number) => void): Promise<{ fileId: string; href: string }> {
-  return new Promise((resolve, reject) => {
+  // While it is going, leaving the page asks first (interact/busy.ts).
+  return uploading(new Promise((resolve, reject) => {
     const q = new URLSearchParams({ role: meta.role, ms: String(m.ms) });
     if (meta.kind) q.set('kind', meta.kind);
     if (meta.label) q.set('label', meta.label);
@@ -89,7 +91,7 @@ export function sendFile(demoId: string, file: File, m: Measured, meta: SendMeta
     x.onerror = () => reject(new Error('The connection dropped. Check it and try again; nothing was saved.'));
     x.onabort = () => reject(new Error('Upload canceled.'));
     x.send(file);
-  });
+  }));
 }
 
 /** Checks a picked file before anything is sent. Returns a message, or '' when it is fine. */

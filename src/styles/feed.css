@@ -115,7 +115,7 @@
 .fp__act { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
 span.fp__act { cursor: default; opacity: 0.45; }
 .fp__act svg { width: 19px; height: 19px; flex: none; }
-button.fp__act:active { transform: scale(0.92); }
+button.fp__act:active { transform: scale(var(--m-tap-sm)); }
 .fp__act:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 @media (hover: hover) { button.fp__act:hover { color: var(--text); } }
 .fp__act--like[aria-pressed='true'] { color: var(--now, #e5484d); }

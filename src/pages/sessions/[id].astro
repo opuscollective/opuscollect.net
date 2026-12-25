@@ -295,6 +295,8 @@ const hostFirst = s.host.name.split(' ')[0];
         });
       };
       listen();
+      // After a long gap the tries run out; coming back online starts them over.
+      addEventListener('online', () => { if (tries > 6) { tries = 0; listen(); } void load(); });
     }
     // The running time, kept current.
     const since = document.querySelector<HTMLElement>('[data-live-since]');

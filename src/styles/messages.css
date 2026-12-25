@@ -18,7 +18,7 @@ html.has-player .ms { bottom: 84px; }
 /* ---------- small shared parts ---------- */
 .ms-ib { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease), transform 100ms var(--m-ease); }
 .ms-ib svg { width: 23px; height: 23px; }
-.ms-ib:active { transform: scale(.94); }
+.ms-ib:active { transform: scale(var(--m-tap-sm)); }
 .ms-ib[aria-expanded='true'] { background: var(--fill); }
 @media (hover: hover) { .ms-ib:hover { background: var(--nav-hover); } }
 .ms-pic { position: relative; flex: none; display: block; width: var(--ms-pic); height: var(--ms-pic); border-radius: 50%; background-color: var(--fill-2); }
@@ -243,7 +243,7 @@ html[data-motion='fluid'] .ms-i.is-in .ms-m__s { animation: ms-in 200ms var(--m-
 .ms-note:empty { display: none; }
 .ms-send { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg) !important; cursor: pointer; transition: opacity var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease), transform 100ms var(--m-ease); }
 .ms-send svg { width: 21px; height: 21px; }
-.ms-send:active { transform: scale(.94); }
+.ms-send:active { transform: scale(var(--m-tap-sm)); }
 .ms-send:disabled { background: none; color: var(--text-3) !important; cursor: default; transform: none; }
 .ms-send.is-wait { font-size: 14px; font-weight: 600; }
 

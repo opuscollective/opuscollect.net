@@ -81,7 +81,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
           </a>
         </div>
       ) : (
-        <form class={'osn__form' + (remote ? ' osn__form--quick' : '')} data-session-form data-kind={kind} data-seed={seed ? JSON.stringify(seed) : undefined} data-chat={talk ? JSON.stringify(talk) : undefined} data-more={more ? '' : undefined} novalidate>
+        <form data-uid={user?.id} class={'osn__form' + (remote ? ' osn__form--quick' : '')} data-session-form data-kind={kind} data-seed={seed ? JSON.stringify(seed) : undefined} data-chat={talk ? JSON.stringify(talk) : undefined} data-more={more ? '' : undefined} novalidate>
           <section class="osn__step" data-step="what">
             <h2><i aria-hidden="true"></i>The session</h2>
             <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required autocapitalize="words" placeholder="Name it: Writing Session, R&B" value={seed ? `${seed.title} Session`.slice(0, 80) : remote ? `${profile.displayName}’s Session`.slice(0, 80) : undefined} /></label>
@@ -196,6 +196,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
 
 <script>
   import { SPECIALTIES } from '@/data/specialties';
+  import { keepForm } from '@/scripts/interact/drafts';
   const form = document.querySelector<HTMLFormElement>('[data-session-form]');
   if (form) {
     const f = (n: string) => form.elements.namedItem(n) as HTMLInputElement | null;
@@ -293,6 +294,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     if ((seed && (seed.closed || seed.invite)) || talk) { const inv = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (inv) inv.checked = true; }
     tick();
 
+    // What was written is still here after an interruption. A form opened for one person or one Sound keeps its own words.
+    const sent = seed || talk ? () => undefined : keepForm(form, form.dataset.uid, 'session.' + (form.dataset.kind ?? ''), ['title', 'note', 'lookingFor']);
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
@@ -312,6 +315,7 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
         if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
         // Opened from a conversation: the Session is shown there too. If that fails the invitation itself still stands.
         if (talk) await fetch('/api/messages/' + encodeURIComponent(talk.chat), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'invite', sessionId: d.href.split('/')[2], cid: 'ses-' + d.href.split('/')[2] }) }).catch(() => null);
+        sent();
         // A session started now puts the host straight into the call: its page opens the Discord app on the voice channel.
         location.href = d.href + (remote && startNow() && !d.moved ? '?call=1' : '');
       } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }

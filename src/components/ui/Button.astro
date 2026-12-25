@@ -31,7 +31,7 @@ const external = /^https?:\/\//.test(href);
   .btn--lg { --btn-h: 56px; padding: 0 30px; font-size: 16px; }
   :global(.btn__icon) { transition: transform var(--dur) var(--ease); }
   .btn:hover :global(.btn__icon) { transform: translateX(3px); }
-  .btn:active { transform: scale(0.98); }
+  .btn:active { transform: scale(var(--m-press)); }
 
   .btn--primary { background: var(--c-white); color: var(--c-black); }
   .btn--primary:hover { background: var(--text-2); }
