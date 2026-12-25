@@ -11,6 +11,7 @@ import { resolveRefs } from './feed-refs';
 import { getPostView } from './feed';
 import { facesFor, getSession, seatFor, type OpenSession } from './open-sessions';
 import { activityOpen } from './status';
+import { lockedRooms } from './discord-link';
 import { isBlockedEitherWay } from './connections';
 import { hiddenOwners } from './directory';
 import { mediaUrl } from './profiles';
@@ -32,9 +33,11 @@ async function sessionCard(env: Env, viewer: SessionUser, p: Pointer): Promise<M
   const inside = seat.role === 'host' || seat.role === 'accepted';
   const faces = (await facesFor(env.DB, [s.id], inside ? undefined : await activityOpen(env))).get(s.id) ?? [];
   const state = sessionState(s, now());
+  // Said only to someone who could otherwise ask: the server refuses a request while the host keeps the room locked.
+  const locked = state === 'live' && !seat.role && (await lockedRooms(env).catch(() => new Set<string>())).has(s.id);
   return {
     kind: 'session', href: s.href, title: s.title, sub: 'Hosted by ' + s.host.name, cover: null,
-    session: { state, host: s.host.name, faces: [s.host.photo, ...faces].slice(0, 4), count: s.taken + 1, spots: s.spots + 1, seat: seat.role, when: s.when, private: s.inviteOnly },
+    session: { state, host: s.host.name, faces: [s.host.photo, ...faces].slice(0, 4), count: s.taken + 1, spots: s.spots + 1, seat: seat.role, when: s.when, private: s.inviteOnly, ...(locked && { locked }) },
   };
 }
 

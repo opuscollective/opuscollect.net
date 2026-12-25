@@ -37,7 +37,7 @@ ul.shelf.snd-types { margin: 0 0 var(--s-5); padding: 2px 0 6px; scroll-padding-
 .snd-chip svg { color: var(--text-3); }
 @media (hover: hover) { .snd-chip:hover svg { color: var(--text); } }
 .snd-chip:focus-visible, .snd-clear:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.snd-clear { display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 8px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: underline; text-underline-offset: 3px; }
+.snd-clear { display: inline-flex; align-items: center; min-height: var(--h-ctl-sm); padding: 0 8px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; font-weight: var(--fw-ui); }
 
 .snd-count { margin: 0 0 var(--s-3); color: var(--text-3); font-size: var(--fs-sub); }
 .snd-kind { margin: 0; color: var(--text-3); font-size: var(--fs-meta); font-weight: var(--fw-ui); }

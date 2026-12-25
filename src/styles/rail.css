@@ -6,7 +6,7 @@
    Where you are = the solid drawing of the icon and heavier type; on one quiet surface. Loaded after signature.css, and
    every rule is anchored on #app-rail so it wins over the older rail rules there. */
 
-.ri--f, .rail__tog, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
+.ri--f, .rail__alt, .rail__tog, .rail__pane, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
 
 @media (min-width: 961px) {
   html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(40px, calc((100vh - 232px) / 10), 46px); --rail-ic: 24px; --rail-fs: 15.5px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
@@ -63,8 +63,8 @@
   #app-rail .rail__tog svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) { #app-rail .rail__tog:hover { color: var(--text); background: var(--rail-hover); } }
 
-  /* ── Counts: true numbers, in a small inverted pill. Collapsed: on the icon's corner. */
-  #app-rail .rail__n { display: grid; position: absolute; top: calc(50% - 19px); right: 6px; left: auto; transform: none; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 10.5px; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
+  /* ── Counts: true numbers, in a small red pill. Collapsed: on the icon's corner. */
+  #app-rail .rail__n { display: grid; position: absolute; top: calc(50% - 19px); right: 6px; left: auto; transform: none; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-alert); color: #fff; font-size: 10.5px; font-weight: 650; box-shadow: 0 0 0 2px var(--bg); }
   #app-rail .rail__n[hidden] { display: none; }
 
   /* ── Create: the one filled thing on the bar. A circle when collapsed. */
@@ -236,5 +236,5 @@
   #app-rail .ri--f .cut { fill: none; stroke: var(--bg); stroke-width: 1.6; }
 }
 @media (max-width: 960px) {
-  #app-rail .rail__b--dot { top: -1px; right: -3px; min-width: 0; width: 8px; height: 8px; padding: 0; font-size: 0; background: var(--text); }
+  #app-rail .rail__b--dot { top: -1px; right: -3px; min-width: 0; width: 8px; height: 8px; padding: 0; font-size: 0; }
 }

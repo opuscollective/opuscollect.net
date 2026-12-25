@@ -1,0 +1,167 @@
+---
+/**
+ * One screen of Opus inside the identity playground: the real shell (side bar, phone bars, player) and real components
+ * with example content, wearing whichever look it is given.
+ *   ?s=<screen>  home | messages | sessions | world | profile | settings | sounds | invites | kit | type
+ *   ?n=<unread>  how many are waiting in Messages and Notifications
+ *   ?r=open|narrow  the side bar, whatever this screen would choose by itself   ?w=1440  lay out at that width on any device
+ *   ?c=<look>    src/lib/look.ts   ?t=dark|light   ?m=fluid|reduced|off   ?id=<identity> (profile)
+ * The playground changes the look by message, without a reload. Nothing here reads or writes a member's data: every
+ * request to /api is answered in the page with an example, and links move between these screens.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Home from '@/components/lab/identity/Home.astro';
+import Messages from '@/components/lab/identity/Messages.astro';
+import Sessions from '@/components/lab/identity/Sessions.astro';
+import World from '@/components/lab/identity/World.astro';
+import Profile from '@/components/lab/identity/Profile.astro';
+import Sounds from '@/components/lab/identity/Sounds.astro';
+import Settings from '@/components/lab/identity/Settings.astro';
+import Invites from '@/components/lab/identity/Invites.astro';
+import Kit from '@/components/lab/identity/Kit.astro';
+import TypeScale from '@/components/lab/identity/TypeScale.astro';
+import { decode, encode, look, lookAttrs } from '@/lib/look';
+import '@/styles/app.css';
+import '@/styles/lab/identity-frame.css';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const q = Astro.url.searchParams;
+const pick = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? '') ? (q.get(k) as string) : d);
+const SCREENS = { home: 'Home', messages: 'Messages', sessions: 'Sessions', world: 'World', sounds: 'Sounds', profile: 'Profile', settings: 'Settings', invites: 'Session invitations', kit: 'Controls', type: 'Type' };
+const s = pick('s', Object.keys(SCREENS), 'home') as keyof typeof SCREENS;
+const l = decode(q.get('c')) ?? look('e');
+const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['dark', 'light'], 'dark'), m: pick('m', ['fluid', 'reduced', 'off'], ''), r: pick('r', ['open', 'narrow'], ''), w: pick('w', ['1440'], ''), n: Math.min(999, Math.max(0, Number(q.get('n') ?? 3) || 0)) });
+---
+<BaseLayout title={SCREENS[s]} noindex assistant={false} messages={false} hideFooter>
+  <Fragment slot="head">
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + encode(l)} data-lk-sheet />
+    <script is:inline define:vars={{ boot }}>
+      (function () {
+        var b = JSON.parse(boot), d = document.documentElement;
+        d.classList.add('is-signed-in');
+        d.dataset.theme = b.t; d.dataset.themePref = b.t;
+        if (b.m) { d.dataset.motion = b.m; d.dataset.motionPref = b.m; }
+        if (b.id !== 'now') { d.dataset.look = b.id; for (var k in b.attrs) d.setAttribute(k, b.attrs[k]); }
+        d.dataset.labScreen = b.s;
+        // A desktop at its real proportions on a phone: the page is laid out this wide and can be pinched.
+        if (b.w && screen.width < 961) document.querySelector('meta[name=viewport]').content = 'width=' + b.w;
+        // Every answer the shell asks the server for, as an example. Nothing leaves the page and nothing is saved.
+        var me = { name: 'Bogo', photo: '/images/scenic-cover.jpg', verified: true, handle: 'bogo' };
+        var real = window.fetch;
+        window.fetch = function (input, init) {
+          var path = new URL(typeof input === 'string' ? input : input.url || String(input), location.href).pathname;
+          if (path.indexOf('/api/') !== 0) return real.call(window, input, init);
+          var body = path === '/api/messages/unread' ? { signedIn: true, dm: b.n, group: 0, requests: 0, sessions: 0, notifications: b.n, inbox: true, me: me, discord: 'bogo', services: false } : {};
+          return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }));
+        };
+        // What the shell remembers belongs to the member's own app on this address, so nothing here may write it.
+        Storage.prototype.setItem = function () {};
+        var read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (k) { return k === 'opus.theme' ? d.dataset.themePref : k === 'opus.motion' ? (b.m || read.call(this, k)) : read.call(this, k); };
+        // The address stays this frame's own, so a reload shows the same screen.
+        var put = history.replaceState; window.__labAddress = function (h) { put.call(history, history.state, '', h); };
+        ['pushState', 'replaceState'].forEach(function (k) { var f = history[k]; history[k] = function (st) { return f.call(history, st, ''); }; });
+        var to = function (h) {
+          var u = new URL(h, location.href), p = u.pathname;
+          return p === '/account/world' || p === '/' ? 'home' : p.indexOf('/messages') === 0 ? 'messages' : p === '/world' ? (u.search ? 'sessions' : 'world') : p === '/sounds' ? 'sounds' : p === '/account' ? 'settings' : p === '/me' || p === '/bogo' ? 'profile' : '';
+        };
+        addEventListener('click', function (e) {
+          var a = e.target.closest && e.target.closest('a[href]');
+          var h = a && a.getAttribute('href');
+          if (!a || h.charAt(0) === '#' && h.length > 1) return;
+          if (h === '#') { e.preventDefault(); return; }
+          if (a.closest('[data-ms]')) { e.preventDefault(); return; }
+          e.preventDefault(); e.stopImmediatePropagation();
+          var s = to(a.href);
+          if (s && s !== b.s) { if (parent !== window) parent.postMessage({ opusLab: 'go', s: s }, location.origin); else { var u = new URL(location.href); u.searchParams.set('s', s); if (u.searchParams.has('r')) u.searchParams.set('r', d.dataset.rail === 'collapsed' ? 'narrow' : 'open'); location.href = u.href; } }
+        }, true);
+        addEventListener('submit', function (e) { if (!e.target.closest('[data-ms]')) e.preventDefault(); }, true);
+      })();
+    </script>
+  </Fragment>
+  <script is:inline define:vars={{ s, r: pick('r', ['open', 'narrow'], '') }}>
+    // The shell marks its place from the address; here the address is always this frame, so the place is stated.
+    (function () {
+      if (r) { window.__rail = function () { return r === 'narrow'; }; if (r === 'narrow') document.documentElement.dataset.rail = 'collapsed'; else delete document.documentElement.dataset.rail; }
+      var h = { home: '/account/world', messages: '/messages', sessions: '/world?show=sessions', world: '/world', sounds: '/sounds', profile: '/me', settings: '' }[s];
+      document.querySelectorAll('#app-rail [aria-current]').forEach(function (a) { a.removeAttribute('aria-current'); });
+      if (h) document.querySelectorAll('#app-rail a[href="' + h + '"]').forEach(function (a) { a.setAttribute('aria-current', 'page'); });
+      var tab = s === 'home' || s === 'sessions' || s === 'world' || s === 'sounds', $ = function (q) { return document.querySelector(q); };
+      if ($('[data-mtop-me]')) { $('[data-mtop-me]').hidden = !tab; $('[data-mtop-back]').hidden = tab; $('[data-mtop-title]').hidden = tab; }
+      if ($('.mtop__brand')) $('.mtop__brand').hidden = !tab;
+    })();
+  </script>
+  {s === 'home' && <Home />}
+  {s === 'messages' && <Messages siteEnv={env?.SITE_ENV} />}
+  {s === 'sessions' && <Sessions />}
+  {s === 'world' && <World />}
+  {s === 'profile' && <Profile id={q.get('id')} />}
+  {s === 'sounds' && <Sounds />}
+  {s === 'settings' && <Settings />}
+  {s === 'invites' && <Invites all={q.get('all') === '1'} />}
+  {s === 'kit' && <Kit />}
+  {s === 'type' && <TypeScale />}
+</BaseLayout>
+<script>
+  import '@/scripts/lab/nav-lab';
+  import { setBadge } from '@/lib/badge';
+  import { decode, encode, lookAttrs, lookCss, setValue } from '@/lib/look';
+  const addressOf = (h: string) => (window as unknown as { __labAddress: (h: string) => void }).__labAddress(h);
+  // The playground's hand on this screen: a new look, theme or motion, applied in place.
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data?.opusLab !== 'look') return;
+    const l = decode(e.data.c), d = document.documentElement;
+    if (!l) return;
+    if (l.id === 'now') { delete d.dataset.look; for (const a of [...d.attributes]) if (a.name.startsWith('data-lk-')) d.removeAttribute(a.name); }
+    else {
+      let st = document.getElementById('lk-live');
+      if (!st) { st = document.createElement('style'); st.id = 'lk-live'; document.head.append(st); }
+      st.textContent = lookCss(l);
+      d.dataset.look = l.id;
+      for (const [k, v] of Object.entries(lookAttrs(l))) d.setAttribute(k, v);
+    }
+    if (e.data.t === 'dark' || e.data.t === 'light') { d.dataset.theme = e.data.t; d.dataset.themePref = e.data.t; }
+    if (e.data.m === '' && d.dataset.motionPref !== 'auto') { d.dataset.motionPref = 'auto'; d.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'fluid'; }
+    if (e.data.m) { d.dataset.motion = e.data.m; d.dataset.motionPref = e.data.m; }
+    dispatchEvent(new Event('resize'));
+  });
+  // The side bar, opened or narrowed from outside by its own control, so what is seen is the real movement.
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data?.opusLab !== 'rail') return;
+    if ((document.documentElement.dataset.rail === 'collapsed') !== e.data.narrow) document.querySelector<HTMLElement>('[data-rail-toggle]')?.click();
+  });
+  // Create, opened from outside the way a press opens it.
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusLab === 'create') document.querySelector<HTMLElement>('[data-rail-create]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); });
+  // On its own, full size, there is nothing on screen but Opus: 1 to 6 change the colour in place, B narrows the bar.
+  addEventListener('keydown', (e) => {
+    if (parent !== window || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
+    const f = ['mono', 'glyph', 'tile', 'tint', 'active', 'opus'][Number(e.key) - 1], u = new URL(location.href), l = decode(u.searchParams.get('c'));
+    if (e.key === 'b') document.querySelector<HTMLElement>('[data-rail-toggle]')?.click();
+    if (!f || !l) return;
+    const next = setValue(l, 'dark', 'tHue', f);
+    u.searchParams.set('c', encode(next)); addressOf(u.href);
+    postMessage({ opusLab: 'look', c: encode(next) }, location.origin);
+  });
+  // The example tabs answer the arrow keys the way the app's own do.
+  const rove = (row: Element) => { const t = [...row.querySelectorAll<HTMLElement>('[role=tab]')]; t.forEach((x) => { x.tabIndex = x.getAttribute('aria-selected') === 'true' ? 0 : -1; }); return t; };
+  document.querySelectorAll('[role=tablist]:has([data-lab-seg])').forEach((row) => {
+    rove(row);
+    row.addEventListener('click', () => rove(row));
+    row.addEventListener('keydown', (e) => {
+      const t = rove(row), i = t.indexOf(document.activeElement as HTMLElement), k = (e as KeyboardEvent).key;
+      const n = k === 'ArrowRight' ? (i + 1) % t.length : k === 'ArrowLeft' ? (i - 1 + t.length) % t.length : k === 'Home' ? 0 : k === 'End' ? t.length - 1 : -1;
+      if (i < 0 || n < 0) return;
+      e.preventDefault(); t[n]!.click(); t[n]!.focus();
+    });
+  });
+  dispatchEvent(new CustomEvent('opus:me', { detail: { me: { name: 'Bogo', photo: '/images/scenic-cover.jpg', verified: true, handle: 'bogo' }, discord: 'bogo' } }));
+  // The bar looks for the member's own address and this is not it, so the profile screen says so itself.
+  if (new URLSearchParams(location.search).get('s') === 'profile') document.querySelector('#app-rail .rail__me')?.setAttribute('aria-current', 'page');
+  // The counts, as the shell writes them. The playground changes them to see every length, and one arriving.
+  const count = (n: number) => { setBadge('[data-hdr-msg]', n); setBadge('[data-hdr-home]', n); };
+  count(Number(new URLSearchParams(location.search).get('n') ?? 3) || 0);
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusLab === 'counts') count(Number(e.data.n) || 0); });
+  if (parent !== window) parent.postMessage({ opusLab: 'ready' }, location.origin);
+</script>

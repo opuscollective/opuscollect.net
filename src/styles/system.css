@@ -149,7 +149,7 @@ dialog::backdrop { background: var(--scrim); }
 .person--stack.person--xl .person__t b { font-size: var(--fs-body); white-space: normal; overflow-wrap: anywhere; }
 .person--stack .person__t small { font-size: var(--fs-sub); max-width: 100%; }
 .person--stack .person__t small.person__n { font-size: var(--fs-meta); }
-a.person:hover .person__t b { text-decoration: underline; text-underline-offset: 3px; }
+a.person:hover .person__t b { opacity: 0.76; }
 a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-sm); }
 .faces { display: inline-flex; flex: none; }
 .faces .person__pic { --person: 24px; box-shadow: 0 0 0 2px var(--bg); }
@@ -184,14 +184,20 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .shelf::-webkit-scrollbar { display: none; }
 .shelf > * { flex: none; scroll-snap-align: start; }
 
-/* Tabs: views of one page. The current one is full-strength ink on a 2px line. */
-.tabs { display: flex; gap: 24px; margin: 0 0 20px; border-bottom: 1px solid var(--line-faint); overflow-x: auto; scrollbar-width: none; }
+/* Tabs: views of one page (Bogo 2026-12-24: no underlines). The current one stands on a soft rounded surface that glides
+   to the next (`.tab-lens`, placed by src/scripts/tab-lens.ts; before it runs, the tab draws its own). Weight never
+   changes with the choice, so no label moves. One set of properties for every tab row: --tab-on, --tab-r, --tab-h. */
+:root { --tab-on: color-mix(in srgb, var(--text) 9%, transparent); --tab-shadow: none; --tab-h: 36px; --tab-r: 18px; }
+.tabs { position: relative; display: flex; gap: 2px; margin: 0 0 20px; margin-inline: -4px; padding-inline: 4px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
-.tabs__tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 0 2px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; white-space: nowrap; text-decoration: none; cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
+.tabs__tab { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); letter-spacing: -0.01em; white-space: nowrap; text-decoration: none; cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
 @media (hover: hover) { .tabs__tab:hover { color: var(--text); } }
 .tabs__tab[aria-selected='true'], .tabs__tab[aria-current], .tabs__tab.is-on { color: var(--text); }
-.tabs__tab[aria-selected='true']::after, .tabs__tab[aria-current]::after, .tabs__tab.is-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: currentColor; }
-.tabs__tab:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--r-sm); }
+.tabs__tab:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: calc(var(--tab-r) + 4px); }
+.tab-lens { position: absolute; z-index: 0; left: 0; top: 50%; height: var(--tab-h); width: 0; margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); pointer-events: none; }
+.tab-lens.is-ready { transition: transform var(--m-control) var(--m-ease), width var(--m-control) var(--m-ease); }
+:is(.tabs__tab, .fd-tabs__t):is([aria-selected='true'], [aria-current], .is-on)::before { content: ''; position: absolute; z-index: -1; inset: 50% 0 auto; height: var(--tab-h); margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); }
+[data-lens] :is(.tabs__tab, .fd-tabs__t)::before { content: none !important; }
 .tabs__n { font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* Rows: a grouped list (settings, menus of places, things to do). One filled group, hairlines inside, no outer border. */
@@ -340,7 +346,7 @@ html[data-motion='fluid'] .announce.is-out { animation: toast-out var(--m-hover)
 html[data-motion='fluid'] .pvp__dot { animation: pvp-pulse 2s ease-out infinite; }
 @keyframes pvp-pulse { 0% { box-shadow: 0 0 0 0 var(--now-soft); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .pvp__t { font-size: 19px; font-weight: var(--fw-title, 600); letter-spacing: -0.02em; line-height: 1.2; color: var(--text); text-decoration: none; }
-.pvp__t:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pvp__t:hover { opacity: 0.76; }
 .pvp__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pvp__l { font-size: var(--fs-sub, 14px); color: var(--text-2, var(--c-fg-muted)); }
 .pvp__go { justify-self: start; margin-top: 6px; }
@@ -365,7 +371,7 @@ label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -we
 /* The grouped specialty picker (spec-picker.ts): search, one group at a time behind tabs, every group while searching. */
 .specp { display: grid; gap: 4px; margin-top: 6px; }
 .specp__q { margin-bottom: 4px; }
-.specp__tabs { margin: 0 0 14px; gap: 20px; }
+.specp__tabs { margin: 0 0 14px; }
 .specp__tabs .tabs__tab { font-size: var(--fs-sub); }
 .specp.is-searching .specp__tabs { display: none; }
 .specp__g[hidden] { display: none; }
@@ -374,3 +380,18 @@ label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -we
 .specp__g.is-search .specp__h, .specp__g--open .specp__h { display: block; }
 .specp [data-spec][hidden] { display: none; }
 .specp__none { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
+
+/* "See all" is words and a chevron: a door, told apart from text without a line under it. */
+.see-all { position: relative; display: inline-flex; align-items: center; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
+:is(.see-all, .on__all, .wg__all, .pv__all)::after { content: ''; display: inline-block; vertical-align: middle; flex: none; width: 6px; height: 6px; margin: 1px 2px 0 6px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
+/* The words are small; the place to press is not. */
+@media (pointer: coarse) { .see-all::before { content: ''; position: absolute; inset: -12px -8px; } }
+/* Subtle: words until it is pointed at. For the third action, never the first. */
+.btn-app--quiet { background: none; color: var(--text-2); border-color: transparent; }
+@media (hover: hover) { .btn-app--quiet:hover { background: var(--nav-hover); color: var(--text); opacity: 1; } }
+/* In a high contrast mode fills are gone, so a switch is drawn with its edge and its knob. */
+@media (forced-colors: active) {
+  .sw i { border: 1px solid CanvasText; }
+  .sw i::after { background: CanvasText !important; }
+  .sw input:checked + i { background: Highlight; forced-color-adjust: none; }
+}

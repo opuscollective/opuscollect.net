@@ -131,7 +131,7 @@ const step = STEPS.some(([k]) => k === asked) ? asked! : 'basics';
   .st-fold > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; cursor: pointer; list-style: none; font-size: 14px; color: var(--c-fg-subtle); }
   .st-fold > summary::-webkit-details-marker { display: none; }
   .st-fold > summary b { color: var(--text); font-weight: 500; }
-  .st-fold > summary i { font-style: normal; font-size: 13px; color: var(--c-fg-faint); text-decoration: underline; text-underline-offset: 3px; }
+  .st-fold > summary i { font-style: normal; font-size: 13px; color: var(--c-fg-faint); text-decoration: none; font-weight: var(--fw-ui); }
     .st-fold[open] > summary i { display: none; }
   .st-fold > :not(summary) { margin: 14px; }
   /* Buttons sit on the left so the floating Messages and Ask Opus chips never cover them. */

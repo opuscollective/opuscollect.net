@@ -192,6 +192,7 @@
   --c-live: var(--live);
   --c-live-dim: var(--live-soft);
   /* Opus Verified: one saturated blue seal with a white check, the same in light and dark. */
+  --c-alert: #e22e2c;          /* Unread, waiting for you: a small red badge, always with a number or a dot. Live is a ring or a word (--now), never a badge. White on it is 4.5:1 */
   --c-verified: #2f80ff;
   --c-verified-ink: #ffffff;
 }

@@ -9,6 +9,7 @@
  * and is where it was when the dialog closes, the browser's Back button closes it, and focus returns to the control
  * that opened it (`installModals`). The same scroll lock serves the navigation drawer (`lockScroll`).
  */
+import { initTabLens } from './tab-lens';
 import { confirm, confirmCarried } from '@/scripts/motion/confirm';
 import { clearRecent, noteRecent } from './recent';
 export interface ToastOptions { error?: boolean; ms?: number }
@@ -138,6 +139,7 @@ export function closeSheet(d: HTMLDialogElement | null): void { if (d?.open) d.c
 
 export function initUi(): void {
   installModals();
+  initTabLens();
   noteRecent();
   // Signing out (any Sign out control) clears Home's "Jump back in" places kept on this device. Capture: before the sign-out handler navigates.
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-logout]')) clearRecent(); }, true);

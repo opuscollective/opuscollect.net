@@ -8,7 +8,7 @@
  * Events, Future and Settings are inside Home; Open a session is in Sessions.
  * Home (Bogo 2026-12-03: "Home then World") is the member's own hub, `/account/world`, first on the bar. Signing in still lands in World.
  * Signed-out visitors never see it (the marketing header stays); it shows on `html.is-signed-in`.
- * Badges are the header's own real counts (data-hdr-msg, data-hdr-req; see SiteHeader's unread script).
+ * Badges are the header's own real counts (data-hdr-msg, data-hdr-home; see SiteHeader's unread script), drawn by src/lib/badge.ts.
  */
 import OpusMark from '../ui/OpusMark.astro';
 import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
@@ -31,9 +31,8 @@ const ICONS: Record<string, [string, string]> = {
   sessions: ['<path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>', '<path class="ln" d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/>'],
   messages: ['<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/>', '<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/>'],
   bell: ['<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>', '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z"/><path class="ln" d="M10 21.200h4"/>'],
-  people: ['<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M16.500 14.600c2.300.300 3.900 1.800 4.600 4.400"/>', '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5z"/><path d="M16.500 14.600c2.300.300 3.900 1.800 4.600 4.400h-3.300c-.2-1.700-.6-3.200-1.300-4.400z"/>'],
 };
-const ic = (k: string) => '<svg class="ri ri--o" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![0] + '</svg><svg class="ri ri--f" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![1] + '</svg>';
+const ic = (k: string) => '<svg class="ri ri--o ri--' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![0] + '</svg><svg class="ri ri--f ri--' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![1] + '</svg>';
 const { discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
@@ -44,7 +43,6 @@ const at = {
   // Sounds (was Demos): both addresses keep it lit, and so does a Sound's own page at /<handle>/sounds/<slug>.
   demos: under('/demos', '/sounds') || /^\/[^/]+\/(sounds|demos)\/[^/]+$/.test(path),
   messages: under('/messages'),
-  network: under('/network'),
   search: under('/search', '/discover'),
   sessions: under('/sessions'),
   future: under('/future'),
@@ -63,22 +61,22 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       <span class="rail__l rail__word wordmark">Opus Collective</span>
     </a>
     <button class="rail__tog" type="button" aria-label="Collapse sidebar" aria-controls="app-rail" aria-expanded="true" data-tip="Expand" data-rail-toggle>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.500v15"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path class="rail__pane" d="M7 4.500h2.500v15H7A3.500 3.500 0 0 1 3.500 16V8A3.500 3.500 0 0 1 7 4.500z"/><path d="M9.5 4.500v15"/></svg>
     </button>
   </div>
 
   {/* Where you go. Each place has two drawings of its icon: the line one, and the solid one for where you are (desktop). */}
-  <a aria-label="Home" data-tip="Home" class="rail__i" href="/account/world" aria-current={cur(at.home)}>
-    <span class="rail__ic"><Fragment set:html={ic('home')} /><b class="rail__b" data-hdr-home hidden></b></span>
+  <a aria-label="Home" data-tip="Home" class="rail__i" data-go="home" href="/account/world" aria-current={cur(at.home)}>
+    <span class="rail__ic"><Fragment set:html={ic('home')} /></span>
     <span class="rail__l">Home</span>
   </a>
   {/* Search is also what Discover was (Bogo 2026-12-23): the field, and suggested content under it. Cmd/Ctrl+K opens the same search over any page. */}
-  {DISCOVER_ENABLED && <a aria-label="Search" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" href="/search" aria-current={cur(at.search)} data-rail-search-open>
+  {DISCOVER_ENABLED && <a aria-label="Search" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" data-go="search" href="/search" aria-current={cur(at.search)} data-rail-search-open>
     <span class="rail__ic"><Fragment set:html={ic('search')} /></span>
     <span class="rail__l">Search</span>
     <kbd class="rail__kbd rail__desk" aria-hidden="true" data-rail-kbd></kbd>
   </a>}
-  <a aria-label="World" data-tip="World" class="rail__i" href="/world" aria-current={cur(at.world)}>
+  <a aria-label="World" data-tip="World" class="rail__i" data-go="world" href="/world" aria-current={cur(at.world)}>
     <span class="rail__ic"><Fragment set:html={ic('world')} /></span>
     <span class="rail__l">World</span>
   </a>
@@ -88,34 +86,29 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l">Happening</span>
   </a>}
   {/* Sounds (was Demos; Bogo 2026-12-16, navigation option B): the Sound Library. */}
-  {DEMOS_ENABLED && <a aria-label={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} data-tip={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
+  {DEMOS_ENABLED && <a aria-label={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} data-tip={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" data-go="sounds" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
     <span class="rail__ic"><Fragment set:html={ic('sounds')} /></span>
     <span class="rail__l">{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</span>
   </a>}
   {/* Sessions: every public session, live and coming up, in World's directory. */}
-  <a aria-label="Sessions" data-tip="Sessions" class="rail__i" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
+  <a aria-label="Sessions" data-tip="Sessions" class="rail__i" data-go="sessions" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
     <span class="rail__ic"><Fragment set:html={ic('sessions')} /><b class="rail__b rail__b--dot" data-hdr-ses hidden></b></span>
     <span class="rail__l">Sessions</span>
   </a>
 
-  {/* People (desktop; Bogo 2026-12-23): Messages, Notifications and Connections, each with its own true count. Phones
-      keep the bell and the inbox in the top bar. */}
-  <a aria-label="Messages" data-tip="Messages" class="rail__i rail__desk rail__gap" href="/messages" aria-current={cur(at.messages)}>
+  {/* People (desktop): Messages and Notifications, each with its own true count. Phones keep the bell and the inbox in the
+      top bar. Connections is not a place on the bar (Bogo 2026-12-25): a member's people are on their profile, requests are
+      in Notifications, and /network keeps its address and lights the member's own row. */}
+  <a aria-label="Messages" data-tip="Messages" class="rail__i rail__desk rail__gap" data-go="messages" href="/messages" aria-current={cur(at.messages)}>
     <span class="rail__ic"><Fragment set:html={ic('messages')} /></span>
     <span class="rail__l">Messages</span>
     <b class="rail__b rail__n" data-hdr-msg hidden></b>
   </a>
-  <button aria-label="Notifications" data-tip="Notifications" class="rail__i rail__desk" type="button" aria-haspopup="dialog" data-notes-open data-rail-notes>
+  <button aria-label="Notifications" data-tip="Notifications" class="rail__i rail__desk" data-go="bell" type="button" aria-haspopup="dialog" data-notes-open data-rail-notes>
     <span class="rail__ic"><Fragment set:html={ic('bell')} /></span>
     <span class="rail__l">Notifications</span>
     <b class="rail__b rail__n" data-hdr-home hidden></b>
   </button>
-  <a aria-label="Connections" data-tip="Connections" class="rail__i rail__desk" href="/network" aria-current={cur(at.network)}>
-    <span class="rail__ic"><Fragment set:html={ic('people')} /></span>
-    <span class="rail__l">Connections</span>
-    <b class="rail__b rail__n" data-hdr-req hidden></b>
-  </a>
-
   {/* Create (desktop): one button for everything a member can make, from any page. */}
   <button class="rail__create rail__desk" type="button" aria-label="Create" data-tip="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="rail-create" data-rail-create>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="rail__create-l">Create</span>
@@ -130,7 +123,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l"><span class="rail__nm"><span class="rail__name" data-rail-name>Profile</span><span class="rail__seal" title="Opus Verified" data-rail-seal hidden set:html={SEAL_SVG} /></span><span class="rail__at" data-rail-at></span></span>
   </a>
   <button aria-label="More" data-tip="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
-    <span class="rail__ic"><svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7.500h15M4.500 12h15M4.500 16.500h15"/></svg></span>
+    <span class="rail__ic"><svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7.500h15M4.500 12h15M4.500 16.500h15"/></svg><svg class="rail__alt" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.500" cy="12" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="18.500" cy="12" r="1.700"/></svg></span>
     <span class="rail__l">More</span>
   </button>
   </div>
@@ -198,6 +191,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 
 <script>
   const rail = document.querySelector<HTMLElement>('#app-rail');
+  // A look being tried (preview and local builds only; nothing on production wears one) brings its own icons and Create.
+  if (document.documentElement.dataset.look) void import('@/scripts/lab/nav-lab');
   // Liquid Glass side bar (Bogo 2026-12-17): where you are is one lens that covers the row and travels to the next
   // place. It is a real element, so it glides in every browser. When the page changes inside a view transition
   // the lens is held where it is (`is-still`), the new page puts it at its place, and the browser carries it there.
@@ -351,7 +346,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   type Me = { me: { name: string; handle?: string; photo: string | null; verified?: boolean } | null; discord: string | null; services?: boolean };
   // The member's own page lights their own row, like any other place.
   let mine = '';
-  const markMe = () => { const row = document.querySelector<HTMLElement>('.rail__me'); if (!row) return; const p = location.pathname.toLowerCase(), h = '/' + mine.toLowerCase(); const on = !!mine && (p === h || p.startsWith(h + '/')) && !rail?.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'); if (on) row.setAttribute('aria-current', 'page'); else row.removeAttribute('aria-current'); };
+  const markMe = () => { const row = document.querySelector<HTMLElement>('.rail__me'); if (!row) return; const p = location.pathname.toLowerCase(), h = '/' + mine.toLowerCase(); const on = (/^\/network(\/|$)/.test(p) || (!!mine && (p === h || p.startsWith(h + '/')))) && !rail?.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'); if (on) row.setAttribute('aria-current', 'page'); else row.removeAttribute('aria-current'); };
   addEventListener('opus:page', markMe);
   const drawMe = (d: Me) => {
     mine = d.me?.handle ?? ''; markMe();
@@ -431,8 +426,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     const hideTip = () => { tip?.classList.remove('is-on'); tipFor = null; };
     const showTip = (el: HTMLElement) => {
       if (!tip || !desk.matches || !el.dataset.tip) return;
-      const always = el.matches('[data-rail-toggle]');
-      if (!collapsed() && !always) return;
+      const always = el.matches('[data-rail-toggle]'), bare = el.matches('[data-rail-create]') && root.dataset.lkMake === 'circle'; // a control with no word of its own beside it
+      if (!collapsed() && !always && !bare) return;
       if (el.getAttribute('aria-expanded') === 'true' && !always) return; // its own panel is the answer
       const r = el.getBoundingClientRect();
       tip.textContent = el.dataset.tip; tip.style.left = Math.round(r.right + 10) + 'px'; tip.style.top = Math.round(r.top + r.height / 2) + 'px';
@@ -443,7 +438,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     rail.addEventListener('pointerout', (e) => { const el = tipped(e.target); if (el && !el.contains(e.relatedTarget as Node | null)) hideTip(); });
     rail.addEventListener('focusin', (e) => { const el = tipped(e.target); if (el?.matches(':focus-visible')) showTip(el); });
     rail.addEventListener('focusout', hideTip);
-    rail.addEventListener('click', hideTip);
+    rail.addEventListener('click', hideTip, true);
     rail.addEventListener('scroll', hideTip, { passive: true });
 
     // ── A panel beside the bar (Search, Notifications) is where you are while it is open.
@@ -637,7 +632,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   /* With labels showing, a count sits at the end of its row, where the eye lands (like an unread count in a list). */
   @media (min-width: 1280px) { .rail__i .rail__b { position: absolute; top: 50%; right: calc(48px - var(--rail-w) + 52px); transform: translateY(-50%); box-shadow: none; } }
   .rail__face { display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; }
-  .rail__b, .railm__n { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .rail__b, .railm__n { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-alert); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
   .rail__b { position: absolute; top: -7px; right: -9px; box-shadow: 0 0 0 2px var(--bg); }
   .rail__b[hidden], .railm__n[hidden] { display: none; }
 

@@ -14,6 +14,7 @@ import { gatewaySocket } from './server/gateway';
 import { tidyDiscordEnv, useDiscordMock } from './server/discord';
 import { observe } from './server/insight-events';
 import { finish, privateGate } from './server/private-gate';
+import { withLook } from './server/look-preview';
 import { isRevoked } from './server/revoke';
 
 export { GlobalChat };
@@ -37,7 +38,7 @@ export function createExports(manifest: SSRManifest) {
         // Opus Insights (src/server/insight-events.ts): what this request says, kept after the response is on its way.
         // Does nothing until migration 0049 is in the database.
         ctx.waitUntil(observe(env, request, res.status, res.headers.get('content-type')));
-        return res.status === 101 ? res : finish(request, res as unknown as Response);
+        return res.status === 101 ? res : withLook(request, env.SITE_ENV, finish(request, res as unknown as Response));
       },
       /** The timer (Bogo's OK 2026-12-03): every five minutes, empty and finished session rooms are cleared without anyone looking at Sessions. */
       async scheduled(event: { cron?: string }, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {

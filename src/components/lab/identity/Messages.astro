@@ -1,0 +1,91 @@
+---
+/** Messages with its own markup, styles and behaviour (src/pages/messages/[...path].astro, src/scripts/chat/page.ts) on the
+ *  labelled example conversations. The markup is a copy, so that page stays its own thread's; keep it in step until a
+ *  direction is chosen, then delete this file. */
+import { IC, rowHtml } from '@/lib/chat-html';
+import { fullLine, onlineChatHtml } from '@/lib/online-html';
+import { sampleMessages } from '@/data/lab/messages';
+import '@/styles/online.css';
+import '@/styles/messages.css';
+interface Props { siteEnv?: string }
+const t = Date.now(), sample = sampleMessages({ SITE_ENV: 'preview' }, Astro.props.siteEnv ? '25' : null, t)!;
+const place = { view: 'thread', ref: { kind: 'dm', id: 'example-000' } };
+const people = sample.online, counts = { unread: 3, requests: 2 }, chosen = 'all';
+const init = JSON.stringify({ place, inbox: null, thread: null, missing: false, takes: true, global: sample.global, sample: sample.data, here: Object.fromEntries(people.map((p) => [p.handle, fullLine(p)])), hosting: null }).replace(/</g, '\\u003c');
+const first = sample.data.rows.slice(0, 14).map((r) => '<li class="ms-li" data-k="' + r.key + '">' + rowHtml(r, t, { selected: r.id === place.ref.id }) + '</li>').join('');
+const tabs: [string, string, number][] = [['all', 'All', 0], ['unread', 'Unread', counts.unread], ['requests', 'Requests', counts.requests]];
+---
+<section class="ms" data-ms data-view={place.view} data-filter={chosen} data-still aria-label="Messages">
+  <div class="ms-in">
+    <header class="ms-in__hd">
+      <button class="ms-ib ms-out" type="button" data-ms-out aria-label="Back" set:html={IC.back} />
+      <h1 class="ms-title">Messages</h1>
+      <button class="ms-ib" type="button" data-ms-opts aria-haspopup="menu" aria-expanded="false" aria-label="Message options" set:html={IC.more} />
+      <button class="ms-ib" type="button" data-ms-compose aria-label="New message" set:html={IC.compose} />
+    </header>
+    <div class="ms-find">
+      <Fragment set:html={IC.search} />
+      <input type="search" data-ms-find placeholder="Search people and groups" aria-label="Search people and groups" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" enterkeyhint="search" />
+      <button type="button" data-ms-clear hidden aria-label="Clear search" set:html={IC.close} />
+    </div>
+    <p class="ms-off" data-ms-offline hidden role="status">Reconnecting</p>
+    <div class="ms-scroll" data-ms-scroll>
+      <div class="on on--compact ms-on" data-ms-online hidden={!people.length}><div class="on__row"><ul class="on__list" role="list" aria-label="Online now" set:html={people.map(onlineChatHtml).join('')} /></div></div>
+      <div class="ms-tabs" role="tablist" aria-label="Show">
+        {tabs.map(([k, label, n]) => <button type="button" role="tab" data-ms-tab={k} aria-selected={k === chosen ? 'true' : 'false'} tabindex={k === chosen ? 0 : -1}>{label}<span data-n hidden={!n}>{n > 99 ? '99+' : n}</span></button>)}
+        <i data-ms-line aria-hidden="true"></i>
+      </div>
+      <p class="ms-arch">Archived <button class="ms-link" type="button" data-ms-all>Back to all</button></p>
+      <ul class="ms-list" role="list" data-ms-list set:html={first} />
+      <div data-ms-liststate></div>
+      <div class="ms-found" data-ms-found></div>
+    </div>
+  </div>
+
+  <div class="ms-th" data-ms-thread data-state="none">
+    <div class="ms-empty" data-ms-empty hidden>
+      <span class="ms-state__ic" set:html={IC.compose} />
+      <p class="ms-state__t">Your messages</p>
+      <p class="ms-state__s">Start a conversation with a creative.</p>
+      <button class="btn-app btn-app--sm" type="button" data-ms-compose>New message</button>
+    </div>
+    <header class="ms-head" data-ms-head></header>
+    <div class="ms-bar" data-ms-bar hidden></div>
+    <div class="ms-log" data-ms-log tabindex="0" role="log" aria-label="Conversation" aria-live="off">
+      <div data-ms-top></div>
+      <div class="ms-msgs" data-ms-msgs></div>
+    </div>
+    <button class="ms-down" type="button" data-ms-down hidden aria-label="Go to the latest message"><Fragment set:html={IC.down} /><span></span></button>
+    <div class="ms-foot-w" data-ms-foot hidden>
+      <div class="ms-quote" data-ms-quote hidden></div>
+      <form class="ms-form" data-ms-form>
+        <button class="ms-ib" type="button" data-ms-plus aria-label="Share from Opus" set:html={IC.plus} />
+        <textarea data-ms-input rows="1" enterkeyhint="enter" autocomplete="off"></textarea>
+        <span class="ms-note" data-ms-note role="status"></span>
+        <button class="ms-send" type="submit" data-ms-send aria-label="Send" disabled set:html={IC.send} />
+      </form>
+    </div>
+    <aside class="ms-info" data-ms-info hidden aria-label="Conversation details"></aside>
+  </div>
+
+  <div class="ms-menu" role="menu" data-ms-menu hidden></div>
+  <p class="sr-only" role="status" aria-live="polite" data-ms-say></p>
+
+  <dialog class="sheet ms-dlg" data-ms-new aria-labelledby="ms-new-t">
+    <div class="sheet__head"><h2 id="ms-new-t">New message</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={IC.close} /></div>
+    <div class="sheet__body">
+      <div class="ms-find"><Fragment set:html={IC.search} /><input type="search" placeholder="Search by name or @username" aria-label="Search by name or @username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" /></div>
+      <div data-ms-people></div>
+    </div>
+  </dialog>
+  <dialog class="sheet ms-dlg" data-ms-share aria-labelledby="ms-share-t">
+    <div class="sheet__head"><h2 id="ms-share-t">Share from Opus</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={IC.close} /></div>
+    <div class="sheet__body" data-ms-shares></div>
+  </dialog>
+  <script type="application/json" data-ms-init set:html={init} is:inline />
+</section>
+<script>
+  import { mountMessages } from '@/scripts/chat/page';
+  const root = document.querySelector<HTMLElement>('[data-ms]');
+  if (root) mountMessages(root);
+</script>

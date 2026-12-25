@@ -152,7 +152,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       {/* Nothing with a picture to suggest, but Sessions are coming up: those, as quiet dated lines. */}
       {d && !tiles.length && d.upcoming.length > 0 && (
         <section class="dv-sec" aria-labelledby="dv-up">
-          <div class="sec-head"><h2 id="dv-up">Coming up</h2><a href="/world?show=sessions">See all</a></div>
+          <div class="sec-head"><h2 id="dv-up">Coming up</h2><a class="see-all" href="/world?show=sessions">See all</a></div>
           <ul class="dv-ups" role="list">
             {d.upcoming.map(({ item: s }) => (
               <li class="dv-up" data-item={s.key}>

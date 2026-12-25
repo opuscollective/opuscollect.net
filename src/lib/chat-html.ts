@@ -4,6 +4,7 @@
  */
 import { clockTime, dayLabel, emojiOnly, pieces, stamp, wordsOf, type InboxRow, type Msg, type MsgCard, type Shape, type Who } from './chat';
 import { SEAL_SVG } from './person';
+import { inviteHtml } from './session-invite';
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const svg = (d: string, w = 1.75) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -76,15 +77,7 @@ export function waveHtml(peaks: number[] | null, n = 44): string {
 
 export function cardHtml(c: MsgCard, key: string): string {
   if (c.gone) return '<span class="ms-card ms-card--gone">' + esc(GONE[c.kind]) + '</span>';
-  if (c.kind === 'session' && c.session) {
-    const s = c.session, live = s.state === 'live', over = s.state === 'ended';
-    const act = over ? 'View Session' : s.seat === 'host' || s.seat === 'accepted' ? 'Open Session' : s.seat === 'invited' ? (live ? 'Join Session' : 'View invite') : s.seat === 'requested' ? 'Asked to join' : s.count >= s.spots ? 'Session is full' : live ? 'Ask to join' : 'View Session';
-    return '<a class="ms-card ms-card--ses' + (live ? ' is-live' : over ? ' is-over' : '') + '" href="' + esc(c.href) + '">' +
-      '<span class="ms-card__k">' + (live ? '<i class="ms-live"></i>Live' : over ? 'Ended' : esc(s.when)) + (s.private ? ' · Private' : '') + '</span>' +
-      '<b class="ms-card__t">' + esc(c.title) + '</b><span class="ms-card__s">' + esc(c.sub) + '</span>' +
-      '<span class="ms-card__f"><span class="ms-faces">' + s.faces.slice(0, 4).map((f) => pic({ photo: f })).join('') + '</span><span>' + (over ? s.count + (s.count === 1 ? ' person' : ' people') : s.count + ' of ' + s.spots + ' in') + '</span></span>' +
-      '<span class="ms-card__b">' + esc(act) + '</span></a>';
-  }
+  if (c.kind === 'session' && c.session) return inviteHtml(c);
   if (c.kind === 'sound' && c.audio) {
     return '<div class="ms-card ms-card--snd" data-snd="' + esc(c.audio.src) + '" data-title="' + esc(c.title) + '" data-by="' + esc(c.sub) + '" data-cover="' + esc(c.cover ?? '') + '" data-href="' + esc(c.href) + '" data-ms="' + c.audio.ms + '" data-key="' + esc(key) + '">' +
       '<button class="ms-snd__p" type="button" data-snd-play aria-label="' + esc('Play ' + c.title) + '">' + (c.cover ? '<img src="' + esc(c.cover) + '" alt="" loading="lazy" decoding="async" />' : '') + '<span class="ms-snd__ic"><span class="i-play">' + IC.play + '</span><span class="i-pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5h3v14h-3zM13.5 5h3v14h-3z"/></svg></span></span></button>' +
