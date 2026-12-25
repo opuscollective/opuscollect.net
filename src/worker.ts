@@ -9,6 +9,7 @@ import { GlobalChat } from './server/chat-room';
 import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
 import { sessionChannelFor, sweepRooms } from './server/discord-link';
+import { sweepRoles } from './server/discord-ecosystem';
 import { gatewaySocket } from './server/gateway';
 import { tidyDiscordEnv, useDiscordMock } from './server/discord';
 import { observe } from './server/insight-events';
@@ -39,9 +40,11 @@ export function createExports(manifest: SSRManifest) {
         return res.status === 101 ? res : finish(request, res as unknown as Response);
       },
       /** The timer (Bogo's OK 2026-12-03): every five minutes, empty and finished session rooms are cleared without anyone looking at Sessions. */
-      async scheduled(_event: unknown, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
+      async scheduled(event: { cron?: string }, env: Env, ctx: import('@cloudflare/workers-types').ExecutionContext) {
         tidyDiscordEnv(env);
         useDiscordMock(env);
+        // The second timer, two minutes after the first: roles in the Opus Discord. Apart, so each has its own allowance of outside calls.
+        if (event.cron?.startsWith('2-')) { ctx.waitUntil(sweepRoles(env).catch((e) => console.error('roles', e))); return; }
         ctx.waitUntil(sweepRooms(env, Date.now(), true).catch((e) => console.error('sweep', e)));
       },
     },

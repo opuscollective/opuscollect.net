@@ -22,7 +22,7 @@ export const earlyAccess = (env: Env) => env.EARLY_ACCESS === '1';
 export const adminEmails = (env: Env) => parseAdminEmails(env.ADMIN_EMAILS);
 export const isAdminEmail = (env: Env, email: string) => adminEmails(env).includes(email.toLowerCase());
 
-function newCode() {
+export function newCode() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   const b = new Uint8Array(8); crypto.getRandomValues(b);
   return [...b].map((x) => abc[x % abc.length]).join('');
