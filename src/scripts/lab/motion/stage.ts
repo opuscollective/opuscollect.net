@@ -31,7 +31,8 @@ addEventListener('message', (e) => {
   if (m?.opusMotion === 'set') set(m); else if (m?.opusMotion === 'play') play(); else if (m?.opusMotion === 'reset') mount();
 });
 initUi();
-set({ c: q.get('c') ?? 'd', slow: Number(q.get('x')) || 1, effect: q.get('e') !== '0', theme: q.get('t') === 'light' ? 'light' : 'dark' });
+const c0 = q.get('c') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'd_reduced-1' : 'd'); // the device's own setting, unless the address says otherwise
+set({ c: c0, slow: Number(q.get('x')) || 1, effect: q.get('e') !== '0', theme: q.get('t') === 'light' ? 'light' : 'dark' });
 mount();
 document.querySelector('[data-stage-play]')?.addEventListener('click', play);
 if (parent !== window) parent.postMessage({ opusMotion: 'ready' }, location.origin);

@@ -76,14 +76,16 @@ const code: Demo = (r, k) => {
 };
 
 /** Rolls only the digits that changed, from the right, up when it rises and down when it falls. */
+/** Both digits ride one strip, so they never print over each other. */
+const ROLL = 'cubic-bezier(.32, .72, 0, 1)';
 export function roll(el: HTMLElement, to: string, k: { go: Kit['go']; ms: Kit['ms'] }, up = true, ms = k.ms('count')): void {
   const from = el.dataset.v ?? to, ch = digitsChanged(from, to), d = up ? 1 : -1;
-  el.dataset.v = to; el.setAttribute('aria-label', to);
-  el.innerHTML = [...to].map((c, i) => { const old = from[from.length - (to.length - i)]; return `<span class="il-dg" aria-hidden="true"><b>${c}</b>${ch[i] && old ? `<i>${old}</i>` : ''}</span>`; }).join('');
-  [...el.children].forEach((x, i) => {
+  el.dataset.v = to;
+  el.innerHTML = [...to].map((c, i) => { const old = from[from.length - (to.length - i)]; return `<span class="il-dg" aria-hidden="true"><b>${c}</b>${ch[i] && old ? `<i>${old}</i>` : ''}</span>`; }).join('') + `<span class="sr-only">${to}</span>`;
+  [...el.querySelectorAll('.il-dg')].forEach((x, i) => {
     if (!ch[i]) return;
-    const old = x.querySelector('i'), a = k.go(x.querySelector('b'), [{ transform: `translateY(${60 * d}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], ms);
-    const b = old && k.go(old, [{ transform: 'none', opacity: 1 }, { transform: `translateY(${-60 * d}%)`, opacity: 0 }], ms * 0.8, { fill: 'forwards' });
+    const old = x.querySelector('i'), a = k.go(x.querySelector('b'), [{ transform: `translateY(${100 * d}%)` }, { transform: 'none' }], ms, { ease: ROLL });
+    const b = old && k.go(old, [{ transform: 'none' }, { transform: `translateY(${-100 * d}%)` }], ms, { ease: ROLL, fill: 'forwards' });
     if (b) b.onfinish = () => old!.remove(); else old?.remove();
     if (!a) x.querySelector('i')?.remove();
   });

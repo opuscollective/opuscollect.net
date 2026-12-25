@@ -3,7 +3,8 @@ import { DEMOS, PRESETS, PRESET_IDS, RANGES, WHERE, changed, decodeLab, demoOf, 
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!, $$ = <T extends HTMLElement = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 const q = new URLSearchParams(location.search), MINE = 'opus.lab.motion';
-let { p, l } = decodeLab(q.get('c')), d = demoOf(q.get('d')).id;
+let { p, l } = decodeLab(q.get('c')); if (!q.get('c') && matchMedia('(prefers-reduced-motion: reduce)').matches) l.reduced = true; // the device's own setting
+let d = demoOf(q.get('d')).id;
 const seg: Record<string, string> = { v: 'one', x: '1', w: 'fit', t: 'dark' };
 for (const b of $$('[data-seg]')) if (q.get(b.dataset.seg!) === b.dataset.v) seg[b.dataset.seg!] = b.dataset.v!;
 let effect = true;
@@ -36,7 +37,7 @@ function draw(): void {
 const set = (n: Partial<Lab>) => { l = { ...l, ...n }; draw(); };
 const play = () => frames().forEach((f) => tell(f, { opusMotion: 'play' }));
 const go = (id: string) => { d = id; draw(); };
-const tune = (on: boolean) => { document.body.classList.toggle('is-tune', on); $('[data-tune]').setAttribute('aria-expanded', String(on)); if (!on) $('[data-tune]').focus({ preventScroll: true }); };
+const tune = (on: boolean) => { document.body.classList.toggle('is-tune', on); $('[data-tune]').setAttribute('aria-expanded', String(on)); if (matchMedia('(max-width: 1100px)').matches) $(on ? '[data-done]' : '[data-tune]').focus({ preventScroll: true }); };
 const bare = (on: boolean) => { document.body.classList.toggle('is-bare', on); $('[data-show]').hidden = !on; if (on) $('[data-show]').focus(); };
 const mine = (): string | null => { try { return localStorage.getItem(MINE); } catch { return null; } };
 
@@ -60,8 +61,9 @@ document.addEventListener('change', (e) => {
   else if ('effect' in i.dataset) { effect = i.checked; draw(); } else if ('pick' in i.dataset) go(i.value);
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('is-tune')) { tune(false); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as Element).matches('input, select, textarea')) return;
-  if (e.key === 'h') bare(!document.body.classList.contains('is-bare')); else if (e.key === 'r') play(); else if (e.key === 'Escape') { bare(false); if (document.body.classList.contains('is-tune')) tune(false); }
+  if (e.key === 'h') bare(!document.body.classList.contains('is-bare')); else if (e.key === 'r') play(); else if (e.key === 'Escape') bare(false);
 });
 // A frame that has just loaded is told where things are now: a setting may have moved while it was loading.
 addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusMotion === 'ready') { const i = frames().findIndex((f) => f.contentWindow === e.source), v = views()[i]; if (v) tell(frames()[i]!, { opusMotion: 'set', d, c: v.c, slow: Number(seg.x), theme: seg.t, effect: v.e }); } });

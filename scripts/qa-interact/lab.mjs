@@ -44,15 +44,18 @@ async function promises() {
   ok('player: turned round midway, it ends open', await p.locator('.il-pl__full').isVisible()); ok('player: no second audio', await p.evaluate(() => window.made) === 0); ok('player: it kept playing', await p.locator('.il-pl__full [data-play]').getAttribute('aria-label') === 'Pause' && (await p.textContent('[data-t]')) !== '0:00');
   await p.click('[data-shut]'); await wait(p, 600); ok('player: closed', !(await p.locator('.il-pl__full').isVisible()) && await p.locator('.il-pl__mini').isVisible());
   await p.goto(S + 'invite'); const h0 = (await box('.il-inv .ms-card')).height; await p.click('.il-inv .ms-card__b'); await wait(p, 300); ok('invite: joining keeps its size', Math.abs((await box('.il-inv .ms-card')).height - h0) < 1);
-  await wait(p, 1200); ok('invite: then you are in', await p.locator('[data-i="2"]').getAttribute('aria-pressed') === 'true');
+  await p.goto(S + 'invite'); await p.focus('.il-inv .ms-card'); await p.keyboard.press('Enter'); await wait(p, 1500); ok('invite: Enter joins', await p.locator('[data-i="2"]').getAttribute('aria-pressed') === 'true');
   await p.goto(S + 'person'); await p.click('[data-p="3"]'); await wait(p, 500); ok('person: opens on the name', await p.evaluate(() => document.activeElement?.tagName) === 'H2'); await p.click('[data-back]'); await wait(p, 400); ok('person: goes back to where it was', await p.evaluate(() => document.activeElement?.dataset.p) === '3');
-  await p.goto(S + 'count'); await p.click('[data-one]'); await wait(p, 40); ok('count: one more turns one digit', await p.locator('.il-stats > div').first().locator('.il-dg').evaluateAll((a) => a.filter((x) => x.querySelector('i')).length) === 1); await wait(p, 900); ok('count: the number is right', (await p.locator('[data-v]').first().getAttribute('aria-label') ?? await p.locator('[data-v]').first().innerText()).replace(/\s/g, '') === '1,285');
+  await p.goto(S + 'count'); await p.click('[data-one]'); await wait(p, 40); ok('count: one more turns one digit', await p.locator('.il-stats > div').first().locator('.il-dg').evaluateAll((a) => a.filter((x) => x.querySelector('i')).length) === 1); await wait(p, 900); ok('count: the number is right', (await p.locator('[data-v] .sr-only').first().textContent()) === '1,285');
   await p.goto(S + 'code'); await p.focus('.il-code input'); await p.evaluate(() => { const i = document.activeElement, d = new DataTransfer(); d.setData('text', '471 902'); if (i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }))) { i.value = '471 902'; i.dispatchEvent(new Event('input', { bubbles: true })); } }); await wait(p, 60); ok('code: a pasted code with a space fills all six', (await p.locator('.il-code__in i').allTextContents()).join('') === '471902');
   await p.context().close();
   p = await page(390, 844, { hasTouch: true, isMobile: true }); await p.goto(S + 'swipe'); const cdp = await p.context().newCDPSession(p), n0 = await p.locator('.il-swipe li').count(), r = await p.locator('.il-swipe li').nth(1).boundingBox();
   const touch = async (dx) => { const y = r.y + 30, x = r.x + 280; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 10, y }] }); await wait(p, 24); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(p, 600); };
   await touch(-70); ok('swipe: a small pull springs back', await p.locator('.il-swipe li').count() === n0); await touch(-230); ok('swipe: a long one archives', await p.locator('.il-swipe li').count() === n0 - 1);
   await p.locator('.il-more summary').first().tap(); await p.locator('[data-arch]').first().tap(); await wait(p, 500); ok('swipe: the button does the same', await p.locator('.il-swipe li').count() === n0 - 2); await p.context().close();
+}
+async function still() {
+  const p = await page(390, 844, { reducedMotion: 'reduce' }); await p.goto(S + 'person'); await p.click('[data-p="2"]'); ok('the device asks for less motion: nothing travels', await p.evaluate(() => document.documentElement.dataset.motion === 'reduced' && !document.getAnimations().some((a) => a.effect?.getKeyframes?.().some((x) => /translate|scale/.test(x.transform ?? ''))))); await p.context().close();
 }
 async function panel() {
   const p = await page(1440, 900); await p.goto(BASE + '/lab/interactions?d=select'); await wait(p, 700); const f = () => p.frames().filter((x) => x.url().includes('/stage'));
@@ -66,5 +69,5 @@ async function panel() {
 }
 const half = (n) => ids.filter((_, i) => i % 2 === n);
 const safe = (n, f) => f.catch((e) => ok(n + ': ' + e.message.split('\n')[0], false));
-await Promise.all([safe('fluid', each(half(0), 'd', 320)), safe('fluid', each(half(1), 'd', 320)), safe('reduced', each(ids, 'd_reduced-1', 390)), safe('off', each(ids, 'd_on-0', 390)), safe('promises', promises().then(panel))]);
+await Promise.all([safe('fluid', each(half(0), 'd', 320)), safe('fluid', each(half(1), 'd', 320)), safe('reduced', each(ids, 'd_reduced-1', 390)), safe('off', each(ids, 'd_on-0', 390)), safe('promises', promises().then(panel).then(still))]);
 await b.close(); console.log(`${pass} passed, ${bad.length} failed`); process.exit(bad.length ? 1 : 0);

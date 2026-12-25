@@ -415,6 +415,17 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Discord side**: needs the **Presence Intent** (Developer Portal, Bot, Privileged Gateway Intents; no review under 10,000 users). Without it the switch is not drawn; admins read its state on `/account/discord`. The one gateway listener asks for it only while someone opted in has Opus open; if refused it goes back to voice only. This keeps the listener awake outside Sessions, a change from "only while a Session is live" (cost: `docs/sessions-audit.md`). `DISCORD_PRESENCE=0` switches it off.
 - Checks, simulated Discord only: `scripts/qa-studio/verify.mjs`, `shoot.mjs`. Not verified: real Discord, a real iPhone. A phone has no Discord activity for music apps, so this is about computers.
 
+## Motion and interaction system (Bogo 2026-12-25; PREVIEW ONLY until he approves; `docs/opus-motion-system.md`, `perceived-performance.md`, `interaction-standards.md`, `motion-playground.md`)
+- His principles, permanent: motion must communicate; frequency determines restraint; never make people wait; motion originates from its cause; preserve continuity (scroll, playback, drafts, filters, conversations); simplicity above spectacle. Avoided: underline animations, cursor followers, magnetic or scrambled text, animation on every scrolled item, bounce, forced intros, fake progress, confetti.
+- **One list of timings and curves**: `src/lib/motion-system.ts`, the same as `--m-*` in `tokens.css` (a test keeps them equal). No literal durations or press scales. Shared behaviour is `src/scripts/interact/` (`menus`, `leave` and `flip`, `images`, `drafts`, `busy`, `link`) and `src/lib/interact.ts` (`wish` for optimistic toggles). Never optimistic: payments, bookings, sign-in, verification, access, Session admission, permissions.
+- **Fetching ahead never opens a conversation** (`soft-nav.ts`), so nothing is read by a guess. `opus:put` (detail.how) fires when a new page is in place, before its scroll.
+- **Back returns to the post you left** (`keepPlace` / `putBack` in `feed.ts`), filed under the page it was drawn for: on Back, `location` is already the next page's.
+- **Drafts** are per account on the device, cleared at sign-out, always announced with Discard when they return. Never a password, code or file.
+- A post picture's size is in its R2 name (`-WxH`), read by `image-size.ts`; no migration.
+- Changed feel: the switch knob and the tab surface no longer overshoot; phone sheets, menus and the page's light read their own tokens.
+- **Playground** `/lab/interactions` (preview and local only): 31 interactions, presets Minimal, Native, Expressive, Opus. "Playground only" entries are proposals, not decisions: do not roll one out without his word.
+- Checks: `scripts/qa-interact/verify.mjs` (the app), `lab.mjs` (the playground), `measure.mjs`. Chromium only; Safari and a real phone are not verified.
+
 ## Visual identity (C, Atmospheric Black, chosen 2026-12-25; PREVIEW ONLY; full record: `docs/visual-identity.md`)
 - Bogo's brief: refine how the existing app looks and feels, no new features or architecture; five directions on real screens in a playground (`/lab/identity`, preview and local only). **Bogo chose C, Atmospheric Black, in his own version (Geist, his values)**; E was my recommendation and is not chosen. The global system is not set yet: he wants the side bar settled first. Current tokens stay the standard in the product until he approves a rollout.
 - **Side bar** (Bogo 2026-12-25, second brief: "Select Atmospheric Black C for the main application and Soft Graphite B for the sidebar"; "I particularly prefer the centered Create button"; the bar should "almost disappear from conscious attention"): decided. Being compared at `/lab/sidebar`: four icon families, five typefaces, spacing, counts, and Create as a menu or a fan (`look-rail.css`, `src/scripts/lab/nav-lab.ts`, `src/lib/fan.ts`, `src/data/lab/nav-icons.ts`). Recommended, **not chosen yet**: the Opus icons at 20px / 1.5px, Geist, the menu when the bar is open and the fan when it is closed. Places never move when the bar opens or closes; Create is never lighter than the current place. Do not roll out before he picks. `PICK` in `look.ts` holds only the values he told us until he sends the exact settings.
@@ -480,6 +491,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
 
 # Part 2 — Reference and decision history
+
+- 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.
 
 - 2026-12-24 (6:42 PM CT): Bogo: C for the app, Soft Graphite B for the side bar, new icons and type to compare, and a radial Create to evaluate; "Do not deploy to production." Built on the preview (Part 1, "Visual identity"). My choices: the glyphs, Instrument Sans as the fourth typeface, the fan only on the closed bar.
 

@@ -61,7 +61,7 @@ const order: Demo = (r, k) => {
     const li = g.closest('li')!, h = li.offsetHeight, from = rows().indexOf(li), y0 = e.clientY, all = rows(); let to = from, dy = 0; dragged = false;
     g.setPointerCapture(e.pointerId);
     const shift = () => all.forEach((x, i) => { if (x !== li) x.style.transform = i > from && i <= to ? `translateY(${-h}px)` : i < from && i >= to ? `translateY(${h}px)` : ''; });
-    const mv = (ev: PointerEvent) => { dy = ev.clientY - y0; if (!dragged && Math.abs(dy) < 4) return; if (!dragged) { dragged = true; list.classList.add('is-drag'); li.classList.add('is-lift'); rows().forEach((x) => x.classList.remove('is-ud')); } li.style.transform = `translateY(${dy}px)`; const n = Math.max(0, Math.min(all.length - 1, from + Math.round(dy / h))); if (n !== to) { to = n; shift(); } };
+    const mv = (ev: PointerEvent) => { dy = Math.max(-from * h - 12, Math.min((all.length - 1 - from) * h + 12, ev.clientY - y0)); if (!dragged && Math.abs(dy) < 4) return; if (!dragged) { dragged = true; list.classList.add('is-drag'); li.classList.add('is-lift'); rows().forEach((x) => x.classList.remove('is-ud')); } li.style.transform = `translateY(${dy}px)`; const n = Math.max(0, Math.min(all.length - 1, from + Math.round(dy / h))); if (n !== to) { to = n; shift(); } };
     const end = (ev: PointerEvent) => {
       g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', end); g.removeEventListener('pointercancel', end);
       if (!dragged) return;
@@ -79,7 +79,7 @@ const order: Demo = (r, k) => {
 const swipe: Demo = (r, k) => {
   r.innerHTML = `<ul class="il-list il-swipe">${[0, 1, 2, 3].map((i) => `<li><div class="il-swipe__b" inert><span>Archive</span></div><div class="rowi il-swipe__f">${facePic(FACES[i])}<span class="rowi__t"><b>${NAMES[i]}</b><small>${['Sent the stems over', 'See you at nine', 'Which take?', 'Thank you'][i]}</small></span><details class="il-more"><summary class="icon-btn" aria-label="More for ${NAMES[i]}">${I.more}</summary><div class="menu"><button class="menu__row" type="button" data-arch>Archive</button><button class="menu__row" type="button" data-x>Mark unread</button></div></details></div></li>`).join('')}</ul>`;
   const list = $(r, 'ul'), rows = () => $$(list, 'li'), kept = list.innerHTML;
-  const go = async (li: HTMLElement, x = 0) => { if (li.dataset.out) return; li.dataset.out = '1'; const f = $(li, '.il-swipe__f'); if (x) { f.style.transform = `translateX(${-li.offsetWidth}px)`; await k.go(f, [{ transform: `translateX(${x}px)` }, { transform: `translateX(${-li.offsetWidth}px)` }], k.ms('hover'))?.finished.catch(() => undefined); } else await k.go(li, [{ opacity: 1 }, { opacity: 0 }], k.ms('hover'), { fill: 'forwards' })?.finished.catch(() => undefined); k.flip(rows, () => li.remove(), k.ms('fold')); k.say('Archived'); };
+  const go = async (li: HTMLElement, x = 0) => { if (li.dataset.out) return; li.dataset.out = '1'; const f = $(li, '.il-swipe__f'); if (x) { f.style.transform = `translateX(${-li.offsetWidth}px)`; await k.go(f, [{ transform: `translateX(${x}px)` }, { transform: `translateX(${-li.offsetWidth}px)` }], k.ms('hover'))?.finished.catch(() => undefined); } else await k.go(li, [{ opacity: 1 }, { opacity: 0 }], k.ms('hover'), { fill: 'forwards' })?.finished.catch(() => undefined); const near = li.nextElementSibling ?? li.previousElementSibling, had = li.contains(document.activeElement); k.flip(rows, () => li.remove(), k.ms('fold')); if (had) near?.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true }); k.say('Archived'); };
   list.addEventListener('click', (e) => { const t = e.target as Element, li = t.closest('li')!; if (t.closest('[data-arch]')) void go(li); else if (t.closest('[data-x]')) li.querySelector<HTMLElement>('summary')?.click(); }, { signal: k.signal });
   list.addEventListener('pointerdown', (e) => {
     const f = (e.target as Element).closest<HTMLElement>('.il-swipe__f'); if (!f || (e.target as Element).closest('button, summary, .menu')) return;
@@ -93,7 +93,7 @@ const swipe: Demo = (r, k) => {
 
 const fan: Demo = (r, k) => {
   const seven = [...FACES, null], who = [...NAMES, 'Someone in private'];
-  const one = (id: string, n: number, more: number, label: string) => `<div class="il-ses"><div><b>${label}</b><small>Hosted by ${NAMES[0]}</small></div><button class="il-fan" type="button" data-fan aria-haspopup="dialog" aria-label="${n + more} people in ${label}. See who" style="--n:${n + (more ? 1 : 0)}">${seven.slice(0, n).map((f, i) => `<span class="il-fan__f" style="--i:${i}">${facePic(f)}<em>${who[i]!.split(' ')[0]}</em></span>`).join('')}${more ? `<span class="il-fan__f" style="--i:${n}"><span class="il-fan__m">+${more}</span></span>` : ''}</button></div>`;
+  const one = (id: string, n: number, more: number, label: string) => `<div class="il-ses"><div><b>${label}</b><small>Hosted by ${NAMES[0]}</small></div><button class="il-fan" type="button" data-fan aria-haspopup="dialog" aria-label="${n + more === 1 ? 'One person' : n + more + ' people'} in ${label}. See who" style="--n:${n + (more ? 1 : 0)}">${seven.slice(0, n).map((f, i) => `<span class="il-fan__f" style="--i:${i}">${facePic(f)}<em>${who[i]!.split(' ')[0]}</em></span>`).join('')}${more ? `<span class="il-fan__f" style="--i:${n}"><span class="il-fan__m">+${more}</span></span>` : ''}</button></div>`;
   r.innerHTML = `<div class="il-sess">${one('a', 5, 2, 'Late night recording')}${one('b', 3, 0, 'Writing room')}${one('c', 1, 0, 'Vocals')}</div><dialog class="sheet" aria-labelledby="il-f-h"><header class="sheet__head"><h2 id="il-f-h">In this Session</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close">${I.close}</button></header><div class="sheet__body"><ul class="il-list" data-who></ul></div></dialog>`;
   const d = $<HTMLDialogElement>(r, 'dialog');
   $$(r, '[data-fan]').forEach((b, x) => press(k, b, () => { const n = [6, 3, 1][x]!; $(d, '[data-who]').innerHTML = NAMES.slice(0, n).map((m, i) => `<li><span class="rowi">${facePic(FACES[i])}<span class="rowi__t"><b>${m}</b><small>${i ? ROLES[i] : 'Hosting'}</small></span></span></li>`).join('') + (x ? '' : `<li><span class="rowi">${facePic(null)}<span class="rowi__t"><b>One more person</b><small>They keep their Sessions private</small></span></span></li>`); d.showModal(); }));
@@ -114,7 +114,7 @@ const invite: Demo = (r, k) => {
     at = i; $$(r, '[data-i]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i))); if (!first) k.say(steps[i]![2]);
   };
   const join = async () => { const me = ++run; show(1); await k.wait(1000); if (me === run) show(2); };
-  box.addEventListener('click', (e) => { e.preventDefault(); if ((at === 0 || at === 4) && (e.target as Element).closest('.ms-card__b')) void join(); }, { signal: k.signal });
+  box.addEventListener('click', (e) => { e.preventDefault(); if ((at === 0 || at === 4) && (!e.detail || (e.target as Element).closest('.ms-card__b'))) void join(); }, { signal: k.signal });
   r.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-i]'); if (b) { run++; show(Number(b.dataset.i)); } }, { signal: k.signal }); show(0, true);
   return { async play() { run++; show(0); await k.wait(700); await join(); await k.wait(1000); show(3); } };
 };
@@ -166,7 +166,7 @@ const person: Demo = (r, k) => {
 
 const count: Demo = (r, k) => {
   const T = ['Weekly Active Creatives', 'Sessions this week', 'Sounds published'], D: Record<string, number[]> = { Week: [1284, 96, 212], Month: [3907, 418, 980], Year: [12460, 5031, 11204] };
-  r.innerHTML = `<div class="il-row il-row--l" role="group" aria-label="Range">${Object.keys(D).map((x, i) => `<button class="chip il-chip" type="button" aria-pressed="${!i}" data-r="${x}">${x}</button>`).join('')}<button class="btn-app btn-app--quiet btn-app--sm" type="button" data-one>One more</button></div><div class="il-stats">${T.map((t) => `<div><small>${t}</small><b data-v role="text"></b></div>`).join('')}</div><p class="il-note">Example numbers.</p>`;
+  r.innerHTML = `<div class="il-row il-row--l" role="group" aria-label="Range">${Object.keys(D).map((x, i) => `<button class="chip il-chip" type="button" aria-pressed="${!i}" data-r="${x}">${x}</button>`).join('')}<button class="btn-app btn-app--quiet btn-app--sm" type="button" data-one>One more</button></div><div class="il-stats">${T.map((t) => `<div><small>${t}</small><b data-v></b></div>`).join('')}</div><p class="il-note">Example numbers.</p>`;
   let now = [...D.Week!]; const cells = $$(r, '[data-v]'), f = (n: number) => n.toLocaleString('en-US');
   const show = (to: number[]) => { cells.forEach((c, i) => roll(c, f(to[i]!), k, to[i]! >= now[i]!)); now = [...to]; };
   cells.forEach((c, i) => roll(c, f(now[i]!), k));
