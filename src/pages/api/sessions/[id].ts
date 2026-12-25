@@ -1,46 +1,43 @@
 import type { APIRoute } from 'astro';
 import { actOnSession } from '@/server/open-sessions';
-import { callPeople, pullMe, removeFromCall, roomLock, setRoomLock } from '@/server/discord-link';
+import { pullMe, removeFromCall, setRoomLock } from '@/server/discord-link';
+import { handOver, lockSaid, muteInRoom, refresh, removeGuest, renameSession, resizeSession } from '@/server/session-control';
+import { roomView } from '@/server/session-room';
 import { HttpError, fail, json, readJson } from '@/server/util';
-import { activityOpen } from '@/server/status';
 
 export const prerender = false;
+const PRIVATE = { headers: { 'cache-control': 'private, no-store' } };
 
-/** POST { action: join | leave | accept | decline | remove | cancel | lock | unlock | remove-from-call | pull, userId? }. The host approves each person. */
+/**
+ * POST { action, … }: join | leave | accept | decline | remove | invite | uninvite | accept-invite | decline-invite |
+ * cancel (end), and the room's own controls, the host's alone: lock | unlock | rename {title} | capacity {people} |
+ * mute | unmute | remove {userId | guest} | host {userId}. Every rule is checked on the server; a control answers "ok"
+ * only after Discord did. The answer carries the room as it is now (`room`, null once this member can't see it).
+ */
 export const POST: APIRoute = async ({ locals, request, params }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
-    const body = await readJson<{ action?: unknown; userId?: unknown }>(request);
-    // The host locks or unlocks the call in Discord from here.
-    if (body.action === 'lock' || body.action === 'unlock') return json(await setRoomLock(locals.runtime.env, locals.user, params.id ?? '', body.action === 'lock'));
-    if (body.action === 'pull') return json(await pullMe(locals.runtime.env, locals.user, params.id ?? ''));
-    if (body.action === 'remove-from-call') return json(await removeFromCall(locals.runtime.env, locals.user, params.id ?? '', body.userId));
-    return json(await actOnSession(locals.runtime.env, locals.user, params.id ?? '', body.action, body.userId));
+    const env = locals.runtime.env, user = locals.user, id = String(params.id ?? '').slice(0, 40);
+    const later = (p: Promise<unknown>) => locals.runtime.ctx.waitUntil(p.catch((e) => console.error('session later', e)));
+    const b = await readJson<{ action?: unknown; userId?: unknown; guest?: unknown; title?: unknown; people?: unknown }>(request);
+    if (b.action === 'pull') return json(await pullMe(env, user, id));
+    let out: Record<string, unknown>;
+    if (b.action === 'lock' || b.action === 'unlock') { out = await setRoomLock(env, user, id, b.action === 'lock'); lockSaid(env, user, id, b.action === 'lock', later); }
+    else if (b.action === 'rename') out = await renameSession(env, user, id, b.title, later);
+    else if (b.action === 'capacity') out = await resizeSession(env, user, id, b.people, later);
+    else if (b.action === 'mute' || b.action === 'unmute') out = await muteInRoom(env, user, id, b, b.action === 'mute', later);
+    else if (b.action === 'host') out = await handOver(env, user, id, b.userId, later);
+    else if (b.action === 'remove' && b.guest) out = await removeGuest(env, user, id, b.guest, later);
+    else if (b.action === 'remove-from-call') out = await removeFromCall(env, user, id, b.userId);
+    else { out = await actOnSession(env, user, id, b.action, b.userId); refresh(env, id, later); }
+    return json({ ...out, room: await roomView(env, user, id, 900).catch(() => null) }, PRIVATE);
   } catch (e) { return fail(e); }
 };
 
-/**
- * GET: the Session's state and who Discord says is in its call right now (signed-in members only).
- * `{ state: 'live' | 'soon' | 'ended' | 'gone', locked, members, others }`. An invite-only Session answers 'gone' to
- * anyone outside it, the same as one that does not exist.
- */
+/** GET: the Session as this member may see it, with who Discord says is in the call. `{ state: 'gone' }` for one that isn't there, or isn't theirs to know about. */
 export const GET: APIRoute = async ({ locals, params }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
-    const env = locals.runtime.env, id = String(params.id ?? '').slice(0, 40), t = Date.now();
-    const none = { state: 'gone' as const, locked: null, members: [], others: [] };
-    const row = await env.DB.prepare(`SELECT s.host_user_id, s.visibility, s.status, s.start_at, s.end_at,
-        (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?2 AND j.status = 'accepted') AS inside,
-        (SELECT 1 FROM open_session_invites i WHERE i.session_id = s.id AND i.user_id = ?2) AS invited FROM open_sessions s WHERE s.id = ?1`)
-      .bind(id, locals.user.id).first<{ host_user_id: string; visibility: string | null; status: string; start_at: number; end_at: number | null; inside: number | null; invited: number | null }>().catch(() => null);
-    if (!row || (row.visibility === 'invite' && row.host_user_id !== locals.user.id && !row.inside && !row.invited)) return json(none, { headers: { 'cache-control': 'private, no-store' } });
-    const state = row.status !== 'open' || (row.end_at ?? row.start_at + 4 * 3_600_000) <= t ? 'ended' : row.start_at > t ? 'soon' : 'live';
-    const call = state === 'live' ? await callPeople(env, id).catch(() => null) : null;
-    const lock = state === 'ended' ? null : await roomLock(env, id).catch(() => null);
-    // Someone outside the Session sees only the people whose own setting shows their activity to everyone (the host is named by the listing itself).
-    const insider = row.host_user_id === locals.user.id || !!row.inside;
-    const ok = insider ? () => true : await activityOpen(env);
-    const members = (call?.members ?? []).filter((m) => m.userId === row.host_user_id || ok(m.userId));
-    return json({ state, locked: lock ? lock.locked : null, members, others: insider ? call?.others ?? [] : [] }, { headers: { 'cache-control': 'private, no-store' } });
+    return json((await roomView(locals.runtime.env, locals.user, String(params.id ?? '').slice(0, 40))) ?? { state: 'gone' }, PRIVATE);
   } catch (e) { return fail(e); }
 };

@@ -26,6 +26,10 @@ export function readRecent(uid: string): Recent[] {
 export function forgetRecent(uid: string, href: string) {
   try { localStorage.setItem(key(uid), JSON.stringify(readRecent(uid).filter((r) => r.href !== href))); } catch { /* private mode */ }
 }
+/** Message drafts from before they were kept per account (2026-12-25) belong to nobody in particular. */
+export function dropOldDrafts() {
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^opus\.msg\.draft\.(global$|grp\.|c:)/.test(k)) localStorage.removeItem(k); } } catch { /* private mode */ }
+}
 /** Signing out clears every member's row on this device, and what the heartbeat kept about their presence. */
 export function clearRecent() {
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.') || k.startsWith('opus.msg.draft.') || k.startsWith('opus.draft.') || k.startsWith('opus.qa.'))) localStorage.removeItem(k); } } catch { /* private mode */ }

@@ -88,14 +88,18 @@ A control, name or navigation item is never underlined. What replaced them: colo
 
 Six independent reviews (visual, interaction, mobile, accessibility, engineering, product) inspected without editing; about 30 findings, fixed in one pass. Known and left: example data and comparison fonts are in the build's static files, reachable by hashed name, not secret and never loaded by a product page.
 
-## What reaches production if this is merged without choosing a look
+## On production since the release of 2026-12-25
+
+Every page wears the chosen look (`LOOK_ENABLED` in `features.ts`; sheet at `/look.css`). The section below describes the site with that switch off.
+
+## What is left with the look switched off
 
 Shared fixes only: underlines, one tab surface, "See all" chevrons, larger touch targets, the invitation's states and wording, the quiet button, switches in high contrast. Colour, type, materials and motion stay as today.
 
 ## When a direction is chosen
 
 1. Move the preset's values into `tokens.css` (both themes) and the surviving rules of `look.css` beside their components.
-2. Delete `look.css`, `look-preview.ts`, `/lab/identity`, `src/components/lab/identity`, the lab fonts and the cookie branch in `worker.ts`.
+2. Delete `look.css`, `wear-look.ts`, `look-sheet.ts`, `pages/look.css.ts`, `/lab/identity`, `src/components/lab/identity`, the lab fonts and the cookie branch in `worker.ts`.
 3. Run the checks above, then on a real iPhone (`docs/mobile-device-checklist.md`), then ask for production.
 
 ## Side bar: icons, type and Create (2026-12-25)

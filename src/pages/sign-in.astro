@@ -46,7 +46,9 @@ if (Astro.locals.user && !waiting) return Astro.redirect(invite ? `/clans/invite
 </BaseLayout>
 <script>
   import { mountSignin } from '@/scripts/signin';
+  import { clearRecent } from '@/scripts/recent';
   document.querySelector('[data-signout]')?.addEventListener('click', async () => {
+    clearRecent();
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
     location.reload();
   });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, SIMPLE, TOKENS, LOOK_IDS, cleanValue, decode, encode, look, lookAttrs, lookCss, lookVars, palette, ratio, setValue, valueOf, type LookId, type Theme } from '../src/lib/look.ts';
+import { readFileSync } from 'node:fs';
+import { PICK, PRESETS, SIMPLE, TOKENS, LOOK_IDS, cleanValue, decode, encode, look, lookAttrs, lookCss, lookVars, palette, ratio, setValue, valueOf, type LookId, type Theme } from '../src/lib/look.ts';
 
 const DIRS = ['a', 'b', 'c', 'd', 'e'] as const;
 test('every direction answers every token, in both themes, with a value its control can make', () => {
@@ -58,4 +59,8 @@ test('the three broad sliders move everything they name and nothing else', () =>
   assert.equal(parseFloat(at('heft', 40)['--lk-wHead']!) - parseFloat(was['--lk-wHead']!), 40);
   assert.equal(at('round', 0.5)['--lk-rBub'], parseFloat(was['--lk-rBub']!) / 2 + 'px'); assert.equal(at('round', 0.5)['--lk-railW'], was['--lk-railW']);
   for (const [k] of SIMPLE) assert.ok(TOKENS.some((t) => t.key === k), k);
+});
+test('the browser’s own bars match the canvas of the look Opus wears', () => {
+  const pick = decode(PICK)!, layout = readFileSync(new URL('../src/layouts/BaseLayout.astro', import.meta.url), 'utf8');
+  for (const t of ['dark', 'light'] as const) assert.ok(layout.includes(lookVars(pick, t)['--lk-canvas']!), t);
 });

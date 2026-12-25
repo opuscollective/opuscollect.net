@@ -72,7 +72,7 @@ const ogImage = new URL(image, SITE.url).href;
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={ogImage} />
     </>)}
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="theme-color" content="#121214" />
     {/* From the home screen Opus is an app (Bogo 2026-12-18): no browser bars, the page runs under the status bar
         (every top bar already keeps clear of it with env(safe-area-inset-top)), and the name under the icon is "Opus". */}
     <meta name="mobile-web-app-capable" content="yes" />
@@ -111,7 +111,7 @@ const ogImage = new URL(image, SITE.url).href;
         var t = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
         var d = document.documentElement;
         d.dataset.theme = t; d.dataset.themePref = p;
-        if (t !== 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff');
+        if (t !== 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#fbfbfc');
       })();
     </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />

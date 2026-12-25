@@ -1611,3 +1611,15 @@ html[data-motion='reduced'] .wp__thumb, html[data-motion='off'] .wp__thumb { tra
   .pv--musician .pv__actions { gap: 12px; margin-top: 24px; }
   .world__preview[data-pv='sheet'] .pv:not(.pv--musician) .pv__title h2 { font-size: 32px; }
 }
+
+/* Local time (src/scripts/clock.ts): one line under a city's name. Its room is kept, so nothing moves when it arrives. */
+.ck { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 22px; margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ck[hidden] { display: none; }
+.ck .ph { width: 16px; height: 16px; fill: currentColor; margin-right: -2px; } .ck b { font-weight: var(--fw-title); color: var(--text); }
+.wg__clock.ck { color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45); } .wg__clock.ck b { color: #fff; }
+.wq .ck { margin: -4px 0 10px; }
+[data-clock='time'] { font-variant-numeric: tabular-nums; }
+.wc__where [data-clock] { font-variant-numeric: tabular-nums; }
+.wm-city .ck__part { display: none; }
+.wp__suggest em[data-clock] { font-size: 13px; color: var(--c-fg-dim, var(--text-2)); }
+@media (max-width: 640px) { .wg__clock .ck__part { display: none; } }

@@ -1,418 +1,74 @@
 ---
 /**
- * Open a session, as a short checklist that uses the directory (Bogo 2026-11-29: "find the studio", not "type the
- * studio name"; invite members by their Opus profile "like tagging someone on Instagram"; in person or remote;
- * public means people ask and the host approves). Each step ticks itself when it is answered.
- *
- * Remote and In person are two different processes (Bogo 2026-12-03: "the first thing we were even worrying
- * about is remote or in person"; "remote, you can start a session right away"). The page opens on that one
- * choice; `?kind=remote` is the short one, `?kind=place` finds a studio.
- *
- * Remote is a couple of taps (Bogo 2026-12-03: "you shouldn't have to be reading a bunch of stuff. It should be a
- * couple buttons and then bang, you have a session open"): the name is already filled in, Now is already picked,
- * the Opus Discord is already the place. Everything else waits behind "More options".
+ * Start a Session. The screen is `StartSession.astro`; this page only gathers what it opens with. When the Session is
+ * made the same page becomes its room (src/scripts/session-start.ts), so there is no second page to load.
+ * Addresses that lead here with something already chosen: ?kind=place, ?studio=, ?demo=&request=, ?with=&thread=, ?private=1.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import PlaceSelect from '@/components/business/PlaceSelect.astro';
-import { getMyProfile } from '@/server/profiles';
-import { sessionsReady, invitesReady, MAX_SPOTS } from '@/server/open-sessions';
-import { DISCORD_INVITE } from '@/data/site';
-import { linkOn, myDiscord, myDiscordFace } from '@/server/discord-link';
-import { studioPick } from '@/server/open-sessions';
+import StartSession from '@/components/sessions/StartSession.astro';
+import { getMyProfile, mediaUrl } from '@/server/profiles';
+import { sessionsReady, invitesReady, studioPick } from '@/server/open-sessions';
+import { linkOn, myDiscord, myDiscordFace, warmRooms } from '@/server/discord-link';
+import { likelyPeople } from '@/server/session-room';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { demosReady, sessionSeed } from '@/server/demos';
+import { PLACE_BY_ID } from '@/data/places';
+import { zoneAt } from '@/lib/tz-any';
 import { partnerOf } from '@/server/messages';
-import { mediaUrl } from '@/server/profiles';
 import '@/styles/app.css';
+import '@/styles/sessions.css';
+import '@/styles/room.css';
 export const prerender = false;
 
-const user = Astro.locals.user;
-if (!user) return Astro.redirect('/sign-in?next=/sessions/new');
-const db = Astro.locals.runtime.env.DB;
-const [ready, more, profile] = await Promise.all([sessionsReady(db), invitesReady(db), getMyProfile(db, user.id)]);
+const user = Astro.locals.user, q = Astro.url.searchParams, here = Astro.url.pathname + Astro.url.search;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(here));
+const env = Astro.locals.runtime.env, db = env.DB, on = linkOn(env);
+const demoId = q.get('demo'), withHandle = q.get('with'), chat = q.get('thread'), preId = q.get('studio');
+// Everything at once: none of it needs another's answer.
+const [ready, more, profile, mine, likely] = await Promise.all([
+  sessionsReady(db), invitesReady(db), getMyProfile(db, user.id),
+  on ? myDiscord(env, user.id) : null, likelyPeople(env, user, null, 12).catch(() => []),
+]);
 const live = profile?.status === 'published';
-// Remote sessions in the Opus Discord need the member's own Discord connected (asked here, at their first one).
-const env = Astro.locals.runtime.env;
-const dcOn = linkOn(env);
-const dcMine = dcOn ? await myDiscord(env, user.id) : null;
-const dcFace = dcMine ? await myDiscordFace(env, user.id, dcMine).catch(() => null) : null;
-// One choice first. Before migration 0021 there is no remote, so the page is the in-person form.
-const asked = Astro.url.searchParams.get('kind');
-// Starting a session means a call, right away (Bogo 2026-12-06): no Remote / In person chooser. In person is opened
-// from a studio (`?kind=place`), or from the quiet link under the title.
-const kind: 'remote' | 'place' | null = !more || asked === 'place' ? 'place' : 'remote';
-const remote = kind === 'remote';
-// Opened straight from a studio in World (Bogo 2026-12-03): that studio is already the place.
-const preId = Astro.url.searchParams.get('studio');
-const pre = preId && more && kind === 'place' ? await studioPick(db, preId).catch(() => null) : null;
-// Opened from a Demo ("Start a session", or after accepting a Session request): the Session carries the Demo, and the
-// person it is with is already invited. Nothing here grants access to the Demo's files.
-const demoId = Astro.url.searchParams.get('demo');
-const seed = DEMOS_ENABLED && demoId && more && (await demosReady(db)) ? await sessionSeed(db, user, demoId, Astro.url.searchParams.get('request')).catch(() => null) : null;
-// Opened from a conversation: that person is already chosen, the Session is invite only, and once it exists they are
-// invited through the Session's own invite and it is shown in the conversation. `chat` is only a pointer: the server
-// checks that this member is in it.
-const withHandle = Astro.url.searchParams.get('with'), chat = Astro.url.searchParams.get('thread');
-const other = chat && withHandle && user && more ? await partnerOf(db, user.id, chat).catch(() => null) : null;
-const mate = other ? await db.prepare("SELECT handle, display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND handle = ? AND kind = 'musician' AND status = 'published'").bind(other, withHandle).first<{ handle: string; name: string; photo: string | null }>().catch(() => null) : null;
+const kind = !more || q.get('kind') === 'place' ? 'place' as const : 'remote' as const;
+const partner = async () => {
+  const other = chat && withHandle && more ? await partnerOf(db, user.id, chat) : null;
+  return other ? db.prepare("SELECT handle, display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND handle = ? AND kind = 'musician' AND status = 'published'").bind(other, withHandle).first<{ handle: string; name: string; photo: string | null }>() : null;
+};
+const [face, pre, seed, mate] = await Promise.all([
+  mine ? myDiscordFace(env, user.id, mine).catch(() => null) : null,
+  preId && more && kind === 'place' ? studioPick(env, preId).catch(() => null) : null,
+  // A Session about a Sound carries it, with the person it is with already invited. Nothing here opens the Sound's files.
+  DEMOS_ENABLED && demoId && more ? demosReady(db).then((ok) => (ok ? sessionSeed(db, user, demoId, q.get('request')) : null)).catch(() => null) : null,
+  partner().catch(() => null),
+]);
 const talk = mate ? { chat, invite: { ...mate, photo: mate.photo ? mediaUrl(mate.photo) : null } } : null;
-const justLinked = Astro.url.searchParams.get('discord') === 'connected';
+const can = ready && live;
+const home = PLACE_BY_ID.get(profile?.placeId ?? ''), metro = home ? PLACE_BY_ID.get(home.metroId) ?? home : null;
+const photo = profile?.photoKey ? mediaUrl(profile.photoKey) ?? null : null;
+// While they name it, Opus finds out what the press will need from Discord (it makes nothing).
+if (can && on && mine && kind === 'remote') Astro.locals.runtime.ctx.waitUntil(warmRooms(env, user.id).catch(() => undefined));
 ---
-<BaseLayout title="Open a session" noindex>
+<BaseLayout title="Start a Session" noindex>
   <section class="app">
-    <div class="osn">
-      <h1 class="app__title">{remote ? 'Start session' : kind && more ? 'In-person session' : 'Open session'}</h1>
-      {kind && more && ready && live && <a class="osn__alt osn__back" href={remote ? '/sessions/new?kind=place' : '/sessions/new'}>{remote ? 'In person instead' : 'Remote instead'}</a>}
-      {!ready ? <p class="notice" style="margin-top:24px">Sessions aren’t available right now.</p>
-      : !live ? (
-        <div class="panel" style="margin-top:24px">
-          <h2>Publish your profile to start</h2>
-          <div class="row" style="margin-top:16px"><a class="btn-app" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>
-        </div>
-      ) : !kind ? (
-        <div class="osn__kinds">
-          <a class="osn__kind" href="/sessions/new?kind=remote">
-            <span class="osn__kind-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4.5" height="7" rx="2"/><rect x="16.5" y="13" width="4.5" height="7" rx="2"/></svg></span>
-            <b>Remote</b><small>Start now or pick a time</small>
-          </a>
-          <a class="osn__kind" href="/sessions/new?kind=place">
-            <span class="osn__kind-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.4"/></svg></span>
-            <b>In person</b><small>At a studio, on a date</small>
-          </a>
-        </div>
+    <div class="rm" data-rm="start">
+      <div class="rm__light" aria-hidden="true"><i class={photo ? undefined : 'st-blank'} style={photo ? `background-image:url("${photo}")` : undefined}></i></div>
+      {!can ? (
+        <article class="rm__room"><header class="rm__head"><h1 class="rm__title">{ready ? 'Your page comes first' : 'Sessions aren’t available right now'}</h1>{ready && <p class="rm__line">People see who is hosting before they come in.</p>}</header>
+          {ready && <div class="rm__go"><a class="btn-app rm__cta" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>}</article>
       ) : (
-        <form data-uid={user?.id} class={'osn__form' + (remote ? ' osn__form--quick' : '')} data-session-form data-kind={kind} data-seed={seed ? JSON.stringify(seed) : undefined} data-chat={talk ? JSON.stringify(talk) : undefined} data-more={more ? '' : undefined} novalidate>
-          <section class="osn__step" data-step="what">
-            <h2><i aria-hidden="true"></i>The session</h2>
-            <label class="field"><span class="sr-only">Session name</span><input class="input osn__big" name="title" maxlength="80" required autocapitalize="words" placeholder="Name it: Writing Session, R&B" value={seed ? `${seed.title} Session`.slice(0, 80) : remote ? `${profile.displayName}’s Session`.slice(0, 80) : undefined} /></label>
-            {seed && <p class="osn__demo"><span class="label">Working on</span><a class="link" href={'/sounds/' + seed.id}>{seed.title}</a>{seed.invite && <span class="osn__with">with {seed.invite.name}, invite only</span>}</p>}
-            {talk && <p class="osn__demo"><span class="osn__with">With {talk.invite.name}, invite only</span></p>}
-            {!remote && <label class="field"><span>Goal</span><textarea class="textarea" name="note" maxlength="600" rows="2" placeholder="Producing two R&B records"></textarea></label>}
-            {!remote && <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>}
-          </section>
-
-          {/* In person asks when. Remote starts now; "Later" waits in More options (Bogo 2026-12-04: fewer steps). */}
-          {!remote && <section class="osn__step" data-step="when">
-            <h2><i aria-hidden="true"></i>When</h2>
-            <div class="osn__row" data-later>
-              <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
-              <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
-              <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
-            </div>
-          </section>}
-
-          <section class="osn__step" data-step="where">
-            <h2><i aria-hidden="true"></i>Where</h2>
-            {!remote ? <div data-where="place">
-              {more && <>
-                <div class="osn__find" data-find="studio" data-pre={pre ? JSON.stringify(pre) : undefined}>
-                  <input class="input" type="search" data-q autocomplete="off" placeholder="Search studios on Opus" aria-label="Search studios on Opus" />
-                  <ul class="osn__res" data-res role="list"></ul>
-                </div>
-                <div class="osn__studio" data-studio hidden></div>
-                <input type="hidden" name="studioId" />
-                <p class="osn__alts"><button class="osn__alt" type="button" data-else>Somewhere else</button><a class="osn__alt" href="/business">List your studio</a></p>
-              </>}
-              <div data-manual hidden={more}>
-                <label class="field"><span>City</span><PlaceSelect selected={profile.placeId ?? null} /></label>
-                <label class="field"><span>Place</span><input class="input" name="studio" maxlength="80" placeholder="Studio or room name" /></label>
-                {/* An address is typed only for a place that isn't on Opus; a studio from the directory needs none. */}
-                <label class="field"><span>Address</span><input class="input" name="address" maxlength="200" autocomplete="off" /><small>Only people in the session see this.</small></label>
-              </div>
-            </div>
-            : !dcOn
-            /* Remote Sessions run only in the Opus Collective Discord (Bogo 2026-12-18): no outside call link, ever. Not set up here = it says so and nothing starts. */
-            ? <div data-where="remote" data-needs-link data-off>
-                <div class="osn__dcon" data-dc><i class="dc-mark" aria-hidden="true"></i><span><b>Opus Collective</b><small>Remote Sessions aren’t available right now</small></span></div>
-              </div>
-            : <div data-where="remote" data-discord={DISCORD_INVITE} data-needs-link={dcOn && !dcMine ? '' : undefined}>
-              {/* Remote sessions happen in the Opus Discord (Bogo 2026-12-02/03). It is the answer already, not a button to find. */}
-              {dcOn && !dcMine
-                ? <div data-dc>
-                    <a class="osn__dc" href={'/sessions/connect?next=' + encodeURIComponent('/sessions/new?kind=remote')}><i class="dc-mark" aria-hidden="true"></i><span>Connect Discord</span></a>
-                  </div>
-                : <div class="osn__dcon" data-dc>
-                    <i class="dc-mark" aria-hidden="true"></i>
-                    <span><b>Opus Collective</b>{dcMine && <small>{dcFace && <img src={dcFace} alt="" width="18" height="18" referrerpolicy="no-referrer" />}{justLinked ? 'Connected as' : 'Joining as'} {dcMine.name}</small>}</span>
-                  </div>}
-            </div>}
-          </section>
-
-          {remote
-            ? <details class="osn__more">
-                <summary>More options<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-                <div class="osn__morein">
-                  <div class="field"><span id="osn-when">When</span><div class="osn__chips" role="radiogroup" aria-labelledby="osn-when">
-                    <label class="chip"><input type="radio" name="start" value="now" checked /><span>Now</span></label>
-                    <label class="chip"><input type="radio" name="start" value="later" /><span>Later</span></label>
-                  </div></div>
-                  <div class="osn__row" data-later hidden>
-                    <label class="field"><span>Date</span><input class="input" type="date" name="date" required /></label>
-                    <label class="field"><span>Starts</span><input class="input" type="time" name="time" required /></label>
-                    <label class="field"><span>Ends</span><input class="input" type="time" name="endTime" /></label>
-                  </div>
-                  <label class="field"><span>Looking for</span><input class="input" name="lookingFor" maxlength="60" placeholder="R&B vocalists" /></label>
-                  <div class="osn__find" data-find="people">
-                    <ul class="osn__tags" data-tags role="list"></ul>
-                    <input class="input" type="search" data-q autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
-                    <ul class="osn__res" data-res role="list"></ul>
-                  </div>
-                  <div class="field"><span id="osn-open">Open to</span><div class="osn__chips" role="radiogroup" aria-labelledby="osn-open">
-                    <label class="chip"><input type="radio" name="visibility" value="public" checked /><span>Public</span></label>
-                    <label class="chip"><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label>
-                  </div></div>
-                  <label class="field osn__spots"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
-                </div>
-              </details>
-            : <>
-          <section class="osn__step" data-step="who">
-            <h2><i aria-hidden="true"></i>Who</h2>
-            {more && <>
-              <ul class="osn__tags" data-tags role="list"></ul>
-              <div class="osn__find" data-find="people">
-                <input class="input" type="search" data-q autocomplete="off" placeholder="Invite people on Opus" aria-label="Invite people on Opus" />
-                <ul class="osn__res" data-res role="list"></ul>
-              </div>
-            </>}
-            <label class="field osn__spots"><span>Max people</span><input class="input" type="number" name="spots" min="1" max={MAX_SPOTS} value="4" inputmode="numeric" required /></label>
-          </section>
-
-          {more && <section class="osn__step is-done" data-step="open">
-            <h2><i aria-hidden="true"></i>Open to</h2>
-            <div class="osn__pick" role="radiogroup" aria-label="Open to">
-              <label><input type="radio" name="visibility" value="public" checked /><span><b>Public</b><small>Anyone can ask. You approve each person.</small></span></label>
-              <label><input type="radio" name="visibility" value="invite" /><span><b>Invite only</b><small>Only the people you invite.</small></span></label>
-            </div>
-          </section>}
-            </>}
-
-          <p class="fb__err osn__err" data-err role="alert"></p>
-          <div class="row"><button class={'btn-app btn-app--lg btn-app--block' + (remote ? ' osn__start' : '')} type="submit" data-go>{remote ? 'Start session' : 'Open session'}</button></div>
-        </form>
+        <StartSession uid={user.id} name={profile.displayName} photo={photo} kind={kind} both={more} invites={more} placeId={profile.placeId}
+          title={(seed ? `${seed.title} Session` : `${profile.displayName}’s Session`).slice(0, 80)}
+          tz={zoneAt(metro)} tzPlace={metro?.name ?? null}
+          discord={{ on, name: mine?.name ?? null, face }} likely={likely} closed={q.get('private') === '1'} next={here}
+          seed={seed} seedLine={seed ? { title: seed.title, href: '/sounds/' + seed.id, name: seed.invite?.name ?? null } : null} talk={talk} talkName={talk?.invite.name ?? null} pre={pre} />
       )}
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import { SPECIALTIES } from '@/data/specialties';
-  import { keepForm } from '@/scripts/interact/drafts';
-  const form = document.querySelector<HTMLFormElement>('[data-session-form]');
-  if (form) {
-    const f = (n: string) => form.elements.namedItem(n) as HTMLInputElement | null;
-    const val = (n: string) => f(n)?.value.trim() ?? '';
-    const radio = (n: string) => form.querySelector<HTMLInputElement>(`input[name="${n}"]:checked`)?.value ?? '';
-    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-    const face = (photo: string | null, cls: string) => { const s = el('span', cls + (photo ? '' : ' st-blank')); if (photo) s.style.backgroundImage = `url("${photo}")`; return s; };
-    const invited = new Map<string, { handle: string; name: string; photo: string | null }>();
-    let studio: { id: string; name: string; city: string; photo: string | null } | null = null;
-    const err = form.querySelector<HTMLElement>('[data-err]')!;
-
-    // Remote: the Opus Collective Discord, always (Bogo 2026-12-18). Now or later.
-    const remote = form.dataset.kind === 'remote';
-    const rem = form.querySelector<HTMLElement>('[data-where="remote"]');
-    const startNow = () => remote && radio('start') !== 'later';
-    const go = form.querySelector<HTMLButtonElement>('[data-go]')!, later = form.querySelector<HTMLElement>('[data-later]');
-
-    // Each step ticks itself once it is answered.
-    const tick = () => {
-      const done: Record<string, boolean> = {
-        what: val('title').length >= 3, when: startNow() || (!!val('date') && !!val('time')),
-        where: (remote && !rem?.hasAttribute('data-needs-link')) || !!studio || (!!val('placeId') && !form.querySelector<HTMLElement>('[data-manual]')?.hidden),
-        who: invited.size > 0 || radio('visibility') !== 'invite', open: true,
-      };
-      form.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => s.classList.toggle('is-done', !!done[s.dataset.step!]));
-      if (remote && later) { later.hidden = startNow(); go.textContent = startNow() ? 'Start session' : 'Open session'; }
-    };
-    form.addEventListener('input', tick); form.addEventListener('change', tick);
-
-    // A search box over the directory: studios, or members to invite.
-    const finder = (box: HTMLElement, load: (q: string) => Promise<HTMLElement[]>, opts: { first?: boolean } = {}) => {
-      const q = box.querySelector<HTMLInputElement>('[data-q]')!, res = box.querySelector<HTMLElement>('[data-res]')!;
-      let n = 0, timer = 0;
-      const run = async () => { const mine = ++n; const rows = await load(q.value.trim()).catch(() => []); if (mine === n) res.replaceChildren(...rows); };
-      q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 160); });
-      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); res.querySelector<HTMLElement>('button')?.click(); } });
-      if (opts.first) void run();
-      return { clear: () => { q.value = ''; res.replaceChildren(); }, run };
-    };
-
-    // The word Session is always capitalised in a session's name (Bogo 2026-12-03).
-    const ti = f('title'); ti?.addEventListener('blur', () => { ti.value = ti.value.replace(/\bsession(s?)\b/g, 'Session$1'); });
-    const sBox = form.querySelector<HTMLElement>('[data-find="studio"]'), sCard = form.querySelector<HTMLElement>('[data-studio]');
-    const manual = form.querySelector<HTMLElement>('[data-manual]');
-    if (sBox && sCard) {
-      const setStudio = (s: typeof studio) => {
-        studio = s; f('studioId')!.value = s?.id ?? ''; sBox.hidden = !!s; sCard.hidden = !s; sCard.replaceChildren();
-        if (s) {
-          if (manual) manual.hidden = true;
-          const t = el('span', 'osn__st-t'); t.append(el('b', '', s.name), el('small', '', s.city));
-          const ch = el('button', 'osn__alt', 'Change'); ch.type = 'button'; ch.addEventListener('click', () => { setStudio(null); void sf.run(); });
-          sCard.append(face(s.photo, 'osn__st-img'), t, ch);
-        }
-        tick();
-      };
-      const sf = finder(sBox, async (q) => {
-        const d = (await (await fetch('/api/sessions?studios=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { studios?: NonNullable<typeof studio>[] };
-        if (!d.studios?.length) { if (!q && manual && !studio) manual.hidden = false; return [el('li', 'osn__none', q ? 'No studio by that name on Opus yet.' : 'No studios on Opus near you yet.')]; }
-        return d.studios.map((s) => { const li = el('li'), b = el('button', 'osn__r'); b.type = 'button'; const t = el('span', 'osn__st-t'); t.append(el('b', '', s.name), el('small', '', s.city)); b.append(face(s.photo, 'osn__st-img'), t); b.addEventListener('click', () => setStudio(s)); li.append(b); return li; });
-      }, { first: true });
-      if (sBox.dataset.pre) { try { setStudio(JSON.parse(sBox.dataset.pre)); } catch { /* not a studio */ } }
-      form.querySelector('[data-else]')?.addEventListener('click', () => { if (!manual) return; setStudio(null); manual.hidden = !manual.hidden; tick(); });
-    }
-
-    const pBox = form.querySelector<HTMLElement>('[data-find="people"]'), tags = form.querySelector<HTMLElement>('[data-tags]');
-    // An error in a folded-away field opens More options, so it is never out of sight.
-    const moreBox = form.querySelector<HTMLDetailsElement>('.osn__more');
-    if (pBox && tags) {
-      const draw = () => {
-        tags.replaceChildren(...[...invited.values()].map((p) => {
-          const li = el('li', 'osn__tag'); const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + p.name);
-          x.addEventListener('click', () => { invited.delete(p.handle); draw(); });
-          li.append(face(p.photo, 'osn__face'), el('b', '', p.name), x); return li;
-        }));
-        tick();
-      };
-      tags.addEventListener('opus:draw', draw);
-      const pf = finder(pBox, async (q) => {
-        if (q.length < 2) return [];
-        const d = (await (await fetch('/api/people?q=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { people?: { handle: string; name: string; specialty: string | null; photo: string | null; self: boolean }[] };
-        const rows = (d.people ?? []).filter((p) => !p.self && !invited.has(p.handle));
-        if (!rows.length) return [el('li', 'osn__none', 'Nobody by that name on Opus.')];
-        return rows.map((p) => { const li = el('li'), b = el('button', 'osn__r'); b.type = 'button'; const t = el('span', 'osn__st-t'); t.append(el('b', '', p.name), el('small', '', (p.specialty && (SPECIALTIES as Record<string, { label: string }>)[p.specialty]?.label) || '@' + p.handle)); b.append(face(p.photo, 'osn__face'), t, el('span', 'osn__add', 'Invite'));
-          b.addEventListener('click', () => { invited.set(p.handle, p); pf.clear(); draw(); pBox.querySelector<HTMLInputElement>('[data-q]')!.focus(); }); li.append(b); return li; });
-      });
-    }
-    // Opened from a Demo: the person it is with is already invited, and a Demo that isn't public keeps its Session invite only.
-    type Seed = { id: string; closed: boolean; requestId: string | null; invite: { handle: string; name: string; photo: string | null } | null };
-    let seed: Seed | null = null;
-    try { seed = form.dataset.seed ? (JSON.parse(form.dataset.seed) as Seed) : null; } catch { seed = null; }
-    if (seed?.invite) { invited.set(seed.invite.handle, seed.invite); tags?.dispatchEvent(new Event('opus:draw')); }
-    let talk: { chat: string; invite: NonNullable<Seed['invite']> } | null = null;
-    try { talk = form.dataset.chat ? JSON.parse(form.dataset.chat) : null; } catch { talk = null; }
-    if (talk) { invited.set(talk.invite.handle, talk.invite); tags?.dispatchEvent(new Event('opus:draw')); }
-    // Start session in Quick Actions asks for a private room (?private=1); it can still be made public here.
-    if ((seed && (seed.closed || seed.invite)) || talk || new URLSearchParams(location.search).get('private') === '1') { const inv = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (inv) inv.checked = true; }
-    tick();
-
-    // What was written is still here after an interruption. A form opened for one person or one Sound keeps its own words.
-    const sent = seed || talk ? () => undefined : keepForm(form, form.dataset.uid, 'session.' + (form.dataset.kind ?? ''), ['title', 'note', 'lookingFor']);
-    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault(); err.textContent = '';
-      if (remote && rem?.hasAttribute('data-needs-link')) { err.textContent = rem.hasAttribute('data-off') ? 'Remote Sessions run in the Opus Collective Discord, which isn’t available right now.' : 'Connect Discord to start. Remote Sessions run in the Opus Collective Discord.'; return; }
-      const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: startNow(), date: val('date'), time: val('time'), endTime: val('endTime'), spots: val('spots'),
-        where: remote ? 'remote' : 'place', studioId: studio?.id ?? '', placeId: val('placeId'), studio: val('studio'), address: remote ? '' : studio ? '' : val('address'),
-        visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '' };
-      const typed = !form.querySelector<HTMLElement>('[data-manual]')?.hidden;
-      if (!remote && !studio && !typed) { err.textContent = 'Find the studio, or choose Somewhere else.'; form.querySelector<HTMLInputElement>('[data-find="studio"] [data-q]')?.focus(); return; }
-      if (!typed) { body.placeId = ''; body.studio = ''; }
-      btn.disabled = true;
-      try {
-        const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-        const d = (await r.json().catch(() => ({}))) as { href?: string; error?: string; field?: string; moved?: boolean };
-        // Sessions in the Opus Discord need Discord connected and the Opus server joined: do that, then come back.
-        if (!r.ok && d.field === 'discord') { location.href = '/sessions/connect?next=' + encodeURIComponent('/sessions/new?kind=remote'); return; }
-        if (!r.ok || !d.href) { if (d.field && moreBox?.contains(f(d.field))) moreBox.open = true; if (d.field) f(d.field)?.focus(); throw new Error(d.error || 'Something went wrong. Try again.'); }
-        // Opened from a conversation: the Session is shown there too. If that fails the invitation itself still stands.
-        if (talk) await fetch('/api/messages/' + encodeURIComponent(talk.chat), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'invite', sessionId: d.href.split('/')[2], cid: 'ses-' + d.href.split('/')[2] }) }).catch(() => null);
-        sent();
-        // A session started now puts the host straight into the call: its page opens the Discord app on the voice channel.
-        location.href = d.href + (remote && startNow() && !d.moved ? '?call=1' : '');
-      } catch (x) { err.textContent = (x as Error).message; btn.disabled = false; }
-    });
-  }
+  import { mountStart } from '@/scripts/session-start';
+  const form = document.querySelector<HTMLFormElement>('form[data-start]');
+  if (form) mountStart(form);
 </script>
-
-<style is:global>
-  .osn__with { color: var(--text-2); }
-  .osn__demo { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; font-size: var(--fs-sm, 14px); }
-  .osn__dcon small { display: flex; align-items: center; gap: 6px; }
-  .osn__dcon small img { border-radius: 50%; }
-  .osn__alts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
-  .osn__dc { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 16px; border: 0; border-radius: var(--r-card); background: var(--dc); color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
-  .osn__dc:hover { opacity: .92; }
-  .osn__dc:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .osn__dc { text-decoration: none; }
-  .osn__dc .dc-mark { font-size: 19px; }
-  .osn__dcon { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-card); background: var(--surface-sunken); }
-  .osn__dcon > .dc-mark { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--dc); color: #fff; font-size: 21px; }
-  .osn__dcon span { display: grid; gap: 2px; min-width: 0; } .osn__dcon b { font-weight: 500; } .osn__dcon small { font-size: 13px; line-height: 1.35; color: var(--text-2); }
-  .osn__back { display: inline-block; margin-top: 8px; }
-  .osn__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
-  .osn__kind { display: grid; justify-items: start; gap: 4px; padding: 22px 20px 20px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); text-decoration: none; transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
-  .osn__kind:hover, .osn__kind:focus-visible { background: var(--surface-hover); box-shadow: inset 0 0 0 2px var(--text); outline: none; }
-  .osn__kind-i { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 26px; border-radius: 50%; background: var(--surface-hover); }
-  .osn__kind-i svg { width: 22px; height: 22px; }
-  .osn__kind b { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; } .osn__kind small { font-size: 14px; color: var(--text-2); }
-  /* Remote, the quick way: no numbered steps, no helper lines; a name, two taps and one big button. */
-  .osn__form--quick .osn__step { padding: 0 0 12px; border-top: 0; gap: 0; }
-  .osn__form--quick .osn__step h2 { display: none; }
-  .osn__form--quick .osn__big { min-height: 60px; font-size: 20px; }
-  .osn__form--quick .osn__pick span { padding: 14px 16px; text-align: center; }
-  .osn__form--quick .osn__row { margin-top: 12px; }
-  .osn__more { margin: 18px 0 0; }
-  /* Remote: name, place, one button; everything optional sits under the button. */
-  .osn__form--quick { display: flex; flex-direction: column; } .osn__form--quick > .osn__more { order: 2; } .osn__form--quick .osn__step[data-step='where'] { padding-bottom: 16px; }
-  .osn__more summary { list-style: none; }
-  .osn__more summary::-webkit-details-marker { display: none; }
-  .osn__morein { display: grid; gap: 14px; padding-top: 16px; }
-  .osn__morein .osn__tags { margin-bottom: 8px; }
-  .osn__start { width: 100%; min-height: 54px; font-size: 16px; }
-  .osn__form { counter-reset: osn; } .osn__step { counter-increment: osn; } .osn__step h2 i::before { content: counter(osn); }
-  .osn__dcnote { margin: -4px 0 0; font-size: 13px; color: var(--text-2); }
-  .osn { width: 100%; max-width: 640px; margin-inline: auto; }
-  .osn__form { margin-top: 20px; }
-  .osn__step { display: grid; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
-  .osn__step h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
-  .osn__step h2 i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); font-style: normal; font-size: 13px; color: var(--text-2); transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
-  .osn__step.is-done h2 i { background: var(--text); color: transparent; box-shadow: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E"); background-size: 16px; background-position: center; background-repeat: no-repeat; }
-  .osn .textarea { min-height: 72px; }
-  .osn__big { min-height: 54px; font-size: 18px; }
-  .osn__row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
-  .osn__pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .osn__pick label { position: relative; cursor: pointer; }
-  .osn__pick input { position: absolute; opacity: 0; pointer-events: none; }
-  .osn__pick span { display: grid; gap: 2px; height: 100%; padding: 14px 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); }
-  .osn__pick b { font-weight: 500; } .osn__pick small { font-size: 13px; line-height: 1.35; color: var(--text-2); }
-  .osn__pick input:checked + span { box-shadow: inset 0 0 0 2px var(--text); background: var(--surface-hover); }
-  .osn__pick input:focus-visible + span { outline: var(--focus-ring); outline-offset: 2px; }
-  .osn [data-where], .osn [data-manual] { display: grid; gap: 14px; } .osn [hidden] { display: none; }
-  .osn__res { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; } .osn__res:empty { display: none; }
-  .osn__r { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: var(--r-card); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-  .osn__r:hover, .osn__r:focus-visible { background: var(--surface-hover); }
-  .osn__none { padding: 10px 8px; font-size: 14px; color: var(--text-3); }
-  .osn__st-img { flex: none; width: 72px; aspect-ratio: 3 / 2; border-radius: var(--r-sm); background: var(--surface-sunken) center / cover no-repeat; }
-  .osn__face { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-sunken) center / cover no-repeat; }
-  .osn__st-t { flex: 1; display: grid; gap: 1px; min-width: 0; } .osn__st-t b { font-weight: 500; } .osn__st-t small { font-size: 13px; color: var(--text-3); }
-  .osn__add { padding: 5px 12px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; }
-  .osn__studio { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-strong); }
-  .osn__studio .osn__st-img { width: 108px; }
-  .osn__alt { justify-self: start; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; text-decoration: none; font-weight: var(--fw-ui); }
-  .osn__tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; } .osn__tags:empty { display: none; }
-  .osn__tag { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: var(--r-pill); background: var(--surface-hover); font-size: 14px; }
-  .osn__tag .osn__face { width: 30px; height: 30px; } .osn__tag b { font-weight: 500; }
-  .osn__tag button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--text-2); font-size: 17px; line-height: 1; cursor: pointer; } .osn__tag button:hover { background: var(--line); }
-  .osn__spots { max-width: 160px; }
-  .osn__err { margin: 0 0 12px; font-size: 14px; color: var(--danger); } .osn__err:empty { display: none; }
-  @media (max-width: 520px) { .osn__row { grid-template-columns: 1fr 1fr; } .osn__row > :first-child { grid-column: 1 / -1; } }
-
-  .osn__lede { margin: 10px 0 0; font-size: var(--fs-body); line-height: 1.45; color: var(--text-2); }
-  .osn__chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .osn__form--quick .osn__big { min-height: 64px; padding-inline: 18px; font-size: var(--fs-sec); font-weight: var(--fw-ui); letter-spacing: -0.01em; }
-  .osn__dcon { background: var(--fill); }
-  .osn__start { min-height: 58px; font-size: var(--fs-body); }
-  .osn__more summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 0; border-top: 1px solid var(--line-faint); color: var(--text); font-size: var(--fs-body); font-weight: var(--fw-ui); text-decoration: none; cursor: pointer; }
-  .osn__more summary svg { color: var(--text-3); transition: transform var(--m-fast, .15s) ease; }
-  .osn__more[open] summary svg { transform: rotate(180deg); }
-  .osn__more summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  @keyframes osn-open { from { opacity: 0; transform: translateY(-6px); } }
-  html[data-motion='fluid'] .osn__more[open] .osn__morein { animation: osn-open .22s var(--m-ease, ease-out) both; }
-  .osn__pick span, .osn__studio, .osn__alt + .osn__alt { box-shadow: none; }
-  .osn__pick span { background: var(--fill); }
-  .osn__pick input:checked + span { box-shadow: inset 0 0 0 2px var(--text); }
-  .osn__studio { background: var(--fill); }
-  /* Desktop (Bogo 2026-12-18: centred, and smaller): one 560px column in the middle of the page, ordinary control heights. */
-  @media (min-width: 961px) { .osn { max-width: 560px; margin-inline: auto; } .app__title { font-size: var(--fs-title); } .osn__form--quick .osn__big { min-height: 52px; font-size: var(--fs-body); } .osn__start { min-height: var(--h-ctl-lg); } }
-  @media (max-width: 430px) { .osn__alt { min-height: 44px; display: inline-flex; align-items: center; } }
-</style>

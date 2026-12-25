@@ -217,6 +217,7 @@ const about: Row[] = [
   }
 
   import { bindForm } from '@/scripts/form';
+  import { clearRecent } from '@/scripts/recent';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; opusGuide?: { reset: () => Promise<void> | void } } }
   const pw = document.querySelector<HTMLFormElement>('[data-password]')!;
   bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); pw.closest('dialog')?.close(); window.opusToast?.('Password updated. Other devices were signed out'); } });
@@ -230,7 +231,7 @@ const about: Row[] = [
     else { b.disabled = false; const d = r ? await r.json().catch(() => null) as { error?: string } | null : null; if (out) out.textContent = d?.error ?? 'That didn’t work. Try again.'; }
   });
   const del = document.querySelector<HTMLFormElement>('[data-delete]')!;
-  bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { location.href = '/?deleted=1'; } });
+  bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { clearRecent(); location.href = '/?deleted=1'; } });
 
   // Status: the member's note and their Online switch (src/server/status.ts).
   const st = document.querySelector<HTMLElement>('[data-status-form]'), sf = document.querySelector<HTMLFormElement>('[data-status-form]');

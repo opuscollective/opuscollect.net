@@ -193,7 +193,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 
 <script>
   const rail = document.querySelector<HTMLElement>('#app-rail');
-  // A look being tried (preview and local builds only; nothing on production wears one) brings its own icons and Create.
+  // The look Opus wears (src/server/wear-look.ts) brings its own icons and Create.
   if (document.documentElement.dataset.look) void import('@/scripts/lab/nav-lab');
   // Liquid Glass side bar (Bogo 2026-12-17): where you are is one lens that covers the row and travels to the next
   // place. It is a real element, so it glides in every browser. When the page changes inside a view transition

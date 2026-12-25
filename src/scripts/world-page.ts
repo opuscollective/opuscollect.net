@@ -26,6 +26,7 @@ import { motion } from '@/lib/motion';
 import type { WorldStats } from '@/lib/world';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
+import { fillClocks } from '@/scripts/clock';
 import { kmBetween } from '@/lib/geo-place';
 import { countryName } from '@/data/places';
 import './play-preview';
@@ -662,7 +663,7 @@ export async function initWorld(root: HTMLElement) {
         results.innerHTML = tilesHtml(nearest); lastIds = '';
         results.hidden = false; decorate(root);
         count.textContent = filtered ? `No matches in ${place.name} yet. Nearest:` : 'Nearest to here';
-        if (!filtered) { quietBox.innerHTML = quietHtml(place.name, 0); quietBox.hidden = false; results.before(quietBox); }
+        if (!filtered) { quietBox.innerHTML = quietHtml(place.name, 0, place); void fillClocks(quietBox); quietBox.hidden = false; results.before(quietBox); }
         empty.hidden = true;
       } else if ((inArea() || nearPlace() || inReach()) && anywhere.length) {
         const near = nearbyCities(anywhere);
@@ -691,7 +692,7 @@ export async function initWorld(root: HTMLElement) {
   const QUIET_MAX = 6;
   let liveTotal = 0;
   const quietBox = document.createElement('div'); quietBox.hidden = true; results.after(quietBox);
-  function quietHtml(name: string, here: number): string {
+  function quietHtml(name: string, here: number, clock?: Town): string {
     const at = place;
     const group = (ls: Listing[]) => {
       const m = new Map<string, { name: string; lat: number; lng: number; n: number }>();
@@ -707,7 +708,7 @@ export async function initWorld(root: HTMLElement) {
       row('button type="button" data-quiet="share"', `Invite someone from ${name}`, ''),
     ].filter(Boolean);
     quietCities = cities;
-    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3><ul role="list">${rows.join('')}</ul></section>`;
+    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3>${clock ? `<p class="ck" data-clock="full" data-at="${clock.lat},${clock.lng}"></p>` : ''}<ul role="list">${rows.join('')}</ul></section>`;
   }
   let quietCities: { name: string; lat: number; lng: number }[] = [];
   root.addEventListener('click', (e) => {
@@ -747,7 +748,7 @@ export async function initWorld(root: HTMLElement) {
       guideSig = sig;
       guideShelves = g.shelves;
       const region = ed?.region ?? (known ? [known.city.region, known.city.countryName].filter(Boolean).join(', ') : '');
-      guide.innerHTML = cityGuideHeader(g, { region, entry: ed, followId: known?.id })
+      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id })
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
         + g.shelves.map((sh, i) => {
           // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14); "See all" only when more than fit.
@@ -763,6 +764,7 @@ export async function initWorld(root: HTMLElement) {
         + (g.total >= QUIET_MAX ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : quietHtml(g.name, g.total));
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
+      void fillClocks(guide);
       cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
       if (cityHead) {
         cityHead.remove();
@@ -991,8 +993,9 @@ export async function initWorld(root: HTMLElement) {
     if (!sugItems.length) { closeSuggest(); return; }
     sug.innerHTML = sugItems.map((s, i) => {
       const detail = s.type === 'place' ? `${s.detail}${s.count ? ` · ${s.count} on Opus` : ''}` : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
-      return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em>${KIND_LABEL[s.type]}</em></li>`;
+      return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em${s.type === 'place' ? ` data-clock="time" data-at="${s.lat},${s.lng}"` : ''}>${KIND_LABEL[s.type]}</em></li>`;
     }).join('');
+    void fillClocks(sug);
     sug.hidden = false; q.setAttribute('aria-expanded', 'true'); sugIndex = -1;
     if (was >= 0 && was < sugItems.length) highlight(was);
   }
@@ -1339,6 +1342,7 @@ export async function initWorld(root: HTMLElement) {
     tpl.innerHTML = previewHtml(d.listing, d.detail);
     const next = tpl.content.firstElementChild as HTMLElement | null;
     if (next) {
+      void fillClocks(next);
       keepPicture(pvBody.querySelector('.pv__hero'), next.querySelector('.pv__hero'));
       keepPicture(pvBody.querySelector('.pv__wash'), next.querySelector('.pv__wash'));
       // Known now (cached, or it landed with the profile): drawn before the card is shown, so nothing grows in.

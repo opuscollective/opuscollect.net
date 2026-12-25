@@ -2,7 +2,7 @@
  * The Worker's side of the Discord listener (src/server/gateway-room.ts). Every call is short and may fail quietly:
  * whoever asked then falls back to asking Discord directly, as before the listener existed.
  */
-import type { VoicePerson } from '@/lib/discord-gateway';
+import type { ChannelFact, VoicePerson } from '@/lib/discord-gateway';
 
 /** A look at a live Session keeps the listener awake this much longer (the timer renews it every five minutes). */
 export const WANT_MS = 7 * 60_000;
@@ -18,14 +18,28 @@ export async function wantGateway(env: Env, guild: string, ms = WANT_MS): Promis
   await stub(env).fetch('https://gw/gw/want?' + wish(guild, ms), { headers: head, signal: AbortSignal.timeout(1500) as never }).catch(() => undefined);
 }
 
-/** Who Discord says is in this voice channel, from the listener. Null = it has no picture yet (asleep, connecting, refused). */
-export async function gatewayRoom(env: Env, guild: string, channel: string): Promise<VoicePerson[] | null> {
+/**
+ * Who Discord says is in this voice channel, from the listener, and the channel itself: `ch` = its name, size and lock as Discord has them now (null = not known), `gone`
+ * = the listener was told it was removed. Null = no picture yet.
+ */
+export async function gatewayLook(env: Env, guild: string, channel: string): Promise<{ people: VoicePerson[]; ch: ChannelFact | null; gone: boolean } | null> {
   if (!gatewayOn(env)) return null;
   try {
     const r = await stub(env).fetch('https://gw/gw/room?c=' + encodeURIComponent(channel) + '&' + wish(guild, WANT_MS), { headers: head, signal: AbortSignal.timeout(1500) as never });
-    const j = (await r.json()) as { ready?: boolean; people?: VoicePerson[] };
-    return j.ready && Array.isArray(j.people) ? j.people : null;
+    const j = (await r.json()) as { ready?: boolean; people?: VoicePerson[]; ch?: ChannelFact | null; gone?: boolean };
+    return j.ready && Array.isArray(j.people) ? { people: j.people, ch: j.ch ?? null, gone: j.gone === true } : null;
   } catch { return null; }
+}
+/** Discord confirmed a change Opus made to a channel: the listener's picture follows at once, before Discord's own event arrives. */
+export async function tellGateway(env: Env, guild: string, channel: string, f: Partial<ChannelFact>): Promise<void> {
+  if (!gatewayOn(env)) return;
+  const q = 'c=' + encodeURIComponent(channel) + (f.name !== undefined ? '&name=' + encodeURIComponent(f.name) : '') + (f.limit !== undefined ? '&limit=' + f.limit : '') + (f.locked !== undefined ? '&locked=' + (f.locked ? 1 : 0) : '');
+  await stub(env).fetch('https://gw/gw/channel?' + q, { headers: head, signal: AbortSignal.timeout(1500) as never }).catch(() => undefined);
+}
+/** Something about this room changed on Opus (someone joined, a new host): its open pages ask again. */
+export async function nudgeRoom(env: Env, channel: string): Promise<void> {
+  if (!gatewayOn(env)) return;
+  await stub(env).fetch('https://gw/gw/nudge?c=' + encodeURIComponent(channel), { headers: head, signal: AbortSignal.timeout(1500) as never }).catch(() => undefined);
 }
 
 export interface GatewayStatus { state: 'connected' | 'connecting' | 'asleep' | 'failed' | 'off'; reason: string; since: number; inVoice: number; /** Automatic status: reading presence now, refused by Discord, or not in use. */ presence?: 'on' | 'refused' | 'idle'; watching?: number }
