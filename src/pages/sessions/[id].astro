@@ -56,6 +56,9 @@ const closed = s.status === 'canceled' ? 'Canceled' : s.past ? 'Ended' : '';
 const inside = seat.role === 'host' || seat.role === 'accepted';
 const dcCall = s.remote && onDiscord(seat.address);
 const hostFirst = s.host.name.split(' ')[0];
+// Over, not canceled: the people who were in it can go on talking. Offered to them alone, and never to message yourself.
+const ended = closed === 'Ended';
+const after = (id: string) => ended && inside && id !== user?.id;
 ---
 <BaseLayout title={s.title} description={`${s.title} · ${s.when} · ${s.city}`} noindex>
   {user && user.id !== s.host.userId && !s.past && s.status === 'open' && !s.inviteOnly && <RecentMark uid={user.id} kind="session" href={s.href} title={s.title} sub={s.host.name} img={s.host.photo} />}
@@ -114,12 +117,13 @@ const hostFirst = s.host.name.split(' ')[0];
 
         {/* Who is in the Session: the host first, then everyone the host let in. Being in the Session is not the same as being in the call. */}
         <section class="os__sec os__people" aria-labelledby="os-people">
-          <h2 id="os-people">{liveNow ? 'In this Session' : 'Who is coming'} <small>{s.taken + 1} of {s.spots + 1}{open && !s.inviteOnly && s.left <= 0 ? ' · Full' : ''}</small></h2>
+          <h2 id="os-people">{liveNow || ended ? 'In this Session' : s.status === 'canceled' ? 'Who was coming' : 'Who is coming'} <small>{s.taken + 1} of {s.spots + 1}{open && !s.inviteOnly && s.left <= 0 ? ' · Full' : ''}</small></h2>
           <ul role="list" class="os__circles">
-            <li data-uid={s.host.userId}><Person name={s.host.name} href={'/' + s.host.handle} photo={s.host.photo} line="Host" size="lg" stack /></li>
+            <li data-uid={s.host.userId}><Person name={s.host.name} href={'/' + s.host.handle} photo={s.host.photo} line="Host" size="lg" stack />{after(s.host.userId) && <button class="os__rm" type="button" data-message-handle={s.host.handle} aria-label={'Message ' + s.host.name}>Message</button>}</li>
             {seat.going.map((p) => (
               <li data-uid={p.userId}><Person name={p.name} href={'/' + p.handle} photo={p.photo} line={p.userId === user?.id ? 'You' : null} size="lg" stack />
                 {seat.role === 'host' && open && <button class="os__rm" type="button" data-sheet-open="os-sheet" data-confirm-act="remove" data-confirm-user={p.userId} data-confirm-title={'Remove ' + p.name.split(' ')[0] + '?'} data-confirm-text="They leave the Session and the call, and their spot opens up." data-confirm-go="Remove">Remove</button>}
+                {after(p.userId) && <button class="os__rm" type="button" data-message-handle={p.handle} aria-label={'Message ' + p.name}>Message</button>}
               </li>
             ))}
           </ul>
@@ -132,7 +136,7 @@ const hostFirst = s.host.name.split(' ')[0];
           <dl class="os__facts">
             <div><dt>When</dt><dd>{s.when}</dd></div>
             <div><dt>Where</dt><dd>{studio ? <a class="link" href={'/studios/' + studio.handle}>{studio.name}, {s.city}</a> : s.remote ? 'Remote' + (s.city ? ' · ' + s.city : '') : [s.studio, s.city].filter(Boolean).join(' · ')}</dd></div>
-            <div><dt>Open to</dt><dd>{s.inviteOnly ? 'Invited people only' : lock?.locked ? 'Locked: no new requests' : 'Anyone can ask'}</dd></div>
+            {!closed && <div><dt>Open to</dt><dd>{s.inviteOnly ? 'Invited people only' : lock?.locked ? 'Locked: no new requests' : 'Anyone can ask'}</dd></div>}
             {demo && <div><dt>Working on</dt><dd><a class="link" href={demo.href}>{demo.title}</a></dd></div>}
           </dl>
           {s.note && <p class="os__note">{s.note}</p>}
@@ -414,6 +418,8 @@ const hostFirst = s.host.name.split(' ')[0];
   .os__warn { margin-top: 10px; color: var(--text-2); }
   .os__circles li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; }
   .os__rm { min-height: 32px; white-space: nowrap; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text-2); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+  /* Drawn small, reached easily: the target is 44px whatever the button looks like. */
+  .os__rm { position: relative; } .os__rm::after { content: ''; position: absolute; inset: -6px -4px; }
   .os__rm:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   @media (hover: hover) { .os__rm:hover { color: var(--text); } }
   .os__in .person__pic, .os__people [data-in-call] .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
