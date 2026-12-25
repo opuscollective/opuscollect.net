@@ -7,6 +7,7 @@
  * too few people means a shorter list, never padding.
  */
 import { publicMusicians, revokedOwners } from './directory';
+import { mutualCounts } from './overlap';
 import { SPECIALTIES } from '@/data/specialties';
 import type { MusicianListing } from '@/types/directory';
 
@@ -54,8 +55,8 @@ export async function newInCity(env: Env, userId: string, max = 4, t = Date.now(
 
 export async function suggestions(env: Env, userId: string, max = 4): Promise<PersonCard[]> {
   const db = env.DB;
-  const [people, own, conns, blocks] = await Promise.all([
-    revokedOwners(env).then((h) => publicMusicians(db, undefined, h)), owners(db),
+  const [revoked, people, own, conns, blocks] = await Promise.all([
+    revokedOwners(env), revokedOwners(env).then((h) => publicMusicians(db, undefined, h)), owners(db),
     db.prepare("SELECT requester_id AS a, addressee_id AS b, status FROM connections WHERE status IN ('pending', 'accepted') LIMIT 20000").all<{ a: string; b: string; status: string }>(),
     db.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(userId).all<{ a: string; b: string }>(),
   ]);
@@ -69,12 +70,15 @@ export async function suggestions(env: Env, userId: string, max = 4): Promise<Pe
     (friends.get(c.a) ?? friends.set(c.a, new Set()).get(c.a)!).add(c.b);
     (friends.get(c.b) ?? friends.set(c.b, new Set()).get(c.b)!).add(c.a);
   }
-  for (const b of blocks.results) { skip.add(b.a); skip.add(b.b); }
+  const hidden = new Set(revoked);
+  for (const b of blocks.results) { skip.add(b.a); skip.add(b.b); hidden.add(b.a === userId ? b.b : b.a); }
   const mine = friends.get(userId) ?? new Set<string>();
   const myCity = me?.metro?.name ?? me?.location.city ?? '', myGenres = new Set(me?.genres ?? []);
-  return people.filter((m) => !skip.has(userOf(m)) && userOf(m)).map((m) => {
+  const candidates = people.filter((m) => !skip.has(userOf(m)) && userOf(m));
+  const mutuals = await mutualCounts(env, candidates.map((m) => ({ userId: userOf(m), profileId: m.id })), { friends, mine, hidden });
+  return candidates.map((m) => {
     const c = card(m);
-    const mutual = [...(friends.get(userOf(m)) ?? [])].filter((u) => mine.has(u)).length;
+    const mutual = mutuals.get(userOf(m)) ?? 0;
     const shared = m.genres.filter((g) => myGenres.has(g));
     const sameCity = !!myCity && c.city === myCity;
     const reasons = sameCity || mutual || shared.length;
