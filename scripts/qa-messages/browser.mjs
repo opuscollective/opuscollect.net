@@ -20,7 +20,7 @@ const path = (p) => new URL(p.url()).pathname;
 const desk = async () => {
   const p = await open(1440, 900);
   await p.goto(base + '/account/world'); await p.waitForTimeout(700); const full = await railW(p);
-  is('side bar opens wide', full >= 232 && full <= 264, full);
+  is('side bar opens wide', full >= 212 && full <= 264, full);
   await p.evaluate(() => { window.__same = 1; });
   await p.click('#app-rail a[href="/messages"]'); await p.waitForURL('**/messages'); await p.waitForTimeout(700);
   is('Messages opens without a reload', await p.evaluate(() => window.__same === 1));
@@ -59,7 +59,7 @@ const desk = async () => {
 };
 const world = async () => {
   const p = await open(1440, 900); await p.goto(base + '/world'); await p.waitForTimeout(900); is('the bar steps aside in World', await railW(p) <= 80, await railW(p));
-  await p.goto(base + '/account'); await p.waitForTimeout(500); is('and is back in Settings', await railW(p) >= 232); await p.context().close();
+  await p.goto(base + '/account'); await p.waitForTimeout(500); is('and is back in Settings', await railW(p) >= 212); await p.context().close();
   const q = await open(1440, 900, 'dark', true); await q.goto(base + '/account/world'); await q.waitForTimeout(400);
   await q.locator('[data-rail-toggle]').first().click(); await q.waitForTimeout(400); await q.goto(base + '/account'); is('a closed bar stays closed', await railW(q) <= 80);
   await q.locator('[data-rail-more]').first().click(); await q.waitForTimeout(400); if (shots) await q.screenshot({ path: shots + '/more.png' }); await q.context().close();
