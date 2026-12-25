@@ -1,0 +1,8 @@
+---
+/** What Discord or Spotify said on the way back (`?note=`), at the top of the pane, where it is seen first. */
+const note = (Astro.url.searchParams.get('note') ?? '').slice(0, 160);
+---
+{note && <p class="dcc__note" role="alert">{note}</p>}
+<style>
+  .dcc__note { margin: 20px 0 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); box-shadow: inset 3px 0 0 var(--danger); font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
+</style>

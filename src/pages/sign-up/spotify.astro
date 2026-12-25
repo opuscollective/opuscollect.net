@@ -16,7 +16,7 @@ if (!pending) return Astro.redirect('/sign-up?note=' + encodeURIComponent('That 
 ---
 <BaseLayout title="Join with Spotify" noindex assistant={false} messages={false} hideFooter>
   <AuthFrame>
-    <h1 class="au__t">Welcome, {pending.name}.</h1>
+    <h1 class="au__t">Welcome, {pending.name}</h1>
     <p class="au__lead">Add your email. We’ll send a code to confirm it.</p>
     <form class="au__form" data-sp-join novalidate>
       <label class="field"><span>Email</span>
@@ -26,7 +26,7 @@ if (!pending) return Astro.redirect('/sign-up?note=' + encodeURIComponent('That 
       <button class="btn-app btn-app--lg btn-app--block" type="submit">Create account</button>
       <p class="au__fine">Connecting Spotify doesn’t verify you or make you an artist page’s owner.</p>
     </form>
-    <p class="au__alt">Already a member? <a href="/sign-in">Sign in</a>, then connect Spotify in Settings.</p>
+    <p slot="foot">Already a member? <a href="/sign-in">Sign in</a>, then connect Spotify in Settings.</p>
   </AuthFrame>
 </BaseLayout>
 <script>

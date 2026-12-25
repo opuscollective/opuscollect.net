@@ -23,7 +23,7 @@ async function sendToKit(env, record, interest) {
   const formId = env.KIT_FORM_ID || KIT_FORM_ID;
   const params = new URLSearchParams();
   params.set('email_address', record.email);
-  params.set('fields[first_name]', record.name);
+  if (record.name) params.set('fields[first_name]', record.name);
   // Saved only if you create custom fields with these exact keys in Kit.
   params.set('fields[role]', record.role);
   if (record.artist_name) params.set('fields[artist_name]', record.artist_name);
@@ -61,7 +61,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   // Bots fill the hidden "website" field; quietly accept and drop them.
   if (clean(body.website, 200)) return json({ ok: true });
 
-  const name = clean(body.name, 120);
+  const name = clean(body.name, 120); // optional: Request access asks for the email alone (Bogo 2026-12-25), the rest is onboarding's
   const email = clean(body.email, 200).toLowerCase();
   const role = ROLES.includes(body.role) ? body.role : 'Other';
   const artist_name = clean(body.artist_name, 120);
@@ -70,7 +70,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const interest = INTERESTS.includes(body.interest) ? body.interest : 'membership';
   const consent = body.consent === 'on' || body.consent === true || body.consent === 'true';
 
-  if (!name) return json({ error: 'Please add your name.' }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Please use a valid email.' }, 400);
   if (!consent) return json({ error: 'Please tick the box so we can email you.' }, 400);
 

@@ -107,10 +107,10 @@ const person = { email: uniq('half') + '@example.test' };
   await p.goto(BASE + '/works/mine'); await shot(p, 'deep-signed-out');
   check(/sign-in\?next=%2Fworks%2Fmine|sign-in\?next=\/works\/mine/.test(p.url()), 'deep link goes to sign-in with next', p.url());
   await p.click('[data-topw]').catch(() => {});
-  await p.fill('[data-s3] input[name=email]', person.email); await p.fill('[data-s3] input[name=password]', 'wrong password!!');
-  await p.click('[data-s3] button[type=submit]'); await p.waitForFunction(() => document.querySelector('[data-msg3]')?.textContent?.trim());
-  check(/match|wrong|incorrect/i.test(await p.locator('[data-msg3]').innerText()), 'wrong password said plainly', await p.locator('[data-msg3]').innerText());
-  await p.fill('[data-s3] input[name=password]', PW); await p.click('[data-s3] button[type=submit]');
+  await p.fill('[data-si-form] input[name=email]', person.email); await p.fill('[data-si-form] input[name=password]', 'wrong password!!');
+  await p.click('[data-si-form] [data-si-go]'); await p.waitForFunction(() => document.querySelector('[data-si-form] [data-si-msg]')?.textContent?.trim());
+  check(/match|wrong|incorrect/i.test(await p.locator('[data-si-form] [data-si-msg]').innerText()), 'wrong password said plainly', await p.locator('[data-si-form] [data-si-msg]').innerText());
+  await p.fill('[data-si-form] input[name=password]', PW); await p.click('[data-si-form] [data-si-go]');
   await p.waitForURL(/works\/mine/, { timeout: 10000 }).catch(() => {});
   check(/\/works\/mine/.test(p.url()), 'after sign-in returns to the deep link', p.url());
   await api(c, '/api/auth/logout', {});
@@ -122,13 +122,13 @@ const person = { email: uniq('half') + '@example.test' };
   }
   // emailed-code sign-in path
   await p.goto(BASE + '/sign-in'); await p.waitForSelector('[data-signin-mount] form:not([hidden])');
-  if (await p.isVisible('[data-s3]')) await p.click('[data-tocode]');
-  await p.fill('[data-s1] input[name=email]', person.email); await p.click('[data-s1] button[type=submit]');
-  await p.waitForSelector('[data-dev]:not([hidden])', { timeout: 8000 }).catch(() => {});
-  const dev = (await p.textContent('[data-dev]').catch(() => '')) || '';
+  if (await p.isVisible('[data-si-pw]')) await p.click('[data-si-switch]');
+  await p.fill('[data-si-form] input[name=email]', person.email); await p.click('[data-si-form] [data-si-go]');
+  await p.waitForSelector('[data-si-dev]:not([hidden])', { timeout: 8000 }).catch(() => {});
+  const dev = (await p.textContent('[data-si-dev]').catch(() => '')) || '';
   const code6 = dev.match(/\d{6}/)?.[0];
   check(!!code6, 'emailed-code sign-in shows the preview code', dev);
-  if (code6) { await p.locator('[data-s2] .otp input').fill(code6); await p.waitForURL((u) => !/sign-in/.test(u.pathname), { timeout: 10000 }).catch(() => {}); }
+  if (code6) { await p.locator('[data-si-code] .otp input').fill(code6); await p.waitForURL((u) => !/sign-in/.test(u.pathname), { timeout: 10000 }).catch(() => {}); }
   check(!/sign-in/.test(p.url()), 'code sign-in lands in the app', p.url());
   await api(c, '/api/auth/logout', {});
   // forgot / reset

@@ -271,6 +271,19 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Simulated Discord for tests**: `DISCORD_API_MOCK` (loopback only) with `scripts/qa-sessions/mock-discord.mjs` (REST and the Gateway); `verify-live.mjs` (124 checks, `SLEEP=1` adds the nine-minute go-to-sleep check), `shoot-live.mjs`. Never verified against real Discord.
 - Bogo 2026-12-15 05:05Z: "no more making previews. Push everything to production." Sign-in, access, privacy and payment changes still get an independent review first.
 
+## Sign-in family, refined (Bogo 2026-12-24, two briefs; thread "Refine the sign-in experience"; PREVIEW ONLY until he approves; where it differs from "Glass and Horizon" below, this wins)
+- His words: "it doesn't matter what screen this is on, Opus still looks good"; then "combining legacy simplicity with the new atmospheric identity": the first sign-in's light heading, left-aligned type and dark recessed field, the Earth, Atmospheric Black and Geist. No underlines, no marketing copy, no "or".
+- **Four compositions await his pick**: `?d=a|b|c|d` on any real sign-in screen, or `/lab/sign-in` (preview and local only). A Legacy Atmospheric (the card), B Borderless, **C Refined Hybrid (what `auth.css` draws, and what ships if nothing is picked)**, D the planet beside the form with the button inside the field. A, B and D are only overrides in `src/styles/lab/auth-directions.css`. After the pick: fold it into `auth.css`, then delete that sheet, the script in `AuthFrame.astro` and the unused `auth-still-side-*` pictures.
+- **Files**: `src/styles/auth.css` (`.auk` = type, fields and buttons, also used by the popup; `.au--world` = the place), `src/lib/auth-earth.ts` (shader and opening frames), `src/scripts/auth-globe.ts`, `AuthFrame.astro` (slot `foot`), `src/lib/signin-html.ts` + `src/scripts/signin.ts`, `src/lib/auth-entry.ts`.
+- **The picture is the design; motion is a detail.** After changing the shader run `node scripts/make-auth-earth.mjs --stills`, or the still and the live canvas stop matching.
+- **Two layout rules**: the top of the form belongs to the screen (`--top`), never to what the form holds, so nothing jumps between screens; the planet hangs from the form (`--rise`), so its bright edge never runs behind a control. Phones have no card. Check 320 to 5120 wide, short windows and a phone on its side.
+- **Email first.** One field and Continue; the password field is in the form but folded (never `hidden`, so password managers still see it; if one fills it, it opens). Switching never sends anything and keeps the email. Someone who last used a password here finds it open (`opus.signin.way`). Production without an email provider opens on the password.
+- **Nothing says who has an account**: codes and reset links are written and emailed after the answer (`Ctx.later`), the code screen says "If you have an account", and `register` asks for the invitation before it looks at the email. Limits, invitations, 18+ consent and account linking are unchanged.
+- **Request access** asks for an email and consent only (the name is optional on the server); "I have an invitation code" is the second button. `/sign-up?ask=1`.
+- **Discord first only for someone who came from Discord** (`?from=discord`, a discord.com referrer, or the `opus_from` cookie for a week). Discord is never the only way.
+- Checks: `scripts/qa-signin/verify.mjs` (96, with `seed.sql`), `tests/auth-entry.test.ts`, `tests/waitlist.test.ts`. Local Chromium only. Not verified: Safari, a real iPhone, real Discord, a real email.
+- My choices, unconfirmed: dropping the name, the arrow button in D, "Join Opus" for the invitation code screen, 30 seconds before a new code. Not possible yet: changing a mistyped email after the account is made.
+
 ## Sign-in family: Glass and Horizon (Bogo 2026-12-15, his final pick; thread "Refine sign-in with the World globe")
 - "The sign-in page is the first glimpse of the world. Signing in is entering it." **Glass and Horizon is Opus's signature authentication design language** (his words): keep it for these screens and future brand applications, and **do not spread glass effects through the main platform**.
 - `AuthFrame.astro` (sign-in, sign-up, invitation, forgot / reset, verify) is one centred pane of glass over World's planet. In the pane: the Opus symbol (64px, 56 on phones), one heading ("Sign in to Opus" on `/sign-in`; "Join Opus" with "Enter your invitation code to get started." on invitation sign-up), the form. **No brand statement on these screens** ("The future is in the making." stays on the entrance and elsewhere), no second column.
@@ -458,6 +471,10 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
 
 # Part 2 — Reference and decision history
+
+- 2026-12-24 (6:33 PM CT): Bogo's second sign-in brief: the simplicity of the first Opus sign-in with the new atmosphere, email code first, and four distinct directions to compare. Built on the preview (Part 1, "Sign-in family, refined"); awaiting his pick. Supersedes the glass comparison and the bottom-of-pane horizon.
+
+- 2026-12-24 (evening CT): Bogo's sign-in refinement brief: any screen including ultra-wide, a lower horizon, compact glass, no underlines, email-first against Discord-first, the whole family in one system. Built on a preview (Part 1, "Sign-in family, refined"); production waits for his word.
 
 - 2026-12-24 (5:39 PM CT): Bogo asked for the Discord to be prepared for early access as "an extension of Opus". Built on a branch (Part 1, "The Opus Discord as part of Opus"); the live server was not touched. Independent review found an invitation path for someone whose access had ended; fixed before the PR.
 
