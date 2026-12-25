@@ -2,7 +2,8 @@
 /**
  * One screen of Opus inside the identity playground: the real shell (side bar, phone bars, player) and real components
  * with example content, wearing whichever look it is given.
- *   ?s=<screen>  home | messages | sessions | world | profile | settings | invites | kit | type
+ *   ?s=<screen>  home | messages | sessions | world | profile | settings | sounds | invites | kit | type
+ *   ?n=<unread>  how many are waiting in Messages and Notifications
  *   ?r=open|narrow  the side bar, whatever this screen would choose by itself   ?w=1440  lay out at that width on any device
  *   ?c=<look>    src/lib/look.ts   ?t=dark|light   ?m=fluid|reduced|off   ?id=<identity> (profile)
  * The playground changes the look by message, without a reload. Nothing here reads or writes a member's data: every
@@ -14,6 +15,7 @@ import Messages from '@/components/lab/identity/Messages.astro';
 import Sessions from '@/components/lab/identity/Sessions.astro';
 import World from '@/components/lab/identity/World.astro';
 import Profile from '@/components/lab/identity/Profile.astro';
+import Sounds from '@/components/lab/identity/Sounds.astro';
 import Settings from '@/components/lab/identity/Settings.astro';
 import Invites from '@/components/lab/identity/Invites.astro';
 import Kit from '@/components/lab/identity/Kit.astro';
@@ -27,10 +29,10 @@ const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runt
 if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
 const q = Astro.url.searchParams;
 const pick = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? '') ? (q.get(k) as string) : d);
-const SCREENS = { home: 'Home', messages: 'Messages', sessions: 'Sessions', world: 'World', profile: 'Profile', settings: 'Settings', invites: 'Session invitations', kit: 'Controls', type: 'Type' };
+const SCREENS = { home: 'Home', messages: 'Messages', sessions: 'Sessions', world: 'World', sounds: 'Sounds', profile: 'Profile', settings: 'Settings', invites: 'Session invitations', kit: 'Controls', type: 'Type' };
 const s = pick('s', Object.keys(SCREENS), 'home') as keyof typeof SCREENS;
 const l = decode(q.get('c')) ?? look('e');
-const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['dark', 'light'], 'dark'), m: pick('m', ['fluid', 'reduced', 'off'], ''), r: pick('r', ['open', 'narrow'], ''), w: pick('w', ['1440'], '') });
+const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['dark', 'light'], 'dark'), m: pick('m', ['fluid', 'reduced', 'off'], ''), r: pick('r', ['open', 'narrow'], ''), w: pick('w', ['1440'], ''), n: Math.min(999, Math.max(0, Number(q.get('n') ?? 3) || 0)) });
 ---
 <BaseLayout title={SCREENS[s]} noindex assistant={false} messages={false} hideFooter>
   <Fragment slot="head">
@@ -51,7 +53,7 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
         window.fetch = function (input, init) {
           var path = new URL(typeof input === 'string' ? input : input.url || String(input), location.href).pathname;
           if (path.indexOf('/api/') !== 0) return real.call(window, input, init);
-          var body = path === '/api/messages/unread' ? { signedIn: true, dm: 2, group: 0, requests: 1, sessions: 0, notifications: 3, inbox: true, me: me, discord: 'bogo', services: false } : {};
+          var body = path === '/api/messages/unread' ? { signedIn: true, dm: b.n, group: 0, requests: 0, sessions: 0, notifications: b.n, inbox: true, me: me, discord: 'bogo', services: false } : {};
           return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }));
         };
         // What the shell remembers belongs to the member's own app on this address, so nothing here may write it.
@@ -63,7 +65,7 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
         ['pushState', 'replaceState'].forEach(function (k) { var f = history[k]; history[k] = function (st) { return f.call(history, st, ''); }; });
         var to = function (h) {
           var u = new URL(h, location.href), p = u.pathname;
-          return p === '/account/world' || p === '/' ? 'home' : p.indexOf('/messages') === 0 ? 'messages' : p === '/world' ? (u.search ? 'sessions' : 'world') : p === '/account' ? 'settings' : p === '/me' || p === '/bogo' ? 'profile' : '';
+          return p === '/account/world' || p === '/' ? 'home' : p.indexOf('/messages') === 0 ? 'messages' : p === '/world' ? (u.search ? 'sessions' : 'world') : p === '/sounds' ? 'sounds' : p === '/account' ? 'settings' : p === '/me' || p === '/bogo' ? 'profile' : '';
         };
         addEventListener('click', function (e) {
           var a = e.target.closest && e.target.closest('a[href]');
@@ -83,10 +85,10 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
     // The shell marks its place from the address; here the address is always this frame, so the place is stated.
     (function () {
       if (r) { window.__rail = function () { return r === 'narrow'; }; if (r === 'narrow') document.documentElement.dataset.rail = 'collapsed'; else delete document.documentElement.dataset.rail; }
-      var h = { home: '/account/world', messages: '/messages', sessions: '/world?show=sessions', world: '/world', profile: '/me', settings: '' }[s];
+      var h = { home: '/account/world', messages: '/messages', sessions: '/world?show=sessions', world: '/world', sounds: '/sounds', profile: '/me', settings: '' }[s];
       document.querySelectorAll('#app-rail [aria-current]').forEach(function (a) { a.removeAttribute('aria-current'); });
       if (h) document.querySelectorAll('#app-rail a[href="' + h + '"]').forEach(function (a) { a.setAttribute('aria-current', 'page'); });
-      var tab = s === 'home' || s === 'sessions' || s === 'world', $ = function (q) { return document.querySelector(q); };
+      var tab = s === 'home' || s === 'sessions' || s === 'world' || s === 'sounds', $ = function (q) { return document.querySelector(q); };
       if ($('[data-mtop-me]')) { $('[data-mtop-me]').hidden = !tab; $('[data-mtop-back]').hidden = tab; $('[data-mtop-title]').hidden = tab; }
       if ($('.mtop__brand')) $('.mtop__brand').hidden = !tab;
     })();
@@ -96,6 +98,7 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
   {s === 'sessions' && <Sessions />}
   {s === 'world' && <World />}
   {s === 'profile' && <Profile id={q.get('id')} />}
+  {s === 'sounds' && <Sounds />}
   {s === 'settings' && <Settings />}
   {s === 'invites' && <Invites all={q.get('all') === '1'} />}
   {s === 'kit' && <Kit />}
@@ -103,6 +106,7 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
 </BaseLayout>
 <script>
   import '@/scripts/lab/nav-lab';
+  import { setBadge } from '@/lib/badge';
   import { decode, encode, lookAttrs, lookCss, setValue } from '@/lib/look';
   const addressOf = (h: string) => (window as unknown as { __labAddress: (h: string) => void }).__labAddress(h);
   // The playground's hand on this screen: a new look, theme or motion, applied in place.
@@ -130,13 +134,13 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
   });
   // Create, opened from outside the way a press opens it.
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusLab === 'create') document.querySelector<HTMLElement>('[data-rail-create]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); });
-  // On its own, full size, there is nothing on screen but Opus: 1 to 4 change the icons in place, B narrows the bar.
+  // On its own, full size, there is nothing on screen but Opus: 1 to 6 change the colour in place, B narrows the bar.
   addEventListener('keydown', (e) => {
     if (parent !== window || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
-    const f = ['native', 'phosphor', 'iconoir', 'opus'][Number(e.key) - 1], u = new URL(location.href), l = decode(u.searchParams.get('c'));
+    const f = ['mono', 'glyph', 'tile', 'tint', 'active', 'opus'][Number(e.key) - 1], u = new URL(location.href), l = decode(u.searchParams.get('c'));
     if (e.key === 'b') document.querySelector<HTMLElement>('[data-rail-toggle]')?.click();
     if (!f || !l) return;
-    const next = setValue(l, 'dark', 'tIcon', f);
+    const next = setValue(l, 'dark', 'tHue', f);
     u.searchParams.set('c', encode(next)); addressOf(u.href);
     postMessage({ opusLab: 'look', c: encode(next) }, location.origin);
   });
@@ -155,7 +159,9 @@ const boot = JSON.stringify({ s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['d
   dispatchEvent(new CustomEvent('opus:me', { detail: { me: { name: 'Bogo', photo: '/images/scenic-cover.jpg', verified: true, handle: 'bogo' }, discord: 'bogo' } }));
   // The bar looks for the member's own address and this is not it, so the profile screen says so itself.
   if (new URLSearchParams(location.search).get('s') === 'profile') document.querySelector('#app-rail .rail__me')?.setAttribute('aria-current', 'page');
-  // The counts the shell would draw from the same answer.
-  for (const [k, n] of [['msg', 2], ['home', 3], ['req', 1]] as const) document.querySelectorAll<HTMLElement>('#app-rail [data-hdr-' + k + ']').forEach((b) => { b.textContent = String(n); b.hidden = false; });
+  // The counts, as the shell writes them. The playground changes them to see every length, and one arriving.
+  const count = (n: number) => { setBadge('[data-hdr-msg]', n); setBadge('[data-hdr-home]', n); };
+  count(Number(new URLSearchParams(location.search).get('n') ?? 3) || 0);
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.opusLab === 'counts') count(Number(e.data.n) || 0); });
   if (parent !== window) parent.postMessage({ opusLab: 'ready' }, location.origin);
 </script>

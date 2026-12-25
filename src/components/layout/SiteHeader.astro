@@ -286,9 +286,9 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
 </script>
 
 <script>
+  import { setBadge as set } from '@/lib/badge';
   // Live unread-message and pending-request counts for signed-in members. Real numbers only; zero hides the badge.
   if (document.cookie.split('; ').indexOf('opus_in=1') > -1) {
-    const set = (sel: string, n: number) => document.querySelectorAll<HTMLElement>(sel).forEach((el) => { el.hidden = n <= 0; el.textContent = n > 99 ? '99+' : String(n); });
     const pull = async () => {
       try {
         const r = await fetch('/api/messages/unread', { credentials: 'same-origin' });
@@ -366,10 +366,10 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
   @media (max-width: 960px) { :global(.is-signed-in) .hdr__mine { display: grid; width: 44px; height: 44px; } }
   .hdr__ico { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text-2); transition: background .18s, color .18s; }
   .hdr__ico:hover { background: var(--nav-hover); color: var(--text); }
-  .hdr__badge { position: absolute; top: 3px; right: 1px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }
+  .hdr__badge { position: absolute; top: 3px; right: 1px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-alert); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }
   .hdr__badge[hidden] { display: none; }
   @media (max-width: 999px) { .hdr__ico { width: 44px; height: 44px; } }
-  .hdr__count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-verified, #2f80ff); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
+  .hdr__count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-alert); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
   .hdr__count[hidden] { display: none; }
 
   /* Panels: a compact card under its item, sized to its links. */

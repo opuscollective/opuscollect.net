@@ -7,6 +7,8 @@
  * edits). Preview and local builds only: nothing on production asks for a look, so the product keeps its own tokens.
  * Rules and values are explained in docs/visual-identity.md; checked by tests/look.test.ts.
  */
+import { placeColor } from './nav-color.ts';
+
 export type Theme = 'dark' | 'light';
 export type LookId = 'now' | 'a' | 'b' | 'c' | 'd' | 'e';
 export type Value = string | number;
@@ -22,6 +24,7 @@ export const GROUPS: Group[] = ['Color', 'Type', 'Shape', 'Material', 'Motion', 
 
 const c = (key: string, label: string): ColorToken => ({ key, label, group: 'Color', type: 'color' });
 const r = (group: Group, key: string, label: string, min: number, max: number, step: number, unit = ''): RangeToken => ({ key, label, group, type: 'range', min, max, step, unit });
+const hue = (key: string, label: string): ColorToken => ({ key, label, group: 'Side bar', type: 'color' });
 const p = (group: Group, key: string, label: string, options: [string, string][]): PickToken => ({ key, label, group, type: 'pick', options });
 
 export const TOKENS: Token[] = [
@@ -60,17 +63,23 @@ export const TOKENS: Token[] = [
   p('Treatment', 'tFace', 'Pictures', [['plain', 'Plain'], ['hairline', 'Hairline'], ['cut', 'Cut from the page']]),
   p('Treatment', 'tLive', 'Presence', [['ring', 'Ring and dot'], ['dot', 'Dot only'], ['fine', 'Fine ring']]),
 
-  // Soft Graphite, the side bar chosen 2026-12-25, and what is still being decided about it (/lab/sidebar). The older
-  // navigation values above (weight, row, width, icon) move only the bar as it was.
+  // Soft Graphite, the side bar chosen 2026-12-25 with Phosphor's icons, and what is still being decided about it: colour
+  // (/lab/sidebar). The older navigation values above (weight, row, width, icon) move only the bar as it was.
   p('Side bar', 'tBar', 'Side bar', [['now', 'As it was'], ['b', 'Soft Graphite']]),
+  p('Side bar', 'tHue', 'Colour', [['mono', 'Monochrome'], ['glyph', 'Coloured icons'], ['tile', 'App icons'], ['tint', 'Soft tint'], ['active', 'When active'], ['opus', 'Opus']]),
+  hue('hHome', 'Home'), hue('hSearch', 'Search'), hue('hWorld', 'World'), hue('hSounds', 'Sounds'), hue('hSessions', 'Sessions'), hue('hMessages', 'Messages'), hue('hBell', 'Notifications'), hue('hCreate', 'Create'),
+  r('Side bar', 'bSat', 'Saturation', 0, 160, 5, '%'), r('Side bar', 'bLight', 'Icon brightness', -20, 20, 1), r('Side bar', 'bInk', 'Neutral icon strength', 50, 100, 1, '%'),
+  r('Side bar', 'bTile', 'Tile opacity', 30, 100, 2, '%'), r('Side bar', 'bTint', 'Tint opacity', 4, 50, 1, '%'), r('Side bar', 'bTileS', 'Tile size', 24, 32, 0.5, 'px'), r('Side bar', 'bGlyph', 'Drawing size', 14, 22, 0.5, 'px'), r('Side bar', 'bTileR', 'Tile corner', 5, 14, 0.5, 'px'),
+  p('Side bar', 'tArt', 'Drawings on tiles', [['own', 'Drawn for Opus'], ['family', 'Same as the family']]), r('Side bar', 'bRest', 'Colour at rest', 0, 100, 2, '%'),
+  p('Side bar', 'tSel', 'Current icon', [['solid', 'Solid'], ['line', 'Heavier line']]), p('Side bar', 'tHov', 'Colour on hover', [['none', 'None'], ['hint', 'A trace'], ['full', 'Full']]),
   p('Side bar', 'tIcon', 'Family', [['native', 'Native'], ['phosphor', 'Phosphor'], ['iconoir', 'Iconoir'], ['opus', 'Opus']]),
-  r('Side bar', 'bSize', 'Icon size', 18, 22, 0.5, 'px'), r('Side bar', 'bStroke', 'Stroke', 1.2, 2, 0.05, 'px'), r('Side bar', 'bInk', 'Icon strength', 50, 100, 1, '%'),
+  r('Side bar', 'bSize', 'Icon size', 18, 24, 0.5, 'px'), r('Side bar', 'bStroke', 'Stroke', 1.2, 2, 0.05, 'px'),
   p('Side bar', 'bFont', 'Typeface', [['app', 'As the app'], ['geist', 'Geist'], ['inter', 'Inter'], ['system', 'System'], ['instrument', 'Instrument']]),
-  r('Side bar', 'bFs', 'Text size', 14, 16, 0.25, 'px'), r('Side bar', 'bW', 'Weight', 380, 500, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 600, 10),
-  r('Side bar', 'bRow', 'Row height', 38, 50, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 10, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 216, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
-  p('Side bar', 'tCount', 'Counts', [['number', 'Number'], ['pill', 'Soft pill'], ['dot', 'Dot']]), p('Side bar', 'tAcct', 'Account', [['rest', 'Lifts when used'], ['surface', 'Always a surface']]),
-  p('Side bar', 'tMake', 'Create', [['centre', 'Centred'], ['disc', 'Round']]), p('Side bar', 'tOpen', 'Create opens', [['smart', 'Fan when narrow'], ['fan', 'Always a fan'], ['menu', 'Always a menu']]),
-  r('Side bar', 'bR', 'Fan curve', 110, 280, 5, 'px'), r('Side bar', 'bMs', 'Fan time', 0, 400, 10, 'ms'),
+  r('Side bar', 'bFs', 'Text size', 14, 16, 0.25, 'px'), r('Side bar', 'bWhite', 'Text brightness', 80, 100, 1, '%'), r('Side bar', 'bW', 'Weight', 380, 500, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 600, 10),
+  r('Side bar', 'bRow', 'Row height', 38, 50, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 8, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 208, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
+  p('Side bar', 'tCount', 'Unread', [['badge', 'Red number'], ['dot', 'Red dot'], ['number', 'Plain number'], ['pill', 'Grey pill']]), hue('bRed', 'Badge red'), p('Side bar', 'tAcct', 'Account', [['surface', 'Always a surface'], ['rest', 'Lifts when used']]),
+  p('Side bar', 'tMake', 'Create', [['circle', 'Circle'], ['centre', 'Wide'], ['disc', 'Circle and word']]), p('Side bar', 'tOpen', 'Create opens', [['grow', 'Circle to menu'], ['menu', 'Menu'], ['smart', 'Fan when narrow'], ['fan', 'Always a fan']]),
+  r('Side bar', 'bR', 'Fan curve', 110, 280, 5, 'px'), r('Side bar', 'bMs', 'Create time', 0, 400, 10, 'ms'),
 ];
 export const TOKEN = new Map(TOKENS.map((t) => [t.key, t]));
 
@@ -88,7 +97,8 @@ const COMMON: Values = {
   rSm: 9, rMd: 12, rLg: 18, rPanel: 16, rBub: 20, rBtn: 22, rFind: 16, padX: 20, padY: 10, gap: 36, railW: 244, railRow: 44, icon: 23,
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
-  tBar: 'now', tIcon: 'opus', bSize: 20, bStroke: 1.5, bInk: 86, bFont: 'app', bFs: 14.5, bW: 430, bWOn: 530, bRow: 42, bGap: 13, bWidth: 240, bSel: 6, tCount: 'number', tAcct: 'rest', tMake: 'centre', tOpen: 'smart', bR: 160, bMs: 240,
+  tBar: 'now', tHue: 'opus', hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld: '#5c9dff', hSounds: '#a98bf5', hSessions: '#f5806b', hMessages: '#3fc3a6', hBell: '#e9ab45', hCreate: '#ffffff', bSat: 100, bLight: 0, bInk: 94, bTile: 100, bTint: 17, bTileS: 28, bGlyph: 18, bTileR: 8, tArt: 'own', bRest: 82, tSel: 'solid', tHov: 'hint',
+  tIcon: 'phosphor', bSize: 20, bStroke: 1.5, bFont: 'app', bFs: 14.5, bWhite: 96, bW: 400, bWOn: 520, bRow: 42, bGap: 12, bWidth: 220, bSel: 6, tCount: 'badge', bRed: '#e22e2c', tAcct: 'surface', tMake: 'circle', tOpen: 'grow', bR: 160, bMs: 240,
   tNav: 'surface', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
 };
 
@@ -114,6 +124,10 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
     light: pal('FBFBFB F4F4F5 F1F1F2 FFFFFF EBEBED E3E3E5 18181A 4E4E53 66666C', { divider: 6.5, border: 11, shadow: 14 }),
     shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 60, ambient: 30, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'solid', tCreate: 'quiet', compMat: 'lifted' } },
 };
+/** The side bar's places that carry a colour. */
+export const PLACES = ['hHome', 'hSearch', 'hWorld', 'hSounds', 'hSessions', 'hMessages', 'hBell', 'hCreate'];
+/** The colours Bogo's brief starts from, as given, beside the refined set the looks use. */
+export const HIS_COLORS: Values = { hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld: '#4285f4', hSounds: '#a078f5', hSessions: '#ff5147', hMessages: '#34c759', hBell: '#ffae35', hCreate: '#ffffff' };
 /** Bogo's own C, chosen 2026-12-25 as the primary direction, with Soft Graphite as its side bar. Kept as he set it. (His
  *  two navigation weights are the earlier bar's; Soft Graphite has its own.) */
 export const PICK = 'c_family-geist_wNav-520_wNavOn-510';
@@ -204,7 +218,7 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
   out['--lk-inner'] = `inset 0 1px 0 rgb(255 255 255 / ${(theme === 'dark' ? n('inner') / 100 : Math.min(0.9, n('inner') / 8)).toFixed(3)})`;
   for (const t of TOKENS) {
     // The highlight is a finished shadow above, so its number must not overwrite it.
-    if (t.type !== 'range' || t.group === 'Color' || t.key === 'inner') continue;
+    if (t.type !== 'range' || t.group === 'Color' || t.key === 'inner' || t.key === 'bWhite') continue;
     const all = /^w[A-Z]/.test(t.key) ? (x: number) => Math.min(750, Math.max(300, x + n('heft'))) : /^r[A-Z]/.test(t.key) ? (x: number) => Math.round(x * n('round') * 10) / 10 : (x: number) => x;
     const v = all(n(t.key)), name = '--lk-' + t.key;
     out[name] = t.key === 'track' ? v / 1000 + 'em' : t.unit === 'px' || t.unit === 'ms' ? v + t.unit : t.key === 'press' ? String(1 - v / 100) : t.unit === '%' ? v + '%' : String(v);
@@ -214,6 +228,15 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
   out['--lk-bWOn'] = String(Math.max(n('bWOn'), n('bW') + 40));
   // Strokes are chosen in screen pixels and drawn in each family's own units, so what the drawings need is the ratio.
   out['--lk-bK'] = String(Math.round((n('bStroke') / n('bSize')) * 1e4) / 1e4);
+  // The bar's own surface, as look-rail.css mixes it, near enough to judge a colour against.
+  for (const k of PLACES) {
+    const at = placeColor(String(valueOf(l, theme, k)), theme === 'dark', pal.nav!, n('bSat') / 100, n('bLight')), name = k.slice(1).toLowerCase();
+    out['--h-' + name] = at.on; out['--ht-' + name] = at.tile; out['--hg-' + name] = at.glyph;
+  }
+  out['--lk-bRed'] = String(valueOf(l, theme, 'bRed'));
+  // Names: near white on black, near black on white.
+  const w = n('bWhite') / 100, g = theme === 'dark' ? Math.round(255 * w) : Math.round((1 - w) * 400) + 2;
+  out['--lk-bWhite'] = `rgb(${g} ${g} ${Math.min(255, g + 2)})`;
   const own = String(valueOf(l, theme, 'bFont'));
   out['--lk-bFont'] = own === 'app' ? 'inherit' : FAMILY[own]!;
   out['--lk-ease'] = EASE[String(valueOf(l, theme, 'ease'))]!;
