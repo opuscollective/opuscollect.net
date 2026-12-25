@@ -19,8 +19,9 @@ let nextId = 810000000000000000n;
 const newId = () => String(nextId++);
 function fresh() {
   S = {
-    roles: [{ id: GUILD, name: '@everyone', permissions: String((1n << 10n) | (1n << 20n)) }, { id: BOT_ROLE, name: 'Opus', permissions: ALL_BOT }],
+    roles: [{ id: GUILD, name: '@everyone', permissions: String((1n << 10n) | (1n << 20n)) }, { id: BOT_ROLE, name: 'Opus', permissions: ALL_BOT, position: 50, managed: true, tags: { bot_id: BOT } }],
     botRoles: [BOT_ROLE], members: new Set([BOT]), channels: [], invites: [], voice: {}, fail: null, usernames: {}, intent: false, presence: {},
+    held: {}, commands: [], messages: [], endpoint: null, patches: [],
   };
 }
 fresh();
@@ -56,14 +57,34 @@ async function readBody(req) {
 async function api(method, path, body, res) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); return status; };
   let m;
-  if (method === 'GET' && path === '/applications/@me') return send(200, { id: BOT, name: 'Opus', flags: S.intent ? 1 << 13 : 0 });
+  if (method === 'GET' && path === '/applications/@me') return send(200, { id: S.app || BOT, name: 'Opus', flags: S.intent ? 1 << 13 : 0, interactions_endpoint_url: S.endpoint, ...(S.key ? { verify_key: S.key } : {}) });
+  // Discord checks the address itself with a good and a bad signature; the simulation only keeps it.
+  if (method === 'PATCH' && path === '/applications/@me') { S.endpoint = body.interactions_endpoint_url ?? null; return send(200, { id: BOT }); }
+  if (/^\/applications\/\d+\/guilds\/\d+\/commands$/.test(path)) {
+    if (method === 'GET') return send(200, S.commands);
+    if (method === 'POST') { S.commands = S.commands.filter((c) => c.name !== body.name); S.commands.push(body); return send(201, body); }
+  }
   if (method === 'GET' && path === '/users/@me') return send(200, { id: BOT, username: 'Opus', bot: true });
   if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: null });
   if (method === 'POST' && path === '/oauth2/token') return send(200, { access_token: 'mock-token', token_type: 'Bearer' });
   if ((m = path.match(/^\/guilds\/(\d+)(\/.*)?$/))) {
     if (m[1] !== GUILD) return send(404, err(10004, 'Unknown Guild'));
     const rest = m[2] || '';
-    if (rest === '' && method === 'GET') return send(200, { id: GUILD, name: 'Opus Collective (mock)' });
+    if (rest === '' && method === 'GET') return send(200, { id: GUILD, name: 'Opus Collective (mock)', approximate_member_count: 2171, approximate_presence_count: 288, premium_subscription_count: 10, verification_level: 2 });
+    if (rest === '/onboarding' && method === 'GET') return send(200, { enabled: true, mode: 0, default_channel_ids: [], prompts: S.onboarding ?? [] });
+    if (rest === '/roles' && method === 'POST') {
+      if (!(botPerms() & MANAGE_ROLES)) return send(403, err(50013, 'Missing Permissions'));
+      const r = { id: newId(), name: String(body.name), permissions: String(body.permissions ?? '0'), position: 1, managed: false };
+      S.roles.push(r); return send(200, r);
+    }
+    if ((m = rest.match(/^\/members\/(\d+)\/roles\/(\d+)$/))) {
+      const role = S.roles.find((r) => r.id === m[2]), top = Math.max(...S.roles.filter((r) => S.botRoles.includes(r.id)).map((r) => r.position ?? 0));
+      if (!S.members.has(m[1])) return send(404, err(10007, 'Unknown Member'));
+      if (!role) return send(404, err(10011, 'Unknown Role'));
+      if (!(botPerms() & MANAGE_ROLES) || (role.position ?? 0) >= top) return send(403, err(50013, 'Missing Permissions'));
+      const h = new Set(S.held[m[1]] ?? []); if (method === 'PUT') h.add(m[2]); else h.delete(m[2]);
+      S.held[m[1]] = [...h]; return send(204);
+    }
     if (rest === '/channels' && method === 'GET') return send(200, S.channels);
     if (rest === '/channels' && method === 'POST') {
       const type = Number(body.type ?? 0);
@@ -88,7 +109,7 @@ async function api(method, path, body, res) {
       const u = m[1];
       if (method === 'GET') {
         if (u === BOT) return send(200, { user: { id: BOT }, roles: S.botRoles });
-        return S.members.has(u) ? send(200, { user: { id: u }, roles: [] }) : send(404, err(10007, 'Unknown Member'));
+        return S.members.has(u) ? send(200, { user: { id: u }, roles: S.held[u] ?? [] }) : send(404, err(10007, 'Unknown Member'));
       }
       if (method === 'PUT') { const had = S.members.has(u); S.members.add(u); return had ? send(204) : send(201, { user: { id: u }, roles: [] }); }
       if (method === 'PATCH') {
@@ -113,6 +134,8 @@ async function api(method, path, body, res) {
       for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === c.id) delete S.voice[u];
       return send(200, c);
     }
+    if (rest === '/messages' && method === 'POST') { const x = { id: newId(), channel_id: c.id, ...body }; S.messages.push(x); return send(200, x); }
+    if ((m = rest.match(/^\/messages\/(\d+)$/)) && method === 'PATCH') { const x = S.messages.find((y) => y.id === m[1]); if (!x) return send(404, err(10008, 'Unknown Message')); Object.assign(x, body); x.edits = (x.edits ?? 0) + 1; return send(200, x); }
     if (rest === '/invites' && method === 'POST') {
       const code = Math.random().toString(36).slice(2, 10).padEnd(8, 'x');
       S.invites.push({ code, channel_id: c.id });
@@ -152,6 +175,9 @@ async function ctl(path, body, res) {
     S.voice[u] = { ...(S.voice[u] || {}), channel_id: c.id, ...(body.self_mute !== undefined ? { self_mute: !!body.self_mute } : {}), ...(body.self_deaf !== undefined ? { self_deaf: !!body.self_deaf } : {}) };
     return ok();
   }
+  if (path === '/__ctl/key') { S.key = String(body.key); S.app = String(body.app); return ok(); } // the app's public key, for signed commands
+  // seed { roles, channels, held, onboarding }: the server as a test wants it (the bot's own role stays, at the position given).
+  if (path === '/__ctl/seed') { if (body.top) S.roles.find((r) => r.id === BOT_ROLE).position = body.top; for (const r of body.roles ?? []) { S.roles = S.roles.filter((x) => x.id !== r.id); S.roles.push({ managed: false, position: 1, permissions: '0', ...r }); } if (body.channels) S.channels.push(...body.channels.map((c) => ({ permission_overwrites: [], parent_id: null, ...c }))); if (body.held) Object.assign(S.held, body.held); if (body.onboarding) S.onboarding = body.onboarding; return ok(); }
   if (path === '/__ctl/intent') { S.intent = !!body.on; return ok({ intent: S.intent }); }
   if (path === '/__ctl/presence') {
     const u = String(body.user);

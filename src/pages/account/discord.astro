@@ -9,7 +9,8 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { DISCORD_SERVERS_ENABLED } from '@/lib/features';
 import { discordMissing, discordOn, externalReady, myServersWithIcons, MAX_SERVERS } from '@/server/discord';
-import { botCheck, linkOn, myDiscord } from '@/server/discord-link';
+import { botCheck, cardOn, linkOn, myDiscord } from '@/server/discord-link';
+import { serverSettings } from '@/server/discord-ecosystem';
 import { gatewayStatus } from '@/server/gateway';
 import { presenceIntent, studioOf, studioOffered, studioOn } from '@/server/studio';
 import { BOT_NEEDS } from '@/lib/session-room';
@@ -25,6 +26,9 @@ const connected = Astro.url.searchParams.get('connected');
 // The member's own Discord (remote sessions happen in voice channels on the Opus Discord).
 const meOn = linkOn(env);
 const me = meOn ? await myDiscord(env, user.id) : null;
+const card = me ? await cardOn(env, user.id) : false;
+// Said only while it is true: the role that shows the server who is on Opus (src/server/discord-ecosystem.ts).
+const named = !!me && (await serverSettings(env)).sync;
 // Admins: what the Opus bot may do in the Opus Discord, asked from Discord now (the cause of a refused lock shows here).
 const bot = user.role === 'admin' && meOn ? await botCheck(env, true).catch(() => null) : undefined;
 // Admins: the live connection that tells Opus who is in a call the moment it changes. Asleep unless a Session is live.
@@ -52,7 +56,7 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
       <header class="pg-head">
         <div>
           <h1 class="pg-title dsc__h"><i class="dc-mark" aria-hidden="true"></i>Discord</h1>
-          <p class="pg-sub">Opus keeps your Discord name only. It can’t read messages.</p>
+          <p class="pg-sub">Opus keeps your Discord name only. It can’t read messages.{named && ' While connected, you have the Opus Member role in the server.'}</p>
         </div>
       </header>
 
@@ -72,6 +76,10 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
           {me && <li><label class="rowi dsc__auto">
             <span class="rowi__t"><b>Sessions from the server</b><small>Join a voice channel and a session opens</small></span>
             <span class="sw"><input type="checkbox" data-dsc-auto checked={me.auto !== false} /><i aria-hidden="true"></i></span>
+          </label></li>}
+          {me && <li><label class="rowi dsc__auto">
+            <span class="rowi__t"><b>Show my Opus profile</b><small>Members can open it from your name in the server. You also get a role for what you do, yours to change in Discord</small></span>
+            <span class="sw"><input type="checkbox" data-dsc-card checked={card} /><i aria-hidden="true"></i></span>
           </label></li>}
           {studio !== null && <li><label class="rowi dsc__auto">
             <span class="rowi__t"><b>Automatic status</b><small>“In the studio” while your music app and Opus are both open</small></span>
@@ -150,6 +158,11 @@ const note = raw === 'canceled' ? 'Nothing was connected.' : raw?.slice(0, 160);
   document.querySelector<HTMLInputElement>('[data-dsc-auto]')?.addEventListener('change', async (e) => {
     const b = e.currentTarget as HTMLInputElement;
     const r = await fetch('/api/discord/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auto: b.checked }) }).catch(() => null);
+    if (!r?.ok) { b.checked = !b.checked; say('That didn’t work. Try again.'); }
+  });
+  document.querySelector<HTMLInputElement>('[data-dsc-card]')?.addEventListener('change', async (e) => {
+    const b = e.currentTarget as HTMLInputElement;
+    const r = await fetch('/api/discord/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ card: b.checked }) }).catch(() => null);
     if (!r?.ok) { b.checked = !b.checked; say('That didn’t work. Try again.'); }
   });
   const stu = document.querySelector<HTMLInputElement>('[data-dsc-studio]'), stuApp = document.querySelector<HTMLInputElement>('[data-dsc-studio-app]');
