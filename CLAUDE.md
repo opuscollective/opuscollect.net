@@ -539,7 +539,18 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The page-bottom fade (`body::after`) is off on desktop profiles: it washed a white band across whatever stood at the window's foot.
 - `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
 
+## Phones and Opus Glass (Bogo 2026-12-25; PREVIEW ONLY until he approves; full detail `docs/phone-experience.md`, `docs/material-system.md`)
+- His words: "The user's own profile must be permanently accessible from the bottom navigation through their actual circular profile picture"; "Remove the Founder label and gold profile treatment"; the look had become "too flat, generic and almost cartoonish"; "Do not indiscriminately apply glass to everything". Where this differs from anything above or below, it wins.
+- **Phone bar**: Home, Search, World, Sessions, your picture; the plus beside it. Sounds is not in the phone bar (Search, your Library, the plus). Settings opens from the top of your own profile.
+- **One material system** (`material.css`, `look-glass.css`): ground, light, pane, and three weights of glass (liquid, frosted, deep). Glass only on what floats; one blurred layer per object, never nested; never a live `filter: blur` in a page (`ambient.ts`). Groups are `--pane`, never flat grey.
+- **No Founder label and no gold anywhere.** Supersedes every line in this file that draws them.
+- Strengths clear / balanced / deep at `/lab/glass` (preview only); balanced is worn. My choices, unconfirmed: balanced, Sounds leaving the bar, no words under the icons, the deeper black (#0b0b0d).
+- Shell scripts run once: anything they wire inside `<main>` must listen for `opus:page` (the theme choice in Settings was dead after moving between pages until this).
+- Checks: `scripts/qa-mobile/shell.mjs`, `tests/material.test.ts`. Chromium only; Safari and a real iPhone are not verified.
+
 # Part 2 — Reference and decision history
+
+- 2026-12-25 (10:56 and 10:58 AM CT): Bogo's phone redesign and visual elevation briefs, with "It was also glitching a lil bit on my iPhone 14 Pro Max". Built together on a preview (Part 1, "Phones and Opus Glass"). Independent review, one blocker (World's edges), fixed.
 
 - 2026-12-25 (10:32 AM CT): Bogo asked for the whole preview stack to be made ready for production (Part 1, "Release of 2026-12-25"). My reading: with the Atmospheric Black look. Not in it: PRs 119, 122, 123.
 - 2026-12-25 (1:40 AM CT): Bogo asked for studios in the Session form, local times in World, a World Clock and a new scheduler. Built on a preview (Part 1, "Studios, clocks and scheduling"); the saved World Clock stays a playground, by his order of priority.

@@ -43,7 +43,7 @@
   /* ---------- what floats ---------- */
   & dialog.sheet:not(.nts) { --surface-hover: var(--pane-2); --fill: var(--pane); --fill-2: var(--pane-2); }
   & .pdock::before { background: linear-gradient(90deg, var(--lk-lit), transparent 72%); }
-  & .toast { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }
+  & .toast { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }
   & .rtip { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); box-shadow: var(--glass-edge), var(--glass-drop); }
   /* The composer in a conversation stands over the messages. */
   &[data-lk-compmat='lifted'] .ms-form { background: var(--pane-2); box-shadow: var(--pane-edge); }
@@ -57,13 +57,13 @@
   @media (max-width: 960px) {
     --bar-h: 54px; --bar-b: max(10px, calc(env(safe-area-inset-bottom) - 10px));
     & .mtop { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-    & :is(.mtop__r, .mtop__back) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), 0 4px 14px -6px rgb(0 0 0 / .4); }
+    & :is(.mtop__r, .mtop__back) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), 0 4px 14px -6px rgb(0 0 0 / .4); }
     /* A named part of a page transition may not see what is behind it, and phones have no such transitions (BaseLayout). */
     & #app-rail, & .mtop { view-transition-name: none; }
     & .fd-tabs::after { content: ''; position: absolute; z-index: -2; inset: -12px 0 -14px; background: linear-gradient(var(--bg) 70%, transparent); pointer-events: none; }
     /* The bar's glass is a layer of its own: glass inside glass sees only its parent, and the Session bar stands on it. */
     & #app-rail { --text-2: var(--glass-ink-2); background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-    & :is(.qplus, #app-rail .sdock), & #app-rail::before { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }
+    & :is(.qplus, #app-rail .sdock), & #app-rail::before { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }
     & #app-rail::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; }
     & #app-rail .rail__i:not([aria-current]) { color: var(--glass-ink-2); }
     & #app-rail .rail__me .rail__face { width: 27px; height: 27px; box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 30%, transparent); }
@@ -78,14 +78,14 @@
     &.is-signed-in .app { padding-top: 10px; }
     & .pg-head { margin-bottom: 18px; }
     & .pg-head:not(:has(.pg-acts > :nth-child(2))) { flex-wrap: nowrap; }
-        & .wk-view { display: none; } .wk-view { display: none; }
+    & .wk-view { display: none; }
     &.is-signed-in:has(.pe-actions, .mb-actions, .hw__actions, .st-actions) body::after { content: none; }
     & .on { margin-bottom: 10px; }
     /* A pinned Save stands on the tab bar, and the page is not seen again beneath it. */
     &.is-signed-in :is(.pe-actions, .mb-actions, .hw__actions, .st-actions) { border-top: 0; padding-block: 18px 8px; background: linear-gradient(transparent, var(--bg) 16px); &::after { content: ''; position: absolute; inset: 100% 0 auto; height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--bg); } }
     /* A sheet rises as solid as it needs to be while it moves, and is frosted once it rests (ui.ts sets is-rest). */
     & dialog.sheet { --glass-a: var(--glass-dense); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) 97%, transparent); box-shadow: var(--glass-edge), 0 -20px 60px -20px rgb(0 0 0 / .5); }
-    & dialog.sheet.is-rest:not(.is-lifted, .is-closing) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); }
+    & dialog.sheet.is-rest:not(.is-lifted, .is-closing) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); }
     & dialog.sheet.is-lifted { box-shadow: 0 96px 0 0 var(--glass-tint); }
   }
   @media (max-width: 640px) {
@@ -116,7 +116,7 @@
 
   /* ---------- desktop: the bar is part of the page; what opens from it is glass ---------- */
   @media (min-width: 961px) {
-    & #rail-search, & dialog.sheet.nts { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); }
+    & #rail-search, & dialog.sheet.nts { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { & .atmos i, & .hj-amb i { opacity: 0 !important; } }
 }

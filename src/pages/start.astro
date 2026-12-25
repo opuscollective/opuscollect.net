@@ -186,6 +186,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
             </div>
           )}
           {!user.emailConfirmed && <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
+          {user.emailConfirmed && <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account">Settings and sign out</a></p>}
         </>
       )}
   </AuthFrame>

@@ -64,16 +64,21 @@
 :is(.glass--liquid, .pdock, #_) { --glass-a: var(--glass-regular); --glass-off: var(--glass-drop); --text-2: var(--glass-ink-2); }
 :is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div, .pdock) {
   background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent);
-  -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx);
   box-shadow: var(--glass-edge), var(--glass-off);
   --text-3: var(--text-2);                                        /* the quietest grey is for solid ground only */
 }
 .menu__row, .ms-menu > button, .rcm__row, .railm__row { border-radius: calc(var(--glass-r) - 6px); }
-@media (min-width: 761px) { dialog.sheet { --glass-a: var(--glass-dense); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); } }
+@media (min-width: 761px) { dialog.sheet { --glass-a: var(--glass-dense); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); } }
 
 /* Solid: the same surfaces with nothing showing through. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-thin: 100%; --glass-regular: 100%; --glass-dense: 100%; }
+}
+/* Safari before 18 knows only the prefixed name, and not with a variable in it: it is given the blur in plain numbers, and
+   more of the pane, since nothing dims what is behind. */
+@supports (not (backdrop-filter: blur(1px))) and (-webkit-backdrop-filter: blur(1px)) {
+  :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-regular: 84%; --glass-thin: 91%; --glass-dense: 96%; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-thin: 100%; --glass-regular: 100%; --glass-dense: 100%; --glass-blur: 0px; --glass-line: color-mix(in srgb, var(--text) 24%, transparent); }

@@ -419,7 +419,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               <>
                 <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
                 {reqReady && <a class="btn-app btn-app--soft pf-wide" href="/account/availability">Availability</a>}
-                <button class="btn-app btn-app--soft pf-slim" type="button" data-share>Share profile</button>
+                <button class="btn-app btn-app--soft pf-slim" type="button" data-share data-guide="share-own">Share profile</button>
                 <details class="mp__more">
                   <summary class="pf-more" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
                   <div>

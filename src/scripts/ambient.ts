@@ -34,7 +34,7 @@ async function make(url: string): Promise<string | null> {
 }
 export function softLight(url: string): Promise<string | null> {
   let p = known.get(url);
-  if (!p) known.set(url, (p = make(url).catch(() => null)));
+  if (!p) known.set(url, (p = make(url).catch(() => { known.delete(url); return null; }))); // asked again the next time it is drawn
   return p;
 }
 
@@ -57,7 +57,7 @@ export function startAmbient(): void {
   const main = document.getElementById('main');
   if (!main) return;
   let due = 0;
-  const all = () => { due = 0; main.querySelectorAll<HTMLElement>(WHAT).forEach(draw); };
+  const all = () => { due = 0; if (!main.querySelector('[data-world], .world')) main.querySelectorAll<HTMLElement>(WHAT).forEach(draw); };
   all();
   // A page put in without a reload, more of the feed, Home choosing another picture.
   new MutationObserver(() => { due ||= requestAnimationFrame(all); }).observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });

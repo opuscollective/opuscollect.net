@@ -180,10 +180,7 @@ html.is-signed-in body::before { content: ''; position: fixed; z-index: 45; top:
 @media (min-width: 961px) {
   html.is-signed-in body::before { height: 44px; }
 }
-@media (max-width: 960px) {
-  /* the top bar is the edge: no hairline, and what scrolls under it dissolves just beneath */
-}
-html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after,
+html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after { content: none; }
 
 /* ============================================================================================================
    The desktop side bar is Liquid Glass (Bogo 2026-12-17, on the playground's direction A: "Take the sidebar from

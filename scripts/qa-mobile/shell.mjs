@@ -51,6 +51,11 @@ jobs.push(async () => {
   }
   ok('your profile is a tab: Settings, no Back', await p.locator('.mtop__set').isVisible() && !(await p.locator('.mtop__back').isVisible()));
   ok('no Founder label, no gold', !(await p.locator('.pf-hd').innerText()).includes('Founder') && !(await p.locator('.is-founder, .fmark').count()));
+  await p.goto('/sounds'); await p.waitForTimeout(500);
+  ok('Sounds belongs to Search on a phone', (await lit(p)) === 'search', await lit(p));
+  await p.goto('/world'); await p.waitForTimeout(500);
+  ok('no fade is drawn over World', await p.evaluate(() => ['::before', '::after'].every((q) => getComputedStyle(document.body, q).content === 'none')));
+  await p.goto('/me'); await p.waitForTimeout(500);
   await p.locator('.mtop__set').tap(); await p.waitForURL('**/account'); await p.waitForTimeout(400);
   ok('Settings belongs to you, and has a way back', (await lit(p)) === 'me' && await p.locator('.mtop__back').isVisible());
   await p.locator('.mtop__back').tap(); await p.waitForTimeout(700);
