@@ -73,11 +73,13 @@ const here = () => location.pathname + location.search;
 let shownAt = here();
 const liveList = () => document.querySelector<HTMLElement>('[data-feed] [data-feed-list]:not([hidden])');
 const topPost = (list: HTMLElement) => [...list.children].find((c): c is HTMLElement => c instanceof HTMLElement && !!c.dataset.key && c.getBoundingClientRect().bottom > 80);
+/** Where it stands in the window by layout alone: a page still arriving is drawn a few pixels off. */
+const standsAt = (el: HTMLElement) => { let y = -scrollY; for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop; return y; };
 function keepPlace() {
   const list = liveList(), p = list && topPost(list);
   if (!list || !p || !list.offsetParent || list.children.length < 2) return;
   kept.delete(shownAt);
-  kept.set(shownAt, { at: Date.now(), html: list.innerHTML, next: list.dataset.next ?? '', post: p.dataset.key!, top: p.getBoundingClientRect().top });
+  kept.set(shownAt, { at: Date.now(), html: list.innerHTML, next: list.dataset.next ?? '', post: p.dataset.key!, top: standsAt(p) });
   if (kept.size > 4) kept.delete(kept.keys().next().value!);
 }
 function putBack() {
@@ -92,8 +94,8 @@ function putBack() {
   if (k.next) list.dataset.next = k.next; else delete list.dataset.next;
   // Counts and new posts may have moved things a little: the post itself decides, once the page has settled.
   addEventListener('opus:page', () => {
-    const p = [...list.children].find((c) => (c as HTMLElement).dataset?.key === k.post);
-    if (p?.isConnected) window.scrollBy({ top: p.getBoundingClientRect().top - k.top, behavior: 'instant' });
+    const p = [...list.children].find((c): c is HTMLElement => (c as HTMLElement).dataset?.key === k.post);
+    if (p?.isConnected) window.scrollBy({ top: standsAt(p) - k.top, behavior: 'instant' });
   }, { once: true });
 }
 

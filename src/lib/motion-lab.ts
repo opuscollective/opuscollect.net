@@ -17,26 +17,36 @@ export interface Lab {
   /** One dial over distance, blur and stagger. */
   amount: number;
   hover: number; press: number; distance: number; blur: number; shadow: number; stagger: number;
+  /** What follows a finger: how hard it is pulled, how soon it stops, how far it gives, how much is enlarged. */
+  stiff: number; damp: number; stretch: number; magnify: number;
+  /** Glass: how much of the surface is there, and one dial over its light, edge and colour. */
+  opacity: number; material: number;
 }
 export type PresetId = 'a' | 'b' | 'c' | 'd';
 export const PRESETS: Record<PresetId, { name: string; line: string; v: Lab }> = {
-  a: { name: 'Minimal', line: 'Fades and surfaces. Almost nothing travels.', v: { on: true, reduced: false, speed: 0.7, ease: 'standard', bounce: 0, amount: 0.5, hover: 0.5, press: 0.985, distance: 4, blur: 0, shadow: 0.4, stagger: 0 } },
-  b: { name: 'Native', line: 'Close to a phone’s own system: springs, a deeper press.', v: { on: true, reduced: false, speed: 1.15, ease: 'spatial', bounce: 0.15, amount: 1, hover: 0.8, press: 0.96, distance: 12, blur: 10, shadow: 0.8, stagger: 12 } },
-  c: { name: 'Expressive', line: 'Everything a step further. Tiring by the tenth time, on purpose.', v: { on: true, reduced: false, speed: 1.35, ease: 'opus', bounce: 0.32, amount: 1.4, hover: 1.6, press: 0.93, distance: 20, blur: 16, shadow: 1.3, stagger: 36 } },
-  d: { name: 'Opus', line: 'Recommended. What the app now uses.', v: { on: true, reduced: false, speed: 1, ease: 'opus', bounce: 0, amount: 1, hover: 1, press: 0.97, distance: 8, blur: 6, shadow: 0.8, stagger: 14 } },
+  a: { name: 'Minimal', line: 'Fades and surfaces. Almost nothing travels.', v: { on: true, reduced: false, speed: 0.7, ease: 'standard', bounce: 0, amount: 0.5, hover: 0.5, press: 0.985, distance: 4, blur: 0, shadow: 0.4, stagger: 0, stiff: 700, damp: 1, stretch: 0, magnify: 0, opacity: 94, material: 0.5 } },
+  b: { name: 'Native', line: 'Close to a phone’s own system: springs, a deeper press.', v: { on: true, reduced: false, speed: 1.15, ease: 'spatial', bounce: 0.15, amount: 1, hover: 0.8, press: 0.96, distance: 12, blur: 10, shadow: 0.8, stagger: 12, stiff: 380, damp: 0.86, stretch: 100, magnify: 12, opacity: 80, material: 1.2 } },
+  c: { name: 'Expressive', line: 'Everything a step further. Tiring by the tenth time, on purpose.', v: { on: true, reduced: false, speed: 1.35, ease: 'opus', bounce: 0.32, amount: 1.4, hover: 1.6, press: 0.93, distance: 20, blur: 16, shadow: 1.3, stagger: 36, stiff: 260, damp: 0.6, stretch: 180, magnify: 24, opacity: 72, material: 1.6 } },
+  d: { name: 'Opus', line: 'Recommended. What the app now uses.', v: { on: true, reduced: false, speed: 1, ease: 'opus', bounce: 0, amount: 1, hover: 1, press: 0.97, distance: 8, blur: 6, shadow: 0.8, stagger: 14, stiff: 520, damp: 1, stretch: 100, magnify: 8, opacity: 86, material: 1 } },
 };
 export const PRESET_IDS: PresetId[] = ['a', 'b', 'c', 'd'];
 export type RangeKey = Exclude<keyof Lab, 'on' | 'reduced' | 'ease'>;
 export const RANGES: { key: RangeKey; label: string; min: number; max: number; step: number; show: (v: number) => string }[] = [
   { key: 'speed', label: 'Duration', min: 0.4, max: 2, step: 0.05, show: (v) => '×' + v.toFixed(2) },
   { key: 'amount', label: 'Intensity', min: 0, max: 2, step: 0.05, show: (v) => Math.round(v * 100) + '%' },
-  { key: 'bounce', label: 'Spring', min: 0, max: 0.5, step: 0.01, show: (v) => (v ? Math.round(v * 100) + '%' : 'None') },
+  { key: 'bounce', label: 'Bounce', min: 0, max: 0.5, step: 0.01, show: (v) => (v ? Math.round(v * 100) + '%' : 'None') },
   { key: 'hover', label: 'Hover', min: 0, max: 2, step: 0.05, show: (v) => Math.round(v * 100) + '%' },
   { key: 'press', label: 'Press', min: 0.88, max: 1, step: 0.005, show: (v) => (v < 1 ? '−' + ((1 - v) * 100).toFixed(1) + '%' : 'None') },
   { key: 'distance', label: 'Distance', min: 0, max: 32, step: 1, show: (v) => v + 'px' },
   { key: 'blur', label: 'Blur', min: 0, max: 24, step: 1, show: (v) => (v ? v + 'px' : 'None') },
   { key: 'shadow', label: 'Shadow', min: 0, max: 2, step: 0.05, show: (v) => Math.round(v * 100) + '%' },
   { key: 'stagger', label: 'Stagger', min: 0, max: 60, step: 1, show: (v) => (v ? v + 'ms' : 'None') },
+  { key: 'stiff', label: 'Spring strength', min: 120, max: 900, step: 10, show: (v) => String(v) },
+  { key: 'damp', label: 'Damping', min: 0.4, max: 1.4, step: 0.02, show: (v) => (v >= 1 ? 'No overshoot' : Math.round(v * 100) + '%') },
+  { key: 'stretch', label: 'Stretch', min: 0, max: 250, step: 5, show: (v) => (v ? v + '%' : 'None') },
+  { key: 'magnify', label: 'Magnification', min: 0, max: 40, step: 1, show: (v) => (v ? '+' + v + '%' : 'None') },
+  { key: 'opacity', label: 'Glass opacity', min: 50, max: 100, step: 1, show: (v) => v + '%' },
+  { key: 'material', label: 'Glass intensity', min: 0, max: 2, step: 0.05, show: (v) => Math.round(v * 100) + '%' },
 ];
 export const EASES: { key: Lab['ease']; label: string; curve: string }[] = [
   { key: 'opus', label: 'Ease out', curve: bezier(CURVES.find((c) => c.name === '--m-out')!.at) },
@@ -83,6 +93,9 @@ export function labVars(l: Lab): Record<string, string> {
   v['--m-step'] = (still ? 0 : +(l.distance * l.amount).toFixed(1)) + 'px';
   v['--il-hover'] = String(l.hover); v['--il-shadow'] = String(l.shadow);
   v['--il-blur'] = (still ? 0 : +(l.blur * l.amount).toFixed(1)) + 'px';
+  // Glass is material, not motion, so it is the same with motion off. The three weights keep their distance from each other.
+  if (l.opacity !== 86) { v['--glass-thin'] = l.opacity + '%'; v['--glass-regular'] = Math.min(100, l.opacity + 2) + '%'; v['--glass-dense'] = Math.min(100, l.opacity + 8) + '%'; }
+  if (l.material !== 1) { v['--glass-blur'] = Math.round(24 * l.material) + 'px'; v['--glass-sat'] = String(+(1 + 0.5 * l.material).toFixed(2)); v['--glass-line'] = `color-mix(in srgb, var(--text) ${+(8.5 * l.material).toFixed(1)}%, transparent)`; }
   return v;
 }
 /** What "Copy settings" puts on the clipboard: readable, and enough to change tokens.css by hand. */
@@ -99,6 +112,20 @@ export const WHERE: Record<Where, string> = { app: 'In the app', lab: 'Playgroun
 export interface DemoInfo { id: string; name: string; group: string; where: Where; line: string }
 const d = (group: string, rows: [string, string, Where, string][]): DemoInfo[] => rows.map(([id, name, where, line]) => ({ id, name, group, where, line }));
 export const DEMOS: DemoInfo[] = [
+  ...d('Native', [
+    ['stretch', 'Selection that stretches', 'app', 'The leading edge sets off first. The words never move. Change your mind halfway.'],
+    ['bend', 'Bar that bends', 'lab', 'Press and slide along the bar; pull away to let go. A tap works as always.'],
+    ['glass', 'Frosted glass', 'app', 'Three weights and a solid one, over pictures. Opacity and Intensity are under Adjust.'],
+    ['create', 'Create to composer', 'lab', 'One surface: the button, its menu, then the post. The app opens the composer from the same place.'],
+    ['screen', 'Picture to full screen', 'app', 'It grows out of the one you pressed and goes back there.'],
+    ['states', 'Working, done, try again', 'app', 'The button keeps its size through all of it.'],
+    ['ring', 'Progress ring', 'app', 'Measured, unmeasured, and broken off.'],
+    ['heart', 'Like', 'app', 'It lands at once. Taking it back is quiet.'],
+    ['copy', 'Copy link', 'app', 'The answer is where you pressed.'],
+    ['why', 'Why it can’t be pressed', 'lab', 'Press Publish with no name: it says why and takes you there.'],
+    ['switches', 'Switches', 'app', 'Follows quick changes without catching up.'],
+    ['stack', 'People you both know', 'app', 'Rest a mouse on the faces, or press for the list.'],
+  ]),
   ...d('Controls', [
     ['press', 'Buttons', 'app', 'Down in 80 ms, up a little slower. Hold one, or press it quickly several times.'],
     ['hover', 'Hover', 'app', 'A surface or a light change, never a line under the words. Needs a mouse; touch gets the press.'],
@@ -114,9 +141,9 @@ export const DEMOS: DemoInfo[] = [
     ['theme', 'Theme change', 'try', 'The new theme opens from the button.'],
   ]),
   ...d('Lists', [
-    ['filter', 'Filter results', 'lab', 'What stays keeps its identity and glides to its new place.'],
-    ['order', 'Reorder a playlist', 'lab', 'Drag the handle, or select it and use the arrow keys. A tap on the handle shows Up and Down.'],
-    ['swipe', 'Swipe actions', 'lab', 'Swipe a row left. The same actions are always behind its button.'],
+    ['filter', 'Filter results', 'app', 'What stays keeps its identity and glides to its new place.'],
+    ['order', 'Reorder a playlist', 'app', 'Drag the handle, or select it and use the arrow keys. A tap on the handle shows Up and Down.'],
+    ['swipe', 'Swipe actions', 'app', 'Swipe a row left. The same actions are always behind its button.'],
     ['remove', 'Remove and undo', 'app', 'The row goes, the gap closes, and Undo puts it back where it was.'],
   ]),
   ...d('Overlays', [
@@ -131,10 +158,10 @@ export const DEMOS: DemoInfo[] = [
     ['link', 'Lost connection', 'app', 'Counts down to the next try, then offers a button. Simulated here.'],
   ]),
   ...d('Signature', [
-    ['fan', 'Faces that open', 'lab', 'Rest a mouse on them, or press. A press opens the list; it never joins anything.'],
+    ['fan', 'Faces that open', 'app', 'Rest a mouse on them, or press. A press opens the list; it never joins anything.'],
     ['invite', 'Session invitation', 'lab', 'Press through its states. Only what changed moves.'],
-    ['player', 'Player opening', 'lab', 'One recording, one player. It keeps playing as it opens and closes.'],
-    ['person', 'Person to profile', 'lab', 'The picture you pressed becomes the profile’s own.'],
+    ['player', 'Player opening', 'app', 'One recording, one player. It keeps playing as it opens and closes.'],
+    ['person', 'Person to profile', 'app', 'The picture you pressed becomes the profile’s own.'],
     ['count', 'Dashboard numbers', 'lab', 'Never counts up from zero. Example numbers.'],
   ]),
   ...d('Experiments', [

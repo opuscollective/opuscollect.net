@@ -75,20 +75,23 @@ export function confirmCarried(): void {
 }
 
 /** The button that was pressed says what happened, then goes back to itself. For routine actions. */
-const restoring = new WeakMap<HTMLElement, { html: string; t: number; w: string }>();
+const restoring = new WeakMap<HTMLElement, { html: string; t: number; css: string }>();
 export function inline(btn: HTMLElement | null, text = 'Saved', ms = 1500): void {
   if (!btn) return;
   const was = restoring.get(btn);
   if (was) clearTimeout(was.t);
-  const html = was?.html ?? btn.innerHTML, w = was?.w ?? btn.style.minWidth;
-  btn.style.minWidth = btn.offsetWidth + 'px';
+  const html = was?.html ?? btn.innerHTML, css = was?.css ?? btn.style.cssText;
+  const wide = btn.offsetWidth;
   btn.removeAttribute('data-busy');
   btn.setAttribute('data-said', '');
   btn.innerHTML = '<svg class="oc-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-7" pathLength="1"/></svg><span></span>';
   btn.querySelector('span')!.textContent = text;
+  // The button stays exactly as wide as it was: the words borrow its padding, and without room for both the tick steps aside.
+  btn.style.width = btn.style.minWidth = wide + 'px'; btn.style.paddingInline = '4px';
+  if (btn.scrollWidth > btn.clientWidth) btn.querySelector('svg')!.remove();
   say(text);
   anim(btn.querySelector('path'), [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], 220, { delay: 40 });
   anim(btn.querySelector('span'), [{ opacity: 0 }, { opacity: 1 }], 180);
-  const t = window.setTimeout(() => { btn.innerHTML = html; btn.style.minWidth = w; btn.removeAttribute('data-said'); restoring.delete(btn); }, ms);
-  restoring.set(btn, { html, t, w });
+  const t = window.setTimeout(() => { btn.innerHTML = html; btn.style.cssText = css; btn.removeAttribute('data-said'); restoring.delete(btn); }, ms);
+  restoring.set(btn, { html, t, css });
 }
