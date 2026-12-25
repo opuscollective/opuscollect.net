@@ -38,6 +38,7 @@ const statuses = (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL_STATUS)[]).ma
   .lab-top { max-width: 1040px; margin: 0 auto; padding-inline: 20px; padding-bottom: 160px; --text-2: #3a3a3a; }
   [data-theme='dark'] .lab-top { --text-2: #cacaca; }
   @media (min-width: 961px) { .lab-top { padding-inline: 56px; } html:has(.lab-top) body::before { content: none; } }
+  [data-rim='plain'] .pf-hd__av::after { content: none; }
   .lab-top .mp__more { position: relative; } .lab-top__m { position: absolute; right: 0; top: calc(100% + 8px); z-index: 8; width: 210px; padding: 6px; }
   .lab-top__m button { width: 100%; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
   .lab-top__tabs { width: fit-content; margin: 26px auto 32px; }

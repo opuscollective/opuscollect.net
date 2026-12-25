@@ -554,7 +554,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **One header**: `ProfileTop.astro` (`.pf-bn`, `.pf-hd`, `.pf-st`). Picture beside the name, then roles, city, Works / Connections / Mutuals with availability, biography. No follower counts. Where this differs from any profile text in this file, it wins.
 - **Words over a picture** go through `profile-stage.ts` (measured brightness, 4.5:1). Never a fixed dark band.
 - **The shell** is `look-calm.css`: titles at 500, lists without boxes, one strong thing per screen. Do not put boxes back around `.rows`.
-- My choices, unconfirmed: a rounded-square picture on a person's own page and circles in every list; the tagline moves to About when there is a biography.
+- **People are circles, works are square or subtly rounded artwork, everywhere** (his decision 2026-12-25, 2:53 PM CT, after seeing both; the rounded-square portrait is rejected, do not bring it back). The portrait has a sliver of frosted glass as its rim; no thick borders, glows or decorative rings; presence marks stay small.
+- My choices, unconfirmed: the rim's strength; the tagline moves to About when there is a biography.
 - PR 119 also rebuilds the header and must be fitted to this one.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
@@ -563,6 +564,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-25 (2:53 PM CT): Bogo chose circular pictures for people on profiles too, with an extremely subtle frosted rim (Part 1, "Profile header and the calmer shell"). Group rosters became circles with it.
 
 - 2026-12-25 (12:50 PM CT): Bogo sent a profile header mockup and named ChatGPT and Claude as references, both themes, preview first (Part 1, "Profile header and the calmer shell").
 

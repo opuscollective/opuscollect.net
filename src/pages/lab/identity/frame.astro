@@ -5,7 +5,7 @@
  *   ?s=<screen>  home | messages | sessions | world | profile | settings | sounds | invites | kit | type
  *   ?n=<unread>  how many are waiting in Messages and Notifications
  *   ?r=open|narrow  the side bar, whatever this screen would choose by itself   ?w=1440  lay out at that width on any device
- *   ?f=circle   a round portrait (s=top)   ?before=1  the app before its calmer finish (look-calm.css)
+ *   ?f=plain    the portrait without its glass rim (s=top)   ?before=1  the app before its calmer finish (look-calm.css)
  *   ?c=<look>    src/lib/look.ts   ?t=dark|light   ?m=fluid|reduced|off   ?id=<identity> (profile)
  * The playground changes the look by message, without a reload. Nothing here reads or writes a member's data: every
  * request to /api is answered in the page with an example, and links move between these screens.
@@ -34,7 +34,7 @@ const pick = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? 
 const SCREENS = { home: 'Home', messages: 'Messages', sessions: 'Sessions', world: 'World', sounds: 'Sounds', profile: 'Profile', top: 'Profile header', settings: 'Settings', invites: 'Session invitations', kit: 'Controls', type: 'Type' };
 const s = pick('s', Object.keys(SCREENS), 'home') as keyof typeof SCREENS;
 const l = decode(q.get('c')) ?? look('e');
-const boot = JSON.stringify({ f: pick('f', ['circle'], ''), b4: pick('before', ['1'], ''), own: s === 'top' && ['own', ''].includes(q.get('id') ?? ''), s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['dark', 'light'], 'dark'), m: pick('m', ['fluid', 'reduced', 'off'], ''), r: pick('r', ['open', 'narrow'], ''), w: pick('w', ['1440'], ''), n: Math.min(999, Math.max(0, Number(q.get('n') ?? 3) || 0)) });
+const boot = JSON.stringify({ f: pick('f', ['plain'], ''), b4: pick('before', ['1'], ''), own: s === 'top' && ['own', ''].includes(q.get('id') ?? ''), s, id: l.id, attrs: lookAttrs(l), t: pick('t', ['dark', 'light'], 'dark'), m: pick('m', ['fluid', 'reduced', 'off'], ''), r: pick('r', ['open', 'narrow'], ''), w: pick('w', ['1440'], ''), n: Math.min(999, Math.max(0, Number(q.get('n') ?? 3) || 0)) });
 ---
 <BaseLayout title={SCREENS[s]} noindex assistant={false} messages={false} hideFooter>
   <Fragment slot="head">
@@ -47,7 +47,7 @@ const boot = JSON.stringify({ f: pick('f', ['circle'], ''), b4: pick('before', [
         if (b.m) { d.dataset.motion = b.m; d.dataset.motionPref = b.m; }
         if (b.id !== 'now') { d.dataset.look = b.id; for (var k in b.attrs) d.setAttribute(k, b.attrs[k]); }
         d.dataset.labScreen = b.s;
-        if (b.f) d.dataset.faceShape = b.f; if (b.b4) d.dataset.shell = 'today'; if (b.own) d.dataset.own = '';
+        if (b.f) d.dataset.rim = b.f; if (b.b4) d.dataset.shell = 'today'; if (b.own) d.dataset.own = '';
         // A desktop at its real proportions on a phone: the page is laid out this wide and can be pinched.
         if (b.w && screen.width < 961) document.querySelector('meta[name=viewport]').content = 'width=' + b.w;
         // Every answer the shell asks the server for, as an example. Nothing leaves the page and nothing is saved.

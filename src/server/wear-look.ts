@@ -19,8 +19,8 @@ export function withLook(request: Request, siteEnv: string | undefined, res: Res
   const cookie = siteEnv === 'preview' || siteEnv === 'development' ? request.headers.get('cookie') ?? '' : '';
   const trying = decode(/(?:^|;\s*)opus_look=([\w.-]+)/.exec(cookie)?.[1]);
   const glass = /(?:^|;\s*)opus_glass=(clear|deep)\b/.exec(cookie)?.[1]; // the strength being tried (/lab/glass); none is balanced
-  // What a preview may compare (/lab/profile-top): a round portrait on profiles, and the app before its calmer finish.
-  const face = /(?:^|;\s*)opus_face=circle\b/.test(cookie), before = /(?:^|;\s*)opus_shell=today\b/.test(cookie);
+  // What a preview may compare (/lab/profile-top): the app before its calmer finish.
+  const before = /(?:^|;\s*)opus_shell=today\b/.test(cookie);
   const l = trying ?? (LOOK_ENABLED ? PICKED : null);
   if (!l || l.id === 'now') return res;
   // What was asked for is written again from what was understood, so nothing from the cookie reaches the page as it came.
@@ -28,7 +28,7 @@ export function withLook(request: Request, siteEnv: string | undefined, res: Res
   const links = (trying ? '' : `<link rel="preload" as="font" type="font/woff2" href="${PICK_FONT}" crossorigin>`) + `<link rel="stylesheet" href="${href}">`;
   const Rewriter = (globalThis as unknown as { HTMLRewriter: new () => Rewriter }).HTMLRewriter;
   return new Rewriter()
-    .on('html', { element(el) { el.setAttribute('data-look', l.id); if (glass) el.setAttribute('data-glass', glass); if (face) el.setAttribute('data-face-shape', 'circle'); if (before) el.setAttribute('data-shell', 'today'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
+    .on('html', { element(el) { el.setAttribute('data-look', l.id); if (glass) el.setAttribute('data-glass', glass); if (before) el.setAttribute('data-shell', 'today'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
     .on('head', { element(el) { el.append(links, { html: true }); } })
     .transform(res);
 }

@@ -1,9 +1,9 @@
 ---
 /**
  * The new profile header and the calmer app around it, to try before anything reaches production (Bogo 2026-12-25:
- * "Explore circular and rounded-square avatars before deciding"; "both light and dark"). The frame is the real component
+ * "both light and dark"). A person is a circle (their decision, the same day); what is compared here is its rim. The frame is the real component
  * and the real shell with example people. "Use on this preview" puts a choice on this browser's own Opus preview.
- * ?t=dark|light &f=circle &id=own|bright|none|long &s=top|home|… &w=phone|desktop &before=1. Preview and local builds only.
+ * ?t=dark|light &f=plain &id=own|bright|none|long &s=top|home|… &w=phone|desktop &before=1. Preview and local builds only.
  */
 import '@/styles/global.css';
 import '@/styles/app.css';
@@ -17,7 +17,7 @@ if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new R
 const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
 const theme = q.get('t') === 'light' ? 'light' : 'dark';
 const GROUPS = [
-  ['f', 'Picture', [['', 'Rounded'], ['circle', 'Circle']]],
+  ['f', 'Rim', [['', 'Glass rim'], ['plain', 'No rim']]],
   ['t', 'Theme', [['dark', 'Dark'], ['light', 'Light']]],
   ['w', 'Screen', [['phone', 'Phone'], ['desktop', 'Desktop']]],
   ['before', 'App', [['', 'New'], ['1', 'Before']]],
@@ -38,10 +38,10 @@ const SCREENS = [...Object.entries(EXAMPLES).map(([k, e]) => ['top:' + k, e.tab]
       {GROUPS.map(([k, n, o]) => <div class="tabs" role="group" aria-label={n}>{o.map(([v, t]) => <button class="tabs__tab" type="button" data-k={k} data-v={v}>{t}</button>)}</div>)}
     </div>
     <div class="pt__stage"><iframe title="Preview" data-c={PICK}></iframe></div>
-    <footer class="pt__foot"><button class="btn-app" type="button" data-wear>Use on this preview</button><p role="status" data-say>Puts the picture shape and the app finish you chose here on your own preview, in this browser only.</p></footer>
+    <footer class="pt__foot"><button class="btn-app" type="button" data-wear>Use on this preview</button><p role="status" data-say>Puts the app finish you chose here on your own preview, in this browser only.</p></footer>
     <script>
       const frame = document.querySelector('iframe')!, stage = document.querySelector<HTMLElement>('.pt__stage')!, say = document.querySelector<HTMLElement>('[data-say]')!;
-      const q = new URLSearchParams(location.search), v = { f: q.get('f') === 'circle' ? 'circle' : '', t: q.get('t') === 'light' ? 'light' : 'dark', w: q.get('w') ?? (innerWidth > 900 ? 'desktop' : 'phone'), before: q.get('before') === '1' ? '1' : '', scr: q.get('s') && q.get('s') !== 'top' ? q.get('s') + ':' : 'top:' + (q.get('id') || 'own') } as Record<string, string>;
+      const q = new URLSearchParams(location.search), v = { f: q.get('f') === 'plain' ? 'plain' : '', t: q.get('t') === 'light' ? 'light' : 'dark', w: q.get('w') ?? (innerWidth > 900 ? 'desktop' : 'phone'), before: q.get('before') === '1' ? '1' : '', scr: q.get('s') && q.get('s') !== 'top' ? q.get('s') + ':' : 'top:' + (q.get('id') || 'own') } as Record<string, string>;
       const size = () => { const w = v.w === 'desktop' ? 1360 : 390, h = v.w === 'desktop' ? 860 : 800, k = Math.min(1, stage.clientWidth / w); frame.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});margin-bottom:${-h * (1 - k)}px;margin-right:${-w * (1 - k)}px`; };
       const draw = (load = true) => {
         document.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => b.setAttribute('aria-selected', String(v[b.dataset.k!] === b.dataset.v)));
@@ -59,7 +59,7 @@ const SCREENS = [...Object.entries(EXAMPLES).map(([k, e]) => ['top:' + k, e.tab]
         if (b.dataset.scr) { v.scr = b.dataset.scr; draw(); }
         if (b.hasAttribute('data-wear')) {
           const keep = '; path=/; samesite=lax; max-age=';
-          document.cookie = 'opus_face=circle' + keep + (v.f ? 1209600 : 0); document.cookie = 'opus_shell=today' + keep + (v.before ? 1209600 : 0);
+          document.cookie = 'opus_shell=today' + keep + (v.before ? 1209600 : 0);
           say.innerHTML = 'Done, in this browser only. <a class="link" href="/me">Open your profile</a>';
         }
       });

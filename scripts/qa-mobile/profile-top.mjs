@@ -7,10 +7,9 @@ const base = process.env.BASE || 'http://localhost:8787', me = process.env.ME ||
 let good = 0, bad = 0;
 const ok = (n, c, x = '') => { if (c) good++; else { bad++; console.log('FAIL', n, x); } };
 const b = await chromium.launch();
-const open = async (w, theme, state, cookies = []) => {
+const open = async (w, theme, state) => {
   const c = await b.newContext({ baseURL: base, storageState: state, viewport: { width: w, height: w < 700 ? 844 : 900 }, isMobile: w < 700, hasTouch: w < 700, colorScheme: theme });
   await c.addInitScript((t) => localStorage.setItem('opus.theme', t), theme);
-  if (cookies.length) await c.addCookies(cookies.map((x) => ({ ...x, url: base })));
   const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(String(e)));
   await p.route('**/api/guide*', (r) => r.abort());
   return p;
@@ -54,5 +53,17 @@ if (process.env.OTHER) {
   const ask = p.locator('button.pf-st'); if (await ask.count()) { await ask.click(); await p.waitForTimeout(500); ok('a visitor asks from it', await p.locator('#rq-sheet').evaluate((d) => d.open)); }
   await p.context().close();
 }
-{ const p = await open(390, 'dark', process.env.STATE, [{ name: 'opus_face', value: 'circle' }]); await p.goto('/' + me); ok('a round picture where it was chosen', (await p.locator('.pf-hd__av').evaluate((e) => getComputedStyle(e).borderRadius)) === '50%'); await p.context().close(); }
+{ // People are circles; works are squares with, at most, softened corners.
+  const p = await open(390, 'dark', process.env.STATE);
+  for (const u of ['/' + me, '/producer-test', '/account/world', '/search', '/network']) {
+    await p.goto(u); await p.waitForTimeout(900);
+    const odd = await p.evaluate(() => {
+      const round = (e) => { const s = getComputedStyle(e).borderTopLeftRadius; return s.endsWith('%') ? parseFloat(s) >= 50 : parseFloat(s) >= e.offsetWidth / 2; };
+      const seen = (q) => [...document.querySelectorAll(q)].filter((e) => e.offsetWidth);
+      return [...seen('.pf-hd__av, .person__pic, .ptr__pic, .dv-ppl__ph, .cl-m__ph').filter((e) => !round(e)), ...seen('.pf-art, .dx-t__pic, .ft__art').filter(round)].map((e) => e.className);
+    });
+    ok(u + ': people round, works square', !odd.length, odd.join(', '));
+  }
+  await p.context().close();
+}
 await b.close(); console.log(`${good} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
