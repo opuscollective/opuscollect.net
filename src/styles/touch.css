@@ -23,6 +23,7 @@
   .fp__name::after { content: ''; position: absolute; inset: -14px 0 -1px; }
   html .fp__meta { padding: 0 14px 12px 0; margin-bottom: -12px; }
   .fp__meta a::after { content: ''; position: absolute; inset: 0 -14px -12px -12px; }
+  html .fp__body a { position: relative; z-index: 1; } /* a link on a post's first line is the link, not the time above it */
   .fa__title a { position: relative; }
   .fa__title a::after { content: ''; position: absolute; inset: -12px 0 -10px; }
 

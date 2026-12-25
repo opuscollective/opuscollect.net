@@ -33,12 +33,14 @@ function spring(): string {
 }
 
 const phone = '(max-width: 640px)';
+/** A flick closes only after this much travel, so a brushed tap never throws a form away. */
+const FLICK = 40;
 
 /** Which way a touch inside a sheet may move the sheet: down when nothing under the finger can scroll up, up when nothing can scroll at all. */
 function room(from: Element, d: HTMLElement): { down: boolean; up: boolean } | null {
   let down = true, up = true;
   for (let el: Element | null = from; el; el = el.parentElement) {
-    if (el.matches('textarea, select, input[type="range"], [contenteditable="true"]')) return null;
+    if (el.matches('textarea, select, input[type="range"], [contenteditable="true"], [role="spinbutton"]')) return null;
     const cs = getComputedStyle(el);
     if (cs.touchAction === 'none') return null; // a crop stage, a seek bar: it has its own drag
     if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(cs.overflowY)) { up = false; if (el.scrollTop > 0) down = false; }
@@ -69,6 +71,8 @@ export function dragSheet(d: HTMLDialogElement): void {
   };
   d.addEventListener('touchstart', (e) => {
     g = null;
+    // A sheet opened from inside this one (the time picker over a form) is a child of it: that touch is the child's alone.
+    if ((e.target as Element).closest('dialog') !== d) return;
     if (e.touches.length !== 1 || !matchMedia(phone).matches || d.classList.contains('is-closing')) return;
     const p = e.touches[0]!;
     if (p.clientY < d.getBoundingClientRect().top) return; // the scrim belongs to the dialog too
@@ -105,7 +109,7 @@ export function dragSheet(d: HTMLDialogElement): void {
     const { on, at, stay, lt } = g, v = e && e.timeStamp - lt > 80 ? 0 : g.v; // held still before letting go: not a flick
     g = null;
     if (!on) return;
-    if (!stay && e?.type === 'touchend' && (at > 90 || (at > 16 && v > 0.4))) {
+    if (!stay && e?.type === 'touchend' && (at > 90 || (at > FLICK && v > 0.4))) {
       // close() sees the sheet is already away and skips its own leaving animation.
       glide('translate3d(0, 100%, 0)', motion() === 'off' ? 0 : 200, 'cubic-bezier(0.2, 0.75, 0.25, 1)', () => { d.close(); d.style.transform = ''; d.classList.remove('is-lifted'); });
       return;

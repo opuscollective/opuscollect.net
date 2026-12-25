@@ -1415,21 +1415,23 @@ export async function initWorld(root: HTMLElement) {
   // fades with it, and letting go either closes it (pulled past a quarter, or flicked) or springs it back.
   // It only takes the gesture while the profile is scrolled to the top (or on the handle bar), so scrolling the
   // profile never fights the sheet, and the page's own rubber-band is held off while dragging.
-  let sw: { y0: number; y: number; t: number; v: number; h: number; on: boolean; free: boolean } | null = null;
+  let sw: { x0: number; y0: number; y: number; t: number; v: number; h: number; on: boolean; free: boolean } | null = null;
   pv.addEventListener('touchstart', (e) => {
     if (pv.dataset.pv !== 'sheet' || e.touches.length !== 1 || !previewId) { sw = null; return; }
     const bar = !!(e.target as Element).closest('.pvw__bar');
     if (!bar && pvBody.scrollTop > 0) { sw = null; return; }
     const y = e.touches[0]!.clientY;
     // `free`: nothing under the finger scrolls, so an upward pull is the sheet's too (it stretches and springs back).
-    sw = { y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, free: bar || pvBody.scrollHeight <= pvBody.clientHeight + 1 };
+    sw = { x0: e.touches[0]!.clientX, y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, free: bar || pvBody.scrollHeight <= pvBody.clientHeight + 1 };
   }, { passive: true });
   pv.addEventListener('touchmove', (e) => {
     if (!sw) return;
     const y = e.touches[0]!.clientY, dy = y - sw.y0;
     if (!sw.on) {
       if (dy < -4 && !sw.free) { sw = null; return; } // scrolling up into the profile: leave it to the scroller
-      if (Math.abs(dy) < 8) return;
+      const dx = Math.abs(e.touches[0]!.clientX - sw.x0);
+      if (Math.max(dx, Math.abs(dy)) < 8) return;
+      if (dx > Math.abs(dy)) { sw = null; return; } // sideways: a row's own swipe
       if (!sw.free && pvBody.scrollTop > 0) { sw = null; return; }
       sw.on = true; pv.classList.add('is-lifted'); pv.style.transition = 'none'; scrim.style.transition = 'none';
     }
