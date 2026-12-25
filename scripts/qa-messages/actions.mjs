@@ -36,8 +36,17 @@ let n = (await notes(A)).find((x) => x.kind === 'connection_request'); await pos
 is('opening a request is not answering it', (await counts(A)).notifications === 2 && (await notes(A)).find((x) => x.id === n.id).unread);
 is('the ended Session is not listed', !(await notes(A)).some((x) => x.href.includes('qaac-over')));
 
+// ── Session invitations
+n = (await notes(A)).find((x) => x.kind === 'session_invite'); await post(A, '/api/notifications', { action: 'read', id: n.id });
+is('opening an invitation is not answering it', (await counts(A)).notifications === 2 && n.acts[0].do === 'join', n);
+await post(A, '/api/sessions/qaac-soon', { action: 'decline-invite' });
+is('a declined invitation is not offered again', !(await notes(A)).some((x) => x.kind === 'session_invite') && (await counts(A)).notifications === 1, await counts(A));
+sql(`INSERT INTO open_session_invites (session_id, user_id, created_at) VALUES ('qaac-soon', '${u('bogo')}', ${T}); UPDATE notifications SET read_at = NULL WHERE id = 'n-qaac-soon';`);
+await post(B, '/api/sessions/qaac-soon', { action: 'uninvite', userId: u('bogo') }); is('nor one the host took back', !(await notes(A)).some((x) => x.kind === 'session_invite'));
+sql(`INSERT INTO open_session_invites (session_id, user_id, created_at) VALUES ('qaac-soon', '${u('bogo')}', ${T}); UPDATE notifications SET read_at = NULL WHERE id = 'n-qaac-soon';`);
+
 // ── connection requests
-is('it offers Accept and Decline', n.acts.map((a) => a.do).join() === 'accept,decline', n);
+n = (await notes(A)).find((x) => x.kind === 'connection_request'); is('it offers Accept and Decline', n.acts.map((a) => a.do).join() === 'accept,decline', n);
 is('nobody else can answer it', (await post(C, '/api/connections/' + n.connectionId, { action: 'accept' })).s === 404 && (await post(B, '/api/connections/' + n.connectionId, { action: 'accept' })).s === 400);
 const two = await Promise.all([post(A, '/api/connections/' + n.connectionId, { action: 'accept' }), post(A, '/api/connections/' + n.connectionId, { action: 'accept' })]);
 is('two presses at once accept once', two.filter((x) => x.s === 200).length === 1, two);

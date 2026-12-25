@@ -58,7 +58,10 @@
         // Newest first; what still waits for an answer leads.
         const items = ((await r.json()) as { items: Item[] }).items;
         items.sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || b.at - a.at);
+        const held = quiet && body.contains(document.activeElement);
         body.innerHTML = items.length ? '<ul class="nts__rows" role="list">' + items.map(row).join('') + '</ul>' : empty;
+        // The list was read again under someone's fingers: a keyboard starts at its first row, not at the top of the page.
+        if (held) (body.querySelector<HTMLElement>('a, button') ?? sheet()?.querySelector<HTMLElement>('[data-sheet-close]'))?.focus({ preventScroll: true });
         // Seen: what needs no answer is read now; the dot and the counts follow.
         await post({ action: 'seen' });
         if (!items.some((x) => x.unread && NEEDS_ANSWER.has(x.kind))) document.querySelectorAll<HTMLElement>('.hj-top__bell i').forEach((i) => i.remove());

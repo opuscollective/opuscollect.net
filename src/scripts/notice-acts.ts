@@ -40,8 +40,10 @@ export async function answerNotice(b: HTMLButtonElement, at: Where) {
   }
   // Sessions held in the Opus Discord need it connected first; that page comes back to the Session.
   if (what === 'join' && r.d.field === 'discord') { at.leave('/sessions/connect?next=' + encodeURIComponent('/sessions/' + on)); return; }
-  const old = r.status === 400 || r.status === 404 || r.status === 409;
+  // A full Session still has its invitation, so Join stays; the rest of these mean the thing is over.
+  const old = r.status === 404 || (what !== 'join' && (r.status === 400 || r.status === 409)) || (what === 'join' && /closed/.test(r.d.error ?? ''));
   delete acts.dataset.busy; delete b.dataset.busy; buttons.forEach((x) => { x.disabled = false; });
+  if (held) b.focus({ preventScroll: true });
   (window as W).opusToast?.(r.d.error || (r.status ? 'That didn’t work. Try again.' : 'Couldn’t reach Opus. Try again.'), { error: true });
   if (old) { if (row.closest('[data-notes-sheet]')) at.reload(); else settle(acts, 'No longer waiting'); window.dispatchEvent(new Event('opus:me-refresh')); }
 }

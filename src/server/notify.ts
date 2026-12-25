@@ -92,11 +92,13 @@ async function answeredSessionNotices(db: D1Database, me: string, rows: { id: st
     const open = (await db.prepare(`SELECT id, start_at FROM open_sessions WHERE id IN (${q}) AND status <> 'canceled' AND COALESCE(end_at, start_at + 14400000) >= ?`).bind(...ids, t).all<{ id: string; start_at: number }>()).results;
     for (const s of open) state.set(s.id, s.start_at <= t ? 'live' : 'soon');
     const joins = (await db.prepare(`SELECT session_id, user_id, status FROM open_session_joins WHERE session_id IN (${q})`).bind(...ids).all<{ session_id: string; user_id: string; status: string }>()).results;
+    // Only an invitation that still stands can be taken up: one declined, taken back or used is over (no table = as before).
+    const invited = await db.prepare(`SELECT session_id FROM open_session_invites WHERE user_id = ? AND session_id IN (${q})`).bind(me, ...ids).all<{ session_id: string }>().then((x) => new Set(x.results.map((i) => i.session_id)), () => null);
     const status = new Map(joins.map((j) => [j.session_id + ':' + j.user_id, j.status]));
     for (const r of want) {
       if (!state.has(r.ref_id!)) { gone.add(r.id); continue; }
       if (r.kind === 'session_request') { if (status.get(r.ref_id + ':' + r.actor_id) !== 'requested') gone.add(r.id); }
-      else if (r.kind === 'session_invite' && status.get(r.ref_id + ':' + me) === 'accepted') gone.add(r.id);
+      else if (r.kind === 'session_invite' && (status.get(r.ref_id + ':' + me) === 'accepted' || (invited && !invited.has(r.ref_id!)))) gone.add(r.id);
     }
   } catch (e) { console.error('answeredSessionNotices', e); }
   return { gone, state };
@@ -138,7 +140,7 @@ export async function listNotifications(db: D1Database, me: string, max = 50): P
       (SELECT message FROM connections x WHERE x.id = n.ref_id) AS conn_message
     FROM notifications n ${AUTHOR_SQL('p', 'n.actor_id')}
     WHERE n.user_id = ? AND ${UNBLOCKED}
-    ORDER BY (n.kind = 'connection_request' AND conn_status = 'pending') DESC, n.created_at DESC LIMIT ?`).bind(me, max)
+    ORDER BY ((n.kind = 'connection_request' AND conn_status = 'pending') OR (n.read_at IS NULL AND n.kind <> 'connection_request' AND n.kind IN (${quoted([...NEEDS_ANSWER])}))) DESC, n.created_at DESC LIMIT ?`).bind(me, max)
     .all<AuthorRow & { id: string; kind: string; ref_id: string | null; actor_id: string | null; art_key: string | null; data: string; created_at: number; read_at: number | null; conn_status: string | null; conn_message: string | null }>();
   const out: NoticeItem[] = [];
   const { gone, state } = await answeredSessionNotices(db, me, rows.results);
@@ -172,9 +174,13 @@ export async function listNotifications(db: D1Database, me: string, max = 50): P
   return out;
 }
 
+/** Kinds whose answer is known to Opus: they stay unread, and counted, until they are answered (`settleNotice`), however often they are opened. */
+const UNTIL_ANSWERED = ['connection_request', 'session_invite', 'session_request'];
+
 export async function readNotifications(db: D1Database, me: string, id?: string) {
-  if (id) await db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND id = ? AND read_at IS NULL').bind(now(), me, id).run();
-  else await db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL').bind(now(), me).run();
+  const open = `read_at IS NULL AND kind NOT IN (${quoted(UNTIL_ANSWERED)})`;
+  if (id) await db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND id = ? AND ${open}`).bind(now(), me, id).run();
+  else await db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND ${open}`).bind(now(), me).run();
 }
 
 /** A request that was answered no longer waits: clear its notice (for example when a host answers a request). */

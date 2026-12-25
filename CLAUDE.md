@@ -394,6 +394,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 ## Messages and navigation (Bogo 2026-12-24 brief; PREVIEW ONLY until he approves; full standard: `docs/messaging-and-navigation.md`)
 - Where it differs from anything above, this wins. **Messages is a page** (`/messages`, `/messages/requests`, `/messages/<id>`, `/messages/g/<id>`, `/messages/global`, `?to=<handle>`), not a panel: `src/pages/messages/[...path].astro`, `src/scripts/chat/`, `src/lib/chat.ts`, `chat-html.ts`, `src/server/messages.ts`, `dm-refs.ts`, `dm-share.ts`, `messages.css`. `Messages.astro`, `scripts/messages.ts`, `scripts/group-chat.ts` and `.om-open` are gone.
 - **Connection requests are never in Messages; message requests are never in Connections.** Accepting one never does the other. Message requests, reactions, replies, unsend, mute, pin and archive need migration **0052** and hide without it.
+- **Following, connecting and messaging never cause one another. One event is counted once** (Bogo 2026-12-25): the Messages badge = conversations + groups + message requests; the Notifications badge = everything else that is new or waits for an answer (connection requests and Session invitations stay counted until answered). `/api/messages/unread` is the one source; a new place that shows a count uses it. Notifications are answered in place: add a kind's buttons in `noticeActs` (`src/lib/notice.ts`), never in a page.
 - A shared card is made per viewer on every read; sharing never changes an audience. Global never adds to the unread count.
 - **Side bar**: 244 / 76px, one mark of where you are (solid icon, weight, one quiet surface; the Line on the edge is gone). It narrows by itself in Messages and World (`window.__rail`, `opus:rail`) without touching the member's own choice. Select it as `#app-rail`, never `[data-rail]` (that also matches `<html>`).
 - Phone bar: denser glass, 26px icons, solid icon for the current place, hidden inside a conversation.
@@ -468,6 +469,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-25 (1:26 AM UTC): Bogo's navigation simplification brief. Built on PR 118: answerable notifications, separate relationship actions on a message request, one count per event. The side bar without Connections, red badges and icon colours are PR 120; connection management on the profile is PR 119. Preview only. Found again: `[data-said]` is a global motion marker with `pointer-events: none`; never use it as an ordinary attribute.
 - 2026-12-24 (3:57 PM CT): Bogo's messaging and navigation brief ("Do not stop at a proposal. Build it"; nothing to production without explicit approval). Built on a preview (Part 1, "Messages and navigation").
 - 2026-12-24 (5:39 PM CT): Bogo asked for the Discord to be prepared for early access as "an extension of Opus". Built on a branch (Part 1, "The Opus Discord as part of Opus"); the live server was not touched. Independent review found an invitation path for someone whose access had ended; fixed before the PR.
 

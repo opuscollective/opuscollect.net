@@ -351,6 +351,7 @@ export function mountMessages(root: HTMLElement): void {
     if (!info.hidden) drawInfo();
     if (watching) decorate(root);
   }
+  let barSaid = '';
   function drawFoot() {
     const c = cur!, d = c.data, req = d?.kind === 'dm' ? d.request : null;
     let closed = d?.closed && !d.canSend ? d.closed : '', act = '';
@@ -364,12 +365,19 @@ export function mountMessages(root: HTMLElement): void {
       const who = d.with.name.split(' ')[0];
       // Accept and Decline are about the conversation only. Everything else about this person waits behind the "···";
       // a connection request they also sent is named, because it is a second thing they are waiting on.
-      barEl.innerHTML = '<p><b>' + esc(d.with.name) + '</b> wants to message you. They won’t know you’ve seen this until you accept.</p>'
+      const html = '<p><b>' + esc(d.with.name) + '</b> wants to message you. They won’t know you’ve seen this until you accept.</p>'
         + (d.rel?.conn === 'received' ? '<p class="ms-bar__also">They also asked to connect. <button class="ms-link" type="button" data-ms-conn>Accept connection</button></p>' : '')
         + '<div><button class="btn-app btn-app--ghost btn-app--sm ms-bar__more" type="button" data-ms-reqmore aria-haspopup="menu" aria-expanded="false" aria-label="More about ' + esc(who) + '">' + IC.more + '</button><button class="btn-app btn-app--ghost btn-app--sm" type="button" data-ms-decline>Decline</button><button class="btn-app btn-app--sm" type="button" data-ms-accept aria-label="Accept ' + esc(who) + '’s message request">Accept</button></div>';
+      // The same bar again is left alone (its menu may be open); a changed one keeps a keyboard inside it.
+      if (barSaid !== html) {
+        const held = barEl.contains(document.activeElement) || (!menu.hidden && barEl.contains(menuBtn));
+        if (barEl.contains(menuBtn)) closeMenu(false);
+        barEl.innerHTML = html; barSaid = html;
+        if (held) barEl.querySelector<HTMLElement>('[data-ms-reqmore]')?.focus({ preventScroll: true });
+      }
       barEl.hidden = false; foot.hidden = true; return;
     }
-    barEl.hidden = !closed;
+    barEl.hidden = !closed; barSaid = '';
     if (closed) barEl.innerHTML = '<p>' + esc(closed) + ' ' + act + '</p>';
     foot.hidden = !!closed;
     input.placeholder = c.ref.kind === 'global' ? 'Message everyone' : c.ref.kind === 'grp' ? 'Message the group' : 'Message ' + titleOf().split(' ')[0];
