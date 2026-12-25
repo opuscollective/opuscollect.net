@@ -1,0 +1,75 @@
+---
+/**
+ * The Motion Playground (Bogo 2026-12-25; docs/motion-playground.md): every shared interaction of Opus, played on the app's
+ * own components under adjustable settings. State lives in the address. The stage is ./stage in one, two or four frames.
+ * Controls: src/scripts/lab/motion/panel.ts. Preview and local builds only.
+ */
+import '@/styles/lab/motion-panel.css';
+import { DEMOS, EASES, PRESETS, PRESET_IDS, RANGES, WHERE } from '@/lib/motion-lab';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const groups = [...new Set(DEMOS.map((d) => d.group))];
+const SEGS: { k: string; name: string; all: [string, string][]; wide?: boolean }[] = [
+  { k: 'v', name: 'Compare', all: [['one', 'One'], ['before', 'Before and after'], ['four', 'All four']] },
+  { k: 'x', name: 'Speed', all: [['1', 'Normal'], ['0.25', 'Slow'], ['0.1', 'Slowest']] },
+  { k: 'w', name: 'Size', all: [['fit', 'Fit'], ['phone', 'Phone'], ['tablet', 'Tablet'], ['desktop', 'Desktop']], wide: true },
+  { k: 't', name: 'Theme', all: [['dark', 'Dark'], ['light', 'Light']] },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Opus motion playground</title>
+  </head>
+  <body>
+    <header class="mp-top">
+      <h1>Motion</h1>
+      <div class="mp-seg mp-presets" role="group" aria-label="Preset">{PRESET_IDS.map((p) => <button type="button" data-p={p} aria-pressed="false">{PRESETS[p].name}</button>)}</div>
+      <button type="button" class="mp-b mp-b--tune" data-tune aria-expanded="false" aria-controls="mp-tune">Adjust</button>
+    </header>
+    <nav class="mp-nav" aria-label="Demonstrations">
+      {groups.map((g) => <div><h2>{g}</h2>{DEMOS.filter((d) => d.group === g).map((d) => <button type="button" data-d={d.id}>{d.name}</button>)}</div>)}
+    </nav>
+    <main class="mp-main">
+      <div class="mp-what">
+        <label class="mp-pick"><span class="sr">Demonstration</span><select data-pick>{groups.map((g) => <optgroup label={g}>{DEMOS.filter((d) => d.group === g).map((d) => <option value={d.id}>{d.name}</option>)}</optgroup>)}</select></label>
+        <h2 data-name></h2><em data-where></em><p data-line></p>
+      </div>
+      <div class="mp-stage" data-frames></div>
+      <div class="mp-play">
+        <button type="button" class="mp-b" data-go="-1" aria-label="Previous demonstration">‹</button>
+        <button type="button" class="mp-b mp-b--main" data-play>Replay</button>
+        <button type="button" class="mp-b" data-go="1" aria-label="Next demonstration">›</button>
+        <button type="button" class="mp-b" data-again>Start over</button>
+        <label class="mp-on"><input type="checkbox" role="switch" data-effect checked /><i aria-hidden="true"></i><span>This effect</span></label>
+      </div>
+    </main>
+    <aside class="mp-tune" id="mp-tune" aria-label="Adjust">
+      <div class="mp-tune__h"><h2>Adjust</h2><button type="button" class="mp-b" data-done>Done</button></div>
+      <div class="mp-tune__b">
+        {SEGS.map((s) => <div class:list={['mp-row', s.wide && 'mp-row--wide']}><span id={'l-' + s.k}>{s.name}</span><div class="mp-seg" role="group" aria-labelledby={'l-' + s.k}>{s.all.map(([v, n]) => <button type="button" data-seg={s.k} data-v={v} aria-pressed="false">{n}</button>)}</div></div>)}
+        <label class="mp-row mp-row--sw"><span>Motion</span><span class="mp-on"><input type="checkbox" role="switch" data-flag="on" /><i aria-hidden="true"></i></span></label>
+        <label class="mp-row mp-row--sw"><span>Reduced motion</span><span class="mp-on"><input type="checkbox" role="switch" data-flag="reduced" /><i aria-hidden="true"></i></span></label>
+        <label class="mp-row mp-row--sw"><span>Easing</span><select data-ease>{EASES.map((e) => <option value={e.key}>{e.label}</option>)}</select></label>
+        {RANGES.map((r) => <label class="mp-row"><span>{r.label}<output data-out={r.key}></output></span><input type="range" min={r.min} max={r.max} step={r.step} data-range={r.key} /></label>)}
+      </div>
+      <div class="mp-tune__f">
+        <button type="button" class="mp-b" data-reset>Reset</button>
+        <button type="button" class="mp-b" data-save>Save as mine</button>
+        <button type="button" class="mp-b" data-mine hidden>Use mine</button>
+        <button type="button" class="mp-b mp-b--main" data-copy>Copy settings</button>
+        <a class="mp-b" data-full href="#" target="_blank" rel="noopener">Full size</a>
+        <button type="button" class="mp-b" data-hide>Hide controls</button>
+      </div>
+    </aside>
+    <button type="button" class="mp-b mp-show" data-show hidden>Show controls</button>
+    <p class="mp-say" role="status" data-say></p>
+    <script>import '@/scripts/lab/motion/panel';</script>
+  </body>
+</html>

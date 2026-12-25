@@ -223,7 +223,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .hj-t { opacity: .62; transition: opacity calc(300ms * var(--m-scale)) var(--m-arrive); }
 .hj-t__pic { transform-origin: 50% 100%; transition: transform calc(450ms * var(--m-scale)) var(--m-pop), box-shadow calc(300ms * var(--m-scale)) ease; }
 .hj-t.is-on .hj-t__pic { transform: scale(1.045); }
-.hj-amb i { transition: opacity calc(900ms * var(--m-scale)) var(--m-arrive); }
+.hj-amb i { transition: opacity var(--m-ambient) var(--m-arrive); }
 
 /* ---- Polish (Bogo 2026-12-19: "make home look really nice") ----
    Nothing on Home that says nothing: the caught-up line shows only when the bell lands on it. My Opus is an even

@@ -195,7 +195,7 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .tabs__tab[aria-selected='true'], .tabs__tab[aria-current], .tabs__tab.is-on { color: var(--text); }
 .tabs__tab:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: calc(var(--tab-r) + 4px); }
 .tab-lens { position: absolute; z-index: 0; left: 0; top: 50%; height: var(--tab-h); width: 0; margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); pointer-events: none; }
-.tab-lens.is-ready { transition: transform var(--m-control) var(--m-ease), width var(--m-control) var(--m-ease); }
+.tab-lens.is-ready { transition: transform var(--m-select) var(--m-out), width var(--m-select) var(--m-out); }
 :is(.tabs__tab, .fd-tabs__t):is([aria-selected='true'], [aria-current], .is-on)::before { content: ''; position: absolute; z-index: -1; inset: 50% 0 auto; height: var(--tab-h); margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); }
 [data-lens] :is(.tabs__tab, .fd-tabs__t)::before { content: none !important; }
 .tabs__n { font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-3); font-variant-numeric: tabular-nums; }
@@ -275,7 +275,7 @@ html.scroll-locked--gutter { scrollbar-gutter: stable; }
   .sheet__body { padding: 8px 20px 16px; }
   .sheet__foot { padding: 8px 20px 16px; }
   .sheet__foot > .btn-app { flex: 1 1 100%; min-height: var(--h-ctl-lg); }
-  html[data-motion='fluid'] dialog.sheet[open] { animation-name: sheet-up; }
+  html[data-motion='fluid'] dialog.sheet[open] { animation-name: sheet-up; animation-duration: var(--m-sheet); }
   @keyframes sheet-up { from { transform: translateY(100%); } }
   @keyframes sheet-down { to { transform: translateY(100%); } }
 }

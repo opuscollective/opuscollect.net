@@ -276,7 +276,7 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
   html.is-signed-in .rail[data-lens] .rail__i[aria-current] .rail__ic { background: none; box-shadow: none; view-transition-name: none; }
   html.is-signed-in .rail .rail__i .rail__ic { transition: color calc(180ms * var(--m-scale)) ease calc(90ms * var(--m-scale)); }
 }
-.sw i::after { transition-duration: calc(420ms * var(--m-scale)); transition-timing-function: var(--m-pop); }
+.sw i::after { transition-duration: var(--m-toggle); transition-timing-function: var(--m-out); }
 @media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens { transition: none; } .sw i::after { transition-duration: .01ms; } }
 
 /* ============================================================================================================
