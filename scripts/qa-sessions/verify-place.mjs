@@ -62,6 +62,10 @@ async function form(m) {
   if (m) check('phone: 44px days', await d.evaluate((e) => [...e.querySelectorAll('[data-day]')].every((b) => b.getBoundingClientRect().height >= 40)));
   await d.locator('[data-done]:visible').first().click(); await wait(p, 400);
   check(`${n}: closes and gives focus back`, (await d.count()) === 0 && (await p.evaluate(() => document.activeElement?.hasAttribute('data-wn-open'))));
+  // The same person found by typing their name carries their clock too, not only the one-tap people.
+  await p.locator('form.rs [data-find]:visible').first().click(); await p.fill('dialog[open] [type=search]', 'Pia'); await wait(p, 900);
+  const found = await p.innerText('dialog[open] [data-pick] li >> nth=0'); check(`${n}: someone found by name says their local time`, /London \d+:\d\d [AP]M/.test(found.replace(/\n/g, ' ')), found);
+  await p.locator('dialog[open] .sheet__head button').first().click(); await wait(p, 500);
   // Someone in London is asked.
   await p.locator('form.rs button', { hasText: 'Pia' }).first().click(); await wait(p, 400);
   const z2 = await p.innerText('[data-wn-zones]:visible');

@@ -36,8 +36,8 @@ export const roomApi: RoomApi = {
   async likely(id) { const r = await fetch('/api/sessions?people=1' + (id ? '&in=' + encodeURIComponent(id) : ''), { credentials: 'same-origin' }); return r.ok ? (((await json(r)).people as Pick[]) ?? []) : []; },
   async find(q) {
     const r = await fetch('/api/people?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
-    const all = ((await json(r)).people ?? []) as { handle: string; name: string; specialty: string | null; photo: string | null; self: boolean }[];
-    return all.filter((p) => !p.self).map((p) => ({ handle: p.handle, name: p.name, photo: p.photo, line: (p.specialty && (SPECIALTIES as Record<string, { label: string }>)[p.specialty]?.label) || '@' + p.handle }));
+    const all = ((await json(r)).people ?? []) as { handle: string; name: string; specialty: string | null; photo: string | null; self: boolean; city?: string | null; tz?: string | null }[];
+    return all.filter((p) => !p.self).map((p) => ({ handle: p.handle, name: p.name, photo: p.photo, line: (p.specialty && (SPECIALTIES as Record<string, { label: string }>)[p.specialty]?.label) || '@' + p.handle, city: p.city, tz: p.tz }));
   },
 };
 const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
