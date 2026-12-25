@@ -61,13 +61,13 @@
 .pf-hd__st b { font-size: 1.5rem; font-weight: var(--fw-title); letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .pf-hd__st span { font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; }
 .pf-hd__st li + li { box-shadow: inset 1px 0 0 var(--line-faint); }
-@media (hover: hover) { .pf-hd__st button:hover span { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) { .pf-hd__st button:hover span { color: var(--text); } }
 
 /* Everything true about them, said once each, as sentences and not as chips. */
 .pf-hd__ctx { grid-area: ctx; display: grid; justify-items: start; gap: 10px; min-width: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--text-2); }
 .pf-hd__ctx a, .pf-hd__ctx button { color: inherit; text-decoration: none; }
 .pf-hd__ctx button { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
-@media (hover: hover) { .pf-hd__facts :is(a, button):hover, .pf-hd__tog a:hover, .pf-hd__cl:hover, .pf-hd__mut:hover span:last-child, .pf-hd__now a:hover { color: var(--text) !important; text-decoration: underline !important; text-underline-offset: 3px; } }
+@media (hover: hover) { .pf-hd__facts :is(a, button):hover, .pf-hd__tog a:hover, .pf-hd__mut:hover span:last-child, .pf-hd__now a:hover { color: var(--text) !important; } .pf-hd__cl:hover { color: var(--text-2) !important; } }
 .pf-hd__facts { display: flex; flex-wrap: wrap; row-gap: 4px; }
 .pf-hd__facts > li { min-width: 0; overflow-wrap: anywhere; }
 .pf-hd__facts + .pf-hd__facts--b { margin-top: -4px; }
@@ -81,7 +81,7 @@
 .pf-hd__now > :is(a:not(.btn-app), b) { color: var(--text); font-weight: var(--fw-title); }
 .pf-hd__now .btn-app { margin-left: 4px; color: var(--btn-ink, var(--bg)); text-decoration: none !important; }
 .pf-hd__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-width: 100%; }
-.pf-hd__links .soc { justify-content: flex-start; gap: 0; margin: 0 0 0 -11px; }
+.pf-hd .pf-hd__links .soc { justify-content: flex-start; gap: 0; margin: 0 0 0 -11px; }
 .pf-hd .pf-hd__links .soc.soc a { width: 42px; height: 42px; box-shadow: none; color: var(--text-2); }
 .pf-hd__cl { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 100%; color: var(--text) !important; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
 .pf-hd__cl i { font-style: normal; color: var(--text-3); } .pf-hd__cl small { font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); }
@@ -131,7 +131,7 @@
 .pf-hd[data-dir='a'] .pf-hd__bio { margin-inline: auto; }
 .pf-hd[data-dir='a'] .pf-hd__st { margin-top: 20px; } .pf-hd[data-dir='a'] .pf-hd__st li + li { box-shadow: none; }
 .pf-hd[data-dir='a'] .pf-hd__act { margin-top: 18px; }
-.pf-hd[data-dir='a'] .pf-hd__ctx { justify-items: center; margin-top: 18px; } .pf-hd[data-dir='a'] :is(.pf-hd__facts, .pf-hd__links, .pf-hd__now) { justify-content: center; } .pf-hd[data-dir='a'] .pf-hd__links .soc { margin: 0; }
+.pf-hd[data-dir='a'] .pf-hd__ctx { justify-items: center; margin-top: 18px; } .pf-hd[data-dir='a'] :is(.pf-hd__facts, .pf-hd__links, .pf-hd__now) { justify-content: center; } .pf-hd[data-dir='a'] .pf-hd__links .soc { margin: 0; justify-content: center; }
 
 /* Centred lines wrap anywhere, so space separates them: a dot would open every new line. */
 .pf-hd[data-dir='a'] :is(.pf-hd__roles, .pf-hd__facts) { justify-content: center; column-gap: 1.1em; margin-left: 0; padding-left: 0; }

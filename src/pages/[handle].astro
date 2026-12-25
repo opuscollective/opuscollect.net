@@ -979,7 +979,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   /* The owner's one next step, put away with a press. */
   .pf-next { display: flex; align-items: center; gap: 4px 14px; margin: 20px 0 0; padding: 4px 4px 4px 16px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 5%, transparent); font-size: var(--fs-sub); color: var(--text-2); }
   .pf-next[hidden] { display: none; }
-  .pf-next span { flex: 1; min-width: 0; padding: 8px 0; } .pf-next a { flex: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-weight: var(--fw-title); text-decoration: none; } .pf-next a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-next span { flex: 1; min-width: 0; padding: 8px 0; } .pf-next a { flex: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-weight: var(--fw-title); text-decoration: none; } .pf-next a:hover { color: var(--text-2); }
   .pf-next button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font: inherit; font-size: 20px; cursor: pointer; } .pf-next button:hover { color: var(--text); }
   /* Sections: heading, count, the owner's quiet link at the edge. */
   .pf-sec { min-width: 0; }
@@ -990,7 +990,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   .pf-sec--s .pf-sec__h { margin-bottom: 16px; }
   .pf-sec__h small { font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .pf-sec__h a { margin-left: auto; }
-  .pf-sec__h a, .pf-quiet { font-size: var(--fs-sub); color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+  .pf-sec__h a, .pf-quiet { font-size: var(--fs-sub); color: var(--text-3); text-decoration: none; }
   .pf-sec__h a:hover, .pf-quiet:hover { color: var(--text); }
 
   /* Featured: one work beside its story, at a size that leaves the page in balance. */
@@ -1007,7 +1007,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   .dg .pf-art { transition: transform var(--m-fast, .2s) ease; } .dg a:hover .pf-art { transform: translateY(-2px); }
   .dg b { display: -webkit-box; margin-top: 10px; font-size: var(--fs-ui); font-weight: var(--fw-ui); line-height: 1.3; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .dg small { display: block; margin-top: 2px; font-size: var(--fs-meta); color: var(--text-3); }
-  .dg a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .dg a:hover b { color: var(--text-2); }
   .dg a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-xs); }
   .pf-all { margin-top: 24px; min-height: var(--h-ctl-sm); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
   .pf-all:hover { background: var(--surface-hover); } .pf-all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -1029,7 +1029,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   .crd__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crd__t small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crd__role { max-width: 20em; font-size: var(--fs-sub); color: var(--text-2); text-align: right; }
-  .crd a:hover .crd__t b { text-decoration: underline; text-underline-offset: 3px; }
+  .crd a:hover .crd__t b { color: var(--text-2); }
   .crd a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-xs); }
 
   /* Credits as artwork, for those whose work is on other people's records. */
@@ -1091,26 +1091,26 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   .mp__gt { display: flex; flex-direction: column; min-width: 0; }
   .mp__gn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
   .mp__gt small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mp__groups a:hover .mp__gn { text-decoration: underline; text-underline-offset: 3px; }
+  .mp__groups a:hover .mp__gn { color: var(--text-2); }
   .op-about { display: grid; gap: 14px; } .op-about__g { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
   .mp__list { margin: 0; padding: 0; list-style: none; }
   .mp__list li { position: relative; padding: 6px 0 6px 16px; font-size: var(--fs-sub); color: var(--text-2); line-height: 1.5; }
   .mp__list li::before { content: ''; position: absolute; left: 0; top: 16px; width: 6px; height: 1px; background: var(--text-3); }
   .mp__links { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sub); }
-  .mp__links a { color: var(--text); } .mp__links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mp__links a { color: var(--text); } .mp__links a:hover { color: var(--text-2); }
   .pf-svc { margin: 0; padding: 0; list-style: none; }
   .pf-svc li + li { border-top: 1px solid var(--line-faint); }
   .pf-svc a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none; }
   .pf-svc a > span:first-child { display: flex; flex-direction: column; min-width: 0; }
   .pf-svc b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .pf-svc small { font-size: var(--fs-meta); color: var(--text-3); } .pf-svc em { font-style: normal; color: var(--text-3); font-weight: 400; }
-  .pf-svc a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .pf-svc a:hover b { color: var(--text-2); }
   .pf-svc__p { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
   .act { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .act a { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
   .act__i { flex: none; width: 44px; }
   .act__t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .act__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .act a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .act a:hover b { color: var(--text-2); }
   .act__t small { font-size: var(--fs-sub); color: var(--text-3); }
 
   /* Foot: every profile says where it came from. */
@@ -1133,7 +1133,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   .dtl__row :global(.dp__play) { grid-column: 1; grid-row: 1; }
   .dtl__t { grid-column: 2; grid-row: 1; display: grid; gap: 1px; min-width: 0; }
   .dtl__t a { display: block; color: inherit; text-decoration: none; min-width: 0; }
-  @media (max-width: 960px) { .dtl__t a { display: flex; align-items: center; min-height: var(--h-ctl); } } .dtl__t a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 960px) { .dtl__t a { display: flex; align-items: center; min-height: var(--h-ctl); } } .dtl__t a:hover b { color: var(--text-2); }
   .dtl__t b { display: block; font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dtl__t small { font-size: var(--fs-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dtl__t small:empty { display: none; }
   .dtl__with { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
@@ -1188,17 +1188,17 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   :global(html.is-signed-in:has(.op)) :global(body)::before, :global(html.is-signed-in:has(.op) .mtop)::after { content: none; }
   /* Nor the bottom one on desktop: it washed white over the Featured artwork and About wherever the window ended. */
   @media (min-width: 961px) { :global(html.is-signed-in:has(.op)) :global(body)::after { content: none; } }
-  /* Tabs: one quiet bar, the current one marked by a line that glides. Sticky, so it is the page's edge. */
-  .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; box-shadow: inset 0 -1px 0 var(--line-faint); transition: background-color var(--m-control) var(--m-ease); }
+  /* Tabs: one quiet bar, the current one on a soft surface that glides (the same --tab-* values as every tab row). Sticky, so it is the page's edge. */
+  .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; transition: background-color var(--m-control) var(--m-ease); }
   /* Only once it is holding the top does the bar take the page colour, so it never cuts across the artwork's light. */
-  .ptabs.is-stuck { background: var(--bg); }
-  .ptabs__in { position: relative; display: flex; justify-content: center; gap: 40px; }
-  .ptabs__t { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
+  .ptabs.is-stuck { background: var(--bg); box-shadow: inset 0 -1px 0 var(--line-faint); }
+  .ptabs__in { position: relative; display: flex; justify-content: center; gap: 12px; }
+  .ptabs__t { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 14px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
   @media (hover: hover) { .ptabs__t:hover { color: var(--text-2); } }
   .ptabs__t[aria-selected='true'] { color: var(--text); }
   .ptabs__t:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: var(--r-sm); }
-  .ptabs__ind { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; border-radius: 2px; background: var(--text); transform-origin: 0 0; transform: scaleX(0); pointer-events: none; }
-  .ptabs__ind.is-ready { transition: transform var(--m-control) var(--m-ease); }
+  .ptabs__ind { position: absolute; left: 0; top: 50%; width: 0; height: var(--tab-h, 36px); margin-top: calc(var(--tab-h, 36px) / -2); border-radius: var(--tab-r, 18px); background: var(--tab-on, color-mix(in srgb, var(--text) 9%, transparent)); box-shadow: var(--tab-shadow, none); pointer-events: none; }
+  .ptabs__ind.is-ready { transition: transform var(--m-control) var(--m-ease), width var(--m-control) var(--m-ease); }
   .pf-pan { display: grid; gap: clamp(40px, 4vw, 56px); align-content: start; min-width: 0; }
   .pf-pan[hidden] { display: none; }
   .op[data-tab='photos'] .pf-side [data-sec='photos'] { display: none; }
@@ -1235,7 +1235,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   .ft__t h3 { margin: 0; font-size: 1.5rem; font-weight: var(--fw-ui); letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
   .ft__t h3.is-long { font-size: 1.25rem; line-height: 1.25; }
   .ft__t h3 a { color: inherit; text-decoration: none; }
-  .ft__t h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  .ft__t h3 a:hover { color: var(--text-2); }
   .ft__by { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
   .ft__bar { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; }
   .ft__play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) ease; }
@@ -1312,10 +1312,11 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
     .op.has-banner { padding-top: 0; }
     .ptabs { margin: 14px calc(var(--gutter) * -1) 0; padding-inline: var(--gutter); }
     .ptabs__in { gap: 0; }
-    .ptabs__t { flex: 1 1 0; min-height: 48px; }
+    .ptabs__t { flex: 1 1 auto; min-height: 48px; padding: 0; }
     .pf-body { margin-top: 28px; row-gap: 44px; }
     .pf-pan { gap: 44px; }
-    .ft { grid-template-columns: clamp(112px, 34vw, 136px) minmax(0, 1fr); gap: 16px; }
+    .ft { grid-template-columns: clamp(96px, 34vw, 136px) minmax(0, 1fr); gap: 16px; }
+    .ft__bar { gap: 4px; } .ft__ext { min-width: 0; padding-inline: 12px; }
     .ft__t h3 { font-size: 1.25rem; } .ft__t h3.is-long { font-size: 1.0625rem; }
     .ft__bar { margin-top: 8px; } .ft__ext { min-height: var(--h-ctl); } .ft__time { display: none; }
   }
@@ -1347,7 +1348,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
   if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
   // Tabs (Bogo 2026-12-19): Overview, Works, Library, Photos. The page never reloads; the address keeps the tab
-  // (#works) so a shared link and Back land on it; the line under the current tab glides to the next one.
+  // (#works) so a shared link and Back land on it; the surface behind the current tab glides to the next one.
   const op = document.querySelector<HTMLElement>('.op');
   const bar = document.querySelector<HTMLElement>('[data-ptabs]');
   if (op && bar) {
@@ -1357,8 +1358,8 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
     const place = () => {
       const on = btns.find((b) => b.getAttribute('aria-selected') === 'true'); const lab = on?.firstElementChild as HTMLElement | null;
       if (!on || !lab || !ind) return;
-      const x = on.offsetLeft + lab.offsetLeft;
-      ind.style.width = '100px'; ind.style.transform = `translateX(${x}px) scaleX(${lab.offsetWidth / 100})`;
+      const pad = Math.max(0, Math.min(14, (on.offsetWidth - lab.offsetWidth) / 2));
+      ind.style.width = lab.offsetWidth + pad * 2 + 'px'; ind.style.transform = `translateX(${on.offsetLeft + lab.offsetLeft - pad}px)`;
     };
     const pick = (id: string, how: 'init' | 'tap' | 'pop' = 'tap') => {
       const b = btns.find((x) => x.dataset.ptab === id) ?? btns[0]!; id = b.dataset.ptab!;
