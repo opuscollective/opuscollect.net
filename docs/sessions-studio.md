@@ -49,7 +49,7 @@ Invite-only rooms are hidden in Discord from the start, so they have no Lock. Th
 
 ## Directions (`/lab/sessions`, preview and local only)
 
-- **A, Studio light (recommended, and what `/sessions/new` uses)**: the host's picture and the name at the centre, lit softly by that picture. Works with any photo, and the start screen becomes the room without anything jumping.
+- **A, Studio light (chosen by Bogo, 2026-12-25, by card; it is what `/sessions/new` uses)**: the host's picture and the name at the centre, lit softly by that picture. Works with any photo, and the start screen becomes the room without anything jumping.
 - **B, Party**: a panel of rows and tiles. The fastest to scan with many people, but it reads as a settings card.
 - **C, Cover**: the photograph edge to edge. The most dramatic with a great picture; weak with an ordinary one, and names lose legibility.
 

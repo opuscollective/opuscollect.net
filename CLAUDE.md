@@ -284,7 +284,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Never add a Discord call the member waits for when starting**: facts are warmed while the start screen is open, the channel is one call, everything else runs after the answer.
 - The bot speaks only for lock, unlock, size and new host: silent, no mentions, one line edited rather than repeated. It never sends a direct message.
 - No speaking indicators: Opus cannot hear a call. A removed person returns only when the host lets them in. Opus lifts only its own mutes.
-- Playground `/lab/sessions` (Studio light is recommended; Party and Cover are reference). My choices are listed in the doc, unconfirmed.
+- Playground `/lab/sessions` (**Bogo chose Studio light**, 2026-12-25, by card; Party and Cover are reference only, do not bring them into the product). My other choices are listed in the doc, unconfirmed.
 - Simulated Discord only; run `verify-studio.mjs` and `verify-live.mjs` one after the other, never together.
 
 ## Sign-in family: Glass and Horizon (Bogo 2026-12-15, his final pick; thread "Refine sign-in with the World globe")
@@ -521,7 +521,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
-- 2026-12-25 (5:41 AM UTC): Bogo's Start Session and "Seamless Discord Control" brief. Built on a preview with three directions (Part 1, "Sessions as a studio, run from Opus").
+- 2026-12-25 (5:41 AM UTC): Bogo's Start Session and "Seamless Discord Control" brief. Built on a preview with three directions (Part 1, "Sessions as a studio, run from Opus"). He chose Studio light the same day; still preview only.
 - 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). He picked A, two by two, for Home the same day; still preview only.
 - 2026-12-25: Bogo's nine UX principles and nine questions made permanent (Part 1, "UX principles"). Built with the audit, PREVIEW ONLY: First steps on Your Opus, setup steps that name only what this person will meet, "Choose who can hear" after a first private Sound, an ended Session's wording and Message. My choices, unconfirmed: the five steps and their words, First steps living on Your Opus rather than Home.
 - 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.
