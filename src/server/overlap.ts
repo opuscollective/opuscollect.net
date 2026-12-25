@@ -2,6 +2,8 @@
  * What a signed-in visitor has in common with a member: connections they both hold and published works
  * they both appear on. Real rows only; empty when there is no overlap. Never cached publicly.
  */
+import { hiddenOwners } from './directory';
+import { getPageConfig } from './page-config';
 import { mediaUrl } from './profiles';
 
 export interface Overlap {
@@ -21,18 +23,23 @@ export async function connectionCount(db: D1Database, userId: string): Promise<n
   return r?.n ?? 0;
 }
 
-export async function overlap(db: D1Database, viewerId: string, ownerId: string): Promise<Overlap> {
+/**
+ * Mutual connections follow the same rules as the profile's Connections (connection-faces.ts): the member can switch them
+ * off, and then nobody is sent a name or a count; people whose access has ended or who are blocked either way are left out.
+ */
+export async function overlap(env: Env, viewerId: string, of: { userId: string; profileId: string }): Promise<Overlap> {
+  const db = env.DB, ownerId = of.userId;
   if (!viewerId || !ownerId || viewerId === ownerId) return NO_OVERLAP;
   const both = `WITH mine AS (SELECT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'),
-      theirs AS (SELECT CASE WHEN requester_id = ?2 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?2 OR addressee_id = ?2) AND status = 'accepted'),
-      shared AS (SELECT u FROM mine JOIN theirs USING (u)
-        WHERE NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = u) OR (k.blocker_id = u AND k.blocked_id = ?1)))`;
-  const [link, count, faces, works] = await Promise.all([
+      theirs AS (SELECT CASE WHEN requester_id = ?2 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?2 OR addressee_id = ?2) AND status = 'accepted')`;
+  const [link, page, hidden, known, works] = await Promise.all([
     db.prepare("SELECT 1 FROM connections WHERE status = 'accepted' AND ((requester_id = ?1 AND addressee_id = ?2) OR (requester_id = ?2 AND addressee_id = ?1))").bind(viewerId, ownerId).first(),
-    db.prepare(`${both} SELECT COUNT(*) AS n FROM shared`).bind(viewerId, ownerId).first<{ n: number }>(),
-    db.prepare(`${both} SELECT p.handle, p.display_name, p.photo_key FROM shared s
-        JOIN profiles p ON p.owner_user_id = s.u AND p.kind = 'musician' AND p.status = 'published' ORDER BY p.display_name LIMIT 5`)
-      .bind(viewerId, ownerId).all<{ handle: string; display_name: string; photo_key: string | null }>(),
+    getPageConfig(env.WAITLIST, of.profileId),
+    hiddenOwners(env, viewerId),
+    db.prepare(`${both} SELECT DISTINCT mine.u, p.handle, p.display_name, p.photo_key FROM mine JOIN theirs USING (u)
+        LEFT JOIN profiles p ON p.owner_user_id = mine.u AND p.kind = 'musician' AND p.status = 'published'
+        WHERE NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = mine.u) OR (k.blocker_id = mine.u AND k.blocked_id = ?1)) ORDER BY p.display_name`)
+      .bind(viewerId, ownerId).all<{ u: string; handle: string | null; display_name: string; photo_key: string | null }>(),
     // A work counts for someone when they own it or hold a confirmed credit on it.
     db.prepare(`SELECT r.id, r.title, r.cover_key, r.release_date FROM releases r
       WHERE r.status = 'published'
@@ -40,10 +47,11 @@ export async function overlap(db: D1Database, viewerId: string, ownerId: string)
         AND (r.owner_user_id = ?2 OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ?2 AND c.status = 'confirmed'))
       ORDER BY coalesce(r.release_date, '') DESC LIMIT 6`).bind(viewerId, ownerId).all<{ id: string; title: string; cover_key: string | null; release_date: string | null }>(),
   ]);
+  const shown = page.hide.includes('connections') || hidden.has(ownerId) ? [] : known.results.filter((k) => !hidden.has(k.u));
   return {
     connected: !!link,
-    mutualCount: count?.n ?? 0,
-    mutuals: faces.results.map((f) => ({ handle: f.handle, name: f.display_name, photo: mediaUrl(f.photo_key) ?? null })),
+    mutualCount: new Set(shown.map((k) => k.u)).size,
+    mutuals: shown.filter((k): k is typeof k & { handle: string } => !!k.handle).slice(0, 5).map((f) => ({ handle: f.handle, name: f.display_name, photo: mediaUrl(f.photo_key) ?? null })),
     works: works.results.map((w) => ({ id: w.id, title: w.title, cover: mediaUrl(w.cover_key) ?? null, year: w.release_date?.slice(0, 4) ?? '' })),
   };
 }
