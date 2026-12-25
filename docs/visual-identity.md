@@ -122,7 +122,7 @@ Bogo chose **Atmospheric Black for the app and Soft Graphite for the side bar**,
 
 **Badges**: `setBadge` (`src/lib/badge.ts`). `--c-alert` is `#e22e2c`, a step deeper than his two reds so white numbers reach 4.5:1.
 
-**Colour, six ways** (`tHue`): A mono, B glyph, C tile, D tint, E active, F opus. F (my recommendation): calm coloured lines at rest; the current place becomes its app icon. **His pick is awaited.** Refined from his palette: Sessions is rose and Messages is teal, because coral and mint read as live red and online green. "Your starting colours" restores his.
+**Colour, six ways** (`tHue`): A mono, B glyph, C tile, D tint, E active, F opus. **Bogo chose A, Monochrome, on 2026-12-25 03:31Z**; the rest are kept for reference. F (then my recommendation): calm coloured lines at rest; the current place becomes its app icon. Refined from his palette: Sessions is rose and Messages is teal, because coral and mint read as live red and online green. "Your starting colours" restores his.
 
 **Independent critique** (stills only): E, A, F, B, D, C. It would ship E, because F joins two systems and the World and Sounds drawings change when selected ("Same as the family" avoids that). Fixed from it: the two colours above, badges covering the icons on the narrow bar and the phone header, a Home tile that looked disabled, rows appearing over the Create circle too early, broken portraits on the example World screen. Kept: the account surface on the narrow bar (his request).
 

@@ -643,6 +643,13 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
       catch (x) { flash((x as Error).message); b.removeAttribute('data-busy'); }
     });
     if (location.hash === '#settings') dlg('#sheet-settings')?.showModal();
+    // Request feedback, from Quick Actions: the settings open with Feedback chosen. Who can hear it is still theirs to choose, and nothing changes until they save.
+    const here = new URL(location.href);
+    if (here.searchParams.get('ask') === 'feedback') {
+      here.searchParams.delete('ask'); history.replaceState(history.state, '', here);
+      const box = dlg('#sheet-settings'), need = box?.querySelector<HTMLInputElement>('input[name="needs"][value="feedback"]');
+      if (box && need) { need.checked = true; box.showModal(); setTimeout(() => need.closest('fieldset, .field')?.scrollIntoView({ block: 'center' }), 120); }
+    }
 
     // Request a session / request to contribute: one small sheet, opened by either button.
     const ask = root.querySelector<HTMLFormElement>('[data-ask-form]');

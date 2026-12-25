@@ -1,0 +1,19 @@
+---
+/**
+ * The phone's plus, and the one sheet Quick Actions share. On phones the plus is a circle beside the tab bar, on tablets it
+ * stands in the corner, and on desktop the side bar's Create is the same thing. What is in the sheet is drawn by
+ * src/scripts/quick-actions.ts from src/lib/quick-actions.ts.
+ */
+---
+<button class="qplus" type="button" aria-label="Quick actions" aria-haspopup="dialog" data-qa-open><svg class="qa-ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M40 128h176M128 40v176"/></svg></button>
+<dialog class="sheet qa-sheet" id="qa-sheet" aria-labelledby="qa-h">
+  <header class="sheet__head">
+    <button class="icon-btn" type="button" aria-label="Back" data-qa-back hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <h2 id="qa-h" tabindex="-1">Quick actions</h2>
+    <button class="qa-edit" type="button" data-qa-edit>Edit</button>
+    <button class="icon-btn" type="button" aria-label="Close" data-sheet-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="sheet__body" data-qa-body></div>
+  <footer class="sheet__foot" data-qa-foot hidden><button class="btn-app btn-app--ghost" type="button" data-qa-reset>Restore defaults</button><button class="btn-app" type="button" data-sheet-close>Done</button></footer>
+  <p class="sr-only" role="status" data-qa-say></p>
+</dialog>

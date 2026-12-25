@@ -291,7 +291,8 @@ const justLinked = Astro.url.searchParams.get('discord') === 'connected';
     let talk: { chat: string; invite: NonNullable<Seed['invite']> } | null = null;
     try { talk = form.dataset.chat ? JSON.parse(form.dataset.chat) : null; } catch { talk = null; }
     if (talk) { invited.set(talk.invite.handle, talk.invite); tags?.dispatchEvent(new Event('opus:draw')); }
-    if ((seed && (seed.closed || seed.invite)) || talk) { const inv = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (inv) inv.checked = true; }
+    // Start session in Quick Actions asks for a private room (?private=1); it can still be made public here.
+    if ((seed && (seed.closed || seed.invite)) || talk || new URLSearchParams(location.search).get('private') === '1') { const inv = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (inv) inv.checked = true; }
     tick();
 
     // What was written is still here after an interruption. A form opened for one person or one Sound keeps its own words.

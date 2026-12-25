@@ -3,8 +3,8 @@ import { HIS_COLORS, PICK, PLACES, TOKEN, decode, encode, isChanged, look, setVa
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, $$ = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 const WAYS: [string, string, string][] = [
-  ['mono', 'A  Monochrome', 'No colour at all'], ['glyph', 'B  Coloured icons', 'Every icon in its colour'], ['tile', 'C  App icons', 'Solid, drawn for Opus'],
-  ['tint', 'D  Soft tint', 'A wash behind each'], ['active', 'E  When active', 'Colour where you are'], ['opus', 'F  Opus', 'Recommended: calm, then an app icon where you are'],
+  ['mono', 'A  Monochrome', 'Your choice: no colour, red only for unread'], ['glyph', 'B  Coloured icons', 'Every icon in its colour'], ['tile', 'C  App icons', 'Solid, drawn for Opus'],
+  ['tint', 'D  Soft tint', 'A wash behind each'], ['active', 'E  When active', 'Colour where you are'], ['opus', 'F  Opus', 'Calm, then an app icon where you are'],
 ];
 /** What each way of using colour can be adjusted by; the rest stays out of the panel. */
 const ONLY: Record<string, string[]> = { bInk: ['mono', 'active'], bTile: ['tile', 'opus'], tArt: ['tile', 'opus'], bTint: ['tint'], bTileS: ['tile', 'tint', 'opus'], bGlyph: ['tile', 'tint', 'opus'], bTileR: ['tile', 'tint', 'opus'], bRest: ['opus'], tHov: ['active'], tSel: ['mono', 'glyph', 'tint', 'active'] };

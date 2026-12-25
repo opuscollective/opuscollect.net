@@ -20,6 +20,8 @@ import SessionDock from './SessionDock.astro';
 import { FEED_ENABLED, SERVICES_ENABLED } from '@/lib/features';
 import { SCOPES } from '@/lib/discover-search';
 import { SEAL_SVG } from '@/lib/person';
+import QuickSheet from '../actions/QuickSheet.astro';
+import { menuHtml } from '@/lib/quick-actions-html';
 interface Props { discord?: boolean }
 /** Side bar icons: the line drawing, and the solid one for the place you are in (desktop; rail.css). `ln` = stays a
  *  line but heavier; `cut` = drawn in the page colour over the solid shape. */
@@ -48,6 +50,7 @@ const at = {
   future: under('/future'),
 };
 const cur = (on: boolean) => (on ? 'page' : undefined);
+const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: [], remote: true });
 ---
 {/* Whether the side bar is narrow, before it is drawn. The member's own choice is `opus.rail.state`. Messages and World
     (with Sessions) need the width, so there it is narrow by itself; opening it there is remembered for that place alone
@@ -129,14 +132,13 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   </div>
 </nav>
 
-{/* Create's menu: only what works for this member on this build; each row is the existing way of making that thing. */}
+{/* Create's menu: the member's Quick Actions (src/lib/quick-actions.ts), theirs first. These four rows stand here until the
+    browser has their own list (src/scripts/quick-actions.ts); each is a link that works by itself. */}
 <div class="rcm" id="rail-create" role="menu" aria-label="Create" data-rail-create-menu hidden>
-  {FEED_ENABLED && <button type="button" role="menuitem" class="rcm__row" data-create-post><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/></svg><span>New post</span></button>}
-  {DEMOS_ENABLED && <a role="menuitem" class="rcm__row" href={SOUNDS_ENABLED ? '/sounds/new' : '/demos/new'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg><span>{SOUNDS_ENABLED ? 'Upload sound' : 'Upload demo'}</span></a>}
-  <a role="menuitem" class="rcm__row" href="/works/add"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.disc} /><span>Add work</span></a>
-  <a role="menuitem" class="rcm__row" href="/sessions/new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg><span>Start session</span></a>
-  {SERVICES_ENABLED && <a role="menuitem" class="rcm__row" href="/opportunities/new" data-create-svc hidden><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.services} /><span>Create opportunity</span></a>}
+  <Fragment set:html={START_ROWS} />
 </div>
+
+<QuickSheet />
 
 {/* The quick way into Search (desktop, Cmd/Ctrl+K): the same search (src/scripts/search-client.ts) in a panel beside the
     side bar, over the page, which stays where it is. Its foot opens the Search page with the same words. Words are not
@@ -356,7 +358,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     document.querySelectorAll<HTMLElement>('[data-rail-seal]').forEach((n) => { n.hidden = !d.me?.verified; });
     const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
     if (dc) { dc.toggleAttribute('data-on', !!d.discord); dc.querySelector('[data-rail-dc-l]')!.textContent = d.discord ? 'Discord' : 'Connect Discord'; dc.title = d.discord ? `Discord connected as ${d.discord}` : 'Connect Discord'; }
-    document.querySelectorAll<HTMLElement>('[data-create-svc], [data-rail-search] [data-scope="services"]').forEach((n) => { n.hidden = d.services !== true; });
+    document.querySelectorAll<HTMLElement>('[data-rail-search] [data-scope="services"]').forEach((n) => { n.hidden = d.services !== true; });
     // Any other "Connect Discord" on the page (World's Sessions) follows the same fact.
     document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
   };
@@ -377,7 +379,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 <script>
   // The desktop side bar's own pieces (Bogo 2026-12-23): collapse, the names beside a collapsed bar, Create, the Search
   // panel, and Notifications standing beside the bar.
-  import { openSheet } from '@/scripts/ui';
+  import { actionRows, initQuickActions } from '@/scripts/quick-actions';
+  import { gridStep } from '@/lib/quick-actions-html';
   import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
   const root = document.documentElement;
   const rail = document.querySelector<HTMLElement>('#app-rail');
@@ -463,25 +466,9 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     cMenu?.addEventListener('click', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]');
       if (!row) return;
-      closeCreate();
-      if (!row.matches('[data-create-post]')) return;
-      // New post is the feed's own composer: opened here when this page has it, else on Home.
-      const here = document.querySelector<HTMLDialogElement>('dialog#fd-new');
-      if (here) { openSheet(here); return; }
-      try { sessionStorage.setItem('opus.compose', '1'); } catch { /* private window */ }
-      go('/account/world');
+      closeCreate(); // what the row does is src/scripts/quick-actions.ts
     });
-    // Arriving on Home to write: the composer opens once the page has it (a member who cannot post yet sees Home's own door instead).
-    const compose = () => {
-      let want = false;
-      try { want = sessionStorage.getItem('opus.compose') === '1'; sessionStorage.removeItem('opus.compose'); } catch { /* private window */ }
-      if (!want) return;
-      let n = 0;
-      const tryOpen = () => { const d = document.querySelector<HTMLDialogElement>('dialog#fd-new'); if (d && document.querySelector('[data-sheet-open="fd-new"]')) { openSheet(d); return; } if (++n < 12) setTimeout(tryOpen, 150); };
-      setTimeout(tryOpen, 200);
-    };
-    compose();
-    addEventListener('opus:page', compose);
+    initQuickActions();
 
     // ── Search: a panel that opens over the page; the page underneath does not move or reload.
     const sBtn = $<HTMLAnchorElement>('[data-rail-search-open]'), sp = $<HTMLElement>('[data-rail-search]');
@@ -511,10 +498,13 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         wrap.append(a, x); return wrap;
       };
       const head = (text: string, act?: [string, () => void]) => { const h = el('div', 'rsp__h'); h.append(el('h3', '', text)); if (act) { const b = el('button', 'rsp__ha', act[0]); b.type = 'button'; b.addEventListener('click', act[1]); h.append(b); } return h; };
+      const leaving = (a: HTMLAnchorElement) => { a.addEventListener('click', () => close()); return a; };
       let suggested: Hit[] | null = null; // asked for once, when the panel is first opened
       const idle = () => {
         const rs = recents(); body.replaceChildren(); live.textContent = '';
         if (rs.length) body.append(head('Recent', ['Clear all', () => { try { localStorage.removeItem(KEY); } catch { /* private window */ } idle(); q.focus(); }]), ...rs.map((h) => row(h, true)));
+        const acts = actionRows(''); // the member's own actions, a press away
+        if (acts.length) body.append(head('Actions'), ...acts.map(leaving));
         const seen = new Set(rs.map((h) => h.key)), more = (suggested ?? []).filter((h) => !seen.has(h.key)).slice(0, 6);
         if (more.length) body.append(head('Suggested'), ...more.map((h) => row(h, false)));
         else if (!rs.length) body.append(el('p', 'rsp__hint', 'People, sounds, sessions, studios, releases and locations.'));
@@ -525,14 +515,17 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       const run = async () => {
         const words = q.value.trim(); clear.hidden = !q.value; foot();
         if (words.length < 2 && scope === 'all') { turn++; idle(); return; }
-        const mine = ++turn;
-        if (!body.querySelector('a.rsp__row:not(.rsp__rec a)')) skel();
+        const mine = ++turn, acts = scope === 'all' ? actionRows(words).map(leaving) : [];
+        // Actions are known here, so they stand at once; what Opus finds arrives under them.
+        const found = (...n: HTMLElement[]) => body.replaceChildren(...(acts.length ? [head('Actions'), ...acts] : []), ...n);
+        if (acts.length) found(); else if (!body.querySelector('a.rsp__row:not(.rsp__rec a, .rsp__row--qa)')) skel();
         try {
           const res = await searchOpus(words, scope);
           if (mine !== turn) return;
+          if (!res.hits.length && acts.length) { live.textContent = acts.length === 1 ? '1 action' : acts.length + ' actions'; return; }
           if (!res.hits.length) { const p = el('p', 'rsp__hint'); words ? p.append('Nothing found for “', el('b', '', words), '”.') : p.append('Nothing here yet.'); body.replaceChildren(p); live.textContent = 'Nothing found'; return; }
-          body.replaceChildren(...res.hits.map((h) => row(h, false)));
-          live.textContent = res.hits.length === 1 ? '1 result' : res.hits.length + ' results';
+          found(...(acts.length ? [head('Results')] : []), ...res.hits.map((h) => row(h, false)));
+          const n = res.hits.length + acts.length; live.textContent = n === 1 ? '1 result' : n + ' results';
         } catch {
           if (mine !== turn) return;
           const p = el('p', 'rsp__hint', 'Search isn’t available right now. '), b = el('button', 'rsp__ha', 'Try again'); b.type = 'button'; b.addEventListener('click', () => void run()); p.append(b);
@@ -564,10 +557,13 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       all.addEventListener('click', () => close());
       addEventListener('opus:going', () => close());
       const kbd = sBtn.querySelector('[data-rail-kbd]');
-      if (kbd) kbd.textContent = /Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+      const mac = /Mac|iP/.test(navigator.platform); // on a Mac, Ctrl+K edits text and is left alone
+      if (kbd) kbd.textContent = mac ? '⌘K' : 'Ctrl K';
       // Arrow keys move through the results from the field; Escape puts the panel away.
       sp.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { e.stopPropagation(); close(true); return; }
+        // Enter takes the first one that matches, or all the results while they are still on their way.
+        if (e.key === 'Enter' && document.activeElement === q && !e.isComposing) { e.preventDefault(); (body.querySelector<HTMLElement>('a.rsp__row:not(.rsp__rec a)') ?? all).click(); return; }
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
         const rows = [...body.querySelectorAll<HTMLElement>('a.rsp__row')]; if (!rows.length) return;
         const i = rows.indexOf(document.activeElement as HTMLElement);
@@ -576,7 +572,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
         if (e.key === 'ArrowUp' && i <= 0) { q.focus(); return; }
         rows[Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))]!.focus();
       });
-      document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && root.classList.contains('is-signed-in') && !document.querySelector('dialog[open]')) { e.preventDefault(); const f = field(); if (f) { scrollTo({ top: 0 }); f.focus({ preventScroll: true }); f.select(); } else if (sp.classList.contains('is-open')) close(true); else open(); } });
+      document.addEventListener('keydown', (e) => { if ((mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && desk.matches && root.classList.contains('is-signed-in') && !document.querySelector('dialog[open]')) { e.preventDefault(); const f = field(); if (f) { scrollTo({ top: 0 }); f.focus({ preventScroll: true }); f.select(); } else if (sp.classList.contains('is-open')) close(true); else open(); } });
       document.addEventListener('pointerdown', (e) => { const t = e.target as Node; if (sp.classList.contains('is-open') && !sp.contains(t) && !sBtn.contains(t)) close(); });
       desk.addEventListener('change', () => close());
     }
@@ -585,11 +581,9 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       if (!cMenu || cMenu.hidden) return;
       if (e.key === 'Escape') { closeCreate(true); return; }
       if (e.key === 'Tab') { closeCreate(); return; }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-      const items = cItems(); if (!items.length) return;
-      e.preventDefault();
-      const i = items.indexOf(document.activeElement as HTMLElement);
-      items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1)]!.focus();
+      const items = cItems(), to = gridStep(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+      if (to < 0 || !items.length) return;
+      e.preventDefault(); items[to]!.focus();
     });
     addEventListener('opus:going', () => { closeCreate(); closeSearch(); hideTip(); });
     addEventListener('resize', () => { closeCreate(); hideTip(); });
