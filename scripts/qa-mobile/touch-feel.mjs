@@ -45,6 +45,24 @@ async function sheets() {
   const r2 = await box(p, D); await pull(195, r2.y + 300, 0, -200); ok('a list that can scroll scrolls instead', Math.abs(await ty(p, D)) < 0.5 && (await p.evaluate((q) => { const d = document.querySelector(q); return (d.querySelector('.sheet__body') || d).scrollTop; }, D)) > 50); await drop();
   ok('no script errors (sheets)', !s.errs.length, s.errs.join('|')); await s.ctx.close();
 }
+/** A dialog opened from inside a sheet (the time picker over a form), with a wheel standing at its first value. */
+async function nested() {
+  const s = await open('/account/world'); const { p, pull, drop } = s;
+  const show = () => p.evaluate(() => {
+    document.querySelectorAll('dialog[data-t]').forEach((d) => d.remove());
+    const make = (n, h, into, inner) => { const d = document.createElement('dialog'); d.className = 'sheet'; d.dataset.t = n; d.innerHTML = `<div class="sheet__head"><h2 class="sheet__title">${n}</h2></div><div class="sheet__body"><div style="height:${h}px">${inner}</div></div>`; into.append(d); d.showModal(); return d; };
+    const a = make('form', 420, document.body, '<input class="input" value="kept">');
+    make('picker', 260, a, '<div class="wn-w" role="spinbutton" tabindex="0" style="height:160px">' + '<span>x</span>'.repeat(12) + '</div>');
+  }).then(() => p.waitForTimeout(500));
+  const st = () => p.evaluate(() => ['form', 'picker'].map((n) => !!document.querySelector(`dialog[data-t=${n}]`)?.open).join());
+  const F = 'dialog[data-t=form]', P = 'dialog[data-t=picker]', W = P + ' .wn-w';
+  await show(); let r = await box(p, P);
+  await pull(195, r.y + 24, 0, 60); ok('only the top sheet moves', Math.abs(await ty(p, F)) < 0.5 && (await ty(p, P)) > 30, (await ty(p, F)).toFixed(1)); await drop(); await p.waitForTimeout(500);
+  await pull(195, r.y + 24, 0, 160); await drop(); await p.waitForTimeout(500); ok('closing the top sheet keeps the form', (await st()) === 'true,false', await st());
+  await show(); const w = await box(p, W); await pull(195, w.y + 40, 0, 90, { hold: 0, steps: 6, gap: 0 }); await drop(); await p.waitForTimeout(500); ok('a wheel at its first value moves no sheet', (await st()) === 'true,true', await st());
+  await show(); r = await box(p, P); await pull(195, r.y + 24, 0, 30, { hold: 0, steps: 4, gap: 0 }); await drop(); await p.waitForTimeout(500); ok('a brushed tap closes nothing', (await st()) === 'true,true', await st());
+  ok('no script errors (nested)', !s.errs.length, s.errs.join('|')); await s.ctx.close();
+}
 async function rows() {
   const s = await open('/account/world?online=one'); const { p, pull, drop } = s; const R = '.on__list';
   const n = await p.evaluate((q) => { const e = document.querySelector(q); return e ? e.scrollWidth - e.clientWidth : null; }, R);
@@ -81,5 +99,5 @@ async function reduced() {
   await pull(195, r.y + 20, 0, 160); await drop(); await p.waitForTimeout(400); ok('reduced motion: a pull still closes it', !(await p.evaluate(() => document.querySelector('dialog[data-qa]').open)));
   await s.ctx.close();
 }
-await Promise.all([sheets(), rows(), world(), reduced()].map((x) => x.catch((e) => ok('ran', false, e.message.slice(0, 200)))));
+await Promise.all([sheets(), nested(), rows(), world(), reduced()].map((x) => x.catch((e) => ok('ran', false, e.message.slice(0, 200)))));
 await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
