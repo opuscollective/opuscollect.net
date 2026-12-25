@@ -114,7 +114,7 @@ export function roomChanges(f: RoomFacts, ch: { name: string; limit: number; loc
 }
 
 /** A name inside a bot message: no markdown, no mention, no link, one line. */
-export const plainName = (s: string) => s.normalize('NFKC').replace(/[\u0000-\u001f\u007f@#`*_~|<>\\[\]()]/g, ' ').replace(/https?:\/\/|discord\.gg/gi, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'The host';
+export const plainName = (s: string) => s.normalize('NFKC').replace(/[\u0000-\u001f\u007f@#`*_~|<>\\[\]():/]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'The host';
 export type RoomNews = { do: 'lock' } | { do: 'unlock' } | { do: 'size'; to: number } | { do: 'host'; to: string };
 /** What the Opus bot says in the room's own chat. Only these: joins, leaves and names already show in Discord by themselves. */
 export function roomNews(who: string, n: RoomNews): string {

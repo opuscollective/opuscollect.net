@@ -297,7 +297,8 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-export interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean; /** When the session starts: the listener is not kept awake for a room that is still days away. */ from?: number; /** Invite only: the channel is hidden from the rest of the server, always. */ priv?: boolean; /** The channel could not be hidden, so it carries a plain name instead of the session's. */ plain?: boolean; /** Discord ids the host removed: they can't come back in unless let in again. */ out?: string[]; /** Discord ids the host muted. */ mute?: string[]; /** When Opus last locked or unlocked it: a look at Discord from before then says nothing about the lock. */ setAt?: number }
+export interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean; /** When the session starts: the listener is not kept awake for a room that is still days away. */ from?: number; /** Invite only: the channel is hidden from the rest of the server, always. */ priv?: boolean; /** The channel could not be hidden, so it carries a plain name instead of the session's. */ plain?: boolean; /** Discord ids the host removed: they can't come back in unless let in again. */ out?: string[]; /** Discord ids the host muted. */ mute?: string[]; /** When Opus last locked or unlocked it: a look at Discord from before then says nothing about the lock. */ setAt?: number; /** A channel Opus did not make: its permissions as they were before Opus touched them, put back when the Session is over. */ prior?: Overwrite[] }
+export interface Overwrite { id: string; type: number; allow: string; deny: string }
 /** Work that may finish after the answer is sent (the Worker's waitUntil). Without one it is simply not awaited. */
 export type Later = (p: Promise<unknown>) => void;
 export const noLater: Later = (p) => { void p.catch(() => undefined); };
@@ -334,7 +335,9 @@ export async function openRoom(env: Env, s: { id: string; title: string; startAt
     if (cr.status === 400 && !SNOWFLAKE.test(env.DISCORD_SESSIONS_CATEGORY_ID ?? '')) { await env.WAITLIST.delete(CAT_KEY); cr = await make(await sessionsCategory(env)); }
     const channel = cr.ok ? String(((await cr.json()) as { id?: string }).id ?? '') : '';
     if (!SNOWFLAKE.test(channel)) { console.error('discord room', cr.status); return null; }
-    await putRoom(env, s.id, { channel, until: roomUntil(s.startAt, s.endAt), seen: Math.max(now(), s.startAt), from: s.startAt, ...(access ? { priv: true, let: host ? [host.id] : [] } : {}), ...(plain ? { plain: true } : {}) });
+    const note: Room = { channel, until: roomUntil(s.startAt, s.endAt), seen: Math.max(now(), s.startAt), from: s.startAt, ...(access ? { priv: true, let: host ? [host.id] : [] } : {}), ...(plain ? { plain: true } : {}) };
+    // A channel nothing remembers would stay in the server for good.
+    try { await putRoom(env, s.id, note); } catch (e) { later(askDiscord(env, 'DELETE', `/channels/${channel}`)); throw e; }
     if (s.startAt <= now() + 300_000) later(wantGateway(env, guildId(env)));
     later((async () => {
       const ir = await discordFetch(`${API}/channels/${channel}/invites`, { method: 'POST', headers: bot(env), body: JSON.stringify({ max_age: 0, max_uses: 0, unique: true }), signal: AbortSignal.timeout(6000) }).catch(() => null);
@@ -351,22 +354,53 @@ export async function roomAppLink(env: Env, sessionId: string): Promise<string |
   return room && SNOWFLAKE.test(room.channel) ? `discord://-/channels/${guildId(env)}/${room.channel}` : null;
 }
 
-/** Remove a session's voice channel now (the session was canceled) or when its time is up. */
-export async function closeRoom(env: Env, sessionId: string) {
+/**
+ * The Session is over: its voice channel goes (or, for a channel Opus did not make, everything Opus changed on it is
+ * put back). False = Discord did not confirm it; the note stays and the sweep tries again.
+ */
+export async function closeRoom(env: Env, sessionId: string): Promise<boolean> {
   const key = `dc:room:${sessionId}`;
   const room = await env.WAITLIST.get<Room>(key, 'json').catch(() => null);
-  if (!room) return;
+  if (!room) return true;
   // A mute given from Opus is lifted before the room goes: Discord's mute follows a person into every other call.
-  if (room.mute?.length) await Promise.all(room.mute.map((d) => releaseMute(env, d)));
-  // A channel Opus did not make stays in the server; only Opus's note of it goes.
-  if (room.own === false) { await env.WAITLIST.delete(key); return; }
-  const r = await discordFetch(`${API}/channels/${room.channel}`, { method: 'DELETE', headers: bot(env), signal: AbortSignal.timeout(6000) }).catch(() => null);
-  // Gone already (404) counts as done; anything else is tried again on the next sweep.
-  if (r && (r.ok || r.status === 404)) await env.WAITLIST.delete(key);
+  // Someone who isn't in voice at this moment can't be unmuted, so theirs is written down and lifted when they are.
+  if (room.mute?.length) {
+    const left = (await Promise.all(room.mute.map(async (d) => ((await liftMute(env, d)) ? null : d)))).filter((d): d is string => !!d);
+    if (left.length) await oweMutes(env, left);
+  }
+  const done = room.own === false ? await putBack(env, room)
+    : await askDiscord(env, 'DELETE', `/channels/${room.channel}`).then((r) => !!r && (r.ok || r.status === 404));
+  if (done) { await env.WAITLIST.delete(key); callMemo.delete(sessionId); lockedMemo = null; }
+  else if (room.mute?.length) await patchRoom(env, sessionId, () => ({ mute: [] }));
+  return done;
+}
+/** Before Opus changes who may enter a channel it did not make, what stood there is remembered. */
+async function rememberPrior(env: Env, sessionId: string, room: Room, ows?: Overwrite[]): Promise<boolean> {
+  if (room.own !== false || room.prior) return true;
+  if (!ows) {
+    const r = await askDiscord(env, 'GET', `/channels/${room.channel}`);
+    if (!r?.ok) return false;
+    ows = ((await r.json()) as { permission_overwrites?: Overwrite[] }).permission_overwrites ?? [];
+  }
+  const prior = ows.map((o) => ({ id: String(o.id), type: Number(o.type), allow: String(o.allow), deny: String(o.deny) }));
+  return !!(await patchRoom(env, sessionId, () => ({ prior })));
+}
+async function putBack(env: Env, room: Room): Promise<boolean> {
+  if (!room.prior) return true;
+  const r = await askDiscord(env, 'GET', `/channels/${room.channel}`);
+  if (r?.status === 404) return true;
+  if (!r?.ok) return false;
+  const is = ((await r.json()) as { permission_overwrites?: Overwrite[] }).permission_overwrites ?? [];
+  // Only what Opus touched goes back: everyone, the bot, and the people let in or kept out. Anything else a moderator set meanwhile stays.
+  const ours = new Set([guildId(env), (await botUserId(env)) ?? '', ...(room.let ?? []), ...(room.out ?? [])]);
+  const permission_overwrites = [...is.filter((o) => !ours.has(o.id)), ...room.prior.filter((o) => ours.has(o.id))];
+  const w = await askDiscord(env, 'PATCH', `/channels/${room.channel}`, { permission_overwrites }, 'Opus session over');
+  return !!w && (w.ok || w.status === 404);
 }
 
 /** An empty room goes after this long with nobody from the session in it (Bogo 2026-12-03: empty rooms should go away). */
 const EMPTY_MS = 15 * 60_000;
+const HOUR_MS = 3_600_000, LONGEST_MS = 12 * HOUR_MS;
 /**
  * Is anyone from the session in its voice channel? Asked per person with the bot (the host and the people accepted,
  * those who connected Discord), so it needs no always-open connection. 'unknown' whenever Discord's answer isn't a
@@ -407,11 +441,26 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     const room = await env.WAITLIST.get<Room>(k.name, 'json').catch(() => null);
     if (!room) continue;
     n++;
+    const ses = await env.DB.prepare('SELECT status, start_at, end_at FROM open_sessions WHERE id = ?').bind(id).first<{ status: string; start_at: number; end_at: number | null }>().catch(() => undefined);
+    if (ses === undefined) continue;
+    // Ended or canceled on Opus, but Discord didn't confirm the room's end at the time: now.
+    if (!ses || ses.status !== 'open' || (ses.end_at != null && ses.end_at <= t)) { await closeRoom(env, id); continue; }
     // Renamed, resized, locked or removed in Discord itself while nobody was looking at it on Opus.
     const at = now(), look = await gatewayLook(env, guildId(env), room.channel).catch(() => null);
     if (look && (await import('./session-control').then((m) => m.reconcile(env, id, { ...look, at })).catch(() => false)) && look.gone) continue;
     const state = await roomState(env, id, room.channel).catch(() => 'unknown' as const);
-    if (state === 'busy') { if (!room.joined || t - (room.seen ?? 0) > 600_000) await patchRoom(env, id, () => ({ seen: t, joined: true })); }
+    if (state === 'busy') {
+      // A Session lasts as long as people are in its call (at most LONGEST): otherwise it would read as over, and its
+      // host would lose every control, while the call goes on.
+      const over = ses.end_at ?? ses.start_at + 4 * HOUR_MS;
+      if (over > t && over - t < 15 * 60_000 && t - ses.start_at < LONGEST_MS) {
+        const end = t + 30 * 60_000;
+        await env.DB.prepare("UPDATE open_sessions SET end_at = ?1, updated_at = ?2 WHERE id = ?3 AND status = 'open' AND COALESCE(end_at, start_at + 14400000) > ?2").bind(end, t, id).run().catch(() => undefined);
+        await patchRoom(env, id, (r) => ({ until: Math.max(r.until, roomUntil(ses.start_at, end)), seen: t, joined: true }));
+      } else if (!room.joined || t - (room.seen ?? 0) > 600_000) await patchRoom(env, id, () => ({ seen: t, joined: true }));
+      // Someone muted here has walked into another call: the mute doesn't go with them.
+      for (const d of room.mute ?? []) { const at = await voiceOf(env, d); if (at && at !== room.channel && (await liftMute(env, d))) await patchRoom(env, id, (r) => ({ mute: (r.mute ?? []).filter((x) => x !== d) })); }
+    }
     // Once people have been in the call and it empties, the session is over at this check (Bogo 2026-12-03); a room
     // nobody has joined yet keeps the EMPTY_MS grace.
     else if (state === 'empty' && (room.joined || t - (room.seen ?? 0) > EMPTY_MS)) {
@@ -602,7 +651,7 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
     console.error('discord lock', step, r?.status ?? 0, code ?? '');
     if (r && (r.status === 404 || code === 10003)) {
       // The channel was removed in Discord: forget the room so the page stops offering a lock that can't work.
-      await env.WAITLIST.delete(key).catch(() => undefined); roomsMemo = null;
+      await closeRoom(env, sessionId).catch(() => undefined); roomsMemo = null;
       throw new HttpError(409, 'This room is no longer in Discord, so there is nothing to lock.');
     }
     if (r && (r.status === 403 || code === 50013 || code === 50001)) {
@@ -617,6 +666,7 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
   const cr = await discordFetch(`${API}/channels/${room.channel}`, { headers: bot(env), signal: AbortSignal.timeout(5000) }).catch(() => null);
   if (!cr?.ok) await refuse(cr, 'read');
   const ows = ((await cr!.json()) as { permission_overwrites?: { id: string; type: number; allow: string; deny: string }[] }).permission_overwrites ?? [];
+  if (on && !(await rememberPrior(env, sessionId, room, ows))) await refuse(null, 'remember');
   const every = ows.find((o) => o.id === guild);
   let allow = BigInt(every?.allow ?? '0'), deny = BigInt(every?.deny ?? '0');
   const let_: string[] = [];
@@ -647,10 +697,10 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
 }
 
 /**
- * Someone the host said yes to is given their own way in: into a locked or private room, or back into one they had
- * been removed from. Nothing to do for an open room.
+ * Someone in the Session is given their own way in: into a locked or private room. Only `yes` (the host accepted or
+ * invited them, just now) also lifts a removal; a page that merely looks at the room never does.
  */
-export async function admitToRoom(env: Env, sessionId: string, userId: string) {
+export async function admitToRoom(env: Env, sessionId: string, userId: string, yes = false) {
   const room = await getRoom(env, sessionId);
   if (!room) return;
   const closed = !!(room.locked || room.priv);
@@ -658,10 +708,21 @@ export async function admitToRoom(env: Env, sessionId: string, userId: string) {
   const d = await myDiscord(env, userId);
   if (!d) return;
   const barred = !!room.out?.includes(d.id);
-  if (!barred && (!closed || room.let?.includes(d.id))) return;
+  if (barred ? !yes : !closed || room.let?.includes(d.id)) return;
+  // Asked now, not when the page began to load: they may have been removed in between.
+  if (!(await belongs(env, sessionId, userId))) return;
   const ok = closed ? await allowIn(env, room.channel, d.id)
-    : await discordFetch(`${API}/channels/${room.channel}/permissions/${d.id}`, { method: 'DELETE', headers: { ...bot(env), 'x-audit-log-reason': 'Opus session' }, signal: AbortSignal.timeout(5000) }).then((r) => r.ok || r.status === 404).catch(() => false);
-  if (ok) await patchRoom(env, sessionId, (r) => ({ out: (r.out ?? []).filter((x) => x !== d.id), ...(closed ? { let: [...new Set([...(r.let ?? []), d.id])].slice(-60) } : {}) }));
+    : await askDiscord(env, 'DELETE', `/channels/${room.channel}/permissions/${d.id}`, undefined, 'Opus session').then((r) => !!r && (r.ok || r.status === 404));
+  if (!ok) return;
+  // Removed while Discord was answering: the door closes again.
+  if (!(await belongs(env, sessionId, userId))) { await overwrite(env, room.channel, d.id, { type: 1, allow: '0', deny: String(CONNECT) }, 'Removed from the Opus session'); return; }
+  await patchRoom(env, sessionId, (r) => ({ ...(yes ? { out: (r.out ?? []).filter((x) => x !== d.id) } : {}), ...(closed ? { let: [...new Set([...(r.let ?? []), d.id])].slice(-60) } : {}) }));
+}
+const belongs = async (env: Env, sessionId: string, userId: string) => !!(await env.DB.prepare("SELECT 1 FROM open_sessions WHERE id = ?1 AND host_user_id = ?2 UNION ALL SELECT 1 FROM open_session_joins WHERE session_id = ?1 AND user_id = ?2 AND status = 'accepted' LIMIT 1").bind(sessionId, userId).first());
+/** The bot's own way into a channel that was locked by hand, so it can still unlock and remove it. */
+export async function keepBotIn(env: Env, sessionId: string) {
+  const [room, me] = await Promise.all([getRoom(env, sessionId), botUserId(env)]);
+  if (room && me) await allowIn(env, room.channel, me);
 }
 
 /**
@@ -673,15 +734,15 @@ export async function admitToRoom(env: Env, sessionId: string, userId: string) {
  *    no id comes with it, so nothing can be done to them from Opus).
  * Remembered 15 seconds per session so a page that asks again every few seconds stays cheap.
  */
-export interface CallPeople { members: { userId: string; handle: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean; /** Muted by the host, from Opus. */ hushed?: boolean }[]; others: string[]; /** The same people as `others`, with their Discord id: for the host's own controls, never sent to anyone else. */ guests?: { id: string; name: string; muted: boolean }[]; /** What Discord says of the channel itself, when the listener knows. */ ch?: ChannelFact | null; /** The listener saw the channel removed in Discord. */ gone?: boolean; /** When this was asked (before the answer): anything Opus changed after it is newer than what it says. */ at: number }
+export interface CallPeople { members: { userId: string; handle: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean; /** Muted by the host, from Opus. */ hushed?: boolean }[]; others: string[]; /** The same people as `others`, with their Discord id: for the host's own controls, never sent to anyone else. */ guests?: { id: string; name: string; muted: boolean; hushed: boolean }[]; /** What Discord says of the channel itself, when the listener knows. */ ch?: ChannelFact | null; /** The listener saw the channel removed in Discord. */ gone?: boolean; /** When this was asked (before the answer): anything Opus changed after it is newer than what it says. */ at: number }
 const CALL_MS = 8_000;
 const LIVE_MS = 250;
 const callMemo = new Map<string, { at: number; v: CallPeople }>();
-export async function callPeople(env: Env, sessionId: string): Promise<CallPeople | null> {
+export async function callPeople(env: Env, sessionId: string, known?: Room | null): Promise<CallPeople | null> {
   if (!linkOn(env)) return null;
   const hit = callMemo.get(sessionId);
   if (hit && now() - hit.at < CALL_MS) return hit.v;
-  const room = await env.WAITLIST.get<Room>(`dc:room:${sessionId}`, 'json').catch(() => null);
+  const room = known === undefined ? await getRoom(env, sessionId) : known;
   if (!room) return null;
   const ses = await env.DB.prepare("SELECT host_user_id, start_at, end_at, status FROM open_sessions WHERE id = ?").bind(sessionId).first<{ host_user_id: string; start_at: number; end_at: number | null; status: string }>();
   if (!ses || ses.status !== 'open' || ses.start_at > now() || (ses.end_at != null && ses.end_at <= now())) return null;
@@ -698,9 +759,9 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
     await Promise.all(ids.map(async (uid) => {
       const d = await myDiscord(env, uid);
       const p = d ? byDiscord.get(d.id) : undefined;
-      if (p) { inCall.set(uid, { muted: p.muted, deaf: p.deaf }); byDiscord.delete(p.id); if (room.mute?.includes(p.id)) hushed.add(uid); }
+      if (p) { inCall.set(uid, { muted: p.muted, deaf: p.deaf }); byDiscord.delete(p.id); if (p.muted && room.mute?.includes(p.id)) hushed.add(uid); }
     }));
-    guests = [...byDiscord.values()].map((p) => ({ id: p.id, name: p.name || 'Someone on Discord', muted: p.muted })).slice(0, 30);
+    guests = [...byDiscord.values()].map((p) => ({ id: p.id, name: p.name || 'Someone on Discord', muted: p.muted, hushed: p.muted && !!room.mute?.includes(p.id) })).slice(0, 30);
     extra = guests.map((p) => p.name);
   } else {
     // Asked together, not one after another: a slow Discord costs one timeout, not one per person.
@@ -712,7 +773,7 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
       if (!r || r.status === 429 || r.status >= 500) { unclear = true; return; }
       if (!r.ok) return;
       const v = (await r.json().catch(() => ({}))) as { channel_id?: string | null; mute?: boolean; self_mute?: boolean; deaf?: boolean; self_deaf?: boolean; suppress?: boolean };
-      if (String(v.channel_id ?? '') === room.channel) { inCall.set(uid, voiceFlags(v)); names.add(d.name.trim().toLowerCase()); if (room.mute?.includes(d.id)) hushed.add(uid); }
+      if (String(v.channel_id ?? '') === room.channel) { inCall.set(uid, voiceFlags(v)); names.add(d.name.trim().toLowerCase()); if (voiceFlags(v).muted && room.mute?.includes(d.id)) hushed.add(uid); }
     }));
   }
   if (unclear && hit) { callMemo.set(sessionId, { at: now() - CALL_MS / 2, v: hit.v }); return hit.v; }
@@ -744,11 +805,11 @@ export async function callPeople(env: Env, sessionId: string): Promise<CallPeopl
 /**
  * Sessions held in the Opus Discord need two things of a member (Bogo 2026-12-15): their Discord connected to Opus,
  * and membership of the Opus server. Both are checked here, on the server, with the bot: `linked` from the saved
- * link, `member` from Discord's own member list (remembered ten minutes once true). `on: false` = Discord isn't
+ * link, `member` from Discord's own member list (remembered an hour once true). `on: false` = Discord isn't
  * configured here, so nothing is asked of anyone. When Discord can't be reached, membership is not held against them.
  */
 export interface DiscordGate { on: boolean; linked: boolean; member: boolean; name: string | null }
-const MEMBER_MS = 10 * 60_000;
+const MEMBER_MS = 60 * 60_000;
 export async function discordGate(env: Env, userId: string): Promise<DiscordGate> {
   if (!linkOn(env)) return { on: false, linked: false, member: false, name: null };
   const d = await env.WAITLIST.get<MyDiscord & { mem?: number }>(`dc:u:${userId}`, 'json').catch(() => null);
@@ -798,19 +859,20 @@ export async function revokeDiscord(env: Env, sessionId: string, discordId: stri
   const room = await getRoom(env, sessionId);
   if (!room) return { shut: true, away: true };
   let shut = false;
-  if (bar) {
+  if (bar && (await rememberPrior(env, sessionId, room))) {
     const r = await overwrite(env, room.channel, discordId, { type: 1, allow: '0', deny: String(CONNECT) }, 'Removed from the Opus session');
     shut = !!r && (r.ok || r.status === 204);
-  } else if (room.let?.includes(discordId))
+  } else if (!bar && room.let?.includes(discordId))
     await discordFetch(`${API}/channels/${room.channel}/permissions/${discordId}`, { method: 'DELETE', headers: { ...bot(env), 'x-audit-log-reason': 'Left the Opus session' }, signal: AbortSignal.timeout(5000) }).catch(() => null);
   const muted = !!room.mute?.includes(discordId);
-  const vr = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);
-  let away = !!vr && vr.status === 404;
+  let away = false, free = !muted;
+  const vr = await askDiscord(env, 'GET', `/guilds/${guildId(env)}/voice-states/${discordId}`);
   if (vr?.ok) {
-    if (String(((await vr.json()) as { channel_id?: string | null }).channel_id ?? '') !== room.channel) away = true;
-    else { const r = await disconnect(env, discordId, bar ? 'Removed from the Opus session' : 'Left the Opus session', muted); away = !!r?.ok; if (away && muted) await forgetMute(env, discordId); }
-  }
-  await patchRoom(env, sessionId, (r) => ({
+    if (String(((await vr.json()) as { channel_id?: string | null }).channel_id ?? '') !== room.channel) { away = true; if (muted) free = await liftMute(env, discordId); }
+    else { away = !!(await disconnect(env, discordId, bar ? 'Removed from the Opus session' : 'Left the Opus session', muted))?.ok; free ||= away; }
+  } else away = vr?.status === 404;
+  if (!free) await oweMutes(env, [discordId]);
+  if (muted || shut || room.let?.includes(discordId)) await patchRoom(env, sessionId, (r) => ({
     let: (r.let ?? []).filter((x) => x !== discordId), mute: (r.mute ?? []).filter((x) => x !== discordId),
     ...(shut ? { out: [...new Set([...(r.out ?? []), discordId])].slice(-60) } : {}),
   })).catch(() => undefined);
@@ -823,36 +885,29 @@ export async function revokeFromRoom(env: Env, sessionId: string, userId: string
 
 /**
  * Mutes the host gave from Opus. Discord's own mute belongs to the whole server, not to one channel, so it would
- * follow a person into their next call. Every mute is therefore owed back: kept in one list (`dc:mutes`, Discord id to
- * Session) and lifted when the Session ends, when they leave it, or as soon as they are seen in voice somewhere else.
- * Discord only changes it for someone who is in voice at that moment; until then it stays owed.
+ * follow a person into their next call. The room's note says who was muted from Opus (never someone a moderator had
+ * already muted), and every one is lifted when the Session ends or they leave it. Discord only changes it for someone
+ * who is in voice at that moment; the rest are owed (`dc:mutes`) and lifted by the sweep once they are.
  */
 const MUTES = 'dc:mutes';
-export const owedMutes = async (env: Env) => (await env.WAITLIST.get<Record<string, string>>(MUTES, 'json').catch(() => null)) ?? {};
-export async function oweMute(env: Env, discordId: string, sessionId: string) { await env.WAITLIST.put(MUTES, JSON.stringify({ ...(await owedMutes(env)), [discordId]: sessionId })); }
-export async function forgetMute(env: Env, discordId: string) {
+const owedMutes = async (env: Env): Promise<string[]> => { const v = await env.WAITLIST.get<unknown>(MUTES, 'json').catch(() => null); return Array.isArray(v) ? v.map(String) : []; };
+async function oweMutes(env: Env, ids: string[]) { await env.WAITLIST.put(MUTES, JSON.stringify([...new Set([...(await owedMutes(env)), ...ids])].slice(-500))); }
+/** Muted again by a host, on purpose: an older debt must not lift it. */
+export async function settleMute(env: Env, discordId: string) {
   const all = await owedMutes(env);
-  if (!(discordId in all)) return;
-  delete all[discordId];
-  await env.WAITLIST.put(MUTES, JSON.stringify(all));
+  if (all.includes(discordId)) await env.WAITLIST.put(MUTES, JSON.stringify(all.filter((x) => x !== discordId)));
 }
 /** The one request that mutes or unmutes. The answer is Discord's. */
-export const setVoiceMute = (env: Env, discordId: string, on: boolean, reason = 'Opus session host') => discordFetch(`${API}/guilds/${guildId(env)}/members/${discordId}`, {
-  method: 'PATCH', headers: { ...bot(env), 'x-audit-log-reason': reason }, signal: AbortSignal.timeout(5000), body: JSON.stringify({ mute: on }),
-}).catch(() => null);
-export async function releaseMute(env: Env, discordId: string): Promise<boolean> {
-  const r = await setVoiceMute(env, discordId, false, 'Opus session over');
-  if (!r?.ok) return false;
-  await forgetMute(env, discordId);
-  return true;
-}
-/** Lift the mutes nobody needs any more. Called by the sweep; costs one read when nothing is owed. */
-export async function releaseOwedMutes(env: Env) {
-  for (const [discordId, sessionId] of Object.entries(await owedMutes(env)).slice(0, 15)) {
-    const room = await getRoom(env, sessionId);
-    if (room?.mute?.includes(discordId) && (await voiceOf(env, discordId)) === room.channel) continue;
-    if ((await releaseMute(env, discordId)) && room) await patchRoom(env, sessionId, (r) => ({ mute: (r.mute ?? []).filter((x) => x !== discordId) }));
-  }
+export const setVoiceMute = (env: Env, discordId: string, on: boolean, reason = 'Opus session host') => askDiscord(env, 'PATCH', `/guilds/${guildId(env)}/members/${discordId}`, { mute: on }, reason);
+/** True = Discord lifted it, or the person is no longer in the server at all. */
+const liftMute = (env: Env, discordId: string) => setVoiceMute(env, discordId, false, 'Opus session over').then((r) => !!r && (r.ok || r.status === 404));
+/** Lift the mutes still owed, fifteen a pass, taking turns so nobody waits behind people who never come back. One read when nothing is owed. */
+export async function releaseOwedMutes(env: Env, t = now()) {
+  const all = await owedMutes(env), n = all.length;
+  if (!n) return;
+  const from = n > 15 ? (Math.floor(t / 300_000) * 15) % n : 0, turn = [...all, ...all].slice(from, from + Math.min(15, n));
+  const free = new Set((await Promise.all(turn.map(async (d) => ((await liftMute(env, d)) ? d : null)))).filter(Boolean));
+  if (free.size) await env.WAITLIST.put(MUTES, JSON.stringify((await owedMutes(env)).filter((x) => !free.has(x))));
 }
 
 /** The host takes someone out of the call (they can come back unless the call is locked and they aren't in the session). Needs the bot's Move Members. */
@@ -910,6 +965,12 @@ export async function lobbyChannel(env: Env, make = false): Promise<string | nul
   } catch (e) { console.error('discord lobby', e); return null; }
 }
 
+/** Where a Discord member is in voice, and whether the server has muted them (not their own mute). Null = not in voice, or no answer. */
+export async function voiceState(env: Env, discordId: string): Promise<{ channel: string; mute: boolean } | null> {
+  const r = await askDiscord(env, 'GET', `/guilds/${guildId(env)}/voice-states/${discordId}`);
+  const v = r?.ok ? ((await r.json().catch(() => ({}))) as { channel_id?: string | null; mute?: boolean }) : null;
+  return v?.channel_id ? { channel: String(v.channel_id), mute: !!v.mute } : null;
+}
 /** The voice channel a Discord member is in right now, or null. */
 export async function voiceOf(env: Env, discordId: string): Promise<string | null> {
   const r = await discordFetch(`${API}/guilds/${guildId(env)}/voice-states/${discordId}`, { headers: bot(env), signal: AbortSignal.timeout(4000) }).catch(() => null);

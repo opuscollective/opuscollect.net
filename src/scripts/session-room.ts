@@ -106,6 +106,8 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
     if (had.size) box.querySelectorAll<HTMLElement>('[data-key]').forEach((e) => { if (!had.has(e.dataset.key)) e.classList.add('is-new'); });
     if (at) box.querySelector<HTMLElement>(`[data-focus="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
     document.title = v.title + ' · Opus Collective';
+    // The phone bar still names the start screen when the room opened in its place; the room says its own name.
+    const bar = document.querySelector<HTMLElement>('[data-mtop-title]'); if (bar && bar.textContent !== v.title) { bar.textContent = v.title; bar.classList.add('is-quiet'); }
   };
   const put = (next: RoomView) => {
     const was = v; v = keepCall(next, v);
@@ -124,11 +126,13 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
     try { const r = await api.look(v.id); if (r === 'gone') { location.href = '/world?show=sessions'; return; } if (r && !stopped && !acting) put(r); } catch { /* offline: what is shown stays, and it asks again */ } finally { looking = false; }
   };
   let acting = 0;
+  /** What Discord confirmed of the last control, when the answer says. */
+  let last: { away?: boolean; shut?: boolean; closed?: boolean } = {};
   const act = async (body: Record<string, unknown>, b?: HTMLElement | null): Promise<boolean> => {
     if (b?.hasAttribute('data-busy')) return false;
     b?.setAttribute('data-busy', ''); acting++;
     try {
-      const r = await api.act(v.id, body);
+      const r = await api.act(v.id, body); last = r as typeof last;
       if (!r.ok && r.field === 'discord') { location.href = '/sessions/connect?next=' + encodeURIComponent(v.href); return false; }
       if (r.room) put(r.room);
       if (!r.ok) { toast(r.error || 'Something went wrong. Try again.', true); return false; }
@@ -178,12 +182,16 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
       if (what === 'mute' || what === 'unmute') { if (await act({ action: what, userId: id }, b)) d.close(); return; }
       d.close();
       if (what === 'host' && (await confirmSheet({ title: `Make ${f} the host?`, text: `${f} gets the controls on every device. You stay in the Session.`, yes: 'Make host', no: 'Not now', danger: false })) && (await act({ action: 'host', userId: id }))) toast(`${f} is the host now`);
-      if (what === 'remove' && (await confirmSheet({ title: `Remove ${f}?`, text: 'They leave the Session and the call, and can’t come back in unless you invite them.', yes: 'Remove', no: 'Not now' })) && (await act({ action: 'remove', userId: id }))) toast(`${f} was removed`);
+      if (what === 'remove' && (await confirmSheet({ title: `Remove ${f}?`, text: 'They leave the Session and the call, and can’t come back in unless you invite them.', yes: 'Remove', no: 'Not now' })) && (await act({ action: 'remove', userId: id }))) {
+        if (last.away === false) toast(`${f} is out of the Session, but Discord didn’t take them out of the call. The Opus bot may need Move Members.`, true);
+        else if (last.shut === false) toast(`${f} was removed, but could come back into the call. Lock the room to keep it closed.`, true);
+        else toast(`${f} was removed`);
+      }
     });
   };
   const guest = (id: string) => {
     const g = v.guests.find((x) => x.id === id); if (!g) return;
-    const d = sheet(g.name, `<p>Came in from Discord, without Opus.</p><div class="rm-rows">${row(g.muted ? 'unmute' : 'mute', g.muted ? 'mic' : 'micOff', g.muted ? 'Unmute' : 'Mute for everyone')}${row('remove', 'out', 'Remove from call', { danger: true })}</div>`);
+    const d = sheet(g.name, `<p>Came in from Discord, without Opus.</p><div class="rm-rows">${row(g.hushed ? 'unmute' : 'mute', g.hushed ? 'mic' : 'micOff', g.hushed ? 'Unmute' : 'Mute for everyone')}${row('remove', 'out', 'Remove from call', { danger: true })}</div>`);
     d.addEventListener('click', async (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-row]'); if (b && (await act({ action: b.dataset.row, guest: id }, b))) d.close(); });
   };
   const invitee = (id: string) => {
@@ -216,7 +224,7 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
   };
   const end = async () => {
     const live = v.state === 'live', n = inCall(v);
-    if (await confirmSheet({ title: live ? 'End this Session?' : 'Cancel this Session?', text: live ? (n > 1 ? `The call ends for all ${n} people and the room is cleared away.` : 'The call ends and the room is cleared away.') : 'People who asked or were invited will see that it was canceled.', yes: live ? 'End Session' : 'Cancel Session', no: 'Not now' })) await act({ action: 'cancel' }, box.querySelector<HTMLElement>('[data-do="end"]'));
+    if (await confirmSheet({ title: live ? 'End this Session?' : 'Cancel this Session?', text: live ? (n > 1 ? `The call ends for all ${n} people and the room is cleared away.` : 'The call ends and the room is cleared away.') : 'People who asked or were invited will see that it was canceled.', yes: live ? 'End Session' : 'Cancel Session', no: 'Not now' })) { if ((await act({ action: 'cancel' }, box.querySelector<HTMLElement>('[data-do="end"]'))) && last.closed === false) toast('The Session is over on Opus. Discord hasn’t closed the call yet, so Opus will keep trying.', true); }
   };
   const leave = async () => { if (await confirmSheet({ title: 'Leave this Session?', text: 'You step out and your spot opens up.', yes: 'Leave', no: 'Stay' })) await act({ action: 'leave' }, box.querySelector<HTMLElement>('[data-do="leave"]')); };
 

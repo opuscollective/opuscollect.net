@@ -277,6 +277,16 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Simulated Discord for tests**: `DISCORD_API_MOCK` (loopback only) with `scripts/qa-sessions/mock-discord.mjs` (REST and the Gateway); `verify-live.mjs` (124 checks, `SLEEP=1` adds the nine-minute go-to-sleep check), `shoot-live.mjs`. Never verified against real Discord.
 - Bogo 2026-12-15 05:05Z: "no more making previews. Push everything to production." Sign-in, access, privacy and payment changes still get an independent review first.
 
+## Sessions as a studio, run from Opus (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/sessions-studio.md`)
+- His words: starting should feel like "entering your own creative studio", "an Xbox party, combined with the refinement of a premium native Apple application"; "The technology should be invisible to the user"; "Never display a successful action that Discord hasn't confirmed." Where it differs from the Sessions text above, this wins.
+- **Creation and the room are one screen**: `StartSession.astro` becomes the room in place (`src/lib/room-html.ts` draws it for the page, the script and the playground; `room.css`; `session-start.ts`, `session-room.ts`). Who may do what is `roomView` in `src/server/session-room.ts`, rules in `src/lib/room-view.ts` and `session-room.ts`.
+- **Controls** (`src/server/session-control.ts`, host only, checked in the database): lock, size, rename, invite, remove, mute, make host, end. Discord answers first, then Opus records it. Changes made in Discord are followed, unless the look is older than Opus's own last change.
+- **Never add a Discord call the member waits for when starting**: facts are warmed while the start screen is open, the channel is one call, everything else runs after the answer.
+- The bot speaks only for lock, unlock, size and new host: silent, no mentions, one line edited rather than repeated. It never sends a direct message.
+- No speaking indicators: Opus cannot hear a call. A removed person returns only when the host lets them in. Opus lifts only its own mutes.
+- Playground `/lab/sessions` (Studio light is recommended; Party and Cover are reference). My choices are listed in the doc, unconfirmed.
+- Simulated Discord only; run `verify-studio.mjs` and `verify-live.mjs` one after the other, never together.
+
 ## Sign-in family: Glass and Horizon (Bogo 2026-12-15, his final pick; thread "Refine sign-in with the World globe")
 - "The sign-in page is the first glimpse of the world. Signing in is entering it." **Glass and Horizon is Opus's signature authentication design language** (his words): keep it for these screens and future brand applications, and **do not spread glass effects through the main platform**.
 - `AuthFrame.astro` (sign-in, sign-up, invitation, forgot / reset, verify) is one centred pane of glass over World's planet. In the pane: the Opus symbol (64px, 56 on phones), one heading ("Sign in to Opus" on `/sign-in`; "Join Opus" with "Enter your invitation code to get started." on invitation sign-up), the form. **No brand statement on these screens** ("The future is in the making." stays on the entrance and elsewhere), no second column.
@@ -511,6 +521,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-25 (5:41 AM UTC): Bogo's Start Session and "Seamless Discord Control" brief. Built on a preview with three directions (Part 1, "Sessions as a studio, run from Opus").
 - 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). He picked A, two by two, for Home the same day; still preview only.
 - 2026-12-25: Bogo's nine UX principles and nine questions made permanent (Part 1, "UX principles"). Built with the audit, PREVIEW ONLY: First steps on Your Opus, setup steps that name only what this person will meet, "Choose who can hear" after a first private Sound, an ended Session's wording and Message. My choices, unconfirmed: the five steps and their words, First steps living on Your Opus rather than Home.
 - 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.

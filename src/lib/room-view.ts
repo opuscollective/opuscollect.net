@@ -8,7 +8,7 @@ export interface RoomPerson extends RoomFace {
   hushed: boolean;
 }
 /** In the call from Discord without being in the Session on Opus. The id reaches only the host. */
-export interface RoomGuest { id: string; name: string; muted: boolean }
+export interface RoomGuest { id: string; name: string; muted: boolean; /** Muted by the host from Opus (told to the host only). */ hushed: boolean }
 export interface RoomView {
   id: string; href: string; title: string; note: string; lookingFor: string; when: string; startAt: number;
   state: 'live' | 'soon' | 'ended' | 'canceled';
@@ -21,7 +21,7 @@ export interface RoomView {
   callKnown: boolean;
   asking: RoomFace[]; invited: RoomFace[];
   /** This viewer can be in its Discord room. */
-  room: boolean; /** Opus made the channel, so its name and size follow the Session. */ own: boolean; noRoom: boolean;
+  room: boolean; /** Opus made the channel, so its name and size follow the Session. */ own: boolean; noRoom: boolean; /** Invite only, but Discord wouldn't close its channel to the rest of the server. */ open: boolean;
   join: { url: string; app: string | null } | null; needs: 'connect' | 'server' | null;
   sound: { title: string; href: string } | null;
   /** Bot permissions Discord says are missing (the host only). */

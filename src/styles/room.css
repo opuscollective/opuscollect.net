@@ -39,15 +39,17 @@
 .rs__sw .tabs__tab { min-height: 38px; padding: 0 16px; font-size: var(--fs-sub); gap: 7px; }
 .rs__me { margin-bottom: 20px; }
 .rs__me .rp__p { --p: 144px; border-radius: 50%; }
+/* In person asks for a place and a time, so the portrait makes room for them. */
+.rs:has([data-kind-to='place'][aria-selected='true']) { & .rs__me .rp__p { --p: 96px; } & .rs__me { margin-bottom: 12px; } & .rs__sw { margin-bottom: 24px; } & .rs__place { margin-top: 16px; } }
 .rs__me .rp__p::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 1.5px solid var(--text); opacity: 0; transition: opacity var(--m-card) var(--m-ease); }
 /* Waiting for Discord: an open ring that turns. It never pretends to know how long. */
 .rs[data-starting] .rs__me .rp__p::after { opacity: .9; border-color: var(--text) transparent transparent; animation: spin 1.1s linear infinite; }
 /* The name is as wide and as tall as what is written: a hidden copy of the words holds the space, the field lies on it. */
-.rs__name { position: relative; display: inline-grid; max-width: 100%; min-width: 180px; padding: 4px 38px; border-radius: var(--r-md); cursor: text; transition: background-color var(--m-hover) var(--m-ease); }
+.rs__name { position: relative; display: inline-grid; max-width: 100%; min-width: 180px; padding: 4px var(--nx, 38px); border-radius: var(--r-md); cursor: text; transition: background-color var(--m-hover) var(--m-ease); }
 .rs__name:focus-within { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .rs__name :is(textarea, [data-copy]) { margin: 0; padding: 0; border: 0; font: inherit; font-size: 30px; font-weight: var(--fw-title); letter-spacing: -0.028em; line-height: 1.16; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rs__name [data-copy] { visibility: hidden; min-height: 1.16em; }
-.rs__name textarea { position: absolute; inset: 4px 34px; width: calc(100% - 68px); height: calc(100% - 8px); padding: 0 4px; background: none; color: var(--text); resize: none; overflow: hidden; outline: none; }
+.rs__name textarea { position: absolute; inset: 4px calc(var(--nx, 38px) - 4px); width: calc(100% - 2 * var(--nx, 38px) + 8px); height: calc(100% - 8px); padding: 0 3px; background: none; color: var(--text); resize: none; overflow: hidden; outline: none; }
 .rs__name i { position: absolute; right: 12px; bottom: 12px; display: grid; color: var(--text-3); font-size: 14px; pointer-events: none; transition: opacity var(--m-hover); }
 .rs__name:focus-within i { opacity: 0; }
 @media (hover: hover) { .rs__name:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
@@ -71,7 +73,7 @@
 .rs__go { display: grid; justify-items: center; width: 100%; margin-top: 28px; }
 .rs__err { margin: 0; font-size: var(--fs-sub); color: var(--danger); }
 .rs__err:not(:empty) { margin-bottom: 12px; }
-.btn-app.rs__start { width: 100%; max-width: 340px; min-height: 58px; font-size: 17px; letter-spacing: -0.015em; }
+.btn-app.rs__start { width: 100%; max-width: 340px; min-height: 58px; border-radius: var(--r-pill); font-size: 17px; letter-spacing: -0.015em; }
 .rs[data-starting] .rs__start { opacity: 1; }
 .rs__dc { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0; font-size: var(--fs-meta); color: var(--text-2); }
 .rs__dc img { margin: 0 0 0 6px; border-radius: 50%; }
@@ -87,7 +89,8 @@
 .rs__where, .rs__manual { display: grid; gap: 10px; }
 .rm-find { position: relative; display: block; }
 .rm-find .ph { position: absolute; left: 14px; top: 50%; margin-top: -9px; width: 18px; height: 18px; color: var(--text-3); pointer-events: none; }
-.rm-find .input { width: 100%; padding-left: 40px; border-radius: var(--r-pill); }
+/* The preview look sets one inline padding on every field; this one has an icon in it. */
+.rm-find .input { width: 100%; padding-left: 42px !important; border-radius: var(--r-pill); }
 .rs-res { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
 .rs-st { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 @media (hover: hover) { button.rs-st:hover { background: var(--nav-hover); } }
@@ -101,6 +104,7 @@
 .rs__when { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; margin-top: 8px; }
 .rs__when .field { margin: 0; min-width: 0; }
 .rs__when .input { min-width: 0; padding-inline: 10px; }
+.rs-opt { text-align: left; } .rs-opt .field + .field { margin-top: 16px; }
 .rs-f { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 .rs-f legend, .rs-f > span { padding: 0; margin-bottom: 8px; font-size: var(--fs-sub); color: var(--text-2); }
 .rs-f--row { display: flex; align-items: center; justify-content: space-between; } .rs-f--row > span { margin: 0; }
@@ -131,7 +135,7 @@
 .rm__line .link { display: inline; }
 .rm__people { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 20px; width: 100%; margin: 40px 0 0; padding: 0; list-style: none; }
 .rm__people[data-size='xl'] { --p: 132px; } .rm__people[data-size='lg'] { --p: 108px; } .rm__people[data-size='md'] { --p: 84px; } .rm__people[data-size='sm'] { --p: 64px; gap: 18px 12px; }
-.rp { display: grid; justify-items: center; gap: 8px; width: calc(var(--p) + 12px); min-width: 0; }
+.rp { display: grid; align-content: start; justify-items: center; gap: 8px; width: calc(var(--p) + 12px); min-width: 0; }
 .rp__b { display: grid; justify-items: center; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-decoration: none; }
 button.rp__b { cursor: pointer; }
 .rp__b > b { max-width: 100%; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-title); letter-spacing: -0.01em; }
@@ -153,8 +157,8 @@ html[data-motion='fluid'] .is-new { animation: rm-in var(--m-card) var(--m-out) 
 
 .rm__go { display: grid; justify-items: center; gap: 12px; width: 100%; margin-top: 32px; }
 .rm__go:empty { display: none; }
-.btn-app.rm__cta { width: 100%; max-width: 340px; min-height: 56px; font-size: 17px; letter-spacing: -0.015em; }
-.rm__say { margin: 0; font-size: var(--fs-sub); color: var(--text-2); text-wrap: balance; } .rm__say b { color: var(--text); font-weight: var(--fw-title); }
+.btn-app.rm__cta { width: 100%; max-width: 340px; min-height: 56px; border-radius: var(--r-pill); font-size: 17px; letter-spacing: -0.015em; }
+.rm__say { margin: 0; font-size: var(--fs-sub); color: var(--text-2); text-wrap: balance; } .rm__say--warn { color: var(--danger); } .rm__say b { color: var(--text); font-weight: var(--fw-title); }
 .rm__in { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
 .rm__pair { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .rm__pair .btn-app { min-width: 140px; }
 .rm__addr { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-body); }
@@ -202,9 +206,9 @@ html[data-motion='fluid'] .is-entering :is(.rm__state, .rm__line, .rp:not(:first
   .rm { min-height: calc(100svh - 56px - env(safe-area-inset-top) - var(--rm-tabs, 0px)); padding: 16px 20px 20px; }
   .rs__sw.tabs { margin-bottom: 28px; } .rs__sw .tabs__tab { min-height: 44px; }
   .rs__me .rp__p { --p: 132px; }
-  .rs__name :is(textarea, [data-copy]), .rm__title { font-size: 28px; }
+  .rs__name :is(textarea, [data-copy]), .rm__title { font-size: 28px; } .rs__name { --nx: 30px; } .rs__name i { right: 6px; }
   .rs__people { width: calc(100% + 40px); margin-inline: -20px; padding-inline: 20px; }
-  html:has(.rm[data-inside]) #app-rail, html:has(.rm[data-inside]) body::after { visibility: hidden; }
+  html:has(.rm[data-inside]) :is(#app-rail, .qplus), html:has(.rm[data-inside]) body::after { visibility: hidden; }
   html.is-signed-in:has(.rm[data-inside]) { --tabs-h: 0px; }
   .rm[data-inside] { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   .rm__dock { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); margin: 0; transform: translateX(-50%); justify-content: space-between; padding: 10px 8px; border-radius: 34px; }

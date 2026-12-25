@@ -340,6 +340,8 @@ export async function myRecentSessions(db: D1Database, userId: string, t = now()
   return results.map((r) => view(r, t));
 }
 
+const dropInvite = async (db: D1Database, sessionId: string, userId: string) => { if (await invitesReady(db)) await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(sessionId, userId).run(); };
+
 /** join | leave (the asker), accept | decline | remove (the host, with `userId`), cancel (the host). */
 export async function actOnSession(env: Env, user: SessionUser, id: string, action: unknown, target: unknown) {
   const db = env.DB;
@@ -360,9 +362,10 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     const ahead = s.status === 'open' && s.startAt > t;
     if (s.status === 'open' && !ahead && !s.past) await db.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, s.id).run();
     else if (ahead) await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
-    await closeRoom(env, s.id).catch(() => undefined);
+    const closed = await closeRoom(env, s.id).catch(() => false);
     await settleSession(env, s.id, user.id, t, ahead);
-    return { ok: true };
+    // `closed` false: over on Opus, but Discord hasn't confirmed the call's end. The sweep tries again.
+    return { ok: true, closed };
   }
   if (s.status !== 'open' || s.past) throw new HttpError(409, 'This session is closed.');
   if (action === 'invite') {
@@ -388,7 +391,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
       await notify(env, s.host.userId, 'session_joined', user.id, s.id, { title: s.title });
       await track(env, user.id, 'session_joined');
       // A locked room lets them in at once (the host chose them).
-      await admitToRoom(env, s.id, user.id).catch(() => undefined);
+      await admitToRoom(env, s.id, user.id, true).catch(() => undefined);
     }
     // Answered. (A join that was refused above keeps the invitation, so it keeps waiting too.)
     await settleNotice(db, user.id, 'session_invite', s.id);
@@ -411,7 +414,8 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   }
   if (action === 'leave') {
     if (isHost) throw new HttpError(400, 'You’re hosting this one. End the session instead.');
-    await revokeFromRoom(env, s.id, user.id).catch(() => undefined);
+    // Only someone who was in has a way into the room to give back.
+    if (await db.prepare("SELECT 1 FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, user.id).first()) await revokeFromRoom(env, s.id, user.id).catch(() => undefined);
     await db.prepare('DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status IN (\'requested\', \'accepted\')').bind(s.id, user.id).run();
     await settleNotice(db, s.host.userId, 'session_request', s.id, user.id);
     return { ok: true };
@@ -423,6 +427,8 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (!who || who === user.id) throw new HttpError(400, 'Choose someone in the session.');
     const r = await db.prepare("DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).run();
     if (!r.meta.changes) throw new HttpError(404, 'They aren’t in this session.');
+    // An invitation from before would be a way straight back in.
+    await dropInvite(db, s.id, who);
     // Out of the call, and no way straight back in. What Discord confirmed is what the page says.
     const out: Revoked = s.remote ? await revokeFromRoom(env, s.id, who, true).catch(() => ({ shut: false, away: false })) : { shut: true, away: true };
     await audit(db, user.id, 'open_session.remove', { id: s.id });
@@ -434,9 +440,10 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (action === 'accept' && s.left <= 0) throw new HttpError(409, 'Every spot is taken.');
     const r = await db.prepare(`UPDATE open_session_joins SET status = ?, updated_at = ? WHERE session_id = ? AND user_id = ? AND status = 'requested'`).bind(action === 'accept' ? 'accepted' : 'declined', t, s.id, who).run();
     if (!r.meta.changes) throw new HttpError(404, 'That request is gone.');
+    if (action === 'accept') await dropInvite(db, s.id, who);
     await settleNotice(db, user.id, 'session_request', s.id, who);
     await notify(env, who, action === 'accept' ? 'session_accepted' : 'session_declined', user.id, s.id, { title: s.title }, { mail: action === 'accept' });
-    if (action === 'accept') { await track(env, who, 'session_joined'); await admitToRoom(env, s.id, who).catch(() => undefined); }
+    if (action === 'accept') { await track(env, who, 'session_joined'); await admitToRoom(env, s.id, who, true).catch(() => undefined); }
     return { ok: true };
   }
   throw new HttpError(400, 'Unknown action.');

@@ -9,11 +9,11 @@ const person = (id: string, o = {}) => ({ ...face(id), host: false, you: false, 
 const view = (o: Partial<RoomView> = {}): RoomView => ({
   id: 's', href: '/sessions/s', title: 'Late Night', note: '', lookingFor: '', when: 'Now', startAt: 0, state: 'live', role: 'host', signedIn: true, remote: true, private: false, locked: false,
   city: '', studio: null, address: null, host: face('ana'), people: [person('ana', { host: true, you: true }), person('ben')], guests: [], count: 2, capacity: 5, callKnown: true, asking: [], invited: [],
-  room: true, own: true, noRoom: false, join: { url: 'https://discord.gg/x', app: null }, needs: null, sound: null, lacks: [], ...o,
+  room: true, own: true, noRoom: false, open: false, join: { url: 'https://discord.gg/x', app: null }, needs: null, sound: null, lacks: [], ...o,
 });
 
 test('nothing a person typed becomes markup', () => {
-  const v = view({ title: EVIL, note: EVIL, lookingFor: EVIL, people: [person('ana', { host: true, you: true, name: EVIL }), person('b', { name: EVIL, handle: EVIL, photo: EVIL })], guests: [{ id: '1', name: EVIL, muted: false }], asking: [face('c', EVIL)], sound: { title: EVIL, href: '/sounds/x' } });
+  const v = view({ title: EVIL, note: EVIL, lookingFor: EVIL, people: [person('ana', { host: true, you: true, name: EVIL }), person('b', { name: EVIL, handle: EVIL, photo: EVIL })], guests: [{ id: '1', name: EVIL, muted: false, hushed: false }], asking: [face('c', EVIL)], sound: { title: EVIL, href: '/sounds/x' } });
   for (const role of ['host', 'in', null] as const) assert.ok(!roomHtml({ ...v, role }, 60_000).includes('<img src=x'));
 });
 test('only the host is handed the controls', () => {

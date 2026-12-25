@@ -79,6 +79,7 @@ function goHtml(v: RoomView): string {
     if (!v.join) return '';
     if (meInCall(v)) return `<p class="rm__in">${dc}You’re in the call</p>`;
     return `<a class="${big}" href="${esc(v.join.url)}" data-do="join" data-focus="join" target="_blank" rel="noopener noreferrer nofollow">${dc}${v.state === 'live' ? 'Join call' : 'Open the call room'}</a>`
+      + (v.open ? '<p class="rm__say rm__say--warn">Discord didn’t let Opus close this room, so anyone in the server can walk into the call.</p>' : '')
       + (v.noRoom ? '<p class="rm__say">Discord didn’t make a room for this one, so this opens the Opus Collective server.</p>' : '')
       + `<p class="rm__say" data-web hidden>Discord didn’t open? <a class="link" href="${esc(v.join.url)}" target="_blank" rel="noopener noreferrer nofollow">Join in your browser</a></p>`;
   }

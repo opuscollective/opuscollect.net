@@ -213,6 +213,7 @@ async function ctl(path, body, res) {
     return ok();
   }
   if (path === '/__ctl/delete-channel') { S.channels = S.channels.filter((c) => c.id !== String(body.id)); for (const u of Object.keys(S.voice)) if (S.voice[u].channel_id === String(body.id)) delete S.voice[u]; return ok(); }
+  if (path === '/__ctl/server-mute') { if (S.voice[String(body.user)]) S.voice[String(body.user)].mute = !!body.on; return ok(); } // a moderator, in Discord itself
   if (path === '/__ctl/latency') { S.latency = Number(body.ms) || 0; return ok({ ms: S.latency }); }
   if (path === '/__ctl/calls') { const calls = S.calls; if (body.reset) S.calls = []; return ok({ calls }); }
   if (path === '/__ctl/channel') {

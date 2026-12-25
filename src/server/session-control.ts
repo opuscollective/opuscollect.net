@@ -14,10 +14,11 @@
  */
 import { roomName } from '@/lib/discord-link';
 import { ROOM_MAX, ROOM_MIN, andList, discordProblem, roomChanges, roomNews, waitWords, type RoomNews } from '@/lib/session-room';
-import { admitToRoom, askDiscord, botCheck, botUserId, closeRoom, errCode, forgetMute, getRoom, guildId, linkOn, myDiscord, noLater, oweMute, patchRoom, revokeDiscord, setVoiceMute, voiceOf, type CallPeople, type Later, type Room } from './discord-link';
+import { admitToRoom, askDiscord, botCheck, botUserId, closeRoom, errCode, getRoom, guildId, linkOn, myDiscord, keepBotIn, noLater, patchRoom, revokeDiscord, setVoiceMute, settleMute, voiceOf, voiceState, type CallPeople, type Later, type Room } from './discord-link';
 import { nudgeRoom, tellGateway } from './gateway';
 import { limit } from './ratelimit';
 import { notify } from './notify';
+import { isRevoked } from './revoke';
 import { activityOpen } from './status';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, str } from './util';
@@ -40,7 +41,7 @@ const nameOf = async (env: Env, userId: string) => (await env.DB.prepare("SELECT
 async function refused(env: Env, r: Response | null, sessionId: string, needs: string, to: string): Promise<never> {
   const code = await errCode(r);
   console.error('session control', to, r?.status ?? 0, code ?? '');
-  if (r && (r.status === 404 || code === 10003)) { await env.WAITLIST.delete(`dc:room:${sessionId}`).catch(() => undefined); throw new HttpError(409, 'This room is no longer in Discord.'); }
+  if (r && (r.status === 404 || code === 10003)) { await closeRoom(env, sessionId).catch(() => undefined); throw new HttpError(409, 'This room is no longer in Discord.'); }
   if (r?.status === 429) {
     const wait = Number(((await r.clone().json().catch(() => ({}))) as { retry_after?: number }).retry_after ?? r.headers.get('retry-after') ?? 0);
     throw new HttpError(429, to === 'rename' ? `Discord lets a room be renamed twice every ten minutes. Try again in ${waitWords(wait)}.` : `Discord is busy. Try again in ${waitWords(wait)}.`);
@@ -130,21 +131,30 @@ async function roomOf(env: Env, s: Mine): Promise<Room> {
   return room;
 }
 
-/** Mute or unmute someone in this room's call. Discord's mute is server wide, so it is owed back (`releaseMute`). */
+/**
+ * Mute or unmute someone in this room's call. Discord's mute is server wide, so what Opus gives it takes back, and it
+ * only ever undoes its own: someone a moderator muted stays muted, whatever a host presses.
+ */
 export async function muteInRoom(env: Env, user: SessionUser, id: string, who: { userId?: unknown; guest?: unknown }, on: boolean, later: Later = noLater) {
-  const s = await hosted(env, user, id), room = await roomOf(env, s), t = await target(env, s, room, who);
+  const s = await hosted(env, user, id);
+  await limit(env.DB, `session-mute:${user.id}`, 40, 3_600_000);
+  const room = await roomOf(env, s), t = await target(env, s, room, who), v = await voiceState(env, t.discordId), ours = !!room.mute?.includes(t.discordId);
   // Only in this room: someone sitting in another call is not this host's to mute.
-  if ((await voiceOf(env, t.discordId)) !== room.channel) throw new HttpError(409, 'They aren’t in the call right now.');
-  // Written down before Discord is asked, so a mute can never be given and then forgotten.
-  if (on) await oweMute(env, t.discordId, s.id);
-  const r = await setVoiceMute(env, t.discordId, on);
-  if (!r?.ok) {
-    if (on) await forgetMute(env, t.discordId);
-    if ((await errCode(r)) === 40032) throw new HttpError(409, 'They aren’t in the call right now.');
-    await refused(env, r, s.id, 'Mute Members', 'mute');
+  if (v?.channel !== room.channel) throw new HttpError(409, 'They aren’t in the call right now.');
+  const note = (muted: boolean) => patchRoom(env, s.id, (x) => ({ mute: muted ? [...new Set([...(x.mute ?? []), t.discordId])] : (x.mute ?? []).filter((y) => y !== t.discordId) }));
+  if (v.mute && !ours) throw new HttpError(409, on ? 'They’re already muted in Discord.' : 'A moderator muted them in Discord, so only a moderator can lift it.');
+  if (on !== v.mute) {
+    // Written down before Discord is asked, so a mute can never be given and then forgotten.
+    if (on && !ours) { await note(true); await settleMute(env, t.discordId); }
+    const r = await setVoiceMute(env, t.discordId, on);
+    if (!r?.ok) {
+      // Only a clear no takes the note back. With no answer Discord may have done it, and it stays ours to lift.
+      if (on && r && r.status >= 400 && r.status < 500) await note(false);
+      if ((await errCode(r)) === 40032) throw new HttpError(409, 'They aren’t in the call right now.');
+      await refused(env, r, s.id, 'Mute Members', 'mute');
+    }
   }
-  if (!on) await forgetMute(env, t.discordId);
-  await patchRoom(env, s.id, (x) => ({ mute: on ? [...new Set([...(x.mute ?? []), t.discordId])] : (x.mute ?? []).filter((y) => y !== t.discordId) }));
+  if (!on) await note(false);
   later(audit(env.DB, user.id, on ? 'open_session.mute' : 'open_session.unmute', { id: s.id })); refresh(env, s.id, later);
   return { ok: true as const };
 }
@@ -172,7 +182,7 @@ export async function handOver(env: Env, user: SessionUser, id: string, to: unkn
   // activity to themselves is not put there by another person. Both give the same answer, which says neither.
   const busy = await db.prepare("SELECT 1 FROM open_sessions WHERE host_user_id = ?1 AND id != ?2 AND status = 'open' AND remote = 1 AND start_at <= ?3 AND COALESCE(end_at, start_at + 14400000) > ?3 LIMIT 1").bind(next, s.id, t).first();
   const shy = s.visibility !== 'invite' && !(await activityOpen(env))(next);
-  if (busy || shy) throw new HttpError(409, `${p.display_name.split(' ')[0]} can’t host this session right now.`);
+  if (busy || shy || (await isRevoked(env, next))) throw new HttpError(409, `${p.display_name.split(' ')[0]} can’t host this session right now.`);
   const [moved] = await db.batch([
     db.prepare("UPDATE open_sessions SET host_user_id = ?1, updated_at = ?2 WHERE id = ?3 AND host_user_id = ?4 AND status = 'open' AND EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = ?3 AND j.user_id = ?1 AND j.status = 'accepted')").bind(next, t, s.id, user.id),
     db.prepare('DELETE FROM open_session_joins WHERE session_id = ?1 AND user_id = ?2 AND EXISTS (SELECT 1 FROM open_sessions WHERE id = ?1 AND host_user_id = ?2)').bind(s.id, next),
@@ -195,9 +205,9 @@ export async function handOver(env: Env, user: SessionUser, id: string, to: unkn
  * Discord's whole picture after every reconnect, so nothing missed while it was away stays missed). True = something
  * on Opus changed.
  */
-export async function reconcile(env: Env, sessionId: string, call: Pick<CallPeople, 'ch' | 'gone' | 'at'> | null): Promise<boolean> {
+export async function reconcile(env: Env, sessionId: string, call: Pick<CallPeople, 'ch' | 'gone' | 'at'> | null, known?: Room | null): Promise<boolean> {
   if (!call || (!call.ch && !call.gone)) return false;
-  const [room, s] = await Promise.all([getRoom(env, sessionId), env.DB.prepare('SELECT title, spots, status, host_user_id, start_at, end_at, updated_at FROM open_sessions WHERE id = ?').bind(sessionId).first<{ title: string; spots: number; status: string; host_user_id: string; start_at: number; end_at: number | null; updated_at: number }>()]);
+  const [room, s] = await Promise.all([known === undefined ? getRoom(env, sessionId) : known, env.DB.prepare('SELECT title, spots, status, host_user_id, start_at, end_at, updated_at FROM open_sessions WHERE id = ?').bind(sessionId).first<{ title: string; spots: number; status: string; host_user_id: string; start_at: number; end_at: number | null; updated_at: number }>()]);
   const t = now();
   if (!room || !s || s.status !== 'open' || (s.end_at ?? s.start_at + LIVE_MS) <= t) return false;
   if (call.gone) {
@@ -220,6 +230,7 @@ export async function reconcile(env: Env, sessionId: string, call: Pick<CallPeop
     await patchRoom(env, sessionId, () => ({ locked: c.locked }));
     // Locked in Discord by hand: the people who belong in the Session keep their way in, as with a lock from Opus.
     if (c.locked) {
+      await keepBotIn(env, sessionId).catch(() => undefined);
       const { results } = await env.DB.prepare("SELECT user_id FROM open_session_joins WHERE session_id = ? AND status = 'accepted' LIMIT 25").bind(sessionId).all<{ user_id: string }>();
       for (const u of [s.host_user_id, ...results.map((x) => x.user_id)]) await admitToRoom(env, sessionId, u).catch(() => undefined);
     }

@@ -1,7 +1,7 @@
 // SIMULATION, not real Discord: a host running their room from Opus (rename, size, lock, mute, remove, hand over, knock),
 // Discord changes followed by Opus, what the bot says, and what each viewer is told. Same prereqs as verify-live.mjs.
 // Run it alone, never beside verify-live.mjs: both use the same fixtures. About a minute and a half.
-import { UID, GUILD, DC, ALL_BOT, CONNECT, score, check, eq, sleep, sql, kvDel, ctl, mockState, voice, voiceChannels, get, post, room, until, startNow, reset, made, prepare } from './lib-live.mjs';
+import { active, UID, GUILD, DC, ALL_BOT, CONNECT, score, check, eq, sleep, sql, kvDel, ctl, mockState, voice, voiceChannels, get, post, room, until, startNow, reset, made, prepare } from './lib-live.mjs';
 
 const { B, P, W, M } = await prepare();
 const does = (c, id, data) => post(c, `/api/sessions/${id}`, data);
@@ -77,10 +77,16 @@ await ctl('bot-perms', { permissions: ALL_BOT });
 eq('someone not in the Session: 404', (await does(B, SID, { action: 'mute', userId: WR })).s, 404);
 eq('the host can’t aim at themselves: 400', (await does(B, SID, { action: 'mute', userId: HOST })).s, 400);
 
+await ctl('server-mute', { user: DC['producer-test'], on: true });
+eq('a moderator’s mute is not the host’s to lift: 409', (await does(B, SID, { action: 'unmute', userId: PDM })).s, 409);
+eq('...nor to take over: 409', (await does(B, SID, { action: 'mute', userId: PDM })).s, 409);
+eq('...so it stands', (await mockState()).voice[DC['producer-test']]?.mute, true);
+await ctl('server-mute', { user: DC['producer-test'], on: false });
+
 console.log('\n--- 7. someone from Discord, not on Opus ---');
 await ctl('member', { user: GUEST, in: true, name: 'Guest Gia' }); await ctl('voice', { user: GUEST, channel: CH });
 let hv = await until(async () => { const x = await room(B, SID); return x.guests.length ? x : null; }, 16_000);
-eq('the host sees them, with an id to act on', JSON.stringify(hv.guests), JSON.stringify([{ id: GUEST, name: 'Guest Gia', muted: false }]));
+eq('the host sees them, with an id to act on', JSON.stringify(hv.guests), JSON.stringify([{ id: GUEST, name: 'Guest Gia', muted: false, hushed: false }]));
 eq('a member sees the name without the id', JSON.stringify((await room(P, SID)).guests.map((g) => [g.id, g.name])), JSON.stringify([['', 'Guest Gia']]));
 eq('an outsider sees no guests', (await room(W, SID)).guests.length, 0);
 r = await does(B, SID, { action: 'remove', guest: GUEST });
@@ -130,6 +136,7 @@ await does(B, SID, { action: 'accept', userId: WR }); await voice('writer-test',
 eq('muted before the end', (await mockState()).voice[DC['writer-test']]?.mute, true);
 r = await does(B, SID, { action: 'cancel' });
 eq('end: 200', r.s, 200); eq('the answer says ended', r.j?.room?.state, 'ended');
+eq('and that Discord closed the room', r.j?.closed, true);
 check('the channel is gone', !!(await until(async () => !(await chOf(CH)), 5000, 300)));
 
 console.log('\n--- 12. a private room ---');
@@ -140,12 +147,42 @@ check('...or see that it exists', (BigInt(pch.permission_overwrites.find((o) => 
 eq('an outsider is told it isn’t there', (await room(P, PID2)).state, 'gone'); eq('...and can’t knock: 404', (await does(P, PID2, { action: 'join' })).s, 404);
 r = await does(W, PID2, { action: 'accept-invite' }); eq('the invited walks in: 200', r.s, 200);
 check('...with a way in', !!(await until(async () => (ALLOW(await owOf(pch.id, DC['writer-test'])) ? true : null), 4000, 300)));
+// Removed while a page of theirs is still loading, and with an old invitation in hand.
+await voice('writer-test', pch.id);
+const [, gone] = await Promise.all([Promise.all([0, 1, 2, 3].map(() => room(W, PID2))), does(B, PID2, { action: 'remove', userId: WR })]);
+eq('removed from a private room: 200', gone.s, 200); await Promise.all([room(W, PID2), room(W, PID2)]); await sleep(300);
+check('a page already loading doesn’t let them back in', DENY(await owOf(pch.id, DC['writer-test'])), JSON.stringify(await owOf(pch.id, DC['writer-test'])));
+eq('and the old invitation is gone: 404', (await does(W, PID2, { action: 'accept-invite' })).s, 404);
 const n0 = row(PID2).title; await ctl('channel', { id: pch.id, lock: false }); await sleep(1500);
 check('opened by hand in Discord, Opus still says private', (await room(B, PID2)).locked === true && row(PID2).title === n0);
 
+console.log('\n--- 12b. ended while Discord refuses ---');
+const e1 = await startNow(B, 'QA Stubborn', { visibility: 'invite' }); made.push(e1.j?.id); // ends the private one above too
+await ctl('fail', { mode: '500' }); r = await does(B, e1.j.id, { action: 'cancel' }); await ctl('fail', { mode: null });
+check('over on Opus, and honest that Discord hasn’t closed it', r.s === 200 && r.j?.closed === false, r.t.slice(0, 200));
+const p3 = await startNow(B, 'QA Delete Me', { visibility: 'invite' }); made.push(p3.j?.id);
+const pch3 = voiceChannels(await mockState()).find((c) => c.name === 'QA Delete Me');
+
 console.log('\n--- 13. the channel is deleted in Discord ---');
-await ctl('delete-channel', { id: pch.id });
-check('the Session ends on Opus by itself', !!(await until(async () => ((await room(B, PID2)).state === 'ended' ? true : null), 20_000)), JSON.stringify(await room(B, PID2)).slice(0, 200));
+await ctl('delete-channel', { id: pch3.id });
+check('the Session ends on Opus by itself', !!(await until(async () => ((await room(B, p3.j.id)).state === 'ended' ? true : null), 20_000)), JSON.stringify(await room(B, p3.j.id)).slice(0, 200));
+
+console.log('\n--- 14. a channel of the server’s own, and the sweep ---');
+const OWN = '820000000000000001', before = [{ id: DC['writer-test'], type: 1, allow: String(CONNECT | (1n << 10n)), deny: '0' }];
+await ctl('seed', { channels: [{ id: OWN, type: 2, name: 'Community Hang', user_limit: 0, permission_overwrites: before }] });
+await voice('bogo-fixture', null); await voice('producer-test', OWN); await voice('writer-test', OWN);
+kvDel('dc:sweep');
+const h = await until(async () => { await get(P, '/api/live?sessions=1'); const x = await active(P); return x?.role === 'host' ? x : null; }, 15_000);
+check('a call started in Discord is a Session on Opus', !!h, JSON.stringify(h)); made.push(h?.id);
+check('the room Discord refused to close is closed by the sweep', !!(await until(async () => (voiceChannels(await mockState()).some((c) => c.name === 'QA Stubborn') ? null : true), 5000, 300)));
+await does(W, h.id, { action: 'join' }); await does(P, h.id, { action: 'accept', userId: WR });
+eq('lock it: 200', (await does(P, h.id, { action: 'lock' })).s, 200);
+eq('mute, then remove: 200', (await does(P, h.id, { action: 'mute', userId: WR })).s, 200);
+eq('remove: 200', (await does(P, h.id, { action: 'remove', userId: WR })).s, 200); check('kept out while it lasts', DENY(await owOf(OWN, DC['writer-test'])));
+eq('end: 200', (await does(P, h.id, { action: 'cancel' })).s, 200);
+const left = await chOf(OWN);
+check('the server keeps its channel, name and size', left?.name === 'Community Hang' && left.user_limit === 0);
+eq('...and exactly the permissions it had', JSON.stringify(left?.permission_overwrites), JSON.stringify(before));
 
 for (const id of made.filter(Boolean)) kvDel('dc:room:' + id);
 reset();

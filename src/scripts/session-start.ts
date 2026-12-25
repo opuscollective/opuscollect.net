@@ -103,7 +103,9 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     const run = async () => {
       const mine = ++n, term = q.value.trim(), list = await api.studios(term).catch(() => []); if (mine !== n) return;
       res.replaceChildren(...list.slice(0, 5).map((s) => { const li = document.createElement('li'); li.innerHTML = `<button class="rs-st" type="button">${item(s)}</button>`; li.firstElementChild!.addEventListener('click', () => set(s)); return li; }));
-      if (!list.length) { if (!term && !studio) manual.hidden = false; res.innerHTML = `<li class="rm-pick__none">${term ? 'No studio by that name on Opus yet.' : 'No studios on Opus near you yet.'}</li>`; }
+      // Nothing on Opus to search yet: only the fields that can be filled in are shown.
+      if (!list.length && !term && !studio) { manual.hidden = false; sBox.hidden = true; const other = $('[data-else]'); if (other) other.hidden = true; return; }
+      if (!list.length) { res.innerHTML = '<li class="rm-pick__none">No studio by that name on Opus.</li>'; }
     };
     studios = () => { if (!asked) { asked = true; if (!studio) void run(); } };
     q.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(run, 160); });

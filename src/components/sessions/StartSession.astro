@@ -45,7 +45,7 @@ const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessi
       <div class="rs__manual" data-manual hidden>
         <PlaceSelect selected={p.placeId ?? null} />
         <input class="input" name="studio" maxlength="80" placeholder="Studio or room name" aria-label="Studio or room name" />
-        <input class="input" name="address" maxlength="200" autocomplete="off" placeholder="Address, seen only by people in the Session" aria-label="Address, seen only by people in the Session" />
+        <input class="input" name="address" maxlength="200" autocomplete="off" placeholder="Address, only your people see it" aria-label="Address, seen only by people in the Session" />
       </div>
       <p class="rs__alt"><button type="button" data-else>Somewhere else</button><a href="/business">List your studio</a></p>
     </div>
@@ -70,7 +70,7 @@ const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessi
   <input type="hidden" name="people" value={people} />
   <dialog class="sheet rm-sheet" data-opts aria-labelledby="rs-opts">
     <div class="sheet__head"><h2 id="rs-opts">Options</h2><button class="icon-btn" type="button" data-opts-x aria-label="Close" set:html={ic('x')} /></div>
-    <div class="sheet__body">
+    <div class="sheet__body rs-opt">
       <fieldset class="rs-f"><legend>Who can come in</legend><div class="rs-seg">
         <label><input type="radio" name="visibility" value="public" checked /><span>Anyone can ask</span></label><label><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label></div></fieldset>
       <div class="rs-f rs-f--row"><span>People, with you</span><Fragment set:html={stepperHtml(people, ROOM_MIN, ROOM_MAX)} /></div>

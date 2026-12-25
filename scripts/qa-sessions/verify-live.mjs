@@ -170,7 +170,7 @@ for (const mode of ['429', '500']) {
   const r = await get(B, `/api/sessions/${SID}`);
   eq(`8 Discord answers ${mode}: GET /api/sessions/<id> is 200`, r.s, 200);
   check(`8 ...and fast (<6 s)`, r.ms < 6000, `${r.ms}ms`);
-  check(`8 ...and keeps the last known call list`, (r.j?.members?.length ?? 0) === before, `got ${r.j?.members?.length}, had ${before}`);
+  check(`8 ...and keeps the last known call list`, (r.j?.people ?? []).filter((p) => p.call).length === before, `got ${JSON.stringify(r.j?.people?.map((p) => p.call))}, had ${before}`);
   await ctl('fail', { mode: null });
   await sleep(9000);
 }
