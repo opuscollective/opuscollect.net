@@ -40,7 +40,7 @@ const title = folio ? 'Portfolio' : 'Photos';
 
 <script>
   import { prepareImage } from '@/scripts/image';
-  import { sendBody } from '@/scripts/interact/busy';
+  import { sendBody, uploading } from '@/scripts/interact/busy';
   import { ring, type Ring } from '@/scripts/interact/ring';
   const root = document.querySelector<HTMLElement>('[data-ph]');
   if (root) {
@@ -57,32 +57,38 @@ const title = folio ? 'Portfolio' : 'Photos';
       const b = document.createElement('button'); b.type = 'button'; b.dataset.rm = ''; b.setAttribute('aria-label', 'Remove photo'); b.textContent = '×';
       li.append(img, b); return li;
     };
+    const stops = new WeakMap<HTMLElement, AbortController>();
     pick.addEventListener('change', async () => {
       const files = [...(pick.files ?? [])].slice(0, Math.max(0, max - grid.children.length));
       if (!files.length) { if (pick.files?.length) toast(`Your portfolio holds ${max} photos. Remove one first.`, true); return; }
       pick.value = '';
       // Each photo takes its place at once with its own ring: the share that has really gone up, then "Finishing" while Opus keeps it.
       let done = 0;
+      const drop = (id: string) => fetch('/api/photos?id=' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin' });
       const send = async (li: HTMLElement, r: Ring, f: File) => {
+        const stop = new AbortController(); stops.set(li, stop);
         try {
           const blob = await prepareImage(f, 2000, 'free');
-          const d = await sendBody<{ photo?: { id: string; url: string } }>('/api/photos', 'POST', 'image/jpeg', blob, (x) => (x < 1 ? r.set(x) : r.wait('Finishing')));
+          const d = await sendBody<{ photo?: { id: string; url: string } }>('/api/photos', 'POST', 'image/jpeg', blob, (x) => (x < 1 ? r.set(x) : r.wait('Finishing')), stop.signal);
           if (!d.photo) throw new Error('That photo didn’t upload. Try again.');
+          // Taken away while Opus was keeping it: it is not left behind on the profile.
+          if (!li.isConnected) { if (!(await drop(d.photo.id)).ok) toast('That photo was already added. Reload to remove it.', true); return; }
           li.dataset.id = d.photo.id; li.classList.remove('is-up'); r.done(); done++;
           // The picture is already there; the kept one replaces it once it has loaded.
           const img = li.querySelector('img')!, was = img.src, next = new Image(); next.onload = () => { img.src = next.src; URL.revokeObjectURL(was); }; next.src = d.photo.url;
-        } catch (e) { r.fail((e as Error).message, () => void send(li, r, f).then(count)); toast((e as Error).message, true); }
+        } catch (e) { if (!li.isConnected) return; r.fail((e as Error).message, () => void send(li, r, f).then(count)); toast((e as Error).message, true); }
       };
       const jobs = files.map((f) => { const li = tile('', URL.createObjectURL(f)); li.classList.add('is-up'); grid.append(li); return { li, f, r: ring(li, 'Waiting') }; });
       count();
-      for (const j of jobs) if (j.li.isConnected) await send(j.li, j.r, j.f);
+      // One piece of work, so leaving is asked about between two photos as well.
+      await uploading((async () => { for (const j of jobs) if (j.li.isConnected) await send(j.li, j.r, j.f); })());
       if (done) toast(done === 1 ? 'Photo added to your profile' : `${done} photos added to your profile`);
     });
     grid.addEventListener('click', async (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rm]');
       const li = b?.closest<HTMLElement>('li');
       if (!b || !li) return;
-      if (!li.dataset.id) { li.remove(); count(); return; } // never kept: nothing to take away
+      if (!li.dataset.id) { li.remove(); count(); stops.get(li)?.abort(); return; } // on its way, or never kept
       // Two taps: the first arms it.
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Remove?'; window.setTimeout(() => { delete b.dataset.sure; b.textContent = '×'; }, 3000); return; }
       b.disabled = true;
@@ -105,6 +111,7 @@ const title = folio ? 'Portfolio' : 'Photos';
   .ph__grid li { position: relative; aspect-ratio: 1; border-radius: var(--r-md); overflow: hidden; background: var(--fill); }
   .ph__grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph__grid button { position: absolute; top: 6px; right: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font: inherit; font-size: var(--fs-sub); cursor: pointer; }
+  .ph__grid [data-rm] { z-index: 2; }
   @media (max-width: 860px) { .ph__grid { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 480px) { .ph__grid { grid-template-columns: repeat(2, 1fr); } }
 </style>

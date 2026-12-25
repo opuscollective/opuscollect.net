@@ -28,7 +28,7 @@ export function arriveFrom(el: HTMLElement, s: Spot, ms = 300): Animation | null
 
 /** A full-screen picture that opens out of its thumbnail, follows a finger down, and goes back where it came from. */
 export function viewer(d: HTMLDialogElement, img: HTMLElement, thumb: () => HTMLElement | null) {
-  let run: Animation[] = [], shutting = false, hidden: HTMLElement | null = null;
+  let run: Animation[] = [], shutting = false, hidden: HTMLElement | null = null, took = false;
   const show = () => { if (hidden) hidden.style.visibility = ''; hidden = null; };
   const hide = (t: HTMLElement) => { show(); hidden = t; t.style.visibility = 'hidden'; };
   const stop = () => { run.forEach((a) => a.cancel()); run = []; };
@@ -52,11 +52,14 @@ export function viewer(d: HTMLDialogElement, img: HTMLElement, thumb: () => HTML
   d.addEventListener('cancel', (e) => { e.preventDefault(); void shut(); });
   // A finger pulling the picture down (or up) takes it along; far or fast enough lets it go, else it returns.
   let g: { x: number; y: number; t: number; dy: number; on: boolean } | null = null;
-  d.addEventListener('touchstart', (e) => { const p = e.touches[0]!; g = e.touches.length === 1 && !shutting && (visualViewport?.scale ?? 1) <= 1.01 ? { x: p.clientX, y: p.clientY, t: e.timeStamp, dy: 0, on: false } : null; }, { passive: true });
+  // Zoomed in, a finger moves around the picture: that is the browser's.
+  const zoom = () => { d.style.touchAction = d.open && (visualViewport?.scale ?? 1) > 1.01 ? 'auto' : ''; };
+  const life = new AbortController(); visualViewport?.addEventListener('resize', () => { if (d.isConnected) zoom(); else life.abort(); }, { signal: life.signal });
+  d.addEventListener('touchstart', (e) => { took = false; const p = e.touches[0]!; g = e.touches.length === 1 && !shutting && (visualViewport?.scale ?? 1) <= 1.01 ? { x: p.clientX, y: p.clientY, t: e.timeStamp, dy: 0, on: false } : null; }, { passive: true });
   d.addEventListener('touchmove', (e) => {
     if (!g || e.touches.length !== 1) { if (g?.on) img.style.transform = d.style.backgroundColor = ''; g = null; return; }
     const p = e.touches[0]!, dx = p.clientX - g.x; g.dy = p.clientY - g.y;
-    if (!g.on) { if (Math.abs(dx) > 10) { g = null; return; } if (Math.abs(g.dy) < 8) return; g.on = true; stop(); }
+    if (!g.on) { if (Math.abs(dx) > 10) { g = null; return; } if (Math.abs(g.dy) < 8) return; g.on = took = true; stop(); }
     img.style.transform = `translate(${dx * 0.5}px, ${g.dy}px) scale(${1 - Math.min(0.2, Math.abs(g.dy) / 2200)})`;
     d.style.backgroundColor = `rgb(0 0 0 / ${Math.max(0.35, 0.94 - Math.abs(g.dy) / 520)})`;
   }, { passive: true });
@@ -69,8 +72,8 @@ export function viewer(d: HTMLDialogElement, img: HTMLElement, thumb: () => HTML
   d.addEventListener('touchend', up); d.addEventListener('touchcancel', up);
   return {
     shut,
-    /** Whether a finger has the picture: a page of pictures leaves it alone meanwhile. */
-    get held() { return !!g?.on; },
+    /** Whether the last touch pulled the picture: a page of pictures does not also turn on it. */
+    get took() { return took; },
     async open() {
       const t = thumb(), s = t ? spot(t) : null;
       d.showModal();

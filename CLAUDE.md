@@ -424,7 +424,12 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Drafts** are per account on the device, cleared at sign-out, always announced with Discard when they return. Never a password, code or file.
 - A post picture's size is in its R2 name (`-WxH`), read by `image-size.ts`; no migration.
 - Changed feel: the switch knob and the tab surface no longer overshoot; phone sheets, menus and the page's light read their own tokens.
-- **Playground** `/lab/interactions` (preview and local only): 31 interactions, presets Minimal, Native, Expressive, Opus. "Playground only" entries are proposals, not decisions: do not roll one out without his word.
+- **The second pass** (Bogo 2026-12-25, 03:34 and 03:35 UTC: "I'm giving you the creative discretion to determine which interactions deserve to become part of the actual platform"): what went in, what was refined, what was left out and why is the table in `docs/opus-motion-system.md`. Use the shared pieces, never a second version: `viewer`, `arriveFrom`, `data-grow` (object.ts), `reorder`, `swipe`, `ring`, `copyWith` / `pop` / `turn` (small.ts), `inline`, `data-busy`, `data-seg` for a row of choices, `.glass` (`material.css`).
+- **Motion setting**: Settings > Accessibility (`/account/accessibility`), System default / Full / Reduced / No motion. New work follows it through the tokens, `dur()` or `motion()`; nothing may need motion to work.
+- **Glass is for what floats and goes away**, never for content; phone sheets stay solid.
+- **Success is said only after the server said it; a percentage only when it is measured.**
+- **Mutual connections obey the member's Connections switch**, revoked access and blocks, in `overlap()` itself.
+- **Playground** `/lab/interactions` (preview and local only): 43 interactions, presets Minimal, Native, Expressive, Opus, six more dials for springs, stretch and glass. The bending tab bar is there and NOT in the app (my judgement).
 - Checks: `scripts/qa-interact/verify.mjs` (the app), `lab.mjs` (the playground), `measure.mjs`. Chromium only; Safari and a real phone are not verified.
 
 ## Visual identity (C, Atmospheric Black, chosen 2026-12-25; PREVIEW ONLY; full record: `docs/visual-identity.md`)
@@ -496,6 +501,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-25 (9:34 PM CT the evening before): Bogo gave discretion over which interactions ship, plus an addendum on glass, a bending tab bar, a stretching selection, button states, shared elements and progress rings. Built on the preview (Part 1, "Motion and interaction system", the second pass). My choices: the bending bar stays in the playground; the home-screen icon fills its shape; glass values.
 - 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.
 - 2026-12-24 (9:31 PM CT): Bogo chose A, Monochrome, for the side bar (my recommendation was F). The rose, teal and tile drawings in the entry below are therefore not used. Preview only.
 

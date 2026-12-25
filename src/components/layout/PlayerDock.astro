@@ -100,7 +100,8 @@
       seek.addEventListener('pointerdown', () => { held = true; });
       seek.addEventListener('input', () => { if (held) paintBig(state()); else api.seek(Number(seek.value) / 1000); });
       seek.addEventListener('change', () => { held = false; api.seek(Number(seek.value) / 1000); });
-      seek.addEventListener('pointercancel', () => { held = false; });
+      // Let go without having moved, there is no `change`: the position is the sound's again.
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) seek.addEventListener(t, () => setTimeout(() => { held = false; }));
       // Arrow keys move five seconds, whatever the length.
       seek.addEventListener('keydown', (e) => { const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key], s = state(); if (by && s.d) { e.preventDefault(); held = false; api.seek((s.t + by) / s.d); } });
       big.querySelectorAll<HTMLElement>('[data-pnow-by-s]').forEach((b) => b.addEventListener('click', () => { const s = state(); if (s.d) api.seek(Math.max(0, s.t + Number(b.dataset.pnowByS)) / s.d); }));

@@ -50,3 +50,55 @@ Curves: `--m-ease` standard, `--m-out` arriving, `--m-ease-in` leaving, `--m-spa
 
 ## Avoided on purpose
 Underlines that draw, cursor followers, magnetic or scrambled text, animation on every scrolled row, floating cards, bounce, forced introductions, moving gradients, invented progress, confetti, anything that blocks.
+
+## Selection
+Every row of choices has one surface that stretches to what is chosen (`src/scripts/tab-lens.ts`, `src/lib/stretch.ts`): the leading edge takes 170 ms, the other up to 90 ms longer, less over long distances. The words never move, there is no overshoot, and a second choice turns it round from where it is. A new row joins with `data-seg`. Compared with plain sliding and a glass surface in the playground: sliding loses the direction, glass costs contrast on a plain page, so glass stays for rows that stand on a picture.
+
+## Material
+Glass is for what floats and goes away, never for content and never inside itself (`src/styles/material.css`). Three weights by what a person does there: thin 86% (menus), regular 88% (bars over the page), dense 94% (panels and dialogs). Blur 24px, one highlight on the top edge, one hairline, one shadow per distance; an inner corner is the outer one less the padding. `tests/material.test.ts` works out the contrast over white and over black. No blur in the browser, reduced transparency or more contrast: the same surface, solid. Phone sheets are solid because they move with the finger.
+
+## Objects that stay themselves
+`src/scripts/interact/object.ts` and `person.ts`: a picture opens out of its thumbnail and goes back to it; the player's cover travels between the bar and the larger player; a face becomes the profile's portrait and returns on Back; the composer grows out of what was pressed. Each measures where things are at that moment, moves only transform and clip-path, can be turned round halfway, and falls back to a plain fade when either end is off the screen. Nothing is carried across a page that needs a full load (a Session's own page).
+
+## Working, done, failed
+| State | What is drawn |
+|---|---|
+| Pressed | at once, `:active` |
+| Working | `data-busy`: the label gives way to a ring after 140 ms, so a quick answer never flashes one. The size holds. |
+| Done | `inline(btn, 'Saved')` after the server has said yes: the check draws, the words return after 1.5 s |
+| Failed | words beside the button; a dropped connection turns it into "Try again" |
+| Uploading | `ring(host)`: a fraction only when the browser reports one, otherwise it turns and names the stage |
+
+## The member's setting
+Settings, Accessibility, Motion: System default, Full, Reduced, No motion. Kept on the device, applied before the first paint and at once when changed. Everything new follows it by using the tokens, `dur()` or `motion()`.
+
+## The decision on each interaction (2026-12-25; Bogo gave the discretion)
+**In the app:** picture to full screen, larger player, person to profile and back, drag to reorder (highlights, page links and sections, tracks), swipe to archive, faces that open, "N Mutuals" as a list, stretching selection, filter reflow on profiles, like and count, copy in place, button states, progress rings, composer growing from Create, a participant arriving in a Session.
+
+**Refined on the way in**
+- Selection: the stretch went from both edges springing to one late edge and no overshoot.
+- Faces: they spread a little in place instead of opening a plate over the row.
+- Reordering: a press on the grip shows Up and Down, so nobody has to drag.
+- Glass: the first values looked better and failed contrast over bright artwork, so all three are more solid.
+- The busy ring waits 140 ms.
+
+**Left out, and why**
+| | |
+|---|---|
+| Bar that bends | Charming twice. On something pressed twenty times a day it pulls the eye to the bar and away from the page. In the playground beside the sliding one; the app's bar already follows the finger and stretches. |
+| Digits rolling on badges and counts that change by themselves | Movement nobody caused. A count turns only when you changed it. |
+| Compacting header | It hides who you are looking at to save 50 pixels. |
+| Theme opening as a circle | Decoration for a setting changed once. |
+| Split flap, border light, carousel depth, before and after, dither | Remove them and nothing is less clear. |
+| Glass selection on plain pages | Less contrast for no information. |
+| Radial Create | Superseded by the menu. |
+
+## Component audit
+One of each, and what was folded into it: dialogs and phone sheets `dialog.sheet`; menus `.menu` in `<details>`; rows of choices `.tabs` / `data-seg` with one surface; switches `.sw`; messages `opusToast`; confirmations `confirmSheet`; progress `ring.ts` (photo, portrait and banner uploads had three versions); copy `copyWith` (nine places had their own); full-screen pictures `viewer` (two versions); order `reorder` (three versions); badges `setBadge`; people `Person`. Still separate: World's phone card, which has its own drag, and range sliders outside the player. Date and time use the device's own pickers on purpose.
+
+## Larger work, for later
+1. **Offline shell** (a service worker): the frame opens with no connection and shows what was last read. Needs care with private pages and sign-out.
+2. **One player for the platform, with a queue.** Sounds pages and Apple previews still have their own.
+3. **Session invitation to Session page** as one movement: needs the Session page inside the continuous app; today it is a full load, to protect the call.
+4. **iPhone start-up pictures**, one per screen size.
+5. **Live push** for notifications and presence instead of asking every few minutes.

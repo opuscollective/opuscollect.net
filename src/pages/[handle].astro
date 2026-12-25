@@ -117,7 +117,7 @@ const { following, followsYou } = canFollow ? await followState(db, viewer!.id, 
 const cxOpen = isOwner || !page.hide.includes('connections');
 const faces = social && cxOpen && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
-const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId, 24).catch(() => NO_OVERLAP) : NO_OVERLAP;
+const shared = viewer && !isOwner ? await overlap(Astro.locals.runtime.env, viewer.id, { userId: ownerId, profileId: p.id }, 24).catch(() => NO_OVERLAP) : NO_OVERLAP;
 // Under the location: how many people they are connected to, and how many of those the viewer knows. Real accepted
 // connections only, for members only. Nobody else is shown a zero; the owner sees theirs, as the door to their Network.
 const connN = viewer && cxOpen ? await connectionCount(db, ownerId).catch(() => 0) : 0;
@@ -1596,6 +1596,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     let x0 = 0, y0 = 0;
     lbx.addEventListener('touchstart', (e) => { x0 = e.touches[0]!.clientX; y0 = e.touches[0]!.clientY; }, { passive: true });
     lbx.addEventListener('touchend', (e) => {
+      if (view.took) return;
       const dx = e.changedTouches[0]!.clientX - x0, dy = e.changedTouches[0]!.clientY - y0;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
     }, { passive: true });

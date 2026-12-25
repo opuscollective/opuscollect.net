@@ -23,6 +23,8 @@ export function reorder(list: HTMLElement, o: { name(row: HTMLElement): string; 
     if (had && r.contains(had)) ((had as HTMLButtonElement).disabled ? r.querySelector<HTMLElement>('.ro__g')! : had).focus({ preventScroll: true });
     r.scrollIntoView({ block: 'nearest' });
   };
+  /** One row at a time shows its buttons. */
+  const only = (r: HTMLElement | null) => rows().forEach((x) => { x.classList.toggle('is-ud', x === r); x.querySelector('.ro__g')?.setAttribute('aria-expanded', String(x === r)); });
   let dragged = false;
   const pull = (e: PointerEvent, g: HTMLElement, r: HTMLElement) => {
     const all = rows(), tops = all.map((x) => x.getBoundingClientRect().top + scrollY), from = all.indexOf(r), h = r.offsetHeight, step = h + (all.length > 1 ? tops[1]! - tops[0]! - all[0]!.offsetHeight : 0);
@@ -37,7 +39,7 @@ export function reorder(list: HTMLElement, o: { name(row: HTMLElement): string; 
       const k = mid.reduce((b, m, i) => (Math.abs(m - here) < Math.abs(mid[b]! - here) ? i : b), from);
       if (k !== to) { to = k; all.forEach((x, i) => { if (x !== r) x.style.transform = i > from && i <= to ? `translateY(${-step}px)` : i < from && i >= to ? `translateY(${step}px)` : ''; }); }
     };
-    const mv = (ev: PointerEvent) => { at = ev.clientY; if (!dragged && Math.abs(ev.pageY - y0) > 4) { dragged = true; list.classList.add('is-sorting'); r.classList.add('is-lifted-row'); rows().forEach((x) => x.classList.remove('is-ud')); draw(); } };
+    const mv = (ev: PointerEvent) => { at = ev.clientY; if (!dragged && Math.abs(ev.pageY - y0) > 4) { dragged = true; list.classList.add('is-sorting'); r.classList.add('is-lifted-row'); only(null); draw(); } };
     const end = (ev: PointerEvent) => {
       for (const t of ['pointermove', 'pointerup', 'pointercancel'] as const) g.removeEventListener(t, t === 'pointermove' ? mv : end); cancelAnimationFrame(raf);
       if (!dragged) return;
@@ -58,7 +60,7 @@ export function reorder(list: HTMLElement, o: { name(row: HTMLElement): string; 
       const [u, d, g] = box.querySelectorAll<HTMLButtonElement>('button'), label = () => g!.setAttribute('aria-label', ('Reorder ' + o.name(r)).trim()); label();
       u!.addEventListener('click', () => move(r, -1)); d!.addEventListener('click', () => move(r, 1));
       g!.addEventListener('focus', label);
-      g!.addEventListener('click', () => { if (dragged) return; const on = !r.classList.contains('is-ud'); rows().forEach((x) => x.classList.toggle('is-ud', x === r && on)); g!.setAttribute('aria-expanded', String(on)); });
+      g!.addEventListener('click', () => { if (dragged) return; only(r.classList.contains('is-ud') ? null : r); });
       g!.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(r, e.key === 'ArrowUp' ? -1 : 1); } });
       g!.addEventListener('pointerdown', (e) => { if (!e.button && rows().length > 1) pull(e, g!, r); });
       to.append(box); paint();

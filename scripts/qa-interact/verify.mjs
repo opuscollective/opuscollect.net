@@ -203,7 +203,9 @@ const T = {
     ok('the bar opens into the larger player', await p.locator('[data-pnow][open]').count() === 1 && (await st()).playing);
     const t0 = (await st()).t; await p.click('[data-pnow-by-s="15"]').catch(() => {}); await p.locator('[data-pnow-seek]').focus(); await p.keyboard.press('Home'); await p.waitForTimeout(150);
     ok('the position answers the keyboard', (await st()).t < 1.5, String(t0));
+    await p.evaluate(() => { const i = document.querySelector('[data-pnow-seek]'); i.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); i.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
     if (!(await st()).playing) await p.click('[data-pnow-play]');
+    const v0 = await p.locator('[data-pnow-seek]').inputValue(); await p.waitForTimeout(700); ok('a press that moves nothing does not hold the position', (await p.locator('[data-pnow-seek]').inputValue()) !== v0);
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
     ok('it folds back and the sound goes on', await p.locator('[data-pnow][open]').count() === 0 && (await st()).playing);
     await p.click('[data-pdock-open]'); await p.waitForTimeout(300); await p.click('[data-pnow-post]'); await p.waitForURL('**/p/*'); await p.waitForTimeout(500);
@@ -257,6 +259,27 @@ const T = {
     await go('touchStart', 340, y); for (let x = 330; x >= 120; x -= 15) await go('touchMove', x, y); await go('touchEnd'); await p.waitForTimeout(700);
     ok('a long swipe archives', !(await key()).includes(id) && p.url().includes('/messages?'), p.url());
     ok('nothing is left aside', await p.locator('.swipe-under').count() === 0);
+    await c.close();
+  },
+  async photos() {
+    const { c, p } = await at(BASE + '/account/photos');
+    let sent = 0, mode = 'slow'; const gone = [];
+    await p.route('**/api/photos*', async (r) => {
+      if (r.request().method() === 'DELETE') { gone.push(r.request().url()); return r.fulfill({ json: { ok: true } }); }
+      sent++; await new Promise((x) => setTimeout(x, mode === 'slow' ? 900 : 60)); await (mode === 'fail' ? r.fulfill({ status: 413, json: { error: 'That photo is too large.' } }) : r.fulfill({ json: { photo: { id: 'qa' + sent, url: '/icons/icon-192.png' } } })).catch(() => {});
+    });
+    const png = Buffer.from(await p.evaluate(() => { const k = document.createElement('canvas'); k.width = k.height = 600; k.getContext('2d').fillRect(0, 0, 300, 300); return k.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const add = (n) => p.locator('[data-pick]').setInputFiles(Array.from({ length: n }, (_, i) => ({ name: i + '.png', mimeType: 'image/png', buffer: png }))), li = p.locator('[data-grid] li'), n0 = await li.count();
+    await add(2); await p.waitForTimeout(400);
+    ok('photos take their places at once, each with its ring', await li.count() === n0 + 2 && await p.locator('.ring').count() === 2);
+    ok('leaving is asked about', await p.evaluate(() => document.documentElement.classList.contains('is-uploading')));
+    await li.nth(n0).locator('[data-rm]').click(); await p.waitForTimeout(2600);
+    ok('one taken away on its way stays away', await li.count() === n0 + 1 && await li.last().getAttribute('data-id') === 'qa2', await li.last().getAttribute('data-id'));
+    ok('and the guard is lifted after', !(await p.evaluate(() => document.documentElement.classList.contains('is-uploading'))));
+    mode = 'fail'; await add(1); await p.waitForTimeout(700);
+    ok('a refused photo offers another try', await p.locator('.ring__again').count() === 1);
+    mode = 'ok'; await p.locator('.ring__again').click(); await p.waitForTimeout(700); ok('and the other try keeps it', !!(await li.last().getAttribute('data-id')));
+    mode = 'fail'; await add(1); await p.waitForTimeout(700); await li.last().locator('[data-rm]').click(); ok('or it can be taken away', await li.count() === n0 + 2);
     await c.close();
   },
   async composer() {
