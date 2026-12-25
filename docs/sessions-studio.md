@@ -57,7 +57,7 @@ Invite-only rooms are hidden in Discord from the start, so they have no Lock. Th
 
 1. Bogo's pick and his word on production.
 2. The bot needs **Mute Members** and **Send Messages** beside what it has. Without them only mute and the messages stop working. `/account/discord` lists what is missing.
-3. One pass against real Discord. Everything so far ran against `scripts/qa-sessions/mock-discord.mjs`. The preview needs its own Discord keys, and its return addresses registered, before a Session can start there.
+3. One pass against real Discord. Everything so far ran against `scripts/qa-sessions/mock-discord.mjs`. The preview already has Discord keys (seen 2026-12-25: its Discord sign-in answers with the app's address), so it acts on the real server; `<preview>/api/discord/linked` must be among the app's OAuth2 redirects. Bogo agreed to test Sessions there 2026-12-25. While testing, each tester switches off "Sessions from the server" on the LIVE site's `/account/discord`: production's five-minute check does not know a preview's room and would open a public Session under their name.
 4. Safari and a real iPhone, including the hand-over to the Discord app.
 
 No migration and no new paid service.
