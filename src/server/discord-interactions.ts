@@ -14,14 +14,19 @@ import { HttpError, now } from './util';
 import { EPHEMERAL, connectFirst, goal, goals, hello, home, noCard, profileCard, sessionList, signedByDiscord, sorry, type Reply } from '@/lib/discord-ecosystem';
 
 const PUB = 'dc:pubkey', HEX = /^[0-9a-f]{64}$/i;
+let askedAt = 0, known: { app: string; key: string } | null = null;
 /** The app's public key: from the settings, else asked from Discord with the bot once and kept. Public, not a secret. */
 async function publicKey(env: Env): Promise<string> {
   if (HEX.test(env.DISCORD_PUBLIC_KEY ?? '')) return env.DISCORD_PUBLIC_KEY!;
-  const id = env.DISCORD_CLIENT_ID ?? '', saved = await env.WAITLIST.get<{ app: string; key: string }>(PUB, 'json').catch(() => null);
-  if (saved?.app === id && HEX.test(saved.key)) return saved.key;
+  const id = env.DISCORD_CLIENT_ID ?? '', saved = known?.app === (env.DISCORD_CLIENT_ID ?? '') ? known : await env.WAITLIST.get<{ app: string; key: string }>(PUB, 'json').catch(() => null);
+  if (saved?.app === id && HEX.test(saved.key)) { known = saved; return saved.key; }
+  // Anyone can knock here, so Discord is asked at most once every ten seconds until it has answered.
+  if (now() - askedAt < 10_000) return '';
+  askedAt = now();
   const r = await discordFetch('https://discord.com/api/v10/applications/@me', { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}` }, signal: AbortSignal.timeout(2000) }, true);
   const app = r.ok ? ((await r.json()) as { id?: string; verify_key?: string }) : null;
   if (!app || app.id !== id || !HEX.test(app.verify_key ?? '')) return '';
+  known = { app: id, key: app.verify_key! };
   await env.WAITLIST.put(PUB, JSON.stringify({ app: id, key: app.verify_key }));
   return app.verify_key!;
 }

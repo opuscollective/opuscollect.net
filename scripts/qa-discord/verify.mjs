@@ -2,7 +2,7 @@
 // against scripts/qa-sessions/mock-discord.mjs. LOCAL only. Prereqs as scripts/qa-studio/verify.mjs (build, migrations,
 // qa-profiles/seed.sh, .dev.vars with the DISCORD_* mock lines and ADMIN_EMAILS=bogo-fixture@test.local, the mock on
 // 8793, `wrangler dev --port 8792 --test-scheduled`, qa-profiles/login.mjs against that address). About a minute.
-// It ends writer-test's access on purpose, which signs them out: run login.mjs writer-test again before another suite.
+// It ends two members' access on purpose, which signs them out: run login.mjs producer-test writer-test again before another suite.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ const is = (name, v, got) => { if (v) ok++; else { bad++; console.log('FAIL', na
 
 const u = (h) => 'qa-u-' + h, B = u('bogo-fixture'), P = u('producer-test'), W = u('writer-test');
 const D = { bogo: '700000000000000001', producer: '700000000000000002', writer: '700000000000000003', core: '700000000000000010', core2: '700000000000000011', stranger: '700000000000000012' };
-const R = { member: '810', core: '811', mod: '812', high: '813', producers: '814', verified: '815', other: '816', artists: '817', secret: '818' }; for (const k in R) R[k] = '8000000000000' + R[k] + '00';
+const R = { member: '810', core: '811', mod: '812', high: '813', producers: '814', verified: '815', other: '816', artists: '817', secret: '818', gate: '819' }; for (const k in R) R[k] = '8000000000000' + R[k] + '00';
 const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
 const hex = (b) => Buffer.from(b).toString('hex');
 const pub = hex(await crypto.subtle.exportKey('raw', keys.publicKey));
@@ -48,12 +48,12 @@ const holds = async (id) => (await state()).held[id] ?? [];
 await ctl('reset'); await ctl('key', { key: pub, app: APP });
 await ctl('seed', {
   top: 50,
-  roles: [{ id: R.member, name: 'Opus Member', position: 5 }, { id: R.core, name: 'Core Collective', position: 6 }, { id: R.mod, name: 'Mods', position: 20, permissions: '8192' }, { id: R.high, name: 'Above', position: 60 }, { id: R.producers, name: '🎧・Producer', position: 4 }, { id: R.verified, name: 'Opus Verified', position: 7 }, { id: R.other, name: 'Level 10', position: 2 }, { id: R.secret, name: 'Backstage', position: 3 }],
+  roles: [{ id: R.member, name: 'Opus Member', position: 5 }, { id: R.core, name: 'Core Collective', position: 6 }, { id: R.mod, name: 'Mods', position: 20, permissions: '8192' }, { id: R.high, name: 'Above', position: 60 }, { id: R.producers, name: '🎧・Producer', position: 4 }, { id: R.verified, name: 'Opus Verified', position: 7 }, { id: R.other, name: 'Level 10', position: 2 }, { id: R.secret, name: 'Backstage', position: 3 }, { id: R.gate, name: 'Gate', position: 1, permissions: '2048' }],
   channels: [{ id: '820000000000000001', name: 'rules', type: 0 }, { id: '820000000000000002', name: 'memes', type: 0 }, { id: '820000000000000003', name: 'Lounge', type: 2 }, { id: '820000000000000004', name: 'staff', type: 0, permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: '1024' }, { id: R.secret, type: 0, allow: '1024', deny: '0' }] }],
   onboarding: [{ title: 'What do you do?', options: [{ title: 'Rap', role_ids: [R.other], channel_ids: [] }] }],
 });
 for (const id of Object.values(D)) await ctl('member', { user: id, in: true });
-kvGone([...[P, W, B].map((x) => 'dc:card:' + x), ...Object.values(D).map((x) => 'dc:clear:' + x), 'dc:pubkey', 'dc:server:v1', 'dc:bot', 'revoked:' + W, 'dc:all', 'dc:cat']);
+kvGone([...[P, W, B].map((x) => 'dc:card:' + x), ...Object.values(D).flatMap((x) => ['dc:clear:' + x, 'dc:was:' + x]), 'dc:pubkey', 'dc:server:v1', 'dc:bot', 'revoked:' + W, 'dc:all', 'dc:cat']);
 kvAll({ ['dc:u:' + B]: { id: D.bogo, name: 'bogo', at: 1 }, ['dc:d:' + D.bogo]: B, ['dc:u:' + P]: { id: D.producer, name: 'prod', at: 1 }, ['dc:d:' + D.producer]: P, ['dc:u:' + W]: { id: D.writer, name: 'writer', at: 1 }, ['dc:d:' + D.writer]: W, 'dc:all': [[B, D.bogo], [P, D.producer], [W, D.writer]] });
 const T = Date.now();
 sql(`DELETE FROM rate_limits; DELETE FROM access_invites WHERE note LIKE 'Discord%'; DELETE FROM blocks WHERE blocker_id IN ('${B}','${P}','${W}') OR blocked_id IN ('${B}','${P}','${W}'); UPDATE users SET role = 'admin' WHERE id = '${B}';
@@ -83,7 +83,7 @@ is('no key on the page', !page.includes(pub) && !/Bot x/.test(page));
 // 3. Which roles Opus may be pointed at
 is('sync needs a member role', (await act(A, { action: 'sync', on: true })).s === 400);
 is('door needs the core role', (await act(A, { action: 'door', on: true })).s === 400);
-for (const [k, r] of [['member', R.mod], ['member', R.high], ['member', GUILD], ['member', '800000000000000777'], ['team', R.other], ['founding', R.other], ['core', GUILD], ['core', R.other], ['member', R.secret]]) { const x = await act(A, { action: 'choose', key: k, role: r }); is('refused ' + k + ' ' + r, x.s === 400, x); }
+for (const [k, r] of [['member', R.mod], ['member', R.high], ['member', GUILD], ['member', '800000000000000777'], ['team', R.other], ['founding', R.other], ['core', GUILD], ['core', R.other], ['member', R.secret], ['member', R.gate]]) { const x = await act(A, { action: 'choose', key: k, role: r }); is('refused ' + k + ' ' + r, x.s === 400, x); }
 is('team role is not made', (await act(A, { action: 'make-role', key: 'team' })).s === 400);
 is('a role that exists is not doubled', (await act(A, { action: 'make-role', key: 'member' })).s === 409);
 is('choose member', (await act(A, { action: 'choose', key: 'member', role: R.member })).s === 200);
@@ -172,6 +172,18 @@ is('disconnecting works while Discord is down', (await M.delete('/api/discord/li
 await ctl('fail', { mode: null });
 is('and is still to be done', JSON.parse(wr('kv', 'key', 'list', '--local', '--binding', 'WAITLIST', '--prefix', 'dc:clear:')).some((k) => k.name.endsWith(D.producer)));
 is('forgotten at once', /private early access/.test(said(await cmd(D.producer, 'opus'))));
+// Disconnecting is no way round it: the Discord is remembered as an existing member's until the account is gone.
+const inv = (id, code) => sql(`INSERT INTO access_invites (code, note, max_uses, created_by, created_at, expires_at) VALUES ('${code}', 'Discord: x (${id})', 1, NULL, ${T}, ${T + 9e8});`);
+await act(A, { action: 'choose', key: 'core', role: R.core }); await act(A, { action: 'door', on: true, max: 50 });
+is('a member who disconnects gets no invitation', !said(await cmd(D.producer, 'opus', {}, [R.core])).includes('/invite/'));
+inv(D.producer, 'QADOOR0001'); inv(D.writer, 'QADOOR0002');
+is('end two members', (await Promise.all([P, W].map((member) => A.post('/api/access', { data: { action: 'end-member', member } })))).every((r) => r.status() === 200));
+is('their unused invitations end too', rows("SELECT code FROM access_invites WHERE code LIKE 'QADOOR%' AND revoked_at IS NOT NULL").length === 2);
+await Promise.all([P, W].map((member) => A.post('/api/access', { data: { action: 'restore-member', member } })));
+await A.post('/api/access', { data: { action: 'create', note: 'Discord: x (' + D.core2 + ')', uses: 1 } });
+is('nobody can write an invitation that looks like the bot’s', rows(`SELECT code FROM access_invites WHERE note LIKE 'Discord:%(${D.core2})'`).length === 0);
+await act(A, { action: 'choose', key: 'member', role: '' });
+is('sync stops with its role', JSON.parse(wr('kv', 'key', 'get', 'dc:server:v1', '--local', '--binding', 'WAITLIST')).sync === false);
 is('the page survives Discord failing', await ctl('fail', { mode: '500' }).then(() => A.get('/account/access/discord')).then((r) => r.status() === 200));
 await ctl('fail', { mode: null });
 const kinds = new Set((await state()).channels.map((c) => c.id)); is('every channel still there', ['820000000000000001', '820000000000000002', '820000000000000003'].every((c) => kinds.has(c)));

@@ -108,11 +108,12 @@ async function addToServer(env: Env, id: string, token: string) {
 async function saveLink(env: Env, userId: string, who: Who) {
   const id = String(who.id), name = String(who.global_name || who.username || 'Discord').slice(0, 60);
   const before = await myDiscord(env, userId);
-  if (before && before.id !== id) { await env.WAITLIST.delete(`dc:d:${before.id}`); await env.WAITLIST.delete('dc:card:' + userId); await roles((m) => m.clearMember(env, before.id)); }
+  if (before && before.id !== id) { await import('./discord-ecosystem').then((m) => m.rememberDiscord(env, before.id, userId)); await env.WAITLIST.delete(`dc:d:${before.id}`); await env.WAITLIST.delete('dc:card:' + userId); await roles((m) => m.clearMember(env, before.id)); }
   // A different Discord starts with automatic status off. The same one (every Continue with Discord comes through here) keeps the choice.
   if (before && before.id !== id) await import('./studio.ts').then((m) => m.forgetStudio(env, userId)).catch(() => undefined);
   await env.WAITLIST.put(`dc:u:${userId}`, JSON.stringify({ id, name, at: now(), avatar: who.avatar ?? null, ...(before?.auto === false ? { auto: false } : {}) } satisfies MyDiscord));
   await env.WAITLIST.put(`dc:d:${id}`, userId);
+  await import('./discord-ecosystem').then((m) => m.endDoorInvites(env, userId, id)).catch((e) => console.error('door invites', e));
   const all = withoutMember(await linked(env), userId);
   all.push([userId, id]);
   await env.WAITLIST.put(ALL_KEY, JSON.stringify(all));
@@ -253,6 +254,7 @@ export async function forgetMember(env: Env, userId: string) {
   if (rest.length !== all.length) await env.WAITLIST.put(ALL_KEY, JSON.stringify(rest));
   const mine = await myDiscord(env, userId);
   if (mine) await roles((m) => m.clearMember(env, mine.id));
+  await import('./discord-ecosystem').then((m) => m.forgetDiscords(env, userId)).catch((e) => console.error('forget discords', e));
 }
 
 export const cardOn = async (env: Env, userId: string) => (await env.WAITLIST.get('dc:card:' + userId)) !== null;
@@ -261,6 +263,7 @@ export const cardOn = async (env: Env, userId: string) => (await env.WAITLIST.ge
 export async function unlink(env: Env, user: SessionUser) {
   const mine = await myDiscord(env, user.id);
   if (mine) {
+    await import('./discord-ecosystem').then((m) => m.rememberDiscord(env, mine.id, user.id)); 
     await env.WAITLIST.delete(`dc:d:${mine.id}`); await env.WAITLIST.delete(`dc:u:${user.id}`); await env.WAITLIST.delete('dc:card:' + user.id);
     await env.WAITLIST.put(ALL_KEY, JSON.stringify(withoutMember(await linked(env), user.id)));
     await import('./studio.ts').then((m) => m.forgetStudio(env, user.id)).catch(() => undefined);

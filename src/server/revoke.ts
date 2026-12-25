@@ -21,10 +21,11 @@ export async function isRevoked(env: Env, userId: string): Promise<boolean> {
   catch (e) { console.error('isRevoked: KV read failed', e); return false; }
 }
 
-/** Their roles in the Opus Discord follow (nothing happens while role sync is off, or without a connected Discord). */
+/** An unused invitation the Opus bot gave them ends, and their roles in the Opus Discord follow (nothing happens while role sync is off, or without a connected Discord). */
 async function discordRoles(env: Env, userId: string, out: boolean) {
   try {
     const { myDiscord, roles } = await import('./discord-link'), mine = await myDiscord(env, userId);
+    if (out) await import('./discord-ecosystem').then((m) => m.endDoorInvites(env, userId, mine?.id));
     if (mine) await roles((m) => (out ? m.clearMember(env, mine.id) : m.syncMember(env, userId)));
   } catch (e) { console.error('revoke: discord roles', e); }
 }

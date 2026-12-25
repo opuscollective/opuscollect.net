@@ -74,7 +74,7 @@ Onboarding questions, their answers and the Server Guide are in `src/data/discor
 ## How people move
 
 - **New person, no invitation**: onboarding, `welcome`, My Opus. While Opus is private they see how to enter an invitation; after launch the same button says Create my profile (it follows `EARLY_ACCESS`).
-- **Core Collective**: an admin chooses the role and opens invitations. Each holder presses My Opus and gets their own link: one use, 14 days, one per Discord account, up to the limit. Sign-up still asks for terms, 18+, and a confirmed email.
+- **Core Collective**: an admin chooses the role and opens invitations. Each holder presses My Opus and gets their own link: one use, 14 days, one per Discord account, up to the limit. Sign-up still asks for terms, 18+, and a confirmed email. Someone already on Opus gets none, even after disconnecting.
 - **Already on Opus**: My Opus, "I'm already on Opus", Connect. Nobody leaves or rejoins.
 - **Leaving**: disconnecting, deleting the account or losing access removes Opus Member and Opus Verified. A specialty role stays, because it can be the member's own onboarding answer.
 
@@ -89,8 +89,8 @@ Onboarding questions, their answers and the Server Guide are in `src/data/discor
 
 - `/account/access/discord` (admins): reads the server and compares. Its few buttons each do one thing and ask first. No code in it deletes or edits an existing role or channel.
 - `/api/discord/interactions`: Discord calls it; refused unless Discord signed those exact bytes within five minutes. "Turn on" sets this address on the app and adds the five commands.
-- Settings are one KV document, `dc:server:v1`. A member's yes is `dc:card:<user>`. Removals waiting for Discord are `dc:clear:<discord id>`.
-- Role sync runs on connect, disconnect, access changes and My Opus, never delaying them by more than 1.5 seconds, and four members at a time on its own timer (`2-59/5 * * * *`). It refuses a role with any power, one that opens a hidden channel, another app's, or one above the bot, checked again each time.
+- Settings are one KV document, `dc:server:v1`. A member's yes is `dc:card:<user>`. Removals waiting for Discord are `dc:clear:<discord id>`. A disconnected Discord is remembered as an existing member's in `dc:was:<discord id>`, until that account is deleted. The note on a bot invitation keeps the Discord name and id, so nobody gets a second.
+- Role sync runs on connect, disconnect, access changes and My Opus, never delaying them by more than 1.5 seconds, and four members at a time on its own timer (`2-59/5 * * * *`). It refuses a role with any permission everyone else lacks, in the server or in one channel, another app's, or one above the bot, checked again each time.
 - No migration. **To switch all of it off**: turn off the two switches, and clear Interactions Endpoint URL in the Developer Portal.
 
 | If | Then |
@@ -113,13 +113,18 @@ Checks: `tests/discord-ecosystem.test.ts`, `scripts/qa-discord/verify.mjs`.
 7. Turn on Roles follow Opus.
 8. Server Settings, Onboarding: enter the three questions and the Server Guide.
 9. Give Core Collective to the right people, then open invitations. Tell them in their own channel.
-10. Only then rename, merge or archive old channels, a few at a time, with a note in the channel first.
+10. When you end someone's access on Opus, take Core Collective away from them in the server too: Opus can't recognise a person who never connected their Discord.
+11. Only then rename, merge or archive old channels, a few at a time, with a note in the channel first.
 
 **Public launch**: `EARLY_ACCESS` off, invitations switch off, panel unchanged. Everything else follows by itself.
 
 ## Talks and workshops, later
 
 Events are off on the Opus site, so these live in Discord: a scheduled event, the Stage, a short written summary in `workshops`. Five kinds under one name: education, industry access, creative development, collaboration, culture. Song Wars stays occasional. No paid platform. No recording unless every speaker agreed beforehand and the room is told. Judge a session by what came after it (Sessions opened, works finished, people connected), not attendance.
+
+## Known limits
+
+All switches share one stored document: two admins pressing at the same second can overwrite each other, so look at the page after changing it. The timer closes the invitations within half an hour if Core Collective becomes a pickable onboarding answer; that one step has not been run in a test.
 
 ## Cost
 

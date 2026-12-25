@@ -118,7 +118,7 @@ export async function serverAction(env: Env, user: SessionUser, b: Record<string
   if (act === 'choose') {
     const plan = MAPPABLE.find((r) => r.key === b.key), role = str(b.role, 25);
     if (!plan) throw new HttpError(400, 'Opus doesn’t use that role.');
-    if (!role) delete set.map[plan.key];
+    if (!role) { delete set.map[plan.key]; if (plan.key === 'member') set.sync = false; } // sync stands on Opus Member
     else {
       if (!ID.test(role)) throw new HttpError(400, 'Choose a role.');
       if (Object.entries(set.map).some(([k, v]) => v === role && k !== plan.key)) throw new HttpError(409, 'That role is already chosen for something else.');
@@ -163,6 +163,8 @@ export async function serverAction(env: Env, user: SessionUser, b: Record<string
     if (!origin.startsWith('https://') && !env.DISCORD_API_MOCK) throw new HttpError(400, 'This works on the live site only.');
     const app = await read<App>(env, '/applications/@me'), at = origin + ENDPOINT;
     if (!app.v) throw new HttpError(502, 'Discord didn’t answer. Try again in a moment.');
+    // Saved before Discord knocks, so its first ping finds the key.
+    if (app.v.id === env.DISCORD_CLIENT_ID && app.v.verify_key) await env.WAITLIST.put('dc:pubkey', JSON.stringify({ app: app.v.id, key: app.v.verify_key }));
     if (app.v.interactions_endpoint_url && app.v.interactions_endpoint_url !== at) throw new HttpError(409, 'The Opus app already sends its commands to another address. Clear Interactions Endpoint URL in the Developer Portal first.');
     // Discord calls the address at once with a signed and a badly signed ping, and refuses it unless both are answered right.
     if (!app.v.interactions_endpoint_url) await must(await ask(env, '/applications/@me', 'PATCH', { interactions_endpoint_url: at }).catch(() => null), 'use this address for commands');
@@ -225,15 +227,31 @@ export async function cardFor(env: Env, viewerId: string, discordId: string): Pr
  * The door (off until an admin opens it): someone holding the Core Collective role, as Discord itself says in the
  * signed press, gets their own invitation. It works once, ends in 14 days, and is found again by their Discord id
  * whoever opened the door, so nobody gets a second. The role alone lets nobody in: sign-up, the terms and a confirmed
- * email still apply. A Discord that already belongs to an account, one whose access was ended included, gets none.
- * These invitations have no creator (created_by is empty), which no member can write, so they can't be imitated.
+ * email still apply. A Discord that belongs to an account, or did before it was disconnected (`dc:was:`), gets none,
+ * so ended access can't be walked around by disconnecting. Someone who never connected can't be recognised: ending
+ * their access means taking the Core Collective role away too (docs/discord-ecosystem.md).
+ * These invitations have no creator, and members can't write a note that starts like theirs (createInvite).
  */
+const WAS = 'dc:was:';
+/** Written when a Discord is disconnected from an account that goes on existing. */
+export const rememberDiscord = (env: Env, discordId: string, userId: string) => env.WAITLIST.put(WAS + discordId, userId, { metadata: { u: userId } });
+const wasOf = async (env: Env, userId: string) => (await env.WAITLIST.list<{ u?: string }>({ prefix: WAS, limit: 1000 })).keys.filter((k) => k.metadata?.u === userId).map((k) => k.name.slice(WAS.length));
+/** The account is deleted: the memory of which Discord it had goes. A used bot invitation keeps its note, or that Discord could be given another. */
+export const forgetDiscords = async (env: Env, userId: string) => { for (const id of await wasOf(env, userId)) await env.WAITLIST.delete(WAS + id); };
+/** They are on Opus already, or their access was ended: an invitation the bot gave them and nobody has used ends. */
+export async function endDoorInvites(env: Env, userId: string, discordId?: string) {
+  if (!(await hasTable(env.DB, 'access_invites'))) return;
+  for (const id of new Set([...(discordId ? [discordId] : []), ...(await wasOf(env, userId))])) {
+    await env.DB.prepare('UPDATE access_invites SET revoked_at = ?1 WHERE created_by IS NULL AND uses = 0 AND revoked_at IS NULL AND note LIKE ?2').bind(now(), 'Discord:%(' + id + ')').run();
+  }
+}
 export async function doorFor(env: Env, who: { id: string; name: string; roles: string[] }): Promise<{ path: string | null; used: boolean }> {
   const none = { path: null, used: false }, set = await serverSettings(env), db = env.DB;
   if (!earlyAccess(env) || !set.door || !set.map.core || !who.roles.includes(set.map.core) || !(await hasTable(db, 'access_invites'))) return none;
   if (!(await db.prepare("SELECT id FROM users WHERE id = ? AND role = 'admin'").bind(set.door.by).first())) return none;
-  const owner = await env.WAITLIST.get(`dc:d:${who.id}`);
-  if (owner && await db.prepare('SELECT 1 FROM users WHERE id = ?').bind(owner).first()) return none;
+  for (const owner of await Promise.all([env.WAITLIST.get(`dc:d:${who.id}`), env.WAITLIST.get(WAS + who.id)])) {
+    if (owner && await db.prepare('SELECT 1 FROM users WHERE id = ?').bind(owner).first()) return none;
+  }
   const t = now(), theirs = 'Discord:%(' + who.id + ')';
   const live = '(uses > 0 OR revoked_at IS NOT NULL OR expires_at > ?3)';
   // One statement, so two presses at once can't make two and the limit can't be passed.
@@ -259,7 +277,7 @@ async function apply(env: Env, discordId: string, want: Set<string>, set: Server
   if (!m.ok) return false;
   const holds = ((await m.json()) as { roles?: string[] }).roles ?? [];
   const { add, remove } = roleChanges(want, holds, set.map, (id) => !refuse(env, standing, id));
-  let ok = true;
+  let ok = true; // a removal Discord refuses (the role was moved above the bot) stays to be done
   for (const [method, ids] of [['PUT', add], ['DELETE', remove]] as const) for (const id of ids) {
     const r = await ask(env, `/guilds/${g}/members/${discordId}/roles/${id}`, method, undefined, 'Opus: kept in step with their account').catch(() => null);
     if (!r || !(r.ok || r.status === 204 || r.status === 404)) { ok = false; console.error('discord role', method, r?.status); if (r?.status === 429) return false; }
@@ -296,13 +314,20 @@ export async function clearMember(env: Env, discordId: string): Promise<void> {
 /** Its own five-minute timer (wrangler.jsonc), a few members in turn by the clock, so nothing is written to remember the place. At most about 35 calls a pass; Cloudflare allows 50. */
 export const PER_SWEEP = 4;
 export async function sweepRoles(env: Env, t = now()): Promise<number> {
-  if (!linkOn(env) || !(await serverSettings(env)).sync) return 0;
-  const tick = Math.floor(t / 300_000);
+  if (!linkOn(env)) return 0;
+  const set = await serverSettings(env), tick = Math.floor(t / 300_000);
+  // Someone may add Core Collective to the server's onboarding after the door was opened: then anyone could take it, so it closes.
+  if (set.door && set.map.core && tick % 6 === 3) {
+    const open = await handGiven(env, set.map.core).then(() => true, (e) => !(e instanceof HttpError && e.status === 400));
+    if (!open) { set.door = null; await save(env, set); await audit(env.DB, null, 'discord.server.door', { on: false, why: 'onboarding' }); }
+  }
+  if (!set.sync) return 0;
   if (tick % 6 === 0) {
     const { keys } = await env.WAITLIST.list({ prefix: 'dc:clear:', limit: 3 });
     for (const k of keys) {
       const id = k.name.slice(9), back = await env.WAITLIST.get(`dc:d:${id}`);
-      if (back || await apply(env, id, new Set(), await serverSettings(env)).catch(() => false)) await env.WAITLIST.delete(k.name);
+      // Linked again, or linked still but out of Opus: bring that member in line instead. The note goes only once it is done.
+      if (back ? await syncMember(env, back) : await apply(env, id, new Set(), set).catch(() => false)) await env.WAITLIST.delete(k.name);
     }
   }
   const all = await linkedMembers(env), turns = Math.ceil(all.length / PER_SWEEP) || 1, at = (tick % turns) * PER_SWEEP;

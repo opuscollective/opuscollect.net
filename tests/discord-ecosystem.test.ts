@@ -35,6 +35,12 @@ test('a role that opens a hidden channel, or has power inside one, is refused', 
   assert.match(why(ch(o('5', V)), '0'), /into team/);
   assert.equal(why(ch(o('5', V)), V), '');
   assert.equal(why(ch(o(G, '0', V), o('6', V))), '');
+  const CONNECT = String(1n << 20n), SEND = String(1n << 11n);
+  assert.match(why(ch(o(G, '0', CONNECT), o('5', CONNECT)), String((1n << 10n) | (1n << 20n))), /more than everyone else has in team/);
+  assert.match(why(ch(o(G, '0', SEND), o('5', SEND)), String((1n << 10n) | (1n << 11n))), /more than everyone else/);
+  // A server that hides everything from everyone and opens it with one role.
+  assert.match(whyNotGive(role('5', 'x', 3, V), G, 10, [], '0'), /everyone else doesn’t have/);
+  assert.equal(whyNotGive(role('5', 'x', 3, V), G, 10, [], V), '');
 });
 
 test('what a role says about someone needs their own yes, and nothing is held by someone who is out', () => {
@@ -60,6 +66,7 @@ test('role changes touch only chosen, allowed roles, settle at once and never ta
   assert.deepEqual(roleChanges(new Set(['member', 'producers']), ['50', '10', '12'], chosen, may), { add: [], remove: [] });
   assert.deepEqual(roleChanges(new Set(), ['50', '99', '10', '11', '12'], chosen, may), { add: [], remove: ['10', '11'] });
   assert.deepEqual(roleChanges(new Set(['member', 'team']), [], chosen, (id) => id !== '10'), { add: [], remove: [] });
+  assert.deepEqual(roleChanges(new Set(), ['10'], chosen, () => false), { add: [], remove: ['10'] }); // opened up since: it still comes off
   assert.deepEqual(roleChanges(new Set(['member']), [], {}, may), { add: [], remove: [] });
   // Two names pointing at one role: it is not given and taken in the same breath.
   assert.deepEqual(roleChanges(new Set(['member']), ['10'], { member: '10', verified: '10' }, may), { add: [], remove: [] });

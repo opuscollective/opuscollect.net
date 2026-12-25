@@ -22,7 +22,7 @@ const toBits = (s: string) => { try { return BigInt(s); } catch { return ~0n; } 
 export const powersOf = (permissions: string): string[] => { const p = toBits(permissions); return POWER.filter(([b]) => (p & b) !== 0n).map(([, n]) => n); };
 
 const VIEW = bit(10);
-/** What a role opens beyond its own permissions: power inside a channel, or a channel everyone else can't see. '' = nothing. */
+/** What a role opens inside a channel that everyone else there doesn't have: power, a hidden channel, or anything else. '' = nothing. */
 export function opensBeyond(roleId: string, guildId: string, channels: SrvChannel[], everyone = String(VIEW)): string {
   for (const c of channels) {
     const o = c.permission_overwrites?.find((x) => x.id === roleId);
@@ -32,6 +32,8 @@ export function opensBeyond(roleId: string, guildId: string, channels: SrvChanne
     const all = c.permission_overwrites?.find((x) => x.id === guildId);
     const shut = all ? (toBits(all.deny) & VIEW) !== 0n || ((toBits(everyone) & VIEW) === 0n && (toBits(all.allow) & VIEW) === 0n) : (toBits(everyone) & VIEW) === 0n;
     if (shut && (toBits(o.allow) & VIEW) !== 0n) return 'a way into ' + c.name + ', which is hidden from everyone else';
+    const theirs = (toBits(everyone) & ~toBits(all?.deny ?? '0')) | toBits(all?.allow ?? '0');
+    if ((toBits(o.allow) & ~theirs) !== 0n) return 'more than everyone else has in ' + c.name;
   }
   return '';
 }
@@ -42,6 +44,8 @@ export function whyNotGive(role: SrvRole | undefined, guildId: string, botTop: n
   if (role.managed) return 'That role belongs to another app.';
   const powers = powersOf(role.permissions);
   if (powers.length) return 'That role carries ' + powers.slice(0, 2).join(' and ') + '. Opus only gives roles with no power over the server.';
+  // Server-wide too: in a server that hides its channels from everyone, one "View Channels" on a role opens them all.
+  if ((toBits(role.permissions) & ~toBits(everyone ?? '0')) !== 0n) return 'That role carries permissions everyone else doesn’t have. Clear them in Server Settings, Roles, or make a new one.';
   const opens = opensBeyond(role.id, guildId, channels, everyone);
   if (opens) return 'That role carries ' + opens + '. Opus only gives roles that open nothing extra.';
   if (role.position >= botTop) return 'That role is above the Opus bot’s own role. Move it below in Server Settings, Roles.';
@@ -130,16 +134,16 @@ export function rolesFor(f: MemberFacts): Set<string> {
   return out;
 }
 /**
- * What to change for one person. Only roles an admin pointed Opus at, only ones Opus may give, and nothing else is
- * looked at. Specialty roles are only ever added: the same role can be the member's own answer in onboarding, and
+ * What to change for one person. Only roles an admin pointed Opus at are looked at. Giving asks `may` again; taking back
+ * never does: a role that has since been opened up is the one that must come off. Specialty roles are only ever added: the same role can be the member's own answer in onboarding, and
  * that answer is not Opus's to take away.
  */
 export function roleChanges(want: Set<string>, holds: string[], chosen: Record<string, string>, may: (id: string) => boolean): { add: string[]; remove: string[] } {
   const add = new Set<string>(), remove = new Set<string>(), keep = new Set<string>();
   for (const r of GIVEN) {
     const id = chosen[r.key];
-    if (!id || !may(id)) continue;
-    if (want.has(r.key)) { keep.add(id); if (!holds.includes(id)) add.add(id); }
+    if (!id) continue;
+    if (want.has(r.key)) { keep.add(id); if (!holds.includes(id) && may(id)) add.add(id); }
     else if (r.family !== 'specialty' && holds.includes(id)) remove.add(id);
   }
   return { add: [...add], remove: [...remove].filter((id) => !keep.has(id)) };
@@ -186,8 +190,9 @@ export function home(site: string, me: { name: string; handle: string | null; sh
 export const noCard = (): Reply => say({ description: 'There’s no Opus profile to show for them.' });
 export const connectFirst = (site: string): Reply => say({ description: 'Connect your Opus account to see this.' }, [press('My Opus', 'op:me', 1), link('Connect', site + '/account/discord')]);
 export interface Card { name: string; handle: string; role: string; city: string; tagline: string; verified: boolean }
+/** Verified stands in the footer, where nothing a member types can appear. */
 export const profileCard = (site: string, c: Card): Reply => say(
-  { title: quiet(c.name) + (c.verified ? ' · Verified' : ''), url: site + '/' + c.handle, description: [[c.role, c.city].filter(Boolean).map((x) => quiet(x)).join(' · '), c.tagline ? quiet(c.tagline, 160) : ''].filter(Boolean).join('\n') },
+  { title: quiet(c.name), ...(c.verified ? { footer: 'Verified on Opus' } : {}), url: site + '/' + c.handle, description: [[c.role, c.city].filter(Boolean).map((x) => quiet(x)).join(' · '), c.tagline ? quiet(c.tagline, 160) : ''].filter(Boolean).join('\n') },
   [link('Open profile', site + '/' + c.handle)],
 );
 export interface SessionLine { title: string; host: string; href: string; live: boolean; startAt: number; left: number; looking: string }
