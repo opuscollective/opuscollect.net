@@ -101,6 +101,11 @@ export function unlockScroll(): void {
 interface Open { d: HTMLDialogElement; opener: HTMLElement | null; depth: number }
 const open: Open[] = [];
 let leaving = false;
+/** A sheet is frosted once it has arrived (look-glass.css .is-rest); while it moves nothing behind it is worked out live. */
+function rest(d: HTMLDialogElement): void {
+  d.classList.remove('is-rest');
+  void Promise.allSettled(d.getAnimations().map((a) => a.finished)).then(() => { if (d.open) d.classList.add('is-rest'); });
+}
 const byBack = new WeakSet<HTMLDialogElement>(), wired = new WeakSet<HTMLDialogElement>();
 function installModals(): void {
   const proto = HTMLDialogElement.prototype as HTMLDialogElement & { __opus?: boolean };
@@ -138,6 +143,7 @@ function installModals(): void {
     const depth = open.length + 1;
     open.push({ d: this, opener, depth });
     lockScroll();
+    if (this.classList.contains('sheet')) rest(this);
     try { history.pushState({ ...(history.state ?? {}), sheet: depth }, ''); } catch { /* sandboxed frame */ }
     // Escape closes it the same animated way as the buttons.
     if (!wired.has(this)) { wired.add(this); this.addEventListener('cancel', (e) => { if (document.documentElement.dataset.motion === 'fluid' && this.classList.contains('sheet')) { e.preventDefault(); this.close(); } }); }

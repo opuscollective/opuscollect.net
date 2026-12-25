@@ -9,7 +9,7 @@ import { clanWorks, getClanByHandle, isClanAdmin } from '@/server/clans';
 import { memberStats } from '@/server/progress';
 import { NO_STATS, achievements, titleOptions } from '@/lib/progress';
 import { SHOWCASE, canShowcase } from '@/lib/showcase';
-import { accentsFor, backdropsFor, pageStyle } from '@/lib/page-style';
+import { ACCENTS, BACKDROPS, pageStyle } from '@/lib/page-style';
 import { homeMetroOf } from '@/server/progress';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
@@ -37,13 +37,10 @@ const apiUrl = clan ? `/api/page?group=${encodeURIComponent(clan.handle)}` : '/a
 const origin = Astro.url.origin;
 // Look, title and showcase are for member pages. Titles and achievements come only from what the member has earned.
 const me = clan ? null : await getMyProfile(env.DB, user.id);
-const distinction = me?.distinction ?? null;
 const stats = me ? await memberStats(env.DB, user.id, me) : NO_STATS;
-const titles = titleOptions(stats, distinction);
+const titles = titleOptions(stats);
 const earned = achievements(stats).filter((a) => a.earned);
-const look = pageStyle(page.accent, page.backdrop, distinction);
-const accents = accentsFor(distinction);
-const backdrops = backdropsFor(distinction);
+const look = pageStyle(page.accent, page.backdrop);
 const homeId = me ? homeMetroOf(me.placeId) : null;
 const homeName = homeId ? PLACE_BY_ID.get(homeId)?.name ?? null : null;
 const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
@@ -86,20 +83,20 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
             <legend>Look</legend>
             <p class="pg__lab">Accent</p>
             <div class="pg__sw" role="radiogroup" aria-label="Accent colour">
-              {accents.map((a) => (
+              {ACCENTS.map((a) => (
                 <label title={a.label}><input type="radio" name="accent" value={a.key} checked={look.accent.key === a.key} data-h={a.h} data-s={a.s} /><span style={'--h:' + a.h + ';--s:' + a.s + '%'}></span><em>{a.label}</em></label>
               ))}
             </div>
             <p class="pg__lab">Backdrop</p>
             <div class="pg__bd" role="radiogroup" aria-label="Backdrop">
-              {backdrops.map((b) => (
+              {BACKDROPS.map((b) => (
                 <label><input type="radio" name="backdrop" value={b.key} checked={look.backdrop === b.key} /><span class="pf-bd" data-backdrop={b.key}></span><em>{b.label}</em></label>
               ))}
             </div>
             {titles.length > 0 && <label class="field pg__title"><span>Title</span>
               <select class="input" name="title" aria-label="Title">
                 <option value="">No title</option>
-                {titles.map((t) => <option value={t.key} selected={(page.title || (distinction === 'founder' ? 'founder' : '')) === t.key}>{t.label} ({t.from})</option>)}
+                {titles.map((t) => <option value={t.key} selected={page.title === t.key}>{t.label} ({t.from})</option>)}
               </select>
             </label>}
             {earned.length > 0 && (

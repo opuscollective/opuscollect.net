@@ -129,7 +129,6 @@
     &[data-lk-nav='plain'] #app-rail .rail__i:not([aria-current]) { color: var(--lk-text3); }
     &[data-lk-navmat='solid'] #app-rail { background: var(--lk-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
     &[data-lk-navmat='clear'] #app-rail { background: color-mix(in srgb, var(--lk-elevated) 58%, transparent); }
-    & .mtop { background: color-mix(in srgb, var(--lk-canvas) 94%, transparent); }
   }
 
   /* ---------- menus, dialogs, sheets ---------- */
@@ -220,6 +219,4 @@
   @media (prefers-contrast: more) { --lk-text2: var(--lk-text); --lk-text3: var(--lk-text); --lk-divider: color-mix(in srgb, var(--lk-text) 40%, transparent); --lk-border: color-mix(in srgb, var(--lk-text) 60%, transparent); --lk-ambient: 0%; }
   @media (forced-colors: active) { & :is(.tab-lens, .rail__lens) { outline: 2px solid SelectedItem; } }
 }
-/* The look's own surface and edges, on the shared glass (material.css). */
-:is(html[data-look], #_) { --glass-tint: var(--lk-elevated); --glass-r: var(--lk-rPanel); --glass-hi: rgb(255 255 255 / .06); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :is(html[data-look], #_) { --lk-alpha: 100%; } }

@@ -1,0 +1,35 @@
+/* The glass playground (/lab/glass). Shapes only: every material is material.css, exactly as the app wears it. */
+.gl { min-height: 100dvh; background: var(--bg); color: var(--text); }
+.gl__top { display: flex; align-items: center; min-height: 44px; gap: 12px; max-width: 1240px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 20px 12px; }
+.gl__top h1 { margin: 0 auto 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.gl__row { display: grid; grid-template-columns: repeat(3, minmax(0, 390px)); justify-content: center; gap: 24px; padding: 8px 20px; }
+.gl__scene { position: relative; isolation: isolate; height: 660px; overflow: hidden; border-radius: 36px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+.gl__scroll { height: 100%; overflow-y: auto; scrollbar-width: none; }
+.gl__scroll img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.gl__scroll p { margin: 0; padding: 24px 20px 260px; font-size: 17px; line-height: 1.5; }
+.gl__scene > .glass { position: absolute; color: var(--text); }
+.gl__menu { top: 16px; right: 16px; width: 200px; padding: 6px; }
+.gl__ses, .gl__play { left: 14px; right: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 52px; padding: 0 16px 0 8px; }
+.gl .gl__ses, .gl .gl__play { border-radius: 26px; }
+.gl__ses { bottom: 142px; } .gl__play { bottom: 82px; }
+.gl__scene b, .gl__scene small { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; } .gl__scene small { font-size: 12.5px; font-weight: 400; color: var(--text-2); }
+.gl__play img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
+.gl__scene svg { width: 22px; height: 22px; } .gl__ses svg { fill: currentColor; }
+.gl__live { width: 10px; height: 10px; margin: 0 6px 0 12px; border-radius: 50%; background: var(--now); }
+.gl__bar { position: absolute; left: 14px; right: 14px; bottom: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 8px; height: 54px; }
+.gl .gl__tabs { display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; border-radius: 27px; }
+.gl__tabs span { display: grid; place-items: center; border-radius: 23px; color: var(--text-2); } .gl__tabs .is-on { background: var(--glass-lens); box-shadow: var(--glass-lens-edge); color: var(--text); }
+.gl__bar svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .gl__tabs img { width: 27px; height: 27px; border-radius: 50%; object-fit: cover; }
+.gl .gl__plus { display: grid; place-items: center; border-radius: 27px; }
+.gl .gl__sheet { inset: auto 0 0; z-index: 2; display: grid; gap: 10px; padding: 8px 20px 28px; border-radius: 22px 22px 0 0; } .gl__sheet[hidden] { display: none !important; }
+.gl__sheet i { justify-self: center; width: 36px; height: 5px; border-radius: 3px; background: var(--line-strong); } .gl__sheet h2 { margin: 4px 0 0; font-size: 20px; } .gl__sheet p { margin: 0 0 6px; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+.gl__say { display: grid; gap: 12px; padding: 14px 4px 0; } .gl__say h2 { margin: 0; font-size: 17px; font-weight: 600; } .gl__say p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.gl__acts { display: flex; align-items: center; gap: 8px; }
+.gl__note { margin: 0; padding: 16px 20px 40px; text-align: center; font-size: 14px; color: var(--text-2); }
+@media (min-width: 961px) { .gl__pick { display: none !important; } }
+@media (max-width: 960px) {
+  .gl__top { gap: 8px; padding-inline: 14px; } .gl__top h1 { font-size: 0; margin: 0; } .gl__pick { margin-right: auto; }
+  .gl__row { grid-template-columns: minmax(0, 430px); padding-inline: 14px; }
+  .gl__row[data-one='clear'] .gl__c:not([data-level='clear']), .gl__row[data-one='balanced'] .gl__c:not([data-level='balanced']), .gl__row[data-one='deep'] .gl__c:not([data-level='deep']) { display: none; }
+  .gl__scene { height: min(640px, 70svh); }
+}

@@ -4,7 +4,7 @@
  * sheet a page brings. `LOOK_ENABLED = false` (features.ts) is Opus as it was before.
  *
  * On preview and local builds a cookie from the playground may name another look for that browser (`now` is Opus without
- * one). Production never reads the cookie.
+ * one), and `opus_glass` another strength of glass. Production never reads either.
  */
 import { LOOK_ENABLED } from '../lib/features';
 import { decode, encode, lookAttrs } from '../lib/look';
@@ -16,7 +16,9 @@ interface Rewriter { on(selector: string, handler: { element(el: El): void }): R
 
 export function withLook(request: Request, siteEnv: string | undefined, res: Response): Response {
   if (!res.headers.get('content-type')?.startsWith('text/html') || new URL(request.url).pathname.startsWith('/lab/')) return res;
-  const trying = siteEnv === 'preview' || siteEnv === 'development' ? decode(/(?:^|;\s*)opus_look=([\w.-]+)/.exec(request.headers.get('cookie') ?? '')?.[1]) : null;
+  const cookie = siteEnv === 'preview' || siteEnv === 'development' ? request.headers.get('cookie') ?? '' : '';
+  const trying = decode(/(?:^|;\s*)opus_look=([\w.-]+)/.exec(cookie)?.[1]);
+  const glass = /(?:^|;\s*)opus_glass=(clear|deep)\b/.exec(cookie)?.[1]; // the strength being tried (/lab/glass); none is balanced
   const l = trying ?? (LOOK_ENABLED ? PICKED : null);
   if (!l || l.id === 'now') return res;
   // What was asked for is written again from what was understood, so nothing from the cookie reaches the page as it came.
@@ -24,7 +26,7 @@ export function withLook(request: Request, siteEnv: string | undefined, res: Res
   const links = (trying ? '' : `<link rel="preload" as="font" type="font/woff2" href="${PICK_FONT}" crossorigin>`) + `<link rel="stylesheet" href="${href}">`;
   const Rewriter = (globalThis as unknown as { HTMLRewriter: new () => Rewriter }).HTMLRewriter;
   return new Rewriter()
-    .on('html', { element(el) { el.setAttribute('data-look', l.id); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
+    .on('html', { element(el) { el.setAttribute('data-look', l.id); if (glass) el.setAttribute('data-glass', glass); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
     .on('head', { element(el) { el.append(links, { html: true }); } })
     .transform(res);
 }

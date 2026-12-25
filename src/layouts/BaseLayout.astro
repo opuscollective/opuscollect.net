@@ -19,6 +19,8 @@ const boot = softBoot.replace(/\/\*[\s\S]*?\*\//, '').trim();
 
 interface Props {
   title?: string;
+  /** What the phone bar calls the page, when `title` says more than a name. */
+  barTitle?: string;
   description?: string;
   image?: string;
   overlayHeader?: boolean;
@@ -37,7 +39,7 @@ interface Props {
   /** The browser tab's title when it should differ from `title` (link previews keep `title`). */
   tabTitle?: string;
 }
-const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true, canonicalPath, social = true, tabTitle } = Astro.props;
+const { title, description = SITE.description, image = '/images/scenic-room.jpg', overlayHeader = false, noindex = false, hideFooter = false, lightFooter = false, assistant = true, messages = true, canonicalPath, social = true, barTitle, tabTitle } = Astro.props;
 // Discord entry points exist only where Discord is configured (src/server/discord-link.ts).
 const discord = discordShown(Astro.locals as never);
 const fullTitle = title ? `${title} · ${SITE.product}` : `${SITE.product} · The professional network for independent music`;
@@ -50,7 +52,8 @@ const ogImage = new URL(image, SITE.url).href;
     <meta charset="utf-8" />
     {/* The opt-in for page-to-page transitions has to be in the page itself: Chromium decides before an outside
         stylesheet has loaded, and with the rule only in global.css it skipped every transition (found 2026-12-17). */}
-    <style is:inline>@view-transition { navigation: auto; }</style>
+    {/* Wide screens only: on a phone it is two pictures of the whole screen, glass bars included, for a page that arrives anyway. */}
+    <style is:inline>@media (min-width: 961px) { @view-transition { navigation: auto; } }</style>
     <script is:inline set:html={boot} />
     {/* The places on the navigation are fetched as soon as a tap or a pointer shows intent (Chromium; others ignore it),
         so the next page is already here when the click lands. Navigation links only: nothing with a side effect. */}
@@ -72,7 +75,7 @@ const ogImage = new URL(image, SITE.url).href;
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={ogImage} />
     </>)}
-    <meta name="theme-color" content="#121214" />
+    <meta name="theme-color" content="#0b0b0d" />
     {/* From the home screen Opus is an app (Bogo 2026-12-18): no browser bars, the page runs under the status bar
         (every top bar already keeps clear of it with env(safe-area-inset-top)), and the name under the icon is "Opus". */}
     <meta name="mobile-web-app-capable" content="yes" />
@@ -157,7 +160,7 @@ const ogImage = new URL(image, SITE.url).href;
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="sb-shade" aria-hidden="true"></div>
     <SiteHeader overlay={overlayHeader} discord={discord} />
-    <MobileShell title={title} discord={discord} />
+    <MobileShell title={barTitle ?? title} discord={discord} />
     <AppRail discord={discord} />
     <main id="main"><slot /></main>
     {!hideFooter && <SiteFooter light={lightFooter} />}
@@ -172,10 +175,12 @@ const ogImage = new URL(image, SITE.url).href;
       import { motion } from '@/lib/motion';
       import { initUi } from '@/scripts/ui';
       import { initGuide } from '@/scripts/guide';
+      import { startAmbient } from '@/scripts/ambient';
       import { initSoftNav } from '@/scripts/soft-nav';
       initMotion();
       initUi();
       initGuide();
+      startAmbient();
       // Phones: the floating Opus and Messages buttons slip away while reading down the page and return on scroll up,
       // so they never sit on top of content (cards, lineups, forms).
       const phone = matchMedia('(max-width: 720px)');

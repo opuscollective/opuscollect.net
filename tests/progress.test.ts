@@ -32,12 +32,11 @@ test('achievement ids are unique and each is earned exactly at its number', () =
   }
 });
 
-test('titles show only while earned; Founder only with the account distinction', () => {
+test('titles show only while earned; there is no Founder title', () => {
   const s = { ...NO_STATS, connections: 10 };
   assert.equal(resolveTitle('a:connections-10', s), 'Connector');
   assert.equal(resolveTitle('a:connections-50', s), null);
   assert.equal(resolveTitle('founder', s), null);
-  assert.equal(resolveTitle('founder', s, 'founder'), 'Founder');
   assert.equal(titleOptions(NO_STATS)[0]!.key, 'level');
 });
 
@@ -46,13 +45,10 @@ test('next up lists the closest unearned achievements', () => {
   assert.equal(n[0]!.id, 'connections-10');
 });
 
-test('reserved looks fall back unless the account is the founder', () => {
+test('one palette for everyone; the retired Founder gold falls back', () => {
   assert.equal(pageStyle('gold', 'laurel').accent.key, 'ice');
   assert.equal(pageStyle('gold', 'laurel').backdrop, 'aura');
-  assert.equal(pageStyle('gold', 'laurel', 'founder').accent.key, 'gold');
-  assert.equal(pageStyle('gold', 'laurel', 'founder').backdrop, 'aura');
-  assert.equal(pageStyle('', '', 'founder').accent.key, 'ice');
-  assert.equal(pageStyle('rose', 'grid', 'founder').backdrop, 'grid');
+  assert.equal(pageStyle('rose', 'grid').backdrop, 'grid');
   assert.equal(pageStyle('nope', 'nope').accent.key, 'ice');
 });
 

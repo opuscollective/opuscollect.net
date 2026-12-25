@@ -8,7 +8,7 @@ export type Theme = 'light' | 'dark';
 
 const KEY = 'opus.theme';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
-const COLORS: Record<Theme, string> = { light: '#fbfbfc', dark: '#121214' };
+const COLORS: Record<Theme, string> = { light: '#fbfbfc', dark: '#0b0b0d' };
 
 export function getPref(): ThemePref {
   try {

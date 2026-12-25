@@ -131,7 +131,7 @@ button.fp__act:active { transform: scale(var(--m-tap-sm)); }
  * animated). Playback itself belongs to the shell's player, so it carries on from page to page.
  */
 .fa, .fr { position: relative; isolation: isolate; display: grid; align-items: center; gap: 16px; padding: 12px; border-radius: var(--r-panel, 16px); background: var(--fill); overflow: hidden; }
-.fa::before, .fr::before { content: ''; position: absolute; z-index: -1; inset: -40%; background: var(--fa-art, none) center / cover no-repeat; filter: blur(44px) saturate(1.6); opacity: 0.26; transition: opacity var(--m-modal, 230ms) var(--m-ease); pointer-events: none; }
+.fa::before, .fr::before { content: ''; position: absolute; z-index: -1; inset: -20%; background: var(--fa-art, none) center / cover no-repeat; opacity: 0.26; transition: opacity var(--m-modal, 230ms) var(--m-ease); pointer-events: none; }
 [data-theme='dark'] .fa::before, [data-theme='dark'] .fr::before { opacity: 0.42; }
 .fa[data-state='playing']::before, .fa[data-state='loading']::before { opacity: 0.36; }
 [data-theme='dark'] .fa[data-state='playing']::before, [data-theme='dark'] .fa[data-state='loading']::before { opacity: 0.6; }

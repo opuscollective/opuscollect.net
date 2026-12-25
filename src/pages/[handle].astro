@@ -5,7 +5,6 @@ import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Atmosphere from '@/components/ui/Atmosphere.astro';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
-import FounderMark from '@/components/ui/FounderMark.astro';
 import Person from '@/components/ui/Person.astro';
 import { facesHtml, facePic } from '@/lib/person';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
@@ -160,8 +159,7 @@ const ownPhoto = photo;
 const banner = p.coverKey ? mediaUrl(p.coverKey) : null;
 const show = (k: 'works' | 'credits' | 'about' | 'journey') => !page.hide.includes(k);
 // The look the member chose, and their standing: all from recorded activity or the account itself.
-const founder = p.distinction === 'founder';
-const look = pageStyle(page.accent, page.backdrop, p.distinction);
+const look = pageStyle(page.accent, page.backdrop);
 // A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
 // connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
 const signedOut = !me;
@@ -388,11 +386,11 @@ const ld = p.status === 'published' && !asVisitor ? JSON.stringify({
 }).replace(/</g, '\\u003c') : '';
 const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${where ? ` · ${where}` : ''} on Opus.`;
 ---
-<BaseLayout tabTitle="Opus Collective" title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
+<BaseLayout tabTitle="Opus Collective" barTitle={p.displayName} title={roles[0] ? `${p.displayName}, ${roles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me} messages={!!me} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {me && !ownerReal && p.status === 'published' && <RecentMark uid={me.id} kind="profile" href={'/' + p.handle} title={p.displayName} sub={roles[0] ?? ''} img={photo} handle={p.handle} />}
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
-  <article class:list={['mp', 'pf', { 'is-founder': founder }]} style={look.css}>
+  <article class="mp pf" style={look.css}>
     <Atmosphere src={works.find((x) => x.cover)?.cover ?? ownPhoto} />
     <div class:list={['op', { 'is-editing': editing, 'has-banner': !!banner }]}>
       {/* The member's own banner, shown sharp and whole across the top; they choose which band shows (bannerY). */}
@@ -401,7 +399,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           <img src={banner} alt="" width="1600" height="400" decoding="async" fetchpriority="high" style={`object-position:50% ${page.bannerY}%`} />
         </div>
       )}
-      {/* Identity, stacked (Bogo 2026-12-19): Founder, the name with its check, @username, the one profession, the bio,
+      {/* Identity, stacked (Bogo 2026-12-19): the name with its check, @username, the one profession, the bio,
           then where they are as a quiet door into World. The portrait overlaps the banner; actions sit beside it on
           desktop and as one row under the identity on phones. */}
       <header class:list={['pf-hd', { 'has-bn': !!banner }]}>
@@ -420,11 +418,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             ) : isOwner ? (
               <>
                 <a class="btn-app" href={`/${p.handle}?edit=1`}>Edit profile</a>
-                {reqReady && <a class="btn-app btn-app--soft" href="/account/availability">Availability</a>}
+                {reqReady && <a class="btn-app btn-app--soft pf-wide" href="/account/availability">Availability</a>}
+                <button class="btn-app btn-app--soft pf-slim" type="button" data-share>Share profile</button>
                 <details class="mp__more">
                   <summary class="pf-more" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
                   <div>
-                    <button type="button" class="mp__more-plain" data-share data-guide="share-own">Share profile</button>
+                    <button type="button" class="mp__more-plain pf-wide" data-share data-guide="share-own">Share profile</button>
                     {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
                     <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
                     {p.status === 'published' && <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>}
@@ -473,7 +472,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           </div>
         </div>
         <div class="pf-hd__id">
-          {founder && <p class="pf-hd__over"><FounderMark /></p>}
           <h1 class:list={['pf-hd__name', { 'is-long': p.displayName.length > 24, 'is-xlong': p.displayName.length > 36 }]}>
             <span>{p.displayName}</span>
             {p.verification === 'verified' && (
@@ -487,7 +485,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
             )}
           </h1>
           <p class="pf-hd__user">@{p.handle}</p>
-          {roles[0] && <p class="pf-hd__role">{roles[0]}</p>}
+          {(roles[0] || where) && <p class:list={['pf-hd__role', { 'is-where': !roles[0] }]}>{roles[0]}{where && <span class="pf-hd__city">{roles[0] && <i aria-hidden="true">·</i>}{worldCity ? <a href={cityHref(worldCity)}>{where}</a> : where}</span>}</p>}
           {headBio && (
             <div class:list={['pf-hd__bio', { 'is-long': headBio.length > HEAD_BIO }]} data-hbio>
               <p>{headBio}</p>
@@ -506,6 +504,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
               {shared.mutualCount > 0 && <><i aria-hidden="true">·</i>{shared.mutuals.length > 0 ? <button class="pf-hd__mut" type="button" data-sheet-open="pf-mutuals" aria-haspopup="dialog"><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}<Fragment set:html={facesHtml(shared.mutuals, 3)} /></button> : <span class="pf-hd__mut"><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}</span>}</>}
               {followsYou && !isOwner && <>{(connN > 0 || shared.mutualCount > 0) && <i aria-hidden="true">·</i>}<span>Follows you</span></>}
             </p>
+          )}
+          {/* Phones: whether they are open to work is part of who they are, one tap from doing something about it. */}
+          {isOwner && !editing && reqReady ? (
+            <a class="pf-hd__av1" href="/account/availability"><i class:list={['pf-av__dot', { 'is-on': !!availShown }]} aria-hidden="true"></i>{availShown ? availShown.statusLabel : 'Set your availability'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.500 15 12l-5.500 5.500"/></svg></a>
+          ) : availShown && canRequest && sec('availability') && (
+            <button class="pf-hd__av1" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog"><i class:list={['pf-av__dot', { 'is-on': availShown.mode !== 'connections-only' }]} aria-hidden="true"></i>{availShown.statusLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.500 15 12l-5.500 5.500"/></svg></button>
           )}
           {shared.works.length > 0 && (
             <div class="mp__shared">
@@ -621,6 +625,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
                           <svg class="ft__i-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
                         </button>
                         {featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm ft__ext" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc">{featItem.listen[0].label === 'Listen' ? 'Listen' : `Listen on ${featItem.listen[0].label}`}</a>}
+                        {!featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm ft__ext" href={`/r/${featItem.id}`}>View release</a>}
                         <details class="mp__more ft__more">
                           <summary class="pf-more" aria-label={`More for ${featItem.title}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
                           <div>
@@ -1290,7 +1295,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   @media (min-width: 961px) { .op.has-banner { padding-top: 24px; } }
   /* The fixed top edge was a near-opaque band: the name and the buttons scrolled under a dark bar (Bogo's screenshot).
      On the profile the sticky tab bar is the edge; the band is not drawn. */
-  :global(html.is-signed-in:has(.op)) :global(body)::before, :global(html.is-signed-in:has(.op) .mtop)::after { content: none; }
+  :global(html.is-signed-in:has(.op)) :global(body)::before { content: none; }
+  @media (max-width: 640px) { :global(html.is-signed-in:has(.op.has-banner:not(.is-past)) .mtop)::after { content: none; } :global(html.is-signed-in:has(.op.has-banner:not(.is-past)) .mtop__brand) { color: #fff; } }
   /* Nor the bottom one on desktop: it washed white over the Featured artwork and About wherever the window ended. */
   @media (min-width: 961px) { :global(html.is-signed-in:has(.op)) :global(body)::after { content: none; } }
   /* The banner is the column's width: the portrait, the name, the tabs and the work share one left line. */
@@ -1303,16 +1309,14 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: inherit; }
   .pf-hd__av.is-art { border-radius: var(--r-lg); }
   .pf-hd__av.st-blank::before { width: 30%; max-width: 44px; }
-  .is-founder .pf-hd__av:not(.is-art) { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5.5px color-mix(in oklab, #c99a3c 75%, transparent); }
-  .pf-hd__av :global(.st-dot) { right: 8%; bottom: 8%; width: 18px; height: 18px; box-shadow: 0 0 0 3px var(--bg); }
+  .pf-hd__av :global(.st-dot) { right: 9%; bottom: 9%; width: 14px; height: 14px; box-shadow: 0 0 0 3px var(--bg); }
   .pf-hd__act { display: flex; align-items: center; gap: 8px; }
   .pf-hd__act > :global(.btn-app) { min-height: 38px; padding: 0 18px; font-size: var(--fs-sub); white-space: nowrap; }
   .pf-hd__act .mp__more summary.pf-more { width: 38px; height: 38px; box-shadow: none; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); transition: background-color var(--m-hover) var(--m-ease), transform var(--m-hover) var(--m-ease); }
   @media (hover: hover) { .pf-hd__act .mp__more summary.pf-more:hover { background: color-mix(in srgb, var(--text) 13%, transparent); } }
   .pf-hd__act .mp__more summary.pf-more:active { transform: scale(var(--m-press, .98)); }
   .pf-hd__id { min-width: 0; max-width: 620px; margin-top: 10px; padding-inline: var(--pf-in); }
-  .pf-hd__over { margin: 0 0 4px; }
-  .pf-hd__over :global(.fmark) { height: auto; padding: 0; box-shadow: none; background: none; font-size: 11px; letter-spacing: .16em; }
+  .pf-hd__city, .pf-slim, .pf-hd__av1, .pf-hd__role.is-where { display: none; }
   .pf-hd__name { display: flex; align-items: center; gap: 8px; margin: 0; font-size: clamp(28px, 1.35rem + .8vw, 34px); font-weight: var(--fw-title); letter-spacing: -0.025em; line-height: 1.12; }
   .pf-hd__name.is-long { font-size: clamp(26px, 1.25rem + .6vw, 30px); }
   .pf-hd__name.is-xlong { font-size: clamp(23px, 1.15rem + .4vw, 26px); }
@@ -1357,6 +1361,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; transition: background-color var(--m-control) var(--m-ease); }
   /* Only once it is holding the top does the bar take the page colour, so it never cuts across the artwork's light. */
   .ptabs.is-stuck { background: var(--bg); box-shadow: inset 0 -1px 0 var(--line-faint); }
+  @media (max-width: 960px) { .ptabs.is-stuck::before { content: ''; position: absolute; inset: calc(var(--hdr-h, 0px) * -1) 0 100%; background: var(--bg); } }
   .ptabs__in { position: relative; display: flex; justify-content: center; gap: 12px; }
   .ptabs__t { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 14px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
   @media (hover: hover) { .ptabs__t:hover { color: var(--text-2); } }
@@ -1388,7 +1393,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .ft { position: relative; isolation: isolate; display: grid; grid-template-columns: clamp(156px, 16vw, 208px) minmax(0, 1fr); gap: clamp(20px, 2vw, 28px); align-items: center; }
   .ft__amb { position: absolute; z-index: -1; inset: -28px -20px -32px; pointer-events: none; opacity: .3; transition: opacity 600ms var(--m-ease);
     -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent); mask-image: radial-gradient(closest-side, #000 10%, transparent); }
-  .ft__amb img { display: block; width: 100%; height: 100%; object-fit: cover; filter: blur(44px) saturate(1.2); transform: translateZ(0); }
+  .ft__amb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   :global([data-theme='light']) .ft__amb { opacity: .24; }
   .ftx[data-playing] .ft__amb { opacity: .44; }
   :global([data-theme='light']) .ftx[data-playing] .ft__amb { opacity: .36; }
@@ -1470,19 +1475,33 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   /* Phones: the banner runs edge to edge, the portrait overlaps it, the identity stacks under it, then one row of
      actions, then the tabs, which stick under the top bar. */
   @media (max-width: 640px) {
-    .op { --pf-av: 84px; }
+    .op { --pf-av: 80px; }
+    /* The banner is the top of the screen: it runs up behind the bar's glass controls, shaded only where they stand. */
     .op.has-banner { padding-top: 0; }
-    .pf-bn { height: auto; aspect-ratio: 10 / 3; margin-inline: calc(var(--gutter) * -1); border-radius: 0; }
+    .pf-bn { height: calc(var(--hdr-h) + 25vw); margin-top: calc(var(--hdr-h) * -1); margin-inline: calc(var(--gutter) * -1); border-radius: 0; }
+    .pf-bn::after { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--hdr-h) + 24px); background: linear-gradient(rgb(0 0 0 / .42), transparent); pointer-events: none; }
     .pf-hd { display: grid; grid-template-areas: 'av' 'id' 'act'; }
     .pf-hd__top { display: contents; }
     .pf-hd__av { grid-area: av; }
-    .pf-hd.has-bn .pf-hd__av { margin-top: calc(var(--pf-av) * -0.5); }
-    .pf-hd__id { grid-area: id; margin-top: 8px; }
+    .pf-hd.has-bn .pf-hd__av { margin-top: calc(var(--pf-av) * -0.56); }
+    .pf-hd__av :global(.st-dot) { width: 12px; height: 12px; box-shadow: 0 0 0 2.5px var(--bg); }
+    /* Who they are in three short lines: the name, what they do and where, and who they know. */
+    .pf-hd__id { grid-area: id; margin-top: 10px; }
+    .pf-hd__name { font-size: 24px; } .pf-hd__name.is-long { font-size: 22px; } .pf-hd__name.is-xlong { font-size: 20px; }
+    .pf-hd__user, .pf-hd__loc, .pf-wide { display: none; }
+    .pf-hd__act .btn-app.pf-wide, .pf-hd__act .mp__more-plain.pf-wide { display: none; }
+    .pf-slim { display: inline-flex; }
+    .pf-hd__role, .pf-hd__role.is-where { display: block; margin-top: 3px; font-size: 15px; font-weight: var(--fw-copy); line-height: 1.4; color: var(--text-2); }
+    .pf-hd__city { display: inline; } .pf-hd__city i { margin: 0 6px; font-style: normal; } .pf-hd__city a { color: inherit; text-decoration: none; }
+    .pf-hd__bio { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--text); }
+    .pf-hd__conn { display: inline-flex; margin: 8px 14px 0 0; vertical-align: middle; font-size: 14px; }
+    .pf-hd__av1 { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 24px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-decoration: none; vertical-align: middle; cursor: pointer; }
+    .pf-hd__av1::after { content: ''; position: absolute; inset: -10px -6px; }
+    .pf-hd__av1 svg { width: 14px; height: 14px; margin-left: -3px; fill: none; stroke: var(--text-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .pf-hd__act { grid-area: act; margin-top: 14px; padding: 0; }
-    .pf-hd__act > :global(.btn-app) { position: relative; flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 10px; }
-    .pf-hd__act > :global(.btn-app)::after { content: ''; position: absolute; inset: -2px 0; }
-    .pf-hd__act .mp__more summary.pf-more { width: 40px; height: 40px; }
-    .pf-hd__name { font-size: 26px; } .pf-hd__name.is-long { font-size: 24px; } .pf-hd__name.is-xlong { font-size: 22px; }
+    .pf-hd__act > :global(.btn-app) { position: relative; flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0 10px; }
+    .pf-hd__act > :global(.btn-app)::after { content: ''; position: absolute; inset: -3px 0; }
+    .pf-hd__act .mp__more summary.pf-more { width: 38px; height: 38px; }
     .ptabs { margin: 14px calc(var(--gutter) * -1) 0; padding-inline: var(--gutter); }
     .ptabs__in { gap: 0; }
     .ptabs__t { flex: 1 1 auto; min-height: 48px; padding: 0; }
@@ -1493,6 +1512,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .ft__t h3 { font-size: 1.25rem; } .ft__t h3.is-long { font-size: 1.0625rem; }
     .ft__bar { margin-top: 8px; } .ft__ext { min-height: var(--h-ctl); } .ft__time { display: none; }
   }
+  @media (max-width: 359px) { .ptabs__t { font-size: 14px; } }
   /* Follow makes up to four controls: on the narrowest phones Message becomes its icon so the row stays one line. */
   @media (max-width: 380px) {
     .pf-hd__act.has-follow > .btn-app { padding: 0 4px; }
@@ -1520,6 +1540,9 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   import { viewer } from '@/scripts/interact/object';
   import { flip } from '@/scripts/interact/leave';
   // The portrait carries the same Online dot and In Session ring as every other picture of a person.
+  // Phones: the top bar stands on the banner bare; once the banner has gone, the page dissolves behind it as everywhere.
+  const bn = document.querySelector<HTMLElement>('.pf-bn');
+  if (bn) new IntersectionObserver(([en]) => bn.closest('.op')?.classList.toggle('is-past', !en?.isIntersecting), { rootMargin: '-72px 0px 0px 0px' }).observe(bn);
   const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
   if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
   // Tabs (Bogo 2026-12-19): Overview, Works, Library, Photos. The page never reloads; the address keeps the tab

@@ -2,18 +2,18 @@
 /**
  * The member's phone shell (Bogo 2026-12-12: "a native consumer application rather than a responsive desktop website").
  * Two parts, at 960px and under, for signed-in members only (visitors keep the marketing header; desktop keeps the rail):
- *  1. One compact top bar: the member's picture on the left (Back on a deeper page), the Opus symbol in the middle (the
- *     page's name on a deeper page), the bell and Messages on the right. It replaces the site header. Search is a tab of its own.
- *  2. The floating glass tab bar (`AppRail.astro`): Home, Search, World, Sounds, Sessions. It is the ONE navigation
- *     (Bogo 2026-12-18: "Remove the mobile sidebar and hamburger menu entirely"). There is no drawer: what it held
- *     (profile, Network, Works, Studios, Settings, Invite, Help, Sign out) is behind the member's picture, `/account`.
+ *  1. No bar at the top, only what stands on the page: the Opus symbol on the left (Back, as a glass circle, on a deeper
+ *     page), the page's name in the middle once its own heading has gone, the bell and Messages in one glass pill on the
+ *     right. On your own profile the pill also holds the door to Settings.
+ *  2. The floating glass tab bar (`AppRail.astro`): Home, Discover, World, Sessions, and you, as your picture (Bogo
+ *     2026-12-25). It is the ONE navigation; there is no drawer. Sounds is in Discover, on your profile (Library) and in
+ *     the plus; tablets have the room, so there it keeps its place on the bar.
  * Notifications stay one list, Home's "For you": the bell up here is its door and carries its count on phones.
  * Messages is the inbox icon beside it.
  * The bar's title follows the large-title habit of phone apps: while the page's own heading is on screen the bar stays
  * quiet, and it names the page once that heading has scrolled away, so a title is never shown twice.
  */
 import OpusMark from '../ui/OpusMark.astro';
-import { SOUNDS_ENABLED } from '@/lib/sounds';
 
 interface Props { title?: string; discord?: boolean }
 const { title } = Astro.props;
@@ -22,25 +22,27 @@ const path = (Astro.originPathname || Astro.url.pathname).replace(/\/$/, '') || 
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens carry no Back. Everything deeper does.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sounds': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/demos': SOUNDS_ENABLED ? 'Sounds' : 'Demos', '/network': 'Connections', '/search': 'Search' };
-const root = ROOTS[path];
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/search': 'Discover' };
+const root = ROOTS[path]; // your own profile is one too; the bar learns that from the address (AppRail's __railMe sets data-own)
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
-const parent = under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : under('/network') ? '/network'
-  : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/account/world' : '/world';
+const parent = path === '/sounds' || path === '/demos' ? '/search' : under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : path === '/network' ? '/me'
+  : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/me' : '/world';
 const label = root ?? title ?? 'Opus';
 ---
 <header class="mtop" data-mtop>
   {/* Every face of each part is always here and one is hidden, so the bar can follow a change of page without a reload
       (src/scripts/soft-nav.ts) and keep its handlers and counts. */}
   <div class="mtop__l">
-    <a class="mtop__b mtop__me" href="/account" aria-label="You: profile and settings" data-mtop-me hidden={!root}><span class="rail__face st-blank" data-rail-face></span></a>
-    <a class="mtop__b" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
+    <a class="mtop__b mtop__brand" href="/account/world" aria-label="Opus Collective, home" data-mtop-me hidden={!root}><OpusMark size={24} /></a>
+    <a class="mtop__b mtop__back" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
     </a>
   </div>
-  <a class="mtop__t mtop__brand" href="/account/world" aria-label="Opus Collective" hidden={!root}><OpusMark size={24} /></a>
-  <p class="mtop__t" data-mtop-title data-label={label} aria-hidden="true" hidden={!!root}>{label}</p>
+  <p class="mtop__t is-quiet" data-mtop-title data-label={label} aria-hidden="true">{label}</p>
   <div class="mtop__r">
+    <a class="mtop__b mtop__set" href="/account" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>
+    </a>
     <a class="mtop__b" href="/account/yours#for-you" aria-label="Notifications" aria-haspopup="dialog" data-mtop-bell data-notes-open>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg>
       <b class="mtop__n" data-hdr-home hidden></b>
@@ -75,6 +77,8 @@ const label = root ?? title ?? 'Opus';
       io?.disconnect(); io = null;
       t.classList.remove('is-quiet');
       const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
+      // Home is the page the mark itself stands for; it needs no name.
+      if (t.dataset.label === 'Home') { t.classList.add('is-quiet'); return; }
       if (h1 && 'IntersectionObserver' in window) {
         t.classList.add('is-quiet');
         io = new IntersectionObserver(([en]) => t.classList.toggle('is-quiet', !!en?.isIntersecting), { rootMargin: '-64px 0px 0px 0px', threshold: 0.6 });
@@ -144,21 +148,29 @@ const label = root ?? title ?? 'Opus';
     .is-signed-in .hdr { display: none !important; }
     .is-signed-in body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
     .is-signed-in .mtop { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; position: sticky; top: 0; z-index: var(--z-header);
-      height: var(--hdr-h); padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
-      background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); border-bottom: 1px solid var(--line-faint); }
-    .mtop__b { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-    .mtop__b:active { background: var(--nav-hover); }
+      height: var(--hdr-h); padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+    .mtop > * { pointer-events: auto; }
+    /* No bar is drawn: what scrolls up dissolves into the page's own colour behind the controls. */
+    .is-signed-in .mtop::after { content: ''; position: absolute; z-index: -1; inset: 0 0 -20px; pointer-events: none; background: linear-gradient(var(--bg) 46%, color-mix(in srgb, var(--bg) 62%, transparent) 74%, transparent); }
+    .is-signed-in:has(.world) .mtop::after { bottom: 0; }
+    .mtop__b { position: relative; display: grid; place-items: center; width: 42px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: none; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity var(--m-hover) var(--m-ease); }
+    .mtop__b::before { content: ''; position: absolute; inset: -6px 0; }
+    .mtop__b:active { opacity: .55; }
     .mtop__b:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
-    .mtop__b svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
+    .mtop__b svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.600; stroke-linecap: round; stroke-linejoin: round; }
     .mtop__b[hidden], .mtop__t[hidden] { display: none; }
     .mtop__l { display: flex; align-items: center; min-width: 0; }
-    .mtop__me .rail__face { width: 30px; height: 30px; }
-    .mtop__t { grid-column: 2; margin: 0; min-width: 0; max-width: 56vw; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 17px; font-weight: var(--fw-title, 600); letter-spacing: -0.015em;
+    .mtop__back { width: 40px; }
+    .mtop__back svg { margin-left: -2px; }
+    .mtop__brand svg.opus-mark, .mtop__brand svg { width: 26px; height: 26px; stroke: none; fill: currentColor; }
+    .mtop__set { display: none; }
+    /* Your own profile is a tab: no way back, and Settings beside the rest. */
+    html[data-own] .mtop__back { display: none; } html[data-own] .mtop__brand[hidden] { display: grid !important; } html[data-own] .mtop__set { display: grid; } html[data-own].is-signed-in .mtop .mtop__t { max-width: calc(100vw - 292px); }
+    .mtop__t { grid-column: 2; margin: 0; min-width: 0; max-width: 56vw; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 16px; font-weight: var(--fw-title, 600); letter-spacing: -0.012em;
       transition: opacity var(--m-hover, .16s) var(--m-ease, ease), transform var(--m-hover, .16s) var(--m-ease, ease); }
     .mtop__t.is-quiet { opacity: 0; transform: translateY(4px); }
-    .mtop__brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; text-decoration: none; }
-    .mtop__r { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; }
-    .mtop__n { position: absolute; top: 2px; right: -2px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--c-alert); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
+    .mtop__r { grid-column: 3; justify-self: end; display: flex; align-items: center; padding: 0 2px; border-radius: 20px; }
+    .mtop__n { position: absolute; top: 1px; right: 0; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--c-alert); color: #fff; font-size: 10.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
     .mtop__n[hidden] { display: none; }
     /* Typing: the tab bar steps aside (see the script). */
     html.kb-open .rail { display: none !important; }
