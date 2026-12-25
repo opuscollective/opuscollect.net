@@ -187,14 +187,14 @@ const when = (b: { start_at: number | null; timezone: string }) => (b.start_at ?
 
 <script>
   import { bindForm, values } from '@/scripts/form';
+  import { copyWith } from '@/scripts/interact/small';
   const f = document.querySelector<HTMLFormElement>('[data-new-studio]');
   if (f) bindForm(f, { url: '/api/business/studio', body: (form) => ({ ...values(form), newStudio: true }), busyLabel: 'Creating…', onSuccess: () => { location.href = '/business/studio?new=1'; } });
 
   document.querySelector<HTMLButtonElement>('[data-copy]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const input = document.querySelector<HTMLInputElement>('[data-link]')!;
-    try { await navigator.clipboard.writeText(input.value); b.textContent = 'Copied'; } catch { input.select(); b.textContent = 'Press ⌘C'; }
-    setTimeout(() => (b.textContent = 'Copy'), 2000);
+    await copyWith(b, input.value);
   });
 
   document.querySelector<HTMLButtonElement>('[data-publish]')?.addEventListener('click', async (e) => {

@@ -299,8 +299,9 @@ dialog.sheet .fcs__to { position: sticky; bottom: 68px; z-index: 2; margin: 0 -2
 
 /* ---------- A picture, whole ---------- */
 dialog.fpv { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / 0.92); }
-dialog.fpv::backdrop { background: rgb(0 0 0 / 0.92); }
+dialog.fpv::backdrop { background: transparent; }
 dialog.fpv[open] { display: grid; place-items: center; }
+.fpv { touch-action: pinch-zoom; overscroll-behavior: contain; }
 .fpv img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
 .fpv__x { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.14); color: #fff; cursor: pointer; }
 .fpv__x svg { width: 20px; height: 20px; }

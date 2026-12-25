@@ -13,7 +13,7 @@ const uid = (Astro.locals as { user?: { id: string } | null }).user?.id;
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 ---
 {composer && (
-  <dialog class="sheet fnew" id="fd-new" data-uid={uid} aria-labelledby="fd-new-h">
+  <dialog class="sheet fnew" id="fd-new" data-grow data-uid={uid} aria-labelledby="fd-new-h">
     <header class="sheet__head"><h2 id="fd-new-h">New post</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
     <div class="sheet__body">
       <div class="fnew__me">

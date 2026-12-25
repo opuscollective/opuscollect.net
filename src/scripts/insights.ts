@@ -4,6 +4,7 @@
  * gap (never a zero), a zero is a zero (never smoothed over), and curves cannot swing above or below their own points.
  */
 import { fmt, pctText, signed, type Delta, type Point } from '@/lib/insights-core';
+import { motion } from '@/lib/motion';
 import { deltaHtml, esc, headHtml, moreHtml, type HeadLike } from '@/lib/insights-view';
 
 interface ChartData {
@@ -11,7 +12,7 @@ interface ChartData {
   points: Point[]; value: number | null; before: number | null; delta: Delta | null; deltaWords: string; since: number | null; available: boolean; why: string;
 }
 const NS = 'http://www.w3.org/2000/svg';
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || ['off', 'reduced'].includes(document.documentElement.dataset.motion ?? '');
+const still = () => motion() !== 'fluid';
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) => {
   const el = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));

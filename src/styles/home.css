@@ -154,7 +154,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .hj-panel { margin-top: 14px; }
   .hj-line__l li:nth-child(n + 5) { display: grid; }
 }
-@media (prefers-reduced-motion: reduce) { .hj-p { animation: none; } }
+html:not([data-motion='fluid']) { .hj-p { animation: none; } }
 
 /* ============================================================================================================
    Home like the mock-up (Bogo 2026-12-17, on the playground's Home: "Make the home look like this. This is the
@@ -217,7 +217,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .hj-t__d { font-size: var(--fs-sub); }
   .hj-panel { margin-top: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .hj-t__pic { transition: none; } }
+html:not([data-motion='fluid']) { .hj-t__pic { transition: none; } }
 
 /* ---- The playground's feel (Bogo 2026-12-17 4:46 PM: "This is the blueprint") ----
    The chosen item lifts with a small spring from its foot, the others step back further, and the page's light

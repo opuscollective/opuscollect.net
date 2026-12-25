@@ -8,6 +8,8 @@
  * - Everything outside the page's own element is bound to `off`, so leaving the page leaves nothing behind.
  */
 import { linkLine } from '@/scripts/interact/link';
+import { swipe } from '@/scripts/interact/swipe';
+import { glide } from '@/lib/motion';
 import { MAX_PINS, REACTIONS, clockTime, dayLabel, inboxOrder, parsePlace, previewLine, shapes, stamp, threadKey, threadPath, type Counts, type Filter, type InboxRow, type Msg, type MsgCard, type Place, type ThreadRef, type Who } from '@/lib/chat';
 import { IC, esc, msgHtml, nameHtml, personRow, pic, rowHtml, rowsSkeleton, stateHtml, threadSkeleton, type LiveMsg } from '@/lib/chat-html';
 import { decorate, watchLive } from '@/scripts/live-status';
@@ -130,13 +132,7 @@ export function mountMessages(root: HTMLElement): void {
       if (c) { c.hidden = !n; c.textContent = n > 99 ? '99+' : String(n); }
     });
     root.dataset.filter = filter;
-    line();
     if (watching) decorate(root);
-  }
-  /** The one line under the filters glides to the chosen one. */
-  function line() {
-    const on = root.querySelector<HTMLElement>('[data-ms-tab][aria-selected="true"]'), bar = root.querySelector<HTMLElement>('[data-ms-line]');
-    if (on && bar && on.offsetWidth) { bar.style.transform = 'translateX(' + on.offsetLeft + 'px)'; bar.style.width = on.offsetWidth + 'px'; }
   }
   const seeOlder = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && lists[filter].next) void load(filter, false); }, { root: scroller, rootMargin: '400px' });
   function setFilter(f: Filter) { filter = f; scroller.scrollTop = 0; drawList(); if (!lists[f].ready || f !== 'all') void load(f); }
@@ -298,7 +294,6 @@ export function mountMessages(root: HTMLElement): void {
   }
 
   const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 90;
-  const glide = (): ScrollBehavior => (document.documentElement.dataset.motion === 'fluid' ? 'smooth' : 'auto');
   const toEnd = (smooth = false) => { log.scrollTo({ top: log.scrollHeight, behavior: smooth ? glide() : 'auto' }); stick = true; unseen = 0; paintDown(); };
   const paintDown = () => { const far = log.scrollHeight - log.scrollTop - log.clientHeight > 500; downBtn.hidden = !(far || unseen) || cur?.state !== 'ready'; downBtn.querySelector('span')!.textContent = unseen ? unseen + ' new' : ''; downBtn.classList.toggle('is-new', !!unseen); };
 
@@ -483,6 +478,11 @@ export function mountMessages(root: HTMLElement): void {
     store.refreshCounts(); void load(filter); if (filter !== 'all') void load('all');
     return true;
   }
+  // A row pulled to the left is archived; its menu does the same (interact/swipe.ts).
+  const rowAt = (li: HTMLElement) => { const k = li.querySelector<HTMLElement>('[data-thread]')?.dataset.thread; return k ? shown().find((r) => r.key === k) : undefined; };
+  swipe(listEl, { row: '.ms-li', front: '.ms-row', label: () => 'Archive',
+    can: (li) => { const r = rowAt(li); return !!r && plus && r.kind !== 'global' && !r.archived && filter !== 'requests' && matchMedia('(max-width: 960px)').matches; },
+    run: async (li) => { const r = rowAt(li); if (!r || !(await arrange(r, 'archive', { archived: true }, 'Archived'))) return false; if (filter === 'all' || filter === 'unread') gone(r.key); return true; } });
   function gone(key: string) { kept.delete(key); for (const l of Object.values(lists)) l.rows.delete(key); if (cur?.key === key) { cur.data = null; go(filter === 'requests' ? '/messages/requests' : '/messages', 'replace'); } else drawList(); }
   async function removeRow(r: InboxRow) {
     if (!await confirmSheet({ title: 'Delete this conversation?', text: 'It goes from your messages only. ' + r.name + ' keeps their copy, and a new message starts it again.', yes: 'Delete' })) return;
@@ -742,7 +742,7 @@ export function mountMessages(root: HTMLElement): void {
     if ((b = hit('[data-react]'))) { if (canPlus()) void reactTo(m, b.dataset.react!); return; }
     if (hit('[data-retry]') && cur) { const c = cur; m.state = 'sending'; drawThread(); void deliver(c, m); return; }
     if (hit('[data-drop]') && cur) { cur.msgs = cur.msgs.filter((x) => x !== m); drawThread(); return; }
-    if ((b = hit('[data-jump]'))) { const to = msgsEl.querySelector<HTMLElement>('[data-k="' + CSS.escape(b.dataset.jump!) + '"]') ?? [...msgsEl.children].find((x) => cur?.msgs.find((y) => y.id === Number(b!.dataset.jump))?.cid === (x as HTMLElement).dataset.k) as HTMLElement | undefined; if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('is-hit'); setTimeout(() => to.classList.remove('is-hit'), 1200); } else say('That message is further back.'); return; }
+    if ((b = hit('[data-jump]'))) { const to = msgsEl.querySelector<HTMLElement>('[data-k="' + CSS.escape(b.dataset.jump!) + '"]') ?? [...msgsEl.children].find((x) => cur?.msgs.find((y) => y.id === Number(b!.dataset.jump))?.cid === (x as HTMLElement).dataset.k) as HTMLElement | undefined; if (to) { to.scrollIntoView({ block: 'center', behavior: glide() }); to.classList.add('is-hit'); setTimeout(() => to.classList.remove('is-hit'), 1200); } else say('That message is further back.'); return; }
     if ((b = hit('[data-rsvp]')) && cur && m.ask) { const c = cur, v = m.ask.my === b.dataset.rsvp ? null : b.dataset.rsvp; void guard(() => net.act(c.ref, 'rsvp', { messageId: m.id, status: v })).then((r) => { const x = r as { going?: number; myRsvp?: 'going' | 'no' | null } | null; if (x && m.ask) { m.ask.going = x.going ?? m.ask.going; m.ask.my = x.myRsvp ?? null; if (cur === c) drawThread(); } }); return; }
     const snd = hit('[data-snd]');
     if (snd && hit('[data-snd-play]')) { player()?.toggle(trackOf(snd)); return; }
@@ -815,7 +815,7 @@ export function mountMessages(root: HTMLElement): void {
 
   log.addEventListener('scroll', () => { stick = atEnd(); if (stick) unseen = 0; paintDown(); if (log.scrollTop < 320) void older(); }, { passive: true });
   // A picture that loads, the keyboard, a taller composer: whoever was at the end stays at the end.
-  const ro = new ResizeObserver(() => { if (stick && cur) log.scrollTop = log.scrollHeight; line(); });
+  const ro = new ResizeObserver(() => { if (stick && cur) log.scrollTop = log.scrollHeight; });
   ro.observe(log); ro.observe(msgsEl); ro.observe(foot);
 
   // The phone's keyboard shrinks what is visible, not the page: the screen is given the visible height.

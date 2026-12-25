@@ -33,7 +33,6 @@ const tabs: [string, string, number][] = [['all', 'All', 0], ['unread', 'Unread'
       <div class="on on--compact ms-on" data-ms-online hidden={!people.length}><div class="on__row"><ul class="on__list" role="list" aria-label="Online now" set:html={people.map(onlineChatHtml).join('')} /></div></div>
       <div class="ms-tabs" role="tablist" aria-label="Show">
         {tabs.map(([k, label, n]) => <button type="button" role="tab" data-ms-tab={k} aria-selected={k === chosen ? 'true' : 'false'} tabindex={k === chosen ? 0 : -1}>{label}<span data-n hidden={!n}>{n > 99 ? '99+' : n}</span></button>)}
-        <i data-ms-line aria-hidden="true"></i>
       </div>
       <p class="ms-arch">Archived <button class="ms-link" type="button" data-ms-all>Back to all</button></p>
       <ul class="ms-list" role="list" data-ms-list set:html={first} />

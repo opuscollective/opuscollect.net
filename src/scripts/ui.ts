@@ -18,6 +18,8 @@ import { flip } from './interact/leave';
 import { initMenus } from './interact/menus';
 import { initImages } from './interact/images';
 import { initLink } from './interact/link';
+import { growSheet, initGrow } from './interact/object';
+import { initPerson } from './interact/person';
 /** `action` is one short way back ("Undo"), always also possible elsewhere. A toast with one stays long enough to reach. */
 export interface ToastOptions { error?: boolean; ms?: number; action?: { label: string; run: () => void } }
 
@@ -132,6 +134,7 @@ function installModals(): void {
     // Opened by touch or mouse, the browser's first focus lands on Close and rings it: hold the focus on the dialog instead.
     if (document.activeElement instanceof HTMLElement && document.activeElement.matches('[data-sheet-close]') && this.contains(document.activeElement) && !byKeys) { this.tabIndex = -1; this.focus({ preventScroll: true }); }
     if (this.classList.contains('sheet')) dragSheet(this); // phones: it follows the finger (rubber.ts)
+    if (this.hasAttribute('data-grow')) growSheet(this); // wider screens: it grows out of what opened it (interact/object.ts)
     const depth = open.length + 1;
     open.push({ d: this, opener, depth });
     lockScroll();
@@ -193,5 +196,5 @@ export function initUi(): void {
   });
 
   initRubberRows();
-  initMenus(); initImages(); initLink();
+  initMenus(); initImages(); initLink(); initGrow(); initPerson();
 }

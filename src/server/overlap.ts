@@ -21,7 +21,7 @@ export async function connectionCount(db: D1Database, userId: string): Promise<n
   return r?.n ?? 0;
 }
 
-export async function overlap(db: D1Database, viewerId: string, ownerId: string): Promise<Overlap> {
+export async function overlap(db: D1Database, viewerId: string, ownerId: string, /** The most mutual connections named. */ faceMax = 5): Promise<Overlap> {
   if (!viewerId || !ownerId || viewerId === ownerId) return NO_OVERLAP;
   const both = `WITH mine AS (SELECT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'),
       theirs AS (SELECT CASE WHEN requester_id = ?2 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?2 OR addressee_id = ?2) AND status = 'accepted'),
@@ -31,8 +31,8 @@ export async function overlap(db: D1Database, viewerId: string, ownerId: string)
     db.prepare("SELECT 1 FROM connections WHERE status = 'accepted' AND ((requester_id = ?1 AND addressee_id = ?2) OR (requester_id = ?2 AND addressee_id = ?1))").bind(viewerId, ownerId).first(),
     db.prepare(`${both} SELECT COUNT(*) AS n FROM shared`).bind(viewerId, ownerId).first<{ n: number }>(),
     db.prepare(`${both} SELECT p.handle, p.display_name, p.photo_key FROM shared s
-        JOIN profiles p ON p.owner_user_id = s.u AND p.kind = 'musician' AND p.status = 'published' ORDER BY p.display_name LIMIT 5`)
-      .bind(viewerId, ownerId).all<{ handle: string; display_name: string; photo_key: string | null }>(),
+        JOIN profiles p ON p.owner_user_id = s.u AND p.kind = 'musician' AND p.status = 'published' ORDER BY p.display_name LIMIT ?3`)
+      .bind(viewerId, ownerId, faceMax).all<{ handle: string; display_name: string; photo_key: string | null }>(),
     // A work counts for someone when they own it or hold a confirmed credit on it.
     db.prepare(`SELECT r.id, r.title, r.cover_key, r.release_date FROM releases r
       WHERE r.status = 'published'

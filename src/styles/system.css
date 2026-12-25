@@ -51,7 +51,6 @@
 /* Entrance: opt-in, fluid motion only. Content is never hidden without JavaScript or when motion is reduced. */
 html.js[data-motion='fluid'] .ds-rise { opacity: 0; transform: translateY(18px); transition: opacity 600ms var(--ds-ease) var(--d, 0s), transform 600ms var(--ds-ease) var(--d, 0s); }
 html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { html.js[data-motion='fluid'] .ds-rise { opacity: 1; transform: none; transition: none; } }
 
 /* ==========================================================================
    Shared components (refinement, 2026-12-08). The names below grew up in different passes
@@ -67,9 +66,15 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 }
 @media (hover: hover) { .btn-app:hover, .px-btn--solid:hover, .px-btn--go:hover, .ds-btn--solid:hover, .ds-btn--accent:hover { background: var(--text); opacity: 0.86; } }
 .btn-app:active, .px-btn:active, .ds-btn:active { transform: scale(var(--m-tap)); }
-/* Busy: the label stays, a small ring turns beside it, taps are ignored (ui.ts sets data-busy on submit). */
-.btn-app[data-busy], .px-btn[data-busy] { pointer-events: none; opacity: 0.75; }
-.btn-app[data-busy]::before, .px-btn[data-busy]::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+/* Busy: the button keeps its exact size. After a moment (a quick answer never flickers) a ring turns where the words were,
+   and taps are ignored. The words stay for a screen reader. With motion off the words stay in sight and simply wait. */
+.btn-app[data-busy], .px-btn[data-busy] { position: relative; pointer-events: none; opacity: 1; }
+html[data-motion='off'] :is(.btn-app, .px-btn)[data-busy] { opacity: 0.6; }
+html:not([data-motion='off']) :is(.btn-app, .px-btn)[data-busy] { --busy: var(--bg); animation: busy-label 1ms 140ms forwards; }
+html:not([data-motion='off']) :is(.btn-app--ghost, .btn-app--soft, .btn-app--quiet, .btn-app--danger, .px-btn--line)[data-busy] { --busy: var(--text); }
+html:not([data-motion='off']) .btn-app--dc[data-busy] { --busy: #fff; }
+html:not([data-motion='off']) :is(.btn-app, .px-btn)[data-busy]::before { content: ''; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid var(--busy); border-right-color: transparent; animation: spin 0.8s linear infinite, fade-in 120ms 140ms backwards; }
+@keyframes busy-label { to { color: transparent; } }
 @keyframes spin { to { transform: rotate(1turn); } }
 .btn-app:focus-visible, .px-btn:focus-visible, .ds-btn:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 .btn-app[disabled], .px-btn[disabled], .ds-btn[disabled], .btn-app[aria-disabled='true'] { opacity: 0.5; cursor: default; pointer-events: none; }
@@ -98,7 +103,7 @@ html.js[data-motion='fluid'] .ds-rise.is-in { opacity: 1; transform: none; }
 }
 
 /* Menus and popovers: one raised surface, one row. */
-.menu { padding: 6px; border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+.menu { padding: 6px; } /* the surface is glass: material.css */
 .menu__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm);
   background: none; color: var(--text); font: inherit; font-size: var(--fs-sub); text-align: left; text-decoration: none; cursor: pointer; }
 @media (hover: hover) { .menu__row:hover { background: var(--surface-hover); } }
@@ -152,7 +157,7 @@ dialog::backdrop { background: var(--scrim); }
 a.person:hover .person__t b { opacity: 0.76; }
 a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-sm); }
 .faces { display: inline-flex; flex: none; }
-.faces .person__pic { --person: 24px; box-shadow: 0 0 0 2px var(--bg); }
+.faces .person__pic { --person: 24px; box-shadow: 0 0 0 2px var(--bg); transition: transform var(--m-menu) var(--m-out); }
 .faces .person__pic + .person__pic { margin-left: -7px; }
 
 /* ==========================================================================
@@ -185,7 +190,8 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 .shelf > * { flex: none; scroll-snap-align: start; }
 
 /* Tabs: views of one page (Bogo 2026-12-24: no underlines). The current one stands on a soft rounded surface that glides
-   to the next (`.tab-lens`, placed by src/scripts/tab-lens.ts; before it runs, the tab draws its own). Weight never
+   to the next, its leading edge first (`.tab-lens`, placed by src/scripts/tab-lens.ts, timed by src/lib/stretch.ts;
+   before it runs, the tab draws its own). Filters and segments use the same surface. Weight never
    changes with the choice, so no label moves. One set of properties for every tab row: --tab-on, --tab-r, --tab-h. */
 :root { --tab-on: color-mix(in srgb, var(--text) 9%, transparent); --tab-shadow: none; --tab-h: 36px; --tab-r: 18px; }
 .tabs { position: relative; display: flex; gap: 2px; margin: 0 0 20px; margin-inline: -4px; padding-inline: 4px; overflow-x: auto; scrollbar-width: none; }
@@ -194,8 +200,8 @@ a.person:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border
 @media (hover: hover) { .tabs__tab:hover { color: var(--text); } }
 .tabs__tab[aria-selected='true'], .tabs__tab[aria-current], .tabs__tab.is-on { color: var(--text); }
 .tabs__tab:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: calc(var(--tab-r) + 4px); }
-.tab-lens { position: absolute; z-index: 0; left: 0; top: 50%; height: var(--tab-h); width: 0; margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); pointer-events: none; }
-.tab-lens.is-ready { transition: transform var(--m-select) var(--m-out), width var(--m-select) var(--m-out); }
+.tab-lens { position: absolute; z-index: 0; border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); pointer-events: none; }
+html[data-motion='fluid'] .tab-lens.is-ready { transition: left calc(var(--lens-l, 170ms) * var(--lens-x, 1)) var(--m-out), right calc(var(--lens-r, 170ms) * var(--lens-x, 1)) var(--m-out), top var(--m-select) var(--m-out), height var(--m-select) var(--m-out); }
 :is(.tabs__tab, .fd-tabs__t):is([aria-selected='true'], [aria-current], .is-on)::before { content: ''; position: absolute; z-index: -1; inset: 50% 0 auto; height: var(--tab-h); margin-top: calc(var(--tab-h) / -2); border-radius: var(--tab-r); background: var(--tab-on); box-shadow: var(--tab-shadow); }
 [data-lens] :is(.tabs__tab, .fd-tabs__t)::before { content: none !important; }
 .tabs__n { font-size: var(--fs-meta); font-weight: var(--fw-ui); color: var(--text-3); font-variant-numeric: tabular-nums; }

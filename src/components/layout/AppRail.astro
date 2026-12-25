@@ -190,6 +190,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 </div>
 
 <script>
+  import { edges } from '@/lib/stretch';
   const rail = document.querySelector<HTMLElement>('#app-rail');
   // A look being tried (preview and local builds only; nothing on production wears one) brings its own icons and Create.
   if (document.documentElement.dataset.look) void import('@/scripts/lab/nav-lab');
@@ -206,6 +207,12 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       ?? rail.querySelector<HTMLElement>('.rail__i[aria-current]:not(.rail__brand):not(.rail__me)')
       ?? (wide.matches ? rail.querySelector<HTMLElement>('.rail__me[aria-current]') : null);
     let was = '';
+    /** Phones: the lens stretches from one tab to the next like every other chosen surface (src/lib/stretch.ts). */
+    const spread = (x: number, y: number, w: number, h: number) => {
+      const e = edges(x - (parseFloat(lens.style.left) || 0));
+      lens.style.setProperty('--lens-l', e.start + 'ms'); lens.style.setProperty('--lens-r', e.end + 'ms');
+      Object.assign(lens.style, { transform: '', width: 'auto', left: x + 'px', right: rail.clientWidth - x - w + 'px', top: y + 'px', height: h + 'px' });
+    };
     const place = (still = false) => {
       // Desktop: the lens covers the whole row. Phones and tablets: it is the pill behind the icon of the place you are in.
       const row = spot(), t = wide.matches || phone.matches ? row : row?.querySelector<HTMLElement>('.rail__ic') ?? null;
@@ -217,7 +224,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       if (now === was && !still) return;
       const first = !rail.hasAttribute('data-lens');
       if (first || still) lens.classList.add('is-still');
-      lens.style.transform = 'translate(' + x + 'px,' + y + 'px)'; lens.style.width = t.offsetWidth + 'px'; lens.style.height = t.offsetHeight + 'px';
+      if (phone.matches) spread(x, y, t.offsetWidth, t.offsetHeight);
+      else { lens.style.left = lens.style.right = lens.style.top = ''; lens.style.transform = 'translate(' + x + 'px,' + y + 'px)'; lens.style.width = t.offsetWidth + 'px'; lens.style.height = t.offsetHeight + 'px'; }
       lens.classList.add('is-on'); rail.setAttribute('data-lens', ''); was = now;
       if (first || still) { void lens.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => lens.classList.remove('is-still'))); }
     };
@@ -241,7 +249,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     const carry = (cx: number) => {
       const R = rail.getBoundingClientRect(), w = lens.offsetWidth, pad = 4;
       const x = Math.max(pad, Math.min(R.width - w - pad, cx - R.left - w / 2));
-      lens.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round((R.height - lens.offsetHeight) / 2) + 'px) scale(1.14)';
+      lens.style.left = x + 'px'; lens.style.right = rail.clientWidth - x - w + 'px'; lens.style.transform = 'scale(1.14)';
       const n = nearest(R.left + x + w / 2);
       if (n !== near) { near?.classList.remove('is-near'); n?.classList.add('is-near'); near = n; }
     };
@@ -671,7 +679,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__dc[data-on] .rail__ic::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 2.5%, var(--bg)); }
 
     /* More (Bogo 2026-12-14): a rounded panel, a few rows, each a line icon and a label at an even 60px pitch, one divider before Sign out. */
-    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 16px; border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 8px; }
     .railm__view[hidden] { display: none; }
     /* Appearance: the controls take the panel's width; labels only, and Motion's four choices sit two by two. */
     .railm .railm__view .theme--seg { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: 1fr; }

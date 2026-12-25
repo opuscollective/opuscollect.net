@@ -27,7 +27,7 @@
 .ptr > .btn-app { margin-top: auto; }
 .ptr > :has(+ .btn-app) { margin-bottom: 8px; }
 @media (hover: hover) and (pointer: fine) { .ptr__hit:hover .ptr__img { transform: scale(1.03); } .ptr__hit:hover .ptr__n { opacity: 0.76; } }
-@media (prefers-reduced-motion: reduce) { .ptr__img { transition: none; } }
+html:not([data-motion='fluid']) { .ptr__img { transition: none; } }
 /* Live status (live-status.ts) draws into [data-face]: the red ring of "Creating now" follows the circle. */
 .ptr__pic > .st-live { position: absolute; inset: -3px; border-radius: 50%; }
 

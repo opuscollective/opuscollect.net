@@ -18,7 +18,7 @@ export function sendBody<T>(url: string, method: string, type: string, body: Blo
     x.setRequestHeader('content-type', type);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     x.onload = () => { let d = {} as T & { error?: string }; try { d = JSON.parse(x.responseText); } catch { /* not JSON */ } if (x.status >= 200 && x.status < 300) ok(d); else no(new Error(d.error || 'The upload didn’t finish. Please try again.')); };
-    x.onerror = () => no(new Error('The connection dropped. Your words are still here; try again.'));
+    x.onerror = () => no(new Error('The connection dropped. Nothing is lost; try again.'));
     x.send(body);
   }));
 }

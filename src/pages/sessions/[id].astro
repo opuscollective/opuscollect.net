@@ -198,6 +198,7 @@ const hostFirst = s.host.name.split(' ')[0];
   import { once } from '@/scripts/motion/core';
   import { personHtml } from '@/lib/person';
   import { liveFor } from '@/lib/session-room';
+  import { dur, motion } from '@/lib/motion';
   // Join: open the Discord app right on the session's voice channel. If no app answers, fall back to the invite link.
   const join = document.querySelector<HTMLAnchorElement>('a.os__dc[data-app]');
   // The Lobby: after Join, anyone from this session who is waiting in the Lobby is moved into the call by the bot.
@@ -243,7 +244,7 @@ const hostFirst = s.host.name.split(' ')[0];
   if (article?.hasAttribute('data-live')) {
     const sid = article.dataset.session, list = call?.querySelector<HTMLElement>('[data-call-list]'), none = call?.querySelector<HTMLElement>('[data-call-none]'), count = call?.querySelector<HTMLElement>('[data-call-n]');
     const ICON = { muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9v2a3 3 0 0 0 5 2.200M15 10V6a3 3 0 0 0-5.700-1.300M5 11a7 7 0 0 0 11 5.700M19 11a7 7 0 0 1-.600 2.800M12 18v3M4 4l16 16"/></svg>', deaf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 13.500-5.800M20 12v6a2 2 0 0 1-2 2h-1v-5M4 14h3v6H6a2 2 0 0 1-2-2zM4 4l16 16"/></svg>' };
-    let lockWas: boolean | null = null, sig = '';
+    let lockWas: boolean | null = null, sig = '', lastWho: string | null = null;
     const load = async () => {
       if (document.hidden) return;
       const r = await fetch('/api/sessions/' + sid, { credentials: 'same-origin' }).catch(() => null);
@@ -266,7 +267,11 @@ const hostFirst = s.host.name.split(' ')[0];
         kids.push(li);
       }
       for (const n of others) { const li = document.createElement('li'); li.innerHTML = personHtml({ name: n, line: 'On Discord' }, { size: 'lg', stack: true }); kids.push(li); }
+      // Someone who has just come in arrives; everyone already there stays still.
+      const had = new Set([...list.children].map((x) => (x as HTMLElement).dataset.who)), first = lastWho === null; lastWho = '';
+      kids.forEach((li, i) => { li.dataset.who = i < members.length ? members[i]!.userId : 'd:' + others[i - members.length]; });
       list.replaceChildren(...kids);
+      if (!first && motion() === 'fluid') for (const li of kids) if (!had.has(li.dataset.who)) li.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: dur(240), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       if (none) none.hidden = kids.length > 0;
       if (count) count.textContent = kids.length ? String(kids.length) : '';
       // In the Session list, the people who are in the call right now carry the live ring.

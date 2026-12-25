@@ -8,6 +8,7 @@
  * window listener (the player's state) is wired once and looks the page up each time, holding on to nothing.
  */
 import { POSTS } from '@/lib/posts';
+import { glide } from '@/lib/motion';
 import { FEED } from '@/lib/feed';
 import { clock } from '@/lib/demos';
 import { confirmSheet } from './confirm-sheet';
@@ -15,6 +16,8 @@ import { wish, type Wish } from '@/lib/interact';
 import { leave } from './interact/leave';
 import { draft } from './interact/drafts';
 import { sendBody } from './interact/busy';
+import { pop, turn } from './interact/small';
+import { viewer } from './interact/object';
 
 interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
 interface PlayerState { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string }
@@ -144,15 +147,16 @@ function audioKey(e: KeyboardEvent) {
 }
 
 /* ---------- a picture, whole ---------- */
-function openPicture(src: string) {
+function openPicture(src: string, from: HTMLElement) {
   const d = document.createElement('dialog');
   d.className = 'fpv';
   d.innerHTML = '<img alt="" /><button class="fpv__x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>';
   d.querySelector('img')!.src = src;
-  d.addEventListener('click', () => d.close());
-  d.addEventListener('close', () => d.remove());
   document.body.append(d);
-  d.showModal();
+  const v = viewer(d, d.querySelector('img')!, () => (from.isConnected ? from : null));
+  d.addEventListener('click', () => void v.shut());
+  d.addEventListener('close', () => { d.remove(); from.focus({ preventScroll: true }); });
+  void v.open();
 }
 
 /* ---------- following ---------- */
@@ -232,7 +236,7 @@ function bindComments(box: HTMLElement) {
       const r = await api<CommentItem & { comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments`, { json: { body, parent: parent || undefined } });
       place(list, r);
       draft.set(uid(), 'comment.' + id(), ''); input.value = ''; input.style.height = 'auto'; send.disabled = true; setReply('', '');
-      list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: glide() });
       document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
     } catch (err) { toast((err as Error).message, true); }
     delete send.dataset.busy;
@@ -262,7 +266,7 @@ function bindList(root: HTMLElement) {
     const t = e.target as HTMLElement;
     if (audioClick(t, e)) return;
     const pic = t.closest<HTMLElement>('[data-pic]');
-    if (pic) { openPicture(pic.dataset.pic!); return; }
+    if (pic) { openPicture(pic.dataset.pic!, pic); return; }
     const fbtn = t.closest<HTMLElement>('[data-follow]');
     if (fbtn) { follow(fbtn.dataset.handle!, fbtn.getAttribute('aria-pressed') !== 'true'); return; }
     const btn = t.closest<HTMLElement>('[data-act]');
@@ -275,6 +279,8 @@ function bindList(root: HTMLElement) {
       const say = (json: object) => api<{ liked?: boolean; likes?: number; saved?: boolean }>(`/api/posts/${encodeURIComponent(id)}`, { json });
       if (act === 'like') {
         toggleOf(btn, ['Like', 'Unlike'], async (on) => { const r = await say({ action: 'like', on }); return { on: !!r.liked, n: r.likes }; }).set(!pressed);
+        if (!pressed) pop(btn.querySelector('svg'));
+        turn(btn.querySelector('[data-n]'), !pressed);
       } else if (act === 'save') {
         toggleOf(btn, ['Save', 'Remove from saved'], async (on) => ({ on: !!(await say({ action: 'save', on })).saved }), (on) => toast(on ? 'Saved' : 'Removed from saved')).set(!pressed);
       } else if (act === 'repost') {
@@ -501,7 +507,7 @@ function bindComposer(sheet: HTMLDialogElement) {
       const list = document.querySelector<HTMLElement>('[data-feed-list][data-own]:not([hidden])') ?? document.querySelector<HTMLElement>('[data-feed-list][data-own]');
       if (list) {
         const r = await api<{ html: string }>('/api/feed?post=' + encodeURIComponent(id)).catch(() => null);
-        if (r?.html) { list.querySelector('.fd-empty')?.remove(); list.insertAdjacentHTML('afterbegin', r.html); list.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        if (r?.html) { list.querySelector('.fd-empty')?.remove(); list.insertAdjacentHTML('afterbegin', r.html); list.firstElementChild?.scrollIntoView({ block: 'center', behavior: glide() }); }
       } else toast('Posted');
       reset();
       sheet.close();

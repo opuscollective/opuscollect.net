@@ -507,6 +507,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
   import { demoArrived } from '@/scripts/motion/moments';
   import { once } from '@/scripts/motion/core';
   import { confirm } from '@/scripts/motion/confirm';
+  import { copyWith } from '@/scripts/interact/small';
   import { measure, problemWith, sendFile } from '@/scripts/demo-upload';
   initPlayers();
 
@@ -630,10 +631,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
         else { location.hash = fd.get('audience') === 'link' ? '#settings' : ''; location.reload(); }
       } catch (x) { st.textContent = (x as Error).message; btn?.removeAttribute('data-busy'); }
     });
-    root.querySelector<HTMLElement>('[data-link-copy]')?.addEventListener('click', async () => {
-      const u = root.querySelector<HTMLInputElement>('[data-link-url]')!;
-      try { await navigator.clipboard.writeText(u.value); toast('Link copied'); } catch { u.select(); flash('Press copy to copy the link.'); }
-    });
+    root.querySelector<HTMLElement>('[data-link-copy]')?.addEventListener('click', (e) => void copyWith(e.currentTarget as HTMLElement, root.querySelector<HTMLInputElement>('[data-link-url]')!.value));
     root.querySelector<HTMLElement>('[data-link-new]')?.addEventListener('click', async (e) => {
       const b = e.currentTarget as HTMLElement; b.setAttribute('data-busy', '');
       try { await api('PATCH', '', { newLink: true }); sessionStorage.setItem('opus.demo.toast', 'New link made. The old one stopped.'); location.hash = '#settings'; location.reload(); }

@@ -24,6 +24,7 @@ import OpusMark from '../ui/OpusMark.astro';
   import { welcomeBack } from '@/lib/greeting';
   import { portraitHtml } from '@/lib/person';
   import { esc } from '@/lib/html';
+  import { glide } from '@/lib/motion';
   /** Phones and tablets: people are portraits in one swipe row (src/styles/portraits.css); desktop keeps its circles. */
   const phone = matchMedia('(max-width: 960px)').matches;
   function portrait(p: PersonCard, line: string | null) {
@@ -63,7 +64,7 @@ import OpusMark from '../ui/OpusMark.astro';
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wh__arw'; b.dataset.dir = String(dir); b.setAttribute('aria-label', dir < 0 ? 'Back' : 'More people');
       b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
-      b.addEventListener('click', () => row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+      b.addEventListener('click', () => row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: glide() }));
       host.append(b); return b;
     };
     const prev = mk(-1), next = mk(1);

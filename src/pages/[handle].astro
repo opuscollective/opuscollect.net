@@ -117,7 +117,7 @@ const { following, followsYou } = canFollow ? await followState(db, viewer!.id, 
 const cxOpen = isOwner || !page.hide.includes('connections');
 const faces = social && cxOpen && (isOwner || (!!rel && rel.state !== 'blocked' && rel.state !== 'unavailable')) ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
-const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId).catch(() => NO_OVERLAP) : NO_OVERLAP;
+const shared = viewer && !isOwner ? await overlap(db, viewer.id, ownerId, 24).catch(() => NO_OVERLAP) : NO_OVERLAP;
 // Under the location: how many people they are connected to, and how many of those the viewer knows. Real accepted
 // connections only, for members only. Nobody else is shown a zero; the owner sees theirs, as the door to their Network.
 const connN = viewer && cxOpen ? await connectionCount(db, ownerId).catch(() => 0) : 0;
@@ -503,7 +503,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
           {viewer && (connN > 0 || isOwner || followsYou) && (
             <p class="pf-hd__conn">
               {(connN > 0 || isOwner) && (isOwner ? <a href="/network"><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</a> : <span><b>{connN}</b> {connN === 1 ? 'Connection' : 'Connections'}</span>)}
-              {shared.mutualCount > 0 && <><i aria-hidden="true">·</i><span class="pf-hd__mut" title={shared.mutuals.map((m) => m.name).join(', ') || undefined}><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}{shared.mutuals.length > 0 && <Fragment set:html={facesHtml(shared.mutuals, 3)} />}</span></>}
+              {shared.mutualCount > 0 && <><i aria-hidden="true">·</i>{shared.mutuals.length > 0 ? <button class="pf-hd__mut" type="button" data-sheet-open="pf-mutuals" aria-haspopup="dialog"><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}<Fragment set:html={facesHtml(shared.mutuals, 3)} /></button> : <span class="pf-hd__mut"><b>{shared.mutualCount}</b> {shared.mutualCount === 1 ? 'Mutual' : 'Mutuals'}</span>}</>}
               {followsYou && !isOwner && <>{(connN > 0 || shared.mutualCount > 0) && <i aria-hidden="true">·</i>}<span>Follows you</span></>}
             </p>
           )}
@@ -523,6 +523,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
       {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
+        {shared.mutuals.length > 0 && (
+          <dialog class="sheet" id="pf-mutuals" aria-labelledby="pf-mut-h">
+            <header class="sheet__head"><h2 id="pf-mut-h">{shared.mutualCount === 1 ? 'You both know' : `You both know ${shared.mutualCount} people`}</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+            <div class="sheet__body">
+              <ul class="pf-mut" role="list">{shared.mutuals.map((m) => <li><Person name={m.name} href={`/${m.handle}`} photo={m.photo} line={`@${m.handle}`} /></li>)}</ul>
+              {shared.mutualCount > shared.mutuals.length && <p class="pf-mut__more">and {shared.mutualCount - shared.mutuals.length} more</p>}
+            </div>
+          </dialog>
+        )}
       {viewer && !isOwner && rel?.state === 'none' && (
         <dialog class="cdlg" data-connect aria-labelledby="cdlg-title">
           <form class="cdlg__form" data-connect-form novalidate>
@@ -553,7 +562,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         <nav class="ptabs" aria-label="Profile">
           <div class="ptabs__in" role="tablist" data-ptabs>
             {tabs.map((t, i) => <button type="button" role="tab" class="ptabs__t" id={'tab-' + t.id} aria-controls={'pan-' + t.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-ptab={t.id}><span>{t.label}</span></button>)}
-            <i class="ptabs__ind" aria-hidden="true" data-ptab-ind></i>
           </div>
         </nav>
       )}
@@ -987,7 +995,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .mp__more summary::-webkit-details-marker, .mp__vf summary::-webkit-details-marker { display: none; }
   .mp__more summary:hover { color: var(--text); background: var(--surface-hover); }
   .mp__more summary:focus-visible, .mp__vf summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .mp__more div { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); }
+  .mp__more div { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; }
   .mp__more button, .mp__more-link { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; cursor: pointer; }
   .mp__more button { color: var(--danger); } .mp__more button.mp__more-plain { color: var(--text); }
   .mp__more button:hover, .mp__more-link:hover { background: var(--surface-hover); }
@@ -997,7 +1005,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   :global(.mp__sheet button.mp__more-plain) { color: var(--text); }
   .mp__vf { position: relative; display: grid; flex: none; font-size: var(--fs-body); font-weight: 400; letter-spacing: 0; line-height: 1.5; }
   .mp__vf summary { list-style: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
-  .mp__vf > div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: min(300px, 78vw); padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-raised, var(--surface)); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); font-size: var(--fs-sub); color: var(--text-2); }
+  .mp__vf > div { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: min(300px, 78vw); padding: 14px 16px; font-size: var(--fs-sub); color: var(--text-2); }
   .mp__vf b { display: block; margin-bottom: 4px; font-weight: var(--fw-ui); color: var(--text); }
   .mp__vf p { margin: 0; }
   .mp__shared { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; }
@@ -1261,7 +1269,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .pf-ph { gap: 4px; }
     .op-ft { flex-direction: column; }
   }
-  @media (prefers-reduced-motion: reduce) { .op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i { transition: none !important; } }
+  :global(html:not([data-motion='fluid'])) :is(.op-cities a > i, .op-ft a i, .pf-art, .pf-ph img, .pf-links li a i) { transition: none !important; }
   @media (max-width: 430px) { .pf-bio__more, .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } .pf-bio__more { display: inline-flex; align-items: center; } summary[aria-label^="Opus Verified"] { display: inline-grid; place-items: center; min-width: var(--h-ctl); min-height: var(--h-ctl); margin: -10px; } }
 
   /* Banner (Bogo 2026-12-19): the member's own wide image above the header. Sharp, never blurred or washed; the
@@ -1328,6 +1336,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   .pf-hd__conn a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .pf-hd__mut { display: inline-flex; align-items: center; gap: 8px; }
   .pf-hd__mut > b { margin-right: -4px; }
+  button.pf-hd__mut { position: relative; margin: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+  button.pf-hd__mut::after { content: ''; position: absolute; inset: -12px -8px; }
+  button.pf-hd__mut:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
+  .pf-mut { display: grid; gap: 14px; margin: 0; padding: 0 0 4px; list-style: none; }
+  .pf-mut__more { margin: 14px 0 0; color: var(--text-3); font-size: var(--fs-sub); }
   .pf-hd .mp__shared { margin-top: 6px; }
   .mp__shared a { font-weight: var(--fw-ui); color: var(--text); text-decoration: none; }
   .mp__shared a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -1340,17 +1353,15 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .pf-hd:not(.has-bn) .pf-hd__act { grid-area: act; padding: 0; margin-top: 6px; }
   }
 
-  /* Tabs: one quiet bar, the current one marked by a line that glides. Sticky, so it is the page's edge. */
-  .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; box-shadow: inset 0 -1px 0 var(--line-faint); transition: background-color var(--m-control) var(--m-ease); }
+  /* Tabs: one quiet bar, the current one on the shared surface (tab-lens.ts). Sticky, so it is the page's edge. */
+  .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; transition: background-color var(--m-control) var(--m-ease); }
   /* Only once it is holding the top does the bar take the page colour, so it never cuts across the artwork's light. */
-  .ptabs.is-stuck { background: var(--bg); }
-  .ptabs__in { position: relative; display: flex; justify-content: center; gap: 40px; }
-  .ptabs__t { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
+  .ptabs.is-stuck { background: var(--bg); box-shadow: inset 0 -1px 0 var(--line-faint); }
+  .ptabs__in { position: relative; display: flex; justify-content: center; gap: 12px; }
+  .ptabs__t { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 14px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
   @media (hover: hover) { .ptabs__t:hover { color: var(--text-2); } }
   .ptabs__t[aria-selected='true'] { color: var(--text); }
   .ptabs__t:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: var(--r-sm); }
-  .ptabs__ind { position: absolute; left: 0; bottom: 0; width: 100px; height: 2px; border-radius: 2px; background: var(--text); transform-origin: 0 0; transform: scaleX(0); pointer-events: none; }
-  .ptabs__ind.is-ready { transition: transform var(--m-control) var(--m-ease); }
   .pf-pan { display: grid; gap: clamp(40px, 4vw, 56px); align-content: start; min-width: 0; }
   .pf-pan[hidden] { display: none; }
   .op[data-tab='photos'] .pf-side [data-sec='photos'] { display: none; }
@@ -1445,10 +1456,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   /* Menus and the Verified note open with one small step, from where they were pressed. */
   .mp__more[open] > div, .mp__vf[open] > div { animation: pf-pop var(--m-control) var(--m-ease) both; transform-origin: top right; }
   @keyframes pf-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-  :global(dialog.lbx[open]) { animation: pf-fade var(--m-modal) var(--m-ease) both; }
-  :global(dialog.lbx[open] .lbx__fig img) { animation: pf-zoom var(--m-modal) var(--m-ease) both; }
-  @keyframes pf-fade { from { opacity: 0; } }
-  @keyframes pf-zoom { from { opacity: 0; transform: scale(.97); } }
 
   /* Tablet: one column; the person's column follows the work, two across, on Overview only. */
   @media (max-width: 960px) {
@@ -1478,7 +1485,7 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     .pf-hd__name { font-size: 26px; } .pf-hd__name.is-long { font-size: 24px; } .pf-hd__name.is-xlong { font-size: 22px; }
     .ptabs { margin: 14px calc(var(--gutter) * -1) 0; padding-inline: var(--gutter); }
     .ptabs__in { gap: 0; }
-    .ptabs__t { flex: 1 1 0; min-height: 48px; }
+    .ptabs__t { flex: 1 1 auto; min-height: 48px; padding: 0; }
     .pf-body { margin-top: 28px; row-gap: 44px; }
     .pf-side { grid-template-columns: minmax(0, 1fr); }
     .pf-pan { gap: 44px; }
@@ -1509,23 +1516,19 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
   initFeatured();
   import { decorate, watchLive } from '@/scripts/live-status';
   import { initFeed, follow } from '@/scripts/feed';
+  import { glide } from '@/lib/motion';
+  import { viewer } from '@/scripts/interact/object';
+  import { flip } from '@/scripts/interact/leave';
   // The portrait carries the same Online dot and In Session ring as every other picture of a person.
   const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
   if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
   // Tabs (Bogo 2026-12-19): Overview, Works, Library, Photos. The page never reloads; the address keeps the tab
-  // (#works) so a shared link and Back land on it; the line under the current tab glides to the next one.
+  // (#works) so a shared link and Back land on it; the surface behind the current tab is tab-lens.ts.
   const op = document.querySelector<HTMLElement>('.op');
   const bar = document.querySelector<HTMLElement>('[data-ptabs]');
   if (op && bar) {
     const btns = [...bar.querySelectorAll<HTMLButtonElement>('[data-ptab]')];
-    const ind = bar.querySelector<HTMLElement>('[data-ptab-ind]');
     const nav = bar.closest<HTMLElement>('.ptabs');
-    const place = () => {
-      const on = btns.find((b) => b.getAttribute('aria-selected') === 'true'); const lab = on?.firstElementChild as HTMLElement | null;
-      if (!on || !lab || !ind) return;
-      const x = on.offsetLeft + lab.offsetLeft;
-      ind.style.width = '100px'; ind.style.transform = `translateX(${x}px) scaleX(${lab.offsetWidth / 100})`;
-    };
     const pick = (id: string, how: 'init' | 'tap' | 'pop' = 'tap') => {
       const b = btns.find((x) => x.dataset.ptab === id) ?? btns[0]!; id = b.dataset.ptab!;
       btns.forEach((x) => { const on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
@@ -1535,7 +1538,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
         if (on && !was && how === 'tap') { pn.classList.remove('is-in'); void pn.offsetWidth; pn.classList.add('is-in'); }
       });
       op.dataset.tab = id;
-      place();
       if (how === 'tap') {
         // Keep the reader's place: only when the bar is stuck does the new tab start at its top.
         const top = nav!.getBoundingClientRect().top, stick = parseFloat(getComputedStyle(nav!).top) || 0;
@@ -1552,15 +1554,12 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
       if (j === -2) return; e.preventDefault(); const t = btns[(j + btns.length) % btns.length]!; t.focus(); pick(t.dataset.ptab!);
     });
     document.querySelectorAll<HTMLElement>('[data-goto]').forEach((g) => g.addEventListener('click', () => {
-      pick(g.dataset.goto!); nav!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      pick(g.dataset.goto!); nav!.scrollIntoView({ block: 'start', behavior: glide() });
     }));
     pick(op.getAttribute('data-tab0') || location.hash.slice(1) || 'overview', 'init');
     window.addEventListener('hashchange', () => pick(location.hash.slice(1) || 'overview', 'pop'));
-    requestAnimationFrame(() => ind?.classList.add('is-ready'));
-    let rz = 0; window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(place); });
     let sf = 0; const stuck = () => { sf = 0; const t = parseFloat(getComputedStyle(nav!).top) || 0; nav!.classList.toggle('is-stuck', nav!.getBoundingClientRect().top <= t + 0.5 && window.scrollY > 0); };
     window.addEventListener('scroll', () => { if (!sf) sf = requestAnimationFrame(stuck); }, { passive: true }); stuck();
-    document.fonts?.ready.then(place);
   }
   // A long bio shows three lines in the header; "more" opens the rest in place.
   document.querySelector<HTMLButtonElement>('[data-hbio-more]')?.addEventListener('click', (e) => {
@@ -1577,6 +1576,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     const img = lbx.querySelector<HTMLImageElement>('[data-lbx-img]')!;
     const n = lbx.querySelector<HTMLElement>('[data-lbx-n]')!;
     let at = 0, from: HTMLElement | null = null;
+    // It opens out of the photo that was pressed and goes back into the one that is showing, when that one is on the page.
+    const view = viewer(lbx, img, () => [...document.querySelectorAll<HTMLElement>(`[data-lbx="${at}"]`)].find((x) => x.offsetParent) ?? null);
     const show = (i: number) => {
       at = (i + urls.length) % urls.length;
       img.src = urls[at]!; img.alt = `Photo ${at + 1} of ${urls.length}`;
@@ -1585,11 +1586,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     };
     document.querySelectorAll<HTMLAnchorElement>('[data-lbx]').forEach((a) => a.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      e.preventDefault(); from = a; show(Number(a.dataset.lbx)); lbx.showModal();
+      e.preventDefault(); from = a; show(Number(a.dataset.lbx)); void view.open();
     }));
     lbx.querySelectorAll<HTMLButtonElement>('[data-lbx-go]').forEach((b) => b.addEventListener('click', () => show(at + Number(b.dataset.lbxGo))));
-    lbx.querySelector('[data-lbx-close]')?.addEventListener('click', () => lbx.close());
-    lbx.addEventListener('click', (e) => { if (e.target === lbx || (e.target as Element).classList.contains('lbx__fig')) lbx.close(); });
+    lbx.querySelector('[data-lbx-close]')?.addEventListener('click', () => void view.shut());
+    lbx.addEventListener('click', (e) => { if (e.target === lbx || (e.target as Element).classList.contains('lbx__fig')) void view.shut(); });
     lbx.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(at + 1); else if (e.key === 'ArrowLeft') show(at - 1); });
     lbx.addEventListener('close', () => { const f = from; setTimeout(() => f?.focus({ preventScroll: true }), 0); });
     let x0 = 0, y0 = 0;
@@ -1597,7 +1598,6 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     lbx.addEventListener('touchend', (e) => {
       const dx = e.changedTouches[0]!.clientX - x0, dy = e.changedTouches[0]!.clientY - y0;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
-      else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) lbx.close();
     }, { passive: true });
   }
   // Posts: liking, comments, more as the end nears (src/scripts/feed.ts).
@@ -1656,8 +1656,11 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     const list = document.querySelector<HTMLElement>('[data-credits]'); if (!list) return;
     flt.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     const role = b.dataset.role ?? '';
-    list.classList.toggle('is-filtered', !!role);
-    list.querySelectorAll<HTMLElement>('li').forEach((li) => li.classList.toggle('is-hit', !!role && (li.dataset.roles ?? '').split('|').includes(role)));
+    const lis = [...list.querySelectorAll<HTMLElement>('li')];
+    flip(() => lis.filter((li) => li.offsetParent), () => {
+      list.classList.toggle('is-filtered', !!role);
+      lis.forEach((li) => li.classList.toggle('is-hit', !!role && (li.dataset.roles ?? '').split('|').includes(role)));
+    }, { ms: 220 });
     const all = document.querySelector<HTMLElement>('[data-all-credits]'); if (all) all.hidden = !!role;
   });
   // The Verified note closes on a tap anywhere else.
@@ -1673,8 +1676,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-dkind]'); if (!b) return;
     const k = b.dataset.dkind!, list = document.querySelector('.dtl:not(.dtl--ov)');
     b.parentElement!.querySelectorAll('[data-dkind]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-    list?.classList.toggle('is-filtered', !!k);
-    list?.querySelectorAll<HTMLElement>('.dtl__row').forEach((r) => { r.hidden = !!k && r.dataset.dkindOf !== k; });
+    const rows = [...(list?.querySelectorAll<HTMLElement>('.dtl__row') ?? [])];
+    flip(() => rows.filter((r) => r.offsetParent), () => { list?.classList.toggle('is-filtered', !!k); rows.forEach((r) => { r.hidden = !!k && r.dataset.dkindOf !== k; }); }, { ms: 220 });
   });
   document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl:not(.dtl--ov)')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
   // The owner's Demo row menu: feature one on the profile, or move it. Both are page settings (POST /api/page); the page reloads on the result.
@@ -1703,8 +1706,8 @@ const desc = `${p.displayName}${roles.length ? ` · ${roles.join(', ')}` : ''}${
     const list = document.querySelector<HTMLElement>('[data-works]'); if (!list) return;
     kf.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     const k = b.dataset.kind ?? '';
-    list.classList.toggle('is-filtered', !!k);
-    list.querySelectorAll<HTMLElement>('li').forEach((li) => li.classList.toggle('is-hit', !!k && li.dataset.kind === k));
+    const lis = [...list.querySelectorAll<HTMLElement>('li')];
+    flip(() => lis.filter((li) => li.offsetParent), () => { list.classList.toggle('is-filtered', !!k); lis.forEach((li) => li.classList.toggle('is-hit', !!k && li.dataset.kind === k)); }, { ms: 220 });
     const all = document.querySelector<HTMLElement>('[data-all-works]'); if (all) all.hidden = !!k;
   });
   // Connect: a compact dialog with an optional, editable introduction. Nothing is sent until "Send request".

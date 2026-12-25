@@ -271,6 +271,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 </style>
 
 <script>
+  import { reorder } from '@/scripts/interact/reorder';
+  import { inline } from '@/scripts/motion/confirm';
+  import { copyWith } from '@/scripts/interact/small';
   const data = JSON.parse(document.getElementById('page-data')!.textContent!) as { api: string; page: { links: { label: string; url: string }[]; order: string[]; hide: string[] }; labels: Record<string, string> };
   const form = document.querySelector<HTMLFormElement>('[data-page]')!;
   const links = form.querySelector<HTMLUListElement>('[data-links]')!;
@@ -354,12 +357,11 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   data.page.links.forEach(addLink);
   addBtn.addEventListener('click', () => addLink());
 
+  const sorter = reorder(order, { name: (li) => data.labels[li.dataset.k!] ?? '', moved: () => markDirty() });
   const addSection = (k: string) => {
     const li = document.createElement('li'); li.dataset.k = k;
-    li.innerHTML = `<label><input type="checkbox" ${data.page.hide.includes(k) ? '' : 'checked'}> ${data.labels[k]}</label><button type="button" class="pg__mini" data-up aria-label="Move up">↑</button><button type="button" class="pg__mini" data-down aria-label="Move down">↓</button>`;
-    li.querySelector('[data-up]')!.addEventListener('click', () => li.previousElementSibling && li.previousElementSibling.before(li));
-    li.querySelector('[data-down]')!.addEventListener('click', () => li.nextElementSibling && li.nextElementSibling.after(li));
-    order.append(li);
+    li.innerHTML = `<label><input type="checkbox" ${data.page.hide.includes(k) ? '' : 'checked'}> ${data.labels[k]}</label>`;
+    order.append(li); sorter.add(li);
   };
   data.page.order.forEach(addSection);
 
@@ -398,7 +400,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   const markDirty = () => { if (dirtyEl) { dirtyEl.textContent = 'Unsaved changes'; dirtyEl.classList.add('is-dirty'); } };
   // Leaving with changes that were not saved asks first (this page is always left by a real navigation because of it).
   window.addEventListener('beforeunload', (e) => { if (form.isConnected && dirtyEl?.classList.contains('is-dirty')) e.preventDefault(); });
-  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy])')) markDirty(); });
+  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy]):not(.ro *)')) markDirty(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -415,11 +417,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
     };
     status.className = 'form-status'; status.textContent = '';
     const r = await fetch(data.api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (r.ok) { (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Saved'); const d = document.querySelector<HTMLElement>('[data-dirty]'); if (d) { d.textContent = ''; d.classList.remove('is-dirty'); } } else { status.className = 'form-status notice notice--error'; status.textContent = (await r.json().catch(() => ({}))).error ?? 'Couldn’t save.'; }
+    if (r.ok) { inline(form.querySelector<HTMLElement>('button[type=submit]')); const d = document.querySelector<HTMLElement>('[data-dirty]'); if (d) { d.textContent = ''; d.classList.remove('is-dirty'); } } else { status.className = 'form-status notice notice--error'; status.textContent = (await r.json().catch(() => ({}))).error ?? 'Couldn’t save.'; }
   });
   form.querySelector('[data-copy]')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLButtonElement;
-    try { await navigator.clipboard.writeText(form.querySelector('[data-copy-url]')!.textContent!); (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Link copied'); } catch { (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.('Could not copy the link', { error: true }); }
-    setTimeout(() => (b.textContent = 'Copy'), 2000);
+    await copyWith(e.currentTarget as HTMLButtonElement, form.querySelector('[data-copy-url]')!.textContent!);
   });
 </script>
