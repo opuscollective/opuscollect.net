@@ -358,7 +358,6 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   if (action === 'accept-invite' || action === 'decline-invite') {
     const r = await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(s.id, user.id).run();
     if (!r.meta.changes) throw new HttpError(404, 'That invite is gone.');
-    await settleNotice(db, user.id, 'session_invite', s.id);
     if (action === 'accept-invite') {
       // A Session held in the Opus Discord: Discord connected and in the Opus server first. The invite is kept.
       if (await heldInDiscord(env, s.id, s.remote)) await requireDiscord(env, user.id).catch(async (e) => { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw e; });
@@ -369,6 +368,8 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
       // A locked room lets them in at once (the host chose them).
       await admitToRoom(env, s.id, user.id).catch(() => undefined);
     }
+    // Answered. (A join that was refused above keeps the invitation, so it keeps waiting too.)
+    await settleNotice(db, user.id, 'session_invite', s.id);
     return { ok: true };
   }
   if (action === 'join') {

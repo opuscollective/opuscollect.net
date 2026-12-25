@@ -113,3 +113,17 @@ Bogo chose **Atmospheric Black for the app and Soft Graphite for the side bar**,
 **Two independent reviews**, neither told which was preferred. Visual: Opus icons first, then Native, Phosphor, Iconoir; Geist first. Interaction: menu for the open bar, fan acceptable closed. Fixed from them: places no longer move when the bar closes; Create no lighter than the current place; quieter dots; Home, Sounds, Sessions and Connections redrawn; even, flatter fan that opens from the middle and never bunches while closing; a press outside the fan only closes it; no doubled fan on quick reopening; Down Arrow and first letters. Not taken: a bar darker than the page (Soft Graphite is his choice), a lighter mark (brand).
 
 **Checked** in local Chromium: 163 checks (five window sizes, open and closed, every way of opening, keyboard, focus, double click, reduced motion, contrast: names 11 to 1, quietest text 4.9). Not verified: Safari, a real device, a screen reader. "System" was seen only as this machine's fallback, not as San Francisco.
+
+## Side bar direction and colour (Bogo 2026-12-25, 01:26Z; replaces the icon, type and fan notes above where they differ)
+
+**Decided by him**: C Atmospheric Black, Soft Graphite bar, Phosphor, about 220px, 12px icon to name, white names, account surface at the foot, circular Create, red unread badges, Connections out of the bar. His exact playground numbers have not arrived; `PICK` in `look.ts` holds the ones he wrote.
+
+**Create** is one circle. It grows upward into the menu, the plus turns into the close mark in the same place, and it folds back; it can be reversed midway. The fan stays in the playground code only.
+
+**Badges**: `setBadge` (`src/lib/badge.ts`). `--c-alert` is `#e22e2c`, a step deeper than his two reds so white numbers reach 4.5:1.
+
+**Colour, six ways** (`tHue`): A mono, B glyph, C tile, D tint, E active, F opus. F (my recommendation): calm coloured lines at rest; the current place becomes its app icon. **His pick is awaited.** Refined from his palette: Sessions is rose and Messages is teal, because coral and mint read as live red and online green. "Your starting colours" restores his.
+
+**Independent critique** (stills only): E, A, F, B, D, C. It would ship E, because F joins two systems and the World and Sounds drawings change when selected ("Same as the family" avoids that). Fixed from it: the two colours above, badges covering the icons on the narrow bar and the phone header, a Home tile that looked disabled, rows appearing over the Create circle too early, broken portraits on the example World screen. Kept: the account surface on the narrow bar (his request).
+
+**Checks**, local Chromium only: 494 tests, `scripts/qa-messages/actions.mjs` 59, every place reached on the signed-in app at 1440, 1100, 1920, 820 and 390, unread 0, 1, 9, 10, 99+, both themes, Create by keyboard and pointer. Not verified: Safari, a real iPhone, a screen reader, the deployed preview.

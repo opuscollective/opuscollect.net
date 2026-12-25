@@ -1,9 +1,9 @@
 /** Everything the Messages page asks of Opus, in one place. `sampleNet` answers from the example data the server put in the page (previews only). */
-import type { Counts, Filter, InboxRow, Msg, ThreadRef, Who } from '@/lib/chat';
+import type { Counts, Filter, InboxRow, Msg, Relation, ThreadRef, Who } from '@/lib/chat';
 import type { LiveMsg } from '@/lib/chat-html';
 import { ApiError, api } from './store';
 
-export interface DmData { key: string; kind: 'dm'; id: string; with: Who; messages: LiveMsg[]; more: boolean; canSend: boolean; closed: string; connected: boolean; theirReadAt: number; readAt: number; request: null | 'from-them' | 'from-me'; muted: boolean; pinned: boolean; plus: boolean }
+export interface DmData { key: string; kind: 'dm'; id: string; with: Who; messages: LiveMsg[]; more: boolean; canSend: boolean; closed: string; connected: boolean; rel: Relation | null; theirReadAt: number; readAt: number; request: null | 'from-them' | 'from-me'; muted: boolean; pinned: boolean; plus: boolean }
 export interface GrpData { key: string; kind: 'grp'; id: string; room: { name: string; handle: string; photo: string | null; members: number }; messages: LiveMsg[]; more: boolean; admin: boolean; canSend: true; closed: ''; muted: boolean; pinned: boolean; plus: boolean }
 export type ThreadData = DmData | GrpData;
 export interface InboxPage { rows: InboxRow[]; next: string | null; counts: Counts; plus: boolean }
@@ -64,6 +64,15 @@ export function sampleNet(d: SampleData): Net {
       return soon({ ok: true });
     },
     shares: () => soon(d.shares),
-    post: no,
+    // Connecting and following in the example change the example only.
+    async post(url, body) {
+      const b = body as { to?: string; handle?: string; on?: boolean; action?: string }, all = Object.values(d.threads).filter((t): t is DmData => t.kind === 'dm');
+      const rel = (url === '/api/follow' ? all.find((t) => t.with.handle === b.handle) : url === '/api/connections' ? all.find((t) => t.with.handle === b.to) : all.find((t) => t.rel?.connId && url === '/api/connections/' + t.rel.connId))?.rel;
+      if (!rel) return no();
+      if (url === '/api/follow') rel.following = !!b.on;
+      else if (b.action) rel.conn = b.action === 'accept' ? 'connected' : 'none';
+      else { rel.conn = 'sent'; rel.connId = 'example-' + b.to; }
+      return soon({ ok: true, id: rel.connId });
+    },
   };
 }

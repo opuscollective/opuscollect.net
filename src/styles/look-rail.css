@@ -9,7 +9,7 @@
     & .fl { fill: currentColor !important; } & .sol { fill: currentColor !important; stroke: none !important; } & .ln { fill: none; stroke-width: calc(var(--nv-w) * 1.42) !important; }
     & .cut { fill: none !important; stroke: var(--nv-behind, var(--bar-sel)) !important; stroke-width: var(--nv-w) !important; } }
 
-  --tile-plain: color-mix(in oklab, var(--lk-text) 26%, var(--lk-nav));
+  --tile-plain: color-mix(in oklab, var(--lk-text) 36%, var(--lk-nav));
   /* Each place's colour, worked out for the theme by src/lib/nav-color.ts. */
   & [data-go='home'] { --c: var(--h-home); --ct: var(--ht-home); --cg: var(--hg-home); } & [data-go='search'] { --c: var(--h-search); --ct: var(--ht-search); --cg: var(--hg-search); }
   & [data-go='world'] { --c: var(--h-world); --ct: var(--ht-world); --cg: var(--hg-world); } & [data-go='sounds'] { --c: var(--h-sounds); --ct: var(--ht-sounds); --cg: var(--hg-sounds); }
@@ -176,7 +176,8 @@
     /* On the icon's corner. A dot where the bar is asked for dots, or where plain numbers would have no room. */
     & #app-rail .rail__n:not([hidden]) { display: grid; position: absolute; top: calc(50% - var(--ibox) / 2 - 3px); left: calc(24px + var(--ibox) / 2 - 4px); right: auto; width: 8px; height: 8px; min-width: 0; padding: 0; margin: 0; border-radius: 50%; background: var(--lk-bRed); box-shadow: 0 0 0 2px var(--bar-bg); font-size: 0; }
     & #app-rail .rail__i:is([aria-current], .rail__i--on) .rail__n:not([hidden]) { box-shadow: 0 0 0 2px var(--bar-sel); }
-    &:is([data-lk-count='badge'], [data-lk-count='pill']) #app-rail .rail__n:not([hidden]) { top: calc(50% - var(--ibox) / 2 - 7px); left: calc(24px + var(--ibox) / 2 - 8px); width: auto; min-width: 16px; height: 16px; padding: 0 4.5px; border-radius: 8px; color: #fff; font-size: 10.5px; font-weight: 600; letter-spacing: -.01em; line-height: 16px; }
+    &:is([data-lk-count='badge'], [data-lk-count='pill']) #app-rail .rail__n:not([hidden]) { top: calc(50% - var(--ibox) / 2 - 8px); left: calc(24px + var(--ibox) / 2 - 6px); width: auto; min-width: 16px; height: 16px; padding: 0 4.5px; border-radius: 8px; color: #fff; font-size: 10.5px; font-weight: 600; letter-spacing: -.01em; line-height: 16px; }
+    &[data-lk-count]:is([data-lk-hue='tile'], [data-lk-hue='tint']) #app-rail .rail__n:not([hidden]) { left: calc(24px + var(--ibox) / 2 - 11px); }
     &[data-lk-count='pill'] #app-rail .rail__n:not([hidden]) { background: color-mix(in oklab, var(--lk-text) 22%, var(--bar-bg)); color: var(--lk-text); }
   }
 }

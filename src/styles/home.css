@@ -72,6 +72,8 @@
 .hj-n { font-size: var(--fs-sub); color: var(--text-3); }
 .hj-rows { margin: 0; padding: 0; list-style: none; }
 .hj-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
+/* Two answers to one request stand under its words (NotesSheet.astro holds the rest of .nts__acts). */
+.hj-row:has(> .nts__acts > :nth-child(2)) > .nts__acts { grid-column: 2 / -1; }
 .hj-row + .hj-row { border-top: 1px solid var(--line-faint); }
 .hj-row__who { display: block; width: 44px; height: 44px; border-radius: 50%; }
 .hj-row__who .person__pic { display: block; width: 44px; height: 44px; border-radius: 50%; }

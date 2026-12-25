@@ -111,7 +111,6 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
 
   // ---- Requests ----
   const notes = notesAll
-    .filter((x) => x.kind !== 'connection_request' || x.state === 'pending')
     .filter((x) => x.unread || t - x.at < WEEK);
 
   // ---- Sessions other people opened (public, live or soon): only what Discover already may show this member ----

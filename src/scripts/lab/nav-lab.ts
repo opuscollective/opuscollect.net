@@ -140,7 +140,7 @@ function grow(rows: { el: HTMLElement; key: IconKey; name: string }[], b: DOMRec
     lift.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], opt({})),
     x.firstElementChild!.animate([{ rotate: '0deg' }, { rotate: '45deg' }], opt({ easing: travel })),
     // The nearest to the plus first; all of them are in place before the edge stops.
-    ...items().map((it, i) => it.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], opt({ delay: T * 0.12 + (rows.length - 1 - i) * 12, duration: T * 0.6, easing: 'cubic-bezier(.22,1,.36,1)' }))),
+    ...items().map((it, i) => it.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], opt({ delay: T * 0.26 + (rows.length - 1 - i) * 12, duration: T * 0.55, easing: 'cubic-bezier(.22,1,.36,1)' }))),
   );
 }
 function close(focus: boolean, now = false) {

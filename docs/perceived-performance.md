@@ -28,7 +28,7 @@ See the table below: `scripts/qa-interact/measure.mjs`, base commit 361d810 agai
 | phone /messages | 50 → 53 | 88.6 → 93.9 | 51.1 → 53.0 | 56 → 54 | 168 → 152 | 0 → 0 | 0 → 0 |
 | phone /search | 68 → 71 | 70.2 → 75.4 | 48.3 → 50.2 | 108 → 107 | 240 → 236 | 0 → 0 | 0 → 0 |
 
-Moving between two places, press to new page: 62 → 53 ms cold, 30 → 29 ms after resting on the link. **What this says:** the app was already quick here, so the gain is in what is felt (answers at once, Back, drafts), not in these numbers. It costs about 5 to 8 KB of script and 2 KB of styles a page, once. First paint and long tasks moved both ways by amounts that repeat runs also show. CPU, memory and a real phone were not measured.
+Moving between two places, press to new page: 62 → 53 ms cold, 30 → 29 ms after resting on the link. **What this says:** the app was already quick here, so the gain is in what is felt (answers at once, Back, drafts), not in these numbers. It costs about 5 to 8 KB of script and 2 KB of styles a page, once. First paint on desktop was mostly a little later (4 to 52 ms), on phones level; runs of the same code differ by about as much, so treat it as unproven either way. CPU, memory and a real phone were not measured.
 
 ## Known limits
 - Resting on a link is a page read, so it counts in Insights' "opened" figures as the browser's own prefetch did.

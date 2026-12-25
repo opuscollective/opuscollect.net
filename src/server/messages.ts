@@ -11,7 +11,8 @@
  */
 import { HttpError, audit, now, randomId } from './util';
 import { limit } from './ratelimit';
-import { isBlockedEitherWay } from './connections';
+import { isBlockedEitherWay, relationship } from './connections';
+import { followState, socialReady } from './feed';
 import { cleanBody } from '@/lib/chat-rules';
 import { mediaUrl } from './profiles';
 import { tellRoom, type ChatAuthor } from './chat';
@@ -20,7 +21,7 @@ import { cardsFor } from './dm-refs';
 import { hiddenOwners, revokedOwners } from './directory';
 import { hasInWorld, hasTable } from './schema';
 import type { SessionUser } from './session';
-import { MAX_PINS, REQUESTS_A_DAY, isReaction, matches, previewLine, type Counts, type Filter, type InboxRow, type Msg, type Who } from '@/lib/chat';
+import { MAX_PINS, REQUESTS_A_DAY, isReaction, matches, previewLine, type Counts, type Filter, type InboxRow, type Msg, type Relation, type Who } from '@/lib/chat';
 
 export const DM_MAX = 2000;
 const PAGE = 50;
@@ -208,6 +209,7 @@ export interface ThreadView {
   key: string; kind: 'dm'; id: string; with: Who; messages: Msg[]; more: boolean;
   canSend: boolean; /** Why not, in words, when they can't. */ closed: string;
   theirReadAt: number; /** When I last read it, before this visit: the first message after it opens "New". */ readAt: number; request: null | 'from-them' | 'from-me'; muted: boolean; pinned: boolean; plus: boolean; connected: boolean;
+  /** Where I stand with them outside this conversation, while we aren't connected. Messaging, following and connecting stay three separate things. */ rel: Relation | null;
 }
 
 /** Bodies are cut and links are not opened while a request waits: a preview, not a delivery. */
@@ -253,6 +255,13 @@ async function standing(env: Env, user: SessionUser, c: ConvRow, other: string) 
   return { connected, canSend: false, first: false, closed: state === 'declined' ? 'You declined this request.' : NOT_YET };
 }
 
+/** A connection request between us (either way), and following (either way). Each is answered through its own existing route. */
+async function relationTo(db: D1Database, me: string, other: string): Promise<Relation | null> {
+  const [c, f, up] = await Promise.all([relationship(db, me, other), followState(db, me, other), socialReady(db)]);
+  if (c.state === 'blocked' || c.state === 'unavailable' || c.state === 'self') return null;
+  return { conn: c.state, connId: 'id' in c ? c.id ?? '' : '', following: up ? f.following : null, followsYou: f.followsYou };
+}
+
 export async function conversationMessages(env: Env, user: SessionUser, id: string, before?: number): Promise<ThreadView> {
   const db = env.DB, me = user.id, plus = await messagesPlus(db);
   const { c, other, mine } = await conversationFor(db, me, id);
@@ -270,10 +279,11 @@ export async function conversationMessages(env: Env, user: SessionUser, id: stri
     await db.prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND actor_id = ? AND kind = 'connection_accepted' AND read_at IS NULL").bind(now(), me, other).run();
   }
   const page = rows.slice(0, PAGE).reverse();
+  const rel = before || may.connected ? null : await relationTo(db, me, other);
   return {
     key: 'dm:' + id, kind: 'dm', id, with: author(who ?? { handle: null, display_name: null, photo_key: null, verification: null, pstatus: null, city: null }),
     messages: await decorate(env, user, page, plus, waiting), more: rows.length > PAGE,
-    canSend: may.canSend, closed: may.closed, connected: may.connected,
+    canSend: may.canSend, closed: may.closed, connected: may.connected, rel,
     // The other side's read time, so "Seen" can be shown on my last message. Never while my request waits.
     theirReadAt: c.request_by === me && c.request_state !== 'accepted' ? 0 : mine === 'a' ? c.b_read_at : c.a_read_at,
     readAt: mine === 'a' ? c.a_read_at : c.b_read_at,
@@ -455,8 +465,7 @@ export async function unreadSummary(db: D1Database, me: string) {
   const r = await db.prepare(`SELECT
       (SELECT COUNT(*) FROM conversations c ${plus ? PREFS : ''} WHERE ${MINE} AND ${UNREAD}${plus ? ` AND ${NOT_REQUEST} AND ${KEPT} AND NOT COALESCE(${ARCHIVED}, 0) AND NOT COALESCE(f.muted, 0)` : ''}) AS dm,
       ${plus ? `(SELECT COUNT(*) FROM conversations c ${PREFS} WHERE ${MINE} AND ${IS_REQUEST} AND ${KEPT})` : '0'} AS mreqs,
-      (SELECT COUNT(*) FROM notifications n WHERE n.user_id = ?1 AND n.read_at IS NULL) AS notes,
       (SELECT COUNT(*) FROM connections x WHERE x.addressee_id = ?1 AND x.status = 'pending'
-         AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.blocker_id = ?1 AND k.blocked_id = x.requester_id)) AS reqs`).bind(me).first<{ dm: number; mreqs: number; notes: number; reqs: number }>();
-  return { dm: r?.dm ?? 0, messageRequests: r?.mreqs ?? 0, notifications: r?.notes ?? 0, requests: r?.reqs ?? 0 };
+         AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.blocker_id = ?1 AND k.blocked_id = x.requester_id)) AS reqs`).bind(me).first<{ dm: number; mreqs: number; reqs: number }>();
+  return { dm: r?.dm ?? 0, messageRequests: r?.mreqs ?? 0, requests: r?.reqs ?? 0 };
 }
