@@ -351,6 +351,7 @@ export function mountMessages(root: HTMLElement): void {
     if (!info.hidden) drawInfo();
     if (watching) decorate(root);
   }
+  let barSaid = '';
   function drawFoot() {
     const c = cur!, d = c.data, req = d?.kind === 'dm' ? d.request : null;
     let closed = d?.closed && !d.canSend ? d.closed : '', act = '';
@@ -362,10 +363,21 @@ export function mountMessages(root: HTMLElement): void {
     }
     if (d?.kind === 'dm' && req === 'from-them') {
       const who = d.with.name.split(' ')[0];
-      barEl.innerHTML = '<p><b>' + esc(d.with.name) + '</b> wants to message you. They won’t know you’ve seen this until you accept.</p><div><button class="btn-app btn-app--ghost btn-app--sm" type="button" data-ms-block>Block</button><button class="btn-app btn-app--ghost btn-app--sm" type="button" data-ms-decline>Decline</button><button class="btn-app btn-app--sm" type="button" data-ms-accept aria-label="Accept ' + esc(who) + '’s message request">Accept</button></div>';
+      // Accept and Decline are about the conversation only. Everything else about this person waits behind the "···";
+      // a connection request they also sent is named, because it is a second thing they are waiting on.
+      const html = '<p><b>' + esc(d.with.name) + '</b> wants to message you. They won’t know you’ve seen this until you accept.</p>'
+        + (d.rel?.conn === 'received' ? '<p class="ms-bar__also">They also asked to connect. <button class="ms-link" type="button" data-ms-conn>Accept connection</button></p>' : '')
+        + '<div><button class="btn-app btn-app--ghost btn-app--sm ms-bar__more" type="button" data-ms-reqmore aria-haspopup="menu" aria-expanded="false" aria-label="More about ' + esc(who) + '">' + IC.more + '</button><button class="btn-app btn-app--ghost btn-app--sm" type="button" data-ms-decline>Decline</button><button class="btn-app btn-app--sm" type="button" data-ms-accept aria-label="Accept ' + esc(who) + '’s message request">Accept</button></div>';
+      // The same bar again is left alone (its menu may be open); a changed one keeps a keyboard inside it.
+      if (barSaid !== html) {
+        const held = barEl.contains(document.activeElement) || (!menu.hidden && barEl.contains(menuBtn));
+        if (barEl.contains(menuBtn)) closeMenu(false);
+        barEl.innerHTML = html; barSaid = html;
+        if (held) barEl.querySelector<HTMLElement>('[data-ms-reqmore]')?.focus({ preventScroll: true });
+      }
       barEl.hidden = false; foot.hidden = true; return;
     }
-    barEl.hidden = !closed;
+    barEl.hidden = !closed; barSaid = '';
     if (closed) barEl.innerHTML = '<p>' + esc(closed) + ' ' + act + '</p>';
     foot.hidden = !!closed;
     input.placeholder = c.ref.kind === 'global' ? 'Message everyone' : c.ref.kind === 'grp' ? 'Message the group' : 'Message ' + titleOf().split(' ')[0];
@@ -495,6 +507,44 @@ export function mountMessages(root: HTMLElement): void {
       plus && r.kind === 'dm' && { label: 'Delete', danger: true, run: () => removeRow(r) },
     ], '', btn);
   }
+  let relating = false;
+  /* Messaging, connecting and following are three separate things: each of these does its own one and nothing else. */
+  async function relate(c: Open, what: 'accept' | 'connect' | 'withdraw' | 'follow') {
+    const d = c.data as DmData, r = d.rel, first = d.with.name.split(' ')[0];
+    if (!r || relating) return;
+    relating = true;
+    const on = !r.following;
+    const res = await guard(() => what === 'follow' ? net.post('/api/follow', { handle: d.with.handle, on }) : what === 'connect' ? net.post('/api/connections', { to: d.with.handle, message: '' }) : net.post('/api/connections/' + r.connId, { action: what }));
+    relating = false;
+    if (res !== null) {
+      if (what === 'follow') { r.following = on; say(on ? 'Following ' + first : 'Not following ' + first); }
+      // They had asked at the same moment: the server connects two people who both asked.
+      else if (what === 'accept' || res.connected) { r.conn = 'connected'; say('Connected with ' + first); }
+      else if (what === 'connect') { r.conn = 'sent'; r.connId = String(res.id ?? ''); say('Connection request sent'); }
+      else { r.conn = 'none'; say('Request withdrawn'); }
+      store.refreshCounts();
+    }
+    // Refused (answered or withdrawn elsewhere) or done: either way the page then shows what is true.
+    if (cur === c) { drawFoot(); if (!info.hidden) drawInfo(); void pull(); }
+  }
+  const relActs = (d: DmData): { label: string; what: 'accept' | 'connect' | 'withdraw' | 'follow'; on?: boolean }[] => {
+    const r = d.rel;
+    if (!r || !d.with.handle) return [];
+    return [
+      ...(r.conn === 'received' ? [{ label: 'Accept connection request', what: 'accept' as const }] : r.conn === 'none' ? [{ label: 'Send connection request', what: 'connect' as const }] : r.conn === 'sent' ? [{ label: 'Withdraw connection request', what: 'withdraw' as const }] : []),
+      ...(r.following === null ? [] : [{ label: r.following ? 'Unfollow' : r.followsYou ? 'Follow back' : 'Follow', what: 'follow' as const }]),
+    ];
+  };
+  const report = (w: DmData['with']) => { const b = document.createElement('button'); b.dataset.reportKind = 'profile'; b.dataset.reportId = w.pid; b.dataset.reportName = w.name; b.hidden = true; root.append(b); b.click(); b.remove(); };
+  function reqMenu(c: Open, d: DmData, btn: HTMLElement) {
+    const w = d.with;
+    openMenu(btn, [
+      ...relActs(d).map((a) => ({ label: a.label, run: () => relate(c, a.what) })),
+      w.handle && { label: 'View profile', run: () => leave('/' + w.handle) },
+      w.pid && { label: 'Report', line: true, run: () => report(w) },
+      w.handle && { label: 'Block', danger: true, line: !w.pid, run: () => blockPerson(w.handle, w.name, c.key) },
+    ], '', btn);
+  }
   const leave = (href: string) => { if (!window.opusGo?.(href)) location.href = href; };
 
   const REASONS: [string, string][] = [['spam', 'Spam'], ['promo', 'Promotion'], ['harassment', 'Harassment'], ['hate', 'Hate'], ['other', 'Something else']];
@@ -543,6 +593,7 @@ export function mountMessages(root: HTMLElement): void {
     else if (d?.kind === 'dm') {
       const w = d.with;
       body = '<div class="ms-info__who">' + pic(w, 'ms-pic--xl') + '<p class="ms-row__t">' + nameHtml(w) + '</p>' + (w.handle ? '<p class="ms-state__s">@' + esc(w.handle) + (w.city ? ' · ' + esc(w.city) : '') + '</p><a class="btn-app btn-app--ghost btn-app--sm" href="/' + esc(w.handle) + '">View profile</a>' : '') + '</div>' +
+        (relActs(d).length ? '<div class="ms-group">' + relActs(d).map((a) => '<button class="ms-act" type="button" data-ms-rel="' + a.what + '">' + a.label + '</button>').join('') + '</div>' : '') +
         (d.plus && !d.request ? '<div class="ms-group">' + sw('mute', 'Mute', d.muted) + sw('pin', 'Pin to the top', d.pinned) + '</div>' : '') + share +
         '<h3>Safety</h3>' + (w.pid ? '<button class="ms-act" type="button" data-report-kind="profile" data-report-id="' + esc(w.pid) + '" data-report-name="' + esc(w.name) + '">Report ' + esc(w.name.split(' ')[0]) + '</button>' : '') + (w.handle ? '<button class="ms-act is-bad" type="button" data-ms-block>Block</button>' : '') + (d.plus ? '<button class="ms-act is-bad" type="button" data-ms-delete>Delete conversation</button>' : '');
     }
@@ -668,6 +719,9 @@ export function mountMessages(root: HTMLElement): void {
     if (hit('[data-ms-plus]')) { void openShare(); return; }
     if (hit('[data-ms-unquote]') && cur) { cur.reply = null; drawFoot(); input.focus(); return; }
     const d = cur?.data?.kind === 'dm' ? cur.data : null;
+    if ((b = hit('[data-ms-reqmore]')) && d && cur) { reqMenu(cur, d, b); return; }
+    if (hit('[data-ms-conn]') && cur) { void relate(cur, 'accept'); return; }
+    if ((b = hit('[data-ms-rel]')) && cur) { void relate(cur, b.dataset.msRel as 'follow'); return; }
     if (hit('[data-ms-block]') && d) { void blockPerson(d.with.handle, d.with.name, cur!.key); return; }
     if (hit('[data-ms-delete]') && cur) { void removeRow(curRow()); return; }
     if ((b = hit('[data-ms-accept], [data-ms-decline]')) && d && cur) {

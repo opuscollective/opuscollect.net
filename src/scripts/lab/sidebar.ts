@@ -42,7 +42,7 @@ let raf = 0, urlT = 0;
 function sync() {
   if (!raf) raf = requestAnimationFrame(() => { raf = 0; frames().forEach((f) => { if (st.v === 'app') f.dataset.f = String(val('tHue')); f.contentWindow?.postMessage({ opusLab: 'look', c: wear(f.dataset.f), t: st.t }, location.origin); }); });
   for (const k of ['v', 'r', 't']) $$('[data-' + k + ']').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[k] === st[k])));
-  $$('[data-use]').forEach((b) => { const on = b.dataset.use === val('tHue'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Chosen' : 'Use'; });
+  $$('[data-use]').forEach((b) => { const on = b.dataset.use === val('tHue'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Selected' : 'Use'; });
   $<HTMLSelectElement>('[data-screen]').value = s; $<HTMLSelectElement>('[data-count]').value = n; $<HTMLAnchorElement>('[data-full]').href = src(undefined, true);
   clearTimeout(urlT); urlT = window.setTimeout(() => history.replaceState(null, '', '?' + new URLSearchParams({ ...st, s, n, c: encode(l) })), 200);
 }

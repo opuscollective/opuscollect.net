@@ -97,7 +97,7 @@ const COMMON: Values = {
   rSm: 9, rMd: 12, rLg: 18, rPanel: 16, rBub: 20, rBtn: 22, rFind: 16, padX: 20, padY: 10, gap: 36, railW: 244, railRow: 44, icon: 23,
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
-  tBar: 'now', tHue: 'opus', hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld: '#5c9dff', hSounds: '#a98bf5', hSessions: '#f5806b', hMessages: '#3fc3a6', hBell: '#e9ab45', hCreate: '#ffffff', bSat: 100, bLight: 0, bInk: 94, bTile: 100, bTint: 17, bTileS: 28, bGlyph: 18, bTileR: 8, tArt: 'own', bRest: 82, tSel: 'solid', tHov: 'hint',
+  tBar: 'now', tHue: 'opus', hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld: '#5c9dff', hSounds: '#a98bf5', hSessions: '#f07fa8', hMessages: '#38bdb8', hBell: '#e9ab45', hCreate: '#ffffff', bSat: 100, bLight: 0, bInk: 94, bTile: 100, bTint: 17, bTileS: 28, bGlyph: 18, bTileR: 8, tArt: 'own', bRest: 82, tSel: 'solid', tHov: 'hint',
   tIcon: 'phosphor', bSize: 20, bStroke: 1.5, bFont: 'app', bFs: 14.5, bWhite: 96, bW: 400, bWOn: 520, bRow: 42, bGap: 12, bWidth: 220, bSel: 6, tCount: 'badge', bRed: '#e22e2c', tAcct: 'surface', tMake: 'circle', tOpen: 'grow', bR: 160, bMs: 240,
   tNav: 'surface', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
 };
