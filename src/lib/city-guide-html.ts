@@ -40,7 +40,7 @@ export function cityHue(name: string): number {
   return h;
 }
 
-export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: CityGuideEntry; followId?: string }): string {
+export function cityGuideHeader(g: GuideCounts, o: { /** The city's centre: its local time is said under its name (src/scripts/clock.ts fills it in). */ at?: { lat: number; lng: number }; region?: string; entry?: CityGuideEntry; followId?: string }): string {
   const e = o.entry;
   const p = e?.photo;
   const img = p ? `<img src="${esc(photoSrc(p))}" srcset="${esc(photoSrcset(p))}" sizes="(max-width: 860px) 100vw, 32vw" alt="${esc(p.alt)}" width="1920" height="${Math.round(1920 / p.ratio)}" decoding="async" fetchpriority="high" onerror="this.remove()" />` : '';
@@ -54,7 +54,7 @@ export function cityGuideHeader(g: GuideCounts, o: { region?: string; entry?: Ci
 <div class="wg__banner${p ? '' : ' wg__banner--drawn'}"${p ? ` style="--tone:${esc(p.tone)};--fx:${p.focusX ?? 50}%"` : ` style="--h:${cityHue(g.name)}"`}>
   ${img}
   <div class="wg__ov">
-    <div class="wg__id"><h2 class="wg__title" id="wg-title">${esc(g.name)}</h2>${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<p class="wg__meta" aria-live="polite">${esc([o.region, g.total ? '' : countsLine(g)].filter(Boolean).join(' · '))}</p>${nums(g)}</div>
+    <div class="wg__id"><h2 class="wg__title" id="wg-title">${esc(g.name)}</h2>${e?.title ? `<p class="wg__kicker">${esc(e.title)}</p>` : ''}<p class="wg__meta" aria-live="polite">${esc([o.region, g.total ? '' : countsLine(g)].filter(Boolean).join(' · '))}</p>${o.at ? `<p class="ck wg__clock" data-clock="full" data-at="${o.at.lat},${o.at.lng}"></p>` : ''}${nums(g)}</div>
     ${follow}
   </div>
   ${credit}

@@ -63,6 +63,8 @@ const avail = reqReady ? await publicAvailability(env, d.owner.userId, user.id, 
 const canBook = !!avail && avail.mode !== 'connections-only' && avail.types.length > 0;
 const askedSession = reqS?.status === 'pending' || reqS?.status === 'accepted';
 const first = d.owner.name.split(' ')[0];
+// A finished upload nobody else can hear yet: its natural next step is letting someone in, not a second version.
+const alone = owner && !removed && !work && d.audience === 'private' && versions.length < 2 && (isLink || versions.length === 1);
 // Link previews: nothing while Opus is private (PUBLIC_DEMO_PREVIEWS is off); the generic line otherwise.
 const preview = demoPreviewMeta({ visibility: d.visibility, status: d.status, title: d.title, ownerName: d.owner.name, context: d.context, artwork: null, url: shareUrl });
 const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -99,9 +101,10 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
               ? <button class="btn-app" type="button" disabled>{reqS?.status === 'accepted' ? 'Session accepted' : 'Requested'}</button>
               : canBook ? <button class="btn-app" type="button" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request session</button>
               : <button class="btn-app" type="button" data-ask-open="session" data-sheet-open="sheet-ask">Request session</button>)}
+            {alone && <button class="btn-app" type="button" data-sheet-open="sheet-settings" data-focus="audience">Choose who can hear</button>}
             {owner && !removed && (isLink
-              ? <button class="btn-app" type="button" data-sheet-open="sheet-settings" data-focus="link">Change link</button>
-              : <button class="btn-app" type="button" data-up-open="version" data-sheet-open="sheet-up">New version</button>)}
+              ? <button class:list={['btn-app', { 'btn-app--ghost': alone }]} type="button" data-sheet-open="sheet-settings" data-focus="link">Change link</button>
+              : <button class:list={['btn-app', { 'btn-app--ghost': alone }]} type="button" data-up-open="version" data-sheet-open="sheet-up">New version</button>)}
             {collab && a.contribute && !removed && <button class="btn-app" type="button" data-up-open="contribution" data-sheet-open="sheet-up">Send contribution</button>}
             {!owner && postOn && (
               <button class="btn-app btn-app--ghost dpost__save" type="button" data-save aria-pressed={saved ? 'true' : 'false'}>
@@ -638,6 +641,13 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
       catch (x) { flash((x as Error).message); b.removeAttribute('data-busy'); }
     });
     if (location.hash === '#settings') dlg('#sheet-settings')?.showModal();
+    // Request feedback, from Quick Actions: the settings open with Feedback chosen. Who can hear it is still theirs to choose, and nothing changes until they save.
+    const here = new URL(location.href);
+    if (here.searchParams.get('ask') === 'feedback') {
+      here.searchParams.delete('ask'); history.replaceState(history.state, '', here);
+      const box = dlg('#sheet-settings'), need = box?.querySelector<HTMLInputElement>('input[name="needs"][value="feedback"]');
+      if (box && need) { need.checked = true; box.showModal(); setTimeout(() => need.closest('fieldset, .field')?.scrollIntoView({ block: 'center' }), 120); }
+    }
 
     // Request a session / request to contribute: one small sheet, opened by either button.
     const ask = root.querySelector<HTMLFormElement>('[data-ask-form]');

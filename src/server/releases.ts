@@ -8,6 +8,7 @@
  * - People not on Opus yet are credited by name (shown as plain text, never linked).
  * - Past releases are the same thing with `released` set, so a member's record is one list.
  */
+import { publicClock } from './clock-of';
 import { GENRES } from '@/data/genres';
 import { CREDIT_ROLES, LIMITS, MOODS, RELEASE_KINDS, RELEASE_LINK_KEYS, isCreditRole, roleLabel, type CreditRole, type ReleaseKind, type ReleaseLinkKey } from '@/data/music';
 import { SPECIALTY_KEYS, type Specialty } from '@/data/specialties';
@@ -497,15 +498,15 @@ export async function searchPeople(db: D1Database, user: SessionUser, q: string)
   const term = str(q, 60).replace(/[%_]/g, '');
   if (term.length < 2) return [];
   const { results } = await db.prepare(`
-    SELECT p.handle, p.display_name, p.primary_specialty, p.photo_key, p.owner_user_id
+    SELECT p.handle, p.display_name, p.primary_specialty, p.photo_key, p.owner_user_id, p.place_id, p.location_visibility
     FROM profiles p
     WHERE p.kind = 'musician' AND p.status = 'published'
       AND (p.display_name LIKE ? OR p.handle LIKE ?)
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.owner_user_id) OR (b.blocker_id = p.owner_user_id AND b.blocked_id = ?))
     ORDER BY (p.display_name LIKE ?) DESC, p.display_name LIMIT 8`)
     .bind(`%${term}%`, `${term}%`, user.id, user.id, `${term}%`)
-    .all<{ handle: string; display_name: string; primary_specialty: string | null; photo_key: string | null; owner_user_id: string }>();
-  return results.map((r) => ({ handle: r.handle, name: r.display_name, specialty: r.primary_specialty, photo: mediaUrl(r.photo_key), self: r.owner_user_id === user.id }));
+    .all<{ handle: string; display_name: string; primary_specialty: string | null; photo_key: string | null; owner_user_id: string; place_id: string | null; location_visibility: string | null }>();
+  return results.map((r) => ({ handle: r.handle, name: r.display_name, specialty: r.primary_specialty, photo: mediaUrl(r.photo_key), self: r.owner_user_id === user.id, ...publicClock(r.place_id, r.location_visibility) }));
 }
 
 export interface TalentResult {

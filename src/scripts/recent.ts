@@ -5,6 +5,8 @@
  * `<script type="application/json" id="opus-recent">{ uid, kind, href, title, sub, img }</script>`, drawn only for a
  * signed-in member; `noteRecent()` (called from src/scripts/ui.ts on every page) files it. Images are Opus's own paths.
  */
+import { dropFile } from './hand-off';
+
 export interface Recent { kind: 'profile' | 'studio' | 'demo' | 'session'; href: string; title: string; sub: string; img: string | null; id?: string; handle?: string; at: number }
 const MAX = 12;
 /** A place not opened for 30 days leaves the row by itself. */
@@ -26,7 +28,8 @@ export function forgetRecent(uid: string, href: string) {
 }
 /** Signing out clears every member's row on this device, and what the heartbeat kept about their presence. */
 export function clearRecent() {
-  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.') || k.startsWith('opus.msg.draft.') || k.startsWith('opus.draft.'))) localStorage.removeItem(k); } } catch { /* private mode */ }
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.') || k.startsWith('opus.msg.draft.') || k.startsWith('opus.draft.') || k.startsWith('opus.qa.'))) localStorage.removeItem(k); } } catch { /* private mode */ }
+  void dropFile(); // and audio on its way to the upload page
 }
 export function noteRecent() {
   const el = document.getElementById('opus-recent');

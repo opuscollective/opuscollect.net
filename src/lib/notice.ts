@@ -19,6 +19,7 @@ const KINDS: Record<string, Maker> = {
   session_accepted: (d, id) => ({ line: `let you into ${t(d, 'the session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
   session_declined: (d, id) => ({ line: `couldn’t fit you in ${t(d, 'the session')}`, act: 'Sessions', href: d.href || '/world?show=sessions' }),
   session_joined: (d, id) => ({ line: `joined ${t(d, 'your session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
+  session_host: (d, id) => ({ line: `made you the host of ${t(d, 'the session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
   credit_added: (d, id) => ({ line: `added a credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
   booking_request: (d) => ({ line: `asked to book ${t(d, 'your studio')}`, act: 'Answer', href: d.href || '/business' }),
   booking_answer: (d) => ({ line: `answered your booking at ${t(d, 'the studio')}`, act: 'Open', href: d.href || '/account/bookings' }),

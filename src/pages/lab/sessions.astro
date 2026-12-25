@@ -1,0 +1,48 @@
+---
+/**
+ * Sessions playground (Bogo 2026-12-25: "Develop a few distinct visual directions in a playground"): the product's own
+ * start screen and room under three directions, with example people and made-up answers. ?d=a|b|c &s=start|<state> &t=dark|light.
+ * Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/sessions.css';
+import '@/styles/room.css';
+import '@/styles/lab/sessions.css';
+import StartSession from '@/components/sessions/StartSession.astro';
+import { ME, PEOPLE, STATES, labRoom, type LabState } from '@/data/lab/sessions';
+import { roomAttrs, roomHtml } from '@/lib/room-html';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
+const theme = q.get('t') === 'light' ? 'light' : 'dark';
+const DIRS = [['a', 'Studio light'], ['b', 'Party'], ['c', 'Cover']];
+const dir = DIRS.find((d) => d[0] === q.get('d'))?.[0] ?? 'a';
+const s = STATES.find((x) => x[0] === q.get('s'))?.[0] as LabState | undefined;
+const v = s ? labRoom(s, Date.now()) : null;
+const to = (o: Record<string, string>) => '?' + new URLSearchParams({ d: dir, s: s ?? 'start', t: theme, ...o }).toString();
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Sessions, three directions · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="ls" data-dir={dir}>
+    <header class="ls__bar">
+      <nav class="tabs" aria-label="Direction">{DIRS.map(([k, n]) => <a class="tabs__tab" href={to({ d: k! })} aria-current={k === dir ? 'page' : undefined}>{n}</a>)}</nav>
+      <span class="ls__r"><select class="input" data-lab-state aria-label="Screen"><option value="start" selected={!s}>Start screen</option>{STATES.map(([k, n]) => <option value={k} selected={k === s}>{n}</option>)}</select>
+      <a class="btn-app btn-app--soft btn-app--sm" href={to({ t: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? 'Light' : 'Dark'}</a></span>
+    </header>
+    <main class="app"><div class="rm" data-rm={v ? 'room' : 'start'} data-lab={s} {...(v ? roomAttrs(v) : {})}>
+      <div class="rm__light" aria-hidden="true"><i style={`background-image:url("${ME.photo}")`}></i></div>
+      {v ? <article class="rm__room" set:html={roomHtml(v, Date.now())} />
+        : <StartSession name={ME.name} photo={ME.photo} title="Late Night Session" kind="remote" both invites discord={{ on: true, name: 'marlon', face: null }} likely={PEOPLE} />}
+    </div></main>
+    <p class="ls__note">Example people. Nothing here is a real Session.</p>
+    <script>import { initTabLens } from '@/scripts/tab-lens'; import '@/scripts/ui'; import '@/scripts/lab/sessions'; initTabLens();</script>
+  </body>
+</html>

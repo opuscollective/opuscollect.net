@@ -24,7 +24,7 @@
  * and the call list falls back to asking Discord every ten seconds, as before.
  */
 import type * as CF from '@cloudflare/workers-types';
-import { applyVoice, backoff, gatewayUrl, inChannel, intentsFor, snapshot, FATAL_CLOSE, GATEWAY_URL, INTENT_REFUSED, type RawVoice, type VoiceMap } from '@/lib/discord-gateway';
+import { applyVoice, backoff, channelFact, sameFact, gatewayUrl, inChannel, intentsFor, snapshot, FATAL_CLOSE, GATEWAY_URL, INTENT_REFUSED, type ChannelFact, type RawChannel, type RawVoice, type VoiceMap } from '@/lib/discord-gateway';
 import { studioFact, type StudioFact } from '@/lib/studio';
 
 declare const WebSocketPair: typeof CF.WebSocketPair;
@@ -53,6 +53,9 @@ export class GatewayRoom {
   private ws: Out | null = null;
   private seq: number | null = null;
   private voice: VoiceMap = new Map();
+  /** The voice channels of the server as Discord has them, and the ones it said were removed. Memory only. */
+  private chans = new Map<string, ChannelFact>();
+  private gone = new Set<string>();
   private ready = false;
   private hello = false;
   private lastAck = 0;
@@ -120,8 +123,14 @@ export class GatewayRoom {
     }
     if (url.pathname === '/gw/room') {
       const c = url.searchParams.get('c') ?? '';
-      return Response.json({ ready: this.ready && !!this.ws, people: this.ready && ID.test(c) ? inChannel(this.voice, c) : [] });
+      return Response.json({ ready: this.ready && !!this.ws, people: this.ready && ID.test(c) ? inChannel(this.voice, c) : [], ch: this.ready ? this.chans.get(c) ?? null : null, gone: this.gone.has(c) });
     }
+    if (url.pathname === '/gw/channel') {
+      const c = url.searchParams.get('c') ?? '', was = this.chans.get(c), q = url.searchParams;
+      if (was) this.chans.set(c, { name: q.get('name') ?? was.name, limit: q.has('limit') ? Number(q.get('limit')) || 0 : was.limit, locked: q.has('locked') ? q.get('locked') === '1' : was.locked });
+      return Response.json({ ok: true });
+    }
+    if (url.pathname === '/gw/nudge') { const c = url.searchParams.get('c') ?? ''; if (ID.test(c)) this.notify([c]); return Response.json({ ok: true }); }
     if (url.pathname === '/gw/status') {
       const until = (await this.ctx.storage.get<number>('gw:until')) ?? 0;
       const state = this.fatal ? 'failed' : this.ready && this.ws ? 'connected' : until > t ? 'connecting' : 'asleep';
@@ -170,7 +179,7 @@ export class GatewayRoom {
   /** One beat of the clock. False = nothing is wanted any more: the connection is closed and no alarm follows. */
   private step(t: number, until: number, beat: boolean): boolean {
     if (until <= t || !this.guild) {
-      this.drop(1000); this.voice.clear(); this.watch.clear(); this.facts.clear(); this.askedAt.clear(); if (!this.fatal) this.clearFail();
+      this.drop(1000); this.voice.clear(); this.chans.clear(); this.gone.clear(); this.watch.clear(); this.facts.clear(); this.askedAt.clear(); if (!this.fatal) this.clearFail();
       // No Session is live: the pages still listening are let go (they keep their ten-second check and may ask again).
       for (const s of this.ctx.getWebSockets()) if ((s.deserializeAttachment() as { gw?: number } | null)?.gw) try { s.close(4001, 'Asleep'); } catch { /* gone */ }
       return false;
@@ -229,7 +238,9 @@ export class GatewayRoom {
     if (m.op !== 0) return;
     const d = (m.d ?? {}) as Record<string, unknown>;
     if (m.t === 'GUILD_CREATE' && String(d.id ?? '') === this.guild) {
-      this.voice = snapshot(d as never); this.ready = true; this.since = t; this.lastAck = t;
+      this.voice = snapshot(d as never); this.ready = true; this.chans.clear();
+      for (const c of Array.isArray(d.channels) ? (d.channels as RawChannel[]) : []) { const f = channelFact(c, this.guild); if (f) this.chans.set(String(c.id), f); }
+      this.since = t; this.lastAck = t;
       if (this.fatal) this.clearFail();
       if (this.presence) {
         // The opening picture lists everyone who is not offline. Only the watched are kept; a watched member missing from it is offline.
@@ -249,6 +260,13 @@ export class GatewayRoom {
       for (const id of asked) if (!seen.has(id) && (this.watch.get(id) ?? 0) > t) this.facts.set(id, { id, app: null, live: false, at: t });
     } else if (m.t === 'VOICE_STATE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
       if (this.ready) this.notify(applyVoice(this.voice, d as RawVoice));
+    } else if ((m.t === 'CHANNEL_CREATE' || m.t === 'CHANNEL_UPDATE') && String(d.guild_id ?? '') === this.guild) {
+      // Someone renamed, resized or locked a room in Discord itself (or this is the echo of what Opus just did).
+      const id = String(d.id ?? ''), f = channelFact(d as RawChannel, this.guild);
+      if (f && !sameFact(this.chans.get(id), f)) { this.chans.set(id, f); this.notify([id]); }
+    } else if (m.t === 'CHANNEL_DELETE' && String(d.guild_id ?? '') === this.guild) {
+      const id = String(d.id ?? '');
+      if (this.chans.delete(id)) { this.gone.add(id); if (this.gone.size > 200) this.gone = new Set([...this.gone].slice(-100)); this.notify([id]); }
     } else if (m.t === 'GUILD_DELETE' && String(d.id ?? '') === this.guild) {
       this.ready = false; this.voice.clear(); this.notify(null);
     }

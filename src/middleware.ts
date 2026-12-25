@@ -76,7 +76,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   // Two playgrounds show their own screens in frames: those pages alone, on previews and local builds, from this site only.
   const framed = (ctx.url.pathname === '/lab/identity/frame' || ctx.url.pathname === '/lab/interactions/stage') && labOpen(ctx.url.pathname, ctx.request.method, env?.SITE_ENV);
   res.headers.set('x-frame-options', framed ? 'SAMEORIGIN' : 'DENY');
-  res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
+  res.headers.set('permissions-policy', 'camera=(), microphone=(self), geolocation=(self)');
   if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');
   return res;
 });

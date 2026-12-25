@@ -19,6 +19,9 @@ import { unreadNotices } from '@/server/notify';
 import { discover } from '@/server/discover';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
+import { quickState } from '@/server/quick-actions';
+import { homeHtml } from '@/lib/quick-actions-html';
+import { actionIcon } from '@/lib/quick-actions';
 import '@/styles/app.css';
 import '@/styles/home.css';
 import '@/styles/feed.css';
@@ -34,13 +37,14 @@ const t = Date.now();
 const asked = Astro.url.searchParams.get('tab');
 const tab = asked === 'following' || asked === 'saved' ? asked : 'for-you';
 const none: FeedPage = { items: [], next: null };
-const [page, d, me, waiting, live] = await Promise.all([
+const [page, d, me, waiting, live, quick] = await Promise.all([
   (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
   discover(env, user, t).catch(() => null),
   env.DB.prepare("SELECT photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; status: string }>().catch(() => null),
   unreadNotices(env.DB, user.id).catch(() => 0),
   // Who is on Opus now, above the tabs (Bogo 2026-12-23). Saved is a list of its own and does not carry it.
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
+  quickState(env, user).catch((e) => { console.error('quick actions', e); return null; }),
 ]);
 // Preview and local builds only: ?online=many|one|none shows labelled example people (null everywhere else).
 const example = onlineFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
@@ -68,7 +72,8 @@ const EMPTY = {
 };
 const ERR = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Something went wrong on our side.</p><div class="state__acts"><a class="btn-app" href="/account/world">Try again</a></div></div>';
 const TABS = [{ k: 'for-you', t: 'For You' }, { k: 'following', t: 'Following' }];
-const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+// New post stays one press on phones; a pencil, so it is never taken for the plus beside the bar (every action).
+const PEN = actionIcon('post');
 ---
 <BaseLayout title="Home" noindex assistant={false} hideFooter>
   <section class="app">
@@ -90,7 +95,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
             <div class="fd-tabs__l" role="tablist" aria-label="Feed">
               {TABS.map((x) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={tab === x.k ? 'true' : 'false'} tabindex={tab === x.k ? 0 : -1} data-feed-tab={x.k}>{x.t}</button>)}
             </div>
-            {canPost && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PLUS} />}
+            {canPost && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PEN} />}
           </div>
         )}
         {tab !== 'saved' && (canPost
@@ -109,6 +114,7 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
       </div>
 
       <aside class="fd__side" aria-label="Around Opus">
+        {quick && <section class="fd-sec qa-home" aria-labelledby="qa-home-h" data-qa-home data-state={JSON.stringify(quick)} hidden={!quick.pins.length} set:html={homeHtml(quick)} />}
         {sessions.length > 0 && (
           <section class="fd-sec">
             <h2>Sessions</h2>

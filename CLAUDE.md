@@ -56,6 +56,12 @@ Each destination has one job. Nothing gets a top-level place for being planned; 
 - Evidence, not claims: real rendered screenshots before and after, empty / partial / full states, dark and light; say what is a real device and what is emulation.
 - Lessons from the 2026-12-13 desktop review: a scroll container widens with any child wider than it (`overflow-y: auto` makes x auto too), so oversized decoration needs `overflow-x: clip` on its own card; in a flex column only the scroller may shrink (`.world__panel > :not(.wp__results, .wg) { flex-shrink: 0 }`); anything fixed beside the member rail is measured from `--rail-w`; a loading state waits for the final layout (the city is applied before the first render, late blocks wait for `data-loaded`); the desktop World card is an overview that fits its height (`fitPreview` steps `pv--fit1..4`), deeper sections (`pv__sec--deep`) live on the full profile.
 
+## UX principles (Bogo 2026-12-25, permanent; every surface, Discord included)
+- **The standard is `docs/interaction-standards.md`**: his nine principles (familiar, fewer decisions, easy to reach, one thing stands out, answer at once, meaningful groups, honest progress, craft, a good ending) and the **nine questions** to answer on the rendered screen in every browser check and design review. They are heuristics, never a reason to add a feature.
+- **Creative outcomes outrank looks, motion and psychology**: "walk away with a new collaborator, a better record, a clearer release strategy or an opportunity they didn't have before."
+- **Progress is a count of real things.** No percentages of completeness, streaks, invented urgency or reminders; optional says so. `src/lib/first-steps.ts` (Your Opus) is the example: put away for good through `/api/guide`, gone when done.
+- Every finished moment has one restrained confirmation and one natural next action. The Session recap is explored, not built: `docs/session-recap.md`. The audit: `docs/ux-audit-2026-12-25.md`.
+
 ## The maturation standard (Bogo 2026-12-12: "elevate how Opus feels"; thread "Mature Opus into a finished app")
 Bogo: polish is not small adjustments. Opus must read as a finished, established consumer app, native to each device. "Minimalism is intentionality", not small type, empty space or everything in a box. Brand identity is unchanged (black and white, system font, wordmark, real content only); layouts, components and composition may be reconsidered.
 - **Type has presence.** One page title per page: `.pg-title` (or `.app__title`), 32px on phones up to 44px on desktop, weight 700 (`--fw-display`). Section headings `--fs-head` (24, 600). Body is `--fs-body` (16); secondary `--fs-sub` (14); captions `--fs-meta` (13). Nothing under 13px except the 11px tab-bar labels. No tracked-caps label above a title or as a section heading (use a real heading in sentence case); caps are for tiny status tags only.
@@ -271,6 +277,26 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Simulated Discord for tests**: `DISCORD_API_MOCK` (loopback only) with `scripts/qa-sessions/mock-discord.mjs` (REST and the Gateway); `verify-live.mjs` (124 checks, `SLEEP=1` adds the nine-minute go-to-sleep check), `shoot-live.mjs`. Never verified against real Discord.
 - Bogo 2026-12-15 05:05Z: "no more making previews. Push everything to production." Sign-in, access, privacy and payment changes still get an independent review first.
 
+## Sessions as a studio, run from Opus (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/sessions-studio.md`)
+- His words: starting should feel like "entering your own creative studio", "an Xbox party, combined with the refinement of a premium native Apple application"; "The technology should be invisible to the user"; "Never display a successful action that Discord hasn't confirmed." Where it differs from the Sessions text above, this wins.
+- **Creation and the room are one screen**: `StartSession.astro` becomes the room in place (`src/lib/room-html.ts` draws it for the page, the script and the playground; `room.css`; `session-start.ts`, `session-room.ts`). Who may do what is `roomView` in `src/server/session-room.ts`, rules in `src/lib/room-view.ts` and `session-room.ts`.
+- **Controls** (`src/server/session-control.ts`, host only, checked in the database): lock, size, rename, invite, remove, mute, make host, end. Discord answers first, then Opus records it. Changes made in Discord are followed, unless the look is older than Opus's own last change.
+- **Never add a Discord call the member waits for when starting**: facts are warmed while the start screen is open, the channel is one call, everything else runs after the answer.
+- The bot speaks only for lock, unlock, size and new host: silent, no mentions, one line edited rather than repeated. It never sends a direct message.
+- No speaking indicators: Opus cannot hear a call. A removed person returns only when the host lets them in. Opus lifts only its own mutes.
+- Playground `/lab/sessions` (**Bogo chose Studio light**, 2026-12-25, by card; Party and Cover are reference only, do not bring them into the product). My other choices are listed in the doc, unconfirmed.
+- Simulated Discord only; run `verify-studio.mjs` and `verify-live.mjs` one after the other, never together.
+
+## Studios, clocks and scheduling (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/scheduling-and-clocks.md`)
+- His words: "Selecting a studio should never imply a confirmed reservation without an actual booking"; "respect location privacy and never expose information a creative hasn't chosen to share"; "every interaction within Opus should feel designed, down to selecting the minute a session starts."
+- **One control for a day and a time**: `WhenPicker.astro` + `mountWhen` (`src/scripts/when.ts`, rules `src/lib/when.ts`). Never a bare `type="date"`, `time` or `datetime-local` field again.
+- **One way to say a place's time**: an element with `data-clock` and `fillClocks` (`src/scripts/clock.ts`, rules `src/lib/clock.ts`). Zones come from `zoneAt` (`src/lib/tz-any.ts`), never a stored offset.
+- **A person's clock follows the city they show, nothing else** (`publicClock`): region only or hidden = no city, no clock. Never from a device or "Now in".
+- The studio finder lists what World lists. Choosing never books, and the form says so.
+- **World Clock is a playground only** (`/lab/clock`, kept in the browser). Nothing in World links to it until he picks.
+- My choices, unconfirmed: 7 PM and two hours as the first answer, five-minute wheels, the profile card's time only when it differs from yours, 12 cities.
+- Checks: `scripts/qa-sessions/verify-place.mjs`. Chromium only.
+
 ## Sign-in family: Glass and Horizon (Bogo 2026-12-15, his final pick; thread "Refine sign-in with the World globe")
 - "The sign-in page is the first glimpse of the world. Signing in is entering it." **Glass and Horizon is Opus's signature authentication design language** (his words): keep it for these screens and future brand applications, and **do not spread glass effects through the main platform**.
 - `AuthFrame.astro` (sign-in, sign-up, invitation, forgot / reset, verify) is one centred pane of glass over World's planet. In the pane: the Opus symbol (64px, 56 on phones), one heading ("Sign in to Opus" on `/sign-in`; "Join Opus" with "Enter your invitation code to get started." on invitation sign-up), the form. **No brand statement on these screens** ("The future is in the making." stays on the entrance and elsewhere), no second column.
@@ -441,6 +467,15 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - A look is data: `src/lib/look.ts` (values, `tests/look.test.ts`) read by `src/styles/look.css`, served only by the playground and to a preview browser with the `opus_look` cookie. Never import `look.css` in a product page.
 - Shared rules that do apply now: **no underline on a control, name or navigation item** (`tests/no-underlines.test.ts`; only links inside a sentence); tabs are `.tabs` with the one gliding surface (`tab-lens.ts`, `--tab-*`), never a line under a tab; "See all" is `.see-all`; the third action is `.btn-app--quiet`; a Session in a message is `inviteHtml` (`src/lib/session-invite.ts`), whose action is always one the server would accept.
 
+## Quick Actions (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/quick-actions.md`)
+- His rule: someone who knows what they want to do begins it "within one or two interactions". "Only expose functioning, authorized actions." Never skip consent, publication review or payment confirmation.
+- **One list**: `src/lib/quick-actions.ts`. Home, Create, the phone sheet, Cmd/Ctrl+K and later the Discord bot all read it. A new thing to make or start is an entry there, never a row written into one menu. An action that cannot work for this member is left out.
+- **Places**: Home's right column above Creatives to follow (two by two and monochrome, his pick 2026-12-25 by card; the list and the coloured icons are deleted, do not bring them back), the Create circle (every action, pinned first), a round plus beside the phone tab bar, and the existing search. Do not add another menu of actions.
+- **Pins**: up to four, KV `qa:v1:<userId>`, defaults by Primary Specialty, saved by themselves.
+- A chosen or recorded file waits on the device (`hand-off.ts`) and is uploaded only by the ordinary publish.
+- My choices, unconfirmed: Start session begins as Invite only (the ordinary `/sessions/new` still begins Public); four pins; the plus stands beside the tab bar; the pencil on Home's phone tabs stays, because removing it cost a press.
+- Checks: `scripts/qa-actions/verify.mjs`, `count.mjs`. Chromium only; the microphone header change needs independent review before production.
+
 ## The Opus Discord as part of Opus (Bogo 2026-12-24; built, NOT in production until he approves; no migration; full detail `docs/discord-ecosystem.md`)
 - His words: "We don't have nearly enough roles. Onboarding is only directed at as if this was only a Discord platform... make it easy to sign up from within the Discord as well". Identity, work and Sessions live on Opus; conversation, voice and talks live in Discord.
 - **The live server is his**: never create, rename or delete a role or channel, post, or message anyone without his explicit yes. Opus code never deletes or edits an existing one; changes are single presses by an admin on `/account/access/discord`, which otherwise only reads.
@@ -501,10 +536,13 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
-- 2026-12-25 (9:34 PM CT the evening before): Bogo gave discretion over which interactions ship, plus an addendum on glass, a bending tab bar, a stretching selection, button states, shared elements and progress rings. Built on the preview (Part 1, "Motion and interaction system", the second pass). My choices: the bending bar stays in the playground; the home-screen icon fills its shape; glass values.
+- 2026-12-25 (1:40 AM CT): Bogo asked for studios in the Session form, local times in World, a World Clock and a new scheduler. Built on a preview (Part 1, "Studios, clocks and scheduling"); the saved World Clock stays a playground, by his order of priority.
+- 2026-12-25 (5:41 AM UTC): Bogo's Start Session and "Seamless Discord Control" brief. Built on a preview with three directions (Part 1, "Sessions as a studio, run from Opus"). He chose Studio light the same day; still preview only.
+- 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). He picked A, two by two, for Home the same day; still preview only.
+- 2026-12-25: Bogo's nine UX principles and nine questions made permanent (Part 1, "UX principles"). Built with the audit, PREVIEW ONLY: First steps on Your Opus, setup steps that name only what this person will meet, "Choose who can hear" after a first private Sound, an ended Session's wording and Message. My choices, unconfirmed: the five steps and their words, First steps living on Your Opus rather than Home.
 - 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.
 - 2026-12-24 (9:31 PM CT): Bogo chose A, Monochrome, for the side bar (my recommendation was F). The rose, teal and tile drawings in the entry below are therefore not used. Preview only.
-
+- 2026-12-25 (9:34 PM CT the evening before): Bogo gave discretion over which interactions ship, plus an addendum on glass, a bending tab bar, a stretching selection, button states, shared elements and progress rings. Built on the preview (Part 1, "Motion and interaction system", the second pass). My choices: the bending bar stays in the playground; the home-screen icon fills its shape; glass values.
 - 2026-12-24 (7:26 PM CT): Bogo's side bar direction and colour briefs: Phosphor and the 220px bar as the working approved direction, red badges, Connections out of the bar, circular Create, five colour variations and a sixth; "Do not deploy to production." Part 1, "Visual identity". My choices: rose for Sessions and teal for Messages (so neither reads as live red or online green), the drawings on the tiles, `#e22e2c` for the badge (his two reds do not reach 4.5:1 under white numbers), the preview wearing the look by default.
 
 - 2026-12-24 (6:42 PM CT): Bogo: C for the app, Soft Graphite B for the side bar, new icons and type to compare, and a radial Create to evaluate; "Do not deploy to production." Built on the preview (Part 1, "Visual identity"). My choices: the glyphs, Instrument Sans as the fourth typeface, the fan only on the closed bar.

@@ -135,5 +135,3 @@ html[data-theme='light'] .mo-coin { --coin: #f1f1f2; --coin-hi: #fff; --coin-edg
 .oc-tick path { stroke-dasharray: 1 2; }
 
 /* Session started: one red rule under the title, drawn once. */
-.mo-rule { position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; border-radius: 1px; background: var(--now); transform-origin: left center; pointer-events: none; }
-.os__title:has(.mo-rule) { position: relative; }

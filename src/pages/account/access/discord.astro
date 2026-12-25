@@ -10,7 +10,7 @@ import { guildId, linkOn } from '@/server/discord-link';
 import { readServer, serverSettings } from '@/server/discord-ecosystem';
 import { MAPPABLE, whyNotGive, type Capacity, type Compared } from '@/lib/discord-ecosystem';
 import { ONBOARDING, ROLES, STANDARDS } from '@/data/discord-server';
-import { BOT_NEEDS } from '@/lib/session-room';
+import { BOT_EXTRAS, BOT_NEEDS } from '@/lib/session-room';
 import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
@@ -31,7 +31,7 @@ const texts = srv ? srv.channels.filter((c) => c.type === 0) : [];
 const suggested = (key: string) => srv?.diff.roles.find((r) => r.key === key) ?? null;
 // What an admin can copy and hand over: names and structure only. No messages, no people.
 const copy = srv ? JSON.stringify({ server: srv.name, members: srv.members, verification: srv.verification, bots: srv.bots, roles: [...srv.roles].sort((a, b) => b.position - a.position).map((r) => ({ name: r.name, position: r.position, app: !!r.managed, permissions: r.permissions })), channels: srv.channels.map((c) => ({ name: c.name, type: c.type, under: srv.channels.find((x) => x.id === c.parent_id)?.name ?? '', closed: (c.permission_overwrites ?? []).some((o) => o.id === guild && (BigInt(o.deny) & 1024n) !== 0n) })), onboarding: srv.onboarding }) : '';
-const needs = srv ? BOT_NEEDS.map((n) => ({ name: n.name, why: n.why, ok: (srv.botPowers & n.bit) !== 0n })) : [];
+const needs = srv ? [...BOT_NEEDS, ...BOT_EXTRAS].map((n) => ({ name: n.name, why: n.why, ok: (srv.botPowers & n.bit) !== 0n })) : [];
 ---
 <BaseLayout title="Discord server" noindex assistant={false} hideFooter>
   <section class="app">

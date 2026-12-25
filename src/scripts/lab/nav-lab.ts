@@ -11,6 +11,7 @@ import { BOX, FAMILIES, FIT, type Family, type IconKey } from '@/data/lab/nav-ic
 import { TILE_ART } from '@/data/lab/tile-art';
 import { arc } from '@/lib/fan';
 import { motion } from '@/lib/motion';
+import { gridStep } from '@/lib/quick-actions-html';
 
 const root = document.documentElement, rail = document.querySelector<HTMLElement>('#app-rail');
 const on = () => root.dataset.lkBar === 'b';
@@ -45,6 +46,8 @@ function icons() {
 const btn = rail?.querySelector<HTMLButtonElement>('[data-rail-create]') ?? null;
 const source = document.querySelector<HTMLElement>('#rail-create');
 const keyOf = (el: Element): IconKey => { const h = el.getAttribute('href') ?? ''; return el.matches('[data-create-post]') ? 'post' : /^\/(sounds|demos)/.test(h) ? 'sounds' : h.startsWith('/works') ? 'work' : h.startsWith('/sessions') ? 'sessions' : 'opp'; };
+/** A row that is a Quick Action carries its own icon (src/lib/quick-actions.ts, the same family); it is copied, not redrawn. */
+const own = (el: Element) => { const svg = el.querySelector<SVGElement>('svg.qa-ic')?.cloneNode(true) as SVGElement | undefined; if (svg) { svg.setAttribute('class', 'nv'); svg.style.cssText = '--nb:256;--ns:1;--nx:0%;--ny:0%'; } return svg ?? icon(keyOf(el)); };
 const EDGE = 12;
 let box: HTMLElement | null = null, openedAt = 0;
 const num = (v: string, d: number) => { const n = parseFloat(getComputedStyle(root).getPropertyValue(v)); return Number.isFinite(n) ? n : d; };
@@ -63,7 +66,7 @@ function open(focusIn: boolean) {
     return;
   }
   close(false, true); document.querySelectorAll('.nvm').forEach((x) => x.remove()); // one on its way out would show twice
-  const rows = [...source.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => ({ el, key: keyOf(el), name: el.querySelector('span')!.textContent! })).filter((x) => !x.el.hidden);
+  const rows = [...source.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => ({ el, name: el.querySelector('span')!.textContent! })).filter((x) => !x.el.hidden);
   // The plus is what everything opens from, wherever it stands in the button.
   const p = btn.querySelector('svg')!.getBoundingClientRect(), b = btn.getBoundingClientRect(), R = rail.getBoundingClientRect();
   const cx = p.left + p.width / 2, cy = b.top + b.height / 2, narrow = R.width < 120, want = root.dataset.lkOpen;
@@ -72,9 +75,9 @@ function open(focusIn: boolean) {
   const m = (box = document.createElement('div'));
   m.className = 'nvm nvm--' + (fan ? 'fan' : 'menu'); m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Create'); m.id = 'nv-create';
   if (fan) { const shade = document.createElement('i'); shade.className = 'nvm__shade'; m.append(shade); }
-  for (const { el, key, name } of rows) {
+  for (const { el, name } of rows) {
     const it = document.createElement('button'), disc = document.createElement('span'), label = document.createElement('span');
-    it.type = 'button'; it.setAttribute('role', 'menuitem'); it.tabIndex = -1; disc.append(icon(key)); label.textContent = name; it.append(disc, label);
+    it.type = 'button'; it.setAttribute('role', 'menuitem'); it.tabIndex = -1; disc.append(own(el)); label.textContent = name; it.append(disc, label);
     it.addEventListener('click', () => { close(false); el.click(); });
     m.append(it);
   }
@@ -113,21 +116,21 @@ function open(focusIn: boolean) {
  * the circle outward, so nothing is laid out while it moves and the button never leaves where it was pressed: it is the
  * same circle, now a close control, at the foot of the menu. Up from the button, inside the window.
  */
-function grow(rows: { el: HTMLElement; key: IconKey; name: string }[], b: DOMRect, R: DOMRect, narrow: boolean, cx: number, cy: number) {
+function grow(rows: { el: HTMLElement; name: string }[], b: DOMRect, R: DOMRect, narrow: boolean, cx: number, cy: number) {
   const PAD = 6, D = b.height, r = D / 2;
   const m = (box = document.createElement('div')), skin = document.createElement('div'), lift = document.createElement('i'), list = document.createElement('div'), x = document.createElement('button');
   m.className = 'nvm nvm--grow'; skin.className = 'nvg'; lift.className = 'nvg__lift'; list.className = 'nvg__list'; x.className = 'nvg__x';
   list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Create'); list.id = 'nv-create';
-  for (const { el, key, name } of rows) {
+  for (const { el, name } of rows) {
     const it = document.createElement('button'), pic = document.createElement('span'), label = document.createElement('span');
-    it.type = 'button'; it.setAttribute('role', 'menuitem'); it.tabIndex = -1; pic.append(icon(key)); label.textContent = name; it.append(pic, label);
+    it.type = 'button'; it.setAttribute('role', 'menuitem'); it.tabIndex = -1; pic.append(own(el)); label.textContent = name; it.append(pic, label);
     it.addEventListener('click', () => { close(false); el.click(); });
     list.append(it);
   }
   x.type = 'button'; x.tabIndex = -1; x.setAttribute('aria-label', 'Close'); x.append(icon('plus'));
   x.addEventListener('click', () => { if (performance.now() - openedAt > 260) close(true); });
   skin.append(list, x); m.append(lift, skin); document.body.append(m);
-  const W = narrow ? 212 : Math.round(R.width - 16), left = narrow ? Math.round(cx - r - PAD) : Math.round(R.left + 8), foot = Math.round(cy + r + PAD);
+  const W = 396, left = narrow ? Math.round(cx - r - PAD) : Math.round(R.left + 8), foot = Math.round(cy + r + PAD);
   m.style.width = W + 'px'; m.style.left = left + 'px'; list.style.maxHeight = foot - EDGE - D - 3 * PAD + 'px'; x.style.width = x.style.height = D + 'px'; x.style.marginLeft = cx - r - left + 'px';
   const H = m.offsetHeight; m.style.top = foot - H + 'px';
   const T = num('--lk-bMs', 240), anims: Animation[] = [], opt = (o: KeyframeAnimationOptions): KeyframeAnimationOptions => ({ duration: T, fill: 'both', ...o });
@@ -193,7 +196,7 @@ if (rail && btn && source) {
     const list = items(), i = list.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(true); return; }
     if (e.key === 'Tab') { close(true); return; } // focus is back on Create, and Tab goes on from there
-    const n = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? (i + 1) % list.length : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? (i <= 0 ? list.length : i) - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey ? list.findIndex((x) => x.textContent!.toLowerCase().startsWith(e.key.toLowerCase())) : -1;
+    const n = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey ? list.findIndex((x) => x.textContent!.toLowerCase().startsWith(e.key.toLowerCase())) : gridStep(e.key, i, list.length);
     if (n < 0) return;
     e.preventDefault(); e.stopImmediatePropagation(); list[n]!.focus();
   }, true);
