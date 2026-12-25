@@ -50,7 +50,7 @@ const linkMember = (h, extra) => { kvPut('dc:u:' + UID(h), linkDoc(h, extra)); k
 const ctl = async (p, body = {}) => (await fetch(MOCK + '/__ctl/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
 const mockState = async () => (await fetch(MOCK + '/__ctl/state', { method: 'POST' })).json();
 const voice = (h, channel, extra = {}) => ctl('voice', { user: DC[h], channel, ...extra });
-const voiceChannels = (st) => st.channels.filter((c) => c.type === 2);
+const voiceChannels = (st) => st.channels.filter((c) => c.type === 2 && !/lobby/i.test(c.name));
 
 // ---- the listener (Discord Gateway, simulated by the mock) ----
 const gwCtl = async (body = {}) => (await fetch(MOCK + '/__ctl/gateway', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();

@@ -18,6 +18,7 @@ import { mediaUrl } from './profiles';
 import { reconcile } from './session-control';
 import type { SessionUser } from './session';
 import { activityOpen, invisibleUsers, liveStatus } from './status';
+import { publicClock } from './clock-of';
 import { now, str } from './util';
 
 const onDiscord = (u: string | null) => !!u && /^https:\/\/(discord\.gg|(www\.)?discord\.com)\/[\w\-/?=&.%]+$/.test(u);
@@ -57,7 +58,7 @@ export async function roomView(env: Env, user: SessionUser | null, id: string, c
   const people = mergePeople(s.host, seat.going, call, user?.id ?? null, may);
   const url = hasCall && !needs ? seat.address : null, noRoom = host && s.remote && discord && seat.address === DISCORD_INVITE;
   return {
-    id: s.id, href: s.href, title: s.title, note: s.note, lookingFor: s.lookingFor, when: s.when, startAt: s.startAt,
+    id: s.id, href: s.href, title: s.title, note: s.note, lookingFor: s.lookingFor, when: s.when, startAt: s.startAt, endAt: s.endAt, timezone: s.timezone,
     state: s.status === 'canceled' ? 'canceled' : s.past ? 'ended' : live ? 'live' : 'soon',
     role: seat.role === 'accepted' ? 'in' : seat.role === 'requested' ? 'asked' : seat.role, signedIn: !!user,
     remote: s.remote, private: s.inviteOnly, locked: lock, city: s.city, studio: studio ? { name: studio.name, href: '/studios/' + studio.handle } : s.studio ? { name: s.studio, href: null } : null,
@@ -93,22 +94,22 @@ function mergePeople(h: { userId: string; handle: string; name: string; photo: s
  * made a Session with lately. Nobody blocked, removed, already in or already invited. `on` is only what the Online row
  * would already show this member (invisible people are simply not marked).
  */
-export async function likelyPeople(env: Env, user: SessionUser, sessionId: string | null, max = 18): Promise<{ handle: string; name: string; photo: string | null; on: boolean }[]> {
+export async function likelyPeople(env: Env, user: SessionUser, sessionId: string | null, max = 18): Promise<{ handle: string; name: string; photo: string | null; on: boolean; city: string | null; tz: string | null }[]> {
   const db = env.DB, inv = await invitesReady(db);
   if (!inv) return [];
   const [{ results }, hidden, all, unseen] = await Promise.all([
     db.prepare(`WITH mine AS (SELECT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END AS u, MAX(coalesce(responded_at, created_at)) AS at
           FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted' GROUP BY 1),
         shared AS (SELECT j.user_id AS u, MAX(s.start_at) AS at FROM open_sessions s JOIN open_session_joins j ON j.session_id = s.id AND j.status = 'accepted' WHERE s.host_user_id = ?1 GROUP BY 1)
-      SELECT m.u, p.id AS pid, p.handle, p.display_name, p.photo_key FROM mine m
+      SELECT m.u, p.id AS pid, p.handle, p.display_name, p.photo_key, p.place_id, p.location_visibility FROM mine m
         JOIN profiles p ON p.owner_user_id = m.u AND p.kind = 'musician' AND p.status = 'published' LEFT JOIN shared h ON h.u = m.u
       WHERE m.u != ?1
         AND NOT EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = ?2 AND j.user_id = m.u AND j.status IN ('requested', 'accepted'))
         AND NOT EXISTS (SELECT 1 FROM open_session_invites i WHERE i.session_id = ?2 AND i.user_id = m.u)
-      ORDER BY h.at DESC NULLS LAST, m.at DESC LIMIT 80`).bind(user.id, str(sessionId, 40)).all<{ u: string; pid: string; handle: string; display_name: string; photo_key: string | null }>(),
+      ORDER BY h.at DESC NULLS LAST, m.at DESC LIMIT 80`).bind(user.id, str(sessionId, 40)).all<{ u: string; pid: string; handle: string; display_name: string; photo_key: string | null; place_id: string | null; location_visibility: string | null }>(),
     hiddenOwners(env, user.id), liveStatus(env).catch(() => null), invisibleUsers(env).catch(() => null),
   ]);
   const on = new Set(all?.online ?? []);
-  return results.filter((r) => !hidden.has(r.u)).map((r) => ({ handle: r.handle, name: r.display_name, photo: mediaUrl(r.photo_key) ?? null, on: on.has(r.pid) && !!unseen && !unseen.has(r.u) }))
+  return results.filter((r) => !hidden.has(r.u)).map((r) => ({ handle: r.handle, name: r.display_name, photo: mediaUrl(r.photo_key) ?? null, on: on.has(r.pid) && !!unseen && !unseen.has(r.u), ...publicClock(r.place_id, r.location_visibility) }))
     .sort((a, b) => Number(b.on) - Number(a.on)).slice(0, max);
 }

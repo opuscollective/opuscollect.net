@@ -4,21 +4,26 @@
  * the moment the server has made it. No page load in between, and nothing waits for the animation.
  */
 import { keepForm } from '@/scripts/interact/drafts';
+import { localDay } from '@/lib/booking-time';
 import { esc } from '@/lib/html';
+import { clockText, dayName } from '@/lib/when';
 import { facePic } from '@/lib/person';
 import { roomIcon as ic } from '@/lib/room-icons';
 import { ROOM_MAX, ROOM_MIN } from '@/lib/session-room';
 import type { RoomView } from '@/lib/room-view';
+import { fillClocks } from '@/scripts/clock';
+import { studioCard, studioPreview, studioRow, type Studio, type StudioInfo } from '@/scripts/studio-pick';
+import { mountWhen } from '@/scripts/when';
 import { fluid, mountRoom, picker, roomApi, sheet, wireStepper, type Pick, type Room, type RoomApi } from './session-room';
 
-type Studio = { id: string; name: string; city: string; photo: string | null };
 type Seed = { id: string; closed: boolean; requestId: string | null; invite: Pick | null };
 type Created = { ok: boolean; id?: string; href?: string; error?: string; field?: string; moved?: boolean; room?: RoomView | null };
-export interface StartApi extends RoomApi { create(body: Record<string, unknown>): Promise<Created>; studios(q: string): Promise<Studio[]> }
+export interface StartApi extends RoomApi { create(body: Record<string, unknown>): Promise<Created>; studios(q: string, placeId: string): Promise<Studio[]>; studio(id: string): Promise<StudioInfo | null> }
 export const startApi: StartApi = {
   ...roomApi,
   async create(body) { const r = await fetch('/api/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { ok: r.ok, ...((await r.json().catch(() => ({}))) as object) } as Created; },
-  async studios(q) { return ((await (await fetch('/api/sessions?studios=' + encodeURIComponent(q), { credentials: 'same-origin' })).json()) as { studios?: Studio[] }).studios ?? []; },
+  async studios(q, placeId) { return ((await (await fetch('/api/sessions?' + new URLSearchParams({ studios: q, place: placeId }), { credentials: 'same-origin' })).json()) as { studios?: Studio[] }).studios ?? []; },
+  async studio(id) { const r = await fetch('/api/world/' + encodeURIComponent(id), { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as StudioInfo) : null; },
 };
 
 /** The same thing in two places: `to` travels from where `from` was. */
@@ -46,15 +51,21 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   title.addEventListener('blur', () => { title.value = title.value.replace(/\bsession(s?)\b/g, 'Session$1'); grow(); });
   grow();
 
+  // ---- When: one line, already answered. An online Session keeps the clock of the host's own city, a studio keeps its own.
+  const home = { tz: form.dataset.tz || undefined, place: form.dataset.tzPlace || null };
+  const when = mountWhen($('[data-when-picker]')!, { tz: home.tz, place: home.place, changed: () => { say(''); tick(); } });
+  let there: { tz: string; place: string } | null = null;
+  const clocks = () => { const z = remote() ? null : there; when.zone(z?.tz ?? home.tz ?? when.tz(), z ? z.place : home.place); when.others([...invited.values()].filter((p) => p.tz).map((p) => ({ tz: p.tz!, place: p.city, name: p.name.split(' ')[0] }))); };
+
   // ---- Online or in person: the same screen, two places.
   const tick = () => {
     const r = remote(), later = !now();
     form.querySelectorAll<HTMLElement>('[data-only]').forEach((e) => { e.hidden = e.dataset.only !== (r ? 'remote' : 'place'); });
-    const when = $('[data-when]')!; when.hidden = !later;
+    const box = $('[data-when]')!; box.hidden = !later;
     // The date stands on the screen for a place, and inside the options for a call that starts later.
-    const home = r ? $('[data-when-later]')! : $('[data-when-place]')!; if (when.parentElement !== home) home.append(when);
-    const people = Number(val('people')) || 5, day = val('date') ? new Date(val('date') + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-    $('[data-sum]')!.textContent = [radio('visibility') === 'invite' ? 'Invite only' : 'Anyone can ask', `${people} people`, ...(r ? [later ? day || 'Later' : 'Now'] : [])].join(' · ');
+    const at = r ? $('[data-when-later]')! : $('[data-when-place]')!; if (box.parentElement !== at) at.append(box);
+    const people = Number(val('people')) || 5, w = when.value(), day = `${dayName(w.day, localDay(Date.now(), when.tz()), true)}, ${clockText(w.start)}`;
+    $('[data-sum]')!.textContent = [radio('visibility') === 'invite' ? 'Invite only' : 'Anyone can ask', `${people} people`, ...(r ? [later ? day : 'Now'] : [])].join(' · ');
     if (!form.hasAttribute('data-starting')) go.querySelector('span')!.textContent = now() ? 'Start Session' : 'Open Session';
   };
   form.addEventListener('input', tick); form.addEventListener('change', tick);
@@ -63,7 +74,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     form.querySelectorAll('[data-kind-to]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     const u = new URL(location.href); if (b.dataset.kindTo === 'place') u.searchParams.set('kind', 'place'); else u.searchParams.delete('kind');
     if (api.live) history.replaceState(history.state, '', u.pathname + u.search);
-    tick(); if (!remote()) studios?.();
+    clocks(); tick(); if (!remote()) studios?.();
   }));
 
   // ---- Who: the people most likely wanted are one tap away; anyone else is a search away.
@@ -79,39 +90,65 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
         // Changed where it stands, so the face under the finger never moves away from it.
         const b = li.firstElementChild as HTMLElement, was = invited.has(p.handle);
         if (was) invited.delete(p.handle); else invited.set(p.handle, p);
-        b.setAttribute('aria-pressed', String(!was)); b.setAttribute('aria-label', (was ? 'Invite ' : 'Invited: ') + p.name); tick();
+        b.setAttribute('aria-pressed', String(!was)); b.setAttribute('aria-label', (was ? 'Invite ' : 'Invited: ') + p.name); clocks(); tick();
       });
       return li;
     }));
   };
   if (seed?.invite) invited.set(seed.invite.handle, seed.invite);
   if (talk) invited.set(talk.invite.handle, talk.invite);
-  drawPeople();
+  drawPeople(); clocks();
   $('[data-find]')?.addEventListener('click', () => {
     const d = sheet('Invite', '<div data-pick></div>');
-    picker(d.querySelector('[data-pick]')!, api, null, (p, b) => { invited.set(p.handle, p); b.textContent = 'Added'; b.disabled = true; drawPeople(); tick(); }, (h) => invited.has(h));
+    picker(d.querySelector('[data-pick]')!, api, null, (p, b) => { invited.set(p.handle, p); b.textContent = 'Added'; b.disabled = true; drawPeople(); clocks(); tick(); }, (h) => invited.has(h));
   });
 
-  // ---- Where, in person: a studio on Opus, or a place typed by hand.
-  const sBox = $('[data-studios]'), manual = $('[data-manual]');
+  // ---- Where, in person: the studios of the chosen city are already there; typing searches every studio on Opus; anything
+  // else typed is a private place. Choosing a studio brings its city and its clock with it. It never books the studio.
+  const placeBox = $('[data-place]'), q = $<HTMLInputElement>('[data-studio-find]');
   let studios: (() => void) | null = null;
-  if (sBox && manual) {
-    const q = sBox.querySelector<HTMLInputElement>('input')!, res = sBox.querySelector<HTMLElement>('[data-res]')!, card = $('[data-studio]')!, chosen = $('[data-where]')!;
-    const item = (s: Studio) => `<span class="rs-st__i${s.photo ? '' : ' st-blank'}"${s.photo ? ` style="background-image:url(&quot;${esc(s.photo.replace(/["\\()\s]/g, encodeURIComponent))}&quot;)"` : ''}></span><span class="rs-st__t"><b>${esc(s.name)}</b><small>${esc(s.city)}</small></span>`;
-    const set = (s: Studio | null) => { studio = s; sBox.hidden = !!s; card.hidden = !s; if (s) { manual.hidden = true; card.innerHTML = item(s) + '<button class="btn-app btn-app--soft btn-app--sm" type="button">Change</button>'; card.querySelector('button')!.addEventListener('click', () => { set(null); void run(); }); } chosen.toggleAttribute('data-typed', !manual.hidden); };
-    let n = 0, t = 0, asked = false;
-    const run = async () => {
-      const mine = ++n, term = q.value.trim(), list = await api.studios(term).catch(() => []); if (mine !== n) return;
-      res.replaceChildren(...list.slice(0, 5).map((s) => { const li = document.createElement('li'); li.innerHTML = `<button class="rs-st" type="button">${item(s)}</button>`; li.firstElementChild!.addEventListener('click', () => set(s)); return li; }));
-      // Nothing on Opus to search yet: only the fields that can be filled in are shown.
-      if (!list.length && !term && !studio) { manual.hidden = false; sBox.hidden = true; const other = $('[data-else]'); if (other) other.hidden = true; return; }
-      if (!list.length) { res.innerHTML = '<li class="rm-pick__none">No studio by that name on Opus.</li>'; }
+  if (placeBox && q) {
+    const res = $('[data-res]')!, card = $('[data-studio]')!, address = $<HTMLInputElement>('[data-address]')!, found = $('[data-found]')!, city = $<HTMLInputElement>('[name="placeId"]')!;
+    let n = 0, t = 0, asked = false, own = false;
+    const zone = async () => {
+      const id = city.value, z = studio ? (studio.tz ? { tz: studio.tz, place: studio.city } : null) : await import('@/scripts/clock').then((m) => m.zoneOfPlace(id)).catch(() => null);
+      if (!studio && id !== city.value) return;
+      there = z; clocks();
     };
-    studios = () => { if (!asked) { asked = true; if (!studio) void run(); } };
-    q.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(run, 160); });
-    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); res.querySelector<HTMLElement>('button')?.click(); } });
-    $('[data-else]')?.addEventListener('click', () => { set(null); manual.hidden = !manual.hidden; });
-    const pre = parse<Studio>(sBox.dataset.pre); if (pre) set(pre);
+    const look = async (s: Studio) => { const yes = await studioPreview(s, api.studio, studio?.id === s.id); if (yes) set(s); };
+    const set = (s: Studio | null) => {
+      studio = s; placeBox.hidden = !!s; card.hidden = !s; say('');
+      if (s) {
+        card.innerHTML = studioCard(s); void fillClocks(card);
+        card.querySelector('[data-look]')!.addEventListener('click', () => void look(s));
+        card.querySelector('[data-change]')!.addEventListener('click', () => { set(null); void run(); q.focus(); });
+        if (fluid()) card.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 210, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      }
+      void zone();
+    };
+    const run = async () => {
+      const mine = ++n, term = q.value.trim(), list = own && term ? [] : await api.studios(term, city.value).catch(() => []); if (mine !== n) return;
+      const rows = list.slice(0, term ? 6 : 4).map((s) => {
+        const li = document.createElement('li'); li.className = 'rs-r'; li.innerHTML = studioRow(s);
+        li.querySelector('[data-pick]')!.addEventListener('click', () => set(s)); li.querySelector('[data-look]')!.addEventListener('click', () => void look(s)); return li;
+      });
+      // Not on Opus: it can still be the place, seen only by the people in the Session. The owner can list it.
+      if (term) {
+        const li = document.createElement('li'); li.className = 'rs-r rs-r--own';
+        li.innerHTML = (rows.length ? `<button class="rs-st" type="button" data-own><span class="rs-st__i rs-st__i--ic">${ic('place')}</span><span class="rs-st__t"><b>Use “${esc(term)}”</b><small>A place that isn’t on Opus</small></span></button>` : '')
+          + (rows.length ? '' : '<a class="rs__list" href="/business" target="_blank" rel="noopener">Your studio? List it on Opus</a>');
+        li.querySelector('[data-own]')?.addEventListener('click', () => { own = true; void run(); address.focus(); }); rows.push(li);
+      }
+      res.replaceChildren(...rows); res.hidden = !rows.length; address.hidden = !(term && !list.length);
+      found.textContent = list.length ? `${list.length} ${list.length === 1 ? 'studio' : 'studios'} on Opus` : term ? 'Not on Opus. It will be used as typed.' : '';
+    };
+    studios = () => { if (!asked) { asked = true; if (!studio) { void run(); void zone(); } } };
+    q.addEventListener('input', () => { own = false; clearTimeout(t); t = window.setTimeout(run, 160); });
+    const rows = () => [...res.querySelectorAll<HTMLElement>('button.rs-st')];
+    q.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { const r = rows()[0]; if (r) { e.preventDefault(); r.focus(); } } else if (e.key === 'Enter') { e.preventDefault(); if (q.value.trim()) rows()[0]?.click(); } });
+    res.addEventListener('keydown', (e) => { const l = rows(), i = l.indexOf(document.activeElement as HTMLElement); if (i < 0) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? l[Math.min(l.length - 1, i + 1)] : i ? l[i - 1] : q)!.focus(); } });
+    city.addEventListener('change', () => { if (!city.value) return; void run(); void zone(); });
+    const pre = parse<Studio>(q.dataset.pre); if (pre) { asked = true; set(pre); }
     if (!remote()) studios();
   }
 
@@ -132,12 +169,12 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (form.hasAttribute('data-starting')) return; say('');
     if (val('title').length < 3) { say('Give it a name.'); title.focus(); return; }
-    const typed = !remote() && !studio && !!manual && !manual.hidden;
-    if (!remote() && !studio && !typed) { say('Choose a studio, or somewhere else.'); sBox?.querySelector('input')?.focus(); return; }
-    if (!now() && (!val('date') || !val('time'))) { say('Pick a day and a time.'); if (remote()) opts.showModal(); f(val('date') ? 'time' : 'date')?.focus(); return; }
+    const typed = !remote() && !studio;
+    if (typed && !val('placeId')) { say('Choose the city first.'); $('[data-cf-text]')?.focus(); return; }
+    if (!now() && when.past()) { say('Choose a time that hasn’t passed yet.'); if (remote()) opts.showModal(); when.open(); return; }
     const isNow = now(), rem = remote();
     const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: isNow, date: val('date'), time: val('time'), endTime: val('endTime'), spots: String((Number(val('people')) || 5) - 1),
-      where: rem ? 'remote' : 'place', studioId: rem ? '' : studio?.id ?? '', placeId: typed ? val('placeId') : '', studio: typed ? val('studio') : '', address: typed ? val('address') : '',
+      where: rem ? 'remote' : 'place', studioId: rem ? '' : studio?.id ?? '', placeId: typed ? val('placeId') : '', studio: typed ? val('studio') : '', address: typed && val('studio') ? val('address') : '',
       visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once };
     quiet(true); go.querySelector('span')!.textContent = isNow ? 'Opening your room' : 'Saving';
     let d: Created;
@@ -145,6 +182,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     if (!d.ok || !d.href) {
       if (d.field === 'discord') { location.href = '/sessions/connect?next=' + encodeURIComponent(location.pathname + location.search); return; }
       quiet(false); tick(); say(d.error || 'Something went wrong. Try again.');
+      if (d.field === 'date' || d.field === 'time' || d.field === 'endTime') { if (remote()) opts.showModal(); when.say(d.error ?? ''); return; }
       const el = d.field ? f(d.field === 'spots' ? 'people' : d.field) : null; if (el && opts.contains(el)) opts.showModal(); el?.focus(); return;
     }
     sent();

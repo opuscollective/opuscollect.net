@@ -27,7 +27,7 @@ const api: StartApi & RoomApi = {
     v = { ...v, ...(next[String(b.action)]?.() ?? {}) };
     return { ok: true, status: 200, room: v };
   },
-  async likely() { return PEOPLE; }, async find(q) { return PEOPLE.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())); }, async studios() { return []; },
+  async likely() { return PEOPLE; }, async find(q) { return PEOPLE.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())); }, async studios() { return []; }, async studio() { return null; },
   async create(b) { await wait(420); v = { ...labRoom('alone', Date.now()), startAt: Date.now(), title: String(b.title), capacity: Number(b.spots) + 1, private: b.visibility === 'invite', invited: (b.invite as string[]).map(face) }; return { ok: true, href: '/lab/sessions', room: v }; },
 };
 const form = page.querySelector<HTMLFormElement>('form[data-start]'), room = page.querySelector<HTMLElement>('.rm__room');

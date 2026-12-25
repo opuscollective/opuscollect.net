@@ -10,7 +10,7 @@ export interface RoomPerson extends RoomFace {
 /** In the call from Discord without being in the Session on Opus. The id reaches only the host. */
 export interface RoomGuest { id: string; name: string; muted: boolean; /** Muted by the host from Opus (told to the host only). */ hushed: boolean }
 export interface RoomView {
-  id: string; href: string; title: string; note: string; lookingFor: string; when: string; startAt: number;
+  id: string; href: string; title: string; note: string; lookingFor: string; when: string; startAt: number; endAt: number | null; timezone: string;
   state: 'live' | 'soon' | 'ended' | 'canceled';
   role: 'host' | 'in' | 'invited' | 'asked' | 'declined' | null; signedIn: boolean;
   remote: boolean; private: boolean; locked: boolean; city: string; studio: { name: string; href: string | null } | null; address: string | null;

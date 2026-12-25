@@ -287,6 +287,16 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - Playground `/lab/sessions` (**Bogo chose Studio light**, 2026-12-25, by card; Party and Cover are reference only, do not bring them into the product). My other choices are listed in the doc, unconfirmed.
 - Simulated Discord only; run `verify-studio.mjs` and `verify-live.mjs` one after the other, never together.
 
+## Studios, clocks and scheduling (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/scheduling-and-clocks.md`)
+- His words: "Selecting a studio should never imply a confirmed reservation without an actual booking"; "respect location privacy and never expose information a creative hasn't chosen to share"; "every interaction within Opus should feel designed, down to selecting the minute a session starts."
+- **One control for a day and a time**: `WhenPicker.astro` + `mountWhen` (`src/scripts/when.ts`, rules `src/lib/when.ts`). Never a bare `type="date"`, `time` or `datetime-local` field again.
+- **One way to say a place's time**: an element with `data-clock` and `fillClocks` (`src/scripts/clock.ts`, rules `src/lib/clock.ts`). Zones come from `zoneAt` (`src/lib/tz-any.ts`), never a stored offset.
+- **A person's clock follows the city they show, nothing else** (`publicClock`): region only or hidden = no city, no clock. Never from a device or "Now in".
+- The studio finder lists what World lists. Choosing never books, and the form says so.
+- **World Clock is a playground only** (`/lab/clock`, kept in the browser). Nothing in World links to it until he picks.
+- My choices, unconfirmed: 7 PM and two hours as the first answer, five-minute wheels, the profile card's time only when it differs from yours, 12 cities.
+- Checks: `scripts/qa-sessions/verify-place.mjs`. Chromium only.
+
 ## Sign-in family: Glass and Horizon (Bogo 2026-12-15, his final pick; thread "Refine sign-in with the World globe")
 - "The sign-in page is the first glimpse of the world. Signing in is entering it." **Glass and Horizon is Opus's signature authentication design language** (his words): keep it for these screens and future brand applications, and **do not spread glass effects through the main platform**.
 - `AuthFrame.astro` (sign-in, sign-up, invitation, forgot / reset, verify) is one centred pane of glass over World's planet. In the pane: the Opus symbol (64px, 56 on phones), one heading ("Sign in to Opus" on `/sign-in`; "Join Opus" with "Enter your invitation code to get started." on invitation sign-up), the form. **No brand statement on these screens** ("The future is in the making." stays on the entrance and elsewhere), no second column.
@@ -521,6 +531,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-25 (1:40 AM CT): Bogo asked for studios in the Session form, local times in World, a World Clock and a new scheduler. Built on a preview (Part 1, "Studios, clocks and scheduling"); the saved World Clock stays a playground, by his order of priority.
 - 2026-12-25 (5:41 AM UTC): Bogo's Start Session and "Seamless Discord Control" brief. Built on a preview with three directions (Part 1, "Sessions as a studio, run from Opus"). He chose Studio light the same day; still preview only.
 - 2026-12-25: Bogo's Universal Quick Actions brief built on a preview (Part 1, "Quick Actions"). He picked A, two by two, for Home the same day; still preview only.
 - 2026-12-25: Bogo's nine UX principles and nine questions made permanent (Part 1, "UX principles"). Built with the audit, PREVIEW ONLY: First steps on Your Opus, setup steps that name only what this person will meet, "Choose who can hear" after a first private Sound, an ended Session's wording and Message. My choices, unconfirmed: the five steps and their words, First steps living on Your Opus rather than Home.

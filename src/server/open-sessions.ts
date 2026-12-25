@@ -19,12 +19,13 @@ import { HttpError, now, randomId, str, audit } from './util';
 import { limit } from './ratelimit';
 import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
-import { PLACE_BY_ID } from '@/data/places';
+import { confirmedOwner, hiddenOwners } from './directory';
+import { PLACES, PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
 import { admitToRoom, adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, voiceOf, type Later, type Revoked } from './discord-link';
-import { isDay, zonedToUtc } from '@/lib/booking-time';
+import { addDays, isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
-import { tzForPlace } from '@/lib/place-tz';
+import { zoneAt } from '@/lib/tz-any';
 import { typeLabel } from '@/lib/availability';
 import { sessionRequestsReady } from './session-requests';
 
@@ -117,7 +118,8 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     env.DB.prepare('SELECT COUNT(*) AS n FROM open_sessions WHERE host_user_id = ? AND created_at > ?').bind(user.id, day).first<{ n: number }>().then((r) => r?.n ?? 0),
     // A studio picked from the directory gives its own name and city; nothing typed can stand in for it.
     more && !remote && str(body.studioId, 60)
-      ? env.DB.prepare("SELECT id, display_name, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(body.studioId, 60)).first<{ id: string; display_name: string; place_id: string | null }>()
+      ? env.DB.prepare(`SELECT p.id, p.display_name, p.place_id FROM profiles p WHERE p.id = ? AND p.kind = 'studio' AND p.status = 'published' AND ${CITY_SHOWN}`).bind(str(body.studioId, 60)).first<{ id: string | null; display_name: string; place_id: string | null }>()
+        .then(async (r) => { if (r) return r; const s = (await sampleStudios(env)).find((x) => x.id === body.studioId); return s ? { id: null, display_name: s.name, place_id: s.placeId } : null; })
       : null,
     // Sessions held in the Opus Discord need the host's Discord connected and the host in the Opus server (checked with
     // Discord). Kept as a value: a missing title is still said first.
@@ -129,7 +131,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   // A remote session is listed under the host's own city, and keeps its clock.
   const placeId = (remote ? me.place_id : picked?.place_id) || str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
   if (!place || !(await ensurePlace(env, placeId))) throw new HttpError(400, remote ? 'Add your city to your profile first.' : 'Choose the studio or the city.', 'placeId');
-  const timezone = tzForPlace(place) ?? 'UTC';
+  const timezone = zoneAt(PLACE_BY_ID.get(place.metroId) ?? place) ?? 'UTC';
   const t = now();
   // A remote session can start right away (Bogo 2026-12-03): no date to pick, it is live from this moment.
   const rightNow = remote && body.now === true;
@@ -141,7 +143,8 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     if (startAt < t) throw new HttpError(400, 'Choose a time that hasn’t passed yet.', 'date');
     if (startAt > t + MAX_AHEAD_MS) throw new HttpError(400, 'Sessions can be opened up to four months ahead.', 'date');
     const endTime = str(body.endTime, 5);
-    if (endTime) { endAt = zonedToUtc(date, minutesOf(endTime, 'endTime'), timezone); if (endAt <= startAt) endAt += 86_400_000; }
+    // An end at or before the start is the next day's: read on that day's own clock, so a night the clocks change is right.
+    if (endTime) { const m = minutesOf(endTime, 'endTime'); endAt = zonedToUtc(m <= minutesOf(str(body.time, 5), 'time') ? addDays(date, 1) : date, m, timezone); }
   }
   const spots = Math.round(Number(body.spots));
   if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
@@ -209,25 +212,58 @@ async function invite(env: Env, sessionId: string, hostId: string, handle: strin
   return p.id;
 }
 
-/** Studios to pick from when opening a session: by name, or the ones in the member's own city when nothing is typed. Real published studios only. */
-export async function findStudios(db: D1Database, q: string, userId: string): Promise<{ id: string; name: string; city: string; photo: string | null }[]> {
-  const term = str(q, 60).replace(/[%_]/g, '');
-  const home = (await db.prepare("SELECT place_id FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(userId).first<{ place_id: string | null }>())?.place_id ?? '';
-  const metro = PLACE_BY_ID.get(home)?.metroId ?? home;
-  const { results } = await db.prepare(`SELECT p.id, p.display_name, p.photo_key, p.cover_key, p.place_id FROM profiles p LEFT JOIN places pl ON pl.id = p.place_id
-    WHERE p.kind = 'studio' AND p.status = 'published' AND p.place_id IS NOT NULL AND ${term ? 'p.display_name LIKE ?1' : "?1 = ''"}
-    ORDER BY (coalesce(pl.metro_id, pl.id) = ?2) DESC, p.display_name LIMIT ${term ? 8 : 6}`).bind(term ? `%${term}%` : '', metro)
-    .all<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string }>();
-  return results.map((r) => { const pl = PLACE_BY_ID.get(r.place_id); return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) }; });
+/** A studio as the Session form shows it. Only what World already shows about it, and never its private address. */
+export interface StudioPick { id: string; name: string; city: string; place: string; photo: string | null; verified: boolean; tz: string | null; href: string | null; /** Takes booking requests on Opus. */ books: boolean; sample?: boolean }
+interface StudioRow { id: string; owner_user_id: string; handle: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string; studio_verification: string | null; books: number }
+/** A studio that hides its city can't be the place of a Session: the Session would say where it is. */
+const CITY_SHOWN = "COALESCE(p.location_visibility, 'city') IN ('city', 'metro')";
+const STUDIO = `SELECT p.id, p.owner_user_id, p.handle, p.display_name, p.photo_key, p.cover_key, p.place_id, d.studio_verification,
+    EXISTS (SELECT 1 FROM services s WHERE s.profile_id = p.id AND s.active = 1) AS books
+  FROM profiles p LEFT JOIN studio_details d ON d.profile_id = p.id LEFT JOIN places pl ON pl.id = p.place_id LEFT JOIN places m ON m.id = pl.metro_id
+  WHERE p.kind = 'studio' AND p.status = 'published' AND p.place_id IS NOT NULL AND ${CITY_SHOWN}`;
+const metroOf = (placeId: string | null | undefined) => { const p = PLACE_BY_ID.get(placeId ?? ''); return p ? PLACE_BY_ID.get(p.metroId) ?? p : null; };
+function pickOf(r: StudioRow): StudioPick {
+  const m = metroOf(r.place_id);
+  return { id: r.id, name: r.display_name, city: m?.name ?? '', place: m ? [m.name, m.region || m.countryName].filter(Boolean).join(', ') : '', photo: mediaUrl(r.cover_key ?? r.photo_key), verified: r.studio_verification === 'studio', tz: zoneAt(m), href: '/studios/' + r.handle, books: !!r.books };
+}
+
+/** Preview builds only: World's labelled sample studios can be tried in the form too. Never on production (the same two switches as World). */
+async function sampleStudios(env: Env): Promise<(StudioPick & { placeId: string })[]> {
+  if (env.SHOW_SAMPLE_DATA !== '1' || env.SITE_ENV === 'production') return [];
+  const { SAMPLE_LISTINGS } = await import('@/data/sample-world');
+  return SAMPLE_LISTINGS.flatMap((l) => {
+    const m = l.kind === 'studio' ? metroOf(PLACES.find((p) => p.kind === 'metro' && p.name === l.location.city)?.id) : null;
+    return l.kind === 'studio' && m ? [{ id: l.id, name: l.name, city: m.name, place: [m.name, m.region || m.countryName].filter(Boolean).join(', '), photo: null, verified: l.verification === 'studio', tz: zoneAt(m), href: null, books: false, sample: true, placeId: m.id }] : [];
+  });
+}
+
+/**
+ * Studios to choose from when opening a session: the same studios World lists. With nothing typed, the ones in the chosen
+ * city (else the member's own); typed words are looked for in the name, the city, its state and its country, wherever the
+ * studio is, with the chosen city first. Blocked and revoked owners are left out, as in World.
+ */
+export async function findStudios(env: Env, userId: string, q: string, placeId = ''): Promise<StudioPick[]> {
+  const db = env.DB, words = str(q, 60).toLowerCase().split(/[\s,]+/).filter(Boolean).slice(0, 5);
+  const [mine, confirmed, hide, samples] = await Promise.all([
+    metroOf(placeId) ? null : db.prepare("SELECT place_id FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(userId).first<{ place_id: string | null }>(),
+    confirmedOwner(db, 'p.owner_user_id'), hiddenOwners(env, userId), sampleStudios(env),
+  ]);
+  const metro = metroOf(placeId) ?? metroOf(mine?.place_id), near = metro?.id ?? '';
+  const HAY = "lower(p.display_name || ' ' || coalesce(pl.name, '') || ' ' || coalesce(m.name, '') || ' ' || coalesce(m.region, '') || ' ' || coalesce(m.country_name, ''))";
+  const { results } = await db.prepare(`${STUDIO} AND EXISTS (SELECT 1 FROM services s WHERE s.profile_id = p.id AND s.active = 1) ${confirmed}
+      AND ${words.length ? words.map((_, i) => `instr(${HAY}, ?${i + 2}) > 0`).join(' AND ') : 'coalesce(pl.metro_id, pl.id) = ?1'}
+    ORDER BY (coalesce(pl.metro_id, pl.id) = ?1) DESC, (d.studio_verification = 'studio') DESC, p.display_name LIMIT 40`).bind(near, ...words).all<StudioRow>();
+  const extra = samples.filter((s) => (words.length ? words.every((w) => `${s.name} ${s.place} ${PLACE_BY_ID.get(s.placeId)?.countryName ?? ''}`.toLowerCase().includes(w)) : s.placeId === near))
+    .sort((a, b) => Number(b.placeId === near) - Number(a.placeId === near)).map(({ placeId: _, ...s }) => s);
+  return [...results.filter((r) => !hide.has(r.owner_user_id)).map(pickOf), ...extra].slice(0, 8);
 }
 
 /** One studio by its id, in the finder's shape: opening a session straight from that studio in World. */
-export async function studioPick(db: D1Database, id: string): Promise<{ id: string; name: string; city: string; photo: string | null } | null> {
-  const r = await db.prepare("SELECT id, display_name, photo_key, cover_key, place_id FROM profiles WHERE id = ? AND kind = 'studio' AND status = 'published'").bind(str(id, 60))
-    .first<{ id: string; display_name: string; photo_key: string | null; cover_key: string | null; place_id: string | null }>();
-  if (!r) return null;
-  const pl = PLACE_BY_ID.get(r.place_id ?? '');
-  return { id: r.id, name: r.display_name, city: pl ? (PLACE_BY_ID.get(pl.metroId) ?? pl).name : '', photo: mediaUrl(r.cover_key ?? r.photo_key) };
+export async function studioPick(env: Env, id: string): Promise<StudioPick | null> {
+  const key = str(id, 60), sample = /^s-\d+$/.test(key) ? (await sampleStudios(env)).find((s) => s.id === key) : null;
+  if (sample) { const { placeId: _, ...s } = sample; return s; }
+  const r = await env.DB.prepare(`${STUDIO} AND p.id = ?`).bind(key).first<StudioRow>();
+  return r ? pickOf(r) : null;
 }
 
 /** The studio a session picked from the directory, for its card on the session page. */

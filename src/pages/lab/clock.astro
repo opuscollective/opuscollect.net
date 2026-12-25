@@ -1,0 +1,68 @@
+---
+/**
+ * World Clock playground (Bogo 2026-12-25: "Explore the saved World Clock and additional functionality through a design
+ * playground before committing to a larger implementation"). A small clock among World's controls opens a panel (a
+ * bottom sheet on phones): the cities you keep, three ways of looking at them, and one slider that moves time for the
+ * clocks and the daylight together. Kept in this browser only. ?t=dark|light &v=list|clocks|compare. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/lab/clock.css';
+import { roomIcon } from '@/lib/room-icons';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
+const theme = q.get('t') === 'light' ? 'light' : 'dark', other = theme === 'dark' ? 'light' : 'dark';
+const VIEWS = [['list', 'List'], ['clocks', 'Clocks'], ['compare', 'Compare']] as const;
+const view = VIEWS.find((v) => v[0] === q.get('v'))?.[0] ?? 'list';
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>World Clock · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="wk">
+    <main class="wk__stage" data-stage>
+      <h1 class="sr-only">World Clock playground</h1>
+      <div class="wk__map" data-map tabindex="-1"><canvas data-canvas aria-hidden="true"></canvas><div class="wk__pins" data-pins></div></div>
+      <div class="wk__ctl" role="group" aria-label="Map controls">
+        <button class="icon-btn" type="button" data-open aria-expanded="true" aria-controls="wk-panel" aria-label="World Clock" set:html={roomIcon('clock')} />
+        <button class="icon-btn" type="button" data-shade aria-pressed="true" aria-label="Day and night" set:html={roomIcon('moon')} />
+        <a class="icon-btn" href={'?t=' + other} data-theme-link aria-label={'Show it ' + other} set:html={roomIcon('sun')} />
+      </div>
+      <p class="wk__note">Playground. Your cities stay in this browser.</p>
+    </main>
+
+    <section class="wk__panel" id="wk-panel" data-panel data-view={view} aria-label="World Clock">
+      <span class="wk__grab" aria-hidden="true"></span>
+      <header class="wk__head">
+        <h2>World Clock</h2>
+        <button class="btn-app btn-app--quiet btn-app--sm" type="button" data-edit aria-pressed="false">Edit</button>
+        <button class="icon-btn" type="button" data-close aria-label="Close World Clock" set:html={roomIcon('x')} />
+      </header>
+      <div class="tabs wk__tabs" role="tablist" aria-label="View">
+        {VIEWS.map(([k, n]) => <button class="tabs__tab" type="button" role="tab" id={'wk-t-' + k} aria-controls="wk-body" aria-selected={k === view ? 'true' : 'false'} tabindex={k === view ? 0 : -1} data-v={k}>{n}</button>)}
+      </div>
+      <div class="wk__body" id="wk-body" role="tabpanel" aria-labelledby={'wk-t-' + view} data-body>
+        <p class="wk__shared" data-shared hidden></p>
+        <div data-here></div>
+        <ul class="wk__list" role="list" data-list></ul>
+        <button class="wk__addb" type="button" data-add><span set:html={roomIcon('plus')} />Add city</button>
+        <form class="wk__add" data-form hidden>
+          <label class="wk__find"><span set:html={roomIcon('find')} /><span class="sr-only">City</span><input class="input" type="text" data-q placeholder="City" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="wk-found" aria-autocomplete="list" /></label>
+          <ul class="wk__found" id="wk-found" role="listbox" aria-label="Cities" data-found></ul>
+        </form>
+      </div>
+      <footer class="wk__time">
+        <p><b data-at-label>Now</b><button class="btn-app btn-app--quiet btn-app--sm" type="button" data-now hidden>Back to now</button></p>
+        <input type="range" min="-720" max="1440" step="15" value="0" data-shift aria-label="Move the time" />
+      </footer>
+      <p class="sr-only" role="status" data-say></p>
+    </section>
+    <script>import { initTabLens } from '@/scripts/tab-lens'; import '@/scripts/ui'; import '@/scripts/lab/clock'; initTabLens();</script>
+  </body>
+</html>

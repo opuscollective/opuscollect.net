@@ -7,7 +7,7 @@ const EVIL = '"><img src=x onerror=alert(1)>';
 const face = (id: string, name = id) => ({ id, handle: id, name, photo: null });
 const person = (id: string, o = {}) => ({ ...face(id), host: false, you: false, call: true, muted: false, deaf: false, hushed: false, ...o });
 const view = (o: Partial<RoomView> = {}): RoomView => ({
-  id: 's', href: '/sessions/s', title: 'Late Night', note: '', lookingFor: '', when: 'Now', startAt: 0, state: 'live', role: 'host', signedIn: true, remote: true, private: false, locked: false,
+  id: 's', href: '/sessions/s', title: 'Late Night', note: '', lookingFor: '', when: 'Now', startAt: 0, endAt: null, timezone: 'America/Chicago', state: 'live', role: 'host', signedIn: true, remote: true, private: false, locked: false,
   city: '', studio: null, address: null, host: face('ana'), people: [person('ana', { host: true, you: true }), person('ben')], guests: [], count: 2, capacity: 5, callKnown: true, asking: [], invited: [],
   room: true, own: true, noRoom: false, open: false, join: { url: 'https://discord.gg/x', app: null }, needs: null, sound: null, lacks: [], ...o,
 });

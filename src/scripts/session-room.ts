@@ -7,6 +7,8 @@
  * Kept current three ways, each covering for the others: the answer to every press, the room's socket (it says only
  * "look again"), and a check every ten seconds.
  */
+import { clockFor } from '@/lib/clock';
+import { yourTime } from '@/lib/when';
 import { esc } from '@/lib/html';
 import { facePic } from '@/lib/person';
 import { roomIcon as ic, type RoomIcon } from '@/lib/room-icons';
@@ -16,7 +18,7 @@ import type { RoomView } from '@/lib/room-view';
 import { SPECIALTIES } from '@/data/specialties';
 import { askSheet, confirmSheet } from '@/scripts/confirm-sheet';
 
-export interface Pick { handle: string; name: string; photo: string | null; on?: boolean; line?: string }
+export interface Pick { handle: string; name: string; photo: string | null; on?: boolean; line?: string; /** Their public city and its clock, when they show one. */ city?: string | null; tz?: string | null }
 type Answer = { room?: RoomView | null; error?: string; field?: string; state?: string };
 /** Where the room gets its answers. The playground passes its own; everything else is the real one. */
 export interface RoomApi {
@@ -54,6 +56,8 @@ export function sheet(title: string, body: string): HTMLDialogElement {
 const row = (act: string, icon: RoomIcon, label: string, o: { danger?: boolean; href?: string; attrs?: string } = {}) =>
   o.href ? `<a class="rm-row" href="${esc(o.href)}">${ic(icon)}${esc(label)}</a>` : `<button class="rm-row${o.danger ? ' is-danger' : ''}" type="button" data-row="${act}" ${o.attrs ?? ''}>${ic(icon)}${esc(label)}</button>`;
 
+/** "London, 3:12 AM", for someone who shows their city and is on another clock: worth knowing before asking them. */
+const there = (p: Pick) => { if (!p.tz) return ''; const c = clockFor(Date.now(), p.tz, Intl.DateTimeFormat().resolvedOptions().timeZone); return c.apart ? ` · ${esc(p.city ?? '')} ${esc(c.time)}` : ''; };
 /** A row of people to bring in, and a search. `state(handle)` says what the button reads. */
 export function picker(box: HTMLElement, api: RoomApi, sid: string | null, tap: (p: Pick, b: HTMLButtonElement) => void, has: (h: string) => boolean): void {
   box.innerHTML = `<label class="rm-find">${ic('find')}<input class="input" type="search" autocomplete="off" placeholder="Search people on Opus" aria-label="Search people on Opus" /></label><ul class="rm-pick" role="list" aria-live="polite"></ul>`;
@@ -62,7 +66,7 @@ export function picker(box: HTMLElement, api: RoomApi, sid: string | null, tap: 
   const draw = (list: Pick[], none: string) => {
     ul.replaceChildren(...list.map((p) => {
       const li = document.createElement('li'); const on = has(p.handle);
-      li.innerHTML = `<span class="rm-pick__f${p.on ? ' is-on' : ''}">${facePic(p.photo)}</span><span class="rm-pick__t"><b>${esc(p.name)}</b><small>${esc(p.line ?? (p.on ? 'Online' : '@' + p.handle))}</small></span><button class="btn-app btn-app--sm btn-app--soft" type="button" aria-label="Invite ${esc(p.name)}"${on ? ' disabled' : ''}>${on ? 'Invited' : 'Invite'}</button>`;
+      li.innerHTML = `<span class="rm-pick__f${p.on ? ' is-on' : ''}">${facePic(p.photo)}</span><span class="rm-pick__t"><b>${esc(p.name)}</b><small>${esc(p.line ?? (p.on ? 'Online' : '@' + p.handle))}${there(p)}</small></span><button class="btn-app btn-app--sm btn-app--soft" type="button" aria-label="Invite ${esc(p.name)}"${on ? ' disabled' : ''}>${on ? 'Invited' : 'Invite'}</button>`;
       const b = li.querySelector('button')!; b.addEventListener('click', () => tap(p, b)); return li;
     }));
     if (!list.length) ul.innerHTML = `<li class="rm-pick__none">${none}</li>`;
@@ -94,11 +98,13 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
   const page = box.closest<HTMLElement>('.rm') ?? box;
   const key = (x: RoomView) => JSON.stringify({ ...x, callKnown: undefined, join: x.join && { ...x.join } });
 
+  // The Session's time on this person's own clock, said only when it reads differently.
+  const yours = () => box.querySelectorAll<HTMLElement>('[data-yours]').forEach((e) => { const t = yourTime(Number(e.dataset.start), Number(e.dataset.end) || null, e.dataset.tz!, Intl.DateTimeFormat().resolvedOptions().timeZone); e.textContent = t ? `Your time ${t}` : ''; e.hidden = !t; });
   const paint = () => {
     const had = new Set([...box.querySelectorAll<HTMLElement>('[data-key]')].map((e) => e.dataset.key));
     const at = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement.dataset.focus : undefined;
     const web = !box.querySelector<HTMLElement>('[data-web]')?.hidden && !!box.querySelector('[data-web]');
-    box.innerHTML = roomHtml(v, Date.now());
+    box.innerHTML = roomHtml(v, Date.now()); yours();
     for (const a of ['data-inside', 'data-session', 'data-state', 'data-seat', 'data-door']) page.removeAttribute(a);
     for (const [k, x] of Object.entries(roomAttrs(v))) page.setAttribute(k, x);
     if (web) box.querySelector('[data-web]')?.removeAttribute('hidden');
@@ -117,7 +123,7 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
     if (open?.d.isConnected) open.again();
   };
   sig = key(v);
-  if (draw) paint();
+  if (draw) paint(); else yours();
 
   let looking = false;
   const look = async () => {

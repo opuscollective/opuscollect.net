@@ -94,16 +94,33 @@
 .rs-res { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
 .rs-st { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 @media (hover: hover) { button.rs-st:hover { background: var(--nav-hover); } }
-.rs-st--on { padding: 0; cursor: default; }
+.rs-st--on { display: flex; align-items: center; gap: 8px; } .rs-st--on .rs-st { flex: 1; min-width: 0; padding: 0; }
 .rs-st__i { flex: none; width: 64px; height: 46px; border-radius: var(--r-sm); background: var(--fill-2) center / cover no-repeat; }
 .rs-st__t, .rm-pick__t { flex: 1; display: grid; min-width: 0; }
 .rs-st__t b, .rm-pick__t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-title); }
 .rs-st__t small, .rm-pick__t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); color: var(--text-2); }
 .rs__alt { display: flex; justify-content: center; gap: 4px; margin: 0; }
 .rs__alt > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); text-decoration: none; cursor: pointer; }
-.rs__when { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; margin-top: 8px; }
-.rs__when .field { margin: 0; min-width: 0; }
-.rs__when .input { min-width: 0; padding-inline: 10px; }
+.rs__when { margin-top: 2px; } .rs-opt .rs__when { margin-top: 10px; }
+/* The place: a city, then the studios there. A studio that isn't on Opus is simply typed. */
+.rs-res { display: grid; gap: 2px; margin: -2px 0 0; padding: 0; list-style: none; }
+.rs-res[hidden], .rs__where [data-place][hidden] { display: none; }
+.rs-r { display: flex; align-items: center; gap: 4px; } .rs-r .rs-st { flex: 1; min-width: 0; } .rs-r--own { display: grid; }
+.rs-r .icon-btn .ph { width: 20px; height: 20px; }
+.rs-st__i--ic { display: grid; place-items: center; } .rs-st__i--ic .ph { width: 20px; height: 20px; color: var(--text-2); }
+.rs-st__t b .vb { display: inline-flex; width: 15px; height: 15px; margin-left: 5px; vertical-align: -2px; } .vb svg { width: 100%; height: 100%; } .vb .s { fill: var(--c-verified); } .vb .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rs-st--on .rs-st__i { width: 76px; height: 57px; }
+.rs-st:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.rs__list { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
+@media (hover: hover) { .rs__list:hover { color: var(--text); } }
+.rs__fine { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--text-2); }
+.rm__yours { color: var(--text-2); } .rm__facts .rm__yours { display: block; margin-top: 2px; font-size: var(--fs-sub); } .rm__yours[hidden] { display: none; }
+/* A look at a studio, over the form. */
+.sp .sheet__body { font-size: var(--fs-sub); } .sp__pic { height: 200px; border-radius: var(--r-md); background: var(--fill-2) center / cover no-repeat; }
+.sp__at { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--text); } .sp__at span:last-child:not(:nth-child(2)) { margin-left: auto; color: var(--text-2); } .sp__at .ph { width: 18px; height: 18px; color: var(--text-2); }
+.sp h3 { margin: 18px 0 8px; font-size: var(--fs-sub); font-weight: var(--fw-title); color: var(--text); }
+.sp__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; } .sp__chips span { padding: 5px 11px; border-radius: var(--r-pill); background: var(--fill-2); font-size: var(--fs-meta); color: var(--text); }
+.sp__pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; } .sp__pics i { aspect-ratio: 1; border-radius: var(--r-sm); background: var(--fill-2) center / cover; }
 .rs-opt { text-align: left; } .rs-opt .field + .field { margin-top: 16px; }
 .rs-f { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 .rs-f legend, .rs-f > span { padding: 0; margin-bottom: 8px; font-size: var(--fs-sub); color: var(--text-2); }
@@ -214,7 +231,6 @@ html[data-motion='fluid'] .is-entering :is(.rm__state, .rm__line, .rp:not(:first
   .rm__dock { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); margin: 0; transform: translateX(-50%); justify-content: space-between; padding: 10px 8px; border-radius: 34px; }
   .rm__c { flex: 1; width: auto; } .rm__c i { width: 52px; height: 52px; font-size: 19px; }
   .rm__people { gap: 20px 14px; margin-top: 32px; } .rm__people[data-size='xl'] { --p: 124px; } .rm__people[data-size='lg'] { --p: 94px; gap: 20px 10px; }
-  .rs__when { grid-template-columns: 1fr 1fr; } .rs__when .field:first-child { grid-column: 1 / -1; }
 }
 /* The room is this Session, so the bar that leads back to it steps aside here. */
 html:has(.rm[data-inside]) .sdock { display: none !important; }

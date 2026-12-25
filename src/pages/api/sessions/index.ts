@@ -20,11 +20,11 @@ export const POST: APIRoute = async ({ locals, request }) => {
   } catch (e) { return fail(e); }
 };
 
-/** GET ?studios=<name>: studios to pick (the member's city first). GET ?people=1[&in=<session>]: the connections to invite in one tap. Members only. */
+/** GET ?studios=<words>[&place=<city>]: studios to pick (that city's first). GET ?people=1[&in=<session>]: the connections to invite in one tap. Members only. */
 export const GET: APIRoute = async ({ locals, url }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
     if (url.searchParams.has('people')) return json({ people: await likelyPeople(locals.runtime.env, locals.user, url.searchParams.get('in')) }, PRIVATE);
-    return json({ studios: await findStudios(locals.runtime.env.DB, url.searchParams.get('studios') ?? '', locals.user.id) });
+    return json({ studios: await findStudios(locals.runtime.env, locals.user.id, url.searchParams.get('studios') ?? '', url.searchParams.get('place') ?? '') }, PRIVATE);
   } catch (e) { return fail(e); }
 };

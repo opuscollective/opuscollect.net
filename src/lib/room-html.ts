@@ -59,12 +59,14 @@ export function peopleHtml(v: RoomView): string {
   return `<ul class="rm__people" role="list" data-size="${n <= 2 ? 'xl' : n <= 4 ? 'lg' : n <= 9 ? 'md' : 'sm'}">${out.join('')}</ul>`;
 }
 
+/** The same moment on the reader's own clock, filled in by their browser (the server never asks where they are). */
+const localHtml = (v: RoomView) => `<span class="rm__yours" data-yours data-start="${v.startAt}"${v.endAt ? ` data-end="${v.endAt}"` : ''} data-tz="${esc(v.timezone)}" hidden></span>`;
 const countOf = (v: RoomView) => `<span class="rm__n" title="${v.count} of ${v.capacity} places taken"><b>${v.count}</b> of ${v.capacity}</span>`;
 export function stateHtml(v: RoomView, now: number): string {
   if (v.state === 'canceled') return 'Canceled';
   if (v.state === 'ended') return 'Ended';
   const door = v.private ? `<span class="rm__door">${ic('lockOn')}Invite only</span>` : v.locked ? `<span class="rm__door">${ic('lockOn')}Locked</span>` : '';
-  const when = v.state === 'live' ? `<span class="live-word"><i aria-hidden="true"></i>Live</span><span data-live-since="${v.startAt}">${esc(liveFor(v.startAt, now))}</span>` : `<span>${esc(v.when)}</span>`;
+  const when = v.state === 'live' ? `<span class="live-word"><i aria-hidden="true"></i>Live</span><span data-live-since="${v.startAt}">${esc(liveFor(v.startAt, now))}</span>` : `<span>${esc(v.when)}</span>${localHtml(v)}`;
   return when + countOf(v) + door;
 }
 
@@ -113,7 +115,7 @@ export function dockHtml(v: RoomView): string {
 
 export function factsHtml(v: RoomView): string {
   const where = v.studio ? (v.studio.href ? `<a class="link" href="${esc(v.studio.href)}">${esc(v.studio.name)}</a>` : esc(v.studio.name)) + (v.city ? `, ${esc(v.city)}` : '') : v.remote ? 'Online, in the Opus Collective Discord' : esc(v.city);
-  const rows: [string, string][] = [['When', esc(v.when)], ['Where', where], ['Who can come', v.private ? 'Invited people' : v.locked ? 'Locked. People can knock.' : 'Anyone can ask']];
+  const rows: [string, string][] = [['When', esc(v.when) + (v.state === 'live' || v.state === 'soon' ? localHtml(v) : '')], ['Where', where], ['Who can come', v.private ? 'Invited people' : v.locked ? 'Locked. People can knock.' : 'Anyone can ask']];
   if (v.note) rows.push(['About', esc(v.note)]);
   return `<dl class="rm__facts">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl>`;
 }

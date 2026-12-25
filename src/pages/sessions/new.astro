@@ -12,6 +12,8 @@ import { linkOn, myDiscord, myDiscordFace, warmRooms } from '@/server/discord-li
 import { likelyPeople } from '@/server/session-room';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { demosReady, sessionSeed } from '@/server/demos';
+import { PLACE_BY_ID } from '@/data/places';
+import { zoneAt } from '@/lib/tz-any';
 import { partnerOf } from '@/server/messages';
 import '@/styles/app.css';
 import '@/styles/sessions.css';
@@ -35,13 +37,14 @@ const partner = async () => {
 };
 const [face, pre, seed, mate] = await Promise.all([
   mine ? myDiscordFace(env, user.id, mine).catch(() => null) : null,
-  preId && more && kind === 'place' ? studioPick(db, preId).catch(() => null) : null,
+  preId && more && kind === 'place' ? studioPick(env, preId).catch(() => null) : null,
   // A Session about a Sound carries it, with the person it is with already invited. Nothing here opens the Sound's files.
   DEMOS_ENABLED && demoId && more ? demosReady(db).then((ok) => (ok ? sessionSeed(db, user, demoId, q.get('request')) : null)).catch(() => null) : null,
   partner().catch(() => null),
 ]);
 const talk = mate ? { chat, invite: { ...mate, photo: mate.photo ? mediaUrl(mate.photo) : null } } : null;
 const can = ready && live;
+const home = PLACE_BY_ID.get(profile?.placeId ?? ''), metro = home ? PLACE_BY_ID.get(home.metroId) ?? home : null;
 const photo = profile?.photoKey ? mediaUrl(profile.photoKey) ?? null : null;
 // While they name it, Opus finds out what the press will need from Discord (it makes nothing).
 if (can && on && mine && kind === 'remote') Astro.locals.runtime.ctx.waitUntil(warmRooms(env, user.id).catch(() => undefined));
@@ -56,6 +59,7 @@ if (can && on && mine && kind === 'remote') Astro.locals.runtime.ctx.waitUntil(w
       ) : (
         <StartSession uid={user.id} name={profile.displayName} photo={photo} kind={kind} both={more} invites={more} placeId={profile.placeId}
           title={(seed ? `${seed.title} Session` : `${profile.displayName}’s Session`).slice(0, 80)}
+          tz={zoneAt(metro)} tzPlace={metro?.name ?? null}
           discord={{ on, name: mine?.name ?? null, face }} likely={likely} closed={q.get('private') === '1'} next={here}
           seed={seed} seedLine={seed ? { title: seed.title, href: '/sounds/' + seed.id, name: seed.invite?.name ?? null } : null} talk={talk} talkName={talk?.invite.name ?? null} pre={pre} />
       )}
