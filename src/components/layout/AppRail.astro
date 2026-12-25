@@ -33,7 +33,7 @@ const ICONS: Record<string, [string, string]> = {
   bell: ['<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>', '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z"/><path class="ln" d="M10 21.200h4"/>'],
   people: ['<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5M16.500 14.600c2.300.300 3.900 1.800 4.600 4.400"/>', '<circle cx="9" cy="8.500" r="3.200"/><circle cx="17" cy="9.500" r="2.500"/><path d="M2.800 19.500c.800-3.300 3.200-5 6.200-5s5.400 1.700 6.200 5z"/><path d="M16.500 14.600c2.300.300 3.900 1.800 4.600 4.400h-3.300c-.2-1.700-.6-3.200-1.300-4.400z"/>'],
 };
-const ic = (k: string) => '<svg class="ri ri--o" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![0] + '</svg><svg class="ri ri--f" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![1] + '</svg>';
+const ic = (k: string) => '<svg class="ri ri--o ri--' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![0] + '</svg><svg class="ri ri--f ri--' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k]![1] + '</svg>';
 const { discord = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const under = (...roots: string[]) => roots.some((r) => path === r || path.startsWith(r + '/'));
@@ -63,7 +63,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       <span class="rail__l rail__word wordmark">Opus Collective</span>
     </a>
     <button class="rail__tog" type="button" aria-label="Collapse sidebar" aria-controls="app-rail" aria-expanded="true" data-tip="Expand" data-rail-toggle>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.500v15"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path class="rail__pane" d="M7 4.500h2.500v15H7A3.500 3.500 0 0 1 3.500 16V8A3.500 3.500 0 0 1 7 4.500z"/><path d="M9.5 4.500v15"/></svg>
     </button>
   </div>
 
@@ -130,7 +130,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     <span class="rail__l"><span class="rail__nm"><span class="rail__name" data-rail-name>Profile</span><span class="rail__seal" title="Opus Verified" data-rail-seal hidden set:html={SEAL_SVG} /></span><span class="rail__at" data-rail-at></span></span>
   </a>
   <button aria-label="More" data-tip="More" class="rail__i rail__more rail__desk" type="button" aria-expanded="false" aria-controls="rail-menu" aria-haspopup="true" data-rail-more>
-    <span class="rail__ic"><svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7.500h15M4.500 12h15M4.500 16.500h15"/></svg></span>
+    <span class="rail__ic"><svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7.500h15M4.500 12h15M4.500 16.500h15"/></svg><svg class="rail__alt" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.500" cy="12" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="18.500" cy="12" r="1.700"/></svg></span>
     <span class="rail__l">More</span>
   </button>
   </div>
@@ -443,7 +443,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     rail.addEventListener('pointerout', (e) => { const el = tipped(e.target); if (el && !el.contains(e.relatedTarget as Node | null)) hideTip(); });
     rail.addEventListener('focusin', (e) => { const el = tipped(e.target); if (el?.matches(':focus-visible')) showTip(el); });
     rail.addEventListener('focusout', hideTip);
-    rail.addEventListener('click', hideTip);
+    rail.addEventListener('click', hideTip, true);
     rail.addEventListener('scroll', hideTip, { passive: true });
 
     // ── A panel beside the bar (Search, Notifications) is where you are while it is open.

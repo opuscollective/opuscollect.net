@@ -28,27 +28,37 @@ export function inviteState(c: InviteCard): InviteState {
   return s.locked ? 'locked' : 'ask';
 }
 
-const LABEL: Record<InviteState, string> = { live: 'Join', ask: 'Ask to join', asked: 'Asked to join', declined: 'Not this time', locked: 'Room is locked', in: 'Open Session', full: 'Session is full', upcoming: 'View Session', ended: 'View Session', expired: 'View Session', gone: '', joining: 'Joining', failed: 'Try again' };
+const LABEL: Record<InviteState, string> = { live: 'Join Session', ask: 'Ask to join', asked: 'Asked to join', declined: 'Not this time', locked: 'Room is locked', in: 'Open Session', full: 'Session is full', upcoming: 'View Session', ended: 'View Session', expired: 'View Session', gone: '', joining: 'Joining', failed: 'Try again' };
 /** Nothing to press: said as words, not drawn as a button that does nothing. */
 const QUIET = new Set<InviteState>(['asked', 'declined', 'locked', 'full']);
-export const inviteAction = (c: InviteCard, state = inviteState(c)) => state === 'upcoming' && c.session?.seat === 'invited' ? 'View invite'
+export const inviteAction = (c: InviteCard, state = inviteState(c)) => state === 'upcoming' && c.session?.seat === 'invited' ? 'Answer invite'
+  : state === 'in' && c.session?.state === 'upcoming' ? 'View details'
   : state === 'asked' && c.session?.host ? 'Waiting for ' + c.session.host.split(' ')[0] : LABEL[state];
 
+/** Who is there, from where the reader stands: themselves first when they are in it, and the last place when it is the last. */
+function people(s: InviteSession, state: InviteState): string {
+  if (s.state === 'ended') return s.count + (s.count === 1 ? ' person' : ' people');
+  const doing = s.state === 'live' ? 'in' : 'going';
+  if (state === 'in') return s.count < 2 ? 'Only you so far' : 'You and ' + (s.count - 1) + (s.count === 2 ? ' other' : ' others');
+  if (s.spots - s.count === 1 && state !== 'declined' && state !== 'locked') return s.count + ' ' + doing + ', 1 place left';
+  return s.count + ' of ' + s.spots + ' ' + doing;
+}
+
+/** Four circles at most, the last of them the number of people not shown. */
 const MAX_FACES = 4;
 export function inviteHtml(c: InviteCard, force?: InviteState): string {
   const state = force ?? inviteState(c), s = c.session;
   if (state === 'gone' || !s) return '<span class="ms-card ms-card--gone">This Session isn’t open to you</span>';
   const live = s.state === 'live', over = s.state === 'ended';
   const kicker = state === 'expired' ? 'Invitation expired' : over ? 'Ended' : live ? '<i class="ms-live"></i>Live' : esc(s.when);
-  const faces = s.faces.slice(0, MAX_FACES), more = Math.max(0, s.count - faces.length);
-  const count = over ? s.count + (s.count === 1 ? ' person' : ' people') : s.count + ' of ' + s.spots + (live ? ' in' : ' going');
+  const faces = s.faces.slice(0, s.count > MAX_FACES ? MAX_FACES - 1 : MAX_FACES), more = Math.max(0, s.count - faces.length);
   const art = s.faces.find((f): f is string => !!f);
   const label = esc(inviteAction(c, state));
   return '<a class="ms-card ms-card--ses' + (live ? ' is-live' : over ? ' is-over' : '') + '" data-inv="' + state + '" href="' + esc(c.href) + '"' +
     (art && live ? ' style="--inv-art:url(&quot;' + esc(art.replace(/["\\()\s]/g, encodeURIComponent)) + '&quot;)"' : '') + '>' +
     '<span class="ms-card__k">' + kicker + (s.private ? '<em>Private</em>' : '') + '</span>' +
     '<b class="ms-card__t">' + esc(c.title) + '</b><span class="ms-card__s">' + esc(c.sub) + '</span>' +
-    '<span class="ms-card__f"><span class="ms-faces" aria-hidden="true">' + faces.map((f) => facePic(f)).join('') + (more && faces.length ? '<b class="ms-faces__n">+' + more + '</b>' : '') + '</span><span>' + count + '</span></span>' +
+    '<span class="ms-card__f"><span class="ms-faces" aria-hidden="true">' + faces.map((f) => facePic(f)).join('') + (more && faces.length ? '<b class="ms-faces__n">+' + more + '</b>' : '') + '</span><span>' + people(s, state) + '</span></span>' +
     (state === 'failed' ? '<span class="ms-card__e">Couldn’t reach the Session.</span>' : '') +
     '<span class="ms-card__b' + (QUIET.has(state) ? ' is-quiet' : '') + '">' + label + '</span></a>';
 }

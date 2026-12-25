@@ -51,6 +51,7 @@ export const TOKENS: Token[] = [
   p('Motion', 'ease', 'Easing', [['settle', 'Settle'], ['swift', 'Swift'], ['even', 'Even']]), r('Motion', 'press', 'Press depth', 0, 6, 0.5, '%'),
 
   p('Treatment', 'tNav', 'Current place', [['surface', 'Soft surface'], ['floating', 'Raised surface'], ['plain', 'Icon and weight only']]),
+  p('Treatment', 'tBar', 'Side bar', [['now', 'As it was'], ['a', 'Integrated'], ['b', 'Soft Graphite'], ['c', 'Opus Signature']]),
   p('Treatment', 'tTabs', 'Tabs', [['soft', 'Soft selection'], ['track', 'Floating in a track'], ['quiet', 'Quiet tone']]),
   p('Treatment', 'tHover', 'Hover', [['surface', 'Surface'], ['bright', 'Brighten']]),
   p('Treatment', 'tBtn', 'Main button', [['solid', 'Solid'], ['soft', 'Softened'], ['tonal', 'Tonal']]),
@@ -76,7 +77,7 @@ const COMMON: Values = {
   rSm: 9, rMd: 12, rLg: 18, rPanel: 16, rBub: 20, rBtn: 22, rFind: 16, padX: 20, padY: 10, gap: 36, railW: 244, railRow: 44, icon: 23,
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
-  tNav: 'surface', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
+  tNav: 'surface', tBar: 'now', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
 };
 
 export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
@@ -101,6 +102,9 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
     light: pal('FBFBFB F4F4F5 F1F1F2 FFFFFF EBEBED E3E3E5 18181A 4E4E53 66666C', { divider: 6.5, border: 11, shadow: 14 }),
     shared: { ...COMMON, wNav: 420, wNavOn: 520, wHead: 560, wDisplay: 590, wUi: 520, wName: 510, lh: 1.5, rBub: 21, rFind: 20, inner: 5, art: 60, ambient: 30, tTabs: 'soft', tBub: 'soft', tInv: 'atmos', tBtn: 'solid', tCreate: 'quiet', compMat: 'lifted' } },
 };
+/** Bogo's own C, chosen 2026-12-25 as the primary direction. Kept as he set it, and the start of every side bar being
+ *  compared. (His current-place weight, 510, is his; `lookVars` is what keeps it above the 520 around it.) */
+export const PICK = 'c_family-geist_wNav-520_wNavOn-510';
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
 
@@ -193,6 +197,8 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
     const v = all(n(t.key)), name = '--lk-' + t.key;
     out[name] = t.key === 'track' ? v / 1000 + 'em' : t.unit === 'px' || t.unit === 'ms' ? v + t.unit : t.key === 'press' ? String(1 - v / 100) : t.unit === '%' ? v + '%' : String(v);
   }
+  // Where you are always outweighs where you could go, whatever the two sliders say.
+  out['--lk-wNavOn'] = String(Math.min(750, Math.max(Number(out['--lk-wNavOn']), Number(out['--lk-wNav']) + 60)));
   out['--lk-ease'] = EASE[String(valueOf(l, theme, 'ease'))]!;
   out['--lk-font'] = FAMILY[String(valueOf(l, theme, 'family'))]!;
   return out;

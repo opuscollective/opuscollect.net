@@ -160,11 +160,12 @@
 
   /* ---------- a Session invitation ---------- */
   & .ms-card { border-radius: var(--lk-rLg); }
-  & .ms-card--ses { --inv-face: 40px; --inv-cut: var(--lk-surface); position: relative; width: 332px; padding: 18px; isolation: isolate; overflow: hidden; }
-  & .ms-card--ses .ms-card__t { font-size: 18px; font-weight: var(--lk-wHead); letter-spacing: var(--lk-track); }
-  & .ms-card--ses .ms-card__s { font-size: 14px; }
+  & .ms-card--ses { --inv-face: 36px; --inv-cut: var(--lk-surface); position: relative; width: 332px; padding: 18px; isolation: isolate; overflow: hidden; }
+  /* A Session's name is worth two lines; the host is one. */
+  & .ms-card--ses .ms-card__t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; font-size: 18px; font-weight: var(--lk-wHead); letter-spacing: var(--lk-track); line-height: 1.28; }
+  & .ms-card--ses .ms-card__s { margin-top: 3px; font-size: 14px; }
   & .ms-card__k { font-weight: var(--lk-wUi); font-size: 13px; }
-  & .ms-card__f { margin-top: 16px; font-size: 13.5px; }
+  & .ms-card__f { gap: 11px; margin-top: 16px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
   & .ms-card__b { height: 44px; font-size: 15px; }
   /* A: part of the conversation. The bubble's own tone; the action is quiet. */
   &[data-lk-inv='bubble'] .ms-card--ses { --inv-cut: var(--ms-bub); background: var(--ms-bub); border-radius: var(--lk-rBub); padding: 15px; width: 300px; --inv-face: 36px; }
@@ -185,7 +186,10 @@
   &[data-lk-face='plain'] :is(.person__pic, .ms-pic, .on-p__pic img) { box-shadow: none; }
   &[data-lk-face='hairline'] :is(.person__pic, .ms-pic) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lk-text) 12%, transparent); }
   &[data-lk-face='cut'] :is(.person__pic, .ms-pic) { box-shadow: 0 0 0 2.5px var(--lk-canvas), 0 0 0 3.5px var(--lk-border); }
-  & .ms-faces .person__pic, & .ms-faces__n { box-shadow: 0 0 0 2.5px var(--inv-cut); }
+  /* Each picture is cut out of the one before it, with the card itself showing between them on any treatment. */
+  & .ms-faces > * + * { margin-left: -7px; }
+  & .ms-faces > * { box-shadow: none !important; }
+  & .ms-faces > :not(:last-child) { -webkit-mask: radial-gradient(circle at calc(var(--inv-face) * 1.5 - 7px) 50%, transparent calc(var(--inv-face) / 2 + 2.5px), #000 calc(var(--inv-face) / 2 + 3px)); mask: radial-gradient(circle at calc(var(--inv-face) * 1.5 - 7px) 50%, transparent calc(var(--inv-face) / 2 + 2.5px), #000 calc(var(--inv-face) / 2 + 3px)); }
   /* Presence is a state, not an alarm: nothing on Opus beats for as long as it is on screen. */
   & :is(.on-wave b, .live-word i, .sx__live i, .ms-live) { animation: none; }
   &[data-lk-live='dot'] .on { --on-ring: transparent; }

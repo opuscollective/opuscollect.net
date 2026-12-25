@@ -1,6 +1,7 @@
 /** The stylesheet of one look: `?c=<look>` as src/lib/look.ts writes it. Preview and local builds only. */
 import type { APIRoute } from 'astro';
 import css from '@/styles/look.css?inline';
+import rail from '@/styles/look-rail.css?inline';
 import inter from '@/assets/lab/fonts/inter.woff2?url';
 import geist from '@/assets/lab/fonts/geist.woff2?url';
 import { decode, look, lookCss } from '@/lib/look';
@@ -11,7 +12,7 @@ export const GET: APIRoute = ({ url, locals }) => {
   const env = (locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
   if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404 });
   const l = decode(url.searchParams.get('c')) ?? look('e');
-  return new Response([face('Inter Variable', inter), face('Geist Variable', geist), lookCss(l), css].join('\n'), {
+  return new Response([face('Inter Variable', inter), face('Geist Variable', geist), lookCss(l), css, rail].join('\n'), {
     headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'private, max-age=60' },
   });
 };

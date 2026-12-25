@@ -1,10 +1,28 @@
-# Opus visual identity (PROPOSAL, 2026-12-24)
+# Opus visual identity (C chosen 2026-12-25)
 
-Status: **preview only, no direction chosen.** Bogo's brief asked for a visual refinement of the app that exists, four directions compared on real screens, a fifth that combines what works, and a playground to judge them in. Nothing here is locked until he picks. Architecture and features are unchanged.
+Status: **preview only. Bogo chose C, Atmospheric Black, in his own version (Geist, his values), on 2026-12-25; the side bar is being settled before the global system.** The rest of this record is from before the choice. Bogo's brief asked for a visual refinement of the app that exists, four directions compared on real screens, a fifth that combines what works, and a playground to judge them in. Nothing here is locked until he picks. Architecture and features are unchanged.
 
 - Playground: `/lab/identity` (preview and local builds; production answers 404 or the sign-in page).
 - Wear a look across the real app on a preview: playground, More, "Use across the preview" (cookie `opus_look`).
-- Recommendation: **E, Opus Synthesis**.
+- Recommendation at the time: E, Opus Synthesis (not chosen).
+
+## The side bar pass (2026-12-25)
+
+`/lab/sidebar`: three bars on the same page look, on Home, Messages, Profile and Sessions, open and collapsed, dark and light. "Full size" opens one alone with no controls (keys 1, 2, 3 change the bar and B collapses it). The look comes from `?c=`, else the newest C saved in that browser, else `PICK`.
+
+| | A Integrated | B Soft Graphite | C Opus Signature |
+|---|---|---|---|
+| Bar against the page | 1.02 : 1 | 1.06 : 1 | 1.04 : 1 |
+| Icons | 24 | 24.5 | 26 |
+| Row, width | 42, 244 | 44, 256 | 44, 252 |
+| Names, current | 430, 550 | 440, 550 | 450, 560 |
+| Names on the bar | 10.2 : 1 | 10.5 : 1 | 11.5 : 1 |
+| Mark | 32 | 32 | 36 |
+| Create | a row with a raised disc | centred pill | raised, on the icon and name axes |
+
+Shared: icons are sized and placed one by one so they look equal; the collapse control is a drawing of the bar; the account row and More are one surface and the menu lines up with it; counts are quiet. Collapsed, B and C keep the control under the mark and A shows it on hover. Recommendation: C.
+
+Checked in local Chromium only: 48 combinations (three bars, four screens, open and collapsed, two themes) for contrast, weights, the lit place and overflow, also at 1100 wide and 620 tall. Not checked: Safari, a real iPhone, a screen reader.
 
 ## Principles (his words, permanent)
 

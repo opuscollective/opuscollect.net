@@ -6,7 +6,7 @@
    Where you are = the solid drawing of the icon and heavier type; on one quiet surface. Loaded after signature.css, and
    every rule is anchored on #app-rail so it wins over the older rail rules there. */
 
-.ri--f, .rail__tog, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
+.ri--f, .rail__alt, .rail__tog, .rail__pane, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
 
 @media (min-width: 961px) {
   html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(40px, calc((100vh - 232px) / 10), 46px); --rail-ic: 24px; --rail-fs: 15.5px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }

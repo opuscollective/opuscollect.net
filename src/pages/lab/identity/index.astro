@@ -39,6 +39,7 @@ const short = (id: string) => (id === 'now' ? 'Today' : id.toUpperCase());
       </div>
       <button type="button" class="ip-btn ip-wide" data-compare aria-pressed="false">Compare</button>
       <button type="button" class="ip-btn ip-tune" data-tune aria-expanded="false" aria-controls="ip-panel">Tune</button>
+      <button type="button" class="ip-btn ip-wide" data-bars>Side bars</button>
       <button type="button" class="ip-btn ip-wide" data-hide>Hide controls</button>
     </header>
 
@@ -66,6 +67,9 @@ const short = (id: string) => (id === 'now' ? 'Today' : id.toUpperCase());
         <h2>Share it</h2>
         <div class="ip-row"><button type="button" class="ip-btn" data-copy="link">Copy link</button><button type="button" class="ip-btn" data-copy="summary">Copy summary</button><button type="button" class="ip-btn" data-copy="tokens">Copy tokens</button><button type="button" class="ip-btn" data-download>Download tokens</button></div>
         <textarea data-out readonly hidden rows="6" aria-label="Copy this by hand"></textarea>
+        <h2>Side bars</h2>
+        <p class="ip-note">Opens the three side bars on the look you have here, with every value you changed.</p>
+        <div class="ip-row"><button type="button" class="ip-btn" data-bars>Compare side bars</button></div>
         <h2>Wear it</h2>
         <p class="ip-note">Puts this look on the whole Opus preview in this browser, so you can use the real app in it.</p>
         <div class="ip-row"><button type="button" class="ip-btn" data-wear>Use across the preview</button><button type="button" class="ip-btn" data-unwear>Stop</button></div>

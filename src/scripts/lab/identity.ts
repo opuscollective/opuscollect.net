@@ -172,6 +172,8 @@ $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
 }));
 $('[data-download]').addEventListener('click', () => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([exportTokens(cur())], { type: 'application/json' })); a.href = u; a.download = 'opus-look-' + cur().id + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); });
 $('[data-wear]').addEventListener('click', () => { document.cookie = 'opus_look=' + encode(cur()) + '; path=/; max-age=1209600; samesite=lax'; say('Open any page of the preview to see it'); });
+// The three side bars (/lab/sidebar) on exactly what is on screen here.
+$$('[data-bars]').forEach((b) => b.addEventListener('click', () => { location.href = '/lab/sidebar?' + new URLSearchParams({ c: encode(cur()), t: theme }); }));
 $('[data-unwear]').addEventListener('click', () => { document.cookie = 'opus_look=; path=/; max-age=0; samesite=lax'; say('The preview is back to today’s look'); });
 const tune = (on: boolean) => { document.body.classList.toggle('is-tuning', on); $('[data-tune]').setAttribute('aria-expanded', String(on)); $(on ? '[data-close]' : '[data-tune]').focus(); };
 $('[data-tune]').addEventListener('click', () => tune(!document.body.classList.contains('is-tuning')));

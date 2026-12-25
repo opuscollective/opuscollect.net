@@ -1,0 +1,138 @@
+/* The side bar's refinement pass (Bogo 2026-12-25: Atmospheric Black is the direction, "the sidebar still feels
+   unfinished"). Three bars on one unchanged app, chosen by the look's own `tBar`; same places, same behaviour. Preview
+   and local builds only, served after look.css by /lab/identity/look.css. 961px and up: phones keep their glass bar.
+
+   Every tone is a step from the look's own canvas and nav, so a changed C keeps its relationships. A bar states only the
+   values in its first block; the rules after them are shared. */
+@media (min-width: 961px) {
+  :is(html[data-look], #_) {
+    /* A, Integrated: the canvas carries on into the bar. */
+    &[data-lk-bar='a'] { --bar-bg: color-mix(in oklab, var(--lk-nav) 24%, var(--lk-canvas)); --bar-ink: 80%; --bar-w: 430; --bar-wOn: 550; --bar-ic: 24px; --bar-row: 42px; --bar-r: 11px; --bar-gap: 10px; --bar-on: 8%; --bar-over: 4.5%; --bar-mark: 32px; --bar-word: 12px; --bar-width: 244px; }
+    /* B, Soft Graphite: a charcoal of its own, a small step up, with more room in it. */
+    &[data-lk-bar='b'] { --bar-bg: color-mix(in oklab, var(--lk-nav) 88%, var(--lk-canvas)); --bar-ink: 82%; --bar-w: 440; --bar-wOn: 550; --bar-ic: 24.5px; --bar-row: 44px; --bar-r: 13px; --bar-gap: 14px; --bar-on: 10%; --bar-over: 5.5%; --bar-mark: 32px; --bar-word: 12.5px; --bar-width: 256px; }
+    /* C, Opus Signature: between the two in tone, the largest icons, the strongest name, one edge for everything. */
+    &[data-lk-bar='c'] { --bar-bg: color-mix(in oklab, var(--lk-nav) 60%, var(--lk-canvas)); --bar-ink: 85%; --bar-w: 450; --bar-wOn: 560; --bar-ic: 26px; --bar-row: 44px; --bar-r: 12px; --bar-gap: 10px; --bar-on: 9%; --bar-over: 5%; --bar-mark: 36px; --bar-word: 13px; --bar-width: 252px; }
+
+    &:is([data-lk-bar='a'], [data-lk-bar='b'], [data-lk-bar='c']) {
+      --rail-row: min(var(--bar-row), max(38px, calc((100vh - 226px) / 10)));
+      --rail-ink: color-mix(in oklab, var(--lk-text) var(--bar-ink), var(--bar-bg));
+      --rail-on: var(--bar-wOn); --rail-ic: var(--bar-ic);
+      --rail-hover: color-mix(in srgb, var(--lk-text) var(--bar-over), transparent);
+      --bar-sel: color-mix(in oklab, var(--lk-text) var(--bar-on), var(--bar-bg));
+      --bar-up: color-mix(in oklab, var(--lk-text) 14%, var(--bar-bg));
+      & #app-rail { background: var(--bar-bg); padding: 10px 14px 12px; }
+
+      /* ---------- rows ---------- */
+      & #app-rail .rail__i { border-radius: var(--bar-r); }
+      & #app-rail .rail__l { font-weight: var(--bar-w); letter-spacing: -.008em; }
+      & #app-rail:not(.has-panel) .rail__i[aria-current] .rail__l, & #app-rail .rail__i--on .rail__l { font-weight: var(--bar-wOn); }
+      & #app-rail .rail__i + .rail__i:not(.rail__gap) { margin-top: 2px; }
+      & #app-rail .rail__gap { margin-top: var(--bar-gap); }
+      & #app-rail .rail__lens, & #app-rail .rail__lens.is-on, & #app-rail:not(.is-drag) .rail__lens { background: var(--bar-sel); border-radius: var(--bar-r); box-shadow: none; }
+      &[data-lk-bar='c'] #app-rail .rail__lens { box-shadow: var(--lk-inner); }
+      & #app-rail .ri--f .cut { stroke: var(--bar-sel); }
+
+      /* The drawings differ in size and centre inside the same 24 units; here each is brought to one optical size and
+         one centre line, with its stroke kept the same on screen. Values from the drawings' own bounds. */
+      & #app-rail .rail__ic svg.ri { --s: 1; --x: 0; --y: 0; stroke-width: calc(1.72 / var(--s)); transform: scale(var(--s)) translate(calc(var(--x) / 24 * 100%), calc(var(--y) / 24 * 100%)); }
+      & #app-rail svg.ri--home { --s: 1.08; --y: -.6; }
+      & #app-rail svg.ri--search { --s: 1.09; --x: -.4; --y: -.4; }
+      & #app-rail svg.ri--world { --s: .99; }
+      & #app-rail svg.ri--sounds { --s: 1.06; --x: .3; --y: -.25; }
+      & #app-rail svg.ri--sessions { --s: 1.06; }
+      & #app-rail svg.ri--messages { --s: 1.04; --x: -.5; --y: -.55; }
+      & #app-rail svg.ri--bell { --s: 1.08; --y: -.9; }
+      & #app-rail svg.ri--people { --s: 1.04; --y: -.4; }
+
+      /* ---------- the name ---------- */
+      & #app-rail .rail__brand .opus-mark { width: var(--bar-mark); height: auto; }
+      & #app-rail .rail__l.rail__word { font-size: var(--bar-word); font-weight: 500; letter-spacing: .15em; line-height: 1.28; padding-left: 4px; }
+      & #app-rail .rail__top { height: 58px; margin-bottom: 8px; }
+
+      /* ---------- the control that opens and closes the bar: its panel is filled while the bar is open ---------- */
+      & #app-rail .rail__tog { width: 34px; height: 34px; margin-right: 2px; border-radius: 10px; color: var(--lk-text2); }
+      & #app-rail .rail__tog svg { width: 20px; height: 20px; stroke-width: 1.6; }
+      & #app-rail .rail__pane { display: block; fill: currentColor; stroke: none; opacity: .34; transition: opacity var(--m-control) var(--m-ease); }
+      &[data-rail='collapsed'] #app-rail .rail__pane { opacity: 0; }
+
+      /* ---------- counts: true numbers, said quietly ---------- */
+      & #app-rail .rail__n { background: color-mix(in oklab, var(--lk-text) 18%, var(--bar-bg)); color: var(--lk-text); font-weight: 600; box-shadow: 0 0 0 2px var(--bar-bg); font-variant-numeric: tabular-nums; }
+
+      /* ---------- Create: raised charcoal, the only raised thing among the places ---------- */
+      & #app-rail .rail__create { height: 44px; margin-block: var(--bar-gap) 8px; background: var(--bar-up); color: var(--lk-text) !important; box-shadow: inset 0 1px 0 color-mix(in srgb, white 9%, transparent), 0 0 0 1px color-mix(in srgb, var(--lk-text) 6%, transparent), 0 2px 8px -3px rgb(0 0 0 / .5); font-size: 15px; font-weight: var(--bar-wOn); }
+      &[data-theme='light'] #app-rail .rail__create { --bar-up: var(--lk-elevated); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lk-text) 9%, transparent), 0 1px 3px rgb(10 10 14 / .1); }
+      & #app-rail .rail__create svg { stroke-width: 2; }
+      @media (hover: hover) { & #app-rail .rail__create:hover { opacity: 1; filter: none; background: color-mix(in oklab, var(--lk-text) 5%, var(--bar-up)); } }
+
+      /* ---------- the member and More: one object with two parts ---------- */
+      & #app-rail .rail__acct { --acct: transparent; position: relative; border-radius: calc(var(--bar-r) + 3px); padding: 0; background: var(--acct); transition: background-color var(--m-hover) var(--m-ease); }
+      & #app-rail .rail__acct > .rail__i { background: none !important; }
+      & #app-rail .rail__acct:has(.rail__more[aria-expanded='true']) { --acct: var(--rail-hover); }
+      @media (hover: hover) { & #app-rail .rail__acct:hover { --acct: var(--rail-hover); } }
+      & #app-rail:not(.has-panel) .rail__acct:has(.rail__me[aria-current]) { --acct: var(--bar-sel); }
+      & #app-rail:not(.has-panel):has(.rail__me[aria-current]) .rail__lens { opacity: 0; }
+      & #app-rail .rail__more svg.ri { display: none; }
+      & #app-rail .rail__more svg.rail__alt { display: block; width: 20px; height: 20px; fill: currentColor; stroke: none; }
+      & #app-rail .rail__more { color: var(--lk-text2); }
+      & #app-rail .rail__more:is(:hover, [aria-expanded='true']) { color: var(--lk-text); }
+      & #app-rail .rail__me .rail__l { font-weight: var(--bar-wOn); font-size: 14.5px; }
+      & #app-rail .rail__at { font-weight: 400; color: var(--lk-text2); }
+      /* More opens from the block it belongs to: same edges, same width, just above it. */
+      & #rail-menu:not([hidden]) { left: calc(var(--rail-w) + 8px); bottom: 12px; width: 252px; padding: 6px; }
+      & #rail-menu .railm__row { min-height: 42px; }
+      & #rail-menu .railm__row svg { width: 21px; height: 21px; }
+    }
+
+    /* A: Create is a row like the places; what makes it a button is the raised disc its plus stands on. A filled row
+       here would read as a second current place. */
+    &[data-lk-bar='a'] #app-rail .rail__create, &[data-lk-bar='a'][data-theme] #app-rail .rail__create { height: 44px; background: none; box-shadow: none; overflow: visible; }
+    &[data-lk-bar='a'] #app-rail .rail__create svg { width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: color-mix(in oklab, var(--lk-text) 15%, var(--bar-bg)); box-shadow: inset 0 1px 0 color-mix(in srgb, white 9%, transparent); transition: background-color var(--m-hover) var(--m-ease); }
+    &[data-lk-bar='a'][data-theme='light'] #app-rail .rail__create svg { background: color-mix(in oklab, var(--lk-text) 9%, var(--bar-bg)); }
+    @media (hover: hover) { &[data-lk-bar='a'][data-theme] #app-rail .rail__create:hover { background: var(--rail-hover); } &[data-lk-bar='a'] #app-rail .rail__create:hover svg { background: color-mix(in oklab, var(--lk-text) 21%, var(--bar-bg)); } }
+    /* B: the member is always a surface. */
+    &[data-lk-bar='b'] #app-rail .rail__acct { --acct: color-mix(in oklab, var(--lk-text) 4%, var(--bar-bg)); }
+    @media (hover: hover) { &[data-lk-bar='b'] #app-rail .rail__acct:hover { --acct: color-mix(in oklab, var(--lk-text) 7%, var(--bar-bg)); } }
+  }
+}
+
+@media (min-width: 1280px) {
+  :is(html[data-look], #_) {
+    &:is([data-lk-bar='a'], [data-lk-bar='b'], [data-lk-bar='c']) {
+      &:not([data-rail='collapsed']) {
+        --rail-w: var(--bar-width);
+        & #app-rail .rail__n { margin-right: 13px; }
+        & #app-rail .rail__more { width: 44px; margin: 0; }
+        & #app-rail .rail__more .rail__ic { width: 44px; }
+        & #app-rail .rail__l { padding-left: 3px; }
+        & #app-rail .rail__me .rail__l { padding-left: 5px; }
+        & #rail-menu:not([hidden]) { left: 14px; bottom: 74px; width: calc(var(--rail-w) - 28px); }
+      }
+      /* Narrow: the way back is always on screen, under the mark, not hidden behind a hover. */
+      &[data-rail='collapsed'] {
+        & #app-rail .rail__top { flex-direction: column; height: auto; margin-bottom: 6px; }
+        & #app-rail .rail__brand { flex: none; width: 48px; height: 52px; }
+        & #app-rail .rail__top .rail__brand .rail__ic { opacity: 1 !important; height: 52px; }
+        & #app-rail .rail__tog { position: static; inset: auto; width: 48px; height: 38px; margin: 0; opacity: 1; }
+        & #app-rail .rail__tog svg { width: 21px; height: 21px; }
+        --rail-row: min(var(--bar-row), max(38px, calc((100vh - 316px) / 9)));
+      }
+    }
+    /* A keeps the quietest top: the mark alone, giving way to the control when pointed at or reached by the keyboard. */
+    @media (hover: hover) {
+      &[data-lk-bar='a'][data-rail='collapsed'] {
+        & #app-rail .rail__top { height: 58px; }
+        & #app-rail .rail__tog { position: absolute; inset: 0; margin: auto; height: 44px; opacity: 0; }
+        & #app-rail .rail__top:hover .rail__tog, & #app-rail .rail__tog:focus-visible { opacity: 1; }
+        & #app-rail .rail__top:hover .rail__brand .rail__ic, & #app-rail .rail__top:has(.rail__tog:focus-visible) .rail__brand .rail__ic { opacity: 0 !important; }
+      }
+    }
+    /* Create, open. A and C stand on the places' own lines: plus under the icons, word under the names, edges on the
+       selection's edges. B is a centred pill. */
+    &:is([data-lk-bar='a'], [data-lk-bar='c']):not([data-rail='collapsed']) #app-rail .rail__create { width: 100%; margin-inline: 0; justify-content: flex-start; gap: 0; border-radius: var(--bar-r); }
+    /* C's Create is the one round-ended shape on the bar, so it is never taken for the place you are in. */
+    &[data-lk-bar='c']:not([data-rail='collapsed']) #app-rail .rail__create { border-radius: 22px; }
+    &:is([data-lk-bar='a'], [data-lk-bar='c']):not([data-rail='collapsed']) #app-rail .rail__create svg { margin: 0 17px 0 14px; }
+    &[data-lk-bar='a']:not([data-rail='collapsed']) #app-rail .rail__create svg { margin: 0 11px 0 8px; }
+    &[data-lk-bar='b']:not([data-rail='collapsed']) #app-rail .rail__create { width: calc(100% - 8px); margin-inline: 4px; border-radius: 22px; }
+  }
+}

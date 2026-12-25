@@ -6,9 +6,9 @@ const card = (s: Partial<InviteSession> = {}): InviteCard => ({ href: '/sessions
 
 test('the action is one the server would accept', () => {
   const T: [Partial<InviteSession>, string, string][] = [
-    [{}, 'live', 'Join'], [{ seat: null }, 'ask', 'Ask to join'], [{ seat: 'requested' }, 'asked', 'Waiting for Dre'], [{ seat: 'declined' }, 'declined', 'Not this time'],
-    [{ seat: null, locked: true }, 'locked', 'Room is locked'], [{ locked: true }, 'live', 'Join'], [{ seat: 'host' }, 'in', 'Open Session'], [{ seat: 'accepted', count: 6 }, 'in', 'Open Session'],
-    [{ count: 6 }, 'full', 'Session is full'], [{ state: 'upcoming' }, 'upcoming', 'View invite'], [{ state: 'upcoming', seat: null }, 'upcoming', 'View Session'],
+    [{}, 'live', 'Join Session'], [{ seat: null }, 'ask', 'Ask to join'], [{ seat: 'requested' }, 'asked', 'Waiting for Dre'], [{ seat: 'declined' }, 'declined', 'Not this time'],
+    [{ seat: null, locked: true }, 'locked', 'Room is locked'], [{ locked: true }, 'live', 'Join Session'], [{ seat: 'host' }, 'in', 'Open Session'], [{ seat: 'accepted', count: 6 }, 'in', 'Open Session'],
+    [{ count: 6 }, 'full', 'Session is full'], [{ state: 'upcoming' }, 'upcoming', 'Answer invite'], [{ state: 'upcoming', seat: null }, 'upcoming', 'View Session'],
     [{ state: 'ended' }, 'expired', 'View Session'], [{ state: 'ended', seat: 'accepted' }, 'ended', 'View Session'],
   ];
   for (const [s, state, action] of T) { assert.equal(inviteState(card(s)), state, JSON.stringify(s)); assert.equal(inviteAction(card(s)), action, JSON.stringify(s)); }
