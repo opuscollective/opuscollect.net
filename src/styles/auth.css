@@ -13,7 +13,7 @@
   /* The glass. Colour, blur, edge and shadow are the whole material; a comparison (lab/sign-in) sets only these. */
   /* Denser at the top, where the words are; clearer toward the horizon, whose light it lets in. */
   --pane: radial-gradient(90% 34% at 50% 84%, rgba(255, 255, 255, .035), transparent), linear-gradient(180deg, rgba(34, 35, 38, .50), rgba(26, 27, 30, .42) 55%, rgba(20, 21, 24, .26));
-  --pane-blur: blur(16px) saturate(1.25); --pane-solid: rgba(20, 20, 22, .95);
+  --pane-blur: blur(18px) brightness(.76); --pane-solid: rgba(20, 20, 22, .95);
   --pane-edge: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .055) 32%, rgba(255, 255, 255, .05) 72%, rgba(255, 255, 255, .11));
   --pane-shadow: 0 30px 70px -34px rgba(0, 0, 0, .7);
   --in: rgba(255, 255, 255, .062); --in-hover: rgba(255, 255, 255, .088); --in-focus: rgba(255, 255, 255, .10); --in-line: rgba(255, 255, 255, .085);
@@ -27,7 +27,7 @@
   padding: max(var(--bar), env(safe-area-inset-top) + 56px) 16px max(40px, env(safe-area-inset-bottom) + 24px);
 }
 [data-theme="light"] .au--world {
-  --sky: linear-gradient(180deg, #eceef1, #f7f8f9 46%, #fff 70%);
+  --sky: linear-gradient(180deg, #f3f4f6, #e6e8ec 42%, #d6dae0 78%); /* deepening toward the horizon, so the air there can be the brightest thing */
   --pane: linear-gradient(180deg, rgba(255, 255, 255, .60), rgba(255, 255, 255, .50));
   --pane-blur: blur(20px) saturate(1.2); --pane-solid: rgba(255, 255, 255, .96);
   --pane-edge: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .5) 40%, rgba(30, 34, 42, .07));
@@ -78,6 +78,8 @@
 .au--world .si .sm__lead { margin-top: -12px; }
 .au--world :is(.au__form, .au__opts, .au__acts) { margin-top: 24px; }
 .au--world .au__form { gap: 14px; }
+.au.au--world .au__main .dcc__note { margin: 0 0 18px; }
+.au--short { --horizon: calc(50% + 118px); }
 
 /* Beneath the glass, on the Earth itself. */
 .au__under { margin: 8px 0 0; text-align: center; font-size: var(--fs-sub); color: var(--text-2); }
@@ -137,7 +139,7 @@
 
 .au--world :is(.au__err, .au__ok, .sm__dev, .dcc__note, .form-status.notice) { margin-block: 0; padding: 11px 14px; border: 0; border-radius: 14px; background: var(--soft); box-shadow: none; font-size: var(--fs-sub); line-height: 1.45; color: var(--text); }
 .au--world :is(.au__err, .dcc__note, .form-status.notice--error) { color: var(--danger); }
-.au--world .dcc__note { margin-bottom: 12px; }
+.au.au--world .au__main .dcc__note { margin-bottom: 12px; }
 .au--world .otp { gap: 8px; }
 .au--world .otp__c { height: 56px; border: 1px solid var(--in-line); border-radius: 14px; background: var(--in); font-size: 1.5rem; font-weight: 520; transition: border-color var(--foc) ease, background-color var(--foc) ease, box-shadow var(--foc) ease; }
 .au--world .otp.is-focus .otp__c.is-on { border-color: color-mix(in srgb, var(--text) 62%, transparent); background: var(--in-focus); box-shadow: var(--ring); }
@@ -162,12 +164,25 @@
   .au--world { --bar: 60px; --d: 225vw; --horizon: calc(50% + 184px); padding-inline: 12px; }
   .au__globe i { background-image: url(/images/earth/auth-still-dark-1280.webp); }
   [data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-light-1280.webp); }
+  .au--world.au--short { --horizon: calc(50% + 126px); }
   .au--world .au__main { padding: 24px 20px; border-radius: 26px; }
   .au__bar { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
 }
 @media (max-width: 340px) { .au--world { padding-inline: 6px; } .au--world .au__main { padding-inline: 16px; } }
 /* Short screens (a phone on its side, a small window): start at the top and let the page scroll. */
 @media (max-height: 620px) { .au--world { --bar: 56px; align-items: start; --horizon: 66%; } .au__brand svg { width: 40px; } }
+
+/* A phone on its side: the symbol moves beside the heading and everything closes up, so the main button is on the first screen. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .au--world { --bar: 44px; padding-top: 44px; }
+  .au--world .au__main { padding: 14px 24px 18px; }
+  .au__brand { position: absolute; left: 24px; top: 17px; margin: 0; } .au__brand svg { width: 34px; }
+  .au--world :is(.sm__title, .au__t) { font-size: 1.25rem; }
+  .au--world .si .sm__title, .au--world .si__h { margin-bottom: 10px; }
+  .au--world .field { gap: 4px; } .au--world :is(.si, .au__form) { gap: 8px; } .au--world .au__form { margin-top: 14px; }
+}
+/* A large monitor is sat further from: the pane grows with it. */
+@media (min-width: 2200px) and (min-height: 1200px) { .au--world .au__grid { zoom: 1.16; } .au--world:not(.au--short) { --horizon: calc(50% + 200px); } .au--short { --horizon: calc(50% + 137px); } .au__bar { padding-inline: 36px; } .au__name { font-size: 13px; } }
 
 /* ── Arriving, stepping and leaving ── */
 @keyframes au-in { from { opacity: 0; transform: translateY(8px); } }
@@ -181,7 +196,8 @@ html:not([data-motion="fluid"]) :is(.au__globe i, .au__globe canvas, .au--world 
 body:has(.au--world) .au__globe { view-transition-name: au-earth; }
 body:has(.au--world) .au__bar { view-transition-name: au-bar; }
 body:has(.au--world) .au__main { view-transition-name: au-pane; }
-::view-transition-group(au-earth), ::view-transition-group(au-bar) { animation: none; }
+::view-transition-group(au-bar) { animation: none; }
+::view-transition-group(au-earth) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-group(au-pane) { animation-duration: 240ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-old(au-pane), ::view-transition-new(au-pane) { height: 100%; width: 100%; object-fit: none; object-position: top; animation-duration: 200ms; }
 

@@ -12,8 +12,8 @@ import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
 import '@/styles/app.css';
 import '@/styles/signin.css';
 import '@/styles/auth.css';
-interface Props { aside?: boolean; wide?: boolean; mark?: boolean }
-const { aside = true, wide = false, mark = true } = Astro.props;
+interface Props { aside?: boolean; wide?: boolean; mark?: boolean; /** A pane with little in it: the horizon rises with it, so its light never runs through the line beneath. */ short?: boolean }
+const { aside = true, wide = false, mark = true, short = false } = Astro.props;
 ---
 {aside && <script is:inline>
   /* These screens are one place for everyone: no member rail while someone who isn't let in yet confirms an email.
@@ -23,7 +23,7 @@ const { aside = true, wide = false, mark = true } = Astro.props;
     addEventListener('pagereveal', function (e) { if (!e.viewTransition) d.classList.add('au-first'); });
   })();
 </script>}
-<section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world']}>
+<section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world', short && 'au--short']}>
   {aside && (<>
     {/* The first glimpse of World: decoration only. No controls, labels, members or map. */}
     <div class="au__globe" aria-hidden="true"><i></i><canvas data-auth-globe></canvas></div>
@@ -56,6 +56,8 @@ const { aside = true, wide = false, mark = true } = Astro.props;
     if (a.hasAttribute('data-busy')) { e.preventDefault(); return; }
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     a.setAttribute('data-busy', ''); a.setAttribute('aria-busy', 'true');
+    setTimeout(free, 12_000); // stopped, or never answered: it can be pressed again
   });
-  addEventListener('pageshow', () => ways.forEach((a) => { a.removeAttribute('data-busy'); a.removeAttribute('aria-busy'); }));
+  const free = () => ways.forEach((a) => { a.removeAttribute('data-busy'); a.removeAttribute('aria-busy'); });
+  addEventListener('pageshow', free);
 </script>

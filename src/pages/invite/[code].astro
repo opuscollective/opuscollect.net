@@ -29,7 +29,7 @@ const says = state === 'live' ? null : INVITE_SAYS[state];
 cameFromDiscord(Astro);
 ---
 <BaseLayout title="You’re invited" description="Opus is where music gets made together: find people, share unfinished songs, book studios." noindex assistant={false} messages={false} hideFooter>
-  <AuthFrame>
+  <AuthFrame short>
     {inv?.live ? (
       <>
         {by && <span class="iv__face"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /></span>}

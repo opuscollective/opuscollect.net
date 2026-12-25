@@ -7,7 +7,7 @@
  */
 
 /** The latitudes the horizon ever shows; the textures hold only these. */
-export const BAND = { north: 62, south: -10 };
+export const BAND = { north: 62, south: -28 };
 
 /** `sun` is where along the limb the light is strongest (x to the right, y how high behind the planet it stands). */
 export const LOOK = {
@@ -65,19 +65,20 @@ void main(){
     vec3 cool=vec3(.945,.968,1.);
     vec3 col=vec3(.95,.97,1.)*body+cool*(haze*.17+rim*.66)*k+vec3(1.,.985,.955)*city*.85;
     vec3 sky=cool*air*k*.80;
-    col=mix(sky,col,edge)+dn;
-    col=clamp(col,0.,1.);
+    col=clamp(mix(sky,col,edge),0.,1.);
+    float solid=max(col.r,max(col.g,col.b)); // before the grain, or the picture's transparency is all noise
+    col=clamp(col+dn,0.,1.);
     // Inside, the planet is solid; outside, only as solid as its light is bright, so it adds to the page's own black.
-    gl_FragColor=vec4(col,mix(max(col.r,max(col.g,col.b)),1.,edge));
+    gl_FragColor=vec4(col,mix(solid,1.,edge));
   }else{
     float k=.55+.45*day0;
     float lit=1.-smoothstep(.0,.95,z);
     // On white the forests must count as land too, so the shore is found much nearer the sea's own tone.
     float shore=smoothstep(.124,.172,dt);
-    float sea=.775+.085*lit;
-    float col=clamp(mix(sea,.905+.075*smoothstep(.15,.65,dt),shore*(.62+.38*geo)),0.,1.);
+    float sea=.70+.10*lit;
+    float col=clamp(mix(sea,.86+.11*smoothstep(.15,.65,dt),shore*(.62+.38*geo)),0.,1.);
     col=mix(col,1.,clamp(haze*.55+rim*.6,0.,1.)*k);
-    float air2=(.70*exp(-d*70.)+.30*exp(-d*16.))*k*out0;
+    float air2=(.62*exp(-d*120.)+.38*exp(-d*15.))*out0;
     float c=mix(1.,col,edge)+dn;float a=mix(air2,1.,edge);
     gl_FragColor=vec4(vec3(clamp(c,0.,1.))*a,a);
   }

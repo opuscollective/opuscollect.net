@@ -33,7 +33,7 @@ const form = s === 'signin' || s === 'error' || s === 'claim';
 const way = entryFor({ gated: true, holdsInvite: s === 'claim' });
 ---
 <BaseLayout title="Sign-in comparison" noindex assistant={false} messages={false} hideFooter social={false}>
-  <script is:inline define:vars={{ g, b, t, bar: q.get('bar') }}>
+  <script is:inline define:vars={{ g, b, t, bar: q.get('bar') === '0' ? '0' : '' }}>
     var d = document.documentElement; d.dataset.theme = t; d.dataset.glass = g; d.dataset.brand = b; if (bar) d.dataset.bar = bar;
   </script>
   <a class="lb-home" href="/" aria-label="Opus home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></a>

@@ -6,6 +6,7 @@ import { isProfileNext } from '@/lib/private-access';
 import { PRIVATE_EARLY_ACCESS } from '@/lib/features';
 import { PROFILE_SIGNIN_LINE } from '@/lib/link-copy';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
+import WayNote from '@/components/auth/WayNote.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
@@ -48,6 +49,7 @@ const viaDiscord = !invite && cameFromDiscord(Astro);
     ) : (<>
     <h1 class="sm__title si__h" data-si-title>Sign in to Opus</h1>
     {fromProfileLink && <p class="si__link">{PROFILE_SIGNIN_LINE}</p>}
+    <WayNote />
     {viaDiscord && <DiscordContinue next={onward} first />}
     <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite} set:html={signinHtml('si')} />
     <script is:inline>
