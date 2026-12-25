@@ -174,7 +174,7 @@ $('[data-download]').addEventListener('click', () => { const a = document.create
 $('[data-wear]').addEventListener('click', () => { document.cookie = 'opus_look=' + encode(cur()) + '; path=/; max-age=1209600; samesite=lax'; say('Open any page of the preview to see it'); });
 // The three side bars (/lab/sidebar) on exactly what is on screen here.
 $$('[data-bars]').forEach((b) => b.addEventListener('click', () => { location.href = '/lab/sidebar?' + new URLSearchParams({ c: encode(cur()), t: theme }); }));
-$('[data-unwear]').addEventListener('click', () => { document.cookie = 'opus_look=; path=/; max-age=0; samesite=lax'; say('The preview is back to today’s look'); });
+$('[data-unwear]').addEventListener('click', () => { document.cookie = 'opus_look=now; path=/; max-age=1209600; samesite=lax'; say('The preview is back to today’s look'); });
 const tune = (on: boolean) => { document.body.classList.toggle('is-tuning', on); $('[data-tune]').setAttribute('aria-expanded', String(on)); $(on ? '[data-close]' : '[data-tune]').focus(); };
 $('[data-tune]').addEventListener('click', () => tune(!document.body.classList.contains('is-tuning')));
 $('[data-close]').addEventListener('click', () => tune(false));

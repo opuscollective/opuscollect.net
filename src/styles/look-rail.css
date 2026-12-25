@@ -1,6 +1,71 @@
-/* Soft Graphite, the side bar on Atmospheric Black (chosen by Bogo 2026-12-25), as it is being refined in /lab/sidebar.
+/* Soft Graphite, the side bar on Atmospheric Black (chosen by Bogo 2026-12-25 with Phosphor's icons, about 220px, red
+   unread badges and the circular Create), with the ways its places can carry colour, as compared in /lab/sidebar.
    Preview and local builds only, served after look.css by /lab/identity/look.css. 961px and up: phones keep their glass
    bar. Every value being decided is a `--lk-b…` from src/lib/look.ts; icons and the fan are src/scripts/lab/nav-lab.ts. */
+/* ---------- icons, at every width: one line weight on screen whatever the family, its grid or its size ---------- */
+:is(html[data-look], #_)[data-lk-bar='b'] {
+  & svg.nv { flex: none; width: var(--lk-bSize) !important; height: var(--lk-bSize) !important; overflow: visible; fill: none !important; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round;
+    --nv-w: calc(var(--lk-bK) * var(--nb) / var(--ns)); stroke-width: var(--nv-w) !important; transform: scale(var(--ns)) translate(var(--nx), var(--ny));
+    & .fl { fill: currentColor !important; } & .sol { fill: currentColor !important; stroke: none !important; } & .ln { fill: none; stroke-width: calc(var(--nv-w) * 1.42) !important; }
+    & .cut { fill: none !important; stroke: var(--nv-behind, var(--bar-sel)) !important; stroke-width: var(--nv-w) !important; } }
+
+  --tile-plain: color-mix(in oklab, var(--lk-text) 26%, var(--lk-nav));
+  /* Each place's colour, worked out for the theme by src/lib/nav-color.ts. */
+  & [data-go='home'] { --c: var(--h-home); --ct: var(--ht-home); --cg: var(--hg-home); } & [data-go='search'] { --c: var(--h-search); --ct: var(--ht-search); --cg: var(--hg-search); }
+  & [data-go='world'] { --c: var(--h-world); --ct: var(--ht-world); --cg: var(--hg-world); } & [data-go='sounds'] { --c: var(--h-sounds); --ct: var(--ht-sounds); --cg: var(--hg-sounds); }
+  & [data-go='sessions'] { --c: var(--h-sessions); --ct: var(--ht-sessions); --cg: var(--hg-sessions); } & [data-go='messages'] { --c: var(--h-messages); --ct: var(--ht-messages); --cg: var(--hg-messages); }
+  & [data-go='bell'] { --c: var(--h-bell); --ct: var(--ht-bell); --cg: var(--hg-bell); }
+  & #app-rail .rail__i[data-go] svg.nv { color: color-mix(in oklab, var(--paint, transparent) var(--much, 0%), var(--rail-ink, var(--text))); opacity: var(--faint, 1); transition: color calc(160ms * var(--m-scale)) var(--m-ease), opacity calc(160ms * var(--m-scale)) var(--m-ease); }
+  & #app-rail .rail__i[data-go] { --faint: var(--lk-bInk); }
+  & #app-rail:not(.has-panel) .rail__i[data-go][aria-current], & #app-rail .rail__i--on[data-go] { --faint: 1; }
+  @media (hover: hover) { & #app-rail .rail__i[data-go]:hover { --faint: 1; }
+    &[data-lk-hov='hint'] #app-rail .rail__i[data-go]:hover { --paint: var(--c); --much: 55%; } &[data-lk-hov='full'] #app-rail .rail__i[data-go]:hover { --paint: var(--c); --much: 100%; }
+    &[data-lk-hue='mono'] #app-rail .rail__i[data-go]:hover { --much: 0%; } }
+  &[data-lk-hue='glyph'] #app-rail .rail__i[data-go] { --paint: var(--c); --much: 100% !important; --faint: 1; }
+  /* When active: here, or something is happening there now (the member's own live Session). */
+  &[data-lk-hue='active'] #app-rail:not(.has-panel) .rail__i[data-go][aria-current], &[data-lk-hue='active'] #app-rail .rail__i--on[data-go], &[data-lk-hue='active'] #app-rail:has(.sdock:not([hidden])) [data-go='sessions'] { --paint: var(--c); --much: 100% !important; --faint: 1; }
+
+  /* App icons and soft tints: the same rounded square, solid or as a wash. */
+  &:is([data-lk-hue='tile'], [data-lk-hue='tint']) {
+    --ibox: var(--lk-bTileS);
+    & #app-rail .rail__i[data-go] .rail__ic::before { content: ''; position: absolute; left: 50%; top: 50%; width: var(--lk-bTileS); height: var(--lk-bTileS); margin: calc(var(--lk-bTileS) / -2) 0 0 calc(var(--lk-bTileS) / -2); border-radius: var(--lk-bTileR); transition: background-color calc(160ms * var(--m-scale)) var(--m-ease), filter calc(160ms * var(--m-scale)) var(--m-ease); }
+    & #app-rail .rail__i[data-go] svg.nv { position: relative; z-index: 1; width: var(--lk-bGlyph) !important; height: var(--lk-bGlyph) !important; --nv-w: calc(var(--lk-bStroke) / var(--lk-bGlyph) * var(--nb) / var(--ns)); }
+  }
+  &[data-lk-hue='tile'] {
+    & #app-rail .rail__i[data-go] { --paint: var(--cg); --much: 100% !important; --faint: 1; --nv-behind: var(--ct); }
+    & #app-rail .rail__i[data-go] .rail__ic::before { opacity: var(--lk-bTile); background: linear-gradient(color-mix(in oklab, white 9%, var(--ct)), var(--ct) 55%, color-mix(in oklab, black 6%, var(--ct))); box-shadow: inset 0 .5px 0 rgb(255 255 255 / .28), inset 0 0 0 .5px rgb(255 255 255 / .06); }
+    & #app-rail .rail__i[data-go] .ri--o { display: none; } & #app-rail .rail__i[data-go] .ri--f { display: block; animation: none; }
+    @media (hover: hover) { & #app-rail .rail__i[data-go]:hover .rail__ic::before { filter: brightness(1.07); } }
+  }
+  &[data-lk-hue='tint'] {
+    & #app-rail .rail__i[data-go] { --paint: var(--c); --much: 100% !important; --faint: 1; --deep: 1; --nv-behind: color-mix(in oklab, var(--c) 22%, var(--bar-bg, var(--bg))); }
+    & #app-rail .rail__i[data-go] .rail__ic::before { background-color: color-mix(in srgb, var(--c) calc(var(--lk-bTint) * var(--deep)), transparent); }
+    & #app-rail:not(.has-panel) .rail__i[data-go][aria-current], & #app-rail .rail__i--on[data-go] { --deep: 1.55; }
+    @media (hover: hover) { & #app-rail .rail__i[data-go]:hover { --deep: 1.4; } }
+  }
+  /* Opus: each place in its own colour, quietly, as a line. The one you are in becomes its app icon. */
+  &[data-lk-hue='opus'] {
+    & #app-rail .rail__i[data-go] { --paint: var(--c); --much: var(--lk-bRest) !important; --faint: 1; }
+    @media (hover: hover) { & #app-rail .rail__i[data-go]:hover { --much: 100% !important; } }
+    & #app-rail .rail__i[data-go] .rail__ic { position: relative; }
+    & #app-rail .rail__i[data-go] .rail__ic::before { content: ''; position: absolute; left: 50%; top: 50%; width: var(--lk-bTileS); height: var(--lk-bTileS); margin: calc(var(--lk-bTileS) / -2) 0 0 calc(var(--lk-bTileS) / -2); border-radius: var(--lk-bTileR); opacity: 0; scale: .72; background: linear-gradient(color-mix(in oklab, white 9%, var(--ct)), var(--ct) 55%, color-mix(in oklab, black 6%, var(--ct))); box-shadow: inset 0 .5px 0 rgb(255 255 255 / .28); transition: opacity calc(200ms * var(--m-scale)) var(--m-ease), scale calc(200ms * var(--m-scale)) var(--m-ease); }
+    & #app-rail [data-go='home'], & #app-rail [data-go='search'] { --ct: var(--tile-plain); --cg: var(--lk-text); }
+    & #app-rail:not(.has-panel) .rail__i[data-go][aria-current], & #app-rail .rail__i--on[data-go] { --paint: var(--cg); --much: 100% !important; --nv-behind: var(--ct);
+      & .rail__ic::before { opacity: var(--lk-bTile); scale: 1; } & svg.nv { position: relative; width: var(--lk-bGlyph) !important; height: var(--lk-bGlyph) !important; --nv-w: calc(var(--lk-bStroke) / var(--lk-bGlyph) * var(--nb) / var(--ns)); } }
+  }
+  /* The current place as a heavier line instead of the solid drawing. */
+  &[data-lk-sel='line']:not([data-lk-hue='tile'], [data-lk-hue='opus']) #app-rail .rail__i[data-go] { & .ri--f { display: none !important; } & .ri--o { display: block !important; } }
+  &[data-lk-sel='line']:not([data-lk-hue='opus']) #app-rail:not(.has-panel) .rail__i[data-go][aria-current] .ri--o, &[data-lk-sel='line']:not([data-lk-hue='opus']) #app-rail .rail__i--on[data-go] .ri--o { stroke-width: calc(var(--nv-w) * 1.35) !important; }
+  & .rail__b, & .mtop__n { background: var(--lk-bRed); }
+}
+/* Phones and tablets keep their glass bar; only the drawings and their colour follow, a size up. */
+@media (max-width: 960px) {
+  :is(html[data-look], #_)[data-lk-bar='b'] {
+    & #app-rail .rail__i[data-go] svg.nv, & .mtop svg.nv { width: 24px !important; height: 24px !important; }
+    &:is([data-lk-hue='tile'], [data-lk-hue='tint']) #app-rail .rail__i[data-go] { & .rail__ic::before { width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: calc(var(--lk-bTileR) * 1.14); } & svg.nv { width: 20px !important; height: 20px !important; } }
+  }
+}
+
 @media (min-width: 961px) {
   :is(html[data-look], #_)[data-lk-bar='b'] {
     --bar-bg: color-mix(in oklab, var(--lk-nav) 88%, var(--lk-canvas));
@@ -9,21 +74,16 @@
     --bar-over: color-mix(in srgb, var(--lk-text) 4%, transparent);
     --bar-up: color-mix(in oklab, var(--lk-text) 6%, var(--bar-bg));
     --rail-w: 72px;
-    --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - 214px) / 9)));
-    --rail-ink: color-mix(in oklab, var(--lk-text) 84%, var(--bar-bg)); --rail-on: var(--lk-bWOn); --rail-hover: var(--bar-over);
+    --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - 226px) / 8)));
+    --rail-ink: var(--lk-bWhite); --ibox: var(--lk-bSize); --rail-on: var(--lk-bWOn); --rail-hover: var(--bar-over);
+    &:is([data-lk-hue='tile'], [data-lk-hue='tint']) { --ibox: var(--lk-bTileS); }
+    /* Halfway between the line icon at rest and its tile, so a name is never far from one or crowded by the other. */
+    &[data-lk-hue='opus'] { --ibox: calc((var(--lk-bTileS) + var(--lk-bSize)) / 2); }
     & #app-rail { background: var(--bar-bg); padding: 8px 12px 10px; font-family: var(--lk-bFont); }
-
-    /* ---------- icons: one line weight on screen whatever the family, its grid or its size ---------- */
-    & svg.nv { flex: none; width: var(--lk-bSize) !important; height: var(--lk-bSize) !important; overflow: visible; fill: none !important; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round;
-      --nv-w: calc(var(--lk-bK) * var(--nb) / var(--ns)); stroke-width: var(--nv-w) !important; transform: scale(var(--ns)) translate(var(--nx), var(--ny));
-      & .fl { fill: currentColor !important; } & .sol { fill: currentColor !important; stroke: none !important; } & .ln { fill: none; stroke-width: calc(var(--nv-w) * 1.42) !important; }
-      & .cut { fill: none !important; stroke: var(--nv-behind, var(--bar-sel)) !important; stroke-width: var(--nv-w) !important; } }
-    & #app-rail svg.nv.ri--o { opacity: var(--lk-bInk); transition: opacity var(--m-hover) var(--m-ease); }
-    @media (hover: hover) { & #app-rail .rail__i:hover svg.nv.ri--o { opacity: 1; } }
 
     /* ---------- rows: an icon's centre never moves, whatever its size and whether the bar is open ---------- */
     & #app-rail .rail__i { border-radius: var(--bar-r); }
-    & #app-rail .rail__l { padding-left: 0; margin-left: calc(var(--lk-bGap) + var(--lk-bSize) / 2 - 24px); font-size: var(--lk-bFs); font-weight: var(--lk-bW); letter-spacing: -.006em; }
+    & #app-rail .rail__l { padding-left: 0; margin-left: calc(var(--lk-bGap) + var(--ibox) / 2 - 24px); font-size: var(--lk-bFs); font-weight: var(--lk-bW); letter-spacing: -.006em; }
     & #app-rail:not(.has-panel) .rail__i[aria-current] .rail__l, & #app-rail .rail__i--on .rail__l { font-weight: var(--lk-bWOn); }
     & #app-rail .rail__i + .rail__i:not(.rail__gap) { margin-top: 1px; }
     & #app-rail .rail__gap { margin-top: 13px; }
@@ -37,10 +97,8 @@
     & #app-rail .rail__tog { width: 34px; height: 34px; margin-right: 3px; color: var(--lk-text3); }
     & #app-rail .rail__pane { display: none; }
 
-    /* ---------- counts ---------- */
+    /* ---------- counts: red, small, and still ---------- */
     & #app-rail .rail__n { min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; color: var(--lk-text2); font-size: 12.5px; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-    & #app-rail .rail__n[data-hdr-msg] { color: var(--lk-text); }
-    &[data-lk-count='pill'] #app-rail .rail__n { color: var(--lk-text); }
 
     /* ---------- Create, closed ---------- */
     & #app-rail .rail__create { height: 40px; width: 40px; margin: 13px 4px 8px; background: var(--bar-up); color: var(--lk-text) !important; box-shadow: inset 0 1px 0 color-mix(in srgb, white 5%, transparent); font-size: var(--lk-bFs); font-weight: 500; overflow: visible; transition: transform var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
@@ -52,6 +110,9 @@
     @media (hover: hover) { & #app-rail .rail__create:hover { opacity: 1; filter: none; background: color-mix(in oklab, var(--lk-text) 4%, var(--bar-up)); } }
 
     /* ---------- the member and More ---------- */
+    &[data-lk-make='circle'] #app-rail .rail__create { width: 44px; height: 44px; margin: 14px auto 8px; --bar-up: color-mix(in oklab, var(--lk-text) 9%, var(--bar-bg)); color: var(--h-create) !important; & .rail__create-l { display: none; } }
+    &[data-lk-open='grow'] #app-rail .rail__create svg.nv { rotate: 0deg !important; }
+
     & #app-rail .rail__acct { --acct: transparent; border-radius: 12px; padding: 0; background: var(--acct); transition: background-color var(--m-hover) var(--m-ease); }
     & #app-rail .rail__acct > .rail__i { background: none !important; }
     &[data-lk-acct='surface'] #app-rail .rail__acct { --acct: var(--bar-over); }
@@ -82,6 +143,18 @@
     & .nvm--menu button:focus-visible { box-shadow: inset 0 0 0 1.5px var(--lk-text2); }
     & .nvm--menu button:active { background: var(--lk-selected); }
 
+    /* ---------- Create, opened out of its circle ---------- */
+    & .nvg { position: relative; padding: 6px 0; background: var(--lk-elevated); border-radius: 20px; }
+    & .nvg__lift { position: absolute; inset: 0; border-radius: 20px; box-shadow: var(--shadow-pop); }
+    & .nvg__list { padding: 0 6px; margin-bottom: 6px; overflow-y: auto; scrollbar-width: none; }
+    & .nvg__list button { gap: var(--lk-bGap); width: 100%; min-height: 42px; padding: 0 12px; border-radius: 14px; font-weight: var(--lk-bW); }
+    & .nvg__list button > span:first-child { display: grid; }
+    & .nvg__list button:is(:hover, :focus-visible) { background: var(--lk-hover); } & .nvg__list button:active { background: var(--lk-selected); }
+    & .nvg__list button:focus-visible { box-shadow: inset 0 0 0 1.5px var(--lk-text2); }
+    & .nvg .nvg__x { justify-content: center; border-radius: 50%; background: var(--lk-hover); color: var(--h-create); }
+    & .nvg__x svg { rotate: 45deg; }
+    @media (hover: hover) { & .nvg .nvg__x:hover { background: var(--lk-selected); } }
+
     /* ---------- Create, open as a fan. Everything is measured from the plus. The page is dimmed only under the fan, and
        only beside the bar: the shade ends at the bar's own edge. ---------- */
     & .nvm--fan { width: 0; height: 0; }
@@ -100,25 +173,26 @@
 /* ---------- closed bar: chosen, or a window too narrow for the open one (undone below where it is open) ---------- */
 @media (min-width: 961px) {
   :is(html[data-look], #_)[data-lk-bar='b'] {
-    /* Closed, a count is only ever "something is here"; the number is one hover away in the name beside it. */
-    & #app-rail .rail__n:not([hidden]) { position: absolute; top: calc(50% - var(--lk-bSize) / 2 - 3px); left: calc(24px + var(--lk-bSize) / 2 - 3px); right: auto; width: 7px; height: 7px; min-width: 0; padding: 0; margin: 0; border-radius: 50%; background: var(--lk-text3); box-shadow: 0 0 0 2.5px var(--bar-bg); font-size: 0; }
-    & #app-rail .rail__n[data-hdr-msg]:not([hidden]) { background: var(--lk-text); }
-    & #app-rail .rail__i:is([aria-current], .rail__i--on) .rail__n:not([hidden]) { box-shadow: 0 0 0 2.5px var(--bar-sel); }
-    &[data-lk-count='pill'] #app-rail .rail__n:not([hidden]) { top: calc(50% - var(--lk-bSize) / 2 - 7px); left: calc(24px + var(--lk-bSize) / 2 - 7px); width: auto; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: color-mix(in oklab, var(--lk-text) 22%, var(--bar-bg)); font-size: 10.5px; }
+    /* On the icon's corner. A dot where the bar is asked for dots, or where plain numbers would have no room. */
+    & #app-rail .rail__n:not([hidden]) { display: grid; position: absolute; top: calc(50% - var(--ibox) / 2 - 3px); left: calc(24px + var(--ibox) / 2 - 4px); right: auto; width: 8px; height: 8px; min-width: 0; padding: 0; margin: 0; border-radius: 50%; background: var(--lk-bRed); box-shadow: 0 0 0 2px var(--bar-bg); font-size: 0; }
+    & #app-rail .rail__i:is([aria-current], .rail__i--on) .rail__n:not([hidden]) { box-shadow: 0 0 0 2px var(--bar-sel); }
+    &:is([data-lk-count='badge'], [data-lk-count='pill']) #app-rail .rail__n:not([hidden]) { top: calc(50% - var(--ibox) / 2 - 7px); left: calc(24px + var(--ibox) / 2 - 8px); width: auto; min-width: 16px; height: 16px; padding: 0 4.5px; border-radius: 8px; color: #fff; font-size: 10.5px; font-weight: 600; letter-spacing: -.01em; line-height: 16px; }
+    &[data-lk-count='pill'] #app-rail .rail__n:not([hidden]) { background: color-mix(in oklab, var(--lk-text) 22%, var(--bar-bg)); color: var(--lk-text); }
   }
 }
 @media (min-width: 1280px) {
   :is(html[data-look], #_)[data-lk-bar='b'] {
     &:not([data-rail='collapsed']) {
       --rail-w: var(--lk-bWidth);
-      & #app-rail .rail__n:not([hidden]) { position: static; width: auto; height: auto; margin: 0 14px 0 auto; border-radius: 0; background: none; box-shadow: none; font-size: 12.5px; }
-      &[data-lk-count='pill'] #app-rail .rail__n:not([hidden]) { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: color-mix(in oklab, var(--lk-text) 11%, var(--bar-bg)); font-size: 11.5px; }
-      &[data-lk-count='dot'] #app-rail .rail__n:not([hidden]) { width: 7px; height: 7px; margin-right: 15px; border-radius: 50%; background: currentColor; font-size: 0; }
+      & #app-rail .rail__n:not([hidden]) { position: static; width: auto; height: auto; margin: 0 12px 0 auto; border-radius: 0; background: none; box-shadow: none !important; font-size: 12.5px; }
+      &:is([data-lk-count='badge'], [data-lk-count='pill']) #app-rail .rail__n:not([hidden]) { min-width: 18px; height: 18px; padding: 0 5.5px; border-radius: 9px; background: var(--lk-bRed); font-size: 11px; line-height: 18px; }
+      &[data-lk-count='pill'] #app-rail .rail__n:not([hidden]) { background: color-mix(in oklab, var(--lk-text) 11%, var(--bar-bg)); }
+      &[data-lk-count='dot'] #app-rail .rail__n:not([hidden]) { width: 8px; height: 8px; margin-right: 16px; border-radius: 50%; background: var(--lk-bRed); font-size: 0; }
       & #app-rail .rail__more { width: 40px; }
       & #app-rail .rail__more .rail__ic { width: 40px; }
       & #rail-menu:not([hidden]) { left: 12px; bottom: 66px; width: calc(var(--rail-w) - 24px); }
       /* Centred: the plus and the word stand together in the middle of the bar. */
-      & #app-rail .rail__create { width: 100%; margin-inline: 0; gap: 7px; }
+      &:not([data-lk-make='circle']) #app-rail .rail__create { width: 100%; margin-inline: 0; gap: 7px; }
       /* Round: the disc stands on the icons' centre line and the word on the names'. */
       &[data-lk-make='disc'] #app-rail .rail__create { justify-content: flex-start; gap: 0; background: none; box-shadow: none; border-radius: var(--bar-r); }
       &[data-lk-make='disc'] #app-rail .rail__create .rail__create-l { margin-left: max(15px, calc(var(--lk-bGap))); font-weight: var(--lk-bW); }
@@ -133,7 +207,7 @@
       & #app-rail .rail__brand { flex: none; width: 48px; height: 50px; }
       & #app-rail .rail__top .rail__brand .rail__ic { opacity: 1 !important; height: 50px; }
       & #app-rail .rail__tog { position: static; inset: auto; width: 48px; height: 40px; margin: 0; opacity: 1; }
-      --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - 290px) / 8)));
+      --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - 302px) / 7)));
     } }
   }
 }
