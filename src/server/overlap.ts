@@ -3,7 +3,7 @@
  * they both appear on. Real rows only; empty when there is no overlap. Never cached publicly.
  */
 import { hiddenOwners } from './directory';
-import { getPageConfig } from './page-config';
+import { connectionsShown, getPageConfig } from './page-config';
 import { mediaUrl } from './profiles';
 
 export interface Overlap {
@@ -23,6 +23,21 @@ export async function connectionCount(db: D1Database, userId: string): Promise<n
   return r?.n ?? 0;
 }
 
+/** One settings read per person with mutual connections, so the most are capped; past it a count is left out, never guessed. */
+const MUTUALS_MAX = 100;
+
+/**
+ * How many connections a member shares with each of these people, for suggestions (their order and the "N mutual" line).
+ * The same rules as overlap() below: nothing for someone who switched Connections off, and people in `hidden` (access
+ * ended, or blocked either way) are not counted. Anyone not in the answer has no count to show.
+ */
+export async function mutualCounts(env: Env, people: { userId: string; profileId: string }[], links: { friends: Map<string, Set<string>>; mine: Set<string>; hidden: Set<string> }): Promise<Map<string, number>> {
+  const known = people.map((p) => ({ ...p, n: [...(links.friends.get(p.userId) ?? [])].filter((u) => links.mine.has(u) && !links.hidden.has(u)).length }))
+    .filter((p) => p.n > 0).sort((a, b) => b.n - a.n).slice(0, MUTUALS_MAX);
+  const shown = await connectionsShown(env.WAITLIST, known.map((p) => p.profileId));
+  return new Map(known.filter((p) => shown.has(p.profileId)).map((p) => [p.userId, p.n]));
+}
+
 /**
  * Mutual connections follow the same rules as the profile's Connections (connection-faces.ts): the member can switch them
  * off, and then nobody is sent a name or a count; people whose access has ended or who are blocked either way are left out.
@@ -37,7 +52,8 @@ export async function overlap(env: Env, viewerId: string, of: { userId: string; 
     getPageConfig(env.WAITLIST, of.profileId),
     hiddenOwners(env, viewerId),
     db.prepare(`${both} SELECT DISTINCT mine.u, p.handle, p.display_name, p.photo_key FROM mine JOIN theirs USING (u)
-        LEFT JOIN profiles p ON p.owner_user_id = mine.u AND p.kind = 'musician' AND p.status = 'published' ORDER BY p.display_name`)
+        LEFT JOIN profiles p ON p.owner_user_id = mine.u AND p.kind = 'musician' AND p.status = 'published'
+        WHERE NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = ?1 AND k.blocked_id = mine.u) OR (k.blocker_id = mine.u AND k.blocked_id = ?1)) ORDER BY p.display_name`)
       .bind(viewerId, ownerId).all<{ u: string; handle: string | null; display_name: string; photo_key: string | null }>(),
     // A work counts for someone when they own it or hold a confirmed credit on it.
     db.prepare(`SELECT r.id, r.title, r.cover_key, r.release_date FROM releases r
