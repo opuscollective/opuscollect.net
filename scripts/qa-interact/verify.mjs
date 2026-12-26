@@ -60,11 +60,11 @@ const T = {
   async apart() {
     // Two pages that both hold a feed: neither may be given the other's posts, whichever way you go.
     const { c, p } = await at(HOME), ids = () => p.evaluate(() => [...document.querySelectorAll('[data-feed] [data-feed-list]:not([hidden]) [data-post]')].map((x) => x.dataset.post)), go = async (h) => { await p.evaluate((x) => window.opusGo(x), h); await p.waitForTimeout(1100); };
-    const WHO = '/bogo-fixture#posts';
-    await go('/bogo-fixture'); const his = await ids(), lists = await p.locator('[data-feed] [data-feed-list]').count(); const authors = () => p.evaluate(() => new Set([...document.querySelectorAll('[data-feed] [data-feed-list]:not([hidden]) article a[href^="/"]')].map((a) => a.getAttribute('href').split('/')[1])).size);
-    ok('the profile holds a feed ' + WHO, lists > 0 && his.length > 0, `${lists} ${his.length}`); const n = await authors();
+    // A profile's posts are tiles in their own grid (docs/profile-blueprint.md), never part of Home's list.
+    const tiles = () => p.locator('[data-grid] > *').evaluateAll((e) => e.map((x) => x.dataset.key));
+    await go('/bogo-fixture'); const his = await tiles(); ok('the profile holds its posts, and no feed', his.length > 0 && (await ids()).length === 0, String(his.length));
     await go('/account/world'); await p.goBack(); await p.waitForTimeout(1100);
-    ok('Back to a profile shows only its own posts', JSON.stringify(await ids()) === JSON.stringify(his) && (await authors()) === n, `${his.length} -> ${(await ids()).length}`);
+    ok('Back to a profile shows only its own posts', JSON.stringify(await tiles()) === JSON.stringify(his) && (await ids()).length === 0, `${his.length} -> ${(await tiles()).length}`);
     await p.goBack(); await p.waitForTimeout(1100); const home = await ids(); ok('Back to Home holds each post once', home.length === new Set(home).size && home.length > 1);
     await c.close();
   },
@@ -219,7 +219,7 @@ const T = {
     await p.locator('.fp__name[href="/producer-test"], .fp__name a[href="/producer-test"]').first().scrollIntoViewIfNeeded(); await p.waitForTimeout(200); const y = await p.evaluate(() => scrollY);
     await p.locator('.fp__name[href="/producer-test"], .fp__name a[href="/producer-test"]').first().click(); await p.waitForURL('**/producer-test'); await p.waitForTimeout(500);
     ok('a face travels to its profile', (await p.evaluate(() => window.__fly.length)) === 1);
-    ok('and everything on the page is there', await p.evaluate(() => [...document.querySelectorAll('.pf-hd__name, .ptabs, .pf-body')].every((e) => +getComputedStyle(e).opacity === 1)));
+    ok('and everything on the page is there', await p.evaluate(() => [...document.querySelectorAll('.pf-hd__name, .pft, .pn')].every((e) => +getComputedStyle(e).opacity === 1)));
     await p.goBack(); await p.waitForTimeout(700);
     ok('Back takes it home', (await p.evaluate(() => window.__fly.length)) === 2 && Math.abs(await p.evaluate(() => scrollY) - y) < 4, JSON.stringify([await p.evaluate(() => [window.__fly.length, scrollY]), y]));
     await c.close();

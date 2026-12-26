@@ -20,6 +20,7 @@ import { initImages } from './interact/images';
 import { initLink } from './interact/link';
 import { growSheet, initGrow } from './interact/object';
 import { initPerson } from './interact/person';
+import { initProfilePlace } from './interact/profile-place';
 /** `action` is one short way back ("Undo"), always also possible elsewhere. A toast with one stays long enough to reach. */
 export interface ToastOptions { error?: boolean; ms?: number; action?: { label: string; run: () => void } }
 
@@ -204,5 +205,5 @@ export function initUi(): void {
   });
 
   initRubberRows();
-  initMenus(); initImages(); initLink(); initGrow(); initPerson();
+  initMenus(); initImages(); initLink(); initGrow(); initPerson(); initProfilePlace();
 }

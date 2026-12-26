@@ -1,0 +1,70 @@
+---
+/**
+ * What a member makes available: their sounds, as artwork or as a compact list, the reader's choice (kept on the
+ * device). One markup for both, so a sound that is playing goes on through the change; it plays in the app's own
+ * player, which keeps playing when the page is left. Only what the server said this viewer may hear is here
+ * (profileDemos), and Download is drawn only where the server would give the file.
+ */
+import { AUDIENCE } from '@/lib/demos';
+import { kindLabel, kindPlural, SOUND_KINDS } from '@/lib/sounds';
+import { soundCover } from '@/lib/sound-cover';
+import { strokes } from '@/lib/feed-html';
+import type { ProfileDemo } from '@/server/demos';
+interface Props { items: ProfileDemo[]; by: string; own: boolean; ask: boolean }
+const { items, by, own, ask } = Astro.props;
+const kinds = SOUND_KINDS.map((k) => k.key).filter((k) => items.some((d) => d.kind === k));
+const time = (ms: number) => (ms > 0 ? Math.floor(ms / 60000) + ':' + String(Math.round(ms / 1000) % 60).padStart(2, '0') : '');
+const N = 72;
+const meta = (d: ProfileDemo) => [kindLabel(d.kind), d.bpm ? d.bpm + ' BPM' : null, d.musicKey || null, d.genre || null].filter(Boolean).join(' · ');
+const say = (d: ProfileDemo) => [own ? AUDIENCE[d.audience].label : null, d.seeking && d.needs.length ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ');
+---
+<div class="lb" data-lb data-view="grid" data-feed>
+  <div class="lb__bar">
+    {kinds.length > 1 && items.length > 5 ? (
+      <div class="pn-flt" role="group" aria-label="Show by type" data-flt="lb">
+        <button type="button" aria-pressed="true" data-tag="">All</button>
+        {kinds.map((k) => <button type="button" aria-pressed="false" data-tag={k}>{kindPlural(k)}</button>)}
+      </div>
+    ) : null}
+    {own && <a class="pn__do" href="/sounds/new">Add a sound</a>}
+    <div class="lb__view" role="group" aria-label="View">
+      <button type="button" aria-pressed="true" data-lb-view="grid" aria-label="Grid" title="Grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 13.500h6v6h-6z"/></svg></button>
+      <button type="button" aria-pressed="false" data-lb-view="list" aria-label="List" title="List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500h15M4.500 12h15M4.500 17.500h15"/></svg></button>
+    </div>
+  </div>
+  <ul class="lb__l" role="list" data-tiles="lb">{items.map((d, i) => {
+    const cover = soundCover(d), wave = d.peaks ? strokes(d.peaks, N) : '';
+    return (
+      <li class="lb__i" data-key={d.id} data-demo={d.id} data-tags={d.kind} data-audio={d.link ? undefined : ''} data-state="idle" data-src={d.src} data-title={d.title} data-by={by} data-cover={cover} data-ms={d.ms} data-href={d.href}>
+        <div class="lb__art"><a href={d.href} tabindex="-1" aria-hidden="true"><img src={cover} alt="" loading={i < 6 ? 'eager' : 'lazy'} decoding="async" /></a>
+          {d.link ? <a class="lb__play" href={d.href} aria-label={`Open ${d.title}, plays on ${d.link.name}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M9 7h8v8M17 7 7 17"/></svg></a>
+            : <button class="lb__play" type="button" data-fa-play data-fa-ctl aria-label={'Play ' + d.title}><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.800v12.400l10-6.200z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 5.500h3v13h-3zM13.500 5.500h3v13h-3z"/></svg></button>}
+        </div>
+        <a class="lb__t" href={d.href}><b>{d.title}</b><small>{meta(d)}</small>{say(d) && <small class="lb__say">{say(d)}</small>}</a>
+        {!d.link && <div class="lb__w" data-fa-seek role="slider" tabindex="0" aria-label={'Position in ' + d.title} aria-valuemin="0" aria-valuemax={Math.round(d.ms / 1000)} aria-valuenow="0">
+          {wave ? <><svg viewBox={`0 0 ${N * 4} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={wave} /></svg><svg class="is-on" data-fa-on viewBox={`0 0 ${N * 4} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={wave} /></svg></> : <><i></i><i class="is-on" data-fa-on></i></>}
+        </div>}
+        <span class="lb__time" data-fa-time={d.link ? undefined : ''}>{time(d.ms)}</span>
+        <details class="mp__more lb__more">
+          <summary aria-label={`More for ${d.title}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.600" fill="currentColor"/><circle cx="12" cy="12" r="1.600" fill="currentColor"/><circle cx="19" cy="12" r="1.600" fill="currentColor"/></svg></summary>
+          <div>
+            <a class="mp__more-link" href={d.href}>Open</a>
+            {d.downloadable && d.src && <a class="mp__more-link" href={d.src + '?download=1'} download>Download</a>}
+            {own ? (
+              <>
+                {items.length > 1 && <button type="button" class="mp__more-plain" data-lb-move={d.id} data-dir="-1">Move up</button>}
+                {items.length > 1 && <button type="button" class="mp__more-plain" data-lb-move={d.id} data-dir="1">Move down</button>}
+                <a class="mp__more-link" href={d.href + '#settings'}>Edit and who can hear</a>
+              </>
+            ) : (
+              <>
+                {ask && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request a session on this</button>}
+                <button type="button" class="mp__more-plain" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>
+              </>
+            )}
+          </div>
+        </details>
+      </li>
+    );
+  })}</ul>
+</div>

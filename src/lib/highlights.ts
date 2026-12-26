@@ -36,8 +36,8 @@ export interface Provider { key: ProviderKey; name: string; hosts: string[]; pla
 export const PROVIDERS: readonly Provider[] = [
   { key: 'youtube', name: 'YouTube', hosts: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'], player: 'on',
     note: 'Official iframe player in privacy-enhanced mode (youtube-nocookie.com), loaded on a press.' },
-  { key: 'vimeo', name: 'Vimeo', hosts: ['vimeo.com'], player: 'ready',
-    note: 'Official iframe player (player.vimeo.com/video/<id>?dnt=1).' },
+  { key: 'vimeo', name: 'Vimeo', hosts: ['vimeo.com'], player: 'on',
+    note: 'Official iframe player (player.vimeo.com/video/<id>?dnt=1), loaded on a press. On since 2026-12-26.' },
   { key: 'tiktok', name: 'TikTok', hosts: ['tiktok.com'], player: 'ready',
     note: 'Official Embed Player iframe (tiktok.com/player/v1/<id>), no key; TikTok may limit a busy domain.' },
   { key: 'instagram', name: 'Instagram', hosts: ['instagram.com'], player: 'link',
@@ -109,6 +109,23 @@ export function parseYouTube(raw: unknown): { id: string; start: number; kind: '
   return { id, kind, start: parseStart(u.searchParams.get('t') ?? u.searchParams.get('start') ?? hashT) };
 }
 
+/**
+ * A Vimeo address for one video: vimeo.com/<id>, an unlisted vimeo.com/<id>/<hash>, a channel, group or showcase page of
+ * one video, or the player's own address. The id kept is `<id>` or `<id>:<hash>`, checked digit by digit.
+ */
+const VM_ID = /^\d{5,12}(:[0-9a-f]{6,20})?$/;
+export function parseVimeo(raw: unknown): { id: string; start: number } | null {
+  const u = safeUrl(raw);
+  if (!u) return null;
+  const host = bare(u.hostname);
+  if (host !== 'vimeo.com' && host !== 'player.vimeo.com') return null;
+  const seg = u.pathname.split('/').filter(Boolean), at = seg.findIndex((x) => /^\d{5,12}$/.test(x));
+  if (at < 0 || (at > 0 && !/^(video|videos|channels|groups|showcase|album|ondemand)$/.test(seg[0]!)) || (seg[0] === 'showcase' && seg[at + 1] === 'video')) return null;
+  const hash = u.searchParams.get('h') ?? (at === 0 ? seg[1] : '') ?? '';
+  const id = seg[at]! + (/^[0-9a-f]{6,20}$/.test(hash) ? ':' + hash : '');
+  return { id, start: parseStart(/(?:^|[#&])t=([^&]+)/.exec(u.hash)?.[1]) };
+}
+
 /** What a pasted link is. Null only when it is not a web address at all. */
 export function recognise(raw: unknown): Recognised | null {
   const u = safeUrl(raw);
@@ -116,6 +133,8 @@ export function recognise(raw: unknown): Recognised | null {
   const href = u.toString(), host = bare(u.hostname);
   const yt = parseYouTube(href);
   if (yt) return { provider: 'youtube', source: 'YouTube', kind: yt.kind, id: yt.id, start: yt.start, playable: true, href };
+  const vm = parseVimeo(href);
+  if (vm) return { provider: 'vimeo', source: 'Vimeo', kind: 'video', id: vm.id, start: vm.start, playable: true, href };
   const p = PROVIDERS.find((x) => x.hosts.some((h) => host === h || host.endsWith('.' + h)));
   const card = (key: ProviderKey, kind: HighlightKind): Recognised => ({ provider: key, source: provider(key).name, kind, id: null, start: 0, playable: false, href });
   switch (p?.key) {
@@ -145,7 +164,15 @@ export function youtubeEmbed(id: string, o: { start?: number; origin?: string; a
 }
 /** YouTube's own stills, best first. `hqdefault` exists for every video; the wider ones only for some. */
 export const youtubeStills = (id: string): string[] => YT_ID.test(id) ? ['maxresdefault', 'sddefault', 'hqdefault'].map((n) => 'https://i.ytimg.com/vi/' + id + '/' + n + '.jpg') : [];
-/** The still as Opus serves it: fetched by the Worker, so drawing a profile tells YouTube nothing about who looked. */
+export function vimeoEmbed(id: string, o: { start?: number } = {}): string {
+  if (!VM_ID.test(id)) throw new Error('not a Vimeo id');
+  const [n, h] = id.split(':'), q = new URLSearchParams({ autoplay: '1', dnt: '1', playsinline: '1' });
+  if (h) q.set('h', h);
+  return 'https://player.vimeo.com/video/' + n + '?' + q.toString() + (o.start && o.start > 0 ? '#t=' + Math.floor(o.start) + 's' : '');
+}
+export const isVimeoId = (id: string): boolean => VM_ID.test(id);
+export const vimeoWatch = (id: string): string => 'https://vimeo.com/' + id.replace(':', '/');
+/** The still as Opus serves it: fetched by the Worker, so drawing a profile tells the provider nothing about who looked. */
 export const stillPath = (id: string): string => '/api/highlights/thumb?id=' + encodeURIComponent(id);
 export const youtubeWatch = (id: string, start = 0): string => 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (start > 0 ? '&t=' + Math.floor(start) + 's' : '');
 

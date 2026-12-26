@@ -5,17 +5,16 @@ import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProfileTop, { type Stat } from '@/components/profile/ProfileTop.astro';
 import ProfileLines from '@/components/profile/ProfileLines.astro';
+import ProfileTabs from '@/components/profile/ProfileTabs.astro';
+import ProfileAbout, { type About } from '@/components/profile/ProfileAbout.astro';
+import ProfileLibrary from '@/components/profile/ProfileLibrary.astro';
+import PaneEmpty from '@/components/profile/PaneEmpty.astro';
 import PeopleSheet from '@/components/profile/PeopleSheet.astro';
-import Person from '@/components/ui/Person.astro';
-import { facesHtml, facePic } from '@/lib/person';
 import { feedWhen, profileFeed } from '@/server/profile-feed';
-import { tracksBy } from '@/server/feedback';
-import { postsBy, type FeedItem } from '@/server/posts';
-import FeedRow from '@/components/feed/FeedRow.astro';
 import { homeMetroOf } from '@/server/progress';
 import { pageStyle } from '@/lib/page-style';
 import { SPECIALTIES, allSpecialties, toSpecialty, isMusicSpecialty, type Specialty } from '@/data/specialties';
-import { SHOWCASE, canShowcase, showcasePicks } from '@/lib/showcase';
+import { canShowcase, showcasePicks } from '@/lib/showcase';
 import { PLACE_BY_ID } from '@/data/places';
 import { shortWhere } from '@/lib/place-short';
 import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
@@ -28,17 +27,18 @@ import { identityFor, readIdentity, viewerOf } from '@/server/identity';
 import { peopleCounts } from '@/server/profile-people';
 import { onlineNow } from '@/server/online';
 import { statusLabel } from '@/lib/online';
-import { ORDER_KEYS, SECTION_LABEL, audienceOf, bannerStyle, cleanOrder, countWorks, languageName, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
-import type { HeaderSound, Lines } from '@/lib/profile-header';
+import { audienceOf, bannerStyle, languageName, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
+import type { HeaderSound, Lines, Now } from '@/lib/profile-header';
 import { madeWith, profileReleases } from '@/server/releases';
-import { RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
+import { myCreditRequests } from '@/server/releases';
+import { roleLabel } from '@/data/music';
+import { markOf, workKind } from '@/lib/mediums';
+import { postTile, workTile, type WorkTile } from '@/lib/profile-tiles';
 import { listProfileServices, servicesReady } from '@/server/services';
 import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
-import { AUDIENCE, DEMOS_ENABLED, playerHtml, linkPlayerHtml } from '@/lib/demos';
-import { SOUND_KINDS, kindLabel, kindPlural } from '@/lib/sounds';
-import '@/styles/sounds.css';
+import { DEMOS_ENABLED } from '@/lib/demos';
 import { profileDemos } from '@/server/demos';
 import { getAvailability, publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
@@ -48,25 +48,19 @@ import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityOpen, mayViewActivity } from '@/server/status';
 import { lockedRooms } from '@/server/discord-link';
 import { isBlockedEitherWay } from '@/server/connections';
-import '@/styles/demos.css';
 import { artistLine } from '@/lib/connected';
 import { readConnections } from '@/server/connected';
-import { highlightId, highlightsHtml, recognise } from '@/lib/highlights';
+import { highlightId, recognise, stillPath } from '@/lib/highlights';
 import { soundCover } from '@/lib/sound-cover';
 import { knownNoPreview } from '@/server/works-lookup';
 import '@/styles/highlights.css';
 import '@/styles/app.css';
-import '@/styles/portraits.css';
-import '@/styles/clans.css';
-import '@/styles/music.css';
 import '@/styles/profile.css';
-import '@/styles/feedback.css';
 import FeedKit from '@/components/feed/FeedKit.astro';
-import { socialReady, postsOf, followState, type FeedPage } from '@/server/feed';
-import { postHtml } from '@/lib/feed-html';
+import { socialReady, postsOf, postViews, followState, GRID_PAGE, type FeedPage } from '@/server/feed';
 import { hiddenOwners, revokedOwners } from '@/server/directory';
-import { connectionFaces } from '@/server/connection-faces';
 import '@/styles/feed.css';
+import '@/styles/profile-blueprint.css';
 export const prerender = false;
 
 const handle = Astro.params.handle ?? '';
@@ -133,13 +127,9 @@ const feedOn = await socialReady(db).catch(() => false);
 const social = feedOn && !!viewer;
 const canFollow = social && !isOwner && p.status === 'published' && !!rel && rel.state !== 'blocked' && rel.state !== 'unavailable';
 const { following, followsYou } = canFollow && !preview ? await followState(db, viewer!.id, ownerId).catch(() => ({ following: false, followsYou: false })) : { following: false, followsYou: false };
-// The member decides whether others see who they are connected to (Edit profile, Sections). The rule is applied here,
-// on the server: with it off, nobody else is sent the faces or the count.
-const cxOpen = on('connections') && !apart;
-const faces = social && cxOpen ? await connectionFaces(Astro.locals.runtime.env, ownerId, viewer!.id).catch((e) => { console.error('profile connections', e); return []; }) : [];
 // What a signed-in visitor shares with this member: mutual connections and works they both appear on. Nothing is shown without overlap.
 const shared = viewer && !ownerReal ? await overlap(env, viewer.id, { userId: ownerId, profileId: p.id }).catch(() => NO_OVERLAP) : NO_OVERLAP;
-const counts = viewer && !apart ? await peopleCounts(db, ownerId).catch(() => ({ connections: 0 })) : { connections: 0 };
+const counts = viewer && !apart ? await peopleCounts(db, ownerId).catch(() => ({ connections: 0, followers: 0, following: 0 })) : { connections: 0, followers: 0, following: 0 };
 // The member's record: releases they put out, plus releases where they confirmed a credit.
 // Opus Presence: the live public Session they are in right now, for members (never a visitor, never a private Session,
 // never when they hid their activity in Settings). The one action follows the viewer's seat.
@@ -170,8 +160,6 @@ const offers = offersOn && (isOwner || (viewer && p.status === 'published')) ? a
 const picks = showcasePicks(page, canShowcase(p.verification));
 const essentials = (picks.full.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record).slice(0, 6);
 const featuredWork = record.find((x) => x.id === picks.featured) ?? null;
-// Works shelf: Signatures (or the one Featured work) first, then the rest, newest first.
-const essentialIds = new Set(essentials.map((x) => x.id));
 const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
 // The landing-page top (Bogo 2026-12-03, his own site as the reference): one large picture that fades into the page.
 // The banner is its own picture now (Bogo 2026-12-19), never a stand-in for the portrait.
@@ -181,110 +169,70 @@ const banner = p.coverKey && !bare ? mediaUrl(p.coverKey) : null;
 const look = pageStyle(page.accent, page.backdrop);
 // A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
 // connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
-const signedOut = !me;
 // Travel: home is the profile city. "Now in" is the member's own word.
 const homeMetro = homeMetroOf(p.placeId);
 const awayCity = showPlace && page.away && page.away !== homeMetro ? PLACE_BY_ID.get(page.away) : undefined;
 const cityHref = (name: string) => (CITIES.some((c) => c.name === name) ? '/world/' + citySlug(name) : '/world?city=' + encodeURIComponent(name));
-const byLine = (x: (typeof record)[number]) => [x.artist && (!x.own || !x.roles.includes('Primary Artist')) ? x.artist : null, x.roles.includes('Primary Artist') ? x.roles.filter((r) => r !== 'Primary Artist').join(', ') || null : x.roles.length ? x.roles.join(', ') : null].filter(Boolean).join(' · ');
-const leadIds = essentials.length ? essentials.map((x) => x.id) : featuredWork ? [featuredWork.id] : [];
-const shelf = [...(leadIds.map((id) => record.find((x) => x.id === id)).filter(Boolean) as typeof record), ...record.filter((x) => !leadIds.includes(x.id))]
-  .map((x) => ({ id: x.id, title: x.title, cover: x.coverKey ? mediaUrl(x.coverKey) : null, kind: [RELEASE_KINDS[x.kind], x.releaseDate?.slice(0, 4), x.tracks > 1 ? x.tracks + ' tracks' : null].filter(Boolean).join(' · '), date: x.releaseDate && x.releaseDate.length >= 10 ? Number(x.releaseDate.slice(5, 7)) + '.' + x.releaseDate.slice(8, 10) : '', by: byLine(x), mark: essentialIds.has(x.id) ? SHOWCASE.one : featuredWork?.id === x.id && !essentials.length ? SHOWCASE.featured : '', about: (essentialIds.has(x.id) && page.notes[x.id]) || x.description, own: x.own, work: x.roles.includes('Primary Artist') || (x.own && !x.roles.length), artist: x.artist, roles: x.roles.filter((r) => r !== 'Primary Artist'), year: x.releaseDate?.slice(0, 4) ?? '', genres: x.genres.slice(0, 3), with: made.get(x.id),
-    listen: RELEASE_LINK_KEYS.filter((k) => /^https?:\/\//.test(x.links[k] ?? '')).slice(0, 3).map((k) => ({ label: k === 'other' ? 'Listen' : RELEASE_LINK_LABEL[k], url: x.links[k]! })) }));
-// The résumé split (Bogo 2026-12-06): Works = their own music (they are the artist); Credits = what they did on other people's.
-const works = on('works') ? shelf.filter((x) => x.work) : [];
-// The same song can reach a profile twice (added from search, and claimed on the artist's own page): one row, every role.
+// ── Works and Credits (docs/profile-blueprint.md) ──
+// Works is what they made: a release they are the artist of, or anything of theirs with its own medium (a film, a
+// campaign, a series of photographs). Credits is their part in what somebody else published.
+type Rec = (typeof record)[number];
+const isWork = (x: Rec) => x.roles.includes('Primary Artist') || (x.own && (!x.roles.length || !!x.medium));
+const shotUrl = (x: Rec) => (x.media.shots[0] ? mediaUrl(x.media.shots[0].k) : null);
+const videoStill = (x: Rec) => { const r = x.media.url ? recognise(x.media.url) : null; return r?.playable && r.id ? stillPath(r.id) : null; };
+const coverOf = (x: Rec) => (x.coverKey ? mediaUrl(x.coverKey) : null) ?? shotUrl(x) ?? videoStill(x);
+const works = on('works') ? record.filter(isWork) : [];
+// The same song can reach a profile twice (added from search, and claimed on the artist's own page): one tile, every role.
 const creditRows = (() => {
-  const m = new Map<string, (typeof shelf)[number]>();
-  for (const x of on('credits') ? shelf.filter((y) => !y.work) : []) {
-    const k = (x.title + '|' + (x.artist ?? '')).toLowerCase(); const e = m.get(k);
-    if (!e) { m.set(k, { ...x, roles: [...x.roles] }); continue; }
+  const m = new Map<string, Rec>();
+  for (const x of on('credits') ? record.filter((y) => !isWork(y)) : []) {
+    const k = (x.title + '|' + (x.artist ?? '')).toLowerCase(), e = m.get(k);
+    if (!e) { m.set(k, { ...x, roles: [...x.roles], creditIds: [...x.creditIds] }); continue; }
     for (const r of x.roles) if (!e.roles.includes(r)) e.roles.push(r);
-    if (!e.cover && x.cover) e.cover = x.cover;
-    if (e.own && !x.own) { e.id = x.id; e.own = false; }
+    if (!e.coverKey && x.coverKey) e.coverKey = x.coverKey;
+    // The version its own artist published is the one that is shown.
+    if (e.own && !x.own) { e.id = x.id; e.own = false; e.creditIds = [...x.creditIds]; } else if (e.own === x.own) e.creditIds.push(...x.creditIds);
   }
   return [...m.values()];
 })();
-// The portrait: their photo, else the artwork of their own latest release, else the quiet mark. The grid never collapses.
-const hero = ownPhoto ?? works.find((x) => x.cover)?.cover ?? null;
-const CREDITS_FIRST = 8;
 const typed = on('credits') ? p.credits : [];
-const creditN = creditRows.length + typed.length;
-// One work leads the Collection beside its story: the Signature or Featured pick, or the only release there is.
-// With no pick the newest release leads (the list is newest first), so the Collection always opens on one work.
-const lead = works[0] ?? null;
-// The Collection is composed for how many works there are (Bogo 2026-12-13: balanced for two works and for fifty):
-// one work stands beside its story; two to four stand side by side at equal size; five or more open on the lead with
-// its story, then rows of four (or three when that leaves no half row).
-// A lead only stands beside its story when it has one (a line about it, who it was made with, where to hear it): a
-// cover with an empty column beside it reads as a gap (Bogo's review, 2026-12-13). Otherwise every work is one size.
-const hasStory = !!lead && !!(lead.about || lead.with || lead.listen.length);
-// A long list of credits can be read by role (a producer with 300 credits): only roles they really hold, most first.
-const roleCount = new Map<string, number>();
-for (const r of [...creditRows.flatMap((x) => x.roles), ...typed.map((c) => c.role)]) if (r) roleCount.set(r, (roleCount.get(r) ?? 0) + 1);
-const roleTabs = creditN > CREDITS_FIRST ? [...roleCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) : [];
+// The portrait: their photo, else the artwork of their own latest release, else the quiet mark.
+const ownCover = works.map(coverOf).find((c) => !!c) ?? null;
+const hero = ownPhoto ?? ownCover;
 // What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
 const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
 const joined = joinedAt && fact('joined') ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
 const achievementsShown = SELF_ACHIEVEMENTS_SHOWN ? p.achievements : [];
-const hasMore = !!(achievementsShown.length || p.collaborations.length || p.portfolio.length);
 const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
 // Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
 const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
-// Songs the member posted for feedback lead their Feed (Bogo 2026-11-28: the profile is where songs get heard and talked about).
-const songs = !signedOut && !feedOn && (p.status === 'published' || isOwner) ? await tracksBy(db, ownerId, viewer?.id ?? null) : [];
-// Rating needs a confirmed member with a live profile; the server checks again on every tap.
-const canRate = !!viewer && viewer.emailVerified && !isOwner && !!(await db.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(viewer.id).first().catch(() => null));
-// Their posts and reposts join their songs in one stream, newest first (Bogo 2026-11-29).
-const posted: FeedItem[] = !signedOut && !feedOn && (p.status === 'published' || isOwner) ? await postsBy(db, ownerId, viewer?.id ?? null).catch(() => []) : [];
-const stream: FeedItem[] = [...songs.filter((t) => !posted.some((i) => i.kind === 'song' && i.track.id === t.id)).map((t): FeedItem => ({ kind: 'song', at: t.at, track: t, via: null, viaMine: false, reposted: false })), ...posted].sort((a, b) => b.at - a.at);
-// What the owner could still add, kept in one closed list at the foot of their own view.
-const leadPicked = !!lead && leadIds.includes(lead.id);
-// ── The 2026-12-14 composition (profile redesign): identity header, then a wide main column for the work and a
-// narrower side column for the person (about, details, links, photos, people, cities). Phones stack the same parts.
-const kindOf = new Map(record.map((x) => [x.id, x.kind]));
-const disco = works.map((x) => ({ ...x, k: kindOf.get(x.id) ?? 'single' }));
-// Kinds shown as filters only when there is something to filter: more than eight releases in at least two kinds.
-const KIND_PLURAL: Record<string, string> = { album: 'Albums', ep: 'EPs', single: 'Singles', mixtape: 'Mixtapes' };
-const kinds = (['album', 'ep', 'mixtape', 'single'] as const).map((k) => [k, disco.filter((x) => x.k === k).length] as const).filter(([, n]) => n > 0);
-const kindTabs = disco.length > 8 && kinds.length > 1 ? kinds : [];
-const DG_FIRST = 8;
-// One work leads the main column as "Featured" when there is a real reason: the member chose it, or it carries a story,
-// or it is the only release. Otherwise the discography speaks for itself.
-const featured = lead && (works.length === 1 || leadPicked || hasStory) ? lead : null;
-// The discography is everything they released (the featured work included, as on any artist page), once two or more exist.
-// A sole release is not shown here while it is the Featured slot; when a Demo or a credit is featured instead it stays here.
-let discoList = works.length > 1 ? disco : [];
-// Photos: square thumbnails in the side column, six at most; the viewer opens them all at full quality.
-const THUMBS = 6;
-// Highlights beside the work: full width, one under the other, the first three before Show all.
-const HL_FIRST = 3;
-// About, in the side column: their longer words, then facts said once. The header already says who, what, where, how
-// long and with whom, so nothing of that is repeated here and nothing is folded away.
+// The About sheet: each fact once, and only the ones this viewer may see.
 const hometown = more.hometown && fact('hometown') ? shortWhere(more.hometown, 'city').label : '';
+const born = mineView.birth;
 const facts = [
-  p.genres.length && fact('genres') ? { k: 'Genres', v: p.genres.slice(0, 5).join(', ') } : null,
-  hometown && hometown !== where ? { k: 'From', v: hometown } : null,
-  more.languages.length && fact('languages') ? { k: 'Languages', v: more.languages.map(languageName).join(', ') } : null,
-  more.tools.length && fact('tools') ? { k: 'Tools', v: more.tools.join(', ') } : null,
-  more.influences.length && fact('influences') ? { k: 'Influences', v: more.influences.join(', ') } : null,
-  more.rotation.length && fact('rotation') ? { k: 'In rotation', v: more.rotation.join(', ') } : null,
-  p.collaborations.length && fact('collaborators') ? { k: 'Worked with', v: p.collaborations.slice(0, 6).join(', ') } : null,
-  joined ? { k: 'On Opus since', v: joined } : null,
-].filter(Boolean) as { k: string; v: string }[];
+  fact('since') && page.since ? { key: 'since', k: 'Creating since', v: String(page.since) } : null,
+  awayCity ? { key: 'now-in', k: 'Right now in', v: awayCity.name, href: cityHref(awayCity.name) } : null,
+  p.genres.length && fact('genres') ? { key: 'genres', k: 'Genres', v: p.genres.slice(0, 5).join(', ') } : null,
+  hometown && hometown !== where ? { key: 'hometown', k: 'From', v: hometown } : null,
+  more.languages.length && fact('languages') ? { key: 'languages', k: 'Languages', v: more.languages.map(languageName).join(', ') } : null,
+  more.tools.length && fact('tools') ? { key: 'tools', k: 'Tools', v: more.tools.join(', ') } : null,
+  more.influences.length && fact('influences') ? { key: 'influences', k: 'Influences', v: more.influences.join(', ') } : null,
+  more.rotation.length && fact('rotation') ? { key: 'rotation', k: 'In rotation', v: more.rotation.join(', ') } : null,
+  p.collaborations.length && fact('collaborators') ? { key: 'collaborators', k: 'Worked with', v: p.collaborations.slice(0, 6).join(', ') } : null,
+  born.age !== null ? { key: 'age', k: 'Age', v: String(born.age) } : null,
+  born.birthday ? { key: 'birthday', k: 'Birthday', v: born.isToday ? 'Today' : born.birthday } : null,
+  joined ? { key: 'joined', k: 'On Opus since', v: joined } : null,
+].filter(Boolean) as About['facts'];
 const nowFacts = [
-  more.workingOn && fact('workingOn') ? { k: 'Working on', v: more.workingOn } : null,
-  more.lookingFor.length && fact('lookingFor') ? { k: 'Looking for', v: more.lookingFor.join(', ') } : null,
-].filter(Boolean) as { k: string; v: string }[];
+  more.workingOn && fact('workingOn') ? { key: 'workingOn', k: 'Working on', v: more.workingOn } : null,
+  more.lookingFor.length && fact('lookingFor') ? { key: 'lookingFor', k: 'Looking for', v: more.lookingFor.join(', ') } : null,
+].filter(Boolean) as About['now'];
 const creed = fact('philosophy') ? more.philosophy : '';
-const hasPeople = workedWith.length > 0 && on('collaborators');
-const showAbout = on('about') && hasMore;
-
 // Demos: what this viewer may hear, in the member's order (server rule: src/server/demos.ts profileDemos).
 const demoIdx = (id: string) => { const i = page.demoOrder.indexOf(id); return i < 0 ? 1e6 : i; };
 const demos = (DEMOS_ENABLED && viewer && on('demos') ? await profileDemos(db, ownerId, viewer).catch(() => []) : [])
   .filter((d) => !preview || d.audience === 'public' || (preview === 'connections' && d.audience === 'connections'))
-  .sort((a, b) => demoIdx(a.id) - demoIdx(b.id) || b.updatedAt - a.updatedAt);
+  .sort((a, b) => Number(page.featured === 'demo:' + b.id) - Number(page.featured === 'demo:' + a.id) || demoIdx(a.id) - demoIdx(b.id) || b.updatedAt - a.updatedAt);
 // Sessions: published availability, for signed-in members on a live profile. Nothing private reaches the page.
 const reqReady = !!viewer && p.status === 'published' ? await sessionRequestsReady(db).catch(() => false) : false;
 const avail = reqReady && viewer && !ownerReal ? await publicAvailability(env, ownerId, viewer.id, { days: 14 }).catch(() => null) : null;
@@ -292,102 +240,75 @@ const ownAvail = reqReady && ownerReal ? await getAvailability(env, ownerId).cat
 const canRequest = !!avail && avail.mode !== 'connections-only' && avail.types.length > 0;
 const availShown = avail ?? (ownAvail && ownAvail.status !== 'off' ? { statusLabel: AVAIL_STATUS[ownAvail.status], remote: ownAvail.remote, inPerson: ownAvail.inPerson, types: ownAvail.types, mode: 'own' as const } : null);
 const nextFree = avail?.showTz && avail.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
-// What can lead the page: a release they picked, a Demo (`demo:<id>`), or a contribution to someone else's record.
-const demoKinds = SOUND_KINDS.map((k) => k.key).filter((k) => demos.some((d) => d.kind === k));
-const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;
-const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
-// A highlight (a reel, a film, a press piece) or nothing at all (Bogo 2026-12-21: "Let creatives choose whether to feature a release at all").
-const featHl = on('about') && page.featured?.startsWith('hl:') ? p.portfolio.find((h) => highlightId(h.url) === page.featured!.slice(3) && recognise(h.url)) ?? null : null;
-const featOff = page.featured === 'none';
-const featRel = featDemo || featCredit || featHl || featOff ? null : works.find((x) => x.id === page.featured) ?? featured;
-// What is featured is not listed a second time under Highlights.
-const reel = p.portfolio.filter((h) => h !== featHl);
-const featItem = featRel ?? featCredit;
-if (works.length === 1 && !featRel) discoList = disco;
-// One secondary line. The artist is named only when the work is someone else's.
-const featLine = featItem ? [featCredit ? featItem.artist : null, RELEASE_KINDS[(kindOf.get(featItem.id) ?? 'single') as keyof typeof RELEASE_KINDS], featCredit ? featItem.roles.slice(0, 2).join(', ') : featItem.year].filter(Boolean).join(' · ') : '';
-const featLabel = featRel && !page.featured && !leadPicked && works.length > 1 ? 'Latest release' : 'Featured';
-// A work the catalogue is already known not to have opens on its listening link; nothing says what is missing.
-const featNoPlay = featItem ? await knownNoPreview(env, featItem.id) : false;
+// Pins lead a tab. Someone who chose what leads before there were pins (Signatures, Featured) keeps that choice until they pin.
+const legacyPins = [...essentials.map((x) => x.id), ...(essentials.length || !featuredWork ? [] : [featuredWork.id]), ...(page.featured?.startsWith('hl:') ? [page.featured] : [])];
+const pinIds = page.pinWorks.length ? page.pinWorks : legacyPins.slice(0, 6);
+const alsoWorks = new Set([...page.creditWorks, ...(page.pinWorks.length ? [] : legacyPins)]);
 // Hidden photos never reach a visitor's page, not even the viewer's list (the owner's edit mode still previews them).
 if (!on('photos')) shots = [];
-// The member's posting history (posts and reposts) as this viewer may see it. The first page also feeds Overview.
+// Their posts and reposts as this viewer may see them, pinned ones first; the rest comes as the end of the grid nears.
 const none: FeedPage = { items: [], next: null };
-const postPage = social && on('posts') && !apart ? await postsOf(Astro.locals.runtime.env, viewer!, ownerId).catch((e) => { console.error('profile posts', e); return null; }) : none;
-const postsFailed = postPage === null;
-const posts = postPage ?? none;
-const hasPosts = posts.items.length > 0 || !!posts.next;
-const drawnAt = Date.now();
-const postsHtml = posts.items.map((e) => postHtml(e, drawnAt)).join('');
-const ovPostsHtml = posts.items.slice(0, 3).map((e) => postHtml(e, drawnAt)).join('');
+const canPosts = social && on('posts') && !apart;
+const [postPage, pinnedPosts] = canPosts ? await Promise.all([
+  postsOf(env, viewer!, ownerId, null, GRID_PAGE).catch((e) => { console.error('profile posts', e); return null; }),
+  page.pinPosts.length ? postViews(env, viewer!, page.pinPosts).catch(() => new Map() as Awaited<ReturnType<typeof postViews>>) : (new Map() as Awaited<ReturnType<typeof postViews>>),
+]) : [none, new Map() as Awaited<ReturnType<typeof postViews>>];
+const postsFailed = postPage === null, posts = postPage ?? none;
+const pinned = page.pinPosts.map((id) => pinnedPosts.get(id)).filter((x): x is NonNullable<typeof x> => !!x && x.by.handle === p.handle);
+const pinnedSet = new Set(pinned.map((x) => x.id));
+const postTiles = [
+  ...pinned.map((x) => postTile({ key: x.id, post: x, via: null, viaMine: false, why: '' }, { from: p.handle, pinned: true, eager: true, own: isOwner && !canvas })),
+  ...posts.items.filter((e) => e.via || !pinnedSet.has(e.post.id)).map((e, i) => postTile(e, { from: p.handle, eager: i < 9, own: isOwner && !canvas && !e.via })),
+].join('');
 // Portfolio profiles (Bogo 2026-12-19: "if they say they're a graphic designer, tailor it towards showing their portfolio"):
-// a creative whose Primary Specialty is not a music role leads the main column with their work, shown whole, and their
-// videos and links; the small Photos block leaves the side column. Music profiles are unchanged.
+// a creative whose Primary Specialty is not a music role leads Works with their pictures, each a tile of its own.
 const portfolioMode = !!primarySpec && !isMusicSpecialty(primarySpec);
-const showPortfolio = portfolioMode && shots.length > 0;
-const showReel = portfolioMode && reel.length > 0 && on('about');
-const portfolioTitle = primarySpec === 'photographer' || primarySpec === 'model' ? 'Photos' : 'Portfolio';
-const sideAbout = showAbout && (achievementsShown.length > 0 || (reel.length > 0 && !showReel));
-const sideHas = (!portfolioMode && shots.length > 0) || hasPeople || faces.length > 0 || sideAbout || offers.length > 0 || (!!availShown && on('availability'));
-const mainOrder: ('works' | 'credits')[] = works.length === 0 ? ['credits', 'works'] : ['works', 'credits'];
-const hasMain = showPortfolio || showReel || works.length > 0 || creditN > 0 || demos.length > 0 || (stream.length > 0 && on('posts')) || (social && on('posts') && (hasPosts || isOwner)) || ahead.length > 0 || !!featDemo || !!featCredit || !!featHl;
-const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
+const arrange = isOwner && !canvas;
+const pinCtl = (key: string) => ({ act: 'pin-work', id: key, label: pinIds.includes(key) ? 'Unpin' : 'Pin', on: pinIds.includes(key) });
+const GROUP = { music: 'Music', video: 'Video', images: 'Images', project: 'Projects' } as const;
+const yearOf = (x: Rec) => x.releaseDate?.slice(0, 4) ?? '';
+const showIn = (x: Rec) => ({ act: 'credit-work', id: x.id, label: alsoWorks.has(x.id) ? 'Take out of Works' : 'Show in Works', on: alsoWorks.has(x.id) });
+const relTile = (x: Rec, credit: boolean): WorkTile => ({
+  key: x.id, title: x.title, cover: coverOf(x), mark: markOf(x.medium), href: '/r/' + x.id, tags: [GROUP[markOf(x.medium)], ...(credit ? x.roles : [])],
+  part: credit ? x.roles.join(', ') : undefined, line: credit ? [x.artist, yearOf(x)].filter(Boolean).join(' · ') : [workKind(x), yearOf(x)].filter(Boolean).join(' · '),
+});
+const reelTiles: WorkTile[] = !on('about') ? [] : p.portfolio.map((h): WorkTile | null => {
+  const r = recognise(h.url); if (!r) return null;
+  const key = 'hl:' + highlightId(h.url);
+  return { key, title: h.title || r.source, cover: r.playable && r.id ? stillPath(r.id) : null, mark: r.playable ? 'video' : 'project', line: r.source, tags: [r.playable ? GROUP.video : GROUP.project],
+    ...(r.playable && r.id ? { play: { id: r.id, provider: r.provider, start: r.start, tall: r.kind === 'short' || r.kind === 'reel' } } : { href: h.url, out: true }), controls: arrange ? [pinCtl(key), { act: '', id: '', label: 'Edit', href: '/account/profile#sections' }] : undefined };
+}).filter((x): x is WorkTile => !!x);
+const photoTiles: WorkTile[] = !shots.length ? [] : portfolioMode
+  ? shots.map((x, i) => ({ key: 'ph:' + i, title: '', label: `picture ${i + 1} of ${shots.length}`, cover: x.url, href: x.url, shot: i, mark: 'none' as const, line: '', tags: [GROUP.images], controls: arrange ? [{ act: '', id: '', label: 'Edit', href: '/account/photos' }] : undefined }))
+  : [{ key: 'photos', title: 'Photos', cover: shots[0]!.url, href: shots[0]!.url, shot: 0, mark: 'images', line: shots.length + ' ' + plural(shots.length, 'picture'), tags: [GROUP.images], controls: arrange ? [pinCtl('photos'), { act: '', id: '', label: 'Edit', href: '/account/photos' }] : undefined }];
+const relTiles = works.map((x): WorkTile => ({ ...relTile(x, false), controls: arrange ? [pinCtl(x.id), ...(x.own ? [{ act: '', id: '', label: 'Edit', href: '/works/' + x.id }] : [])] : undefined }));
+const guestTiles = creditRows.filter((x) => alsoWorks.has(x.id)).map((x): WorkTile => ({ ...relTile(x, true), controls: arrange ? [pinCtl(x.id), showIn(x)] : undefined }));
+const allTiles = portfolioMode ? [...photoTiles, ...reelTiles, ...relTiles, ...guestTiles] : [...relTiles, ...guestTiles, ...reelTiles, ...photoTiles];
+const workTiles = [...(pinIds.map((k) => allTiles.find((t) => t.key === k)).filter(Boolean) as WorkTile[]).map((t) => ({ ...t, pinned: true })), ...allTiles.filter((t) => !pinIds.includes(t.key))].map((t, i) => ({ ...t, eager: i < 6 }));
+const tagsOf = (list: WorkTile[]) => { const m = new Map<string, number>(); for (const t of list) for (const g of t.tags ?? []) m.set(g, (m.get(g) ?? 0) + 1); return m; };
+const FILTER_FROM = 12;
+const workTags = workTiles.length > FILTER_FROM ? Object.values(GROUP).filter((g) => tagsOf(workTiles).has(g)) : [];
+const creditTiles: WorkTile[] = [
+  ...creditRows.map((x): WorkTile => ({ ...relTile(x, true), controls: arrange ? [showIn(x), x.own ? { act: '', id: '', label: 'Edit', href: '/works/' + x.id } : { act: 'drop-credit', id: x.creditIds.join(','), label: 'Remove', danger: true }] : undefined })),
+  ...typed.map((c, i): WorkTile => ({ key: 'typed:' + i, title: c.title, cover: null, mark: 'none', part: c.role, line: [c.artist, c.year].filter(Boolean).join(' · '), href: c.url || undefined, out: !!c.url, tags: [c.role], controls: arrange ? [{ act: '', id: '', label: 'Edit', href: '/works/mine' }] : undefined })),
+];
+const roleCounts = [...tagsOf(creditTiles)].filter(([r]) => !(Object.values(GROUP) as string[]).includes(r)).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([r]) => r);
+const roleTags = creditTiles.length > FILTER_FROM && roleCounts.length > 1 ? roleCounts : [];
+// Someone named them on a work: only they see it here, and nothing is on their profile until they say yes.
+const asked = arrange ? await myCreditRequests(db, ownerId).catch(() => []) : [];
 // ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
 // The header carries their own words (Bogo 2026-12-25); the one-line tagline, when there is a bio too, opens About.
 const bio = bare ? '' : p.bio.trim(), tagline = bare ? '' : (page.tagline ?? '').trim();
 const headBio = bio || tagline;
 const aboutBio = bio && tagline && tagline !== bio ? tagline : '';
-const aboutShown = !!aboutBio || !!creed || facts.length > 0 || nowFacts.length > 0;
-// Tabs, only for what has something in it (Bogo: "Avoid adding tabs that lead to empty or unfinished experiences").
-const worksN = works.length + creditN;
-const photosTitle = portfolioMode ? portfolioTitle : 'Photos';
-const tabs = [
-  { id: 'overview', label: 'Overview' },
-  // Posts, under the same rule as Library: visitors once there is something, the owner always.
-  ...(social && on('posts') && (hasPosts || isOwner) ? [{ id: 'posts', label: 'Posts' }] : []),
-  ...(worksN >= 2 || (worksN === 1 && !featItem) ? [{ id: 'works', label: 'Works' }] : []),
-  // Library is their Sounds. Everyone else sees the tab once there is something to hear; its owner always does, with the way to begin.
-  ...((demos.length > 0 || (isOwner && DEMOS_ENABLED)) && on('demos') ? [{ id: 'library', label: 'Library' }] : []),
-  // The gallery is on Overview; it is a tab once there is more of it than Overview shows, or when it is their work.
-  ...(shots.length > (portfolioMode ? 0 : THUMBS) ? [{ id: 'photos', label: photosTitle }] : []),
-];
-const tabbed = tabs.length > 1;
-const hasTab = (id: string) => tabs.some((t) => t.id === id);
-// Overview: a curated introduction. A few of each, never the whole list, never the featured work twice.
-const OV_WORKS = 4, OV_CREDITS = 3, OV_SOUNDS = 3, OV_PHOTOS = 6;
-const ovDisco = discoList.filter((x) => x.id !== featItem?.id).slice(0, OV_WORKS);
-const ovCredits = creditRows.filter((x) => x.id !== featItem?.id);
-const ovCreditGrid = creditGrid && ovDisco.length === 0;
-const ovCreditList = ovCreditGrid ? ovCredits.slice(0, OV_WORKS) : ovCredits.slice(0, OV_CREDITS);
-// Only hand-typed credits: they stand in, so the work is still on the first tab.
-const ovTyped = ovCreditList.length === 0 ? typed.slice(0, OV_CREDITS) : [];
-// The featured release and the discography read as one thing, so nothing stands between them; a chosen sound or
-// highlight is followed by the member's sounds first. What the member chose leads even a portfolio page.
-const ovOrder: string[] = [...(page.featured && !featOff ? ['feat', 'portfolio', 'reel'] : ['portfolio', 'reel', 'feat']), ...(featItem ? ['works', 'sounds'] : ['sounds', 'works'])];
-const ovSounds = demos.filter((d) => d.id !== featDemo?.id).slice(0, OV_SOUNDS);
-// A creative whose work is on other people's records (a producer, an engineer) leads with that work as artwork, not as a list.
-// The order of Overview. Wide screens keep the work and the person in two columns; at 960px and under both columns
-// dissolve into one, so the member's own order is exactly what a phone reads (CSS `order`).
-const chosen = cleanOrder(page.order), arranged = chosen.join() !== ORDER_KEYS.join();
-const place = (k: SectionKey) => {
-  if (!arranged && portfolioMode && !page.featured && (k === 'photos' || k === 'about')) return k === 'photos' ? -20 : -10;
-  if (!arranged && k === 'demos' && (featDemo || featHl)) return 8;
-  return (chosen.indexOf(k) + 1) * 10;
-};
-const at = (k: SectionKey, plus = 0) => `order:${place(k) + plus}`;
-const setPlace = { feat: 'order:0', about: 'order:5' };
-
 // ── The header (src/components/profile/ProfileTop.astro) ──
-// Their numbers: what they made or worked on (each once), who they are connected to, and who you both know. No follower
-// count: following is private (Bogo 2026-12-22). A hidden section is not counted. A newcomer is never introduced by a
-// zero; the owner sees theirs, and keeps the door to their connections when nobody else sees the number.
-const worksTotal = countWorks([...(fact('works') ? works : []), ...(fact('credits') ? [...creditRows, ...typed.map((c) => ({ id: c.title, title: c.title, artist: c.artist }))] : [])].map((x) => ({ id: x.id, title: x.title, artist: x.artist })));
+// Four numbers, always the same four and in the same order. A true zero is said as it is; a number its owner keeps to
+// themselves is not sent to anyone else, and carries a lock on their own page. People are for signed-in members.
 const canList = !!viewer && viewer.emailVerified && !preview && !canvas;
-const connOpen = fact('connections');
+const people = (k: 'followers' | 'following' | 'connections', one: string, many: string, key: VisKey): Stat[] => (viewer && !apart && !bare && (isOwner || fact(key)) && (feedOn || k === 'connections') ? [{ n: counts[k], label: counts[k] === 1 ? one : many, people: canList ? k : undefined, only: !fact(key) }] : []);
 const topStats: Stat[] = [
-  ...(fact('worksCount') && (worksTotal > 0 || isOwner) ? [{ n: worksTotal, label: plural(worksTotal, 'Work'), tab: worksTotal > 0 && hasTab('works') ? 'works' : undefined }] : []),
-  ...(viewer && (isOwner || connOpen) && (counts.connections > 0 || isOwner) ? [{ n: counts.connections, label: plural(counts.connections, 'Connection'), people: canList ? 'connections' as const : undefined, only: !connOpen }] : []),
-  ...(shared.mutualCount > 0 ? [{ n: shared.mutualCount, label: plural(shared.mutualCount, 'Mutual'), people: canList ? 'mutuals' as const : undefined }] : []),
+  ...(!bare && (isOwner || (fact('worksCount') && on('works'))) ? [{ n: workTiles.length, label: plural(workTiles.length, 'Work'), tab: 'works', only: !fact('worksCount') }] : []),
+  ...people('followers', 'Follower', 'Followers', 'followers'), ...people('following', 'Following', 'Following', 'followers'), ...people('connections', 'Connection', 'Connections', 'connections'),
 ];
 const topStatus = canvas ? (availShown ? { label: availShown.statusLabel, on: availShown.mode !== 'connections-only', as: 'say' as const } : null)
   : isOwner && reqReady ? (ownAvail && ownAvail.types.length > 0
@@ -396,12 +317,12 @@ const topStatus = canvas ? (availShown ? { label: availShown.statusLabel, on: av
   : !isOwner && availShown && fact('availability') ? { label: availShown.statusLabel, on: availShown.mode !== 'connections-only', as: canRequest ? 'ask' as const : 'say' as const } : null;
 const topStatuses = ownAvail ? (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL_STATUS)[]).map((k) => ({ key: k, label: AVAIL_STATUS[k], hint: AVAIL_STATUS_HINT[k], on: k === ownAvail.status })) : [];
 // With no banner the page stands in the light of their work, unless they switched it off.
-const stageLight = more.look.light === 'none' ? null : works.find((x) => x.cover)?.cover ?? ownPhoto;
+const stageLight = more.look.light === 'none' ? null : ownCover ?? ownPhoto;
 // What is true right now: a Session, else the status they set for their connections (src/server/online.ts).
 const said = viewer && !live && p.status === 'published' && (ownerReal ? preview !== 'all' : rel?.state === 'connected') ? await onlineNow(env, viewer).catch(() => null) : null;
 const saidMe = ownerReal && said && !said.me.invisible ? said.me.status : null;
 const saidThem = said && !ownerReal ? said.people.find((x) => x.pid === p.id) ?? null : null;
-const headNow: Lines['now'] = live
+const headNow: Now | null = live
   ? { tone: 'live', label: live.hosting ? 'Hosting' : 'In Session', detail: live.masked ? 'Private Session' : [live.title, presenceLine(live), live.private ? 'Private' : liveLocked ? 'Locked' : ''].filter(Boolean).join(' · '), href: live.masked ? null : live.href, act: liveAct?.label ?? null }
   : saidMe ? { tone: saidMe.k === 'available' ? 'open' : 'quiet', label: statusLabel(saidMe), detail: '', href: null, act: null }
   : saidThem && (saidThem.state === 'available' || saidThem.state === 'activity') ? { tone: saidThem.state === 'available' ? 'open' : 'quiet', label: saidThem.long ?? saidThem.line, detail: '', href: null, act: null }
@@ -413,27 +334,32 @@ const soundOf = async (): Promise<HeaderSound | null> => {
     return d ? { src: d.src, title: d.title, by: p.displayName, cover: soundCover(d), href: d.href, ms: d.ms } : null;
   }
   const w = [...works, ...creditRows].find((x) => x.id === id);
-  return w && !(await knownNoPreview(env, w.id)) ? { src: '', title: w.title, by: w.artist || p.displayName, cover: w.cover ?? '', href: '/r/' + w.id, ms: 30_000, ask: w.id } : null;
+  return w && !(await knownNoPreview(env, w.id)) ? { src: '', title: w.title, by: w.artist || p.displayName, cover: coverOf(w) ?? '', href: '/r/' + w.id, ms: 30_000, ask: w.id } : null;
 };
-const born = mineView.birth;
+const orgs = fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [];
 const lines: Lines = {
-  handle: p.handle, now: headNow,
-  facts: [
-    fact('since') && page.since ? { k: 'since', text: 'Creating since ' + page.since } : null,
-    born.age !== null ? { k: 'age', text: born.age + ' years old' } : null,
-    born.birthday ? { k: 'birthday', text: born.isToday ? 'Birthday today' : 'Born ' + born.birthday } : null,
-    awayCity ? { k: 'now-in', text: 'Now in ' + awayCity.name, href: cityHref(awayCity.name) } : null,
-  ].filter((f): f is NonNullable<typeof f> => !!f),
-  orgs: fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [],
-  links: fact('links') ? p.links : {}, custom: fact('links') ? page.links : [], artist: artistRow ? { href: artistRow.href, name: artistRow.name, state: artistRow.state } : null,
-  sound: await soundOf(), together: shared.works,
+  handle: p.handle, first: p.displayName.split(' ')[0]!, orgs, links: fact('links') ? p.links : {}, custom: fact('links') ? page.links : [], sound: await soundOf(),
+  mutuals: preview || !canList ? { n: 0, people: [] } : { n: shared.mutualCount, people: shared.mutuals.map((m) => ({ name: m.name, photo: m.photo })) },
 };
+const about: About | null = bare ? null : {
+  name: p.displayName, handle: p.handle, creed, bio: aboutBio, roles, now: nowFacts, facts,
+  avail: availShown && on('availability') ? { label: availShown.statusLabel, on: availShown.mode !== 'connections-only', next: nextFree, ask: canRequest,
+    line: [availShown.remote && availShown.inPerson ? 'Remote and in person' : availShown.remote ? 'Remote' : availShown.inPerson ? 'In person' : '', availShown.types.slice(0, 3).map(typeLabel).join(', ')].filter(Boolean).join(' · '),
+    hint: availShown.mode === 'connections-only' ? `Connect with ${p.displayName.split(' ')[0]} to request a session.` : '' } : null,
+  offers: offers.map((x) => ({ href: '/services/' + x.id, title: x.title, line: [categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays), x.status === 'paused' ? 'Paused' : ''].filter(Boolean).join(' · '), price: priceLabel(x.priceKind, x.priceCents, x.currency) })),
+  ahead: ahead.map((f) => ({ href: f.href, image: f.image ?? null, round: !!f.round, title: f.title, line: [f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ') })),
+  orgs: orgs.map((o) => ({ ...o, role: o.role.replace(/ (in|at|of)$/, '') })),
+  people: on('collaborators') ? workedWith.slice(0, 8).map((f) => ({ name: f.name, href: f.handle ? '/' + f.handle : null, photo: f.photoKey ? mediaUrl(f.photoKey) : null, line: [f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ') })) : [], peopleMore: on('collaborators') ? Math.max(0, workedWith.length - 8) : 0,
+  together: shared.works.map((w) => ({ id: w.id, title: w.title })), achievements: achievementsShown,
+  links: fact('links') ? p.links : {}, custom: fact('links') ? page.links : [], artist: artistRow ? { href: artistRow.href, name: artistRow.name, state: artistRow.state } : null,
+};
+const aboutHas = !!about && !!(about.creed || about.bio || about.now.length || about.facts.length || about.roles.length > 1 || about.avail || about.offers.length || about.orgs.length || about.people.length || about.together.length || about.ahead.length || about.achievements.length || about.artist || about.custom.length || Object.values(about.links).some(Boolean));
 // The one next thing that would say more about them; only its owner sees it, and it can be put away.
 const nextUp = !isOwner || canvas ? null : [
   !ownPhoto && { k: 'photo', say: 'Add a photo so people know it’s you.', cta: 'Add photo', href: '/account/profile#photo' },
   !headBio && { k: 'bio', say: 'Say who you are in a line or two.', cta: 'Write a bio', href: '/account/profile#identity' },
-  works.length + creditN === 0 && (portfolioMode
-    ? shots.length === 0 && { k: 'work', say: 'Your best pieces lead your profile.', cta: 'Add your work', href: '/account/photos' }
+  workTiles.length + creditTiles.length === 0 && (portfolioMode
+    ? { k: 'work', say: 'Your best pieces lead your profile.', cta: 'Add your work', href: '/account/photos' }
     : { k: 'work', say: 'Add a song or project you worked on.', cta: 'Add a work', href: '/works/add' }),
   !page.since && { k: 'since', say: 'How long have you been creating?', cta: 'Add the year', href: '/account/profile#identity' },
   !banner && { k: 'banner', say: 'A banner sets the mood of your profile.', cta: 'Add a banner', href: '/account/profile#appearance' },
@@ -452,86 +378,96 @@ const ld = p.status === 'published' && !embed && !bare ? JSON.stringify({
     sameAs: Object.values(open.can('links') ? p.links : {}).filter((v): v is string => typeof v === 'string' && /^https:\/\//.test(v)) },
 }).replace(/</g, '\\u003c') : '';
 const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}` : ''}${openWhere ? ` · ${openWhere}` : ''} on Opus.`;
+// The tab in the address is chosen before the first paint, so a link to Works never shows Posts first.
+const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:"works",featured:"works",reel:"works",demos:"library",sounds:"library"};h=o[h]||h;var p=document.currentScript.closest(".op");if(h==="posts"||!/^(works|library|credits)$/.test(h))return;p.dataset.tab=h;p.querySelectorAll("[data-pan]").forEach(function(x){x.hidden=x.dataset.pan!==h});p.querySelectorAll("[data-tab]").forEach(function(b,i){var s=b.dataset.tab===h;if(b.getAttribute("role")!=="tab")return;b.setAttribute("aria-selected",s);b.tabIndex=s?0:-1;});var n=["posts","works","library","credits"].indexOf(h);p.querySelector(".pft__on").style.setProperty("--i",n)})();';
 ---
 <BaseLayout tabTitle="Opus Collective" barTitle={p.displayName} title={openRoles[0] ? `${p.displayName}, ${openRoles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me && !embed} messages={!!me && !embed} hideFooter={embed} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {me && !ownerReal && p.status === 'published' && <RecentMark uid={me.id} kind="profile" href={'/' + p.handle} title={p.displayName} sub={roles[0] ?? ''} img={photo} handle={p.handle} />}
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
   {isOwner && !embed && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
   <article class="mp pf" style={look.css} data-embed={embed ? (canvas ? 'edit' : 'view') : undefined}>
-    <div class:list={['op', { 'has-banner': !!banner }]}>
+    <div class:list={['op', { 'has-banner': !!banner }]} data-who={p.handle}>
       <ProfileTop name={p.displayName} handle={p.handle} pid={p.id} verified={p.verification === 'verified'} own={isOwner} canvas={canvas}
         face={hero ? { src: hero, art: !ownPhoto } : null}
         stage={banner ? { kind: 'banner', src: banner, style: bannerStyle(page.bannerY, more.look), dim: more.look.dim } : stageLight ? { kind: 'light', src: stageLight } : null}
         roles={roles} place={where ? { label: where, href: worldCity ? cityHref(worldCity) : undefined, title: worldCity ? `${worldCity} in World` : undefined } : null}
         stats={topStats} status={topStatus} statuses={topStatuses} note={followsYou && !isOwner ? 'Follows you' : undefined}
         bio={headBio} bioKind={bio ? 'bio' : 'tagline'}>
+        {headNow && (
+          <p slot="now" class:list={['pf-now', `is-${headNow.tone}`]} data-edit={canvas ? 'status' : undefined}>
+            <i aria-hidden="true"></i>{headNow.href ? <a href={headNow.href}>{headNow.label}</a> : <b>{headNow.label}</b>}{headNow.detail && <span>{headNow.detail}</span>}
+            {headNow.href && headNow.act && !preview && <a class="btn-app btn-app--soft btn-app--sm" href={headNow.href}>{headNow.act}</a>}
+          </p>
+        )}
         <Fragment slot="act">
-          {canvas ? (
-            <span class="btn-app btn-app--soft" aria-disabled="true">Edit</span>
+          {canvas || isOwner ? (
+            <>
+              {canvas ? <span class="btn-app btn-app--soft" aria-disabled="true">Edit profile</span> : <a class="btn-app btn-app--soft" href="/account/profile">Edit profile</a>}
+              {canvas ? <span class="btn-app btn-app--soft" aria-disabled="true">Share profile</span> : <button class="btn-app btn-app--soft" type="button" data-share data-guide="share-own">Share profile</button>}
+            </>
           ) : preview ? (
             <>
               {/* A preview: the buttons that person would have, drawn and at rest. */}
-              <span class="btn-app" aria-disabled="true">{preview === 'connections' ? 'Message' : 'Connect'}</span>
-              {preview === 'all' && <span class="btn-app btn-app--soft" aria-disabled="true">Message</span>}
               {social && <span class="btn-app btn-app--soft" aria-disabled="true">Follow</span>}
+              <span class:list={['btn-app', { 'btn-app--soft': preview === 'connections' }]} aria-disabled="true">{preview === 'connections' ? 'Connected' : 'Connect'}</span>
+              <span class:list={['btn-app', { 'btn-app--soft': preview !== 'connections' }]} aria-disabled="true">Message</span>
             </>
-          ) : isOwner ? (
-            <a class="btn-app btn-app--soft" href="/account/profile" aria-label="Edit profile">Edit</a>
           ) : !viewer ? (
             <>
               {/* A visitor gets one way in; connecting and messaging are for members. */}
               <a class="btn-app" href="/sign-up">Join Opus</a>
               <a class="btn-app btn-app--soft" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a>
             </>
-          ) : (
+          ) : apart ? null : (
             <>
-              {/* Connect is the one solid action, Message once connected; Follow is one-way and quiet. */}
-              {rel?.state === 'connected' ? (
-                <button class="btn-app pf-msg" type="button" data-message-handle={p.handle}>Message</button>
-              ) : rel?.state === 'none' ? (
-                <>
-                  <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog" title="Connect: a mutual professional connection.">Connect</button>
-                  <button class="btn-app btn-app--soft pf-msg" type="button" data-connect-open aria-haspopup="dialog" aria-label="Message" title="Connect first to message"><svg class="pf-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-3.9A8 8 0 1 1 20 12Z"/></svg><span class="pf-lbl">Message</span></button>
-                </>
+              {/* Following is one-way: their posts. Connecting is mutual, and the one solid action until it is done. */}
+              {canFollow && <button class="btn-app btn-app--soft pf-follow" type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'} title="Follow: see their posts. One-way.">{following ? 'Following' : 'Follow'}</button>}
+              {rel?.state === 'none' ? (
+                <button class="btn-app" type="button" data-connect-open aria-haspopup="dialog" title="Connect: a mutual professional connection.">Connect</button>
               ) : rel?.state === 'sent' ? (
-                <button class="btn-app btn-app--soft pf-req" type="button" data-conn-act="withdraw" data-conn-id={rel.id} data-conn-state="sent" aria-label="Request sent. Cancel request">Requested</button>
+                <button class="btn-app btn-app--soft" type="button" data-conn-act="withdraw" data-conn-id={rel.id} aria-label="Request sent. Cancel request">Requested</button>
               ) : rel?.state === 'received' ? (
                 <>
                   <button class="btn-app" type="button" data-conn-act="accept" data-conn-id={rel.id}>Accept</button>
                   <button class="btn-app btn-app--soft" type="button" data-conn-act="decline" data-conn-id={rel.id}>Decline</button>
                 </>
+              ) : rel?.state === 'connected' ? (
+                <button class="btn-app btn-app--soft" type="button" data-conn-act="remove" data-conn-id={rel.id} aria-label="Connected. Remove connection">Connected</button>
               ) : null}
-              {canFollow && <button class:list={['btn-app', 'pf-follow', 'btn-app--soft']} type="button" data-follow data-handle={p.handle} aria-pressed={following ? 'true' : 'false'} title="Follow: see their posts. One-way.">{following ? 'Following' : 'Follow'}</button>}
+              {rel?.state !== 'received' && <button class:list={['btn-app', { 'btn-app--soft': rel?.state !== 'connected' }]} type="button" data-message-handle={p.handle}>Message</button>}
             </>
           )}
         </Fragment>
         <Fragment slot="more">
-          {canvas || preview ? null : isOwner ? (
+          {canvas || preview ? null : viewer ? (
             <details class="mp__more">
-              <summary class="pf-more" aria-label="More" data-guide="share-own"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
+              <summary class="pf-more" aria-label="More actions"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></summary>
               <div>
-                <button type="button" class="mp__more-plain" data-share>Share profile</button>
-                {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
-                <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
-                <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>
-                <a class="mp__more-link" href={`/${p.handle}?as=connection`}>View as a connection</a>
-              </div>
-            </details>
-          ) : viewer ? (
-            <details class="mp__more">
-              <summary class="pf-more" aria-label="More actions"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
-              <div>
-                {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request session</button>}
-                <button type="button" class="mp__more-plain" data-share>Share profile</button>
-                {rel?.state === 'connected' && <span class="mp__more-note">Connected</span>}
-                {rel?.state === 'connected' && <button type="button" class="mp__more-plain" data-conn-act="remove" data-conn-id={rel.id}>Remove connection</button>}
-                <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
-                <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
+                {isOwner ? (
+                  <>
+                    <a class="mp__more-link" href="/sessions/new">Start a session</a>
+                    {reqReady && <a class="mp__more-link" href="/sessions/requests">Session requests</a>}
+                    <a class="mp__more-link" href="/account/yours?tab=saved">Saved</a>
+                    <a class="mp__more-link" href={`/${p.handle}/links`}>Link in bio</a>
+                    <a class="mp__more-link" href={`/${p.handle}?as=visitor`}>View as a visitor</a>
+                    <a class="mp__more-link" href={`/${p.handle}?as=connection`}>View as a connection</a>
+                  </>
+                ) : (
+                  <>
+                    {rel?.state === 'received' && <button type="button" class="mp__more-plain" data-message-handle={p.handle}>Message</button>}
+                    {rel?.state === 'connected' && <a class="mp__more-link" href={'/sessions/new?with=' + encodeURIComponent(p.handle)}>Invite to a session</a>}
+                    {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request a session</button>}
+                    {offers.length > 0 && <button type="button" class="mp__more-plain" data-sheet-open="pf-about" aria-haspopup="dialog">Services</button>}
+                    <button type="button" class="mp__more-plain" data-share>Share profile</button>
+                    <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
+                    <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
+                  </>
+                )}
               </div>
             </details>
           ) : null}
         </Fragment>
-        <ProfileLines slot="after" v={lines} canvas={canvas} />
+        <ProfileLines slot="after" v={lines} canvas={canvas} about={aboutHas} />
       </ProfileTop>
       {viewer && !preview && <PeopleSheet />}
       {nextUp && (
@@ -541,7 +477,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
         </p>
       )}
       {invites.length > 0 && <p class="notice pf-note"><b>{invites.length === 1 ? `${invites[0]!.clan.name} invited you to join.` : `${invites.length} group invitations.`}</b> Only you can see this. <a class="link" href="/clans/mine">Answer in My groups</a></p>}
-      {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/network?tab=received">My Network</a>.</p>}
+      {rel?.state === 'received' && <p class="mp__note" data-conn-note>{p.displayName} asked to connect with you. You can also answer in <a class="link" href="/me#requests">your connections</a>.</p>}
       <p class="dim mu-err" data-conn-status role="alert"></p>
       {viewer && !ownerReal && rel?.state === 'none' && (
         <dialog class="cdlg" data-connect aria-labelledby="cdlg-title">
@@ -569,355 +505,69 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
         </dialog>
       )}
 
-      {tabbed && (
-        <nav class="ptabs" aria-label="Profile">
-          <div class="ptabs__in" role="tablist" data-ptabs>
-            {tabs.map((t, i) => <button type="button" role="tab" class="ptabs__t" id={'tab-' + t.id} aria-controls={'pan-' + t.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-ptab={t.id}><span>{t.label}</span></button>)}
-          </div>
-        </nav>
-      )}
-      <div class:list={['pf-body', { 'no-side': !sideHas && !aboutShown }]} data-pf-body>
-        <div class="pf-main">
-          <div class="pf-pan is-on" id="pan-overview" role={tabbed ? 'tabpanel' : undefined} aria-labelledby={tabbed ? 'tab-overview' : undefined} data-pan="overview">
-            {ovOrder.map((k) => k === 'portfolio' ? showPortfolio && (
-              <section class="pf-sec" aria-label={portfolioTitle} data-sec="photos" data-off={off('photos')} style={at('photos')}>
-                <ul class:list={['pfo', { 'pfo--one': shots.length === 1 }]} role="list">{shots.slice(0, OV_PHOTOS).map((x, i) => (
-                  <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Work ${i + 1} of ${shots.length}, open` : 'Open'}>
-                    <img src={x.url} alt={`Work by ${p.displayName}`} loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
-                  </a></li>
-                ))}</ul>
-                {shots.length > OV_PHOTOS && hasTab('photos') && <button type="button" class="pf-all" data-goto="photos">See all {shots.length}</button>}
-              </section>
-            )
-            : k === 'reel' ? showReel && (
-              <section class="pf-sec" id="reel" aria-labelledby="h-reel" data-sec="about" data-off={off('about')} style={at('about')}>
-                <div class="pf-sec__h"><h2 id="h-reel">{reel.length === 1 && !featHl ? 'Featured work' : 'Videos and links'}</h2></div>
-                <div class="hlsw" data-hl-host set:html={highlightsHtml(reel, { layout: 'lead' })} />
-              </section>
-            )
-            : k === 'feat' ? (featDemo || featHl || featItem) && (
-              <section class:list={['pf-sec', 'ft-sec', { 'ft-sec--hl': !!featHl }]} id="featured" aria-label={featLabel} data-edit={canvas ? 'featured' : undefined} style={setPlace.feat}>
-                {featHl ? (
-                  <div class="hlsw" data-hl-host set:html={highlightsHtml([{ ...featHl, pinned: true }], { layout: 'lead' })} />
-                ) : featDemo ? (
-                  <div class="ft ft--demo">
-                    <a class="ft__art" href={featDemo.href} aria-label={`${featDemo.title}, open`} tabindex="-1"><img class="pf-art" src={soundCover(featDemo)} alt="" width="210" height="210" decoding="async" /></a>
-                    <div class="ft__t">
-                      <h3 class:list={{ 'is-long': featDemo.title.length > 36 }}><a href={featDemo.href}>{featDemo.title}</a></h3>
-                      <p class="ft__by">{[kindLabel(featDemo.kind), featDemo.seeking && featDemo.needs.length ? 'Looking for ' + featDemo.needs.slice(0, 2).join(', ').toLowerCase() : null].filter(Boolean).join(' · ')}</p>
-                      <Fragment set:html={featDemo.link ? linkPlayerHtml({ url: featDemo.link.url, provider: featDemo.link.provider, name: featDemo.link.name, title: featDemo.title, size: 'sm' }) : playerHtml({ src: featDemo.src, title: featDemo.title, by: p.displayName, ms: featDemo.ms, peaks: featDemo.peaks, size: 'sm' })} />
-                    </div>
-                  </div>
-                ) : featItem && (
-                  <div class="ftx" data-ft={featItem.id}>
-                  <div class="ft">
-                    {featItem.cover && <span class="ft__amb" aria-hidden="true"><img src={featItem.cover} alt="" width="64" height="64" decoding="async" /></span>}
-                    <a class="ft__art" href={`/r/${featItem.id}`} aria-label={`${featItem.title}, open`} tabindex="-1">
-                      {featItem.cover ? <img class="pf-art" src={featItem.cover} alt="" width="210" height="210" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                    </a>
-                    <div class="ft__t">
-                      <h3 class:list={{ 'is-long': featItem.title.length > 36 }}><a href={`/r/${featItem.id}`}>{featItem.title}</a></h3>
-                      <p class="ft__by">{featLine}</p>
-                      <div class="ft__bar" data-ft-bar>
-                        <button type="button" class="ft__play" data-play={featItem.id} data-noplay={featNoPlay ? '' : undefined} disabled={featNoPlay} aria-label={`Play a preview of ${featItem.title}`}>
-                          <svg class="ft__i-play" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
-                          <svg class="ft__i-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
-                        </button>
-                        {featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm ft__ext" href={featItem.listen[0].url} target="_blank" rel="noopener nofollow ugc">{featItem.listen[0].label === 'Listen' ? 'Listen' : `Listen on ${featItem.listen[0].label}`}</a>}
-                        {!featItem.listen[0] && <a class="btn-app btn-app--soft btn-app--sm ft__ext" href={`/r/${featItem.id}`}>View release</a>}
-                        <details class="mp__more ft__more">
-                          <summary class="pf-more" aria-label={`More for ${featItem.title}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></summary>
-                          <div>
-                            <button type="button" class="mp__more-plain" data-ft-tracks aria-expanded="false" aria-controls="ft-list">Tracklist</button>
-                            <a class="mp__more-link" href={`/r/${featItem.id}`}>Credits</a>
-                            {featItem.listen.map((l, i) => <a class:list={['mp__more-link', { 'ft__l0': i === 0 }]} href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label === 'Listen' ? 'Listen' : `Listen on ${l.label}`}</a>)}
-                            <button type="button" class="mp__more-plain" data-ft-share={`/r/${featItem.id}`} data-title={featItem.title}>Share</button>
-                          </div>
-                        </details>
-                        <div class="ft__wave" data-ft-wave role="slider" tabindex="-1" aria-label="Position in the preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
-                        <span class="ft__time" data-ft-time></span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="ft__list" id="ft-list" data-ft-list hidden></div>
-                  </div>
-                )}
-              </section>
-            )
-            : k === 'works' ? ovDisco.length > 0 && (
-              <section class="pf-sec" aria-labelledby="h-ov-dg" data-sec="works" data-off={off('works')} style={at('works')}>
-                <div class="pf-sec__h"><h2 id="h-ov-dg">Discography</h2>{hasTab('works') && <button type="button" class="pf-see" data-goto="works">See all</button>}</div>
-                <ul class="dg dg--ov" role="list">{ovDisco.map((x) => (
-                  <li><a href={`/r/${x.id}`}>
-                    {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                    <b>{x.title}</b>
-                    <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
-                  </a></li>
-                ))}</ul>
-              </section>
-            )
-            : k === 'sounds' ? ovSounds.length > 0 && (
-              <section class="pf-sec" aria-labelledby="h-ov-snd" data-sec="demos" data-off={off('demos')} style={at('demos')}>
-                <div class="pf-sec__h"><h2 id="h-ov-snd">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > ovSounds.length && hasTab('library') && <button type="button" class="pf-see" data-goto="library">See all</button>}</div>
-                <ol class="dtl dtl--ov" role="list">{ovSounds.map((d) => (
-                  <li class="dtl__row">
-                    <div class="dtl__t">
-                      <a href={d.href}><b>{d.title}</b></a>
-                      <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
-                    </div>
-                    <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
-                  </li>
-                ))}</ol>
-              </section>
-            )
-            : null)}
-            {ovCreditList.length + ovTyped.length > 0 && (
-              <section class="pf-sec" aria-labelledby="h-ov-cr" data-sec="credits" data-off={off('credits')} style={at('credits')}>
-                <div class="pf-sec__h"><h2 id="h-ov-cr">Credits</h2>{hasTab('works') && creditN > ovCreditList.length + ovTyped.length && <button type="button" class="pf-see" data-goto="works">See all {creditN}</button>}</div>
-                <ul class:list={['crd', { 'crd--grid': ovCreditGrid }]} role="list">
-                  {ovCreditList.map((x) => (
-                    <li><a href={`/r/${x.id}`}>
-                      {x.cover ? <img class="pf-art crd__art" src={x.cover} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <span class="pf-art crd__art st-blank" aria-hidden="true"></span>}
-                      <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
-                      <span class="crd__role">{x.roles.join(', ')}</span>
-                    </a></li>
-                  ))}
-                  {ovTyped.map((c) => {
-                    const inner = <><span class="pf-art crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
-                    return <li>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
-                  })}
-                </ul>
-              </section>
-            )}
-            {posts.items.length > 0 && (
-              <section class="pf-sec pf-feed" aria-labelledby="h-ov-posts" data-sec="posts" data-off={off('posts')} style={at('posts')}>
-                <div class="pf-sec__h"><h2 id="h-ov-posts">Recent posts</h2>{hasTab('posts') && <button type="button" class="pf-see" data-goto="posts">See all</button>}</div>
-                <div data-feed><div class="fd-list" data-feed-list set:html={ovPostsHtml} /></div>
-              </section>
-            )}
-            {ahead.length > 0 && (
-              <section class="pf-sec" aria-labelledby="h-ahead" style={at('posts', -1)}>
-                <div class="pf-sec__h"><h2 id="h-ahead">Coming up</h2></div>
-                <ul class="act" role="list">{ahead.map((f) => (
-                  <li><a href={f.href}>
-                    <span class:list={['act__i', 'pf-art', { 'is-round': f.round, 'st-blank': !f.image }]} style={f.image ? `background-image:url(${f.image})` : ''}></span>
-                    <span class="act__t"><b>{f.title}</b><small>{[f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ')}</small></span>
-                  </a></li>
-                ))}</ul>
-              </section>
-            )}
-            {stream.length > 0 && on('posts') && (
-              <section class="pf-sec" id="feed" aria-labelledby="h-feed" data-sec="posts" data-off={off('posts')} style={at('posts')}>
-                <div class="pf-sec__h"><h2 id="h-feed">Posts</h2></div>
-                <ul class="fb__rows mp__songs" role="list">{stream.map((item) => <FeedRow item={item} can={canRate || isOwner} plain />)}</ul>
-              </section>
-            )}
-          </div>
-        {hasTab('posts') && (
-          <div class="pf-pan" id="pan-posts" role="tabpanel" aria-labelledby="tab-posts" data-pan="posts" hidden>
-            <section class="pf-sec pf-feed" aria-label="Posts" data-sec="posts" data-off={off('posts')} style={at('posts')}>
+      {about && aboutHas && <ProfileAbout v={about} canvas={canvas} off={off} />}
+      {!bare && (
+        <>
+          <ProfileTabs />
+          <div class="pn" data-panes data-hls>
+            <section class="pn__p" id="pan-posts" role="tabpanel" aria-labelledby="tab-posts" data-pan="posts" data-sec="posts" data-off={off('posts')}>
+              {arrange && postTiles && <div class="pn__bar"><button type="button" class="pn__do" data-sheet-open="fd-new" aria-haspopup="dialog">New post</button><button type="button" class="pn__do" data-arrange aria-pressed="false">Arrange</button></div>}
               {postsFailed ? (
-                <div class="state"><p>Posts didn’t load.</p><div class="state__acts"><a class="btn-app" href={`/${p.handle}#posts`} data-posts-retry>Try again</a></div></div>
-              ) : !hasPosts ? (
-                <div class="state"><p>Nothing posted yet.</p><div class="state__acts"><a class="btn-app" href="/account/world">New post</a></div></div>
-              ) : (
-                <div data-feed>
-                  <div class="fd-list" data-feed-list data-src={'/api/feed?of=' + encodeURIComponent(p.handle)} data-next={posts.next ?? undefined} data-loaded set:html={postsHtml} />
-                  <div class="fd-more" data-feed-more hidden>Loading</div>
+                <PaneEmpty of="posts" say="Posts didn’t load."><a class="btn-app btn-app--soft" href={`/${p.handle}`} data-posts-retry>Try again</a></PaneEmpty>
+              ) : postTiles ? (
+                <>
+                  <ul class="pg3" role="list" data-tiles="posts" data-grid data-src={`/api/feed?view=grid&of=${encodeURIComponent(p.handle)}`} data-next={posts.next ?? undefined} set:html={postTiles} />
+                  <div class="pg3__more" data-grid-more hidden></div>
+                </>
+              ) : arrange && social ? (
+                <PaneEmpty of="posts" say="Share what you’re making."><button type="button" class="btn-app" data-sheet-open="fd-new" aria-haspopup="dialog">New post</button></PaneEmpty>
+              ) : !viewer ? (
+                <PaneEmpty of="posts" say="Posts are for members."><a class="btn-app btn-app--soft" href={'/sign-in?next=' + encodeURIComponent('/' + p.handle)}>Sign in</a></PaneEmpty>
+              ) : <PaneEmpty of="posts" say="No posts to show." />}
+            </section>
+            <section class="pn__p" id="pan-works" role="tabpanel" aria-labelledby="tab-works" data-pan="works" data-sec="works" data-off={off('works')} hidden>
+              {arrange && workTiles.length > 0 && <div class="pn__bar"><a class="pn__do" href="/works/new">Add a work</a><button type="button" class="pn__do" data-arrange aria-pressed="false">Arrange</button></div>}
+              {workTags.length > 1 && (
+                <div class="pn-flt" role="group" aria-label="Show by medium" data-flt="works">
+                  <button type="button" aria-pressed="true" data-tag="">All</button>
+                  {workTags.map((t) => <button type="button" aria-pressed="false" data-tag={t}>{t}</button>)}
                 </div>
               )}
+              {workTiles.length > 0 ? <ul class="pg3 pg3--work" role="list" data-tiles="works" set:html={workTiles.map(workTile).join('')} />
+                : arrange ? <PaneEmpty of="works" say="Show what you create: music, film, photography, design."><a class="btn-app" href="/works/new">Add a work</a></PaneEmpty>
+                : <PaneEmpty of="works" say="No works to show." />}
             </section>
-          </div>
-        )}
-        {hasTab('works') && (
-          <div class="pf-pan" id="pan-works" role="tabpanel" aria-labelledby="tab-works" data-pan="works" hidden>
-            {mainOrder.map((key) => key === 'works' ? discoList.length > 0 && (
-              <section class="pf-sec" id="works" aria-labelledby="h-works" data-sec="works" data-off={off('works')} style={at('works')}>
-                <div class="pf-sec__h"><h2 id="h-works">Discography</h2><small>{discoList.length}</small></div>
-                {kindTabs.length > 0 && (
-                  <div class="pf-flt" role="group" aria-label="Show by type" data-kind-filter>
-                    <button type="button" aria-pressed="true" data-kind="">All</button>
-                    {kindTabs.map(([k, n]) => <button type="button" aria-pressed="false" data-kind={k}>{KIND_PLURAL[k]} <i>{n}</i></button>)}
-                  </div>
-                )}
-                <ul class="dg" role="list" data-works>{discoList.map((x, i) => (
-                  <li class:list={{ 'is-more': i >= DG_FIRST }} data-kind={x.k}>
-                    <a href={`/r/${x.id}`}>
-                      {x.cover ? <img class="pf-art" src={x.cover} alt="" width="160" height="160" loading="lazy" decoding="async" /> : <span class="pf-art st-blank" aria-hidden="true"></span>}
-                      <b>{x.title}</b>
-                      <small>{[RELEASE_KINDS[x.k as keyof typeof RELEASE_KINDS], x.year].filter(Boolean).join(' · ')}</small>
-                    </a>
+            <section class="pn__p" id="pan-library" role="tabpanel" aria-labelledby="tab-library" data-pan="library" data-sec="demos" data-off={off('demos')} hidden>
+                            {demos.length > 0 ? <ProfileLibrary items={demos} by={p.displayName} own={arrange} ask={canRequest} />
+                : arrange && DEMOS_ENABLED ? <PaneEmpty of="library" say="Offer beats, loops, open verses and songs in progress."><a class="btn-app" href="/sounds/new">Add a sound</a></PaneEmpty>
+                : <PaneEmpty of="library" say="Nothing available right now." />}
+            </section>
+            <section class="pn__p" id="pan-credits" role="tabpanel" aria-labelledby="tab-credits" data-pan="credits" data-sec="credits" data-off={off('credits')} hidden>
+              {asked.length > 0 && (
+                <ul class="cq" role="list" aria-label="Credits waiting for you">{asked.map((c) => (
+                  <li data-credit={c.id}>
+                    {c.coverKey ? <img src={mediaUrl(c.coverKey)!} alt="" width="56" height="56" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}
+                    <span class="cq__t"><b>{c.releaseTitle}</b><small>{c.fromHandle ? <a href={'/' + c.fromHandle}>{c.from}</a> : c.from} credited you as {roleLabel(c.role)}</small></span>
+                    <span class="cq__a"><button type="button" class="btn-app btn-app--sm" data-credit-act="confirm">Accept</button><button type="button" class="btn-app btn-app--soft btn-app--sm" data-credit-act="decline">Decline</button></span>
                   </li>
                 ))}</ul>
-                {discoList.length > DG_FIRST && <button class="pf-all" type="button" data-all-works>Show all {discoList.length}</button>}
-              </section>
-            ) : creditN > 0 && (
-              <section class="pf-sec" id="credits" aria-labelledby="h-credits" data-sec="credits" data-off={off('credits')} style={at('credits')}>
-                <div class="pf-sec__h"><h2 id="h-credits">Credits</h2><small>{creditN}</small></div>
-                {roleTabs.length > 1 && (
-                  <div class="pf-flt" role="group" aria-label="Show by role" data-role-filter>
-                    <button type="button" aria-pressed="true" data-role="">All</button>
-                    {roleTabs.map(([r, n]) => <button type="button" aria-pressed="false" data-role={r}>{r} <i>{n}</i></button>)}
-                  </div>
-                )}
-                <ul class:list={['crd', { 'crd--grid': creditGrid }]} role="list" data-credits>
-                  {creditRows.map((x, i) => (
-                    <li class:list={{ 'is-more': i >= CREDITS_FIRST }} data-roles={x.roles.join('|')}><a href={`/r/${x.id}`}>
-                      {x.cover ? <img class="pf-art crd__art" src={x.cover} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <span class="pf-art crd__art st-blank" aria-hidden="true"></span>}
-                      <span class="crd__t"><b>{x.title}</b><small>{[x.artist, x.year].filter(Boolean).join(' · ')}</small></span>
-                      <span class="crd__role">{x.roles.join(', ')}</span>
-                    </a></li>
-                  ))}
-                  {typed.map((c, i) => {
-                    const inner = <><span class="pf-art crd__art st-blank" aria-hidden="true"></span><span class="crd__t"><b>{c.title}</b><small>{[c.artist, c.year].filter(Boolean).join(' · ')}</small></span><span class="crd__role">{c.role}</span></>;
-                    return <li class:list={{ 'is-more': creditRows.length + i >= CREDITS_FIRST }} data-roles={c.role}>{c.url ? <a href={c.url} target="_blank" rel="noopener nofollow ugc">{inner}</a> : <div>{inner}</div>}</li>;
-                  })}
-                </ul>
-                {creditN > CREDITS_FIRST && <button class="pf-all" type="button" data-all-credits>Show all {creditN}</button>}
-              </section>
-            ))}
-          </div>
-        )}
-        {hasTab('library') && (
-          <div class="pf-pan" id="pan-library" role="tabpanel" aria-labelledby="tab-library" data-pan="library" hidden>
-            {/* Demos: a tracklist (Bogo 2026-12-14). Only what this viewer may hear is here; the server decides (profileDemos). */}
-            {demos.length > 0 && (
-              <section class="pf-sec" id="demos" aria-labelledby="h-demos" data-sec="demos" data-off={off('demos')} style={at('demos')}>
-                <div class="pf-sec__h"><h2 id="h-demos">{demoKinds.length === 1 ? kindPlural(demoKinds[0]) : 'Sounds'}</h2>{demos.length > 1 && <small>{demos.length}</small>}</div>
-                {demoKinds.length > 1 && (
-                  <div class="snd-pchips" role="group" aria-label="Type" data-dkinds>
-                    <button type="button" aria-pressed="true" data-dkind="">All</button>
-                    {demoKinds.map((k) => <button type="button" aria-pressed="false" data-dkind={k}>{kindPlural(k)}</button>)}
-                  </div>
-                )}
-                <ol class="dtl" role="list">{demos.map((d, i) => (
-                  <li class:list={['dtl__row', { 'is-more': i >= 5 }]} data-demo={d.id} data-dkind-of={d.kind}>
-                    <div class="dtl__t">
-                      <a href={d.href}><b>{d.title}</b></a>
-                      <small>{[isOwner ? AUDIENCE[d.audience].label : null, d.seeking ? 'Looking for ' + d.needs.slice(0, 2).join(', ').toLowerCase() : d.finished ? 'Finished' : null].filter(Boolean).join(' · ')}</small>
-                      {d.collaborators.length > 0 && <span class="dtl__with"><Fragment set:html={facesHtml(d.collaborators, 3)} /><small>With {d.collaborators.map((c) => c.name.split(' ')[0]).slice(0, 2).join(', ')}{d.collaborators.length > 2 ? ' +' + (d.collaborators.length - 2) : ''}</small></span>}
-                    </div>
-                    <Fragment set:html={d.link ? linkPlayerHtml({ url: d.link.url, provider: d.link.provider, name: d.link.name, title: d.title, size: 'sm' }) : playerHtml({ src: d.src, title: d.title, by: p.displayName, ms: d.ms, peaks: d.peaks, size: 'sm' })} />
-                    <details class="mp__more dtl__more">
-                      <summary aria-label={`More for ${d.title}`}>···</summary>
-                      <div>
-                        <a class="mp__more-link" href={d.href}>Open</a>
-                        {isOwner ? (
-                          <>
-                            <button type="button" class="mp__more-plain" data-demo-feature={d.id}>{featDemo?.id === d.id ? 'Stop featuring' : 'Feature on profile'}</button>
-                            {demos.length > 1 && i > 0 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="-1">Move up</button>}
-                            {demos.length > 1 && i < demos.length - 1 && <button type="button" class="mp__more-plain" data-demo-move={d.id} data-dir="1">Move down</button>}
-                            <a class="mp__more-link" href={d.href + '#settings'}>Edit, visibility and audio</a>
-                          </>
-                        ) : (
-                          <>
-                            {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" data-rq-ref={'demo:' + d.id}>Request a session on this</button>}
-                            <button type="button" class="mp__more-plain" data-report-kind="demo" data-report-id={d.id} data-report-name={d.title}>Report</button>
-                          </>
-                        )}
-                      </div>
-                    </details>
-                  </li>
-                ))}</ol>
-                {demos.length > 5 && <button class="pf-all" type="button" data-all-demos>Show all {demos.length}</button>}
-              </section>
-            )}
-            {demos.length === 0 && isOwner && (
-              <div class="state">
-                <h2>Your Library</h2>
-                <p>Your Sounds live here: songs in progress, beats and loops. Others see this tab once you share one.</p>
-                <div class="state__acts"><a class="btn-app" href="/sounds/new">Add a sound</a></div>
-              </div>
-            )}
-          </div>
-        )}
-        {hasTab('photos') && (
-          <div class="pf-pan" id="pan-photos" role="tabpanel" aria-labelledby="tab-photos" data-pan="photos" hidden>
-            <section class="pf-sec" aria-label={photosTitle} data-sec="photos" data-off={off('photos')} style={at('photos')}>
-              <ul class:list={['pfo', 'pfo--all', { 'pfo--one': shots.length === 1, 'pfo--two': shots.length === 2 || shots.length === 4 }]} role="list">{shots.map((x, i) => (
-                <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Photo ${i + 1} of ${shots.length}, open` : 'Open photo'}>
-                  <img src={x.url} alt={`Work by ${p.displayName}`} loading="lazy" decoding="async" />
-                </a></li>
-              ))}</ul>
-            </section>
-          </div>
-        )}
-        </div>
-        <div class="pf-side">
-            {aboutShown && (
-              <section class="pf-about pf-sec pf-sec--s" aria-label={`About ${p.displayName}`} data-edit={canvas ? 'about' : undefined} style={setPlace.about}>
-                <div class="pf-sec__h"><h2>About</h2></div>
-                {creed && <p class="pf-creed" dir="auto">{creed}</p>}
-                {aboutBio && <p class="pf-bio pf-hd__tag" dir="auto">{aboutBio}</p>}
-                {nowFacts.map((f) => <p class="pf-say"><span>{f.k}</span> {f.v}</p>)}
-                {facts.length > 0 && <dl class="pf-facts">{facts.map((f) => <div><dt>{f.k}</dt><dd>{f.v}</dd></div>)}</dl>}
-              </section>
-            )}
-            {/* Availability: only what they published, never why a time is taken (Bogo 2026-12-14). */}
-            {availShown && on('availability') && (
-              <section class="pf-sec pf-sec--s" id="availability" aria-labelledby="h-avail" data-sec="availability" data-off={off('availability')} style={at('availability')}>
-                <div class="pf-sec__h"><h2 id="h-avail">Availability</h2></div>
-                <p class="pf-av"><i class:list={['pf-av__dot', { 'is-on': availShown.mode !== 'connections-only' }]} aria-hidden="true"></i><b>{availShown.statusLabel}</b></p>
-                <p class="pf-av__l">{[availShown.remote && availShown.inPerson ? 'Remote and in person' : availShown.remote ? 'Remote' : availShown.inPerson ? 'In person' : '', availShown.types.slice(0, 3).map(typeLabel).join(', ')].filter(Boolean).join(' · ')}</p>
-                {nextFree && <p class="pf-av__l">Next open: {nextFree}</p>}
-                {canRequest ? <button class="btn-app btn-app--ghost btn-app--sm pf-av__go" type="button" data-sheet-open="rq-sheet">View availability</button>
-                  : availShown.mode === 'connections-only' ? <p class="pf-av__l">Connect with {p.displayName.split(' ')[0]} to request a session.</p> : null}
-              </section>
-            )}
-            {!portfolioMode && shots.length > 0 && (
-              <section class="pf-sec pf-sec--s" id="photos" aria-labelledby="h-photos" data-sec="photos" data-off={off('photos')} style={at('photos')}>
-                <div class="pf-sec__h"><h2 id="h-photos">Gallery</h2>{shots.length > 1 && <small>{shots.length}</small>}</div>
-                <ul class:list={['pf-ph', `pf-ph--${Math.min(shots.length, THUMBS)}`]} role="list">{shots.slice(0, THUMBS).map((x, i) => (
-                  <li><a href={x.url} data-lbx={i} aria-label={shots.length > 1 ? `Photo ${i + 1} of ${shots.length}, open` : 'Open photo'}>
-                    <img src={x.url} alt={`Photo by ${p.displayName}`} loading="lazy" decoding="async" />
-                    {i === THUMBS - 1 && shots.length > THUMBS && <span class="pf-ph__n" aria-hidden="true">+{shots.length - THUMBS}</span>}
-                  </a></li>
-                ))}</ul>
-              </section>
-            )}
-            {sideAbout && (
-              <section class="pf-sec pf-sec--s" aria-labelledby="h-acc" data-sec="about" data-off={off('about')} style={at('about')}>
-                <div class="pf-sec__h"><h2 id="h-acc">Highlights</h2></div>
-                <div class="op-about">
-                  {achievementsShown.length > 0 && <ul class="mp__list" role="list">{achievementsShown.map((a) => <li>{a}</li>)}</ul>}
-                  {reel.length > 0 && !showReel && <div class="hlsw" data-hl-host set:html={highlightsHtml(reel, { layout: 'row' })} />}
-                  {reel.length > HL_FIRST && !showReel && <button class="pf-all hl-all" type="button" data-all-hl>Show all {reel.length}</button>}
+              )}
+              {arrange && creditTiles.length > 0 && <div class="pn__bar"><a class="pn__do" href="/works/add">Add a credit</a><button type="button" class="pn__do" data-arrange aria-pressed="false">Arrange</button></div>}
+              {roleTags.length > 1 && (
+                <div class="pn-flt" role="group" aria-label="Show by role" data-flt="credits">
+                  <button type="button" aria-pressed="true" data-tag="">All</button>
+                  {roleTags.map((t) => <button type="button" aria-pressed="false" data-tag={t}>{t}</button>)}
                 </div>
-              </section>
-            )}
-            {offers.length > 0 && (
-              <section class="pf-sec pf-sec--s" id="services" aria-labelledby="h-svc" style={at('availability', 1)}>
-                <div class="pf-sec__h"><h2 id="h-svc">Services</h2></div>
-                <ul class="pf-svc" role="list">{offers.map((x) => (
-                  <li><a href={'/services/' + x.id}>
-                    <span><b>{x.title}{x.status === 'paused' && <em> · Paused</em>}</b><small>{[categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays)].filter(Boolean).join(' · ')}</small></span>
-                    <span class="pf-svc__p"><span class="paid">Paid</span>{priceLabel(x.priceKind, x.priceCents, x.currency)}</span>
-                  </a></li>
-                ))}</ul>
-              </section>
-            )}
-            {hasPeople && (
-              <section class="pf-sec pf-sec--s" aria-labelledby="h-with" data-sec="collaborators" data-off={off('collaborators')} style={at('collaborators')}>
-                <div class="pf-sec__h"><h2 id="h-with">Works with</h2></div>
-                <ul class="pf-ppl" role="list">{workedWith.slice(0, 6).map((f) => (
-                  <li><Person name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={[f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ')} /></li>
-                ))}{workedWith.length > 6 && <li class="is-n">and {workedWith.length - 6} more</li>}</ul>
-                <ul class="prow pf-pptr" role="list" aria-label="Works with">{workedWith.slice(0, 12).map((f) => (
-                  <Person portrait name={f.name} href={f.handle ? `/${f.handle}` : null} photo={f.photoKey ? mediaUrl(f.photoKey) : null} line={f.role ? roleLabel(f.role) : null} />
-                ))}</ul>
-              </section>
-            )}
-            {faces.length > 0 && (
-              <section class="pf-sec pf-sec--s" aria-labelledby="h-cx" data-sec="connections" data-off={off('connections')} style={at('connections')}>
-                <div class="pf-sec__h"><h2 id="h-cx">Connections</h2>{shared.mutualCount > 0 && <small>{shared.mutualCount} mutual</small>}{(canList || isOwner) && !canvas && <button type="button" class="pf-see" data-people="connections" data-of={p.handle} data-own={isOwner ? '' : undefined} aria-haspopup="dialog">See all</button>}</div>
-                <ul class="pf-cx" role="list" data-cx>{faces.map((f) => (
-                  <li data-pid={f.pid}><a href={'/' + f.handle} aria-label={f.name} title={f.name}><Fragment set:html={facePic(f.photo, '', true)} /></a></li>
-                ))}</ul>
-              </section>
-            )}
-        </div>
-      </div>
-      <script is:inline set:html={'(function(){var h=location.hash.slice(1);if(!h||h===\'overview\')return;var o=document.currentScript&&document.currentScript.closest(\'.op\');if(!o||!o.querySelector(\'[data-pan="\'+h+\'"]\'))return;o.setAttribute(\'data-tab0\',h);o.dataset.tab=h;o.querySelectorAll(\'[data-pan]\').forEach(function(p){p.hidden=p.dataset.pan!==h;});o.querySelectorAll(\'[data-ptab]\').forEach(function(b){b.setAttribute(\'aria-selected\',String(b.dataset.ptab===h));});})();'}></script>
+              )}
+              {creditTiles.length > 0 ? <ul class="pg3 pg3--work" role="list" data-tiles="credits" set:html={creditTiles.map(workTile).join('')} />
+                : arrange ? asked.length === 0 && <PaneEmpty of="credits" say="Your part in other people’s work: produced, shot, wrote, designed."><a class="btn-app" href="/works/add">Add a credit</a></PaneEmpty>
+                : <PaneEmpty of="credits" say="No credits to show." />}
+            </section>
+          </div>
+          <script is:inline set:html={FIRST}></script>
+          {arrange && <script is:inline type="application/json" data-page-set set:html={JSON.stringify({ pinPosts: [...pinnedSet], pinWorks: pinIds.filter((k) => allTiles.some((t) => t.key === k)), creditWorks: [...alsoWorks].filter((id) => creditRows.some((x) => x.id === id)), demo: page.featured?.startsWith('demo:') ?? false })}></script>}
+        </>
+      )}
       {canRequest && avail && <RequestSession handle={p.handle} name={p.displayName} avail={avail}
         refs={[...demos.filter((d) => d.audience === 'public' || d.audience === 'connections').map((d) => ({ v: 'demo:' + d.id, label: d.title + ' (demo)' })), ...works.slice(0, 20).map((x) => ({ v: 'work:' + x.id, label: x.title }))]} />}
       {shots.length > 0 && (
@@ -937,427 +587,22 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
       )}
     </div>
   </article>
-  {(posts.items.length > 0) && <FeedKit photo={null} composer={false} />}
+  {arrange && social && <FeedKit photo={photo} />}
   {preview && !embed && <a class="op-asv" href={`/${p.handle}`}>Viewing as a {preview === 'connections' ? 'connection' : 'visitor'} · <u>Back to your view</u></a>}
 </BaseLayout>
 
-<style>
-  /* ───────── The Opus profile (redesign 2026-12-14) ─────────
-     Desktop: an identity header across the page, then two columns: the work (about two thirds) and the person (a
-     third: about, details, links, photos, people, cities). Phones: the same parts stacked in reading order.
-     No boxes around content, no hairlines between sections: space and headings carry the structure. Colour comes only
-     from the member's photographs and artwork. */
-  .mp { position: relative; }
-  .op { --side: clamp(280px, 28vw, 340px); --col-gap: clamp(40px, 5vw, 72px); max-width: var(--w-wide); margin: 0 auto; padding: clamp(28px, 4vw, 56px) var(--gutter) 72px; text-align: left; }
-  .pf-art { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-xs); background: var(--surface-sunken) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line-faint); }
-  img.pf-art { height: auto; box-shadow: 0 0 0 1px var(--line-faint); }
-  .pf-art.is-round { border-radius: 50%; }
-  .lp__flag { margin-right: .45em; font-style: normal; font-size: .9em; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-  /* Draft line (owner only) */
-  .mp-preview { display: flex; justify-content: center; padding: 10px var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface-sunken); font-size: var(--fs-sub); color: var(--text-2); }
-  .mp-preview b { color: var(--text); font-weight: var(--fw-ui); }
-
-  /* ── Identity ── portrait, name, roles, place, actions. */
-  .pf-ico { display: none; }
-  .mp__state { /* kept for older markup */ display: inline-flex; align-items: center; height: var(--h-ctl); padding: 0 6px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text-2); white-space: nowrap; }
-  .mp__state::before { content: ''; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
-  .pf-note { margin-top: 24px; }
-
-  /* The "···" menu and the Verified note share the menu surface. */
-  .mp__more { position: relative; }
-  .mp__more summary { list-style: none; display: grid; place-items: center; width: var(--h-ctl); height: var(--h-ctl); border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; color: var(--text-2); letter-spacing: 1px; }
-  .mp__more summary::-webkit-details-marker, .mp__vf summary::-webkit-details-marker { display: none; }
-  .mp__more summary:hover { color: var(--text); background: var(--surface-hover); }
-  .mp__more summary:focus-visible, .mp__vf summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .mp__more div { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; }
-  .mp__more button, .mp__more-link { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; cursor: pointer; }
-  .mp__more button { color: var(--danger); } .mp__more button.mp__more-plain { color: var(--text); }
-  .mp__more button:hover, .mp__more-link:hover { background: var(--surface-hover); }
-  :global(.mp__sheet) { display: grid; gap: 2px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-  :global(.mp__sheet button), :global(.mp__sheet .mp__more-link) { width: 100%; min-height: var(--h-ctl-lg); padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-body); text-decoration: none; display: flex; align-items: center; }
-  :global(.mp__sheet button[data-block]), :global(.mp__sheet button[data-report-kind]), :global(.mp__sheet button[data-conn-act='remove']) { color: var(--danger); }
-  :global(.mp__sheet button.mp__more-plain) { color: var(--text); }
-  .mp__note { margin: 16px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
-  .mp__new { margin: 0; padding: 18px 20px; border-radius: var(--r-panel); background: var(--fill); color: var(--text-2); font-size: var(--fs-body); }
-
-  /* ── Body: the work (main) and the person (side). On desktop About heads the side column and the main column spans
-     both side rows, so the reading order on phones (About, the work, the rest) is the DOM order. */
-
-  /* About: the person's own words, then facts said once, then where else to find them. */
-  .pf-bio { margin: 0; font-size: var(--fs-body); line-height: 1.6; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
-  .pf-creed { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-ui); line-height: 1.4; letter-spacing: -0.015em; text-wrap: balance; }
-  .pf-say { margin: 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; } .pf-say span { color: var(--text-3); margin-right: .35em; }
-  .pf-facts { display: grid; gap: 10px; margin: 0; font-size: var(--fs-sub); line-height: 1.45; }
-  .pf-facts > div { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 12px; }
-  .pf-facts dt { color: var(--text-3); } .pf-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-  /* The owner's one next step, put away with a press. */
-  .pf-next { display: flex; align-items: center; gap: 4px 14px; margin: 20px 0 0; padding: 4px 4px 4px 16px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 5%, transparent); font-size: var(--fs-sub); color: var(--text-2); }
-  .pf-next[hidden] { display: none; }
-  .pf-next span { flex: 1; min-width: 0; padding: 8px 0; } .pf-next a { flex: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-weight: var(--fw-title); text-decoration: none; } .pf-next a:hover { color: var(--text-2); }
-  .pf-next button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font: inherit; font-size: 20px; cursor: pointer; } .pf-next button:hover { color: var(--text); }
-  /* Sections: heading, count, the owner's quiet link at the edge. */
-  .pf-sec { min-width: 0; }
-  .pf-sec__h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 20px; }
-  /* One section heading for the work and the person alike. Weights on this page: title 600 (name, headings, Featured),
-     interface 500 (names of things, buttons), copy 400 (everything else). */
-  .pf-sec__h h2 { margin: 0; font-size: 1.25rem; font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
-  .pf-sec--s .pf-sec__h { margin-bottom: 16px; }
-  .pf-sec__h small { font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .pf-sec__h a { margin-left: auto; }
-  .pf-sec__h a, .pf-quiet { font-size: var(--fs-sub); color: var(--text-3); text-decoration: none; }
-  .pf-sec__h a:hover, .pf-quiet:hover { color: var(--text); }
-
-  /* Featured: one work beside its story, at a size that leaves the page in balance. */
-  .pf-listen { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; white-space: nowrap; }
-  .pf-listen i { font-style: normal; color: var(--text-3); } .pf-listen:hover { background: var(--surface-hover); }
-  .pf-listen:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-
-  /* Discography: one even grid of artwork at a collectible size; title, then type and year. */
-  .dg { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(128px, 10vw, 152px), 1fr)); gap: 28px clamp(16px, 1.6vw, 24px); margin: 0; padding: 0; list-style: none; }
-  .dg:not(.is-all):not(.is-filtered) li.is-more { display: none; }
-  .dg.is-filtered li:not(.is-hit) { display: none; }
-  .dg li { min-width: 0; }
-  .dg a { display: block; color: inherit; text-decoration: none; }
-  .dg .pf-art { transition: transform var(--m-fast, .2s) ease; } .dg a:hover .pf-art { transform: translateY(-2px); }
-  .dg b { display: -webkit-box; margin-top: 10px; font-size: var(--fs-ui); font-weight: var(--fw-ui); line-height: 1.3; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .dg small { display: block; margin-top: 2px; font-size: var(--fs-meta); color: var(--text-3); }
-  .dg a:hover b { color: var(--text-2); }
-  .dg a:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-xs); }
-  .pf-all { margin-top: 24px; min-height: var(--h-ctl-sm); padding: 0 16px; border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
-  .pf-all:hover { background: var(--surface-hover); } .pf-all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .pf-flt { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 20px; }
-  .pf-flt button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-ctl-sm); padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); cursor: pointer; white-space: nowrap; }
-  .pf-flt button i { font-style: normal; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .pf-flt button[aria-pressed='true'] { background: var(--text); color: var(--bg); } .pf-flt button[aria-pressed='true'] i { color: inherit; opacity: .7; }
-  .pf-flt button:hover:not([aria-pressed='true']) { color: var(--text); background: var(--fill-2); } .pf-flt button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-
-  /* Credits: what they did on other people's work. The work and its artist on the left, their part on the right. */
-  .crd { margin: 0; padding: 0; list-style: none; }
-  .crd li + li { border-top: 1px solid var(--line-faint); }
-  .crd li.is-more { display: none; } .crd.is-all li.is-more { display: block; }
-  .crd.is-filtered li { display: none; } .crd.is-filtered li.is-hit { display: block; }
-  .crd li > * { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 16px; padding: 10px 0; color: inherit; text-decoration: none; }
-  .crd__art { width: 48px; }
-  .crd__art.st-blank::before { width: 16px; opacity: .5; }
-  .crd__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .crd__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .crd__t small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .crd__role { max-width: 20em; font-size: var(--fs-sub); color: var(--text-2); text-align: right; }
-  .crd a:hover .crd__t b { color: var(--text-2); }
-  .crd a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-xs); }
-
-  /* Credits as artwork, for those whose work is on other people's records. */
-  .crd--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(128px, 10vw, 152px), 1fr)); gap: 28px clamp(16px, 1.6vw, 24px); }
-  .crd--grid li + li { border-top: 0; }
-  .crd--grid li > * { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
-  .crd--grid .crd__art { width: 100%; }
-  .crd--grid .crd__art.st-blank::before { width: 30%; }
-  .crd--grid .crd__t { margin-top: 10px; }
-  .crd--grid .crd__t b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
-  .crd--grid .crd__role { max-width: none; margin-top: 4px; text-align: left; font-size: var(--fs-meta); color: var(--text-2); }
-
-  /* Portfolio (non-music creatives): the work leads, shown whole at its own shape, in even columns. */
-  .pfo { columns: 3 220px; column-gap: 10px; margin: 0; padding: 0; list-style: none; }
-  .pfo li { break-inside: avoid; margin: 0 0 10px; }
-  .pfo a { display: block; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-sunken); cursor: zoom-in; }
-  .pfo img { display: block; width: 100%; height: auto; transition: opacity var(--m-fast, .2s); }
-  @media (hover: hover) { .pfo a:hover img { opacity: .9; } }
-  .pfo a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .pfo--one { columns: 1; max-width: 560px; }
-  .pfo--two { columns: 2; }
-  @media (max-width: 640px) { .pfo { columns: 2; column-gap: 6px; } .pfo li { margin-bottom: 6px; } .pfo--one { columns: 1; } }
-  /* Photos: square thumbnails, three across; one or two photos stay small, never a banner. The viewer shows each whole. */
-  /* Photos fit their number: one whole at its own shape, two side by side, three as one over two, four as a square,
-     five as two over three, six as three by two. No gap is ever left in a row. */
-  .pf-ph { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .pf-ph li { grid-column: span 2; min-width: 0; }
-  .pf-ph--1 li { grid-column: 1 / -1; } .pf-ph--2 li, .pf-ph--4 li, .pf-ph--3 li, .pf-ph--5 li:nth-child(-n+2) { grid-column: span 3; } .pf-ph--3 li:first-child { grid-column: 1 / -1; }
-  .pf-ph a { position: relative; display: block; aspect-ratio: 1; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-sunken); cursor: zoom-in; }
-  .pf-ph--1 a { aspect-ratio: auto; } .pf-ph--1 img { height: auto; max-height: 440px; }
-  .pf-ph--2 a { aspect-ratio: 4 / 5; } .pf-ph--3 li:first-child a { aspect-ratio: 3 / 2; }
-  .pf-ph img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--m-med, .3s) ease, opacity var(--m-fast, .2s); }
-  .pf-ph a:hover img { transform: scale(1.04); }
-  .pf-ph a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .pf-ph__n { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .45); color: #fff; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
-  /* The viewer: black, the photograph whole, quiet controls. */
-  .lbx { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / .94); color: #fff; overscroll-behavior: contain; }
-  .lbx::backdrop { background: transparent; }
-  .lbx__fig { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: max(56px, env(safe-area-inset-top)) clamp(12px, 6vw, 88px) max(56px, env(safe-area-inset-bottom)); }
-  .lbx__fig img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-xs); }
-  .lbx__n { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; font-size: var(--fs-sub); color: rgb(255 255 255 / .7); font-variant-numeric: tabular-nums; }
-  .lbx__x, .lbx__nav { position: absolute; display: grid; place-items: center; width: var(--h-ctl); height: var(--h-ctl); border: 0; border-radius: 50%; background: rgb(255 255 255 / .1); color: #fff; font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
-  .lbx__x { top: max(12px, env(safe-area-inset-top)); right: 12px; }
-  .lbx__nav { top: 50%; margin-top: calc(var(--h-ctl) / -2); } .lbx__nav--p { left: 12px; } .lbx__nav--n { right: 12px; }
-  .lbx__x:hover, .lbx__nav:hover { background: rgb(255 255 255 / .2); }
-  .lbx__x:focus-visible, .lbx__nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  @media (max-width: 600px) { .lbx__nav { display: none; } }
-
-  /* People, groups, highlights, cities, services, coming up */
-  .pf-ppl { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-  /* Phones: the people they work with as one row of portraits (src/styles/portraits.css); wider screens keep the rows. */
-  .pf-pptr.prow { display: none; }
-  @media (max-width: 640px) { .pf-ppl { display: none; } .pf-pptr.prow { display: flex; margin-inline: calc(var(--page-x) * -1); } }
-  .pf-ppl li { min-width: 0; } .pf-ppl .is-n { font-size: var(--fs-sub); color: var(--text-3); }
-  .mp__groups { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .pf-ppl + .mp__groups { margin-top: 20px; }
-  .mp__groups a { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
-  .mp__gl { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--surface-hover) center / cover; }
-  .mp__gt { display: flex; flex-direction: column; min-width: 0; }
-  .mp__gn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: var(--fw-ui); }
-  .mp__gt small { font-size: var(--fs-sub); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mp__groups a:hover .mp__gn { color: var(--text-2); }
-  .op-about { display: grid; gap: 14px; } .op-about__g { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
-  .mp__list { margin: 0; padding: 0; list-style: none; }
-  .mp__list li { position: relative; padding: 6px 0 6px 16px; font-size: var(--fs-sub); color: var(--text-2); line-height: 1.5; }
-  .mp__list li::before { content: ''; position: absolute; left: 0; top: 16px; width: 6px; height: 1px; background: var(--text-3); }
-  .mp__links { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sub); }
-  .mp__links a { color: var(--text); } .mp__links a:hover { color: var(--text-2); }
-  .pf-svc { margin: 0; padding: 0; list-style: none; }
-  .pf-svc li + li { border-top: 1px solid var(--line-faint); }
-  .pf-svc a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none; }
-  .pf-svc a > span:first-child { display: flex; flex-direction: column; min-width: 0; }
-  .pf-svc b { font-size: var(--fs-ui); font-weight: var(--fw-ui); } .pf-svc small { font-size: var(--fs-meta); color: var(--text-3); } .pf-svc em { font-style: normal; color: var(--text-3); font-weight: 400; }
-  .pf-svc a:hover b { color: var(--text-2); }
-  .pf-svc__p { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
-  .act { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .act a { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-  .act__i { flex: none; width: 44px; }
-  .act__t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .act__t b { font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .act a:hover b { color: var(--text-2); }
-  .act__t small { font-size: var(--fs-sub); color: var(--text-3); }
-
-  /* Foot: every profile says where it came from. */
-  .op-ft { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-top: clamp(56px, 6vw, 88px); padding-top: 18px; border-top: 1px solid var(--line-faint); }
-  .op-ft a { font-size: var(--fs-sec); font-weight: var(--fw-ui); letter-spacing: -0.015em; color: var(--text); text-decoration: none; }
-  .op-ft a i { font-style: normal; display: inline-block; color: var(--text-3); transition: transform var(--m-fast, .2s) ease; } .op-ft a:hover i { transform: translateX(4px); }
-  .op-ft small { font-size: var(--fs-sub); color: var(--text-3); }
-  .op-asv { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; padding: 10px 16px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; }
-  @media (min-width: 961px) { .op-asv { bottom: 24px; } }
-
-  /* Tablet: the header keeps its line, the actions move under the name; the two columns hold down to 900px. */
-
-  /* The Sounds tracklist and Availability. */
-  .mp__more-note { display: block; padding: 8px 12px 6px; font-size: var(--fs-meta); color: var(--text-3); }
-  .dtl { margin: 0; padding: 0; list-style: none; }
-  .dtl__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(120px, 1.15fr) auto 36px; align-items: center; column-gap: 14px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
-  .dtl__row:last-child { border-bottom: 1px solid var(--line-faint); }
-  .dtl:not(.is-all):not(.is-filtered) .dtl__row.is-more { display: none; } .dtl__row[hidden] { display: none; }
-  .dtl__row :global(.dp) { display: contents; }
-  .dtl__row :global(.dp__play) { grid-column: 1; grid-row: 1; }
-  .dtl__t { grid-column: 2; grid-row: 1; display: grid; gap: 1px; min-width: 0; }
-  .dtl__t a { display: block; color: inherit; text-decoration: none; min-width: 0; }
-  @media (max-width: 960px) { .dtl__t a { display: flex; align-items: center; min-height: var(--h-ctl); } } .dtl__t a:hover b { color: var(--text-2); }
-  .dtl__t b { display: block; font-size: var(--fs-ui); font-weight: var(--fw-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dtl__t small { font-size: var(--fs-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dtl__t small:empty { display: none; }
-  .dtl__with { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-  .dtl__row :global(.dp__wave) { grid-column: 3; grid-row: 1; height: 32px; }
-  .dtl__row :global(.dp__time) { grid-column: 4; grid-row: 1; font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .dtl__row :global(.dp__err) { grid-column: 2 / -1; grid-row: 2; }
-  .dtl__more { grid-column: 5; grid-row: 1; }
-  .dtl__more summary { width: 36px; height: 36px; box-shadow: none; }
-  .pf-av { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-ui); } .pf-av b { font-weight: var(--fw-ui); }
-  .pf-av__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); } .pf-av__dot.is-on { background: var(--c-live, #9fcaa9); }
-  .pf-av__l { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
-  .pf-av__go { margin-top: 14px; }
-  .pf-sec[hidden] { display: none; }
-  /* Phones: their own composition. The portrait and name side by side, the actions one row across, then everything stacked. */
-  @media (max-width: 640px) {
-    .op { padding-top: 20px; padding-bottom: 48px; }
-    .pf-sec__h { margin-bottom: 16px; }
-    /* Featured on phones: a small cover beside the title; the story and where to listen run the full width under both. */
-    .dtl__row { grid-template-columns: 40px minmax(0, 1fr) auto 36px; column-gap: 12px; row-gap: 6px; }
-    .dtl__row :global(.dp__wave) { grid-column: 2 / 4; grid-row: 2; height: 28px; } .dtl__row :global(.dp__time) { grid-column: 3; } .dtl__more { grid-column: 4; }
-    .dtl__row :global(.dp__time) { white-space: nowrap; font-size: var(--fs-meta); } .dtl__row :global(.dp__err) { grid-row: 3; }
-    .dtl__row:not(:has([data-state='playing'], [data-state='paused'], [data-state='loading'])) :global(.dp__wave) { display: none; }
-    /* The discography is one swipe row on phones: covers at a collectible size, the whole list a flick away. */
-    .dg { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 136px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 6px; scrollbar-width: none; }
-    .dg::-webkit-scrollbar { display: none; }
-    .dg li { scroll-snap-align: start; }
-    .dg:not(.is-all):not(.is-filtered) li.is-more { display: block; }
-    .dg + .pf-all { display: none; }
-    .pf-flt { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; }
-    .pf-flt button { min-height: var(--h-ctl); }
-    .crd:not(.crd--grid) li > * { grid-template-columns: 48px minmax(0, 1fr); row-gap: 0; padding: 12px 0; }
-    .crd:not(.crd--grid) .crd__art { grid-row: span 2; }
-    .crd:not(.crd--grid) .crd__role { grid-column: 2; text-align: left; margin-top: 2px; font-size: var(--fs-meta); }
-    .crd--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
-    .pf-ph { gap: 4px; }
-    .op-ft { flex-direction: column; }
-  }
-  :global(html:not([data-motion='fluid'])) :is(.op-ft a i, .pf-art, .pf-ph img) { transition: none !important; }
-  @media (max-width: 430px) { .mp__more-link, .mp__more button, .pf-all, .dg + .pf-all, .mp__more-plain { min-height: var(--h-ctl); } }
-
-  /* ───────── Profile pass (Bogo 2026-12-19: "a serious design pass at the entire Opus profile experience") ─────────
-     Identity stacked under the portrait, which overlaps the banner; actions beside the portrait on desktop and in one
-     row under the identity on phones; one tab bar (Overview, Works, Library, Photos: only what has something in it);
-     the work in a wide column, the person beside it. One primary action, quiet filled secondaries, no outlines. */
-  /* Secondary text stands on the artwork's light here, so both greys are a step stronger than on a plain page. */
-  .op { --text-2: #3a3a3a; --text-3: #555555; }
-  :global([data-theme='dark']) .op { --text-2: #cacaca; --text-3: #adadad; }
-  @media (prefers-color-scheme: dark) { :global(html:not([data-theme])) .op { --text-2: #cacaca; --text-3: #adadad; } }
-  /* The fixed top edge was a near-opaque band: the name and the buttons scrolled under a dark bar (Bogo's screenshot).
-     On the profile the sticky tab bar is the edge; the band is not drawn. */
-  :global(html.is-signed-in:has(.op)) :global(body)::before { content: none; }
-  /* Nor the bottom one on desktop: it washed white over the Featured artwork and About wherever the window ended. */
-  @media (min-width: 961px) { :global(html.is-signed-in:has(.op)) :global(body)::after { content: none; } }
-  /* Tabs: one quiet bar, the current one on the shared surface (tab-lens.ts). Sticky, so it is the page's edge. */
-  .ptabs { position: sticky; top: 0; z-index: 20; margin-top: 14px; transition: background-color var(--m-control) var(--m-ease); }
-  /* Only once it is holding the top does the bar take the page colour, so it never cuts across the artwork's light. */
-  .ptabs.is-stuck { background: var(--bg); box-shadow: inset 0 -1px 0 var(--line-faint); }
-  @media (max-width: 960px) { .ptabs.is-stuck::before { content: ''; position: absolute; inset: calc(var(--hdr-h, 0px) * -1) 0 100%; background: var(--bg); } }
-  .ptabs__in { position: relative; display: flex; justify-content: center; gap: 12px; }
-  .ptabs__t { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 14px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
-  @media (hover: hover) { .ptabs__t:hover { color: var(--text-2); } }
-  .ptabs__t[aria-selected='true'] { color: var(--text); }
-  .ptabs__t:focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: var(--r-sm); }
-  .pf-pan { display: grid; gap: clamp(40px, 4vw, 56px); align-content: start; min-width: 0; }
-  .pf-pan[hidden] { display: none; }
-  .op[data-tab='photos'] .pf-side [data-sec='photos'] { display: none; }
-  .pf-pan.is-in { animation: pf-in var(--m-control) var(--m-ease) both; }
-  @keyframes pf-in { from { opacity: 0; transform: translateY(6px); } }
-
-  /* Body: the work, and the person beside it. */
-  .pf-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); column-gap: var(--col-gap); align-items: start; margin-top: 28px; }
-  .op:not(:has(.ptabs)) .pf-body { margin-top: 44px; }
-  .pf-body.no-side { grid-template-columns: minmax(0, 1fr); }
-  .pf-main { min-width: 0; }
-  .pf-main:not(:has(.pf-pan > *)) { display: none; }
-  .pf-side { display: grid; gap: 36px; align-content: start; min-width: 0; }
-  .pf-side:not(:has(> *)) { display: none; }
-  .pf-body:has(.pf-main:not(:has(.pf-pan > *))) { grid-template-columns: minmax(0, var(--w-read)); }
-  .pf-about { display: grid; gap: 18px; align-content: start; }
-  .pf-about .pf-sec__h { margin-bottom: -2px; }
-  .pf-see { margin-left: auto; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
-  .pf-see:hover { color: var(--text); }
-  @media (min-width: 641px) { .dg--ov { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-  /* Featured (Bogo 2026-12-21: "do less"; the creative first, their work second): a cover about 30% smaller, a title in
-     the size of a heading, one line, one control and one menu. The waveform appears only while it plays. */
-  .ft { position: relative; isolation: isolate; display: grid; grid-template-columns: clamp(156px, 16vw, 208px) minmax(0, 1fr); gap: clamp(20px, 2vw, 28px); align-items: center; }
-  .ft__amb { position: absolute; z-index: -1; inset: -28px -20px -32px; pointer-events: none; opacity: .3; transition: opacity 600ms var(--m-ease);
-    -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent); mask-image: radial-gradient(closest-side, #000 10%, transparent); }
-  .ft__amb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  :global([data-theme='light']) .ft__amb { opacity: .24; }
-  .ftx[data-playing] .ft__amb { opacity: .44; }
-  :global([data-theme='light']) .ftx[data-playing] .ft__amb { opacity: .36; }
-  .ft__art { display: block; }
-  .ft__art .pf-art { border-radius: var(--r-md); }
-  .ft__t { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-  .ft__t h3 { margin: 0; font-size: 1.5rem; font-weight: var(--fw-ui); letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
-  .ft__t h3.is-long { font-size: 1.25rem; line-height: 1.25; }
-  .ft__t h3 a { color: inherit; text-decoration: none; }
-  .ft__t h3 a:hover { color: var(--text-2); }
-  .ft__by { margin: 4px 0 0; font-size: var(--fs-sub); color: var(--text-2); }
-  .ft__bar { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; }
-  .ft__play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); cursor: pointer; transition: transform var(--m-hover) var(--m-ease), opacity var(--m-hover) ease; }
-  .ft__play:active { transform: scale(var(--m-press, .98)); }
-  .ft__play:focus-visible, .ft__wave:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-  .ft__play[aria-busy='true'] { opacity: .7; }
-  .ft__i-pause, .ft__play[data-playing] .ft__i-play { display: none; }
-  .ft__play[data-playing] .ft__i-pause { display: block; }
-  .ft__more summary.pf-more { width: 44px; height: 44px; box-shadow: none; color: var(--text-2); }
-  .ft__more > div { left: 0; right: auto; }
-  .ft__wave { flex: 1 1 0; min-width: 0; height: 36px; margin-left: 4px; border-radius: var(--r-xs); color: var(--text); cursor: pointer; touch-action: pan-y; }
-  .ft__wave canvas { display: block; width: 100%; height: 100%; }
-  .ft__time { flex: none; min-width: 5.6em; text-align: right; font-size: var(--fs-meta); color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .ft__wave, .ft__time { opacity: 0; visibility: hidden; transition: opacity var(--m-control) var(--m-ease); }
-  .ftx[data-started] :is(.ft__wave, .ft__time) { opacity: 1; visibility: visible; }
-  /* No clip in the catalogue: where to listen stands in for the play control. Until that is known neither is drawn. */
-  .ft__ext, .ft__bar:has([data-noplay]) :is(.ft__play, .ft__wave, .ft__time) { display: none; }
-  .ft__bar:has([data-noplay]) .ft__ext { display: inline-flex; }
-  .ft__bar:has([data-noplay]) .ft__l0 { display: none; }
-  .ft__bar[data-asking] .ft__play { opacity: 0; }
-  /* The discography carries on from the featured release: closer, and at the same quiet weight. */
-  .ft-sec:not(.ft-sec--hl) + [data-sec='works'] { margin-top: -12px; }
-  /* The track list opens under the block, on the page. */
-  .ft__list { margin-top: 24px; animation: pf-in var(--m-control) var(--m-ease) both; }
-  .ft__list[hidden] { display: none; }
-  .ft__list :global(.ftl) { margin: 0; padding: 0; list-style: none; }
-  .ft__list :global(.ftl li) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-body); }
-  .ft__list :global(.ftl li + li) { border-top: 1px solid var(--line-faint); }
-  .ft__list :global(.ftl__n), .ft__list :global(.ftl__len) { font-size: var(--fs-sub); color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .ft__list :global(.ftl__t) { overflow-wrap: anywhere; }
-  .ft__list :global(.ftl__t i) { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 8px; border-radius: 3px; background: var(--text-3); color: var(--bg); font-size: 9px; font-style: normal; font-weight: var(--fw-title); vertical-align: 1px; }
-  .ft__list :global(.ftl__s) { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
-  .ft__list :global(.ftl__s a) { color: var(--text); text-underline-offset: 3px; }
-  /* Posts on the profile: the feed's own markup, with phone pictures meeting this page's gutter. */
-  .pf-feed { --page-x: var(--gutter); }
-  /* Connections: faces four across. */
-  .pf-cx { display: grid; grid-template-columns: repeat(4, minmax(0, 64px)); justify-content: space-between; gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
-  .pf-cx li { min-width: 0; }
-  .pf-cx a { display: block; border-radius: 50%; }
-  .pf-cx a:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
-  .pf-cx :global(.person__pic) { display: block; width: 100%; height: auto; aspect-ratio: 1; transition: opacity var(--m-hover) var(--m-ease); }
-  .pf-cx :global(.st-note) { display: none; }
-  @media (hover: hover) { .pf-cx a:hover :global(.person__pic) { opacity: .85; } }
-  /* Highlights in the side column: the full width of it, one under the other. */
-  .hl-all { display: none; }
-  @media (min-width: 961px) {
-    .op-about :global(.hls--row) { display: grid; gap: 20px; overflow: visible; }
-    .op-about :global(.hlsw:not(.is-all) .hls--row > .hl:nth-child(n+4)) { display: none; }
-    .hl-all { display: inline-flex; margin-top: 14px; }
-  }
-  .op-about :global(.hls--row > .hl:only-child) { flex-basis: 100%; }
-  .ft--demo :global(.dp) { margin-top: 14px; }
-
-  /* Menus and the Verified note open with one small step, from where they were pressed. */
-  .mp__more[open] > div, .mp__vf[open] > div { animation: pf-pop var(--m-control) var(--m-ease) both; transform-origin: top right; }
-  @keyframes pf-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-
-  /* Tablet: one column; the person's column follows the work, two across, on Overview only. */
-  @media (max-width: 960px) {
-    /* Both columns dissolve into one, so the parts stand in the member's own order (inline `order`). */
-    .pf-body, .pf-body.no-side { grid-template-columns: minmax(0, 1fr); row-gap: 48px; }
-    .op:not([data-tab]) :is(.pf-main, .pf-side, #pan-overview), .op[data-tab='overview'] :is(.pf-main, .pf-side), .op[data-tab='overview'] #pan-overview:not([hidden]) { display: contents; }
-    .op[data-tab]:not([data-tab='overview']) .pf-side { display: none; }
-    .ptabs { top: var(--hdr-h, 0px); }
-    :global(html:not(.is-signed-in)) .ptabs { top: 0; }
-  }
-  /* Phones: the banner runs edge to edge, the portrait overlaps it, the identity stacks under it, then one row of
-     actions, then the tabs, which stick under the top bar. */
-  @media (max-width: 640px) {
-    .ptabs { margin: 14px calc(var(--gutter) * -1) 0; padding-inline: var(--gutter); }
-    .ptabs__in { gap: 0; }
-    .ptabs__t { flex: 1 1 auto; min-height: 48px; padding: 0; }
-    .pf-body { margin-top: 28px; row-gap: 44px; }
-    .pf-pan { gap: 44px; }
-    .ft { grid-template-columns: clamp(96px, 34vw, 136px) minmax(0, 1fr); gap: 16px; }
-    .ft__bar { gap: 4px; } .ft__ext { min-width: 0; padding-inline: 12px; }
-    .ft__t h3 { font-size: 1.25rem; } .ft__t h3.is-long { font-size: 1.0625rem; }
-    .ft__bar { margin-top: 8px; } .ft__ext { min-height: var(--h-ctl); } .ft__time { display: none; }
-  }
-  @media (max-width: 359px) { .ptabs__t { font-size: 14px; } }
-  /* The live preview: the page alone. */
-  :global(html:has(.pf[data-embed])) { --rail-w: 0px !important; --tabs-h: 0px !important; --hdr-h: 0px !important; scrollbar-width: thin; }
-  :global(html:has(.pf[data-embed]) :is(#app-rail, .qplus, .mtop, .msg-fab, .sdock, header.hdr, .ftr, .pdock, .sb-shade)) { display: none !important; }
-  :global(html:has(.pf[data-embed]) body)::before, :global(html:has(.pf[data-embed]) body)::after { content: none !important; }
-  :global(html:has(.pf[data-embed]) main) { margin: 0 !important; padding: 0 !important; }
-  [data-off] { opacity: .38; }
-  :global(.pf-eye) { flex: none; order: 9; margin-left: auto; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-meta); font-weight: var(--fw-ui); cursor: pointer; }
-  @media (hover: hover) { :global(.pf[data-embed='edit'] [data-edit]) { cursor: pointer; } :global(.pf[data-embed='edit'] [data-edit]:hover) { outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent); outline-offset: 5px; border-radius: var(--r-xs); } }
-</style>
-
 <script>
   import { confirmSheet } from '@/scripts/confirm-sheet';
-  import { initPlayers } from '@/scripts/demo-player';
-  if (document.querySelector('[data-player]')) initPlayers();
   import { initHighlights } from '@/scripts/highlights';
   if (document.querySelector('[data-hls]')) initHighlights();
-  import '@/scripts/feedback-vote.ts';
-  import '@/scripts/posts.ts';
   import { bindForm } from '@/scripts/form';
   import '@/scripts/play-preview';
-  import { initFeatured } from '@/scripts/featured';
-  initFeatured();
+  import { initTabs } from '@/scripts/profile-tabs';
+  import { initArrange } from '@/scripts/profile-arrange';
   import { decorate, watchLive } from '@/scripts/live-status';
   import { initFeed, follow } from '@/scripts/feed';
-  import { glide } from '@/lib/motion';
   import { initStage, initStatus } from '@/scripts/profile-stage';
   import { viewer } from '@/scripts/interact/object';
-  import { flip } from '@/scripts/interact/leave';
   // The portrait carries the same Online dot and In Session ring as every other picture of a person.
   // The app's controls stand on the picture bare; once the portrait reaches them, the page dissolves behind them as everywhere.
   const air = document.querySelector<HTMLElement>('[data-stage-air]');
@@ -1365,48 +610,9 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   initStage();
   const avEl = document.querySelector<HTMLElement>('.pf-hd__av[data-pid]');
   if (avEl && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(avEl.parentElement!));
-  // Tabs (Bogo 2026-12-19): Overview, Works, Library, Photos. The page never reloads; the address keeps the tab
-  // (#works) so a shared link and Back land on it; the surface behind the current tab is tab-lens.ts.
-  const op = document.querySelector<HTMLElement>('.op');
-  const bar = document.querySelector<HTMLElement>('[data-ptabs]');
-  if (op && bar) {
-    const btns = [...bar.querySelectorAll<HTMLButtonElement>('[data-ptab]')];
-    const nav = bar.closest<HTMLElement>('.ptabs');
-    const pick = (id: string, how: 'init' | 'tap' | 'pop' = 'tap') => {
-      const b = btns.find((x) => x.dataset.ptab === id) ?? btns[0]!; id = b.dataset.ptab!;
-      btns.forEach((x) => { const on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
-      document.querySelectorAll<HTMLElement>('[data-pan]').forEach((pn) => {
-        const on = pn.dataset.pan === id; const was = !pn.hidden;
-        pn.hidden = !on; pn.classList.toggle('is-on', on);
-        if (on && !was && how === 'tap') { pn.classList.remove('is-in'); void pn.offsetWidth; pn.classList.add('is-in'); }
-      });
-      op.dataset.tab = id;
-      if (how === 'tap') {
-        // Keep the reader's place: only when the bar is stuck does the new tab start at its top.
-        const top = nav!.getBoundingClientRect().top, stick = parseFloat(getComputedStyle(nav!).top) || 0;
-        const hd = document.querySelector<HTMLElement>('.pf-hd');
-        if (hd && top <= stick + 1) window.scrollTo({ top: window.scrollY + hd.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(nav!).marginTop) || 0) - stick, behavior: 'instant' as ScrollBehavior });
-        const url = location.pathname + location.search + (id === 'overview' ? '' : '#' + id);
-        history.replaceState(history.state, '', url);
-      }
-    };
-    bar.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLButtonElement>('[data-ptab]'); if (b) pick(b.dataset.ptab!); });
-    bar.addEventListener('keydown', (e) => {
-      const i = btns.findIndex((b) => b === document.activeElement); if (i < 0) return;
-      const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1 : -2;
-      if (j === -2) return; e.preventDefault(); const t = btns[(j + btns.length) % btns.length]!; t.focus(); pick(t.dataset.ptab!);
-    });
-    document.querySelectorAll<HTMLElement>('[data-goto]').forEach((g) => g.addEventListener('click', () => {
-      pick(g.dataset.goto!); nav!.scrollIntoView({ block: 'start', behavior: glide() });
-    }));
-    pick(op.getAttribute('data-tab0') || location.hash.slice(1) || 'overview', 'init');
-    window.addEventListener('hashchange', () => pick(location.hash.slice(1) || 'overview', 'pop'));
-    let sf = 0; const stuck = () => { sf = 0; const t = parseFloat(getComputedStyle(nav!).top) || 0; nav!.classList.toggle('is-stuck', nav!.getBoundingClientRect().top <= t + 0.5 && window.scrollY > 0); };
-    window.addEventListener('scroll', () => { if (!sf) sf = requestAnimationFrame(stuck); }, { passive: true }); stuck();
-  }
-  document.querySelector<HTMLButtonElement>('[data-all-credits]')?.addEventListener('click', (e) => { document.querySelector('[data-credits]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
-  document.querySelector<HTMLButtonElement>('[data-all-hl]')?.addEventListener('click', (e) => { const b = e.currentTarget as HTMLElement; b.parentElement?.querySelector('.hlsw')?.classList.add('is-all'); b.remove(); });
-  document.querySelector<HTMLButtonElement>('[data-all-works]')?.addEventListener('click', (e) => { document.querySelector('[data-works]')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
+  // The four tabs, and what the owner can arrange in them.
+  initTabs();
+  initArrange();
   // Photos open full screen, one at a time: arrows, swipe, Escape, and the picture at its own shape. Native <dialog>,
   // so focus is held inside and returned to the photo that opened it.
   const lbx = document.querySelector<HTMLDialogElement>('[data-lbx-dlg]');
@@ -1441,12 +647,11 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
     }, { passive: true });
   }
   // Posts: liking, comments, more as the end nears (src/scripts/feed.ts).
-  if (document.querySelector('[data-feed]')) initFeed();
+  if (document.querySelector('[data-feed], #fd-new')) initFeed();
   document.querySelector('[data-posts-retry]')?.addEventListener('click', (e) => { e.preventDefault(); location.reload(); });
-  // Follow in the header. The soft style follows aria-pressed, which a post's menu can change too.
+  // Follow in the header.
   const fw = document.querySelector<HTMLButtonElement>('.pf-follow');
   if (fw) {
-    new MutationObserver(() => fw.classList.toggle('btn-app--soft', fw.getAttribute('aria-pressed') === 'true')).observe(fw, { attributes: true, attributeFilter: ['aria-pressed'] });
     fw.addEventListener('click', async () => {
       if (fw.dataset.busy !== undefined) return;
       fw.dataset.busy = '';
@@ -1455,9 +660,13 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
       delete fw.dataset.busy;
     });
   }
-  // Connection faces carry the same Online dot and In Session ring as other pictures of people.
-  const cx = document.querySelector<HTMLElement>('[data-cx]');
-  if (cx && document.documentElement.classList.contains('is-signed-in')) watchLive(() => decorate(cx));
+  // One sheet at a time: About leaves (and gives its history step back) before the sheet it leads to opens.
+  document.querySelectorAll<HTMLElement>('[data-about-to]').forEach((b) => b.addEventListener('click', () => {
+    const from = b.closest('dialog'), to = b.dataset.aboutTo!; let done = false;
+    const go = () => { if (done) return; done = true; document.querySelector<HTMLElement>(`.op [data-sheet-open="${to}"]`)?.click(); };
+    from?.addEventListener('close', () => { addEventListener('popstate', () => setTimeout(go, 0), { once: true }); setTimeout(go, 250); }, { once: true });
+    from?.close();
+  }));
   // Share: the phone's own share sheet, else the address is copied and a toast says so at once.
   const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
   initStatus(toast);
@@ -1469,7 +678,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   // The "···" menu: a menu on desktop, a bottom sheet on phones (its items move into the sheet and back).
   document.querySelectorAll<HTMLDetailsElement>('details.mp__more').forEach((d) => {
     const menu = d.querySelector<HTMLElement>(':scope > div'); if (!menu) return;
-    menu.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-sheet-open], [data-ft-tracks], [data-ft-share]')) d.open = false; });
+    menu.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-sheet-open], [data-message-handle], [data-share]')) d.open = false; });
     d.addEventListener('toggle', () => { if (d.open && !matchMedia('(max-width: 600px)').matches) { const close = (e: Event) => { if (!d.contains(e.target as Node)) { d.open = false; document.removeEventListener('click', close); } }; setTimeout(() => document.addEventListener('click', close), 0); } });
     d.querySelector('summary')?.addEventListener('click', (e) => {
       if (!matchMedia('(max-width: 600px)').matches) return;
@@ -1478,7 +687,7 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
       dlg.innerHTML = '<div class="sheet__head"><h2>More</h2><button type="button" class="icon-btn" data-sheet-close aria-label="Close">×</button></div><div class="sheet__body mp__sheet"></div>';
       const body = dlg.querySelector('.sheet__body')!; while (menu.firstChild) body.append(menu.firstChild);
       document.body.append(dlg); dlg.showModal();
-      dlg.addEventListener('click', (ev) => { const t = ev.target as HTMLElement; if (t === dlg || t.closest('[data-sheet-close]') || t.closest('.mp__sheet a, .mp__sheet button:is([data-report-kind], [data-ft-tracks], [data-ft-share])')) dlg.close(); });
+      dlg.addEventListener('click', (ev) => { const t = ev.target as HTMLElement; if (t === dlg || t.closest('[data-sheet-close]') || t.closest('.mp__sheet a, .mp__sheet button:is([data-report-kind], [data-message-handle], [data-share], [data-lb-move])')) dlg.close(); });
       // One sheet at a time: More leaves (and gives its history step back) before the sheet it leads to opens.
       body.addEventListener('click', (ev) => {
         const btn = (ev.target as Element).closest<HTMLElement>('[data-sheet-open]'); if (!btn) return;
@@ -1490,20 +699,6 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
       dlg.addEventListener('close', () => { while (body.firstChild) menu.append(body.firstChild); dlg.remove(); });
     });
   });
-  // Credits by role.
-  const flt = document.querySelector<HTMLElement>('[data-role-filter]');
-  flt?.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b) return;
-    const list = document.querySelector<HTMLElement>('[data-credits]'); if (!list) return;
-    flt.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    const role = b.dataset.role ?? '';
-    const lis = [...list.querySelectorAll<HTMLElement>('li')];
-    flip(() => lis.filter((li) => li.offsetParent), () => {
-      list.classList.toggle('is-filtered', !!role);
-      lis.forEach((li) => li.classList.toggle('is-hit', !!role && (li.dataset.roles ?? '').split('|').includes(role)));
-    }, { ms: 220 });
-    const all = document.querySelector<HTMLElement>('[data-all-credits]'); if (all) all.hidden = !!role;
-  });
   // The owner's one next step: put away on this device, until there is a different one.
   const nx = document.querySelector<HTMLElement>('[data-next]');
   if (nx) {
@@ -1512,21 +707,21 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
     nx.querySelector('[data-next-x]')?.addEventListener('click', () => { nx.hidden = true; try { localStorage.setItem(key, '1'); } catch { /* for this visit */ } });
   }
   // The live preview beside the editor (same origin only): nothing leads away. In the owner's own view a press on a part
-  // opens its setting, and each part of Overview has one switch on it.
+  // opens its setting, and each part has one switch on it.
   const em = document.querySelector<HTMLElement>('.pf[data-embed]');
   if (em && window.parent !== window) {
     const say = (m: Record<string, string>) => window.parent.postMessage({ opus: 'profile-preview', ...m }, location.origin);
     const edit = em.dataset.embed === 'edit';
-    if (edit) em.querySelectorAll<HTMLElement>('#pan-overview [data-sec], .pf-side [data-sec]').forEach((sec) => {
+    if (edit) em.querySelectorAll<HTMLElement>('[data-sec]').forEach((sec) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pf-eye'; const offNow = sec.dataset.off !== undefined;
-      b.textContent = offNow ? 'Show' : 'Hide'; b.setAttribute('aria-label', (offNow ? 'Show ' : 'Hide ') + (sec.querySelector('h2')?.textContent ?? 'this part'));
+      b.textContent = offNow ? 'Show' : 'Hide'; b.setAttribute('aria-label', (offNow ? 'Show ' : 'Hide ') + (sec.querySelector('h3')?.textContent ?? document.getElementById(sec.getAttribute('aria-labelledby') ?? '')?.textContent ?? 'this part'));
       b.dataset.eye = sec.dataset.sec!; b.dataset.to = offNow ? 'all' : 'me';
-      const h = sec.querySelector('.pf-sec__h'); if (h) h.append(b); else sec.prepend(b);
+      sec.prepend(b);
     });
     document.addEventListener('click', (e) => {
       const t = e.target as Element, eye = t.closest<HTMLElement>('[data-eye]');
       if (eye) { e.preventDefault(); e.stopPropagation(); say({ eye: eye.dataset.eye!, to: eye.dataset.to! }); return; }
-      if (t.closest('[data-ptab], [data-goto], [data-hbio-more], [data-all-works], [data-all-credits], [data-kind], [data-role], .mp__vf')) return;
+      if (t.closest('[data-tab], [data-goto], [data-hbio-more], [data-roles], [data-tag], [data-lb-view], .mp__vf')) return;
       const part = edit ? t.closest<HTMLElement>('[data-edit]') : null;
       if (part || t.closest('a, button, summary, [role="slider"]')) { e.preventDefault(); e.stopPropagation(); }
       if (part) say({ edit: part.dataset.edit! });
@@ -1536,45 +731,6 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   // The Verified note closes on a tap anywhere else.
   const vf = document.querySelector<HTMLDetailsElement>('.mp__vf');
   if (vf) document.addEventListener('click', (e) => { if (vf.open && !vf.contains(e.target as Node)) vf.open = false; });
-  // Sounds of several types: chips narrow the tracklist here, in the page; nothing is asked of the server.
-  document.querySelector('[data-dkinds]')?.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest<HTMLButtonElement>('[data-dkind]'); if (!b) return;
-    const k = b.dataset.dkind!, list = document.querySelector('.dtl:not(.dtl--ov)');
-    b.parentElement!.querySelectorAll('[data-dkind]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-    const rows = [...(list?.querySelectorAll<HTMLElement>('.dtl__row') ?? [])];
-    flip(() => rows.filter((r) => r.offsetParent), () => { list?.classList.toggle('is-filtered', !!k); rows.forEach((r) => { r.hidden = !!k && r.dataset.dkindOf !== k; }); }, { ms: 220 });
-  });
-  document.querySelector<HTMLButtonElement>('[data-all-demos]')?.addEventListener('click', (e) => { document.querySelector('.dtl:not(.dtl--ov)')?.classList.add('is-all'); (e.currentTarget as HTMLElement).remove(); });
-  // The owner's Demo row menu: feature one on the profile, or move it. Both are page settings (POST /api/page); the page reloads on the result.
-  document.addEventListener('click', async (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-demo-feature], [data-demo-move]'); if (!b || b.dataset.busy !== undefined) return;
-    b.dataset.busy = '';
-    try {
-      const cur = (await (await fetch('/api/page', { headers: { accept: 'application/json' } })).json()) as { page?: Record<string, unknown> & { featured: string | null } };
-      if (!cur.page) throw new Error();
-      const next = { ...cur.page };
-      if (b.dataset.demoFeature) next.featured = cur.page.featured === 'demo:' + b.dataset.demoFeature ? null : 'demo:' + b.dataset.demoFeature;
-      else {
-        const ids = [...document.querySelectorAll<HTMLElement>('[data-pan="library"] [data-demo], [data-pan="overview"] .dtl:not(.dtl--ov) [data-demo]')].map((n) => n.dataset.demo!), i = ids.indexOf(b.dataset.demoMove!), j = i + Number(b.dataset.dir);
-        if (i < 0 || j < 0 || j >= ids.length) return;
-        [ids[i], ids[j]] = [ids[j]!, ids[i]!]; next.demoOrder = ids;
-      }
-      const r = await fetch('/api/page', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
-      if (!r.ok) throw new Error();
-      location.reload();
-    } catch { toast('Couldn’t save that. Try again.', true); delete b.dataset.busy; }
-  });
-  // The discography by type (Albums, EPs, Singles, Mixtapes): only the types they really have.
-  const kf = document.querySelector<HTMLElement>('[data-kind-filter]');
-  kf?.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (!b) return;
-    const list = document.querySelector<HTMLElement>('[data-works]'); if (!list) return;
-    kf.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    const k = b.dataset.kind ?? '';
-    const lis = [...list.querySelectorAll<HTMLElement>('li')];
-    flip(() => lis.filter((li) => li.offsetParent), () => { list.classList.toggle('is-filtered', !!k); lis.forEach((li) => li.classList.toggle('is-hit', !!k && li.dataset.kind === k)); }, { ms: 220 });
-    const all = document.querySelector<HTMLElement>('[data-all-works]'); if (all) all.hidden = !!k;
-  });
   // Connect: a compact dialog with an optional, editable introduction. Nothing is sent until "Send request".
   const dlg = document.querySelector<HTMLDialogElement>('[data-connect]');
   const form = dlg?.querySelector<HTMLFormElement>('[data-connect-form]');
@@ -1591,9 +747,6 @@ const desc = `${p.displayName}${openRoles.length ? ` · ${openRoles.join(', ')}`
   // Arriving from a World preview's Connect button opens the dialog directly.
   if (new URLSearchParams(location.search).get('connect') === '1' && open) openDlg();
   if (form) bindForm(form, { url: '/api/connections', busyLabel: 'Sending…', onSuccess: () => { (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Request sent'); setTimeout(() => { location.href = location.pathname; }, 700); } });
-
-
-  // Request to work: a small dialog that sends project details to the member.
 
   // Cancel, accept, decline and remove, right here on the profile.
   const cstatus = document.querySelector<HTMLElement>('[data-conn-status]');

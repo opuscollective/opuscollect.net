@@ -1,5 +1,7 @@
 # Profile identity and editing
 
+> The page's layout, header and tabs are replaced by `profile-blueprint.md` (2026-12-26). Editing, audiences and connections below still stand; there is no section order any more.
+
 Bogo's brief of 2026-12-24. Preview only until he approves. Migration `0053_profile_identity.sql` is additive (one new table) and goes on a database before this code; without the table, profiles draw as they did and Edit profile says it cannot save.
 
 ## What was wrong

@@ -43,7 +43,14 @@ export interface PageConfig { tagline: string; featured: string | null; links: P
    *  in storage; this only picks which band shows. */
   bannerY: number;
   /** A role the member typed that is not on the list, shown in place of "Other Creative" (taxonomy customRole). */
-  role: string }
+  role: string;
+  /** What leads each tab (Bogo 2026-12-26): post ids, and works by release id, `hl:<id>` or `photos`. */
+  pinPosts: string[]; pinWorks: string[];
+  /** Works by other people that the member also shows under Works (release ids). They stay under Credits. */
+  creditWorks: string[] }
+export const MAX_PIN_POSTS = 3;
+export const MAX_PIN_WORKS = 6;
+export const MAX_CREDIT_WORKS = 30;
 export const MAX_PINS = 4;
 export const MAX_CITIES = 24;
 const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_ID.get(v)?.kind === 'metro';
@@ -53,7 +60,7 @@ export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); ret
 /** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
 export const yearsLine = (since: number) => creatingSince(since);
 
-export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: Object.keys(PAGE_SECTIONS), hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50, role: '' };
+export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: Object.keys(PAGE_SECTIONS), hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50, role: '', pinPosts: [], pinWorks: [], creditWorks: [] };
 
 export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_SECTIONS): PageConfig {
   const keys = Object.keys(sections);
@@ -83,8 +90,10 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
   const pins = [...new Set((Array.isArray(o.pins) ? o.pins : []).map(key).filter(Boolean))].slice(0, MAX_PINS);
   return { tagline, featured, links, order, hide, essentials, notes, accent: key(o.accent), backdrop: key(o.backdrop), title: key(o.title), pins,
     away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since),
-    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40), bannerY: cleanBannerY(o.bannerY), role: cleanRole(o.role) };
+    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40), bannerY: cleanBannerY(o.bannerY), role: cleanRole(o.role),
+    pinPosts: ids(o.pinPosts, id, MAX_PIN_POSTS), pinWorks: ids(o.pinWorks, (v): v is string => typeof v === 'string' && /^(hl:)?[\w-]{1,40}$/.test(v), MAX_PIN_WORKS), creditWorks: ids(o.creditWorks, id, MAX_CREDIT_WORKS) };
 }
+const ids = (v: unknown, ok: (x: unknown) => x is string, max: number): string[] => [...new Set((Array.isArray(v) ? v : []).filter(ok))].slice(0, max);
 
 const SINCE_KEY = 'since:v1';
 /** Every member's start year by profile id (see savePageConfig). Like `status:v1`: if writes ever get busy, move it to a column (a migration: ask Bogo). */

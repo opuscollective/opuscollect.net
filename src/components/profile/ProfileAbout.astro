@@ -1,0 +1,86 @@
+---
+/**
+ * Everything else about a member, in one place (Bogo 2026-12-26: "Consolidate secondary info into an accessible About
+ * sheet"): their words, all they do, their dates, what they are on, when they are free, whom they work with and every
+ * link. A sheet that anything with data-sheet-open="pf-about" opens; in the editor's preview it stands in the page, so
+ * each part can be pressed. It draws only what [handle].astro was allowed to give it.
+ */
+import SocialRow from './SocialRow.astro';
+import Person from '@/components/ui/Person.astro';
+import { socialLinks } from '@/data/socials';
+export interface About {
+  name: string; handle: string;
+  creed: string; bio: string; roles: string[];
+  now: { k: string; v: string; key: string }[]; facts: { k: string; v: string; href?: string; key: string }[];
+  avail: { label: string; on: boolean; line: string; next: string; ask: boolean; hint: string } | null;
+  offers: { href: string; title: string; line: string; price: string }[];
+  ahead: { href: string; image: string | null; round: boolean; title: string; line: string }[];
+  orgs: { role: string; name: string; href: string; photo: string | null }[];
+  people: { name: string; href: string | null; photo: string | null; line: string }[]; peopleMore: number;
+  together: { id: string; title: string }[]; achievements: string[];
+  links: Record<string, string | undefined>; custom: { label: string; url: string }[]; artist: { href: string; name: string; state: string } | null;
+}
+interface Props { v: About; canvas?: boolean; off?: (k: 'availability' | 'collaborators') => '' | undefined }
+const { v, canvas = false, off = () => undefined } = Astro.props;
+const Tag = canvas ? 'section' : 'dialog';
+const social = socialLinks(v.links);
+const ed = (k: string) => (canvas ? k : undefined);
+const first = v.name.split(' ')[0];
+---
+<Tag class:list={['pf-ab', { sheet: !canvas }]} id="pf-about" aria-labelledby="pf-about-h" data-grow={canvas ? undefined : ''} data-edit={ed('about')}>
+  <header class="sheet__head"><h2 id="pf-about-h">About {v.name}</h2>{!canvas && <button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>}</header>
+  <div class="sheet__body">
+    {v.creed && <p class="pf-ab__creed" dir="auto" data-edit={ed('philosophy')}>{v.creed}</p>}
+    {v.bio && <p class="pf-ab__bio" dir="auto">{v.bio}</p>}
+    {(v.now.length > 0 || v.facts.length > 0 || v.roles.length > 1) && (
+      <dl class="pf-ab__facts">
+        {v.roles.length > 1 && <div data-edit={ed('roles')}><dt>Disciplines</dt><dd>{v.roles.join(', ')}</dd></div>}
+        {[...v.now.map((f) => ({ ...f, href: undefined })), ...v.facts].map((f) => <div data-edit={ed(f.key)}><dt>{f.k}</dt><dd>{f.href ? <a href={f.href}>{f.v}</a> : f.v}</dd></div>)}
+      </dl>
+    )}
+    {v.avail && (
+      <section id="availability" aria-labelledby="h-avail" data-sec="availability" data-off={off('availability')}>
+        <h3 id="h-avail">Availability</h3>
+        <p class="pf-av"><b>{v.avail.label}</b></p>
+        {v.avail.line && <p class="pf-ab__q">{v.avail.line}</p>}
+        {v.avail.next && <p class="pf-ab__q">Next open: {v.avail.next}</p>}
+        {v.avail.ask ? <button class="btn-app btn-app--soft btn-app--sm" type="button" data-about-to="rq-sheet">Request a session</button> : v.avail.hint && <p class="pf-ab__q">{v.avail.hint}</p>}
+      </section>
+    )}
+    {v.offers.length > 0 && (
+      <section id="services" aria-labelledby="h-svc"><h3 id="h-svc">Services</h3>
+        <ul class="pf-ab__l" role="list">{v.offers.map((x) => <li><a href={x.href}><span class="pf-ab__t"><b>{x.title}</b><small>{x.line}</small></span><span class="pf-ab__p"><span class="paid">Paid</span>{x.price}</span></a></li>)}</ul>
+      </section>
+    )}
+    {v.orgs.length > 0 && (
+      <section aria-labelledby="h-org" data-edit={ed('orgs')}><h3 id="h-org">Part of</h3>
+        <ul class="pf-ab__l" role="list">{v.orgs.map((o) => <li><a href={o.href}>{o.photo ? <img src={o.photo} alt="" width="40" height="40" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}<span class="pf-ab__t"><b>{o.name}</b><small>{o.role}</small></span></a></li>)}</ul>
+      </section>
+    )}
+    {v.people.length > 0 && (
+      <section aria-labelledby="h-with" data-sec="collaborators" data-off={off('collaborators')}><h3 id="h-with">Works with</h3>
+        <ul class="pf-ab__ppl" role="list">{v.people.map((f) => <li><Person name={f.name} href={f.href} photo={f.photo} line={f.line} /></li>)}{v.peopleMore > 0 && <li class="pf-ab__q">and {v.peopleMore} more</li>}</ul>
+      </section>
+    )}
+    {v.together.length > 0 && (
+      <section aria-labelledby="h-tog"><h3 id="h-tog">What you made together</h3>
+        <ul class="pf-ab__l" role="list">{v.together.map((x) => <li><a href={'/r/' + x.id}><span class="pf-ab__t"><b>{x.title}</b></span></a></li>)}</ul>
+      </section>
+    )}
+    {v.ahead.length > 0 && (
+      <section aria-labelledby="h-ahead"><h3 id="h-ahead">Coming up</h3>
+        <ul class="pf-ab__l" role="list">{v.ahead.map((f) => <li><a href={f.href}>{f.image ? <img class:list={{ 'is-round': f.round }} src={f.image} alt="" width="40" height="40" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}<span class="pf-ab__t"><b>{f.title}</b><small>{f.line}</small></span></a></li>)}</ul>
+      </section>
+    )}
+    {v.achievements.length > 0 && <section aria-labelledby="h-ach"><h3 id="h-ach">Recognition</h3><ul class="pf-ab__a">{v.achievements.map((a) => <li>{a}</li>)}</ul></section>}
+    {(social.length > 0 || v.custom.length > 0 || v.artist) && (
+      <section aria-labelledby="h-lnk" data-edit={ed('links')}><h3 id="h-lnk">Elsewhere</h3>
+        {social.length > 0 && <SocialRow links={v.links} size={22} />}
+        <ul class="pf-ab__l" role="list">
+          {v.custom.map((l) => <li><a href={l.url} target="_blank" rel="noopener nofollow ugc"><span class="pf-ab__t"><b>{l.label}</b><small>{l.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</small></span></a></li>)}
+          {v.artist && <li><a href={v.artist.href} target="_blank" rel="noopener nofollow"><span class="pf-ab__t"><b>{v.artist.name} on Spotify</b><small>{v.artist.state}</small></span></a></li>}
+        </ul>
+      </section>
+    )}
+  </div>
+</Tag>

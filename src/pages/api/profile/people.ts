@@ -5,7 +5,7 @@ import { HttpError, fail, json } from '@/server/util';
 
 export const prerender = false;
 
-/** GET ?handle=&list=connections|followers|mutuals&q=&cursor=: the people behind a number on a profile, for this viewer. */
+/** GET ?handle=&list=connections|followers|following|mutuals&q=&cursor=: the people behind a number on a profile, for this viewer. */
 export const GET: APIRoute = async ({ locals, url }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');

@@ -19,7 +19,7 @@ Permanent by design: a highlight stays until its owner removes it. Temporary sto
 | Provider | Official embed | State in Opus |
 | --- | --- | --- |
 | YouTube (watch, youtu.be, Shorts, /live/, /embed/, music., m., `t=` / `start=`) | iframe player, IFrame API over postMessage | **On** |
-| Vimeo | `player.vimeo.com/video/<id>` iframe | Recognised, link card ("ready") |
+| Vimeo | `player.vimeo.com/video/<id>` iframe, postMessage | **On** since 2026-12-26 (checked with simulated answers) |
 | TikTok | keyless Embed Player `tiktok.com/player/v1/<id>` with postMessage control (developers.tiktok.com/doc/embed-player) | Recognised, link card ("ready") |
 | Spotify episodes, Apple Podcasts | official iframes | Recognised, link card ("ready") |
 | Instagram (posts, Reels) | Meta oEmbed, tokenless since 2026-06-15, returns the provider's HTML plus a script | Link card only: Opus does not render provider HTML |

@@ -134,7 +134,6 @@ export function initProfileEdit(): void {
     img.hidden = dim.hidden = !src; if (src) { if (img.getAttribute('src') !== src) img.src = src; img.style.cssText = bannerStyle(state.identity.page.bannerY, look); dim.style.opacity = String(look.dim / 100); }
     $$('[data-frame], [data-remove="cover"]').forEach((x) => { x.hidden = !src; }); $('[data-up-l="cover"]')!.textContent = src ? 'Replace banner' : 'Upload banner';
   }
-  const paintOrder = () => { const list = $('[data-sort]')!; state.identity.page.order.forEach((k) => { const li = $(`[data-k="${k}"]`, list); if (li) list.append(li); }); };
   function paint() {
     $$<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-f]').forEach((i) => { i.value = String(at(i.dataset.f!) ?? ''); });
     $<HTMLInputElement>('[data-handle]')!.value = state.profile.handle;
@@ -143,7 +142,7 @@ export function initProfileEdit(): void {
     $<HTMLInputElement>('[name="light"][value="' + (state.identity.facts.look.light === 'none' ? 'none' : 'auto') + '"]')!.checked = true;
     const y = $<HTMLInputElement>('[data-since-input]'); if (y) { y.value = String(state.identity.page.since || ''); }
     document.querySelectorAll<HTMLElement>('[data-genre]').forEach((g) => g.setAttribute('aria-pressed', String(state.profile.genres.includes(g.dataset.genre!)))); paintGenres();
-    paintVis(); paintBirth(); paintBanner(); paintOrder();
+    paintVis(); paintBirth(); paintBanner();
   }
   /** After a save: only what follows from it. A field being typed in is never touched. */
   function settle(sent: Patch) {
@@ -260,33 +259,11 @@ export function initProfileEdit(): void {
     if (s.primary) change({ primarySpecialty: s.primary, specialties: s.extra, page: { role: s.role } }, 600);
   });
 
-  /* ---------- the order of the page: drag, or the arrow keys ---------- */
-  const sort = $('[data-sort]')!, saveOrder = () => change({ page: { order: $$('[data-k]', sort).map((li) => li.dataset.k) } }, 300);
-  $$('[data-grip]', sort).forEach((g) => {
-    const li = g.closest<HTMLElement>('li')!;
-    g.addEventListener('pointerdown', (e) => {
-      if (e.button) return; e.preventDefault(); g.setPointerCapture(e.pointerId); li.classList.add('is-drag');
-      let y0 = e.clientY, moved = false;
-      const move = (m: PointerEvent) => {
-        const prev = li.previousElementSibling as HTMLElement | null, next = li.nextElementSibling as HTMLElement | null;
-        if (prev && m.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { y0 -= prev.offsetHeight; prev.before(li); moved = true; }
-        else if (next && m.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2) { y0 += next.offsetHeight; next.after(li); moved = true; }
-        li.style.transform = `translateY(${m.clientY - y0}px)`;
-      };
-      // Moving the row in the list can end the capture, so the moves are read from the window.
-      const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); li.classList.remove('is-drag'); li.style.transform = ''; if (moved) saveOrder(); };
-      window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
-    });
-    g.addEventListener('keydown', (e) => {
-      const to = e.key === 'ArrowUp' ? li.previousElementSibling : e.key === 'ArrowDown' ? li.nextElementSibling : null; if (!to) return;
-      e.preventDefault(); if (e.key === 'ArrowUp') to.before(li); else to.after(li); g.focus(); saveOrder();
-    });
-  });
   $('[data-reset]')!.addEventListener('click', async () => {
-    if (!(await confirmSheet({ title: 'Restore the default look?', text: 'The order, the page light and the banner’s framing go back to how a new profile looks. Your photos, words and who sees what stay as they are.', yes: 'Restore', no: 'Cancel', danger: false }))) return;
+    if (!(await confirmSheet({ title: 'Restore the default look?', text: 'The page light and the banner’s framing go back to how a new profile looks. Your photos, words and who sees what stay as they are.', yes: 'Restore', no: 'Cancel', danger: false }))) return;
     await flush();
-    const back = before({ page: { order: 1, bannerY: 1 }, facts: { look: 1 } });
-    change({ page: { order: [], bannerY: 50 }, facts: { look: { light: 'auto', x: 50, zoom: 1, dim: 0, blur: 0 } } });
+    const back = before({ page: { bannerY: 1 }, facts: { look: 1 } });
+    change({ page: { bannerY: 50 }, facts: { look: { light: 'auto', x: 50, zoom: 1, dim: 0, blur: 0 } } });
     if (await flush()) { past[past.length - 1] = back; paint(); }
   });
 
@@ -406,7 +383,7 @@ export function initProfileEdit(): void {
   document.querySelector('[data-pv-open]')!.addEventListener('click', async () => { if (waiting()) await flush(); requestAnimationFrame(drawPreview); });
   pv.addEventListener('change', (e) => ((e.target as HTMLInputElement).name === 'pv-as' ? drawPreview() : fit())); pv.addEventListener('close', () => body.replaceChildren());
   window.addEventListener('resize', () => { if (pv.open) fit(); });
-  const rowOf: Record<string, string> = { banner: '#photo', photo: '#photo', links: '#links' };
+  const rowOf: Record<string, string> = { banner: '#photo', photo: '#photo', links: '#links', works: '[data-row="works-vis"]' };
   window.addEventListener('message', (e) => {
     const d = e.data as { opus?: string; edit?: string; eye?: string; to?: string };
     if (e.origin !== location.origin || d?.opus !== 'profile-preview' || !pv.open || !$$('iframe', body).some((f) => (f as HTMLIFrameElement).contentWindow === e.source)) return;

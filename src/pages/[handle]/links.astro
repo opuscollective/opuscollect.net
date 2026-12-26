@@ -7,7 +7,7 @@ import { visibleLabel } from '@/data/places';
 import { getPublicProfile, mediaUrl } from '@/server/profiles';
 import { profileReleases } from '@/server/releases';
 import { identityFor, readIdentity, viewerOf } from '@/server/identity';
-import { RELEASE_KINDS } from '@/data/music';
+import { workKind } from '@/lib/mediums';
 import SocialRow from '@/components/profile/SocialRow.astro';
 import { socialLabel } from '@/data/socials';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
@@ -54,7 +54,7 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
       {featured && (
         <a class="lk__feat" href={`/r/${featured.id}`}>
           <span class="lk__cover" style={featured.coverKey ? `background-image:url(${mediaUrl(featured.coverKey)})` : ''}></span>
-          <span><small>{featured.released ? 'Out now' : 'Upcoming'} · {RELEASE_KINDS[featured.kind]}</small><b>{featured.title}</b></span>
+          <span><small>{featured.released ? 'Out now' : 'Upcoming'} · {workKind(featured)}</small><b>{featured.title}</b></span>
           <i aria-hidden="true">→</i>
         </a>
       )}

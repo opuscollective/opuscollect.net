@@ -225,7 +225,7 @@ export const roleLine = (roles: string[], max = 4) => ({ shown: roles.slice(0, m
 
 /** Parts a member can arrange. Each stands in its own column on wide screens; phones read them in this one order. */
 export const ORDER_KEYS = ['works', 'demos', 'credits', 'posts', 'about', 'photos', 'availability', 'collaborators', 'connections'] as const;
-export const SECTION_LABEL: Record<SectionKey, string> = { works: 'Discography', demos: 'Sounds', credits: 'Credits', posts: 'Recent posts', about: 'Highlights', photos: 'Gallery', availability: 'Availability', collaborators: 'Works with', connections: 'Connections' };
+export const SECTION_LABEL: Record<SectionKey, string> = { works: 'Works', demos: 'Library', credits: 'Credits', posts: 'Posts', about: 'Videos and links', photos: 'Photos', availability: 'Availability', collaborators: 'Works with', connections: 'Connections' };
 export const cleanOrder = (raw: unknown): SectionKey[] => {
   const given = (Array.isArray(raw) ? raw : []).filter((k): k is SectionKey => (ORDER_KEYS as readonly unknown[]).includes(k));
   return [...new Set([...given, ...ORDER_KEYS])];

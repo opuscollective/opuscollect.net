@@ -18,7 +18,8 @@ import { tzForPlace } from '@/lib/place-tz';
 import { mediaUrl } from './profiles';
 import { demosReady, listMyDemos, type DemoCard } from './demos';
 import { kindLabel } from '@/lib/sounds';
-import { RELEASE_KINDS } from '@/data/music';
+import { workKind } from '@/lib/mediums';
+import { mediumCol } from './schema';
 import { mySessionRows } from './live';
 import { listPublicEvents, type EventView } from './events';
 import { discover, type PersonItem, type SessionItem } from './discover';
@@ -73,10 +74,10 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
     soft(db.prepare("SELECT COUNT(*) AS n FROM releases WHERE owner_user_id = ? AND status = 'published'").bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0), 0),
   ]);
   // The member's own published releases (Bogo 2026-12-17: Home like the mock-up, where his releases lead the row).
-  const rels = await soft(db.prepare(`SELECT r.id, r.title, r.kind, r.cover_key, (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS tracks
+  const rels = await soft(db.prepare(`SELECT r.id, r.title, r.kind, ${await mediumCol(db)}, r.cover_key, (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS tracks
       FROM releases r WHERE r.owner_user_id = ? AND r.status = 'published' AND r.cover_key IS NOT NULL
       ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 3`).bind(user.id)
-    .all<{ id: string; title: string; kind: string; cover_key: string; tracks: number }>().then((r) => r.results), [] as { id: string; title: string; kind: string; cover_key: string; tracks: number }[]);
+    .all<{ id: string; title: string; kind: string; medium: string; cover_key: string; tracks: number }>().then((r) => r.results), [] as { id: string; title: string; kind: string; medium: string; cover_key: string; tracks: number }[]);
   const connCount = await soft(db.prepare("SELECT COUNT(*) AS n FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'").bind(user.id).first<{ n: number }>().then((r) => r?.n ?? 0), 0);
 
   // ---- Jump back in ----
@@ -86,7 +87,7 @@ export async function homeData(env: Env, user: SessionUser, t = Date.now()): Pro
   const mine = [...sessions].sort((a, b) => Number(!!b.live) - Number(!!a.live) || a.at - b.at);
   const seated = (r: HapRow) => r.role === 'host' || r.role === 'going';
   for (const s of mine.filter((r) => r.live && seated(r)).slice(0, 1)) jump.push({ key: s.key, kind: 'live', title: s.title, sub: 'Live now', href: s.href, img: s.image, round: true, session: s });
-  const relJump = rels.map((r): Jump => { const k = (RELEASE_KINDS as Record<string, string>)[r.kind] ?? 'Release';
+  const relJump = rels.map((r): Jump => { const k = workKind(r);
     return { key: 'release:' + r.id, kind: 'release', title: r.title, sub: k, href: '/r/' + r.id, img: mediaUrl(r.cover_key), release: { line: [k, r.tracks > 1 ? r.tracks + ' tracks' : ''].filter(Boolean).join(' · ') } }; });
   jump.push(...relJump.slice(0, 1));
   const own = demos.mine.filter((x) => !x.finished && !removed.has(x.id)).slice(0, 3);

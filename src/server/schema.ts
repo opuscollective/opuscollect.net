@@ -32,3 +32,15 @@ export function hasOpenNotifications(db: D1Database): Promise<boolean> {
   void noteData.then((ok) => { if (!ok) noteData = null; });
   return noteData;
 }
+
+let mediums: Promise<boolean> | null = null;
+/** Whether a work can be something other than music (migration 0054). */
+export function mediumsReady(db: D1Database): Promise<boolean> {
+  mediums ??= db.prepare('PRAGMA table_info(releases)').all<{ name: string }>()
+    .then((r) => r.results.some((c) => c.name === 'medium')).catch(() => false);
+  void mediums.then((ok) => { if (!ok) mediums = null; });
+  return mediums;
+}
+
+/** `r.medium` in a query, or an empty one before migration 0054 is on the database. */
+export const mediumCol = async (db: D1Database) => ((await mediumsReady(db)) ? 'r.medium' : "'' AS medium");

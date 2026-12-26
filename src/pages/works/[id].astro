@@ -11,6 +11,7 @@ import { mediaUrl } from '@/server/profiles';
 import { activePartyForRelease } from '@/server/parties';
 import { HttpError } from '@/server/util';
 import { TRUST_HELP } from '@/lib/credits';
+import { MEDIUMS, MEDIUM_KEYS, SHOTS_MAX } from '@/lib/mediums';
 import '@/styles/app.css';
 import '@/styles/music.css';
 export const prerender = false;
@@ -24,6 +25,9 @@ const r = await getReleaseForOwner(Astro.locals.runtime.env.DB, user, id).catch(
 });
 if (!r) return Astro.redirect('/works');
 
+const medium = r.medium ? MEDIUMS[r.medium] : null; // null = music
+const roleKeys = medium ? [...medium.roles, ...CREDIT_ROLE_KEYS.filter((k) => !(medium.roles as readonly string[]).includes(k))] : CREDIT_ROLE_KEYS;
+const noun = medium ? 'work' : 'release';
 const missing = missingForPublish(r);
 const party = await activePartyForRelease(Astro.locals.runtime.env.DB, r.id);
 const today = new Date().toISOString().slice(0, 10);
@@ -42,7 +46,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 <BaseLayout title={r.title === 'Untitled' ? 'New release' : r.title} noindex assistant={false} messages={false}>
   <section class="app">
     <div class="pg pg--read">
-      <h1 class="pg-title">{r.title === 'Untitled' ? (r.released ? 'Add a past release' : 'New release') : r.title}</h1>
+      <h1 class="pg-title">{r.title === 'Untitled' ? (medium ? 'New work' : r.released ? 'Add a past release' : 'New release') : r.title}</h1>
 
       <div class="notice" style="margin-top:20px">
         {r.status === 'published'
@@ -51,36 +55,49 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
           : <span><b>Draft.</b> Ready to publish. <a class="link" href={`/r/${r.id}`}>Preview</a></span>}
       </div>
 
-      <div class="notice" style="margin-top:12px">
+      {!medium && <div class="notice" style="margin-top:12px">
         {party
           ? <span><b>Listening party</b> · {party.when}. <a class="link" href={party.status === 'live' ? party.href : `${party.href}/manage`}>{party.status === 'live' ? 'Open the room' : 'Set it up'}</a></span>
           : <span><b>Listening party.</b> Play this for everyone at once, live on Opus. <a class="link" href={`/party/new?work=${r.id}`}>Schedule one</a></span>}
-      </div>
+      </div>}
 
       <form class="form" data-release novalidate>
         <div class="panel">
-          <h2>Release</h2>
+          <h2>{medium ? 'About' : 'Release'}</h2>
           <div class="mb-head" style="margin-top:16px">
             <div style="display:flex;flex-direction:column;gap:10px">
-              <div class="mb-cover mu-cover" data-cover style={r.coverKey ? `background-image:url(${mediaUrl(r.coverKey)})` : ''}>{!r.coverKey && 'No artwork'}</div>
-              <label class="btn-app btn-app--ghost mb-file">Upload artwork<input type="file" accept="image/jpeg,image/png,image/webp" data-cover-input /></label>
+              <div class="mb-cover mu-cover" data-cover style={r.coverKey ? `background-image:url(${mediaUrl(r.coverKey)})` : ''}>{!r.coverKey && (medium ? 'No cover' : 'No artwork')}</div>
+              <label class="btn-app btn-app--ghost mb-file">{medium ? 'Choose cover' : 'Upload artwork'}<input type="file" accept="image/jpeg,image/png,image/webp" data-cover-input /></label>
               <p class="dim" data-cover-status role="status" style="font-size:13px"></p>
             </div>
             <div class="form" style="margin-top:0">
               <label class="field"><span>Title *</span><input class="input" name="title" value={r.title === 'Untitled' ? '' : r.title} maxlength="120" placeholder="Scenic" required /></label>
               <div class="grid-2">
-                <label class="field"><span>Type</span>
+                {medium && <label class="field"><span>Type</span>
+                  <select class="select" name="medium">{MEDIUM_KEYS.map((k) => <option value={k} selected={r.medium === k}>{MEDIUMS[k].label}</option>)}</select>
+                </label>}
+                {!medium && <label class="field"><span>Type</span>
                   <select class="select" name="kind">{Object.entries(RELEASE_KINDS).map(([k, l]) => <option value={k} selected={r.kind === k}>{l}</option>)}</select>
-                </label>
-                <label class="field"><span data-date-label>{r.released ? 'Release date *' : 'Planned release date'}</span><input class="input" type="date" name="releaseDate" value={r.releaseDate ?? ''} max={r.released ? today : undefined} /></label>
+                </label>}
+                <label class="field"><span data-date-label data-word={medium ? 'Date' : 'Release date'}>{(medium ? 'Date' : 'Release date') + (r.released ? ' *' : ' planned')}</span><input class="input" type="date" name="releaseDate" value={r.releaseDate ?? ''} max={r.released ? today : undefined} /></label>
               </div>
-              <label class="check"><input type="checkbox" name="released" checked={r.released} /> <span>This is already out. Add it to my record as a past release.</span></label>
+              <label class="check"><input type="checkbox" name="released" checked={r.released} /> <span>{medium ? 'This is finished.' : 'This is already out. Add it to my record as a past release.'}</span></label>
             </div>
           </div>
-          <label class="field" style="margin-top:18px"><span>About this release</span><textarea class="textarea" name="description" maxlength="1500" placeholder="What it is, where it came from, who it’s for.">{r.description}</textarea></label>
+          <label class="field" style="margin-top:18px"><span>About this {noun}</span><textarea class="textarea" name="description" maxlength="1500" placeholder="What it is, where it came from, who it’s for.">{r.description}</textarea></label>
         </div>
 
-        <div class="panel">
+        {medium && (
+          <div class="panel" data-media>
+            <h2>{medium.mark === 'video' ? 'Video' : 'Pictures'}</h2>
+            <label class="field" style="margin-top:14px"><span>{medium.link || 'Link'}</span><input class="input" type="url" inputmode="url" name="mediaUrl" value={r.media.url} maxlength="500" placeholder="https://" /><small>YouTube and Vimeo play on your page. Any other address opens in its own tab.</small></label>
+            <ul class="mb-shots" data-shots role="list" aria-label="Pictures">{r.media.shots.map((x) => <li data-shot={x.k}><img src={mediaUrl(x.k)!} alt="" loading="lazy" decoding="async" /></li>)}</ul>
+            <label class="btn-app btn-app--ghost mb-file">Add pictures<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-shots-input data-max={SHOTS_MAX} /></label>
+            <p class="dim" data-shots-status role="status" style="font-size:13px"></p>
+          </div>
+        )}
+
+        {!medium && <><div class="panel">
           <h2>Sound</h2>
           <p class="dim">Used to match people whose sound fits.</p>
           <fieldset class="field" style="border:0;padding:0;margin:16px 0 0"><legend>Genres <span class="dim">(up to {LIMITS.genres})</span></legend>
@@ -104,7 +121,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
           <div class="grid-2" style="margin-top:16px">
             {RELEASE_LINK_KEYS.map((k) => <label class="field"><span>{RELEASE_LINK_LABEL[k]}</span><input class="input" name={`link:${k}`} value={r.links[k] ?? ''} maxlength="500" placeholder={k === 'other' ? 'https://…' : ''} /></label>)}
           </div>
-        </div>
+        </div></>}
 
         <div data-status class="form-status"></div>
         <div class="mb-actions">
@@ -135,9 +152,9 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
         <form class="form" data-credit-form novalidate style="margin-top:24px">
           <div class="grid-2">
             <label class="field"><span>Role</span>
-              <select class="select" name="role">{CREDIT_ROLE_KEYS.map((k) => <option value={k} selected={k === 'producer'}>{CREDIT_ROLES[k].label}</option>)}</select>
+              <select class="select" name="role">{roleKeys.map((k) => <option value={k} selected={k === (medium ? roleKeys[0] : 'producer')}>{CREDIT_ROLES[k].label}</option>)}</select>
             </label>
-            <label class="field"><span>On</span>
+            <label class="field" hidden={!r.tracks.length}><span>On</span>
               <select class="select" name="trackId"><option value="">The whole release</option>{r.tracks.map((t) => <option value={t.id}>{t.position}. {t.title}</option>)}</select>
             </label>
           </div>
@@ -150,12 +167,12 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
           </div>
           <label class="field" data-note-field hidden><span>Message with the request <span class="dim">(optional)</span></span><textarea class="textarea" name="note" maxlength="400" rows="2" placeholder="Thanks for the mix on this one."></textarea></label>
           <div data-status class="form-status"></div>
-          <div class="row"><button type="submit" class="btn-app">Add credit</button>{r.tracks.length === 0 && <span class="dim" style="font-size:13px">Save tracks above to credit them one by one.</span>}</div>
+          <div class="row"><button type="submit" class="btn-app">Add credit</button>{!medium && r.tracks.length === 0 && <span class="dim" style="font-size:13px">Save tracks above to credit them one by one.</span>}</div>
         </form>
       </div>
 
-      <!-- Find people -->
-      <div class="panel" id="find">
+      <!-- Find people: matched by sound, so music only -->
+      {!medium && <div class="panel" id="find">
         <h2>Find people for this song</h2>
         <p class="dim">Members whose sound fits this release.</p>
         {!hasVibe && <p class="notice notice--warn" style="margin-top:14px">Pick genres and moods under <b>Sound</b> and save.</p>}
@@ -174,16 +191,16 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
         </form>
         <p class="dim" data-find-status role="status" style="margin-top:14px"></p>
         <div class="mb-people" data-people></div>
-      </div>
+      </div>}
 
       <div class="panel">
-        <h2>Delete release</h2>
+        <h2>Delete {noun}</h2>
         <p class="dim">Removes it and every credit on it, including on other profiles.</p>
-        <div class="row" style="margin-top:14px"><button type="button" class="btn-app btn-app--danger" data-delete>Delete release</button></div>
+        <div class="row" style="margin-top:14px"><button type="button" class="btn-app btn-app--danger" data-delete>Delete {noun}</button></div>
       </div>
     </div>
   </section>
-  <script type="application/json" id="release-data" set:html={JSON.stringify({ id: r.id, tracks: r.tracks }).replace(/</g, '\\u003c')}></script>
+  <script type="application/json" id="release-data" set:html={JSON.stringify({ id: r.id, tracks: r.tracks, medium: r.medium }).replace(/</g, '\\u003c')}></script>
 </BaseLayout>
 
 <script>
@@ -193,7 +210,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
   import { prepareImage } from '@/scripts/image';
   import { reorder } from '@/scripts/interact/reorder';
 
-  const data = JSON.parse(document.getElementById('release-data')!.textContent!) as { id: string; tracks: { id: string; title: string }[] };
+  const data = JSON.parse(document.getElementById('release-data')!.textContent!) as { id: string; medium: string; tracks: { id: string; title: string }[] };
   const api = (path = '', init?: RequestInit) => fetch(`/api/releases/${data.id}${path}`, { headers: { 'content-type': 'application/json' }, ...init });
   const post = async (path: string, body: unknown) => {
     const r = await api(path, { method: 'POST', body: JSON.stringify(body) });
@@ -216,7 +233,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
   const chips = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`[data-chips="${name}"] input:checked`)].map((i) => i.value);
 
   // ----- tracks -----
-  const tracksHost = document.querySelector<HTMLElement>('[data-tracks]')!;
+  const tracksHost = document.querySelector<HTMLElement>('[data-tracks]') ?? document.createElement('div');
   function renumber() {
     const rows = [...tracksHost.children] as HTMLElement[];
     rows.forEach((row, i) => {
@@ -239,17 +256,20 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     if (focus) row.querySelector('input')!.focus();
   }
   data.tracks.forEach((t) => addTrack(t));
-  document.querySelector('[data-add-track]')!.addEventListener('click', () => addTrack({}, true));
+  document.querySelector('[data-add-track]')?.addEventListener('click', () => addTrack({}, true));
 
   // ----- save / publish -----
   const form = document.querySelector<HTMLFormElement>('[data-release]')!;
   const releasedBox = form.querySelector<HTMLInputElement>('[name="released"]')!;
   releasedBox.addEventListener('change', () => {
-    document.querySelector('[data-date-label]')!.textContent = releasedBox.checked ? 'Release date *' : 'Planned release date';
+    const el = document.querySelector<HTMLElement>('[data-date-label]')!;
+    el.textContent = el.dataset.word + (releasedBox.checked ? ' *' : ' planned');
   });
   const body = () => {
     const v = values(form);
     const links: Record<string, unknown> = {};
+    // A work that isn't music has no sound, tracks or streaming links on this page, so none are sent: what is stored stays.
+    if (data.medium) return { action: 'save', title: v.title, releaseDate: v.releaseDate, released: v.released, description: v.description, medium: v.medium, mediaUrl: v.mediaUrl, shots: shotKeys(), dropShots };
     for (const [k, val] of Object.entries(v)) if (k.startsWith('link:')) links[k.slice(5)] = val;
     return {
       action: 'save', title: v.title, kind: v.kind, releaseDate: v.releaseDate, released: v.released, description: v.description,
@@ -280,9 +300,52 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     } catch (err) { status(form, (err as Error).message); busy(b, false, label); }
   });
   document.querySelector('[data-delete]')!.addEventListener('click', async () => {
-    if (!(await confirmSheet({ title: 'Delete this release?', text: 'It goes for good, and every credit on it goes too.', yes: 'Delete release' }))) return;
+    if (!(await confirmSheet({ title: data.medium ? 'Delete this work?' : 'Delete this release?', text: 'It goes for good, and every credit on it goes too.', yes: 'Delete' }))) return;
     try { await post('', { action: 'delete' }); location.href = '/works'; } catch (err) { toastErr((err as Error).message); }
   });
+
+  // ----- pictures of a work that isn't music: kept in the order shown, saved with the rest -----
+  const shotsHost = document.querySelector<HTMLElement>('[data-shots]');
+  /** Pictures taken off here: the only ones a save removes. */
+  const dropShots: string[] = [];
+  const shotKeys = () => [...(shotsHost?.children ?? [])].map((x) => (x as HTMLElement).dataset.shot!);
+  if (shotsHost) {
+    const ord = reorder(shotsHost, { name: (row) => 'Picture ' + ([...shotsHost.children].indexOf(row) + 1), moved: () => {} });
+    const dress = (li: HTMLElement) => {
+      const bar = document.createElement('div');
+      bar.className = 'mb-shots__bar';
+      bar.innerHTML = '<span data-ro></span><button type="button" class="mb-x" aria-label="Remove picture">×</button>';
+      bar.querySelector('button')!.addEventListener('click', () => { dropShots.push(li.dataset.shot!); li.remove(); });
+      li.append(bar); ord.add(li, bar.querySelector<HTMLElement>('[data-ro]')!);
+    };
+    ([...shotsHost.children] as HTMLElement[]).forEach(dress);
+    const input = document.querySelector<HTMLInputElement>('[data-shots-input]')!, say = document.querySelector<HTMLElement>('[data-shots-status]')!;
+    input.addEventListener('change', async () => {
+      const files = [...(input.files ?? [])].slice(0, Math.max(0, Number(input.dataset.max) - shotsHost.children.length));
+      if (!files.length) say.textContent = `A work holds up to ${input.dataset.max} pictures.`;
+      let done = 0;
+      // Saving loads the page again, so it waits until every picture has arrived.
+      const wait = [...document.querySelectorAll<HTMLButtonElement>('[data-release] button[type="submit"], [data-publish]')].filter((b) => !b.disabled);
+      wait.forEach((b) => { b.disabled = true; });
+      try {
+        for (const f of files) {
+          say.textContent = `Adding ${done + 1} of ${files.length}`;
+          const blob = await prepareImage(f, 2400, 'free'), bmp = await createImageBitmap(blob);
+          const r = await fetch(`/api/releases/${data.id}/shots?w=${bmp.width}&h=${bmp.height}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error ?? 'That picture didn’t upload. Try again.');
+          const li = document.createElement('li'), img = new Image();
+          li.dataset.shot = d.key; img.src = d.url; img.alt = ''; li.append(img); shotsHost.append(li); dress(li); done++;
+          // The first picture is the cover until another is chosen.
+          const cov = document.querySelector<HTMLElement>('[data-cover]')!;
+          if (!cov.style.backgroundImage) { cov.style.backgroundImage = `url(${d.url})`; cov.textContent = ''; }
+        }
+        if (done) say.textContent = done === 1 ? 'Picture added.' : `${done} pictures added.`;
+      } catch (e) { say.textContent = (e as Error).message; }
+      wait.forEach((b) => { b.disabled = false; });
+      input.value = '';
+    });
+  }
 
   // ----- artwork -----
   const coverInput = document.querySelector<HTMLInputElement>('[data-cover-input]')!;
@@ -356,9 +419,9 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
   });
 
   // ----- find people -----
-  const fform = document.querySelector<HTMLFormElement>('[data-find]')!;
-  const peopleHost = document.querySelector<HTMLElement>('[data-people]')!;
-  const findStatus = document.querySelector<HTMLElement>('[data-find-status]')!;
+  const fform = document.querySelector<HTMLFormElement>('[data-find]') ?? document.createElement('form');
+  const peopleHost = document.querySelector<HTMLElement>('[data-people]') ?? document.createElement('div');
+  const findStatus = document.querySelector<HTMLElement>('[data-find-status]') ?? document.createElement('p');
   type Person = { handle: string; name: string; specialty: string | null; place: string; photo: string | null; openToCollab: boolean; verified: boolean; releases: number; credited: boolean; match: { score: number; genres: string[]; moods: string[] } };
   fform.addEventListener('submit', async (e) => {
     e.preventDefault();
