@@ -5,12 +5,12 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { GENRES } from '@/data/genres';
-import { CREDIT_ROLES, CREDIT_ROLE_KEYS, LIMITS, MOODS, RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL, roleLabel } from '@/data/music';
-import { getReleaseForOwner, missingForPublish, type Credit } from '@/server/releases';
+import { CREDIT_ROLES, CREDIT_ROLE_KEYS, LIMITS, MOODS, RELEASE_KINDS, RELEASE_LINK_KEYS, RELEASE_LINK_LABEL } from '@/data/music';
+import { getReleaseForOwner, missingForPublish } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
 import { activePartyForRelease } from '@/server/parties';
 import { HttpError } from '@/server/util';
-import { TRUST_HELP } from '@/lib/credits';
+import { byPerson } from '@/lib/credit-lines';
 import { MEDIUMS, MEDIUM_KEYS, SHOTS_MAX } from '@/lib/mediums';
 import '@/styles/app.css';
 import '@/styles/music.css';
@@ -26,21 +26,11 @@ const r = await getReleaseForOwner(Astro.locals.runtime.env.DB, user, id).catch(
 if (!r) return Astro.redirect('/works');
 
 const medium = r.medium ? MEDIUMS[r.medium] : null; // null = music
-const roleKeys = medium ? [...medium.roles, ...CREDIT_ROLE_KEYS.filter((k) => !(medium.roles as readonly string[]).includes(k))] : CREDIT_ROLE_KEYS;
 const noun = medium ? 'work' : 'release';
 const missing = missingForPublish(r);
 const party = await activePartyForRelease(Astro.locals.runtime.env.DB, r.id);
 const today = new Date().toISOString().slice(0, 10);
-const groups: { key: string; label: string; credits: Credit[] }[] = [
-  { key: '', label: r.tracks.length ? 'Whole release' : 'Credits', credits: r.credits.filter((c) => !c.trackId) },
-  ...r.tracks.map((t) => ({ key: t.id, label: `${t.position}. ${t.title}`, credits: r.credits.filter((c) => c.trackId === t.id) })),
-].filter((g) => g.key === '' || g.credits.length);
-const STATUS: Record<Credit['status'], [string, string]> = {
-  confirmed: ['Confirmed', 'mu-pill--confirmed'], pending: ['Awaiting confirmation', 'mu-pill--pending'],
-  declined: ['Declined', 'mu-pill--declined'], unlinked: ['Not on Opus', 'mu-pill--draft'],
-};
-// A credit someone added for themselves is Self-reported, never Confirmed (Works: Confirmed / Self-reported / Awaiting confirmation).
-const pill = (c: Credit): [string, string] => (c.status === 'confirmed' && c.userId && c.userId === c.createdBy ? ['Self-reported', 'mu-pill--draft'] : STATUS[c.status]);
+const people = byPerson(r.credits, r.tracks);
 const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 ---
 <BaseLayout title={r.title === 'Untitled' ? 'New release' : r.title} noindex assistant={false} messages={false}>
@@ -131,44 +121,10 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
         </div>
       </form>
 
-      <!-- Credits -->
       <div class="panel" id="credits">
         <h2>Credits</h2>
-        <p class="dim">They confirm the credit. Not on Opus? Type their name.</p>
-        {groups.map((g) => (
-          <div class="mb-group" style="margin-top:18px">
-            {(r.tracks.length > 0) && <h3>{g.label}</h3>}
-            {g.credits.length === 0 ? <p class="dim">No credits yet.</p> : g.credits.map((c) => (
-              <div class="mb-credit" data-credit={c.id}>
-                <span class="mb-credit__av" style={c.photoKey ? `background-image:url(${mediaUrl(c.photoKey)})` : ''}></span>
-                <span class="mb-credit__text">{c.handle && c.status === 'confirmed' ? <a class="link" href={`/${c.handle}`}>{c.name}</a> : c.name}<small>{roleLabel(c.role)}</small></span>
-                <span class:list={['mu-pill', pill(c)[1]]} title={pill(c)[0] === 'Self-reported' ? TRUST_HELP.self : undefined}>{pill(c)[0]}</span>
-                <button type="button" class="mb-x" data-remove-credit aria-label={`Remove ${c.name} as ${roleLabel(c.role)}`}>×</button>
-              </div>
-            ))}
-          </div>
-        ))}
-
-        <form class="form" data-credit-form novalidate style="margin-top:24px">
-          <div class="grid-2">
-            <label class="field"><span>Role</span>
-              <select class="select" name="role">{roleKeys.map((k) => <option value={k} selected={k === (medium ? roleKeys[0] : 'producer')}>{CREDIT_ROLES[k].label}</option>)}</select>
-            </label>
-            <label class="field" hidden={!r.tracks.length}><span>On</span>
-              <select class="select" name="trackId"><option value="">The whole release</option>{r.tracks.map((t) => <option value={t.id}>{t.position}. {t.title}</option>)}</select>
-            </label>
-          </div>
-          <div class="field mb-picker">
-            <span>Person</span>
-            <input class="input" name="name" maxlength="80" autocomplete="off" placeholder="Search World, or type a name" data-person />
-            <div class="mb-picked" data-picked hidden><b data-picked-name></b><button type="button" class="mb-x" data-unpick aria-label="Choose someone else">×</button></div>
-            <div class="mb-suggest" data-suggest role="listbox"></div>
-            <small data-person-hint>Pick from the list to link a profile, or add a plain name.</small>
-          </div>
-          <label class="field" data-note-field hidden><span>Message with the request <span class="dim">(optional)</span></span><textarea class="textarea" name="note" maxlength="400" rows="2" placeholder="Thanks for the mix on this one."></textarea></label>
-          <div data-status class="form-status"></div>
-          <div class="row"><button type="submit" class="btn-app">Add credit</button>{!medium && r.tracks.length === 0 && <span class="dim" style="font-size:13px">Save tracks above to credit them one by one.</span>}</div>
-        </form>
+        <p class="dim">{people.length === 0 ? 'Say who made it.' : people.slice(0, 3).map((x) => x.name).join(', ') + (people.length > 3 ? ` and ${people.length - 3} more` : '')}</p>
+        <div class="row" style="margin-top:14px"><a class="btn-app btn-app--ghost" href={`/works/${r.id}/credits`}>{people.length ? 'Edit credits' : 'Add credits'}</a></div>
       </div>
 
       <!-- Find people: matched by sound, so music only -->
@@ -234,6 +190,8 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
 
   // ----- tracks -----
   const tracksHost = document.querySelector<HTMLElement>('[data-tracks]') ?? document.createElement('div');
+  /** Songs taken off here: the only ones a save removes. */
+  const dropTracks: string[] = [];
   function renumber() {
     const rows = [...tracksHost.children] as HTMLElement[];
     rows.forEach((row, i) => {
@@ -250,6 +208,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     row.querySelector('input')!.value = t.title ?? '';
     row.querySelector('[data-x]')!.addEventListener('click', async () => {
       if (row.dataset.id && !(await confirmSheet({ title: 'Remove this track?', text: 'Credits on it are removed when you save.', yes: 'Remove track' }))) return;
+      if (row.dataset.id) dropTracks.push(row.dataset.id);
       row.remove(); renumber();
     });
     tracksHost.append(row); order.add(row, row.querySelector<HTMLElement>('[data-ro]')!); renumber();
@@ -273,7 +232,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     for (const [k, val] of Object.entries(v)) if (k.startsWith('link:')) links[k.slice(5)] = val;
     return {
       action: 'save', title: v.title, kind: v.kind, releaseDate: v.releaseDate, released: v.released, description: v.description,
-      genres: chips('genres'), moods: chips('moods'), links,
+      genres: chips('genres'), moods: chips('moods'), links, dropTracks,
       tracks: [...tracksHost.children].map((row) => ({ id: (row as HTMLElement).dataset.id, title: row.querySelector('input')!.value })),
     };
   };
@@ -365,57 +324,6 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
       coverStatus.textContent = 'Artwork updated.';
     } catch (e) { coverStatus.textContent = (e as Error).message; }
     coverInput.value = '';
-  });
-
-  // ----- credits -----
-  document.querySelectorAll<HTMLButtonElement>('[data-remove-credit]').forEach((b) => b.addEventListener('click', async () => {
-    const row = b.closest<HTMLElement>('[data-credit]')!;
-    b.disabled = true;
-    try { await post('/credits', { remove: row.dataset.credit }); row.remove(); } catch (e) { b.disabled = false; toastErr((e as Error).message); }
-  }));
-
-  const cform = document.querySelector<HTMLFormElement>('[data-credit-form]')!;
-  const person = cform.querySelector<HTMLInputElement>('[data-person]')!;
-  const suggest = cform.querySelector<HTMLElement>('[data-suggest]')!;
-  const picked = cform.querySelector<HTMLElement>('[data-picked]')!;
-  const noteField = cform.querySelector<HTMLElement>('[data-note-field]')!;
-  let pickedHandle = '';
-  let timer = 0;
-  const pick = (handle: string, name: string, self: boolean) => {
-    pickedHandle = handle;
-    picked.hidden = false; person.hidden = true; suggest.innerHTML = '';
-    cform.querySelector('[data-picked-name]')!.textContent = self ? `${name} (you)` : name;
-    noteField.hidden = self;
-  };
-  cform.querySelector('[data-unpick]')!.addEventListener('click', () => {
-    pickedHandle = ''; picked.hidden = true; person.hidden = false; noteField.hidden = true; person.value = ''; person.focus();
-  });
-  person.addEventListener('input', () => {
-    clearTimeout(timer);
-    const q = person.value.trim();
-    if (q.length < 2) { suggest.innerHTML = ''; return; }
-    timer = window.setTimeout(async () => {
-      const r = await fetch(`/api/people?q=${encodeURIComponent(q)}`);
-      const d = (await r.json().catch(() => ({ people: [] }))) as { people?: { handle: string; name: string; specialty: string | null; photo: string | null; self: boolean }[] };
-      if (person.value.trim() !== q) return;
-      suggest.innerHTML = (d.people ?? []).map((p) =>
-        `<button type="button" role="option" data-h="${esc(p.handle)}" data-n="${esc(p.name)}" data-self="${p.self ? 1 : 0}"><span class="mb-credit__av" style="${p.photo ? `background-image:url(${esc(p.photo)})` : ''}"></span><span>${esc(p.name)}${p.self ? ' (you)' : ''} <small>@${esc(p.handle)}</small></span></button>`).join('');
-    }, 200);
-  });
-  suggest.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-h]');
-    if (b) pick(b.dataset.h!, b.dataset.n!, b.dataset.self === '1');
-  });
-  document.addEventListener('click', (e) => { if (!cform.contains(e.target as Node)) suggest.innerHTML = ''; });
-  cform.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const v = values(cform);
-    const btn = cform.querySelector<HTMLButtonElement>('button[type="submit"]');
-    busy(btn, true, 'Adding…');
-    try {
-      await post('/credits', { role: v.role, trackId: v.trackId, note: v.note, ...(pickedHandle ? { handle: pickedHandle } : { name: person.value }) });
-      location.hash = 'credits'; location.reload();
-    } catch (err) { status(cform, (err as Error).message); busy(btn, false, 'Add credit'); }
   });
 
   // ----- find people -----

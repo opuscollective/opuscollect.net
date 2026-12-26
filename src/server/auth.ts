@@ -327,6 +327,11 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   // Their likes, comments and reposts leave with them: the counts kept on other people's posts are recounted after.
   const touched = await col('SELECT post_id AS k FROM post_likes WHERE user_id = ?1 UNION SELECT post_id FROM post_comments WHERE user_id = ?1 UNION SELECT repost_post FROM posts WHERE user_id = ?1 AND repost_post IS NOT NULL LIMIT 5000').catch(() => [] as (string | null)[]);
   await db.batch([
+    // What somebody else's release says about them stays as a name (their own requests and refusals don't). A name already
+    // written there for the same thing is the one that is kept, so the two never collide when the member goes.
+    db.prepare("DELETE FROM release_credits WHERE user_id = ?1 AND (status = 'declined' OR (status = 'pending' AND created_by = ?1))").bind(user.id),
+    db.prepare("UPDATE OR IGNORE release_credits SET user_id = NULL, status = 'unlinked' WHERE user_id = ?1 AND status IN ('pending', 'confirmed')").bind(user.id),
+    db.prepare('DELETE FROM release_credits WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id), // cascades to sessions, tokens, profiles, connections, blocks, releases
     db.prepare('INSERT INTO audit_log (id, user_id, action, created_at) VALUES (?, NULL, ?, ?)').bind(randomId(), 'account.deleted', now()),
   ]);

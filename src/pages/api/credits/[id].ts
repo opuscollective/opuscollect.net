@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { respondToCredit } from '@/server/releases';
+import { respondToCredit } from '@/server/credits';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;

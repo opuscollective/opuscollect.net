@@ -1,10 +1,10 @@
 import type { APIRoute } from 'astro';
-import { claimCredit } from '@/server/releases';
+import { claimCredit } from '@/server/credits';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
 
-/** POST { id, role, remove? }: a member puts themselves on a published work (or takes the credit back). */
+/** POST { id, roles, songs?, detail?, remove? }: a member says they worked on a published work. On somebody else's it waits for the owner's yes. */
 export const POST: APIRoute = async ({ locals, request }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');

@@ -5,3 +5,4 @@ dist
 .wrangler
 .dev.vars
 public/data/geo
+scripts/qa-releases/seed.sql

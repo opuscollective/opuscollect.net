@@ -107,7 +107,9 @@ async function answeredSessionNotices(db: D1Database, me: string, rows: { id: st
 /** Nobody either side has blocked. */
 const UNBLOCKED = 'NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = n.user_id AND k.blocked_id = n.actor_id) OR (k.blocker_id = n.actor_id AND k.blocked_id = n.user_id))';
 /** A credit still waiting for this member's answer on the work the notice is about. */
-const CREDIT_WAITS = "EXISTS (SELECT 1 FROM release_credits rc WHERE rc.release_id = n.ref_id AND rc.user_id = n.user_id AND rc.status = 'pending')";
+const CREDIT_WAITS = "EXISTS (SELECT 1 FROM release_credits rc WHERE rc.release_id = n.ref_id AND rc.user_id = n.user_id AND rc.status = 'pending' AND rc.created_by IS NOT rc.user_id)";
+/** Someone still asking to be credited on this member's work. */
+const ASK_WAITS = "EXISTS (SELECT 1 FROM release_credits rc WHERE rc.release_id = n.ref_id AND rc.user_id = n.actor_id AND rc.status = 'pending' AND rc.created_by = rc.user_id)";
 const SESSION_KINDS = ['session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host'];
 const quoted = (kinds: string[]) => kinds.map((k) => "'" + k + "'").join(',');
 
@@ -120,7 +122,7 @@ export async function unreadNotices(db: D1Database, me: string): Promise<number>
   const [r, ses] = await Promise.all([
     db.prepare(`SELECT
         (SELECT COUNT(*) FROM notifications n WHERE n.user_id = ?1 AND n.read_at IS NULL AND n.kind IN (${quoted(plain)}) AND ${UNBLOCKED}
-          AND (n.kind <> 'connection_accepted' OR EXISTS (SELECT 1 FROM connections x WHERE x.id = n.ref_id AND x.status = 'accepted')) AND (n.kind <> 'credit_request' OR ${CREDIT_WAITS})) AS news,
+          AND (n.kind <> 'connection_accepted' OR EXISTS (SELECT 1 FROM connections x WHERE x.id = n.ref_id AND x.status = 'accepted')) AND (n.kind <> 'credit_request' OR ${CREDIT_WAITS}) AND (n.kind <> 'credit_ask' OR ${ASK_WAITS})) AS news,
         (SELECT COUNT(DISTINCT n.ref_id) FROM notifications n JOIN connections x ON x.id = n.ref_id AND x.status = 'pending' WHERE n.user_id = ?1 AND n.kind = 'connection_request' AND ${UNBLOCKED}) AS asks`)
       .bind(me).first<{ news: number; asks: number }>(),
     db.prepare(`SELECT n.id, n.kind, n.ref_id, n.actor_id FROM notifications n WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN (${quoted(SESSION_KINDS)}) AND ${UNBLOCKED} ORDER BY n.created_at DESC LIMIT 60`)
@@ -140,7 +142,7 @@ export async function listNotifications(db: D1Database, me: string, max = 50): P
         ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key,
       (SELECT status FROM connections x WHERE x.id = n.ref_id) AS conn_status,
       (SELECT message FROM connections x WHERE x.id = n.ref_id) AS conn_message,
-      (n.kind = 'credit_request' AND NOT ${CREDIT_WAITS}) AS answered
+      ((n.kind = 'credit_request' AND NOT ${CREDIT_WAITS}) OR (n.kind = 'credit_ask' AND NOT ${ASK_WAITS})) AS answered
     FROM notifications n ${AUTHOR_SQL('p', 'n.actor_id')}
     WHERE n.user_id = ? AND ${UNBLOCKED}
     ORDER BY ((n.kind = 'connection_request' AND conn_status = 'pending') OR (n.read_at IS NULL AND n.kind <> 'connection_request' AND n.kind IN (${quoted([...NEEDS_ANSWER])}))) DESC, n.created_at DESC LIMIT ?`).bind(me, max)
@@ -178,7 +180,7 @@ export async function listNotifications(db: D1Database, me: string, max = 50): P
 }
 
 /** Kinds whose answer is known to Opus: they stay unread, and counted, until they are answered (`settleNotice`), however often they are opened. */
-const UNTIL_ANSWERED = ['connection_request', 'credit_request', 'session_invite', 'session_request'];
+const UNTIL_ANSWERED = ['connection_request', 'credit_request', 'credit_ask', 'session_invite', 'session_request'];
 
 export async function readNotifications(db: D1Database, me: string, id?: string) {
   const open = `read_at IS NULL AND kind NOT IN (${quoted(UNTIL_ANSWERED)})`;

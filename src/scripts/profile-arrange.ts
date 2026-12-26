@@ -109,7 +109,7 @@ export function initArrange(): void {
   op.querySelectorAll<HTMLElement>('[data-credit]').forEach((li) => li.addEventListener('click', async (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-credit-act]'); if (!b || li.dataset.busy !== undefined) return;
     li.dataset.busy = ''; b.dataset.busy = '';
-    try { await post('/api/credits/' + li.dataset.credit, { action: b.dataset.creditAct }); if (b.dataset.creditAct === 'confirm') { location.hash = 'credits'; location.reload(); return; } const ul = li.parentElement!; li.remove(); if (!ul.children.length) ul.remove(); toast('Declined'); }
+    try { await post(`/api/releases/${li.dataset.credit}/credits`, { do: 'answer', action: b.dataset.creditAct, ids: li.dataset.ids!.split(',') }); if (b.dataset.creditAct === 'confirm') { location.hash = 'credits'; location.reload(); return; } const ul = li.parentElement!; li.remove(); if (!ul.children.length) ul.remove(); toast('Declined'); }
     catch (err) { delete li.dataset.busy; delete b.dataset.busy; toast((err as Error).message, true); }
   }));
 

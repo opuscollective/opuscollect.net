@@ -31,6 +31,8 @@ interface Env {
   SPOTIFY_CLIENT_SECRET?: string;
   /** "1" = Continue with Spotify and connecting Spotify are on (src/server/connected.ts). Set only once `<site>/api/connect/spotify/return` is a Redirect URI in the Spotify app. */
   SPOTIFY_LOGIN?: string;
+  /** "1" = credits may be looked up in MusicBrainz on production (its data is free; its service asks companies for a licence). Always on elsewhere. */
+  MUSICBRAINZ?: string;
   DISCORD_BOT_TOKEN?: string;
   /** Optional: the Opus app's public key (Developer Portal, General Information). Not a secret. Without it the bot asks Discord once. */
   DISCORD_PUBLIC_KEY?: string;

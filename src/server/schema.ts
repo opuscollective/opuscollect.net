@@ -44,3 +44,12 @@ export function mediumsReady(db: D1Database): Promise<boolean> {
 
 /** `r.medium` in a query, or an empty one before migration 0054 is on the database. */
 export const mediumCol = async (db: D1Database) => ((await mediumsReady(db)) ? 'r.medium' : "'' AS medium");
+
+let credits: Promise<boolean> | null = null;
+/** Whether credits carry their source and songs their ISRC (migration 0055). Before it, credits per song still work; importing them and suggesting corrections wait. */
+export function creditsReady(db: D1Database): Promise<boolean> {
+  credits ??= db.prepare('PRAGMA table_info(release_credits)').all<{ name: string }>()
+    .then((r) => r.results.some((c) => c.name === 'was_name')).catch(() => false);
+  void credits.then((ok) => { if (!ok) credits = null; });
+  return credits;
+}

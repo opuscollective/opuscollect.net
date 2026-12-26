@@ -1,0 +1,45 @@
+---
+/**
+ * The owner's credits page (docs/credits.md): what waits for an answer, what public sources suggest, then everyone on the
+ * release, by person or by song. Drawn from one document (`creditDesk`), which every change returns fresh.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { MEDIUMS, isMedium } from '@/lib/mediums';
+import { creditDesk } from '@/server/credits';
+import { HttpError } from '@/server/util';
+import '@/styles/app.css';
+import '@/styles/credits.css';
+export const prerender = false;
+
+const user = Astro.locals.user, id = Astro.params.id ?? '';
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(`/works/${id}/credits`));
+const env = Astro.locals.runtime.env;
+const desk = await creditDesk(env, user, id).catch((e) => { if (e instanceof HttpError && e.status === 404) return null; throw e; });
+if (!desk) return Astro.redirect('/works');
+const row = await env.DB.prepare('SELECT status, medium FROM releases WHERE id = ?').bind(id).first<{ status: string; medium: string | null }>().catch(() => null);
+const first = row && isMedium(row.medium) ? [...MEDIUMS[row.medium].roles] : [];
+const data = JSON.stringify({ id, desk, first, song: Number(Astro.url.searchParams.get('song')) || 0 }).replace(/</g, '\\u003c');
+---
+<BaseLayout title={`Credits for ${desk.title}`} noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg pg--read cd" data-cd>
+      <header class="pg-head">
+        <div><h1 class="pg-title">Credits</h1><p class="cd-of"><a href={`/r/${id}`}>{desk.title}</a></p></div>
+        <div class="pg-acts"><button type="button" class="btn-app" data-add>Add credit</button></div>
+      </header>
+      <div data-desk></div>
+    </div>
+  </section>
+  <script type="application/json" id="cd-data" set:html={data}></script>
+</BaseLayout>
+
+<script>
+  import { creditsPage } from '@/scripts/credits-page';
+  creditsPage();
+</script>
+
+<style>
+  .cd-of { margin: 4px 0 0; font-size: var(--fs-body); }
+  .cd-of a { color: var(--text-2); text-decoration: none; }
+  @media (hover: hover) { .cd-of a:hover { color: var(--text); } }
+</style>
