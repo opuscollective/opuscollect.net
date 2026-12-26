@@ -94,7 +94,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     <span class="rail__l">{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</span>
   </a>}
   {/* Sessions: every public session, live and coming up, in World's directory. */}
-  <a aria-label="Sessions" data-tip="Sessions" class="rail__i" data-go="sessions" href="/world?show=sessions" aria-current={cur(at.sessions)} data-rail-sessions>
+  <a aria-label="Sessions" data-tip="Sessions" class="rail__i" data-go="sessions" href="/sessions" aria-current={cur(at.sessions)}>
     <span class="rail__ic"><Fragment set:html={ic('sessions')} /><b class="rail__b rail__b--dot" data-hdr-ses hidden></b></span>
     <span class="rail__l">Sessions</span>
   </a>
@@ -338,26 +338,6 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
       items[next]!.focus();
     });
-    // Sessions is its own part of World (Bogo 2026-12-03): the left panel becomes Sessions, the map stays.
-    // Already in World, it switches without leaving the page; World switches back.
-    const ses = rail.querySelector<HTMLElement>('[data-rail-sessions]');
-    const worldLink = rail.querySelector<HTMLElement>('a[href="/world"]');
-    // World is looked for when it is needed, not once: a member can reach it and leave it without a reload (soft-nav.ts).
-    const worldNow = () => { const w = document.querySelector<HTMLElement>('[data-world]'); return w?.querySelector('[data-sessions-panel]') ? w : null; };
-    const mark = () => {
-      const w = worldNow();
-      if (!w) return;
-      const on = w.hasAttribute('data-sessions');
-      on ? ses?.setAttribute('aria-current', 'page') : ses?.removeAttribute('aria-current');
-      on ? worldLink?.removeAttribute('aria-current') : worldLink?.setAttribute('aria-current', 'page');
-    };
-    const go = (on: boolean, e: Event) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('opus:sessions', { detail: on })); };
-    ses?.addEventListener('click', (e) => { if (worldNow()) go(true, e); });
-    worldLink?.addEventListener('click', (e) => { if (worldNow()?.hasAttribute('data-sessions')) go(false, e); });
-    let seen: MutationObserver | null = null;
-    const watch = () => { seen?.disconnect(); seen = null; const w = worldNow(); if (!w) return; seen = new MutationObserver(mark); seen.observe(w, { attributes: true, attributeFilter: ['data-sessions'] }); mark(); };
-    watch();
-    addEventListener('opus:page', watch);
   }
   // Who is signed in, and whether their Discord is connected: from the header's own count request, remembered
   // on this device so the next page draws it at once.

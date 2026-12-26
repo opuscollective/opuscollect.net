@@ -24,7 +24,7 @@ Each destination has one job. Nothing gets a top-level place for being planned; 
 - **World** (`/world`): who and what is where. Geographic. People, studios, groups, live pins.
 - **Discover** (`/discover`, built 2026-12-12, see the Discover section below): what is relevant to you regardless of place: Demos seeking contributors, sessions, people, finished works, studios, and paid services and opportunities once the Services work feeds them. Outward and contextual. With `DISCOVER_ENABLED` it is the first phone tab and where a member lands (approved by Bogo 2026-12-13).
 - **Demos** (`/demos`, `/demos/new`, `/demos/<id>`): unfinished music. Its own rail item because it is the reason to come back daily. Opens on **your** Demos (private first), with public Demos seeking people as the second tab. Demos never appear under Works; a finished Demo is linked to a Work.
-- **Sessions** (`/world?show=sessions`, `/sessions/<id>`): real-time creation. Unchanged. A session can carry a Demo; requests to join are notifications, never a second inbox.
+- **Sessions** (`/sessions`, `/sessions/<id>`): real-time creation, a place of its own since 2026-12-26 (see its section below). A session can carry a Demo; requests to join are notifications, never a second inbox.
 - **Messages**: conversations between people only. Activity (requests, invites, approvals, contributions) is a notification on Home, with a button to message the person.
 - **Profile** (`/<handle>`): identity. Works (finished) live here; public Demos may appear as one short "Working on" section below the Collection, never above it. Available for hire, when it returns, is a line and a section on this page, not a second identity.
 - **Works, Network (Connections), Studios, Groups, Events, Cities, Settings** stay as Home tiles and in More. Studios are found in World (and later Discover); studio tools are `/business`.
@@ -291,6 +291,15 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - No speaking indicators: Opus cannot hear a call. A removed person returns only when the host lets them in. Opus lifts only its own mutes.
 - Playground `/lab/sessions` (**Bogo chose Studio light**, 2026-12-25, by card; Party and Cover are reference only, do not bring them into the product). My other choices are listed in the doc, unconfirmed.
 - Simulated Discord only; run `verify-studio.mjs` and `verify-live.mjs` one after the other, never together.
+
+## Sessions, a place of its own (Bogo 2026-12-26; PREVIEW ONLY until he approves; no migration; full detail `docs/sessions-home.md`)
+- His words: "a dedicated destination within Opus with its own identity, atmosphere and functionality"; "Each session should feel like an actual room occupied by real people"; "an ended session should never advertise available spots"; "without manufacturing activity". SUPERSEDES every line in this file that puts Sessions in World's panel (`/world?show=sessions`, `opus:sessions`, `.wses`, the Recent list).
+- `/sessions` with Live, Upcoming, Past. It never loads the map. World keeps geographic discovery (pins, live bar, pop-up); the old address leads to the page.
+- **What one member is sent is decided in `src/server/sessions-home.ts` only.** Naming a person in someone else's Session goes through `activityFor`. Never add a second list of Sessions.
+- The order and the actions are `src/lib/sessions-home.ts`; markup is built once in `sessions-home-html.ts`. An action is drawn only when the server would accept it.
+- **Start again never contacts anyone**: it opens the start screen with past people first and none chosen.
+- My choices, unconfirmed: the Rooms direction (Party and Rows stay in `/lab/sessions-home`), one room in front lit by its host's picture, filters only from five rooms, a reminder half an hour before.
+- Checks: `scripts/qa-sessions/verify-home.mjs`. Chromium and simulated Discord only.
 
 ## Studios, clocks and scheduling (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/scheduling-and-clocks.md`)
 - His words: "Selecting a studio should never imply a confirmed reservation without an actual booking"; "respect location privacy and never expose information a creative hasn't chosen to share"; "every interaction within Opus should feel designed, down to selecting the minute a session starts."
@@ -583,6 +592,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-26 (4:38 PM CT): Bogo asked for Sessions to leave World and become its own destination with Live, Upcoming and Past. Built on a preview (Part 1, "Sessions, a place of its own"). Found on the way: mutual counts in Search and suggestions ignored the newer audience for Connections; fixed in `mutualCounts`.
 - 2026-12-26 (3:23 PM CT): Bogo's profile overhaul brief: one universal blueprint, four permanent tabs, works of every medium, public follower counts; deploy once verified. Supersedes the locked architecture of 2026-12-21 and private follower counts. Migration 0054. Independent review, 11 findings, all fixed.
 
 - 2026-12-25 (9:35 PM CT): Bogo: "new Profiles need to be shipped to production". The Edit profile work (PR 119) was fitted to the live header: `ProfileTop` stays the one header, `ProfileLines.astro` holds the quiet lines under it, `PeopleSheet.astro` the people behind the numbers. PR 119's own header and its three directions are gone. My choices: no Followers number or list for anyone else; the bio in the header and the one-line tagline in About when there are both; mutual connections follow the Connections audience.

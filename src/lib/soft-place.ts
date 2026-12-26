@@ -7,7 +7,7 @@ const WORDS = new Set(['about', 'account', 'airplay', 'api', 'bookings', 'busine
 // The places that change without a reload. A Session's own page, making and uploading, and the entrance stay loads.
 const PLACES: RegExp[] = [
   /^\/account(\/(world|yours|accessibility|connected|following|help|invite|page|photos|profile))?$/,
-  /^\/search$/, /^\/discover$/, /^\/network$/,
+  /^\/search$/, /^\/discover$/, /^\/network$/, /^\/sessions$/,
   /^\/messages(\/(g\/)?[\w-]+)?$/,
   /^\/sounds(\/[\w-]+)?$/, /^\/demos(\/[\w-]+)?$/,
   /^\/r\/[\w-]+$/, /^\/p\/[\w-]+$/, /^\/works(\/(mine|explore|[\w-]+))?$/,

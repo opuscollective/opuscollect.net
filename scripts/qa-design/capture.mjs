@@ -35,7 +35,7 @@ async function empty(b) {
 }
 const sess = sql("select id from open_sessions where visibility='public' order by start_at desc limit 1")[0]?.id;
 const svc = sql('select id from services limit 1')[0]?.id;
-const ROUTES = ['/discover', '/account/world', '/world', '/world?show=sessions', '/world/cities', '/demos', '/demos/new', '/demos/qa-d-scenic', '/network', '/network?messages=1',
+const ROUTES = ['/discover', '/account/world', '/world', '/sessions', '/world/cities', '/demos', '/demos/new', '/demos/qa-d-scenic', '/network', '/network?messages=1',
   '/sessions/new', '/sessions/requests', sess ? '/sessions/' + sess : null, '/works', '/works/mine', '/works/explore', '/works/add', '/r/qa-r-0002', '/bogo-fixture', '/producer-test', '/studios', '/studios/qa-room-one',
   '/business', '/business/services', '/account', '/account/profile', '/account/photos', '/account/page', '/account/availability', '/account/bookings', '/account/discord', '/account/invite', '/account/help', '/account/connected',
   '/events', '/events/new', '/events/mine', '/clans', '/clans/mine', '/clans/new', '/services', '/services/mine', '/services/new', svc ? '/services/' + svc : null, '/opportunities/new', '/about', '/legal/privacy'].filter(Boolean);

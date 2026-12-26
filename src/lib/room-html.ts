@@ -74,7 +74,7 @@ export function stateHtml(v: RoomView, now: number): string {
 function goHtml(v: RoomView): string {
   const host = first(v.host.name), dc = '<i class="dc-mark" aria-hidden="true"></i>';
   const big = 'btn-app btn-app--lg rm__cta';
-  if (!open(v)) return `<p class="rm__say">${v.state === 'ended' ? 'That’s a wrap.' : 'This Session isn’t happening.'}</p><a class="btn-app btn-app--ghost" href="${v.role === 'host' ? '/sessions/new' : '/world?show=sessions'}">${v.role === 'host' ? 'Start another' : 'See what’s live'}</a>`;
+  if (!open(v)) return `<p class="rm__say">${v.state === 'ended' ? 'That’s a wrap.' : 'This Session isn’t happening.'}</p><a class="btn-app btn-app--ghost" href="${v.role === 'host' ? '/sessions/new' : '/sessions'}">${v.role === 'host' ? 'Start another' : 'See what’s live'}</a>`;
   if (inside(v)) {
     if (!v.remote) return v.address ? `<p class="rm__addr">${ic('place')}<span>${esc(v.address)}</span></p>` : '';
     if (v.needs) return `<a class="${big}" href="/sessions/connect?next=${encodeURIComponent(v.href)}">${dc}${v.needs === 'server' ? 'Join Opus Collective to enter' : 'Connect Discord to join'}</a>`;
@@ -87,8 +87,8 @@ function goHtml(v: RoomView): string {
   }
   if (v.role === 'invited') return `<p class="rm__say"><b>${esc(host)} invited you.</b>${v.count >= v.capacity ? ' Every spot is taken right now.' : ''}</p><div class="rm__pair"><button class="btn-app btn-app--lg" type="button" data-do="accept-invite">${v.state === 'live' ? 'Join now' : 'Join'}</button><button class="btn-app btn-app--lg btn-app--soft" type="button" data-do="decline-invite">Not this time</button></div>`;
   if (v.role === 'asked') return `<p class="rm__say"><b>${v.locked ? 'You knocked.' : 'Asked to join.'}</b> ${esc(host)} answers here.</p><div class="rm__pair"><button class="btn-app btn-app--soft" type="button" data-message-handle="${esc(v.host.handle)}">Message ${esc(host)}</button><button class="btn-app btn-app--soft" type="button" data-do="withdraw">Withdraw</button></div>`;
-  if (v.role === 'declined') return '<p class="rm__say"><b>Not this time.</b></p><a class="btn-app btn-app--soft" href="/world?show=sessions">See other sessions</a>';
-  if (v.count >= v.capacity) return '<p class="rm__say"><b>Every spot is taken.</b></p><a class="btn-app btn-app--soft" href="/world?show=sessions">See other sessions</a>';
+  if (v.role === 'declined') return '<p class="rm__say"><b>Not this time.</b></p><a class="btn-app btn-app--soft" href="/sessions">See other sessions</a>';
+  if (v.count >= v.capacity) return '<p class="rm__say"><b>Every spot is taken.</b></p><a class="btn-app btn-app--soft" href="/sessions">See other sessions</a>';
   if (!v.signedIn) return `<a class="${big}" href="/sign-in?next=${encodeURIComponent(v.href)}">Sign in to join</a>`;
   return `<button class="${big}" type="button" data-do="ask">${v.locked ? 'Knock' : 'Ask to join'}</button>${v.locked ? `<p class="rm__say">The room is locked. ${esc(host)} can still let you in.</p>` : ''}`;
 }

@@ -88,7 +88,7 @@ const boot = JSON.stringify({ f: pick('f', ['plain'], ''), b4: pick('before', ['
     // The shell marks its place from the address; here the address is always this frame, so the place is stated.
     (function () {
       if (r) { window.__rail = function () { return r === 'narrow'; }; if (r === 'narrow') document.documentElement.dataset.rail = 'collapsed'; else delete document.documentElement.dataset.rail; }
-      var h = { home: '/account/world', messages: '/messages', sessions: '/world?show=sessions', world: '/world', sounds: '/sounds', profile: '/me', top: document.documentElement.dataset.own === undefined ? '' : '/me', settings: '' }[s];
+      var h = { home: '/account/world', messages: '/messages', sessions: '/sessions', world: '/world', sounds: '/sounds', profile: '/me', top: document.documentElement.dataset.own === undefined ? '' : '/me', settings: '' }[s];
       document.querySelectorAll('#app-rail [aria-current]').forEach(function (a) { a.removeAttribute('aria-current'); });
       if (h) document.querySelectorAll('#app-rail a[href="' + h + '"]').forEach(function (a) { a.setAttribute('aria-current', 'page'); });
       var tab = s === 'home' || s === 'sessions' || s === 'world' || s === 'sounds', $ = function (q) { return document.querySelector(q); };

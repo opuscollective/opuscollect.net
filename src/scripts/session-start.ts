@@ -6,14 +6,14 @@
 import { keepForm } from '@/scripts/interact/drafts';
 import { localDay } from '@/lib/booking-time';
 import { esc } from '@/lib/html';
-import { clockText, dayName } from '@/lib/when';
+import { clockText, dayName, firstWhen } from '@/lib/when';
 import { facePic } from '@/lib/person';
 import { roomIcon as ic } from '@/lib/room-icons';
 import { ROOM_MAX, ROOM_MIN } from '@/lib/session-room';
 import type { RoomView } from '@/lib/room-view';
 import { fillClocks } from '@/scripts/clock';
 import { studioCard, studioPreview, studioRow, type Studio, type StudioInfo } from '@/scripts/studio-pick';
-import { mountWhen } from '@/scripts/when';
+import { mountWhen, myZone } from '@/scripts/when';
 import { fluid, mountRoom, picker, roomApi, sheet, wireStepper, type Pick, type Room, type RoomApi } from './session-room';
 
 type Seed = { id: string; closed: boolean; requestId: string | null; invite: Pick | null };
@@ -53,7 +53,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
 
   // ---- When: one line, already answered. An online Session keeps the clock of the host's own city, a studio keeps its own.
   const home = { tz: form.dataset.tz || undefined, place: form.dataset.tzPlace || null };
-  const when = mountWhen($('[data-when-picker]')!, { tz: home.tz, place: home.place, changed: () => { say(''); tick(); } });
+  const when = mountWhen($('[data-when-picker]')!, { tz: home.tz, place: home.place, value: form.dataset.day ? { ...firstWhen(Date.now(), home.tz ?? myZone()), day: form.dataset.day } : undefined, changed: () => { say(''); tick(); } });
   let there: { tz: string; place: string } | null = null;
   const clocks = () => { const z = remote() ? null : there; when.zone(z?.tz ?? home.tz ?? when.tz(), z ? z.place : home.place); when.others([...invited.values()].filter((p) => p.tz).map((p) => ({ tz: p.tz!, place: p.city, name: p.name.split(' ')[0] }))); };
 
@@ -97,7 +97,10 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   };
   if (seed?.invite) invited.set(seed.invite.handle, seed.invite);
   if (talk) invited.set(talk.invite.handle, talk.invite);
+  const one = likely.find((p) => p.handle === form.dataset.with); if (one) invited.set(one.handle, one);
   drawPeople(); clocks();
+  // Start again: the people from last time, in one press. Nobody is asked until the Session starts.
+  $('[data-all]')?.addEventListener('click', (e) => { for (const p of likely.slice(0, Number(form.dataset.again) || 0)) invited.set(p.handle, p); (e.currentTarget as HTMLElement).hidden = true; drawPeople(); clocks(); tick(); });
   $('[data-find]')?.addEventListener('click', () => {
     const d = sheet('Invite', '<div data-pick></div>');
     picker(d.querySelector('[data-pick]')!, api, null, (p, b) => { invited.set(p.handle, p); b.textContent = 'Added'; b.disabled = true; drawPeople(); clocks(); tick(); }, (h) => invited.has(h));
@@ -160,7 +163,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   if ((seed && (seed.closed || seed.invite)) || talk || form.hasAttribute('data-private')) { const i = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (i) i.checked = true; }
   tick();
 
-  const sent = !api.live || seed || talk ? () => undefined : keepForm(form, form.dataset.uid, 'session.start', ['title', 'note', 'lookingFor']);
+  const sent = !api.live || seed || talk || form.dataset.again !== undefined ? () => undefined : keepForm(form, form.dataset.uid, 'session.start', ['title', 'note', 'lookingFor']);
   grow();
   // One press is one Session, even if the answer is lost and the press is repeated.
   const once = crypto.randomUUID?.() ?? String(Date.now()) + Math.random();

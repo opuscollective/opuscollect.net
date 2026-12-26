@@ -33,9 +33,7 @@
 <script>
   import type { HapRow } from '@/server/happening';
   import type { LiveSummary } from '@/server/live';
-  import { faceStack, hapCard, sesCard } from '@/scripts/hap-card';
-  import { liveFor } from '@/lib/session-room';
-  import { confirmSheet } from '@/scripts/confirm-sheet';
+  import { hapCard, sesCard } from '@/scripts/hap-card';
   import '@/styles/sessions.css';
   import { liveCount } from '@/lib/discord-events';
 
@@ -56,7 +54,7 @@
     chip.addEventListener('click', () => open('global'));
     mapEl?.append(chip);
     const bar = el('button', 'wlive-bar') as HTMLButtonElement; bar.type = 'button'; bar.hidden = true;
-    bar.addEventListener('click', () => (world.querySelector('[data-sessions-panel]') ? window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true })) : open(sum.cities[0]?.id ?? 'global')));
+    bar.addEventListener('click', () => open(sum.cities[0]?.id ?? 'global'));
     world.querySelector('[data-parties]')?.before(bar);
 
     function paint() {
@@ -129,117 +127,6 @@
       setTimeout(() => { if (!wrap!.classList.contains('is-open')) wrap!.hidden = true; }, 200);
       opener?.focus?.();
     }
-    // ---- Sessions, its own part of World (Bogo 2026-12-03: out of the category row; opened from the left bar,
-    // in the left panel, with the map still there). Open one, or look through what is on: remote or in person,
-    // live now or coming up. Real rows only.
-    const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
-    if (panel) {
-      let rows: HapRow[] = [], own: HapRow[] = [], recent: HapRow[] = [], loaded = false, built = false;
-      // The Session the member is in right now leads the page (Bogo 2026-12-15): everything about it, and its controls.
-      // The same answer the rail's "In Session" block shows (SessionDock.astro, `opus:active-session`).
-      type Active = { id: string; href: string; title: string; role: 'host' | 'in'; host: { name: string }; startedAt: number; people: number; capacity: number; faces: { name: string; photo: string | null }[]; private: boolean; locked: boolean | null; waiting: number; demo: { title: string; href: string } | null;
-        call: { members: { name: string; photo: string | null }[]; others: string[]; me: boolean } | null };
-      let active = (window as unknown as { opusSession?: Active | null }).opusSession ?? null;
-      const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
-      const post = async (id: string, action: string) => {
-        const r = await fetch('/api/sessions/' + id, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
-        const d = (await r.json().catch(() => ({}))) as { error?: string };
-        if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
-      };
-      const activeCard = (a: Active, now: number) => {
-        const card = el('section', 'sact'); card.setAttribute('aria-label', 'Your Session');
-        const k = el('p', 'sact__k'); k.append(el('i', 'live-dot'), el('b', '', 'Live'), el('span', '', liveFor(a.startedAt, now)), el('span', 'sact__tag', a.private ? 'Private' : a.locked ? 'Locked' : 'Open'));
-        const t = el('a', 'sact__t', a.title) as HTMLAnchorElement; t.href = a.href;
-        const who = el('p', 'sact__who', a.role === 'host' ? 'You’re hosting' : 'Hosted by ' + a.host.name);
-        const ppl = el('div', 'sact__ppl');
-        const inCall = a.call ? a.call.members.length + a.call.others.length : null;
-        ppl.append(faceStack((a.call?.members.length ? a.call.members : a.faces).map((f) => f.photo)), el('span', '', `${a.people} of ${a.capacity} in this Session` + (inCall === null ? '' : inCall ? ` · ${inCall} in the call` : ' · nobody in the call yet')));
-        card.append(k, t, who, ppl);
-        if (a.demo) { const d = el('p', 'sact__who'); const l = el('a', 'link', a.demo.title) as HTMLAnchorElement; l.href = a.demo.href; d.append(document.createTextNode('Working on '), l); card.append(d); }
-        const acts = el('div', 'sact__acts');
-        const ret = el('a', 'btn-app', a.call && !a.call.me ? 'Join the call' : 'Return to Session') as HTMLAnchorElement; ret.href = a.href; acts.append(ret);
-        if (a.role === 'host' && a.locked !== null) {
-          const lock = el('button', 'btn-app btn-app--ghost', a.locked ? 'Unlock room' : 'Lock room') as HTMLButtonElement; lock.type = 'button';
-          lock.addEventListener('click', async () => { lock.setAttribute('data-busy', ''); try { await post(a.id, a.locked ? 'unlock' : 'lock'); toast(a.locked ? 'Room unlocked' : 'Room locked'); window.dispatchEvent(new Event('opus:session-changed')); } catch (x) { toast((x as Error).message, true); } lock.removeAttribute('data-busy'); });
-          acts.append(lock);
-        }
-        const leave = el('button', 'btn-app btn-app--ghost', a.role === 'host' ? 'End session' : 'Leave') as HTMLButtonElement; leave.type = 'button';
-        leave.addEventListener('click', async () => {
-          const host = a.role === 'host';
-          if (!(await confirmSheet(host ? { title: 'End this session?', text: 'The call ends for everyone and the session leaves Live now.', yes: 'End session', no: 'Not now', danger: true } : { title: 'Leave this session?', text: 'You step out and your spot goes back.', yes: 'Leave session', no: 'Not now' }))) return;
-          leave.setAttribute('data-busy', '');
-          try { await post(a.id, host ? 'cancel' : 'leave'); toast(host ? 'Session ended' : 'You left the session'); active = null; window.dispatchEvent(new Event('opus:session-changed')); void fill(); } catch (x) { toast((x as Error).message, true); leave.removeAttribute('data-busy'); }
-        });
-        acts.append(leave);
-        card.append(acts);
-        if (a.waiting) { const w = el('a', 'sact__ask', `${a.waiting} asking to join`) as HTMLAnchorElement; w.href = a.href; card.append(w); }
-        return card;
-      };
-      window.addEventListener('opus:active-session', (e) => { const next = (e as CustomEvent<Active | null>).detail; const changed = JSON.stringify(next) !== JSON.stringify(active); active = next; if (changed && built) draw(); });
-      const list = el('div', 'wses__body');
-      const draw = () => {
-        const now = Date.now();
-        // Sessions is for calls you can join or start right away (Bogo 2026-12-06): remote only. In-person ones are opened
-        // from a studio; the ones you host or are in still lead under My sessions.
-        const fits = (r: HapRow) => !!r.remote;
-        // My sessions lead (Bogo 2026-12-03): the ones you host or are in, never repeated below.
-        const yours = own.filter((r) => !active || r.key !== 'osession:' + active.id), seen = new Set(own.map((r) => r.key));
-        const mine = rows.filter((r) => fits(r) && !seen.has(r.key));
-        const group = (title: string, rs: HapRow[], live = false) => {
-          if (!rs.length) return [];
-          const h = el('h3', 'wses__h'); if (live) h.append(el('i', 'live-dot')); h.append(document.createTextNode(title), el('small', '', String(rs.length)));
-          const ul = el('ul', 'sx-list' + (rs.some((r) => r.live) ? '' : ' sx-list--quiet')); ul.setAttribute('role', 'list'); ul.append(...rs.map((r) => sesCard(r, now)));
-          return [h, ul];
-        };
-        // Yours: an invitation first (one tap to join), then what is running, then what is ahead.
-        const rank = (r: HapRow) => (r.role === 'invited' ? 0 : r.live ? 1 : 2);
-        const kids = [...(active ? [activeCard(active, now)] : []), ...group('Yours', [...yours].sort((x, y) => rank(x) - rank(y) || x.at - y.at)), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live)), ...group('Recent', recent)];
-        const startBtn = panel!.querySelector<HTMLElement>('.wses__start'); if (startBtn) startBtn.hidden = !kids.length && loaded;
-        if (kids.length) { list.replaceChildren(...kids); return; }
-        if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
-        // Nothing on: one line and the one action.
-        const st = el('div', 'state state--center state--plain wses__empty');
-        const ic = el('span', 'state__ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3M21 9v6" transform="translate(-1 0)"/></svg>';
-        st.append(ic, el('h3', '', 'Nothing live right now'), el('p', '', 'Start one and invite your people.'));
-        const go = el('a', 'btn-app', 'Start session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
-        list.replaceChildren(st);
-      };
-      const build = () => {
-        const top = el('div', 'wses__top');
-        const open = el('a', 'btn-app wses__start', 'Start session') as HTMLAnchorElement; open.href = '/sessions/new';
-        top.append(el('h2', 'wses__title', 'Sessions'), open);
-        // Discord is how a call connects, not what Sessions is: one quiet row, only until the member has connected.
-        const dc = el('a', 'wses__dc') as HTMLAnchorElement; dc.href = '/account/discord'; dc.setAttribute('data-dc-hide', '');
-        const dt = el('span', ''); dt.append(el('b', '', 'Connect Discord'));
-        dc.append(el('i', 'dc-mark'), dt); queueMicrotask(() => window.dispatchEvent(new Event('opus:me-redraw')));
-        // Only where Discord is configured: otherwise the row would lead to a page that says it opens soon.
-        panel.replaceChildren(top, list, ...(document.documentElement.dataset.discord ? [dc] : []));
-      };
-      async function fill() {
-        if (!built) { build(); built = true; } // takes the place of the loading shape the page came with
-        draw();
-        const get = async (q: string) => { try { const r = await fetch('/api/live?' + q, { credentials: 'same-origin' }); return r.ok ? (await r.json() as { rows: HapRow[]; recent?: HapRow[] }) : { rows: [] }; } catch { return { rows: [] as HapRow[] }; } };
-        const [all, me] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve({ rows: [] as HapRow[], recent: [] as HapRow[] })]);
-        rows = all.rows; own = me.rows; recent = ('recent' in me ? me.recent : []) ?? [];
-        loaded = true; draw();
-      }
-      // Opening Sessions from World is a step in history, so Back returns to World (not to the page before it).
-      function setOn(on: boolean, record = true) {
-        if (on === world!.hasAttribute('data-sessions')) return;
-        if (record && !on && history.state?.ses) { history.back(); return; }
-        world!.toggleAttribute('data-sessions', on); panel!.hidden = !on;
-        world!.querySelector<HTMLElement>('[data-panel]')?.scrollTo({ top: 0 });
-        if (on) void fill();
-        if (!record) return;
-        const u = new URL(location.href); on ? u.searchParams.set('show', 'sessions') : u.searchParams.delete('show');
-        if (on) history.pushState({ ...(history.state ?? {}), ses: 1 }, '', u); else history.replaceState(history.state, '', u);
-      }
-      addEventListener('popstate', () => setOn(new URLSearchParams(location.search).get('show') === 'sessions', false));
-      window.addEventListener('opus:sessions', (e) => setOn(!!(e as CustomEvent<boolean>).detail));
-      // Opened as Sessions: the page already says so before its first paint (WorldApp.astro), so only the rows are asked for.
-      if (new URLSearchParams(location.search).get('show') === 'sessions') { if (world.hasAttribute('data-sessions')) { panel.hidden = false; void fill(); } else setOn(true, false); }
-    }
-
     wrap.querySelectorAll('[data-livex-close]').forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
   }
@@ -271,8 +158,6 @@
   .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
   .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
   .live__none[hidden] { display: none; }
-  /* Sessions: the left panel is Sessions and nothing else; the map beside it is untouched. */
-  .world[data-sessions] .world__panel > :not([data-sessions-panel]):not(.world__grip) { display: none; }
   .livex .live__list { max-width: var(--w-page); }
   .livex .live__list > .hapc, .livex .live__list > .pc { max-width: 320px; }
   @media (min-width: 961px) { .world[data-view='list'] .wlive-bar { width: var(--wl, calc(100% - 24px)); margin-inline: auto; } }

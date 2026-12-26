@@ -256,5 +256,4 @@ export function initGuide(): void {
   const later = () => { clearTimeout(again); tries = 0; again = window.setTimeout(run, SETTLE_MS); };
   addEventListener('opus:going', () => { clearTimeout(again); closeCurrent?.(); });
   addEventListener('opus:page', later);
-  addEventListener('opus:sessions', () => { closeCurrent?.(); later(); });
 }

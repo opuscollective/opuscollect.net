@@ -158,7 +158,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
                 {j.kind === 'city' && (<>
                   <h3 class="hj-p__t">{j.title}</h3>
                   <p class="hj-p__d">Your city in World</p>
-                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>Open in World</a><a class="btn-app btn-app--ghost" href="/world?show=sessions">Sessions</a><a class="btn-app btn-app--ghost" href="/studios">Studios</a></div>
+                  <div class="hj-p__acts"><a class="btn-app" href={j.href}>Open in World</a><a class="btn-app btn-app--ghost" href="/sessions">Sessions</a><a class="btn-app btn-app--ghost" href="/studios">Studios</a></div>
                 </>)}
                 {j.kind === 'start' && (<>
                   <h3 class="hj-p__t">{j.title}</h3>
@@ -199,7 +199,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
           )}
           {sessions > 0 && (
             <section class="hj-col" aria-labelledby="hj-ses" data-col="ses">
-              <div class="sec-head"><h2 id="hj-ses">Sessions</h2><a href="/world?show=sessions">All</a></div>
+              <div class="sec-head"><h2 id="hj-ses">Sessions</h2><a href="/sessions">All</a></div>
               {liveLead && (
                 <a class="hj-lc" href={liveLead.href}>
                   <span class="hj-lc__row"><span class="hj-live"><i aria-hidden="true"></i>Live · {ago(liveLead.at)}</span>

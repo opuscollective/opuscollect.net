@@ -370,13 +370,29 @@ async function heldInDiscord(env: Env, sessionId: string, remote: boolean): Prom
   return /^https:\/\/(discord\.gg|(www\.)?discord\.com)\//.test(a);
 }
 
-/** Sessions of this member that are over, newest first: the "Recent" list under Sessions. Canceled ones are left out. */
-export async function myRecentSessions(db: D1Database, userId: string, t = now(), max = 5): Promise<OpenSession[]> {
+/** Sessions of this member that are over, newest first, those that started before `before`: their Past. Canceled ones never happened, so they are left out. */
+export async function myPastSessions(db: D1Database, userId: string, t = now(), max = 5, before = t + 1): Promise<OpenSession[]> {
   if (!(await sessionsReady(db))) return [];
-  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND s.start_at <= ?2 AND COALESCE(s.end_at, s.start_at + 14400000) < ?2 AND s.start_at > ?2 - 30 * 86400000
+  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND s.start_at < ?4 AND COALESCE(s.end_at, s.start_at + 14400000) < ?2
       AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))
-    ORDER BY COALESCE(s.end_at, s.start_at + 14400000) DESC LIMIT ?3`).bind(userId, t, max).all<Row>();
+    ORDER BY s.start_at DESC LIMIT ?3`).bind(userId, t, max, before).all<Row>();
   return results.map((r) => view(r, t));
+}
+
+export interface Seated extends Person { verified: boolean }
+/**
+ * Everyone accepted into these Sessions (not their hosts), as they are listed on Opus.
+ * This is the whole truth: the caller cuts it down to what one viewer may see before anything leaves the server.
+ */
+export async function peopleIn(db: D1Database, ids: string[]): Promise<Map<string, Seated[]>> {
+  const out = new Map<string, Seated[]>(), list = [...new Set(ids)];
+  if (!list.length || !(await sessionsReady(db))) return out;
+  const { results } = await db.prepare(`SELECT j.session_id, j.user_id, p.handle, p.display_name, p.photo_key, p.verification FROM open_session_joins j
+    JOIN profiles p ON p.owner_user_id = j.user_id AND p.kind = 'musician' AND p.status = 'published'
+    WHERE j.status = 'accepted' AND j.session_id IN (SELECT value FROM json_each(?1)) ORDER BY j.updated_at`).bind(JSON.stringify(list))
+    .all<{ session_id: string; user_id: string; handle: string; display_name: string; photo_key: string | null; verification: string | null }>();
+  for (const r of results) (out.get(r.session_id) ?? out.set(r.session_id, []).get(r.session_id)!).push({ ...person(r), verified: r.verification === 'verified' });
+  return out;
 }
 
 const dropInvite = async (db: D1Database, sessionId: string, userId: string) => { if (await invitesReady(db)) await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(sessionId, userId).run(); };

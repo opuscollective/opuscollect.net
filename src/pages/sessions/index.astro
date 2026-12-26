@@ -1,0 +1,45 @@
+---
+/**
+ * Sessions, its own place (Bogo 2026-12-26: "a dedicated destination within Opus with its own identity, atmosphere and
+ * functionality"). Live, Upcoming, Past. No map is loaded here; World keeps finding Sessions by where they are.
+ * Record: docs/sessions-home.md.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { sessionsHome } from '@/server/sessions-home';
+import { tabCounts, tabHtml } from '@/lib/sessions-home-html';
+import { tabOf, TABS, type HomeData } from '@/lib/sessions-home';
+import '@/styles/app.css';
+import '@/styles/sessions.css';
+import '@/styles/sessions-home.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/sessions' + Astro.url.search));
+let data: HomeData | null = null;
+try { data = await sessionsHome(Astro.locals.runtime.env, user); } catch (e) { console.error('sessions', e); }
+const tab = tabOf(Astro.url.searchParams.get('tab'));
+const view = { now: Date.now(), tz: data?.me.tz ?? 'UTC' };
+const n = data ? tabCounts(data) : { live: 0, upcoming: 0, past: 0 };
+Astro.response.headers.set('cache-control', 'private, no-store');
+---
+<BaseLayout title="Sessions" description="Who is creating right now, and where you can join." noindex>
+  <section class="app">
+    <div class="pg sh" data-sh data-tab={tab} data-form="rooms" data-home={data ? JSON.stringify(data) : undefined}>
+      <header class="pg-head">
+        <h1 class="pg-title">Sessions</h1>
+        <nav class="tabs sh-tabs" data-tabs aria-label="Sessions">
+        {TABS.map((t) => <a class="tabs__tab" href={t.key === 'live' ? '/sessions' : '/sessions?tab=' + t.key} data-go-tab={t.key} aria-current={t.key === tab ? 'page' : undefined}>{t.label}<span class="tabs__n" data-n-of={t.key} hidden={!n[t.key]}>{n[t.key]}</span></a>)}
+      </nav>
+        <div class="pg-acts"><a class="btn-app" href="/sessions/new">Start Session</a></div>
+      </header>
+            {data
+        ? <div class="sh-b" data-body set:html={tabHtml(tab, data, view)} />
+        : <div class="sh-b" data-body><div class="sh-quiet sh-quiet--s"><h2>Sessions didn’t load.</h2><button class="btn-app" type="button" data-retry>Try again</button></div></div>}
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { mountSessions } from '@/scripts/sessions-home';
+  const root = document.querySelector<HTMLElement>('[data-sh]');
+  if (root) mountSessions(root);
+</script>
