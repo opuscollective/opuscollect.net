@@ -10,7 +10,7 @@
 .rm[data-rm='room'] { --rm-w: 620px; }
 
 /* ---- the light ---- */
-.rm__light { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 40%, transparent 92%); mask-image: linear-gradient(#000 40%, transparent 92%); }
+.rm__light { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 34%, #000 42%, transparent 92%); mask-image: linear-gradient(transparent, #000 34%, #000 42%, transparent 92%); }
 .rm__light::before, .rm__light i { content: ''; position: absolute; left: 50%; top: 50%; width: min(1100px, 190vw); aspect-ratio: 1; translate: -50% -58%; border-radius: 50%; transform: scale(.84); transition: opacity var(--m-ambient) var(--m-drift), transform var(--m-ambient) var(--m-drift);
   -webkit-mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .2) 64%, transparent); mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .2) 64%, transparent); }
 /* A room always has some light of its own; the picture gives it its tone. */
