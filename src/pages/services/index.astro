@@ -20,6 +20,7 @@ if (!(await servicesReady(env))) return new Response(null, { status: 404 });
 const tabRaw = Astro.url.searchParams.get('tab');
 const tab = tabRaw === 'opportunities' || tabRaw === 'projects' ? tabRaw : 'services';
 const catRaw = Astro.url.searchParams.get('cat');
+// One person's services, from their profile; it stays while the kind of work changes.
 const by = (Astro.url.searchParams.get('by') ?? '').slice(0, 40);
 const cat = isCategory(catRaw) ? catRaw : '';
 const [services, opps, projects] = await Promise.all([
@@ -33,7 +34,7 @@ const needsMe = (p: (typeof projects)[number]) => (NEEDS_ME[p.role] ?? []).inclu
 const waiting = projects.filter(needsMe).length;
 const open = projects.filter((p) => !['completed', 'declined', 'withdrawn', 'cancelled'].includes(p.status));
 const past = projects.filter((p) => !open.includes(p));
-const link = (t: string, c = '') => '/services' + (t === 'services' && !c ? '' : '?' + new URLSearchParams({ ...(t !== 'services' ? { tab: t } : {}), ...(c ? { cat: c } : {}) }).toString());
+const link = (t: string, c = '') => '/services' + (t === 'services' && !c && !by ? '' : '?' + new URLSearchParams({ ...(t !== 'services' ? { tab: t } : {}), ...(c ? { cat: c } : {}), ...(t === 'services' && by ? { by } : {}) }).toString());
 const payOn = !!payAdapter(Astro.locals.runtime.env);
 ---
 <BaseLayout title="Services" description="Paid professional work on Opus." noindex>
@@ -53,6 +54,7 @@ const payOn = !!payAdapter(Astro.locals.runtime.env);
         <a class="tabs__tab" href={link('projects')} aria-current={tab === 'projects' ? 'page' : undefined}>Your projects{waiting > 0 && <span class="tabs__n">{waiting}</span>}</a>
       </nav>
 
+      {tab === 'services' && by && <p class="sv__by">{services[0]?.by.name ?? '@' + by} · <a href="/services">Everyone’s services</a></p>}
       {tab !== 'projects' && (
         <nav class="sv__cats" aria-label="Kind of work">
           <a href={link(tab)} aria-current={!cat ? 'true' : undefined}>All</a>

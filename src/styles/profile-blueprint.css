@@ -201,3 +201,4 @@ html .pft__on[style*='--d']:not(.is-settling) { transition: none; } html .pft__o
 .pf-feed__say { display: grid; gap: 28px; padding: 20px 0; color: var(--text-2); text-align: center; } .pf-feed__say[hidden] { display: none; } .pf-feed__say .skel { height: 300px; border-radius: 16px; }
 .pn__view { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -12px 0 auto; padding: 0; border: 0; background: none; color: var(--text-2); cursor: pointer; } .pn__view:hover { color: var(--text); } .pn__view svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; } .pn__view[data-pv='feed'] svg:first-child, .pn__view[data-pv='grid'] svg:last-child { display: none; }
 @media (max-width: 640px) { .pf-feed { --page-x: var(--gutter); padding-inline: var(--gutter); } }
+@media (max-width: 640px) { .pn__p > .pn__bar:has(.pn__view) { margin: 2px 0; } }

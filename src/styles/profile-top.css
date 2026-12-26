@@ -53,7 +53,7 @@
 
 /* An "i" is only the word, so a script can change it; the lock says nobody else sees the number.
    Three numbers: three equal, centred columns on a phone, one compact line from 641px. */
-.pf-hd__conn { grid-area: st; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 20px 0 0; padding: 0; list-style: none; }
+.pf-hd__conn { grid-area: st; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 20px 0 0; padding: 0; list-style: none; }
 .pf-hd__conn :is(button, .pf-hd__n) { position: relative; display: grid; gap: 1px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; width: 100%; text-align: center; }
 .pf-hd__conn button { cursor: pointer; }
 .pf-hd__conn button::after { content: ''; position: absolute; inset: -6px -8px; }

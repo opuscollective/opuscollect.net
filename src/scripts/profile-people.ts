@@ -8,6 +8,7 @@
  * `/<handle>#followers`, `#following`, `#connections` and `#requests` open it. The rules are the server's:
  * /api/connections and /api/profile/people.
  */
+import { glide } from '@/lib/motion';
 import { esc } from '@/lib/html';
 import { personHtml } from '@/lib/person';
 import { short } from '@/lib/profile-header';
@@ -125,7 +126,7 @@ export function initProfilePeople(): void {
     const left = panes[i]!.el.offsetLeft - pager.offsetLeft, smooth = slide && document.documentElement.dataset.motion === 'fluid';
     if (Math.abs(pager.scrollLeft - left) < 2 || !smooth) { pager.scrollTo({ left, behavior: 'instant' }); rest(); return; }
     clearTimeout(going); going = window.setTimeout(rest, 700);
-    pager.scrollTo({ left, behavior: 'smooth' });
+    pager.scrollTo({ left, behavior: glide() });
   };
   let calm = 0;
   pager.addEventListener('scroll', () => {
@@ -137,7 +138,7 @@ export function initProfilePeople(): void {
   pager.addEventListener('pointerdown', () => { clearTimeout(going); going = 0; panes.forEach((p) => (p.el.inert = false)); });
   addEventListener('resize', () => { if (dlg.open) go(at, false); });
   tabs.forEach((b, i) => {
-    b.addEventListener('click', () => { if (i !== at) go(i); else panes[i]!.el.scrollTo({ top: 0, behavior: 'smooth' }); });
+    b.addEventListener('click', () => { if (i !== at) go(i); else panes[i]!.el.scrollTo({ top: 0, behavior: glide() }); });
     b.addEventListener('keydown', (e) => {
       const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return;
       e.preventDefault(); const k = (i + step + tabs.length) % tabs.length; go(k); tabs[k]!.focus({ preventScroll: true });
@@ -147,7 +148,7 @@ export function initProfilePeople(): void {
   const open = (v: View) => {
     const tab: Tab = v === 'followers' || v === 'following' ? v : 'connections', i = panes.findIndex((p) => p.tab === tab); if (i < 0) return;
     // Opened again, everything is asked again: who follows whom may have changed since.
-    mine = null; panes.forEach((p) => { p.run++; p.read = false; p.view = p.tab; p.find.value = ''; p.find.hidden = true; p.shown = PAGE; p.list.innerHTML = p.say.innerHTML = ''; });
+    mine = null; panes.forEach((p) => { p.run++; p.read = false; p.view = p.tab; p.find.value = ''; p.find.hidden = true; p.shown = PAGE; p.list.innerHTML = p.say.innerHTML = ''; p.el.querySelectorAll<HTMLElement>('[data-ppl-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pplV === p.view))); });
     dlg.showModal();
     if (tab === 'connections') { panes[i]!.read = true; choose(panes[i]!, v); }
     go(i, false);

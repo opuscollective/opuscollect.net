@@ -3,6 +3,7 @@
  * had been loaded further down. Started once by the shell (src/scripts/ui.ts), because a page's own script begins again
  * at every visit. In this page's memory only, for ten minutes.
  */
+import { freshRows } from '@/scripts/feed';
 import { postsView } from '@/scripts/profile-posts';
 import { arriveFrom, onScreen, spot, type Spot } from '@/scripts/interact/object';
 import { tabOf, PROFILE_TABS, type ProfileTab } from '@/lib/profile-tabs';
@@ -47,7 +48,7 @@ function putBack() {
   }
   const list = op.querySelector<HTMLElement>('[data-pfeed] [data-feed-list]');
   if (list && k.view === 'feed' && k.feed) {
-    list.innerHTML = k.feed; list.dataset.read = ''; if (k.feedNext) list.dataset.next = k.feedNext;
+    list.innerHTML = k.feed; freshRows(list); list.dataset.read = ''; if (k.feedNext) list.dataset.next = k.feedNext;
     postsView(op, 'feed');
   }
   markTab(op, tabOf(location.hash) ?? 'posts');

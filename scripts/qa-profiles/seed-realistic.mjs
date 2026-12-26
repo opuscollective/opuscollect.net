@@ -17,6 +17,7 @@ const people = {
   'writer-test': ['Wes Hollis', LONG, PPL + 'ex-songwriter.jpg', null, 268],
   'demos-test': ['Demi Okafor', 'Unfinished on purpose.', PPL + 'ex-producer.jpg', null, 1904],
   'lens-test': ['Lena Marsh', 'Portraits, sleeves and the quiet hour after a show.', PPL + 'ex-vocalist.jpg', IMG + 'summit-resort.jpg', 847],
+  'alexandriamontgomeryvanderbilt': ['Alexandria Montgomery-Vanderbilt Okonkwo', 'Soprano.', PPL + 'ex-vocalist.jpg', null, 0],
   'multi-test': ['Mara Ellis', 'Producer, mixer, vocalist and DJ.', PPL + 'ex-dj.jpg', null, 61],
 };
 const covers = { 'qa-r-0002': ['Scenic', 'scenic-900.jpg', 'mixtape', '2026-09-18'], 'qa-r-0016': ['Luciaism', 'luciaism-900.jpg', 'album', '2025-11-21'], 'qa-r-0033': ['4x3', '4x3.jpg', 'ep', '2025-04-18'], 'qa-r-0040': ['Eternal Dream', 'eternal-dream.jpg', 'single', '2025-01-31'], 'qa-r-0043': ['Old Me', 'old-me.jpg', 'single', '2024-08-09'], 'qa-r-0046': ['But I Want You to Know Me', 'but-i-want-you-to-know-me.jpg', 'single', '2023-06-02'] };
@@ -30,6 +31,7 @@ for (const [h, [name, bio, photo, cover, fans]] of Object.entries(people)) {
 }
 for (const [id, [title, file, kind, date]] of Object.entries(covers)) { put(`r/${id}/cover-real.jpg`, art(file)); s += `UPDATE releases SET title=${q(title)}, kind='${kind}', release_date='${date}', cover_key='r/${id}/cover-real.jpg' WHERE id='${id}';\n`; }
 s += `UPDATE profiles SET links='{"instagram":"https://instagram.com/example","website":"https://example.com"}' WHERE id='qa-p-bogo-fixture';\n`;
+s += "UPDATE release_credits SET name='Bogo' WHERE user_id='qa-u-bogo-fixture';\n";
 sql(s + 'DELETE FROM rate_limits;');
 
 /** What the ear would see: the loudest sample of each of 160 slices of the test tone. */

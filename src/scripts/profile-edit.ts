@@ -140,7 +140,6 @@ export function initProfileEdit(): void {
   }
   /** After a save: only what follows from it. A field being typed in is never touched. */
   function settle(sent: Patch) {
-    if ('birth' in sent || 'vis' in sent)
     if ('vis' in sent) paintVis();
     if ('handle' in sent) document.querySelector<HTMLAnchorElement>('[data-view]')!.href = '/' + state.profile.handle;
     if ('displayName' in sent) window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { name: state.profile.displayName } }));

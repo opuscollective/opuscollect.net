@@ -568,8 +568,9 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 ## The universal profile (Bogo 2026-12-26; wins over every other profile text in this file; full detail `docs/profile-blueprint.md`)
 - His words: "Customize the identity. Standardize the experience."; "Music may be prominent, but it must never dominate the architecture"; "Never fabricate activity, statistics, relationships or content."
-- **One blueprint for everyone**: banner, circular picture, name, @username, four numbers (Works, Followers, Following, Connections), role with "+N", biography, place and availability, links, group, actions, tabs. One 960px column. Follower counts are public to members now, unless the member narrows them.
+- **One blueprint for everyone**: banner, circular picture, name, @username, three numbers (Works, Followers, Connections), role with "+N", biography, place and availability, links, group, actions, tabs. One 960px column. Follower counts are public to members now, unless the member narrows them.
 - **Exactly four tabs, always, in this order: Posts, Works, Library, Credits.** Never add, hide, rename or reorder one. No Overview, no Photos tab, no section order. The travelling line under a tab is his explicit ask, here only.
+- **Refined 2026-12-26 (second brief; PREVIEW until he approves)**: following is the middle tab of one people sheet (Followers, Following, Connections); **About is gone and has no replacement** (its data stays, in "Not on your profile" in Edit profile); Posts opens as the grid, one button shows them whole; a tile opens that person's posts at that post, read both ways, and Back is the same place; words alone are typographic tiles (`src/lib/say-tile.ts`), never quote graphics; several pictures are one swipe row, Home included. "Someone can express a thought just as effortlessly as they can share a record."
 - **Works is every medium** (`src/lib/mediums.ts`, `releases.medium`, migration 0054): label a work with `workKind()`, never the music kind alone. Credits = other people's works; the same project is never copied.
 - **Follow is one way and quiet, Connect is mutual and filled.** Availability is words, online is the dot, live is red.
 - State that must survive leaving a page lives in a module the shell starts (`interact/profile-place.ts`), never in the page's own script.
@@ -582,6 +583,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 
 - 2026-12-26 (3:23 PM CT): Bogo's profile overhaul brief: one universal blueprint, four permanent tabs, works of every medium, public follower counts; deploy once verified. Supersedes the locked architecture of 2026-12-21 and private follower counts. Migration 0054. Independent review, 11 findings, all fixed.
 

@@ -452,7 +452,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
           <ProfileTabs />
           <div class="pn" data-panes data-hls>
             <section class="pn__p" id="pan-posts" role="tabpanel" aria-labelledby="tab-posts" data-pan="posts" data-sec="posts" data-off={off('posts')}>
-              {postTiles && (
+              {postTiles && !preview && (
                 <div class="pn__bar">
                   {arrange && <><button type="button" class="pn__do" data-sheet-open="fd-new" aria-haspopup="dialog">New post</button><button type="button" class="pn__do" data-arrange aria-pressed="false">Arrange</button></>}
                   <button type="button" class="pn__view" data-pv="feed" aria-label="Show full posts" title="Full posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15v15h-15zM9.500 4.500v15M14.500 4.500v15M4.500 9.500h15M4.500 14.500h15"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.500a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM8 2.500h8M8 21.500h8"/></svg></button>

@@ -93,6 +93,7 @@ function putBack() {
   const has = new Set([...list.querySelectorAll<HTMLElement>('[data-post]')].map((p) => p.dataset.post));
   tpl.content.querySelectorAll<HTMLElement>('[data-post]').forEach((p) => { if (has.has(p.dataset.post)) p.remove(); });
   tpl.content.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
+  freshRows(tpl.content);
   list.append(tpl.content);
   if (k.next) list.dataset.next = k.next; else delete list.dataset.next;
   // Counts and new posts may have moved things a little: the post itself decides, once the page has settled.
@@ -165,6 +166,13 @@ function openPicture(src: string, from: HTMLElement) {
 }
 
 /* ---------- several pictures in one post: a row the browser scrolls, with its place said ---------- */
+/** Pictures that come back with a page that was left stand at the first one again, and say so. */
+export function freshRows(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('.fp__car[data-at]').forEach((car) => {
+    delete car.dataset.at; car.querySelector('[data-car-n]')!.textContent = `1/${car.querySelector('[data-car-row]')!.children.length}`;
+    car.querySelectorAll<HTMLElement>('[data-car-go]').forEach((b) => { b.hidden = b.dataset.carGo === '-1'; });
+  });
+}
 let rows = false;
 function wireCarousels(): void {
   if (rows) return; rows = true;
@@ -174,7 +182,9 @@ function wireCarousels(): void {
     const car = row.parentElement!, i = at(row), n = row.children.length;
     if (car.dataset.at === String(i)) return; car.dataset.at = String(i);
     car.querySelector('[data-car-n]')!.textContent = `${i + 1}/${n}`;
-    car.querySelectorAll<HTMLButtonElement>('[data-car-go]').forEach((b) => { b.hidden = b.dataset.carGo === '1' ? i === n - 1 : i === 0; });
+    const go = [...car.querySelectorAll<HTMLButtonElement>('[data-car-go]')], had = go.find((b) => b === document.activeElement);
+    go.forEach((b) => { b.hidden = b.dataset.carGo === '1' ? i === n - 1 : i === 0; });
+    if (had?.hidden) go.find((b) => b !== had)!.focus({ preventScroll: true });
   }, { capture: true, passive: true });
   document.addEventListener('click', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('[data-car-go]'); if (!b) return;
@@ -333,6 +343,7 @@ function bindList(root: HTMLElement) {
         if (post.classList.contains('fp--single')) { location.href = document.querySelector<HTMLAnchorElement>('.fpg__back')?.getAttribute('href') ?? '/account/world'; return; }
         kept.clear(); postGone(id);
         for (const x of document.querySelectorAll<HTMLElement>(`article[data-post="${CSS.escape(id)}"]`)) void leave([x]);
+        document.querySelector(`[data-tiles="posts"] [data-key="${CSS.escape(id)}"]`)?.remove();
         toast('Post deleted');
       }
     } catch (err) { toast((err as Error).message, true); }
