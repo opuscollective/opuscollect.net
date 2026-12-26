@@ -6,12 +6,9 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProfileTop, { type Stat } from '@/components/profile/ProfileTop.astro';
 import ProfileLines from '@/components/profile/ProfileLines.astro';
 import ProfileTabs from '@/components/profile/ProfileTabs.astro';
-import ProfileAbout, { type About } from '@/components/profile/ProfileAbout.astro';
 import ProfileLibrary from '@/components/profile/ProfileLibrary.astro';
 import PaneEmpty from '@/components/profile/PaneEmpty.astro';
 import PeopleSheet from '@/components/profile/PeopleSheet.astro';
-import { feedWhen, profileFeed } from '@/server/profile-feed';
-import { homeMetroOf } from '@/server/progress';
 import { pageStyle } from '@/lib/page-style';
 import { SPECIALTIES, allSpecialties, toSpecialty, isMusicSpecialty, type Specialty } from '@/data/specialties';
 import { canShowcase, showcasePicks } from '@/lib/showcase';
@@ -20,29 +17,27 @@ import { shortWhere } from '@/lib/place-short';
 import { getPublicProfile, listGallery, mediaUrl } from '@/server/profiles';
 import { backing } from '@/server/specialty-proof';
 import { isBacked } from '@/lib/specialty-proof';
-import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { identityFor, readIdentity, viewerOf } from '@/server/identity';
 import { peopleCounts } from '@/server/profile-people';
 import { onlineNow } from '@/server/online';
 import { statusLabel } from '@/lib/online';
-import { audienceOf, bannerStyle, languageName, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
+import { audienceOf, bannerStyle, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
 import type { HeaderSound, Lines, Now } from '@/lib/profile-header';
-import { madeWith, profileReleases } from '@/server/releases';
+import { profileReleases } from '@/server/releases';
 import { myCreditRequests } from '@/server/releases';
 import { roleLabel } from '@/data/music';
 import { markOf, workKind } from '@/lib/mediums';
 import { postTile, workTile, type WorkTile } from '@/lib/profile-tiles';
 import { listProfileServices, servicesReady } from '@/server/services';
-import { MODE_LABEL, categoryLabel, priceLabel, turnaroundLabel } from '@/lib/services';
 import { membershipsOf, myInvites } from '@/server/clans';
 import { recordView } from '@/server/views';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { profileDemos } from '@/server/demos';
 import { getAvailability, publicAvailability } from '@/server/availability';
 import { sessionRequestsReady } from '@/server/session-requests';
-import { AVAIL_STATUS, AVAIL_STATUS_HINT, typeLabel } from '@/lib/availability';
+import { AVAIL_STATUS, AVAIL_STATUS_HINT } from '@/lib/availability';
 import RequestSession from '@/components/profile/RequestSession.astro';
 import { presenceOf, presenceLine, viewerSeat } from '@/server/presence';
 import { activityOpen, mayViewActivity } from '@/server/status';
@@ -58,7 +53,7 @@ import '@/styles/app.css';
 import '@/styles/profile.css';
 import FeedKit from '@/components/feed/FeedKit.astro';
 import { socialReady, postsOf, postViews, followState, GRID_PAGE, type FeedPage } from '@/server/feed';
-import { hiddenOwners, revokedOwners } from '@/server/directory';
+import { revokedOwners } from '@/server/directory';
 import '@/styles/feed.css';
 import '@/styles/profile-blueprint.css';
 export const prerender = false;
@@ -141,13 +136,6 @@ const liveLocked = !!live && !live.masked && !live.private && (await lockedRooms
 const liveAct = !live || live.masked ? null : liveSeat === 'host' || liveSeat === 'in' ? { label: 'Open session', quiet: false } : liveSeat === 'asked' ? { label: 'Asked to join', quiet: true }
   : liveSeat === 'invited' ? { label: 'You’re invited', quiet: false } : liveLocked ? { label: 'Room is locked', quiet: true } : live.people - 1 >= live.spots ? { label: 'Session is full', quiet: true } : { label: 'Request to join', quiet: false };
 const record = await profileReleases(db, ownerId);
-const made = await madeWith(db, record.map((x) => x.id), ownerId);
-// Everyone with a confirmed credit on a work of theirs, once each: who they've actually made work with.
-const notShown = viewer ? await hiddenOwners(env, viewer.id) : await revokedOwners(env);
-const withMap = new Map<string, { name: string; photoKey: string | null; handle?: string | null; role?: string | null; n: number }>();
-for (const m of made.values()) for (const x of m.people) { if (x.uid && notShown.has(x.uid)) continue; const k = x.handle ?? x.name; const e = withMap.get(k); if (e) e.n++; else withMap.set(k, { ...x, n: 1 }); }
-// Most shared works first; each person carries what they did and how many works they share. Real rows only.
-const workedWith = [...withMap.values()].sort((a, b) => b.n - a.n);
 // Bands and other groups this member accepted. Invitations are shown to the member only.
 const clans = await membershipsOf(db, ownerId).catch(() => []);
 const invites = isOwner && !canvas ? await myInvites(db, ownerId).catch(() => []) : [];
@@ -169,9 +157,6 @@ const banner = p.coverKey && !bare ? mediaUrl(p.coverKey) : null;
 const look = pageStyle(page.accent, page.backdrop);
 // A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
 // connections are, their posts and their songs for feedback (whose pictures and audio stay behind sign-in anyway).
-// Travel: home is the profile city. "Now in" is the member's own word.
-const homeMetro = homeMetroOf(p.placeId);
-const awayCity = showPlace && page.away && page.away !== homeMetro ? PLACE_BY_ID.get(page.away) : undefined;
 const cityHref = (name: string) => (CITIES.some((c) => c.name === name) ? '/world/' + citySlug(name) : '/world?city=' + encodeURIComponent(name));
 // ── Works and Credits (docs/profile-blueprint.md) ──
 // Works is what they made: a release they are the artist of, or anything of theirs with its own medium (a film, a
@@ -199,35 +184,6 @@ const typed = on('credits') ? p.credits : [];
 // The portrait: their photo, else the artwork of their own latest release, else the quiet mark.
 const ownCover = works.map(coverOf).find((c) => !!c) ?? null;
 const hero = ownPhoto ?? ownCover;
-// What a visitor can read at a glance: when they joined and what they have earned, both from recorded rows.
-const joinedAt = (await db.prepare('SELECT created_at FROM profiles WHERE id = ?').bind(p.id).first<{ created_at: number }>().catch(() => null))?.created_at;
-const joined = joinedAt && fact('joined') ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(joinedAt) : '';
-const achievementsShown = SELF_ACHIEVEMENTS_SHOWN ? p.achievements : [];
-const feed = p.status === 'published' || isOwner ? await profileFeed(db, ownerId, p.id) : [];
-// Only what is still ahead (a show, a listening party); what already happened is the releases and groups below.
-const ahead = feed.filter((f) => f.upcoming).slice(0, 4);
-// The About sheet: each fact once, and only the ones this viewer may see.
-const hometown = more.hometown && fact('hometown') ? shortWhere(more.hometown, 'city').label : '';
-const born = mineView.birth;
-const facts = [
-  fact('since') && page.since ? { key: 'since', k: 'Creating since', v: String(page.since) } : null,
-  awayCity ? { key: 'now-in', k: 'Right now in', v: awayCity.name, href: cityHref(awayCity.name) } : null,
-  p.genres.length && fact('genres') ? { key: 'genres', k: 'Genres', v: p.genres.slice(0, 5).join(', ') } : null,
-  hometown && hometown !== where ? { key: 'hometown', k: 'From', v: hometown } : null,
-  more.languages.length && fact('languages') ? { key: 'languages', k: 'Languages', v: more.languages.map(languageName).join(', ') } : null,
-  more.tools.length && fact('tools') ? { key: 'tools', k: 'Tools', v: more.tools.join(', ') } : null,
-  more.influences.length && fact('influences') ? { key: 'influences', k: 'Influences', v: more.influences.join(', ') } : null,
-  more.rotation.length && fact('rotation') ? { key: 'rotation', k: 'In rotation', v: more.rotation.join(', ') } : null,
-  p.collaborations.length && fact('collaborators') ? { key: 'collaborators', k: 'Worked with', v: p.collaborations.slice(0, 6).join(', ') } : null,
-  born.age !== null ? { key: 'age', k: 'Age', v: String(born.age) } : null,
-  born.birthday ? { key: 'birthday', k: 'Birthday', v: born.isToday ? 'Today' : born.birthday } : null,
-  joined ? { key: 'joined', k: 'On Opus since', v: joined } : null,
-].filter(Boolean) as About['facts'];
-const nowFacts = [
-  more.workingOn && fact('workingOn') ? { key: 'workingOn', k: 'Working on', v: more.workingOn } : null,
-  more.lookingFor.length && fact('lookingFor') ? { key: 'lookingFor', k: 'Looking for', v: more.lookingFor.join(', ') } : null,
-].filter(Boolean) as About['now'];
-const creed = fact('philosophy') ? more.philosophy : '';
 // Demos: what this viewer may hear, in the member's order (server rule: src/server/demos.ts profileDemos).
 const demoIdx = (id: string) => { const i = page.demoOrder.indexOf(id); return i < 0 ? 1e6 : i; };
 const demos = (DEMOS_ENABLED && viewer && on('demos') ? await profileDemos(db, ownerId, viewer).catch(() => []) : [])
@@ -239,7 +195,6 @@ const avail = reqReady && viewer && !ownerReal ? await publicAvailability(env, o
 const ownAvail = reqReady && ownerReal ? await getAvailability(env, ownerId).catch(() => null) : null;
 const canRequest = !!avail && avail.mode !== 'connections-only' && avail.types.length > 0;
 const availShown = avail ?? (ownAvail && ownAvail.status !== 'off' ? { statusLabel: AVAIL_STATUS[ownAvail.status], remote: ownAvail.remote, inPerson: ownAvail.inPerson, types: ownAvail.types, mode: 'own' as const } : null);
-const nextFree = avail?.showTz && avail.slots?.[0]?.starts[0] ? new Intl.DateTimeFormat('en-US', { timeZone: avail.tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(avail.slots[0].starts[0]) : '';
 // Pins lead a tab. Someone who chose what leads before there were pins (Signatures, Featured) keeps that choice until they pin.
 const legacyPins = [...essentials.map((x) => x.id), ...(essentials.length || !featuredWork ? [] : [featuredWork.id]), ...(page.featured?.startsWith('hl:') ? [page.featured] : [])];
 const pinIds = page.pinWorks.length ? page.pinWorks : legacyPins.slice(0, 6);
@@ -297,19 +252,20 @@ const roleTags = creditTiles.length > FILTER_FROM && roleCounts.length > 1 ? rol
 // Someone named them on a work: only they see it here, and nothing is on their profile until they say yes.
 const asked = arrange ? await myCreditRequests(db, ownerId).catch(() => []) : [];
 // ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
-// The header carries their own words (Bogo 2026-12-25); the one-line tagline, when there is a bio too, opens About.
+// The header carries their own words (Bogo 2026-12-25): the biography, or their one line until there is one.
 const bio = bare ? '' : p.bio.trim(), tagline = bare ? '' : (page.tagline ?? '').trim();
 const headBio = bio || tagline;
-const aboutBio = bio && tagline && tagline !== bio ? tagline : '';
 // ── The header (src/components/profile/ProfileTop.astro) ──
-// Four numbers, always the same four and in the same order. A true zero is said as it is; a number its owner keeps to
+// Three numbers, always the same three and in the same order (Bogo 2026-12-26); Following is a tab of the list they open. A true zero is said as it is; a number its owner keeps to
 // themselves is not sent to anyone else, and carries a lock on their own page. People are for signed-in members.
 const canList = !!viewer && viewer.emailVerified && !preview && !canvas;
-const people = (k: 'followers' | 'following' | 'connections', one: string, many: string, key: VisKey): Stat[] => (viewer && !apart && !bare && (isOwner || fact(key)) && (feedOn || k === 'connections') ? [{ n: counts[k], label: counts[k] === 1 ? one : many, people: canList ? k : undefined, only: !fact(key) }] : []);
+const people = (k: 'followers' | 'connections', one: string, many: string, key: VisKey): Stat[] => (viewer && !apart && !bare && (isOwner || fact(key)) && (feedOn || k === 'connections') ? [{ n: counts[k], label: counts[k] === 1 ? one : many, people: canList ? k : undefined, only: !fact(key) }] : []);
 const topStats: Stat[] = [
   ...(!bare && (isOwner || (fact('worksCount') && on('works'))) ? [{ n: workTiles.length, label: plural(workTiles.length, 'Work'), tab: 'works', only: !fact('worksCount') }] : []),
-  ...people('followers', 'Follower', 'Followers', 'followers'), ...people('following', 'Following', 'Following', 'followers'), ...people('connections', 'Connection', 'Connections', 'connections'),
+  ...people('followers', 'Follower', 'Followers', 'followers'), ...people('connections', 'Connection', 'Connections', 'connections'),
 ];
+// What the three lists in the sheet may hold for this viewer: following is kept with followers, by the same switch.
+const peopleTabs = (['followers', 'following', 'connections'] as const).filter((k) => (isOwner || fact(k === 'connections' ? 'connections' : 'followers')) && !bare && !apart && (feedOn || k === 'connections')).map((id) => ({ id, n: counts[id] }));
 const topStatus = canvas ? (availShown ? { label: availShown.statusLabel, on: availShown.mode !== 'connections-only', as: 'say' as const } : null)
   : isOwner && reqReady ? (ownAvail && ownAvail.types.length > 0
     ? { label: AVAIL_STATUS[ownAvail.status], on: ownAvail.status === 'open' || ownAvail.status === 'inquiry', as: 'set' as const, href: '/account/availability' }
@@ -338,22 +294,9 @@ const soundOf = async (): Promise<HeaderSound | null> => {
 };
 const orgs = fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [];
 const lines: Lines = {
-  handle: p.handle, first: p.displayName.split(' ')[0]!, orgs, links: fact('links') ? p.links : {}, custom: fact('links') ? page.links : [], sound: await soundOf(),
+  handle: p.handle, first: p.displayName.split(' ')[0]!, orgs, links: fact('links') ? { ...p.links, spotify: p.links.spotify || artistRow?.href || undefined } : {}, custom: fact('links') ? page.links : [], sound: await soundOf(),
   mutuals: preview || !canList ? { n: 0, people: [] } : { n: shared.mutualCount, people: shared.mutuals.map((m) => ({ name: m.name, photo: m.photo })) },
 };
-const about: About | null = bare ? null : {
-  name: p.displayName, handle: p.handle, creed, bio: aboutBio, roles, now: nowFacts, facts,
-  avail: availShown && on('availability') ? { label: availShown.statusLabel, on: availShown.mode !== 'connections-only', next: nextFree, ask: canRequest,
-    line: [availShown.remote && availShown.inPerson ? 'Remote and in person' : availShown.remote ? 'Remote' : availShown.inPerson ? 'In person' : '', availShown.types.slice(0, 3).map(typeLabel).join(', ')].filter(Boolean).join(' · '),
-    hint: availShown.mode === 'connections-only' ? `Connect with ${p.displayName.split(' ')[0]} to request a session.` : '' } : null,
-  offers: offers.map((x) => ({ href: '/services/' + x.id, title: x.title, line: [categoryLabel(x.category), MODE_LABEL[x.mode], turnaroundLabel(x.turnaroundDays), x.status === 'paused' ? 'Paused' : ''].filter(Boolean).join(' · '), price: priceLabel(x.priceKind, x.priceCents, x.currency) })),
-  ahead: ahead.map((f) => ({ href: f.href, image: f.image ?? null, round: !!f.round, title: f.title, line: [f.label, f.sub, feedWhen(f.at, f.upcoming)].filter(Boolean).join(' · ') })),
-  orgs: orgs.map((o) => ({ ...o, role: o.role.replace(/ (in|at|of)$/, '') })),
-  people: on('collaborators') ? workedWith.slice(0, 8).map((f) => ({ name: f.name, href: f.handle ? '/' + f.handle : null, photo: f.photoKey ? mediaUrl(f.photoKey) : null, line: [f.role ? roleLabel(f.role) : null, f.n > 1 ? `${f.n} works together` : null].filter(Boolean).join(' · ') })) : [], peopleMore: on('collaborators') ? Math.max(0, workedWith.length - 8) : 0,
-  together: shared.works.map((w) => ({ id: w.id, title: w.title })), achievements: achievementsShown,
-  links: fact('links') ? p.links : {}, custom: fact('links') ? page.links : [], artist: artistRow ? { href: artistRow.href, name: artistRow.name, state: artistRow.state } : null,
-};
-const aboutHas = !!about && !!(about.creed || about.bio || about.now.length || about.facts.length || about.roles.length > 1 || about.avail || about.offers.length || about.orgs.length || about.people.length || about.together.length || about.ahead.length || about.achievements.length || about.artist || about.custom.length || Object.values(about.links).some(Boolean));
 // The one next thing that would say more about them; only its owner sees it, and it can be put away.
 const nextUp = !isOwner || canvas ? null : [
   !ownPhoto && { k: 'photo', say: 'Add a photo so people know it’s you.', cta: 'Add photo', href: '/account/profile#photo' },
@@ -361,7 +304,6 @@ const nextUp = !isOwner || canvas ? null : [
   workTiles.length + creditTiles.length === 0 && (portfolioMode
     ? { k: 'work', say: 'Your best pieces lead your profile.', cta: 'Add your work', href: '/account/photos' }
     : { k: 'work', say: 'Add a song or project you worked on.', cta: 'Add a work', href: '/works/add' }),
-  !page.since && { k: 'since', say: 'How long have you been creating?', cta: 'Add the year', href: '/account/profile#identity' },
   !banner && { k: 'banner', say: 'A banner sets the mood of your profile.', cta: 'Add a banner', href: '/account/profile#appearance' },
 ].filter(Boolean)[0] as { k: string; say: string; cta: string; href: string } | undefined ?? null;
 
@@ -457,7 +399,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
                     {rel?.state === 'received' && <button type="button" class="mp__more-plain" data-message-handle={p.handle}>Message</button>}
                     {rel?.state === 'connected' && <a class="mp__more-link" href={'/sessions/new?with=' + encodeURIComponent(p.handle)}>Invite to a session</a>}
                     {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request a session</button>}
-                    {offers.length > 0 && <button type="button" class="mp__more-plain" data-sheet-open="pf-about" aria-haspopup="dialog">Services</button>}
+                    {offers.length > 0 && <a class="mp__more-link" href={offers.length === 1 ? '/services/' + offers[0]!.id : '/services?by=' + encodeURIComponent(p.handle)}>Services</a>}
                     <button type="button" class="mp__more-plain" data-share>Share profile</button>
                     <button type="button" data-block={rel?.state === 'blocked' ? 'off' : 'on'}>{rel?.state === 'blocked' ? 'Unblock' : 'Block'} {p.displayName}</button>
                     <button type="button" data-report-kind="profile" data-report-id={p.handle} data-report-name={p.displayName}>Report {p.displayName}</button>
@@ -467,9 +409,9 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
             </details>
           ) : null}
         </Fragment>
-        <ProfileLines slot="after" v={lines} canvas={canvas} about={aboutHas} />
+        <ProfileLines slot="after" v={lines} canvas={canvas} />
       </ProfileTop>
-      {viewer && !preview && <PeopleSheet />}
+      {canList && peopleTabs.length > 0 && <PeopleSheet handle={p.handle} own={isOwner} tabs={peopleTabs} mutual={!isOwner} />}
       {nextUp && (
         <p class="pf-next" data-next={nextUp.k} data-pf={p.id}>
           <span>{nextUp.say}</span><a href={nextUp.href}>{nextUp.cta}</a>
@@ -505,19 +447,28 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
         </dialog>
       )}
 
-      {about && aboutHas && <ProfileAbout v={about} canvas={canvas} off={off} />}
       {!bare && (
         <>
           <ProfileTabs />
           <div class="pn" data-panes data-hls>
             <section class="pn__p" id="pan-posts" role="tabpanel" aria-labelledby="tab-posts" data-pan="posts" data-sec="posts" data-off={off('posts')}>
-              {arrange && postTiles && <div class="pn__bar"><button type="button" class="pn__do" data-sheet-open="fd-new" aria-haspopup="dialog">New post</button><button type="button" class="pn__do" data-arrange aria-pressed="false">Arrange</button></div>}
+              {postTiles && (
+                <div class="pn__bar">
+                  {arrange && <><button type="button" class="pn__do" data-sheet-open="fd-new" aria-haspopup="dialog">New post</button><button type="button" class="pn__do" data-arrange aria-pressed="false">Arrange</button></>}
+                  <button type="button" class="pn__view" data-pv="feed" aria-label="Show full posts" title="Full posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15v15h-15zM9.500 4.500v15M14.500 4.500v15M4.500 9.500h15M4.500 14.500h15"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.500a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM8 2.500h8M8 21.500h8"/></svg></button>
+                </div>
+              )}
               {postsFailed ? (
                 <PaneEmpty of="posts" say="Posts didn’t load."><a class="btn-app btn-app--soft" href={`/${p.handle}`} data-posts-retry>Try again</a></PaneEmpty>
               ) : postTiles ? (
                 <>
                   <ul class="pg3" role="list" data-tiles="posts" data-grid data-src={`/api/feed?view=grid&of=${encodeURIComponent(p.handle)}`} data-next={posts.next ?? undefined} set:html={postTiles} />
                   <div class="pg3__more" data-grid-more hidden></div>
+                  <div class="pf-feed" data-feed data-pfeed hidden>
+                    <div class="fd-list" data-feed-list data-src={`/api/feed?of=${encodeURIComponent(p.handle)}`} hidden></div>
+                    <div class="pf-feed__say" data-pfeed-say hidden></div>
+                    <div class="fd-more" data-feed-more hidden>Loading</div>
+                  </div>
                 </>
               ) : arrange && social ? (
                 <PaneEmpty of="posts" say="Share what you’re making."><button type="button" class="btn-app" data-sheet-open="fd-new" aria-haspopup="dialog">New post</button></PaneEmpty>
@@ -587,7 +538,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
       )}
     </div>
   </article>
-  {arrange && social && <FeedKit photo={photo} />}
+  {canPosts && !canvas && !preview && <FeedKit photo={me?.id === ownerId ? photo : null} composer={arrange} />}
   {preview && !embed && <a class="op-asv" href={`/${p.handle}`}>Viewing as a {preview === 'connections' ? 'connection' : 'visitor'} · <u>Back to your view</u></a>}
 </BaseLayout>
 
@@ -599,6 +550,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
   import '@/scripts/play-preview';
   import { initTabs } from '@/scripts/profile-tabs';
   import { initArrange } from '@/scripts/profile-arrange';
+  import { initPostsView } from '@/scripts/profile-posts';
   import { decorate, watchLive } from '@/scripts/live-status';
   import { initFeed, follow } from '@/scripts/feed';
   import { initStage, initStatus } from '@/scripts/profile-stage';
@@ -613,6 +565,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
   // The four tabs, and what the owner can arrange in them.
   initTabs();
   initArrange();
+  initPostsView();
   // Photos open full screen, one at a time: arrows, swipe, Escape, and the picture at its own shape. Native <dialog>,
   // so focus is held inside and returned to the photo that opened it.
   const lbx = document.querySelector<HTMLDialogElement>('[data-lbx-dlg]');
@@ -660,13 +613,6 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
       delete fw.dataset.busy;
     });
   }
-  // One sheet at a time: About leaves (and gives its history step back) before the sheet it leads to opens.
-  document.querySelectorAll<HTMLElement>('[data-about-to]').forEach((b) => b.addEventListener('click', () => {
-    const from = b.closest('dialog'), to = b.dataset.aboutTo!; let done = false;
-    const go = () => { if (done) return; done = true; document.querySelector<HTMLElement>(`.op [data-sheet-open="${to}"]`)?.click(); };
-    from?.addEventListener('close', () => { addEventListener('popstate', () => setTimeout(go, 0), { once: true }); setTimeout(go, 250); }, { once: true });
-    from?.close();
-  }));
   // Share: the phone's own share sheet, else the address is copied and a toast says so at once.
   const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error?: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
   initStatus(toast);
@@ -721,7 +667,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
     document.addEventListener('click', (e) => {
       const t = e.target as Element, eye = t.closest<HTMLElement>('[data-eye]');
       if (eye) { e.preventDefault(); e.stopPropagation(); say({ eye: eye.dataset.eye!, to: eye.dataset.to! }); return; }
-      if (t.closest('[data-tab], [data-goto], [data-hbio-more], [data-roles], [data-tag], [data-lb-view], .mp__vf')) return;
+      if (t.closest('[data-tab], [data-goto], [data-hbio-more], [data-roles], [data-tag], [data-lb-view], [data-pv], [data-ln-more], .mp__vf')) return;
       const part = edit ? t.closest<HTMLElement>('[data-edit]') : null;
       if (part || t.closest('a, button, summary, [role="slider"]')) { e.preventDefault(); e.stopPropagation(); }
       if (part) say({ edit: part.dataset.edit! });

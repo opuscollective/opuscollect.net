@@ -24,7 +24,7 @@ try {
     for (const [p, x] of Object.entries(r)) {
       t(`no birth year, age=${age} birthday=${birthday} ${p}`, !LONG.test(x.t), (x.t.match(LONG) ?? [])[0]);
       const says = [/\d\d years old|<dt>Age<\/dt><dd[^>]*>\d\d</.test(x.t), /Born March 14|March 14/.test(x.t)];
-      if (p !== '/' + H) t(`age and birthday stay on the profile ${p}`, !says[0] && !says[1]); else t(`profile says what was chosen ${age} ${birthday}`, says[0] === (age === 'all') && says[1] === (birthday === 'all'), says);
+      t(`age and birthday are nowhere, whatever was chosen ${p}`, !says[0] && !says[1]);
     }
   }
   // 2. Everything to "Only me": none of it is sent anywhere.
@@ -48,7 +48,7 @@ try {
   await me({ vis: was.identity.vis });
   // 6. Blocked either way: a bare page.
   await post('/api/connections/block', { handle: 'writer-test' }); let b = await get('/' + H); t('blocked sees no facts', !/years old|Ableton|Memphis|Magnolia Hours/.test(b.t), (b.t.match(/years old|Ableton|Memphis|Magnolia Hours/) ?? [])[0]); t('blocked: lists', (await get(`/api/profile/people?handle=${H}&list=followers`)).s >= 400);
-  t('blocked: name and picture only', !/Birmingham|schema\.org|instagram\.com\/bogofixture|Late nights|Producer/.test(b.t.replace(/<footer[\s\S]*?<\/footer>/g, '').replace(/<script(?! type="application)[\s\S]*?<\/script>/g, '')) && b.t.includes('Bogo Fixture'), (b.t.match(/.{30}(Birmingham|schema\.org|bogofixture|Late nights|Producer).{30}/) ?? [])[0]);
+  t('blocked: name and picture only', !/Birmingham|schema\.org|instagram\.com\/bogofixture|Late nights|Producer/.test(b.t.replace(/<footer[\s\S]*?<\/footer>/g, '').replace(/<script(?! type="application)[\s\S]*?<\/script>/g, '')) && b.t.includes(was.profile.displayName), (b.t.match(/.{30}(Birmingham|schema\.org|bogofixture|Late nights|Producer).{30}/) ?? [])[0]);
   t('blocked: no link page', (await get(`/${H}/links`)).s === 302);
   await post('/api/connections/block', { handle: 'writer-test', on: false });
   // 6b. A featured highlight goes with Highlights; the city keeps its precision and does not come back by itself; hours kept private take no requests.

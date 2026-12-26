@@ -88,6 +88,8 @@ function putBack() {
   if (!k || !list || Date.now() - k.at > 600_000) return;
   const tpl = document.createElement('template');
   tpl.innerHTML = k.html;
+  // A person's posts read from the middle (post-run.ts) grow at both ends: they come back exactly as they stood.
+  if (list.dataset.run !== undefined) list.innerHTML = '';
   const has = new Set([...list.querySelectorAll<HTMLElement>('[data-post]')].map((p) => p.dataset.post));
   tpl.content.querySelectorAll<HTMLElement>('[data-post]').forEach((p) => { if (has.has(p.dataset.post)) p.remove(); });
   tpl.content.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
@@ -160,6 +162,25 @@ function openPicture(src: string, from: HTMLElement) {
   d.addEventListener('click', () => void v.shut());
   d.addEventListener('close', () => { d.remove(); from.focus({ preventScroll: true }); });
   void v.open();
+}
+
+/* ---------- several pictures in one post: a row the browser scrolls, with its place said ---------- */
+let rows = false;
+function wireCarousels(): void {
+  if (rows) return; rows = true;
+  const at = (row: HTMLElement) => Math.round(Math.abs(row.scrollLeft) / Math.max(1, row.clientWidth));
+  document.addEventListener('scroll', (e) => {
+    const row = e.target as HTMLElement; if (!(row instanceof HTMLElement) || !row.matches('[data-car-row]')) return;
+    const car = row.parentElement!, i = at(row), n = row.children.length;
+    if (car.dataset.at === String(i)) return; car.dataset.at = String(i);
+    car.querySelector('[data-car-n]')!.textContent = `${i + 1}/${n}`;
+    car.querySelectorAll<HTMLButtonElement>('[data-car-go]').forEach((b) => { b.hidden = b.dataset.carGo === '1' ? i === n - 1 : i === 0; });
+  }, { capture: true, passive: true });
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest?.<HTMLElement>('[data-car-go]'); if (!b) return;
+    const row = b.parentElement!.querySelector<HTMLElement>('[data-car-row]')!;
+    row.scrollTo({ left: (at(row) + Number(b.dataset.carGo)) * row.clientWidth, behavior: glide() });
+  });
 }
 
 /* ---------- following ---------- */
@@ -531,6 +552,7 @@ function bindComposer(sheet: HTMLDialogElement) {
 
 /** Wire everything feed-shaped on this page. Safe to call again after the page changes. */
 export function initFeed(): void {
+  wireCarousels();
   wirePlayer();
   document.querySelectorAll<HTMLElement>('[data-feed]').forEach((root) => { bindList(root); bindTabs(root); });
   document.querySelectorAll<HTMLElement>('[data-comments]').forEach(bindComments);

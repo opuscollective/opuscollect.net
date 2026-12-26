@@ -20,9 +20,10 @@ if (!(await servicesReady(env))) return new Response(null, { status: 404 });
 const tabRaw = Astro.url.searchParams.get('tab');
 const tab = tabRaw === 'opportunities' || tabRaw === 'projects' ? tabRaw : 'services';
 const catRaw = Astro.url.searchParams.get('cat');
+const by = (Astro.url.searchParams.get('by') ?? '').slice(0, 40);
 const cat = isCategory(catRaw) ? catRaw : '';
 const [services, opps, projects] = await Promise.all([
-  tab === 'services' ? browseServices(env, user, { category: cat }) : Promise.resolve([]),
+  tab === 'services' ? browseServices(env, user, { category: cat, by: by || undefined }) : Promise.resolve([]),
   tab === 'opportunities' ? browseOpportunities(env, user, { category: cat }) : Promise.resolve([]),
   listMyProjects(env, user),
 ]);

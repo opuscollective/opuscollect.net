@@ -6,6 +6,7 @@
 import { esc } from './html.ts';
 import { stillPath } from './highlights.ts';
 import { postVideo, strokes, type EntryLike } from './feed-html.ts';
+import { sayTile } from './say-tile.ts';
 import { soundArtUrl } from './sound-art.ts';
 
 const ic = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -43,8 +44,8 @@ export function postTile(e: EntryLike, o: { from: string; pinned?: boolean; eage
   } else if (p.ref) {
     inner = (p.ref.cover ? pic(p.ref.cover) : '') + `<span class="pt__f"><b>${esc(p.ref.title)}</b><small>${esc(p.ref.sub)}</small></span>`; what = p.ref.title; tone = p.ref.cover ? ' pt--shade' : ' pt--say';
   } else {
-    const n = p.body.trim().length;
-    inner = `<span class="pt__say" data-n="${n < 60 ? 'l' : n < 180 ? 'm' : 's'}" dir="auto">${esc(p.body.trim())}</span>`; what = 'Post'; tone = ' pt--say';
+    const s = sayTile(p.body, p.id);
+    inner = `<span class="pt__say" data-n="${s.step}" dir="auto"><span>${s.lead ? `<b>${esc(s.lead)}</b>` : ''}${esc(s.rest)}</span></span>`; what = 'Post'; tone = ` pt--say pt--l${s.light}`;
   }
   if (o.pinned) top.push('pin');
   const said = p.body.trim() && what !== 'Post' ? ': ' + words(p.body, 80) : what === 'Post' ? ': ' + words(p.body, 110) : '';
@@ -74,7 +75,7 @@ export interface WorkTile {
   controls?: Control[]; eager?: boolean;
 }
 export function workTile(t: WorkTile): string {
-  const img = t.cover ? `<img class="pt__i${t.play ? ' hl__img' : ''}" src="${esc(t.cover)}" alt="" loading="${t.eager ? 'eager' : 'lazy'}" decoding="async" />` : `<span class="pt__say pt__say--t" aria-hidden="true">${esc(t.title)}</span>`;
+  const img = t.cover ? `<img class="pt__i${t.play ? ' hl__img' : ''}" src="${esc(t.cover)}" alt="" loading="${t.eager ? 'eager' : 'lazy'}" decoding="async" />` : `<span class="pt__say pt__say--t" aria-hidden="true"><span>${esc(t.title)}</span></span>`;
   const pic = `<span class="pt__p">${img}${marks([t.mark, t.pinned ? 'pin' : 'none'])}</span>`;
   const text = !t.title ? '' : `<span class="pt__t"><b class="hl__t">${esc(t.title)}</b>${t.part ? `<span class="pt__r">${esc(t.part)}</span>` : ''}${t.line ? `<small>${esc(t.line)}</small>` : ''}</span>`;
   const label = [t.pinned ? 'Pinned' : '', t.title || t.label, t.part, t.line].filter(Boolean).join(', ');

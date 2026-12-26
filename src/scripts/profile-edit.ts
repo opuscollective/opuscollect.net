@@ -123,12 +123,6 @@ export function initProfileEdit(): void {
       v.dataset.aud = a; $<HTMLInputElement>('[data-vis-s]', v)!.checked = a !== 'me'; b.hidden = a === 'me'; b.textContent = a === 'connections' ? 'Connections' : 'Everyone';
     });
   }
-  function paintBirth() {
-    const b = state.identity.birth;
-    $$('[data-needs]').forEach((r) => { r.hidden = r.dataset.needs === 'year' ? !b?.year : !b; });
-    const s = $('[data-b-say]'); if (s) s.textContent = b ? new Intl.DateTimeFormat(navigator.language.startsWith('en') ? navigator.language : 'en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(Date.UTC(2024, b.month - 1, b.day)) : '';
-    $('[data-implied]')!.hidden = !state.identity.yearImplied;
-  }
   function paintBanner() {
     const { look } = state.identity.facts, box = $('[data-bn]')!, img = $<HTMLImageElement>('[data-bn-img]', box)!, dim = $('[data-bn-dim]', box)!, src = box.dataset.src;
     img.hidden = dim.hidden = !src; if (src) { if (img.getAttribute('src') !== src) img.src = src; img.style.cssText = bannerStyle(state.identity.page.bannerY, look); dim.style.opacity = String(look.dim / 100); }
@@ -142,11 +136,11 @@ export function initProfileEdit(): void {
     $<HTMLInputElement>('[name="light"][value="' + (state.identity.facts.look.light === 'none' ? 'none' : 'auto') + '"]')!.checked = true;
     const y = $<HTMLInputElement>('[data-since-input]'); if (y) { y.value = String(state.identity.page.since || ''); }
     document.querySelectorAll<HTMLElement>('[data-genre]').forEach((g) => g.setAttribute('aria-pressed', String(state.profile.genres.includes(g.dataset.genre!)))); paintGenres();
-    paintVis(); paintBirth(); paintBanner();
+    paintVis(); paintBanner();
   }
   /** After a save: only what follows from it. A field being typed in is never touched. */
   function settle(sent: Patch) {
-    if ('birth' in sent || 'vis' in sent) paintBirth();
+    if ('birth' in sent || 'vis' in sent)
     if ('vis' in sent) paintVis();
     if ('handle' in sent) document.querySelector<HTMLAnchorElement>('[data-view]')!.href = '/' + state.profile.handle;
     if ('displayName' in sent) window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { name: state.profile.displayName } }));

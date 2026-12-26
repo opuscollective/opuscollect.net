@@ -1,5 +1,5 @@
 /**
- * Profile Sound: the one thing in the profile header that plays.
+ * The profile header: Profile Sound, the one thing in it that plays, and the lines that open in place ("and 3 more").
  * Runs again on every visit (soft navigation) and keeps nothing at module scope.
  */
 import type { HeaderSound } from '@/lib/profile-header';
@@ -10,6 +10,13 @@ interface Player { play(t: Omit<HeaderSound, 'ask'>): void; toggle(): void; stat
 export function initProfileHeader() {
   const hd = document.querySelector<HTMLElement>('.pf-hd');
   if (!hd) return;
+
+  // ----- "and 3 more": the rest of the links, or of the groups, right where the line is -----
+  hd.querySelectorAll<HTMLButtonElement>('[data-ln-more]').forEach((b) => b.addEventListener('click', () => {
+    const row = b.closest<HTMLElement>('.pf-ln__links, .pf-ln__orgs'); if (!row) return;
+    row.classList.add('is-open'); b.hidden = true;
+    [...row.querySelectorAll<HTMLElement>('.pf-ln__x a, .soc a')].find((a) => a.offsetParent)?.focus({ preventScroll: true });
+  }));
 
   // ----- Profile Sound: starts only on a press, in the player that keeps playing -----
   const snd = hd.querySelector<HTMLButtonElement>('[data-psound]');

@@ -22,6 +22,8 @@ async function run(w) {
   const change = async (f) => { const r = p.waitForResponse((r) => r.url().endsWith('/api/profile/identity') && r.request().method() === 'POST', { timeout: 8000 }).catch(() => null); await f(); await r; await p.waitForTimeout(60); };
   const press = (s) => p.locator(s).evaluate((e) => e.click());
   await p.goto(BASE + '/account/profile'); await p.waitForTimeout(500);
+  // What the profile no longer shows is kept, closed, at the foot.
+  await p.evaluate(() => { document.querySelector('.pe-kept').open = true; });
   t(n('no sideways overflow'), await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const was = await get();
 
@@ -32,18 +34,18 @@ async function run(w) {
   t(n('undo'), (await get()).identity.facts.workingOn === was.identity.facts.workingOn); t(n('undo painted'), await p.inputValue('[data-f="facts.workingOn"]') === was.identity.facts.workingOn);
 
   // One press shows or hides; the words stay; many quick presses end on the last one.
-  await change(() => press('[data-vis="tools"] [data-vis-s]')); await saved();
-  let g = await get(); t(n('hidden'), g.identity.vis.tools === 'me'); t(n('kept while hidden'), g.identity.facts.tools.length === was.identity.facts.tools.length);
-  for (let i = 0; i < 7; i++) await press('[data-vis="tools"] [data-vis-s]'); await p.waitForTimeout(1500);
-  t(n('seven quick presses end on'), (await get()).identity.vis.tools === 'all');
-  await change(() => press('[data-vis="tools"] [data-vis-a]')); t(n('connections only'), (await get()).identity.vis.tools === 'connections');
-  await change(() => press('[data-vis="tools"] [data-vis-a]'));
+  await change(() => press('[data-vis="genres"] [data-vis-s]')); await saved();
+  let g = await get(); t(n('hidden'), g.identity.vis.genres === 'me'); t(n('kept while hidden'), g.identity.facts.tools.length === was.identity.facts.tools.length);
+  for (let i = 0; i < 7; i++) await press('[data-vis="genres"] [data-vis-s]'); await p.waitForTimeout(1500);
+  t(n('seven quick presses end on'), (await get()).identity.vis.genres === 'all');
+  await change(() => press('[data-vis="genres"] [data-vis-a]')); t(n('connections only'), (await get()).identity.vis.genres === 'connections');
+  await change(() => press('[data-vis="genres"] [data-vis-a]'));
 
   // Two changes while a slow save is on its way both arrive.
   await p.route('**/api/profile/identity', async (r) => { if (r.request().method() === 'POST') await new Promise((s) => setTimeout(s, 500)); await r.continue(); });
-  await press('[data-vis="rotation"] [data-vis-s]'); await p.waitForTimeout(350); await press('[data-vis="influences"] [data-vis-s]'); await p.waitForTimeout(2200);
-  g = await get(); t(n('overlapping saves'), g.identity.vis.rotation === 'me' && g.identity.vis.influences === 'me'); await p.unroute('**/api/profile/identity');
-  await press('[data-vis="rotation"] [data-vis-s]'); await press('[data-vis="influences"] [data-vis-s]'); await p.waitForTimeout(900);
+  await press('[data-vis="followers"] [data-vis-s]'); await p.waitForTimeout(350); await press('[data-vis="links"] [data-vis-s]'); await p.waitForTimeout(2200);
+  g = await get(); t(n('overlapping saves'), g.identity.vis.followers === 'me' && g.identity.vis.links === 'me'); await p.unroute('**/api/profile/identity');
+  await press('[data-vis="followers"] [data-vis-s]'); await press('[data-vis="links"] [data-vis-s]'); await p.waitForTimeout(900);
 
   // No connection: said, kept, retried.
   await c.setOffline(true); await p.fill('[data-f="facts.philosophy"]', 'Offline words'); await p.waitForTimeout(1300);
@@ -57,11 +59,6 @@ async function run(w) {
   await p.fill('[data-b="year"]', String(new Date().getFullYear() - 10)); await p.fill('[data-b="day"]', '3'); await p.waitForTimeout(1600);
   t(n('under 18 refused'), JSON.stringify((await get()).identity.birth) === JSON.stringify(was.identity.birth));
   await p.selectOption('[data-b="month"]', String(was.identity.birth.month)); await p.fill('[data-b="day"]', String(was.identity.birth.day)); await change(() => p.fill('[data-b="year"]', String(was.identity.birth.year)));
-
-  // Showing both age and birthday asks first.
-  await press('[data-vis="birthday"] [data-vis-s]'); await p.waitForTimeout(400);
-  t(n('both asks'), await p.getByText('Keep one').isVisible()); await p.getByText('Keep one').click(); await p.waitForTimeout(500);
-  t(n('kept one'), (await get()).identity.vis.birthday === 'me' && !(await p.isChecked('[data-vis="birthday"] [data-vis-s]')));
 
   // The username asks first.
   await p.fill('[data-handle]', 'somebody-else'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
