@@ -1,0 +1,10 @@
+---
+/** Who sees one thing: a switch (on or off in one press) and, while on, whether it is for everyone or for connections. */
+import type { Audience, VisKey } from '@/lib/profile-identity';
+interface Props { k: VisKey; a: Audience; name: string; disabled?: boolean }
+const { k, a, name, disabled = false } = Astro.props;
+---
+<span class="pe-v" data-vis={k} data-aud={a}>
+  <button type="button" class="pe-v__a" data-vis-a aria-label={`${name}: who sees it`} hidden={a === 'me'}>{a === 'connections' ? 'Connections' : 'Everyone'}</button>
+  <label class="sw"><input type="checkbox" data-vis-s checked={a !== 'me'} disabled={disabled} aria-label={`Show ${name.toLowerCase()} on your profile`} /><i aria-hidden="true"></i></label>
+</span>

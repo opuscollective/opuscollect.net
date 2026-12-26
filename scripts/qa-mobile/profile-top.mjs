@@ -22,7 +22,7 @@ const measure = () => {
 const jobs = [];
 for (const theme of ['dark', 'light']) for (const w of [320, 360, 390, 430, 768, 1024, 1440, 1920]) jobs.push(async () => {
   const p = await open(w, theme, process.env.STATE);
-  for (const u of ['/' + me, '/producer-test', '/long-test', '/new-test', '/lens-test', '/' + me + '?edit=1']) {
+  for (const u of ['/' + me, '/producer-test', '/long-test', '/new-test', '/lens-test', '/' + me + '?embed=1']) {
     await p.goto('/' === u ? u : u); await p.waitForTimeout(250); const m = await p.evaluate(measure), at = `${u} ${w} ${theme}`;
     ok(at + ': no sideways scroll', m.wide <= 0, m.wide); ok(at + ': the name beside the picture', m.beside); ok(at + ': edge to edge', m.full && m.top); ok(at + ': nothing overlaps', !m.clash); ok(at + ': nothing off the screen', !m.off);
   }

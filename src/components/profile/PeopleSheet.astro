@@ -1,0 +1,17 @@
+---
+/** The people behind Connections and Mutuals on a profile, in one sheet (src/scripts/profile-people.ts). */
+import '@/styles/profile-people.css';
+---
+<dialog class="sheet ppl" data-people-dlg aria-labelledby="ppl-t">
+  <div class="sheet__head"><h2 id="ppl-t" data-ppl-t></h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close">×</button></div>
+  <div class="sheet__body">
+    <div class="tabs ppl__tabs" role="tablist" aria-label="Lists" data-ppl-tabs hidden></div>
+    <input class="input ppl__q" type="search" placeholder="Search" aria-label="Search people" autocomplete="off" maxlength="60" data-ppl-q hidden />
+    <ul class="ppl__l" role="list" data-ppl-l></ul><div data-ppl-s></div><button type="button" class="btn-app btn-app--ghost btn-app--sm ppl__m" data-ppl-m hidden>Show more</button>
+    <a class="ppl__all" href="/network" data-ppl-all hidden>Who’s online, and blocked members</a>
+  </div>
+</dialog>
+<script>
+  import { initProfilePeople } from '@/scripts/profile-people';
+  initProfilePeople();
+</script>

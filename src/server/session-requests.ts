@@ -10,6 +10,7 @@ import { SESSION_TYPE_KEYS, mayRequest, typeLabel } from '@/lib/availability';
 import { cells, formatSlot, localDay, tzAbbr } from '@/lib/booking-time';
 import { MAX_AHEAD_DAYS, MIN_LEAD_MS, actionsFor, expiryFor, isLapsed, nextRequest, stateFor, statusLabel, type RequestAction, type RequestRow, type RequestStatus, type RowState } from '@/lib/session-requests';
 import type { FutureItem } from '@/lib/future';
+import { mayOpen } from './identity';
 import { getAvailability, slotsFor } from './availability';
 import { isBlockedEitherWay, relationship } from './connections';
 import { notify, settleNotice } from './notify';
@@ -71,6 +72,8 @@ export async function createRequest(env: Env, user: SessionUser, body: Record<st
   const owner = await db.prepare("SELECT owner_user_id AS id, display_name, place_id FROM profiles WHERE handle = ? AND kind = 'musician' AND status = 'published'").bind(handle).first<{ id: string; display_name: string; place_id: string | null }>();
   if (!owner || owner.id === user.id) throw new HttpError(404, 'That member isn’t taking requests.');
   if (await isBlockedEitherWay(db, user.id, owner.id)) throw new HttpError(404, 'That member isn’t taking requests.');
+  // Hours kept from this person are not answered for either: the same words as for someone who takes no requests.
+  if (!(await mayOpen(env, owner.id, user.id, 'availability'))) throw new HttpError(403, 'They aren’t taking session requests right now.');
   const a = await getAvailability(env, owner.id);
   const rel = await relationship(db, user.id, owner.id);
   const may = a.status === 'off' ? null : mayRequest(a.status, { isConnection: rel.state === 'connected' });

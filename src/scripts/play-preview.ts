@@ -15,7 +15,7 @@ const tell = (b: HTMLElement | null, playing: boolean, url = '') => b?.dispatchE
 const stop = () => { audio?.pause(); const was = current; current?.removeAttribute('data-playing'); current = null; tell(was, false); };
 
 /** Finds a work's clip and remembers the answer: an address, '' or null when the catalogue has none, undefined when it could not be asked. */
-async function find(id: string): Promise<string | null | undefined> {
+export async function find(id: string): Promise<string | null | undefined> {
   if (known.has(id)) return known.get(id);
   try {
     const r = await fetch('/api/works/preview?id=' + encodeURIComponent(id));

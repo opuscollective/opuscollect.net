@@ -145,6 +145,8 @@ function cleanLinks(input: unknown): Partial<Record<LinkKey, string>> {
 }
 
 /** Saves only the member's social links (Customize page). A bare @handle is expanded, unknown hosts are dropped. */
+/** The links, cleaned; a refused one says so before anything else is written. */
+export const checkLinks = (input: unknown) => { try { return cleanLinks(input); } catch (e) { throw e instanceof HttpError ? new HttpError(e.status, e.message, 'socials') : e; } };
 export async function saveLinks(db: D1Database, profileId: string, input: unknown) {
   const links = cleanLinks(input);
   await db.prepare('UPDATE profiles SET links = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(links), now(), profileId).run();
@@ -171,8 +173,8 @@ export async function saveExtras(db: D1Database, user: SessionUser, body: { cred
 }
 
 /** Settings > Profile visibility: city shown or not, on the map, in World. Publishing goes through publishProfile / unpublish. */
-export async function saveVisibility(db: D1Database, user: SessionUser, body: { locationVisibility?: unknown; showOnMap?: unknown; inWorld?: unknown; unpublish?: unknown }) {
-  await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
+export async function saveVisibility(db: D1Database, user: SessionUser, body: { locationVisibility?: unknown; showOnMap?: unknown; inWorld?: unknown; unpublish?: unknown }, opts: { counted?: boolean } = {}) {
+  if (!opts.counted) await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
   const p = await getMyProfile(db, user.id);
   if (!p) throw new HttpError(404, 'Set up your profile first.');
   const vis = toVisibility(body.locationVisibility, p.locationVisibility);
@@ -184,9 +186,10 @@ export async function saveVisibility(db: D1Database, user: SessionUser, body: { 
   return { locationVisibility: vis, showOnMap: map, inWorld: typeof body.inWorld === 'boolean' ? body.inWorld : p.inWorld, status };
 }
 
-export async function saveProfile(env: Env, user: SessionUser, body: SaveInput) {
+/** `counted`: the caller has its own rate limit (autosave, src/server/identity.ts). */
+export async function saveProfile(env: Env, user: SessionUser, body: SaveInput, opts: { counted?: boolean } = {}) {
   const db = env.DB;
-  await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
+  if (!opts.counted) await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
   const existing = await getMyProfile(db, user.id);
 
   const displayName = str(body.displayName, 80);
