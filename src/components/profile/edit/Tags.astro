@@ -1,0 +1,10 @@
+---
+/** A few short words as removable chips. Enter, a comma or leaving the field adds what was typed. */
+interface Props { name: string; label: string; values: { v: string; t: string }[]; max: number; len: number; ideas?: { v: string; t: string }[]; closed?: boolean; placeholder: string }
+const { name, label, values, max, len, ideas = [], closed = false, placeholder } = Astro.props;
+---
+<div class="pe-tags" data-tags={name} data-max={max} data-closed={closed ? '' : undefined}>
+  <ul role="list" data-tags-l>{values.map((x) => <li data-v={x.v}><span>{x.t}</span><button type="button" aria-label={'Remove ' + x.t}>×</button></li>)}</ul>
+  <input type="text" maxlength={len} aria-label={'Add to ' + label.toLowerCase()} placeholder={placeholder} list={ideas.length ? `pe-${name}` : undefined} autocomplete="off" enterkeyhint="done" hidden={values.length >= max} />
+  {ideas.length > 0 && <datalist id={`pe-${name}`}>{ideas.map((x) => <option value={x.t} data-v={x.v}></option>)}</datalist>}
+</div>

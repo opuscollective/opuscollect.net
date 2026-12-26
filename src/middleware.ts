@@ -73,8 +73,10 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const res = await next();
   res.headers.set('x-content-type-options', 'nosniff');
   if (!res.headers.has('referrer-policy')) res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-  // Two playgrounds show their own screens in frames: those pages alone, on previews and local builds, from this site only.
-  const framed = (ctx.url.pathname === '/lab/identity/frame' || ctx.url.pathname === '/lab/interactions/stage') && labOpen(ctx.url.pathname, ctx.request.method, env?.SITE_ENV);
+  // Nobody may frame Opus. Opus frames its own pages in three places, from this site only: a member's own profile inside
+  // its editor's preview, and the screens of two playgrounds (previews and local builds).
+  const framed = (ctx.routePattern === '/[handle]' && ctx.url.searchParams.get('embed') === '1')
+    || ((ctx.url.pathname === '/lab/identity/frame' || ctx.url.pathname === '/lab/interactions/stage') && labOpen(ctx.url.pathname, ctx.request.method, env?.SITE_ENV));
   res.headers.set('x-frame-options', framed ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('permissions-policy', 'camera=(), microphone=(self), geolocation=(self)');
   if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');

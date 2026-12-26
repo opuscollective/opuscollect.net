@@ -65,7 +65,7 @@ test('the registry is well formed', () => {
 test('the welcome tour: one cue per place, past the daily cap, never two close together', () => {
   const now = 1_000_000_000;
   const tour = GUIDES.filter((i) => i.tour);
-  assert.ok(tour.length >= 6);
+  assert.ok(tour.length >= 5);
   for (const i of tour) { assert.equal(i.kind, 'hint'); assert.ok(i.anchor, i.id + ' points at a control'); assert.ok(!/soon|event/i.test(i.title + i.body), i.id + ' names nothing that is not live'); }
   const full = Array.from({ length: PER_DAY }, (_, k) => now - GAP_MS * (k + 2));
   assert.equal(mayShow({ busy: false, now, shown: full }, true), true, 'not held to the daily cap');

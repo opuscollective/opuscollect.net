@@ -3,7 +3,8 @@
  * they both appear on. Real rows only; empty when there is no overlap. Never cached publicly.
  */
 import { hiddenOwners } from './directory';
-import { connectionsShown, getPageConfig } from './page-config';
+import { mayOpen } from './identity';
+import { connectionsShown } from './page-config';
 import { mediaUrl } from './profiles';
 
 export interface Overlap {
@@ -39,17 +40,17 @@ export async function mutualCounts(env: Env, people: { userId: string; profileId
 }
 
 /**
- * Mutual connections follow the same rules as the profile's Connections (connection-faces.ts): the member can switch them
- * off, and then nobody is sent a name or a count; people whose access has ended or who are blocked either way are left out.
+ * Mutual connections follow the same rules as the profile's Connections (connection-faces.ts): the member says who
+ * sees them, and nobody else is sent a name or a count; people whose access has ended or who are blocked either way are left out.
  */
 export async function overlap(env: Env, viewerId: string, of: { userId: string; profileId: string }, /** The most mutual connections named. */ faceMax = 5): Promise<Overlap> {
   const db = env.DB, ownerId = of.userId;
   if (!viewerId || !ownerId || viewerId === ownerId) return NO_OVERLAP;
   const both = `WITH mine AS (SELECT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'),
       theirs AS (SELECT CASE WHEN requester_id = ?2 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?2 OR addressee_id = ?2) AND status = 'accepted')`;
-  const [link, page, hidden, known, works] = await Promise.all([
+  const [link, open, hidden, known, works] = await Promise.all([
     db.prepare("SELECT 1 FROM connections WHERE status = 'accepted' AND ((requester_id = ?1 AND addressee_id = ?2) OR (requester_id = ?2 AND addressee_id = ?1))").bind(viewerId, ownerId).first(),
-    getPageConfig(env.WAITLIST, of.profileId),
+    mayOpen(env, ownerId, viewerId, 'connections'),
     hiddenOwners(env, viewerId),
     db.prepare(`${both} SELECT DISTINCT mine.u, p.handle, p.display_name, p.photo_key FROM mine JOIN theirs USING (u)
         LEFT JOIN profiles p ON p.owner_user_id = mine.u AND p.kind = 'musician' AND p.status = 'published'
@@ -62,7 +63,7 @@ export async function overlap(env: Env, viewerId: string, of: { userId: string; 
         AND (r.owner_user_id = ?2 OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ?2 AND c.status = 'confirmed'))
       ORDER BY coalesce(r.release_date, '') DESC LIMIT 6`).bind(viewerId, ownerId).all<{ id: string; title: string; cover_key: string | null; release_date: string | null }>(),
   ]);
-  const shown = page.hide.includes('connections') || hidden.has(ownerId) ? [] : known.results.filter((k) => !hidden.has(k.u));
+  const shown = !open || hidden.has(ownerId) ? [] : known.results.filter((k) => !hidden.has(k.u));
   return {
     connected: !!link,
     mutualCount: new Set(shown.map((k) => k.u)).size,

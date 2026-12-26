@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { MAX_CITIES, getPageConfig, savePageConfig } from '@/server/page-config';
+import { MAX_CITIES } from '@/server/page-config';
+import { getMemberPage, saveMemberPage } from '@/server/identity';
 import { getMyProfile } from '@/server/profiles';
 import { homeMetroOf } from '@/server/progress';
 import { PLACE_BY_ID } from '@/data/places';
@@ -21,7 +22,7 @@ export const GET: APIRoute = async ({ locals }) => {
     const env = locals.runtime.env;
     const p = await getMyProfile(env.DB, locals.user.id);
     if (!p) return json({ signedIn: true, home: null, away: null, cities: [] });
-    const page = await getPageConfig(env.WAITLIST, p.id);
+    const page = await getMemberPage(env, p.id);
     return json(view(homeMetroOf(p.placeId), page.away, page.cities, p.displayName));
   } catch (e) { return fail(e); }
 };
@@ -37,7 +38,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const body = (await readJson(request)) as { action?: unknown; city?: unknown };
     const city = typeof body.city === 'string' && PLACE_BY_ID.get(body.city)?.kind === 'metro' ? body.city : null;
     const home = homeMetroOf(p.placeId);
-    const page = await getPageConfig(env.WAITLIST, p.id);
+    const page = await getMemberPage(env, p.id);
     const cities = new Set(page.cities);
     let away = page.away;
     if (body.action === 'home') away = '';
@@ -47,7 +48,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     else if (body.action === 'remove') { cities.delete(city); if (away === city) away = ''; }
     else throw new HttpError(400, 'Unknown action.');
     if (cities.size > MAX_CITIES) throw new HttpError(400, `You can mark up to ${MAX_CITIES} cities.`);
-    const saved = await savePageConfig(env.WAITLIST, p.id, { ...page, away, cities: [...cities] });
+    const saved = await saveMemberPage(env, p.id, { away, cities: [...cities] });
     return json(view(home, saved.away, saved.cities, p.displayName));
   } catch (e) { return fail(e); }
 };

@@ -12,14 +12,14 @@ import '@/styles/profile-top.css';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import { nameSize } from '@/lib/profile-stage';
 
-export interface Stat { n: number; label: string; href?: string; tab?: string; sheet?: string }
+export interface Stat { n: number; label: string; href?: string; tab?: string; sheet?: string; /** Opens the people behind it (PeopleSheet.astro). */ people?: 'connections' | 'mutuals'; /** Only its owner sees this number. */ only?: boolean }
 interface Props {
   name: string; handle: string; pid?: string;
   verified?: boolean;
   /** Their photo, else the artwork of a release of theirs. */
   face: { src: string; art?: boolean } | null;
   /** `banner`: their own picture, sharp. `light`: artwork or their photo as soft light, for someone with no banner. */
-  stage: { kind: 'banner'; src: string; y: number } | { kind: 'light'; src: string } | null;
+  stage: { kind: 'banner'; src: string; /** How its owner framed it (bannerStyle in profile-look.ts). */ style: string; /** 0 to 70: how much they darkened it. */ dim?: number } | { kind: 'light'; src: string } | null;
   roles: string[];
   place?: { label: string; href?: string; title?: string } | null;
   stats?: Stat[];
@@ -29,28 +29,31 @@ interface Props {
   note?: string;
   bio?: string; bioKind?: 'bio' | 'tagline';
   own?: boolean;
+  /** The editor's own preview: empty places are drawn, and what can be pressed is marked. */
+  canvas?: boolean;
 }
-const { name, handle, pid, verified, face, stage, roles, place, stats = [], status, statuses = [], note, bio = '', bioKind = 'bio', own } = Astro.props;
+const { name, handle, pid, verified, face, stage, roles, place, stats = [], status, statuses = [], note, bio = '', bioKind = 'bio', own, canvas } = Astro.props;
+const ed = (k: string) => (canvas ? k : undefined);
 const LONG = 170;
 const cut = name.trim().lastIndexOf(' ') + 1, first = name.trim().slice(0, cut), last = name.trim().slice(cut);
 const chev = '<svg class="pf-av__c" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
 ---
 {stage && (
-  <div class:list={['pf-bn', { 'pf-bn--light': stage.kind === 'light' }]} data-stage aria-hidden="true">
+  <div class:list={['pf-bn', { 'pf-bn--light': stage.kind === 'light' }]} data-stage data-dim={stage.kind === 'banner' && stage.dim ? stage.dim : undefined} aria-hidden="true">
     {stage.kind === 'banner'
-      ? <><i style={`background-image:url("${encodeURI(stage.src)}")`}></i><img src={stage.src} alt="" width="1600" height="700" decoding="async" fetchpriority="high" style={`object-position:50% ${stage.y}%`} /></>
+      ? <><i style={`background-image:url("${encodeURI(stage.src)}")`}></i><img src={stage.src} alt="" width="1600" height="700" decoding="async" fetchpriority="high" style={stage.style} />{!!stage.dim && <span class="pf-bn__dim" style={`opacity:${stage.dim / 100}`}></span>}</>
       : <i style={`background-image:url("${encodeURI(stage.src)}")`}></i>}
   </div>
 )}
-<div class="pf-air" data-stage-air></div>
+<div class="pf-air" data-stage-air data-edit={ed('banner')}>{canvas && stage?.kind !== 'banner' && <span class="pf-air__add">Add a banner</span>}</div>
 <header class:list={['pf-hd', own ? 'is-own' : 'is-visit']}>
-  <div class:list={['pf-hd__av', { 'is-art': face?.art, 'st-blank': !face }]} data-pid={pid} data-face={pid ? '' : undefined} style={`view-transition-name:pf-${handle}`}>
+  <div class:list={['pf-hd__av', { 'is-art': face?.art, 'st-blank': !face }]} data-pid={pid} data-face={pid ? '' : undefined} data-edit={ed('photo')} style={`view-transition-name:pf-${handle}`}>
     {face
       ? <img src={face.src} alt={face.art ? `Artwork by ${name}` : `Photo of ${name}`} width="160" height="160" decoding="async" fetchpriority={stage?.kind === 'banner' ? 'auto' : 'high'} />
       : <span class="sr-only">No photo yet</span>}
   </div>
   <div class="pf-hd__id">
-    <h1 class="pf-hd__name" data-size={nameSize(name)}>
+    <h1 class="pf-hd__name" data-size={nameSize(name)} dir="auto" data-edit={ed('displayName')}>
       {/* The check belongs to the last word, so on a name of two lines it never stands alone. */}
       {first}<span class="pf-hd__last">{last}{verified && (
         <details class="mp__vf">
@@ -68,9 +71,9 @@ const chev = '<svg class="pf-av__c" viewBox="0 0 24 24" aria-hidden="true"><path
   {Astro.slots.has('more') && <div class="pf-hd__more"><slot name="more" /></div>}
   {(roles.length > 0 || place) && (
     <div class="pf-hd__what">
-      {roles.length > 0 && <p class="pf-hd__role">{roles.map((r, i) => <>{i > 0 && <Fragment set:html={' <i aria-hidden="true">·</i> '} />}<span>{r}</span></>)}</p>}
+      {roles.length > 0 && <p class="pf-hd__role" data-edit={ed('roles')}>{roles.map((r, i) => <>{i > 0 && <Fragment set:html={' <i aria-hidden="true">·</i> '} />}<span>{r}</span></>)}</p>}
       {place && (
-        <p class="pf-hd__loc">
+        <p class="pf-hd__loc" data-edit={ed('place')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11Z"/><circle cx="12" cy="10" r="2.300"/></svg>
           {place.href ? <a href={place.href} title={place.title}>{place.label}</a> : <span>{place.label}</span>}
         </p>
@@ -82,8 +85,8 @@ const chev = '<svg class="pf-av__c" viewBox="0 0 24 24" aria-hidden="true"><path
       {stats.length > 0 && (
         <ul class="pf-hd__conn" role="list">
           {stats.map((s) => {
-            const inner = <><b>{s.n.toLocaleString('en-US')}</b><span>{s.label}</span></>;
-            return <li>{s.href ? <a href={s.href}>{inner}</a> : s.tab ? <button type="button" data-goto={s.tab}>{inner}</button> : s.sheet ? <button type="button" data-sheet-open={s.sheet} aria-haspopup="dialog">{inner}</button> : <span class="pf-hd__n">{inner}</span>}</li>;
+            const inner = <><b>{s.n.toLocaleString('en-US')}</b><span><i data-word>{s.label}</i>{s.only && <svg class="pf-hd__lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>}</span></>;
+            return <li>{s.href ? <a href={s.href}>{inner}</a> : s.tab ? <button type="button" data-goto={s.tab}>{inner}</button> : s.people ? <button type="button" data-people={s.people} data-of={handle} data-n={s.n} data-own={own ? '' : undefined} title={s.only ? 'Only you see this number' : undefined} aria-haspopup="dialog" aria-label={`${s.n} ${s.label}${s.only ? ', only you see this' : ''}. See who`}>{inner}</button> : s.sheet ? <button type="button" data-sheet-open={s.sheet} aria-haspopup="dialog">{inner}</button> : <span class="pf-hd__n">{inner}</span>}</li>;
           })}
         </ul>
       )}
@@ -100,13 +103,13 @@ const chev = '<svg class="pf-av__c" viewBox="0 0 24 24" aria-hidden="true"><path
       ) : status.as === 'link' ? (
         <a class="pf-st pf-st--b glass glass--liquid" href={status.href}><i class="pf-av__dot" aria-hidden="true"></i>{status.label}</a>
       ) : (
-        <span class="pf-st pf-st--b glass glass--liquid"><i class:list={['pf-av__dot', { 'is-on': status.on }]} aria-hidden="true"></i>{status.label}</span>
+        <span class="pf-st pf-st--b glass glass--liquid" data-edit={ed('availability')}><i class:list={['pf-av__dot', { 'is-on': status.on }]} aria-hidden="true"></i>{status.label}</span>
       ))}
     </div>
   )}
-  {bio && (
-    <div class:list={['pf-hd__bio', { 'is-long': bio.length > LONG }]} data-hbio>
-      <p class:list={{ 'pf-hd__tag': bioKind === 'tagline' }}>{bio}</p>
+  {(bio || canvas) && (
+    <div class:list={['pf-hd__bio', { 'is-long': bio.length > LONG, 'is-empty': !bio }]} data-hbio data-edit={ed(bioKind)}>
+      <p class:list={{ 'pf-hd__tag': bioKind === 'tagline' && !!bio }} dir="auto">{bio || 'Say who you are in a line or two'}</p>
       {bio.length > LONG && <button type="button" class="pf-hd__bmore" data-hbio-more aria-expanded="false">more</button>}
     </div>
   )}

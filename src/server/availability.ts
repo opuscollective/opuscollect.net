@@ -8,6 +8,7 @@ import { cells, isDay, localDay, tzAbbr } from '@/lib/booking-time';
 import { zoneName } from '@/lib/place-tz';
 import { publicClock } from './clock-of';
 import { relationship } from './connections';
+import { mayOpen } from './identity';
 import { hasTable } from './schema';
 import { HttpError, now, str } from './util';
 
@@ -76,6 +77,8 @@ export async function publicAvailability(env: Env, ownerUserId: string, viewerId
   if (a.status === 'off') return null;
   const rel = await relationship(db, viewerId, ownerUserId);
   if (rel.state === 'blocked' || rel.state === 'unavailable') return null;
+  // Kept to connections or to themselves on the profile: not offered anywhere else either.
+  if (!(await mayOpen(env, ownerUserId, viewerId, 'availability'))) return null;
   const t = now();
   const home = await db.prepare("SELECT place_id, location_visibility FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(ownerUserId).first<{ place_id: string | null; location_visibility: string | null }>();
   const base = {

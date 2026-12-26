@@ -7,12 +7,13 @@ function read(bn: HTMLElement, img: HTMLImageElement): void {
   const c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d', { willReadFrequently: true }), w = img.clientWidth, h = bn.clientHeight;
   if (!x || !w || !h || !img.naturalWidth) return;
-  // The same crop the page shows (object-fit: cover, at the height the member chose).
-  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), y = (parseFloat(img.style.objectPosition.split(' ')[1] ?? '50') || 0) / 100;
+  // The same part the page shows: cut to cover, at the place and the zoom the member chose, as dark as they made it.
+  const [px, py] = img.style.objectPosition.split(' ').map((v) => (parseFloat(v) || 0) / 100), zoom = parseFloat(/scale\(([\d.]+)\)/.exec(img.style.transform)?.[1] ?? '1') || 1;
+  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight) * zoom, left = 1 - (Number(bn.dataset.dim) || 0) / 100;
   const sw = w / k, sh = h / k;
-  x.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) * y, sw, sh, 0, 0, N, N);
+  x.drawImage(img, (img.naturalWidth - sw) * (px ?? 0.5), (img.naturalHeight - sh) * (py ?? 0.5), sw, sh, 0, 0, N, N);
   const d = x.getImageData(0, 0, N, N).data;
-  const rows = (from: number, to: number) => { const o: number[] = []; for (let r = Math.floor(from * N); r < Math.min(N, Math.ceil(to * N)); r++) for (let i = 0; i < N; i++) { const p = (r * N + i) * 4; o.push(d[p]! * 0.3 + d[p + 1]! * 0.59 + d[p + 2]! * 0.11); } return o; };
+  const rows = (from: number, to: number) => { const o: number[] = []; for (let r = Math.floor(from * N); r < Math.min(N, Math.ceil(to * N)); r++) for (let i = 0; i < N; i++) { const p = (r * N + i) * 4; o.push((d[p]! * 0.3 + d[p + 1]! * 0.59 + d[p + 2]! * 0.11) * left); } return o; };
   const hd = bn.parentElement!.querySelector<HTMLElement>('.pf-hd')!, box = bn.getBoundingClientRect(), at = (hd.getBoundingClientRect().top - box.top) / h;
   const behind = rows(at, Math.min(1, at + 0.4));
   const dark = shares('dark', pick(behind, 0.94)), light = shares('light', pick(behind, 0.06));
@@ -30,7 +31,7 @@ export function initStage(root: ParentNode = document): void {
       // A tall photograph left where it was put shows its upper part, where the person is; a place the member chose is kept.
       const tall = img.naturalWidth < img.naturalHeight * 1.5;
       bn.toggleAttribute('data-tall', tall);
-      if (tall && img.style.objectPosition.endsWith(' 50%')) img.style.objectPosition = '50% 20%';
+      if (tall && img.style.objectPosition.endsWith(' 50%') && !img.style.transform) img.style.objectPosition = img.style.objectPosition.replace(/ 50%$/, ' 20%');
       try { read(bn, img); } catch { /* a picture this page may not read keeps the safe shares */ }
     };
     if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });

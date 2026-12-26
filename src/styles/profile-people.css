@@ -1,0 +1,17 @@
+/* The people behind the numbers on a profile (PeopleSheet.astro). */
+/* The people behind a number. */
+.ppl__l { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ppl__l li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.ppl__l li > .person { flex: 1; min-width: 0; } .ppl__l li > small { flex: none; color: var(--text-3); font-size: var(--fs-meta); }
+.ppl .sheet__body { min-height: min(320px, 50dvh); }
+.ppl__sk { justify-content: flex-start !important; } .ppl__sk i:first-child { width: 40px; height: 40px; border-radius: 50%; } .ppl__sk i:last-child { width: 45%; height: 14px; border-radius: 4px; }
+.ppl__m { margin-top: 12px; }
+.ppl__tabs { margin-bottom: 12px; } .ppl__tabs[hidden], .ppl__q[hidden] { display: none; }
+.ppl__q { width: 100%; margin-bottom: 12px; }
+.ppl__acts { flex: none; display: flex; align-items: center; gap: 8px; } .ppl__acts:has(> .icon-btn) { gap: 0; margin-right: -12px; } .ppl__acts .icon-btn { width: 44px; height: 44px; color: var(--text-3); }
+.ppl__requests { flex-wrap: wrap; padding-block: 8px; }
+.ppl__msg { flex: 0 0 100%; margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--fill-2); color: var(--text-2); font-size: var(--fs-sub); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.ppl__all { display: flex; align-items: center; min-height: 44px; margin-top: 12px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; } .ppl__all[hidden] { display: none; }
+.ppl a.person:hover .person__t b { text-decoration: none; }
+@media (hover: hover) { .ppl__all:hover { color: var(--text); } }
+@media (max-width: 420px) { .ppl__requests > .ppl__acts { flex: 0 0 100%; order: 3; } .ppl__requests > .ppl__acts .btn-app { flex: 1; } .ppl__requests > .person { flex: 0 0 100% !important; } .ppl__msg { order: 2; } }

@@ -111,6 +111,8 @@ function installModals(): void {
   const proto = HTMLDialogElement.prototype as HTMLDialogElement & { __opus?: boolean };
   if (proto.__opus) return;
   proto.__opus = true;
+  // Reloaded with a dialog open: this step still says so, though nothing is open, and Back would then not close the next one.
+  try { if (history.state?.sheet) { const { sheet: _, ...rest } = history.state; history.replaceState(rest, ''); } } catch { /* sandboxed frame */ }
   const native = proto.showModal;
   addEventListener('beforeunload', () => { leaving = true; });
   addEventListener('pageshow', () => { leaving = false; });

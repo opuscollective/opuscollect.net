@@ -177,7 +177,7 @@ export async function profileReleases(db: D1Database, userId: string): Promise<P
   }));
 }
 
-export interface MadeWith { n: number; people: { name: string; photoKey: string | null; handle?: string | null; role?: string | null }[] }
+export interface MadeWith { n: number; people: { uid?: string; name: string; photoKey: string | null; handle?: string | null; role?: string | null }[] }
 
 /**
  * Who a work was made with: the other Opus members with a confirmed credit on it. This is what only
@@ -197,7 +197,7 @@ export async function madeWith(db: D1Database, releaseIds: string[], exceptUserI
       .all<{ rid: string; uid: string; name: string; photo: string | null; handle: string | null; role: string | null }>();
     for (const x of results) {
       const m = out.get(x.rid) ?? { n: 0, people: [] };
-      m.n++; if (m.people.length < 12) m.people.push({ name: x.name, photoKey: x.photo, handle: x.handle, role: x.role });
+      m.n++; if (m.people.length < 12) m.people.push({ uid: x.uid, name: x.name, photoKey: x.photo, handle: x.handle, role: x.role });
       out.set(x.rid, m);
     }
   } catch { /* fail soft: no line shown */ }

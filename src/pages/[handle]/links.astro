@@ -6,47 +6,44 @@ import { canShowcase, showcasePicks } from '@/lib/showcase';
 import { visibleLabel } from '@/data/places';
 import { getPublicProfile, mediaUrl } from '@/server/profiles';
 import { profileReleases } from '@/server/releases';
-import { getPageConfig } from '@/server/page-config';
+import { identityFor, readIdentity, viewerOf } from '@/server/identity';
 import { RELEASE_KINDS } from '@/data/music';
 import SocialRow from '@/components/profile/SocialRow.astro';
 import { socialLabel } from '@/data/socials';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
-import { memberStats } from '@/server/progress';
-import { resolveTitle } from '@/lib/progress';
 import { pageStyle } from '@/lib/page-style';
 import '@/styles/app.css';
 import '@/styles/profile.css';
+import { revokedOwners } from '@/server/directory';
 export const prerender = false;
 
 const handle = Astro.params.handle ?? '';
 const db = Astro.locals.runtime.env.DB;
 const found = await getPublicProfile(db, handle, Astro.locals.user?.id ?? null);
-if (!found) return Astro.redirect('/world');
+if (!found || (!found.isOwner && (await revokedOwners(Astro.locals.runtime.env)).has(found.ownerId))) return Astro.redirect('/world');
 const { profile: p, isOwner, ownerId } = found;
-const page = await getPageConfig(Astro.locals.runtime.env.WAITLIST, p.id);
-const record = await profileReleases(db, ownerId);
+// Only what this visitor may see: links, location and work follow the member's own choices.
+const identity = await readIdentity(Astro.locals.runtime.env, p), page = identity.page;
+const { can } = identityFor(identity, p, await viewerOf(db, Astro.locals.user?.id, ownerId));
+const record = (await profileReleases(db, ownerId)).filter((x) => can(x.own || x.roles.includes('Primary Artist') ? 'works' : 'credits'));
 const featured = page.featured === 'none' ? null : record.find((x) => x.id === showcasePicks(page, canShowcase(p.verification)).featured) ?? record[0] ?? null;
 const roles = p.primarySpecialty ? allSpecialties(p.primarySpecialty, p.specialties).map((s) => SPECIALTIES[s]?.label).filter(Boolean) : [];
 const where = visibleLabel(p.placeId, p.locationVisibility);
 // Where people listen (and the website) stay full buttons; social profiles are the icon row.
 const LISTEN = new Set(['spotify', 'appleMusic', 'soundcloud', 'youtube', 'bandcamp', 'audiomack', 'website']);
-const socialOnly = Object.fromEntries(Object.entries(p.links).filter(([k]) => !LISTEN.has(k)));
-const buttons = [...page.links, ...Object.entries(p.links).filter(([k, v]) => !!v && LISTEN.has(k)).map(([k, v]) => ({ label: socialLabel(k), url: v as string }))];
+const socialOnly = !can('links') ? {} : Object.fromEntries(Object.entries(p.links).filter(([k]) => !LISTEN.has(k)));
+const buttons = !can('links') ? [] : [...page.links, ...Object.entries(p.links).filter(([k, v]) => !!v && LISTEN.has(k)).map(([k, v]) => ({ label: socialLabel(k), url: v as string }))];
 const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
 const look = pageStyle(page.accent, page.backdrop);
-const stats = await memberStats(db, ownerId, p);
-const title = resolveTitle(page.title, stats);
-const showLevel = !page.hide.includes('journey');
 const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
 ---
 <BaseLayout title={`${p.displayName} · Links`} description={page.tagline || `${p.displayName} on Opus.`} noindex={p.status !== 'published'} image={photo ?? undefined} hideFooter assistant={false} messages={false}>
-  <main class="lk pf" style={`--h:${hue};${look.css}`}>
+  <main class:list={['lk', 'pf']} style={`--h:${hue};${look.css}`}>
     <div class="lk__bd pf-bd" data-backdrop={look.backdrop} aria-hidden="true"></div>
     <div class="lk__col">
       {isOwner && p.status !== 'published' && <p class="lk__draft">Draft preview. Publish your profile to share this link.</p>}
       <div class:list={['lk__photo', { 'st-blank': !photo }]} style={photo ? `background-image:url(${photo})` : ''} role="img" aria-label={p.displayName}></div>
       <h1>{p.displayName}{p.verification === 'verified' && <VerifiedBadge size={18} />}</h1>
-      {title && <p class="lk__rank"><span class="lk__title">{title}</span></p>}
       <p class="lk__sub">{[roles[0], where].filter(Boolean).join(' · ')}</p>
       {page.tagline && <p class="lk__tag">{page.tagline}</p>}
 
@@ -74,9 +71,6 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
   .lk__bd { position: absolute; inset: 0 0 auto; height: 174px; }
   .lk__soc { margin-top: 16px; }
   .lk__soc:empty { display: none; }
-  .lk__rank { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; margin: 6px 0 4px; }
-  .lk__title { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--pf-ink); box-shadow: inset 0 0 0 1px hsl(var(--pf-h) var(--pf-s) 60% / .45); background: var(--pf-soft); }
-  .lk__lv { font-size: 13px; color: var(--text-2); }
   .lk h1 { display: flex; align-items: center; gap: 8px; }
   .lk__btns a:hover { box-shadow: inset 0 0 0 1px var(--pf-ink); }
   .lk__col { position: relative; width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }

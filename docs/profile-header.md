@@ -22,4 +22,4 @@ What was taken from the two references: from Claude, larger and lighter titles, 
 `scripts/qa-mobile/profile-top.mjs` (eight widths, both themes, six pages, the controls), `shell.mjs`, `d1-actions.mjs`. Chromium only. Safari, a real iPhone and the installed app are not verified.
 
 ## Open
-- PR 119 (connections on the profile, needs migration 0053) also changes this header and has to be fitted to it before either ships.
+- Facts, groups, links, sound and the people behind the numbers came from the Edit profile work: `ProfileLines.astro`, `PeopleSheet.astro`, `docs/profile-identity.md`.

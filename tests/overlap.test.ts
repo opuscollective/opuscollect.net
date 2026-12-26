@@ -17,24 +17,28 @@ registerHooks({
 const { mutualCounts, overlap } = await import('../src/server/overlap.ts');
 
 /** A viewer and a member who both know Ada, Ben and Dee, whose access has ended. `blocks` are [blocker, blocked]. */
-function world({ page = {}, blocks = [] as [string, string][] } = {}) {
+function world({ page = {}, blocks = [] as [string, string][], vis = null as Record<string, string> | null, known = true } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE connections (requester_id TEXT, addressee_id TEXT, status TEXT);
     CREATE TABLE blocks (blocker_id TEXT, blocked_id TEXT);
-    CREATE TABLE profiles (id TEXT, owner_user_id TEXT, kind TEXT, status TEXT, handle TEXT, display_name TEXT, photo_key TEXT);
+    CREATE TABLE profiles (id TEXT, owner_user_id TEXT, kind TEXT, status TEXT, handle TEXT, display_name TEXT, photo_key TEXT, location_visibility TEXT);
     CREATE TABLE releases (id TEXT, owner_user_id TEXT, status TEXT, title TEXT, cover_key TEXT, release_date TEXT);
     CREATE TABLE release_credits (release_id TEXT, user_id TEXT, status TEXT);
     INSERT INTO connections VALUES ('viewer','ada','accepted'), ('ada','member','accepted'), ('ben','viewer','accepted'), ('member','ben','accepted'),
-      ('viewer','cy','accepted'), ('cy','member','pending'), ('viewer','member','accepted'),
+      ('viewer','cy','accepted'), ('cy','member','pending'), ${known ? "('viewer','member','accepted')," : ''}
       ('viewer','dee','accepted'), ('dee','member','accepted');
-    INSERT INTO profiles VALUES ('p-ada','ada','musician','published','ada','Ada',NULL), ('p-ben','ben','musician','published','ben','Ben',NULL),
-      ('p-cy','cy','musician','published','cy','Cy',NULL), ('p-dee','dee','musician','published','dee','Dee',NULL);
+    INSERT INTO profiles VALUES ('p-ada','ada','musician','published','ada','Ada',NULL,'city'), ('p-ben','ben','musician','published','ben','Ben',NULL,'city'),
+      ('p-cy','cy','musician','published','cy','Cy',NULL,'city'), ('p-dee','dee','musician','published','dee','Dee',NULL,'city'), ('p-member','member','musician','published','member','Member',NULL,'city');
     INSERT INTO releases VALUES ('r1','member','published','Song',NULL,'2025-01-01');
     INSERT INTO release_credits VALUES ('r1','viewer','confirmed');`);
+  if (vis) {
+    db.exec('CREATE TABLE profile_identity (profile_id TEXT, birth_month INTEGER, birth_day INTEGER, birth_year INTEGER, data TEXT, vis TEXT, page TEXT)');
+    db.prepare('INSERT INTO profile_identity VALUES (?, NULL, NULL, NULL, ?, ?, ?)').run('p-member', '{}', JSON.stringify(vis), '{}');
+  }
   for (const [a, b] of blocks) db.prepare('INSERT INTO blocks VALUES (?, ?)').run(a, b);
   const prepare = (sql: string) => {
     let args: Record<string, string> = {};
-    const plain = sql.replace(/\?(\d)/g, '$a$1');
+    let n = 0; const plain = sql.replace(/\?(\d)/g, '$a$1').replace(/\?/g, () => '$a' + ++n);
     const st = {
       bind: (...v: string[]) => { args = Object.fromEntries(v.map((x, i) => ['a' + (i + 1), x])); return st; },
       all: async () => { const s = db.prepare(plain); s.setAllowUnknownNamedParameters(true); return { results: s.all(args) }; },
@@ -92,4 +96,15 @@ test('suggestions show no count when the settings cannot be read', async () => {
   const env = world();
   env.WAITLIST.get = (async () => { throw new Error('KV'); }) as never;
   assert.equal((await mutualCounts(env, people, links)).size, 0);
+});
+
+test('Connections kept to connections: a stranger gets no mutuals, a connection does', async () => {
+  const vis = { connections: 'connections' };
+  assert.equal((await overlap(world({ vis, known: false }), 'viewer', member)).mutualCount, 0);
+  assert.equal((await overlap(world({ vis }), 'viewer', member)).mutualCount, 2);
+});
+
+test('the audience in the row leads, whatever an older copy of the page settings still says', async () => {
+  assert.equal((await overlap(world({ vis: { connections: 'me' }, page: { hide: [] } }), 'viewer', member)).mutualCount, 0);
+  assert.equal((await overlap(world({ vis: { connections: 'all' }, page: { hide: ['connections'] } }), 'viewer', member)).mutualCount, 2);
 });
