@@ -10,13 +10,13 @@
  */
 ---
 <aside class="sdock" data-sdock hidden aria-label="Your Session">
-  <a class="sdock__main" data-sdock-open href="/world?show=sessions">
+  <a class="sdock__main" data-sdock-open href="/sessions">
     <span class="sdock__k"><i class="live-dot" aria-hidden="true"></i><b data-sdock-k>In Session</b><span data-sdock-time></span></span>
     <span class="sdock__t" data-sdock-title></span>
     <span class="sdock__m"><span class="sdock__faces" data-sdock-faces aria-hidden="true"></span><span data-sdock-n></span></span>
   </a>
   <div class="sdock__acts">
-    <a class="btn-app btn-app--sm sdock__ret" data-sdock-return href="/world?show=sessions">Return</a>
+    <a class="btn-app btn-app--sm sdock__ret" data-sdock-return href="/sessions">Return</a>
     <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-sdock-leave>Leave</button>
   </div>
   <button class="sdock__min" type="button" data-sdock-min aria-expanded="true" aria-label="Minimize Session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
@@ -109,7 +109,7 @@
         draw(null); try { localStorage.removeItem('opus.sdock'); } catch { /* private window */ }
         toast(host ? 'Session ended' : 'You left the session');
         // On the Session's own page, or in Sessions, the page settles on the new state.
-        if (location.pathname === s.href || new URLSearchParams(location.search).get('show') === 'sessions') location.reload();
+        if (location.pathname === s.href) location.reload(); // the Sessions page hears `opus:session-changed` by itself
       } catch (x) { toast((x as Error).message, true); }
       b.removeAttribute('data-busy');
     });
@@ -167,8 +167,6 @@
     html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 114px; }
     html.is-signed-in.has-sdock .rail { height: calc(58px + env(safe-area-inset-bottom)); }
     /* Sessions already opens on the active Session card: no second copy of it in the bar. */
-    html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 58px; }
-    html:has(.world[data-sessions]) .sdock { display: none !important; }
     .is-signed-in .sdock { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
       background: var(--bg); border-top: 1px solid var(--line-faint); }
     .sdock__main { flex: 1; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; min-height: 44px; }

@@ -124,11 +124,6 @@ function shell(doc: Document, url: URL): void {
   const pair = (sel: string) => { const a = [...document.querySelectorAll(sel)], b = [...doc.querySelectorAll(sel)]; return a.length === b.length ? a.map((el, i) => [el, b[i]!] as const) : []; };
   dispatchEvent(new CustomEvent('opus:rail', { detail: url.pathname })); // narrow in Messages and World, the member's own choice elsewhere
   for (const [a, b] of pair('#app-rail a')) { const c = b.getAttribute('aria-current'); if (c) a.setAttribute('aria-current', c); else a.removeAttribute('aria-current'); }
-  // Sessions is World's page with ?show=sessions, a static file that always says World: the bar is told here, before anything is drawn.
-  if (url.searchParams.get('show') === 'sessions' && document.querySelector('#app-rail a[href="/world"][aria-current]')) {
-    document.querySelector('#app-rail a[href="/world"]')!.removeAttribute('aria-current');
-    document.querySelector('#app-rail [data-rail-sessions]')?.setAttribute('aria-current', 'page');
-  }
   for (const [a, b] of pair('[data-mtop] [data-mtop-back], [data-mtop] [data-mtop-me], [data-mtop] .mtop__t')) {
     (a as HTMLElement).hidden = (b as HTMLElement).hidden;
     for (const n of ['href', 'data-label']) { const v = b.getAttribute(n); if (v !== null) a.setAttribute(n, v); }

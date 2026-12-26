@@ -115,7 +115,7 @@ export const BLUEPRINT: readonly Goal[] = [
   { key: 'craft', label: 'Improve My Craft', line: 'Make more, and hear more honest ears on it.', steps: [
     { text: 'Upload something unfinished and say what you want to hear about.', label: 'Upload a sound', path: '/sounds/new' },
     { text: 'Listen to someone else’s work in progress and tell them what works.', label: 'Explore Sounds', path: '/sounds' },
-    { text: 'Sit in with people better than you.', label: 'See Sessions', path: '/world?show=sessions' },
+    { text: 'Sit in with people better than you.', label: 'See Sessions', path: '/sessions' },
   ] },
   { key: 'people', label: 'Find Collaborators', line: 'Look for the missing piece, then make something small together.', steps: [
     { text: 'Search by what you need, like “mixing engineer in Atlanta”.', label: 'Search', path: '/search' },

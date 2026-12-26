@@ -20,7 +20,7 @@ const lit = (p) => p.evaluate(() => [...document.querySelectorAll('#app-rail [ar
 const only = process.argv[2], jobs = []; // an argument runs the checks whose text holds it
 
 // Every main screen at six widths: nothing wider than the screen, five places, a 44px target each.
-const PAGES = ['/account/world', '/search', '/world', '/world?show=sessions', '/me', '/sounds', '/account', '/account/yours', '/messages', '/network', '/works/mine', '/account/profile', '/account/availability', '/sounds/new', '/sessions/new'];
+const PAGES = ['/account/world', '/search', '/world', '/sessions', '/me', '/sounds', '/account', '/account/yours', '/messages', '/network', '/works/mine', '/account/profile', '/account/availability', '/sounds/new', '/sessions/new'];
 for (const [w, h] of [[320, 568], [375, 667], [390, 844], [393, 852], [414, 896], [430, 932]]) jobs.push(async () => {
   const { c, p } = await at(PAGES[0], { w, h, theme: w === 375 || w === 414 ? 'light' : 'dark' });
   for (const u of PAGES) {

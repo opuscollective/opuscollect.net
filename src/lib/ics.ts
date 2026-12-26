@@ -1,7 +1,7 @@
 /** iCalendar (.ics) feed for a member's Future. Pure: no database, no imports, so tests can run it directly. */
-export interface IcsItem { id: string; title: string; detail: string; day: string | null; at: number; href: string; kind: string }
+export interface IcsItem { id: string; title: string; detail: string; day: string | null; at: number; href: string; kind: string; /** When it ends, where that is known. */ end?: number }
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n?|\n/g, '\\n');
 /** RFC 5545 line folding at 75 octets (counted as characters, which is safe for the ASCII-heavy lines we write). */
 const fold = (l: string) => l.length <= 74 ? l : l.slice(0, 74) + '\r\n' + l.slice(74).match(/.{1,73}/g)!.map((x) => ' ' + x).join('\r\n');
 const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -14,7 +14,7 @@ export function buildIcs(items: IcsItem[], origin: string, now = Date.now()): st
   for (const i of items) {
     if (!i.day && !i.at) continue;
     L.push('BEGIN:VEVENT', `UID:${i.id}@opuscollect.net`, `DTSTAMP:${utc(now)}`);
-    if (i.at > 0 && i.kind !== 'release') L.push(`DTSTART:${utc(i.at)}`, `DTEND:${utc(i.at + (i.kind === 'event' ? 2 : 1) * 3_600_000)}`);
+    if (i.at > 0 && i.kind !== 'release') L.push(`DTSTART:${utc(i.at)}`, `DTEND:${utc(i.end && i.end > i.at ? i.end : i.at + (i.kind === 'event' ? 2 : 1) * 3_600_000)}`);
     else L.push(`DTSTART;VALUE=DATE:${dateOnly(i.day!)}`, `DTEND;VALUE=DATE:${nextDay(i.day!)}`);
     L.push(`SUMMARY:${esc(i.title)}`, `DESCRIPTION:${esc([i.detail, new URL(i.href, origin).href].filter(Boolean).join('\n'))}`, `URL:${new URL(i.href, origin).href}`, 'END:VEVENT');
   }

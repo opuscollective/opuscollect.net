@@ -98,6 +98,10 @@ test('suggestions show no count when the settings cannot be read', async () => {
   assert.equal((await mutualCounts(env, people, links)).size, 0);
 });
 
+test('suggestions follow the audience in the row, not the older switch', async () => {
+  assert.deepEqual([...(await mutualCounts(world({ vis: { connections: 'connections' }, page: { hide: [] } }), people, links))], [['other', 1]]);
+});
+
 test('Connections kept to connections: a stranger gets no mutuals, a connection does', async () => {
   const vis = { connections: 'connections' };
   assert.equal((await overlap(world({ vis, known: false }), 'viewer', member)).mutualCount, 0);

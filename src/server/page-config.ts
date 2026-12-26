@@ -103,17 +103,6 @@ export async function getPageConfig(kv: KVNamespace | undefined, profileId: stri
   try { return cleanPage(JSON.parse((await kv.get(`page:${profileId}`)) ?? '{}'), sections); } catch { return fallback; }
 }
 
-/**
- * Of these profiles, the ones whose Connections may be used in front of other members. A page's settings that could not
- * be read count as switched off, so a failed read never shows what someone hid.
- */
-export async function connectionsShown(kv: KVNamespace, profileIds: string[]): Promise<Set<string>> {
-  const shown = await Promise.all(profileIds.map(async (id) => {
-    try { return !cleanPage(JSON.parse((await kv.get(`page:${id}`)) ?? '{}')).hide.includes('connections'); } catch { return false; }
-  }));
-  return new Set(profileIds.filter((_, i) => shown[i]));
-}
-
 export async function savePageConfig(kv: KVNamespace, profileId: string, raw: unknown, sections: Record<string, string> = PAGE_SECTIONS) {
   const c = cleanPage(raw, sections);
   await kv.put(`page:${profileId}`, JSON.stringify(c));

@@ -23,7 +23,7 @@ await SH('B1 host starts remote session with own link', async () => {
   const t = await text(H.p, 1500); expect(t.includes(title) && /Live/.test(t), 'session page live: ' + t.slice(0, 200));
   await shot(H.p, `B-${tag}-01b-host-session`); return '/sessions/' + id;
 });
-await SG('B2 guest sees it on Sessions page (/world?show=sessions)', async () => { expect(await seenIn(G.p, '/world?show=sessions', title), 'title in sessions panel'); await shot(G.p, `B-${tag}-02-guest-sessions`); });
+await SG('B2 guest sees it on Sessions page (/sessions)', async () => { expect(await seenIn(G.p, '/sessions', title), 'title in sessions panel'); await shot(G.p, `B-${tag}-02-guest-sessions`); });
 await SG('B3 guest sees it on World (default view, live chip/pin)', async () => { await G.p.goto(BASE + '/world'); await G.p.waitForTimeout(3000); await dismissHints(G.p); const t = await text(G.p, 6000); await shot(G.p, `B-${tag}-03-guest-world`); expect(/Live/.test(t) || t.includes(title), 'a Live indicator in World'); return 'Live indicator present (remote sessions have no map pin by design)'; });
 await SG('B4 guest sees it in Discover', async () => { expect(await seenIn(G.p, '/discover', title), 'title in Discover'); await shot(G.p, `B-${tag}-04-guest-discover`); });
 await SG('B5 guest opens session and asks to join', async () => {
@@ -57,7 +57,7 @@ await SH('B9 host ends the session', async () => {
   await H.p.waitForTimeout(2000); await shot(H.p, `B-${tag}-09-host-ended`);
 });
 await SG('B10 session disappears for guest: Sessions, World, Discover', async () => {
-  const a = await seenIn(G.p, '/world?show=sessions', title), c = await seenIn(G.p, '/discover', title);
+  const a = await seenIn(G.p, '/sessions', title), c = await seenIn(G.p, '/discover', title);
   await G.p.goto(BASE + '/sessions/' + id); await G.p.waitForTimeout(1000); const pg = await text(G.p, 600);
   await shot(G.p, `B-${tag}-10-guest-after-end`);
   expect(!a && !c, `still listed: sessions=${a} discover=${c}`);
@@ -77,7 +77,7 @@ await SH('B11 host makes an invite-only session (invites nobody)', async () => {
 });
 await ST('B12 invite-only session is 404 for a third member, absent from lists', async () => {
   const r = await T.p.goto(BASE + '/sessions/' + id2); await T.p.waitForTimeout(800); await shot(T.p, `B-${tag}-12-private-third`);
-  const inList = (await seenIn(T.p, '/world?show=sessions', title + ' private')) || (await seenIn(T.p, '/discover', title + ' private'));
+  const inList = (await seenIn(T.p, '/sessions', title + ' private')) || (await seenIn(T.p, '/discover', title + ' private'));
   const api = await T.c.request.get(BASE + '/api/sessions/' + id2);
   expect(r.status() === 404, 'page status ' + r.status()); expect(!inList, 'listed for third member');
   return `page 404, list absent, api ${api.status()}`;

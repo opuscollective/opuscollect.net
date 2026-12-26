@@ -122,6 +122,16 @@ export async function activityOpen(env: Env): Promise<(userId: string) => boolea
   const q = hiddenIn(d), c = new Set(d.conn);
   return (u) => !q.has(u) && !c.has(u);
 }
+/**
+ * Who may be named in a Session to this one viewer: people whose setting is everyone, and those who said connections only
+ * when the viewer is one. The viewer always sees themselves. Settings that can't be read = nobody else is named.
+ */
+export async function activityFor(env: Env, viewerId: string, connected: ReadonlySet<string>): Promise<(userId: string) => boolean> {
+  const d = await readDoc(env, true).catch(() => null);
+  if (!d) return (u) => u === viewerId;
+  const q = hiddenIn(d), c = new Set(d.conn);
+  return (u) => u === viewerId || (!q.has(u) && (!c.has(u) || connected.has(u)));
+}
 /** May `viewerId` see that `ownerId` is in a Session? The member's own setting: everyone, connections only, nobody. */
 export async function mayViewActivity(env: Env, ownerId: string, viewerId: string | null): Promise<boolean> {
   if (!viewerId) return false;

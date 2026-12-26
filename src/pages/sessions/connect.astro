@@ -14,7 +14,7 @@ import '@/styles/app.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
-const next = safeNext(Astro.url.searchParams.get('next'), '/world?show=sessions');
+const next = safeNext(Astro.url.searchParams.get('next'), '/sessions');
 const here = '/sessions/connect?next=' + encodeURIComponent(next);
 if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(here));
 const gate = await discordGate(Astro.locals.runtime.env, user.id).catch(() => null);
@@ -46,7 +46,7 @@ const toNew = next.startsWith('/sessions/new');
       </ol>
       <a class="btn-app btn-app--lg btn-app--block sc__go" href={link}><i class="dc-mark" aria-hidden="true"></i>{step === 1 ? 'Connect Discord' : 'Join Opus Collective'}</a>
       {step === 2 && <p class="sc__foot">Didn’t work? <a class="link" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">Open the Discord invite</a>, join there, then come back.</p>}
-      <p class="sc__foot">Only Sessions need Discord. <a class="link" href={next.startsWith('/sessions/new') ? '/world?show=sessions' : next}>Not now</a></p>
+      <p class="sc__foot">Only Sessions need Discord. <a class="link" href={next.startsWith('/sessions/new') ? '/sessions' : next}>Not now</a></p>
     </div>
   </section>
 </BaseLayout>

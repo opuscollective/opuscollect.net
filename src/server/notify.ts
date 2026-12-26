@@ -83,7 +83,7 @@ export interface NoticeItem {
 async function answeredSessionNotices(db: D1Database, me: string, rows: { id: string; kind: string; ref_id: string | null; actor_id: string | null }[]): Promise<{ gone: Set<string>; state: Map<string, 'live' | 'soon'> }> {
   const gone = new Set<string>(), state = new Map<string, 'live' | 'soon'>();
   // Notices that point at a session: once it has ended or been canceled they lead nowhere, so they leave (QA D6).
-  const want = rows.filter((r) => (r.kind === 'session_request' || r.kind === 'session_invite' || r.kind === 'session_accepted' || r.kind === 'session_joined' || r.kind === 'session_host') && r.ref_id);
+  const want = rows.filter((r) => (r.kind === 'session_request' || r.kind === 'session_invite' || r.kind === 'session_accepted' || r.kind === 'session_joined' || r.kind === 'session_host' || r.kind === 'session_soon') && r.ref_id);
   if (!want.length) return { gone, state };
   try {
     const ids = [...new Set(want.map((r) => r.ref_id!))];
@@ -98,6 +98,8 @@ async function answeredSessionNotices(db: D1Database, me: string, rows: { id: st
     for (const r of want) {
       if (!state.has(r.ref_id!)) { gone.add(r.id); continue; }
       if (r.kind === 'session_request') { if (status.get(r.ref_id + ':' + r.actor_id) !== 'requested') gone.add(r.id); }
+      // A reminder is for someone still in it (the host's own has no actor).
+      else if (r.kind === 'session_soon' && r.actor_id && status.get(r.ref_id + ':' + me) !== 'accepted') gone.add(r.id);
       else if (r.kind === 'session_invite' && (status.get(r.ref_id + ':' + me) === 'accepted' || (invited && !invited.has(r.ref_id!)))) gone.add(r.id);
     }
   } catch (e) { console.error('answeredSessionNotices', e); }
@@ -106,7 +108,7 @@ async function answeredSessionNotices(db: D1Database, me: string, rows: { id: st
 
 /** Nobody either side has blocked. */
 const UNBLOCKED = 'NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = n.user_id AND k.blocked_id = n.actor_id) OR (k.blocker_id = n.actor_id AND k.blocked_id = n.user_id))';
-const SESSION_KINDS = ['session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host'];
+const SESSION_KINDS = ['session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host', 'session_soon'];
 const quoted = (kinds: string[]) => kinds.map((k) => "'" + k + "'").join(',');
 
 /**
@@ -159,7 +161,12 @@ export async function listNotifications(db: D1Database, me: string, max = 50): P
     try { data = JSON.parse(r.data || '{}'); } catch { /* an unreadable payload falls back to the kind's own words */ }
     const text = noticeText(r.kind, data, r.ref_id);
     if (!text) continue;
-    const who = withArt(author(r), r.art_key);
+    let who = withArt(author(r), r.art_key);
+    // A reminder about the member's own Session comes from nobody: the Session itself is what it is about.
+    if (r.kind === 'session_soon') {
+      const live = state.get(r.ref_id ?? '') === 'live';
+      if (!r.actor_id) { who = { ...who, name: data.title || 'Your Session' }; text.line = live ? 'has started' : 'starts soon'; } else if (live) text.line = `started ${data.title || 'the session'}`;
+    }
     out.push({
       // A request to connect counts until it is answered, whether or not its row was opened.
       id: r.id, kind: r.kind, at: r.created_at, unread: !r.read_at || r.kind === 'connection_request', who, ...text,

@@ -14,6 +14,7 @@ import { gatewaySocket } from './server/gateway';
 import { tidyDiscordEnv, useDiscordMock } from './server/discord';
 import { observe } from './server/insight-events';
 import { finish, privateGate } from './server/private-gate';
+import { remindSessions } from '@/server/sessions-home';
 import { withLook } from './server/wear-look';
 import { isRevoked } from './server/revoke';
 
@@ -31,6 +32,8 @@ export function createExports(manifest: SSRManifest) {
         // signed-in member, static pages included (src/server/private-gate.ts). Runs before everything else.
         const shut = await privateGate(request, env);
         if (shut) return shut;
+        // Sessions left World for a page of its own; the address it had there still arrives (links, bookmarks, old notices).
+        if (url.pathname.replace(/\/$/, '') === '/world' && url.searchParams.get('show') === 'sessions') return Response.redirect(url.origin + '/sessions', 302);
         if (url.pathname === '/api/chat/socket') return chatSocket(request, env, url);
         if (url.pathname === '/api/parties/socket') return partySocket(request, env, url);
         if (url.pathname === '/api/sessions/socket') return sessionSocket(request, env, url);
@@ -47,6 +50,7 @@ export function createExports(manifest: SSRManifest) {
         // The second timer, two minutes after the first: roles in the Opus Discord. Apart, so each has its own allowance of outside calls.
         if (event.cron?.startsWith('2-')) { ctx.waitUntil(sweepRoles(env).catch((e) => console.error('roles', e))); return; }
         ctx.waitUntil(sweepRooms(env, Date.now(), true).catch((e) => console.error('sweep', e)));
+        ctx.waitUntil(remindSessions(env).catch((e) => console.error('remind', e)));
       },
     },
     GlobalChat,

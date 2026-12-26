@@ -78,10 +78,11 @@ export function revokedOwners(env: Env): Promise<Set<string>> {
   revokedMemo = { at: Date.now(), ids };
   return ids;
 }
-export async function hiddenOwners(env: Env, viewerId?: string | null): Promise<Set<string>> {
+/** `strict`: a block list that can't be read is an error instead of an empty one, for pages that name people beside what they are doing. */
+export async function hiddenOwners(env: Env, viewerId?: string | null, strict = false): Promise<Set<string>> {
   const [revoked, blocks] = await Promise.all([
     revokedOwners(env),
-    viewerId ? env.DB.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(viewerId).all<{ a: string; b: string }>().then((r) => r.results).catch(() => []) : [],
+    viewerId ? env.DB.prepare('SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1').bind(viewerId).all<{ a: string; b: string }>().then((r) => r.results).catch((e) => { if (strict) throw e; return []; }) : [],
   ]);
   const out = new Set(revoked);
   for (const b of blocks) out.add(b.a === viewerId ? b.b : b.a);

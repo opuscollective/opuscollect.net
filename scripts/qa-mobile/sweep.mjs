@@ -11,7 +11,7 @@ const widths = flag('widths', '320,375,390,393,414,430').split(',').map(Number);
 const themes = flag('themes', 'light').split(',');
 const handle = flag('handle', 'bogo-fixture');
 const SHOTS = '/tmp/sweep/' + label + '/'; fs.mkdirSync(SHOTS, { recursive: true });
-const routes = ['/discover', '/account/world', '/world', '/world?show=sessions', '/demos', '/demos/new', '/sessions/new', '/sessions/requests', '/network', '/works/mine', '/works/add', '/services', '/studios', '/business', '/account', '/account/profile', '/account/availability', '/account/page', '/account/photos', '/account/help', '/account/invite', '/events', '/clans/mine', '/' + handle, '/' + handle + '?edit=1', '/about'];
+const routes = ['/discover', '/account/world', '/world', '/sessions', '/demos', '/demos/new', '/sessions/new', '/sessions/requests', '/network', '/works/mine', '/works/add', '/services', '/studios', '/business', '/account', '/account/profile', '/account/availability', '/account/page', '/account/photos', '/account/help', '/account/invite', '/events', '/clans/mine', '/' + handle, '/' + handle + '?edit=1', '/about'];
 const b = await chromium.launch(); const out = [];
 for (const th of themes) for (const w of widths) {
   const ctx = await b.newContext({ viewport: { width: w, height: w <= 375 ? 667 : 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, baseURL: BASE, storageState: state });

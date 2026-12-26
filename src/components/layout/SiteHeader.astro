@@ -126,7 +126,7 @@ const NAV_ITEMS = PRIVATE_EARLY_ACCESS ? [] : HEADER_NAV();
         <ul role="list" class="mmenu__acct" data-auth-in hidden>
           {/* Members on phones: the same More list as the desktop rail, never the marketing nav (the tab bar is the navigation). */}
           {MEMBER_MORE.map((l) => <li><a href={l.href}>{l.label}{'badge' in l && <b class="hdr__count" data-req-count hidden></b>}</a></li>)}
-          <li hidden><a href="/world?show=sessions" data-hdr-ses-link>Session invites and requests</a></li>
+          <li hidden><a href="/sessions" data-hdr-ses-link>Session invites and requests</a></li>
           {discord && <li><a href="/account/discord">Discord</a></li>}
           <li><button type="button" data-logout>Sign out</button></li>
         </ul>

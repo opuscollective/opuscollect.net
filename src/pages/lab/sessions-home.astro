@@ -1,0 +1,73 @@
+---
+/**
+ * Sessions as its own place: three directions on the same markup, with example people (Bogo 2026-12-26: "Explore multiple
+ * design directions in a playground, evaluate them independently"). ?d=rooms|party|rows &s=<state> &t=dark|light.
+ * Preview and local builds only. The product page (/sessions) uses `rooms`.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/sessions.css';
+import '@/styles/sessions-home.css';
+import '@/styles/room.css';
+import '@/styles/lab/sessions.css';
+import { HOME_STATES, labHome, type HomeState } from '@/data/lab/sessions-home';
+import { tabCounts, tabHtml, type Form } from '@/lib/sessions-home-html';
+import { TABS, type Tab } from '@/lib/sessions-home';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
+const theme = q.get('t') === 'light' ? 'light' : 'dark';
+const DIRS: [Form, string][] = [['rooms', 'Rooms'], ['party', 'Party'], ['rows', 'Rows']];
+const form = DIRS.find((d) => d[0] === q.get('d'))?.[0] ?? 'rooms';
+const s = (HOME_STATES.find((x) => x[0] === q.get('s'))?.[0] ?? 'busy') as HomeState;
+const tab: Tab = s === 'upcoming' || s === 'clear' ? 'upcoming' : s === 'past' || s === 'new' ? 'past' : 'live';
+const now = Date.now(), data = labHome(s, now), n = tabCounts(data);
+const to = (o: Record<string, string>) => '?' + new URLSearchParams({ d: form, s, t: theme, ...o }).toString();
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Sessions, three directions · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="ls">
+    <header class="ls__bar">
+      <nav class="tabs" aria-label="Direction">{DIRS.map(([k, name]) => <a class="tabs__tab" href={to({ d: k })} aria-current={k === form ? 'page' : undefined}>{name}</a>)}</nav>
+      <span class="ls__r"><select class="input" data-lab-state aria-label="Screen">{HOME_STATES.map(([k, name]) => <option value={k} selected={k === s}>{name}</option>)}</select>
+      <a class="btn-app btn-app--soft btn-app--sm" href={to({ t: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? 'Light' : 'Dark'}</a></span>
+    </header>
+    <main class="app" id="main"><div class="pg sh" data-sh data-tab={tab} data-form={form} data-home={JSON.stringify(data)}>
+      <header class="pg-head"><h1 class="pg-title">Sessions</h1><nav class="tabs sh-tabs" data-tabs aria-label="Sessions">{TABS.map((t) => <a class="tabs__tab" href="#" data-go-tab={t.key} aria-current={t.key === tab ? 'page' : undefined}>{t.label}<span class="tabs__n" data-n-of={t.key} hidden={!n[t.key]}>{n[t.key]}</span></a>)}</nav>
+        <div class="pg-acts"><a class="btn-app" href="/lab/sessions">Start Session</a></div></header>
+            <div class="sh-b" data-body set:html={tabHtml(tab, data, { now, tz: data.me.tz, form })} />
+    </div></main>
+    <p class="ls__note">Example people. Nothing here is a real Session.</p>
+    <script>
+      import { initTabLens } from '@/scripts/tab-lens';
+      import { mountSessions } from '@/scripts/sessions-home';
+      import type { HomeData } from '@/lib/sessions-home';
+      import '@/scripts/ui';
+      import { startAmbient } from '@/scripts/ambient';
+      startAmbient();
+      initTabLens();
+      const root = document.querySelector<HTMLElement>('[data-sh]')!;
+      const data = JSON.parse(root.dataset.home!) as HomeData;
+      // Answers are made up here: a press shows what the page does, and nothing leaves the browser.
+      mountSessions(root, {
+        live: false, load: async () => structuredClone(data), past: async () => ({ rooms: [], more: null }),
+        async act(id, action) {
+          await new Promise((r) => setTimeout(r, 350));
+          const r = data.rooms.find((x) => x.id === id)!;
+          if (action === 'join') r.seat = 'asked';
+          else if (action === 'accept-invite') { r.seat = 'in'; r.count++; r.people.push({ name: data.me.name, photo: data.me.photo, handle: 'me', you: true }); }
+          else data.rooms = data.rooms.filter((x) => x !== r);
+        },
+      });
+      root.addEventListener('click', (e) => { const a = (e.target as HTMLElement).closest('a[href^="#"], a[href^="/sessions"], a[href^="/world"], a[href^="/account"]'); if (a) e.preventDefault(); });
+      document.querySelector<HTMLSelectElement>('[data-lab-state]')!.addEventListener('change', (e) => { const u = new URL(location.href); u.searchParams.set('s', (e.target as HTMLSelectElement).value); location.href = u.href; });
+    </script>
+  </body>
+</html>

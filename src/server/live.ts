@@ -14,7 +14,7 @@ import { PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { session, type HapRow } from './happening';
 import { externalReady, syncDiscord, syncVoice } from './discord';
-import { facesFor, invitesReady, listOpenSessions, myAsks, myInvites, myRecentSessions, sessionsReady, mySessions } from './open-sessions';
+import { facesFor, invitesReady, listOpenSessions, myAsks, myInvites, myPastSessions, sessionsReady, mySessions } from './open-sessions';
 import { getParty } from './parties';
 import { mediaUrl } from './profiles';
 import { now } from './util';
@@ -150,6 +150,12 @@ export async function discordEvents(env: Env, t = now()): Promise<HapRow[]> {
   return (await upcomingExternal(env, t, 40)).filter((r) => !isRoom(r)).map(({ metroId: _m, ...r }) => r);
 }
 
+/** Voice rooms people opened by themselves in the Opus Discord: a name and a number, never who. Also gives the timed upkeep its turn. */
+export async function voiceRooms(env: Env, t = now()): Promise<{ title: string; href: string; n: number }[]> {
+  await within(Promise.all([syncVoice(env, t), sweepRooms(env, t).catch(() => undefined)]));
+  return (await upcomingExternal(env, t, 40)).filter((r) => r.voice != null && r.live).map((r) => ({ title: r.title, href: r.href, n: r.voice ?? 0 }));
+}
+
 /** My sessions (Bogo 2026-12-03: get back to a session you started): the ones the member hosts or is in, live or scheduled, invite-only too. */
 export async function mySessionRows(env: Env, userId: string, t = now()): Promise<HapRow[]> {
   // Everything that is the member's: hosting, in, invited (one tap to join) and asked (waiting on the host).
@@ -163,7 +169,7 @@ export async function mySessionRows(env: Env, userId: string, t = now()): Promis
 }
 /** The member's Sessions that are over (last 30 days, newest first), for "Recent" under Sessions. */
 export async function myRecentRows(env: Env, userId: string, t = now()): Promise<HapRow[]> {
-  return (await myRecentSessions(env.DB, userId, t).catch(() => [])).map((s) => ({ ...session(s, true), live: false, mine: true, ended: true }));
+  return (await myPastSessions(env.DB, userId, t).catch(() => [])).map((s) => ({ ...session(s, true), live: false, mine: true, ended: true }));
 }
 /** Adds the pictures of the people already in to Opus's own session rows. */
 async function withFaces(env: Env, rows: HapRow[]): Promise<HapRow[]> {

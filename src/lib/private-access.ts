@@ -32,7 +32,7 @@ const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', 
  * and the page itself answers 404.
  */
 // The profile exploration also reads a YouTube still and title through Opus (public YouTube data by a checked id, nothing of a member's).
-const LAB_PAGES = new Set(['/lab/motion', '/lab/player', '/lab/profile', '/lab/profile-top', '/lab/materials', '/lab/glass', '/lab/identity', '/lab/identity/frame', '/lab/sidebar', '/lab/interactions', '/lab/sessions', '/lab/clock', '/lab/interactions/stage', '/lab/identity/look.css', '/api/highlights/thumb', '/api/highlights/lookup']);
+const LAB_PAGES = new Set(['/lab/motion', '/lab/player', '/lab/profile', '/lab/profile-top', '/lab/materials', '/lab/glass', '/lab/identity', '/lab/identity/frame', '/lab/sidebar', '/lab/interactions', '/lab/sessions', '/lab/sessions-home', '/lab/clock', '/lab/interactions/stage', '/lab/identity/look.css', '/api/highlights/thumb', '/api/highlights/lookup']);
 export function labOpen(rawPath: string, method: string, siteEnv: string | undefined): boolean {
   if ((siteEnv !== 'preview' && siteEnv !== 'development') || (method !== 'GET' && method !== 'HEAD')) return false;
   const p = normalisePath(rawPath);

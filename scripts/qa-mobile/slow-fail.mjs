@@ -61,7 +61,7 @@ for (const u of ['/discover', '/world', '/demos/new']) {
 // Discord
 {
   const ctx = await ctxFor(b, 390, 844, SS); const p = await ctx.newPage(); const hits = {};
-  for (const u of ['/discover', '/world?show=sessions', '/sessions/new', '/account', '/sign-in', '/sign-up', '/account/discord']) { await p.goto(BASE + u); await p.waitForTimeout(1200); const t = await p.locator('body').innerText(); const vis = await p.evaluate(() => [...document.querySelectorAll('a,button')].filter((e) => e.getBoundingClientRect().width && /discord/i.test(e.innerText + e.getAttribute('aria-label') + (e.getAttribute('href') || ''))).map((e) => e.innerText.trim().slice(0, 30) + '→' + (e.getAttribute('href') || ''))); hits[u] = vis; }
+  for (const u of ['/discover', '/sessions', '/sessions/new', '/account', '/sign-in', '/sign-up', '/account/discord']) { await p.goto(BASE + u); await p.waitForTimeout(1200); const t = await p.locator('body').innerText(); const vis = await p.evaluate(() => [...document.querySelectorAll('a,button')].filter((e) => e.getBoundingClientRect().width && /discord/i.test(e.innerText + e.getAttribute('aria-label') + (e.getAttribute('href') || ''))).map((e) => e.innerText.trim().slice(0, 30) + '→' + (e.getAttribute('href') || ''))); hits[u] = vis; }
   log('DISCORD visible controls', JSON.stringify(hits));
 }
 await b.close();

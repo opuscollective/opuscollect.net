@@ -130,7 +130,7 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
   const look = async () => {
     if (stopped || document.hidden || looking) return;
     looking = true;
-    try { const r = await api.look(v.id); if (r === 'gone') { location.href = '/world?show=sessions'; return; } if (r && !stopped && !acting) put(r); } catch { /* offline: what is shown stays, and it asks again */ } finally { looking = false; }
+    try { const r = await api.look(v.id); if (r === 'gone') { location.href = '/sessions'; return; } if (r && !stopped && !acting) put(r); } catch { /* offline: what is shown stays, and it asks again */ } finally { looking = false; }
   };
   let acting = 0;
   /** What Discord confirmed of the last control, when the answer says. */
@@ -144,7 +144,7 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
       if (r.room) put(r.room);
       if (!r.ok) { toast(r.error || 'Something went wrong. Try again.', true); return false; }
       window.dispatchEvent(new Event('opus:session-changed'));
-      if (r.room === null) { location.href = '/world?show=sessions'; return true; }
+      if (r.room === null) { location.href = '/sessions'; return true; }
       return true;
     } catch { toast('You’re offline. Nothing was changed.', true); return false; }
     finally { acting--; b?.removeAttribute('data-busy'); if (!acting && !stopped) timers.push(window.setTimeout(look, 1200)); }

@@ -3,8 +3,8 @@
  * they both appear on. Real rows only; empty when there is no overlap. Never cached publicly.
  */
 import { hiddenOwners } from './directory';
-import { mayOpen } from './identity';
-import { connectionsShown } from './page-config';
+import { mayOpen, readIdentity } from './identity';
+import { maySee } from '@/lib/profile-identity';
 import { mediaUrl } from './profiles';
 
 export interface Overlap {
@@ -35,7 +35,13 @@ const MUTUALS_MAX = 100;
 export async function mutualCounts(env: Env, people: { userId: string; profileId: string }[], links: { friends: Map<string, Set<string>>; mine: Set<string>; hidden: Set<string> }): Promise<Map<string, number>> {
   const known = people.map((p) => ({ ...p, n: [...(links.friends.get(p.userId) ?? [])].filter((u) => links.mine.has(u) && !links.hidden.has(u)).length }))
     .filter((p) => p.n > 0).sort((a, b) => b.n - a.n).slice(0, MUTUALS_MAX);
-  const shown = await connectionsShown(env.WAITLIST, known.map((p) => p.profileId));
+  // Their own audience for Connections, read as the profile reads it. One that can't be read shows nothing.
+  const shown = new Set((await Promise.all(known.map(async (p) => {
+    try {
+      await env.WAITLIST.get(`page:${p.profileId}`); // readIdentity takes a failed read for "nothing saved"; here it has to throw
+      return maySee((await readIdentity(env, { id: p.profileId, locationVisibility: 'city' })).vis, 'connections', links.mine.has(p.userId) ? 'connections' : 'all') ? p.profileId : null;
+    } catch { return null; }
+  }))).filter((x) => x !== null));
   return new Map(known.filter((p) => shown.has(p.profileId)).map((p) => [p.userId, p.n]));
 }
 
