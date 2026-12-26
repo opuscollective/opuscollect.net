@@ -100,16 +100,18 @@ const page = ident.page;
 const who: Viewer = preview ?? (await viewerOf(db, me?.id, ownerId));
 const locale = readerLocale(Astro.request.headers.get('accept-language'));
 const mineView = identityFor(ident, p, who, locale);
+// Blocked either way: a name and a picture, nothing else in the page or in its metadata.
+const bare = who === 'blocked';
 const fact = (k: VisKey) => (isOwner ? audienceOf(ident.vis, k) !== 'me' : mineView.can(k));
 const on = (k: SectionKey) => canvas || fact(k);
 const off = (k: SectionKey) => (canvas && !fact(k) ? '' : undefined);
 const more = mineView.facts;
 // US cities read "Birmingham, Alabama" (no country) (Bogo 2026-12-03).
 const showPlace = fact('location');
-const { label: where } = shortWhere(p.placeId, showPlace ? (p.locationVisibility === 'hidden' ? 'city' : p.locationVisibility) : 'hidden');
+const { label: where } = shortWhere(p.placeId, showPlace ? ident.place : 'hidden');
 // Links to the metro area on World, unless the member shows only a region or nothing.
 const metroPlace = p.placeId ? PLACE_BY_ID.get(PLACE_BY_ID.get(p.placeId)?.metroId ?? '') : undefined;
-const worldCity = showPlace && p.locationVisibility !== 'region' ? metroPlace?.name : undefined;
+const worldCity = showPlace && ident.place !== 'region' ? metroPlace?.name : undefined;
 // A specialty beyond the primary shows to others only once real work backs it (Bogo 2026-12-08); its owner still sees it, with what to add.
 const photos = await listGallery(db, p.id).catch(() => []);
 // Photos are thumbnails on the page (square, consistent) and whole, at full quality, in the viewer.
@@ -122,7 +124,7 @@ const extraSpecs = primarySpec ? allSpecialties(primarySpec, knownSpecs).slice(1
 /** A role the member typed (Other Creative) reads as their own words. */
 const specLabel = (s: string) => (s === 'creative' && page.role ? page.role : SPECIALTIES[s]?.label ?? s);
 const allRoles = [...(primarySpec ? [primarySpec] : []), ...extraSpecs.filter((s) => isBacked(s, proof))].map(specLabel);
-const roles = fact('roles') ? allRoles : allRoles.slice(0, 1);
+const roles = bare ? [] : fact('roles') ? allRoles : allRoles.slice(0, 1);
 const rel = preview === 'connections' ? { state: 'connected' as const, id: '' } : preview ? { state: 'none' as const } : viewer ? await relationship(db, viewer.id, ownerId) : null;
 const apart = rel?.state === 'blocked' || rel?.state === 'unavailable';
 // The social feed (Follow, Posts, the Connections preview) is drawn only once its tables exist; before that the
@@ -174,7 +176,7 @@ const photo = p.photoKey ? mediaUrl(p.photoKey) : null;
 // The landing-page top (Bogo 2026-12-03, his own site as the reference): one large picture that fades into the page.
 // The banner is its own picture now (Bogo 2026-12-19), never a stand-in for the portrait.
 const ownPhoto = photo;
-const banner = p.coverKey ? mediaUrl(p.coverKey) : null;
+const banner = p.coverKey && !bare ? mediaUrl(p.coverKey) : null;
 // The look the member chose, and their standing: all from recorded activity or the account itself.
 const look = pageStyle(page.accent, page.backdrop);
 // A signed-out visitor (only with PUBLIC_PROFILE_LINKS on) never gets member-only things: where this member's
@@ -295,7 +297,7 @@ const demoKinds = SOUND_KINDS.map((k) => k.key).filter((k) => demos.some((d) => 
 const featDemo = page.featured?.startsWith('demo:') ? demos.find((d) => d.id === page.featured!.slice(5)) ?? null : null;
 const featCredit = !featDemo && page.featured ? creditRows.find((x) => x.id === page.featured) ?? null : null;
 // A highlight (a reel, a film, a press piece) or nothing at all (Bogo 2026-12-21: "Let creatives choose whether to feature a release at all").
-const featHl = page.featured?.startsWith('hl:') ? p.portfolio.find((h) => highlightId(h.url) === page.featured!.slice(3) && recognise(h.url)) ?? null : null;
+const featHl = on('about') && page.featured?.startsWith('hl:') ? p.portfolio.find((h) => highlightId(h.url) === page.featured!.slice(3) && recognise(h.url)) ?? null : null;
 const featOff = page.featured === 'none';
 const featRel = featDemo || featCredit || featHl || featOff ? null : works.find((x) => x.id === page.featured) ?? featured;
 // What is featured is not listed a second time under Highlights.
@@ -332,7 +334,7 @@ const hasMain = showPortfolio || showReel || works.length > 0 || creditN > 0 || 
 const creditGrid = works.length === 0 && creditRows.filter((x) => x.cover).length >= 4;
 // ── 2026-12-19 profile pass (Bogo: "a serious design pass at the entire Opus profile experience") ──
 // The header carries their own words (Bogo 2026-12-25); the one-line tagline, when there is a bio too, opens About.
-const bio = p.bio.trim(), tagline = (page.tagline ?? '').trim();
+const bio = bare ? '' : p.bio.trim(), tagline = bare ? '' : (page.tagline ?? '').trim();
 const headBio = bio || tagline;
 const aboutBio = bio && tagline && tagline !== bio ? tagline : '';
 const aboutShown = !!aboutBio || !!creed || facts.length > 0 || nowFacts.length > 0;
@@ -439,9 +441,9 @@ const nextUp = !isOwner || canvas ? null : [
 
 // Structured data and the description hold only what is open to everyone, whoever is looking. Never an age or a birthday.
 const open = identityFor(ident, p, 'public');
-const openRoles = open.can('roles') ? allRoles : allRoles.slice(0, 1);
-const openWhere = open.can('location') ? shortWhere(p.placeId, p.locationVisibility).label : '';
-const ld = p.status === 'published' && !embed ? JSON.stringify({
+const openRoles = bare ? [] : open.can('roles') ? allRoles : allRoles.slice(0, 1);
+const openWhere = open.can('location') && !bare ? shortWhere(p.placeId, p.locationVisibility).label : '';
+const ld = p.status === 'published' && !embed && !bare ? JSON.stringify({
   '@context': 'https://schema.org', '@type': 'ProfilePage',
   mainEntity: { '@type': 'Person', name: p.displayName, alternateName: '@' + p.handle, url: new URL('/' + p.handle, Astro.url).href,
     ...(openRoles.length ? { jobTitle: openRoles.join(', ') } : {}), ...(openWhere ? { homeLocation: { '@type': 'Place', name: openWhere } } : {}),

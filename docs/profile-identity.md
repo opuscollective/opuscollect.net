@@ -24,6 +24,10 @@ Distinct published works on Opus: the member's own releases plus works where the
 
 The header is the live one (`docs/profile-header.md`): `ProfileTop.astro`, then `ProfileLines.astro`. The three directions explored here were not used. Works, Connections and Mutuals are the numbers; Mutuals follow the Connections audience, and nobody else is told who or how many follow a member.
 
+## Releasing and rolling back
+
+The migration goes on first; without the table, profiles draw from the older copy and nobody can edit. The older code does not know audiences for links, genres, roles, groups or connections-only, so rolling back shows those again; sections, city and a narrowed start year stay hidden. Settings changed during a rollback are not read afterwards, because the row leads.
+
 ## Data
 
 `profile_identity`, one row a member: birth month, day, year (columns), `data` (facts and look), `vis` (audiences), `page` (what KV `page:<id>` held; copied on first save, KV kept as a mirror for World's lists, without a narrowed start year). Changed keys are merged by the database (`json_patch`), so two saves at once keep both choices.

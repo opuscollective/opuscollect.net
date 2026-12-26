@@ -24,7 +24,9 @@ if (!found || (!found.isOwner && (await revokedOwners(Astro.locals.runtime.env))
 const { profile: p, isOwner, ownerId } = found;
 // Only what this visitor may see: links, location and work follow the member's own choices.
 const identity = await readIdentity(Astro.locals.runtime.env, p), page = identity.page;
-const { can } = identityFor(identity, p, await viewerOf(db, Astro.locals.user?.id, ownerId));
+const who = await viewerOf(db, Astro.locals.user?.id, ownerId);
+if (who === 'blocked') return Astro.redirect(`/${p.handle}`);
+const { can } = identityFor(identity, p, who);
 const record = (await profileReleases(db, ownerId)).filter((x) => can(x.own || x.roles.includes('Primary Artist') ? 'works' : 'credits'));
 const featured = page.featured === 'none' ? null : record.find((x) => x.id === showcasePicks(page, canShowcase(p.verification)).featured) ?? record[0] ?? null;
 const roles = p.primarySpecialty ? allSpecialties(p.primarySpecialty, p.specialties).map((s) => SPECIALTIES[s]?.label).filter(Boolean) : [];

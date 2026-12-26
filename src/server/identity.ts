@@ -22,7 +22,8 @@ import type { SessionUser } from './session';
 export const identityReady = (db: D1Database) => hasTable(db, 'profile_identity');
 
 interface Row { birth_month: number | null; birth_day: number | null; birth_year: number | null; data: string; vis: string; page: string | null }
-export interface Identity { ready: boolean; birth: Birth | null; facts: Facts; vis: VisMap; page: PageConfig }
+export interface Identity { ready: boolean; birth: Birth | null; facts: Facts; vis: VisMap; page: PageConfig; /** How closely they say where they are, also while it is kept to connections. SERVER ONLY. */ place: PlaceMode }
+type PlaceMode = Exclude<ProfileData['locationVisibility'], 'hidden'>;
 
 const parse = (s: string | null | undefined): unknown => { try { return s ? JSON.parse(s) : {}; } catch { return {}; } };
 
@@ -40,15 +41,21 @@ export async function readIdentity(env: Env, p: Pick<ProfileData, 'id' | 'locati
   const ready = await identityReady(env.DB);
   const r = ready ? await env.DB.prepare('SELECT birth_month, birth_day, birth_year, data, vis, page FROM profile_identity WHERE profile_id = ?').bind(p.id).first<Row>() : null;
   const page = await pageOf(env, p.id, r), stored = cleanVis(parse(r?.vis));
+  const kept = obj(parse(r?.data)).place;
   return {
-    ready, page, facts: r ? cleanFacts(parse(r.data)) : EMPTY_FACTS, vis: wholeVis(stored, page, p.locationVisibility === 'hidden'),
+    ready, page, place: p.locationVisibility !== 'hidden' ? p.locationVisibility : kept === 'region' || kept === 'metro' ? kept : 'city', facts: r ? cleanFacts(parse(r.data)) : EMPTY_FACTS, vis: wholeVis(stored, page, p.locationVisibility === 'hidden'),
     birth: r && r.birth_month && r.birth_day ? { month: r.birth_month, day: r.birth_day, year: r.birth_year } : null,
   };
 }
 
+/** The older copy. Its order was never drawn on a member's page, so it is not a choice they made: the page keeps the order it had. */
+async function kvPage(env: Env, profileId: string): Promise<PageConfig> {
+  return { ...(await getPageConfig(env.WAITLIST, profileId)), order: cleanPage({ order: [...ORDER_KEYS] }).order };
+}
+
 /** The settings kept in the row (its audiences say what is hidden, not the list inside it), else the older KV copy. */
 async function pageOf(env: Env, profileId: string, r: { page: string | null; vis: string } | null): Promise<PageConfig> {
-  if (!r?.page) return getPageConfig(env.WAITLIST, profileId);
+  if (!r?.page) return kvPage(env, profileId);
   const page = cleanPage(parse(r.page));
   return { ...page, hide: hidden(page.hide, cleanVis(parse(r.vis))) };
 }
@@ -58,7 +65,18 @@ export async function getMemberPage(env: Env, profileId: string): Promise<PageCo
   if (await identityReady(env.DB)) {
     return pageOf(env, profileId, await env.DB.prepare('SELECT page, vis FROM profile_identity WHERE profile_id = ?').bind(profileId).first<{ page: string | null; vis: string }>());
   }
-  return getPageConfig(env.WAITLIST, profileId);
+  return kvPage(env, profileId);
+}
+
+/** Settings, Profile visibility: the city switch there is Everyone or Only me, so an earlier "Connections" does not outlive it. */
+export async function saveMemberVisibility(env: Env, user: SessionUser, body: Record<string, unknown>) {
+  const p = await getMyProfile(env.DB, user.id), was = p && (await identityReady(env.DB)) ? await readIdentity(env, p) : null;
+  const r = await saveVisibility(env.DB, user, body);
+  if (p && was && r.locationVisibility !== p.locationVisibility) {
+    const location = r.locationVisibility === 'hidden' ? 'me' as const : 'all' as const;
+    await writeChanges(env, p.id, { facts: { place: was.place }, vis: { location } }, { page: was.page, vis: { ...was.vis, location } });
+  }
+  return r;
 }
 
 /** The older screens' save (/api/page, travel): only what is sent, and differs from now, is written. */
@@ -190,7 +208,8 @@ export async function patchIdentity(env: Env, user: SessionUser, input: Record<s
   for (const k of PROFILE_FIELDS) if (k in body) prof[k] = body[k];
   if (Object.keys(prof).length) await saveProfile(env, user, { displayName: p.displayName, primarySpecialty: p.primarySpecialty, placeId: p.placeId, ...prof }, { counted: true });
   if (socials) await saveLinks(db, p.id, socials);
-  if (visIn.location) await saveVisibility(db, user, { locationVisibility: visIn.location === 'all' ? 'city' : 'hidden' }, { counted: true });
+  // Someone who only ever gave their region keeps that, through switching it off and on again.
+  if (visIn.location) { await saveVisibility(db, user, { locationVisibility: visIn.location === 'all' ? cur.place : 'hidden' }, { counted: true }); facts.place = cur.place; }
 
   // 3. This table: the changed keys only.
   const page = cleanPage({ ...cur.page, ...Object.fromEntries(PAGE_KEYS.filter((k) => k in pageIn).map((k) => [k, pageIn[k]])) });

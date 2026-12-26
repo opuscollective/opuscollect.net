@@ -48,7 +48,16 @@ try {
   await me({ vis: was.identity.vis });
   // 6. Blocked either way: a bare page.
   await post('/api/connections/block', { handle: 'writer-test' }); let b = await get('/' + H); t('blocked sees no facts', !/years old|Ableton|Memphis|Magnolia Hours/.test(b.t), (b.t.match(/years old|Ableton|Memphis|Magnolia Hours/) ?? [])[0]); t('blocked: lists', (await get(`/api/profile/people?handle=${H}&list=followers`)).s >= 400);
+  t('blocked: name and picture only', !/Birmingham|schema\.org|instagram\.com\/bogofixture|Late nights|Producer/.test(b.t.replace(/<footer[\s\S]*?<\/footer>/g, '').replace(/<script(?! type="application)[\s\S]*?<\/script>/g, '')) && b.t.includes('Bogo Fixture'), (b.t.match(/.{30}(Birmingham|schema\.org|bogofixture|Late nights|Producer).{30}/) ?? [])[0]);
+  t('blocked: no link page', (await get(`/${H}/links`)).s === 302);
   await post('/api/connections/block', { handle: 'writer-test', on: false });
+  // 6b. A featured highlight goes with Highlights; the city keeps its precision and does not come back by itself; hours kept private take no requests.
+  { const f = was.identity.page.featured, reel = { title: 'Fixture reel title', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' };
+    { await post('/api/profile/extras', { portfolio: [reel] }); const id = (await import('../../src/lib/highlights.ts')).highlightId(reel.url); await me({ page: { featured: 'hl:' + id }, vis: { about: 'all' } }); t('featured highlight shown', (await get('/' + H)).t.includes(reel.title)); await me({ vis: { about: 'me' } }); t('featured highlight hidden', !(await get('/' + H)).t.includes(reel.title)); await me({ page: { featured: f }, vis: { about: was.identity.vis.about } }); await post('/api/profile/extras', { portfolio: was.profile.portfolio ?? [] }); }
+    const loc = async () => (await me({})).j, city = (v) => post('/api/profile/visibility', { locationVisibility: v });
+    await me({ vis: { location: 'connections' } }); await city('city'); await city('hidden'); t('City off in Settings is off for connections too', (await loc()).identity.vis.location === 'me');
+    await city('region'); await me({ vis: { location: 'me' } }); await me({ vis: { location: 'all' } }); t('a region stays a region', (await loc()).profile.locationVisibility === 'region'); await city('city'); await me({ vis: { location: was.identity.vis.location } });
+    await me({ vis: { availability: 'me' } }); const q = await post('/api/session-requests', { to: H, type: 'recording', mode: 'remote', minutes: 120, start: Date.now() + 9 * 864e5 }, S); t('hidden hours take no requests', q.s === 403, q.t); await me({ vis: { availability: was.identity.vis.availability } }); }
   // 7. Refusals write nothing; odd bodies are answered.
   const name = was.profile.displayName; let x = await me({ displayName: 'Half saved', socials: { instagram: 'https://not-instagram.example/x' } }); t('refused link stops the save', x.s === 400 && x.j.field === 'socials' && (await me({})).j.profile.displayName === name, x.t.slice(0, 90));
   for (const body of [null, 5, [], 'x']) t(`odd body ${JSON.stringify(body)}`, (await me(body)).s < 500); t('odd birth', (await me({ birth: 'x' })).s === 400); t('birth untouched', (await me({})).j.identity.birth.month === was.identity.birth.month);
