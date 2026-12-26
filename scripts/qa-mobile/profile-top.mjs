@@ -15,12 +15,12 @@ const open = async (w, theme, state) => {
   return p;
 };
 const measure = () => {
-  const r = (q) => document.querySelector(q)?.getBoundingClientRect(), av = r('.pf-hd__av'), nm = r('.pf-hd__id'), bn = r('.pf-bn'), hits = [...document.querySelectorAll('.pf-hd__act > *, .pf-hd__more summary, .pf-hd__av, .pf-hd__id, .pf-hd__conn, .pf-st')].map((e) => e.getBoundingClientRect());
+  const r = (q) => document.querySelector(q)?.getBoundingClientRect(), av = r('.pf-hd__av'), nm = r('.pf-hd__id'), bn = r('.pf-bn'), els = [...document.querySelectorAll('.pf-hd__act > *, .pf-hd__more summary, .pf-hd__av, .pf-hd__id, .pf-hd__conn, .pf-st')], hits = els.map((e) => e.getBoundingClientRect());
   const over = (a, c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1;
-  return { wide: document.documentElement.scrollWidth - innerWidth, beside: nm.left >= av.right && Math.abs((nm.top + nm.bottom) / 2 - (av.top + av.bottom) / 2) < av.height / 2, full: !bn || (bn.left <= (innerWidth > 960 ? 0 : 1) && bn.right >= innerWidth - 1), top: !bn || bn.top <= 0.5, clash: hits.some((h, i) => hits.some((k, j) => j > i && over(h, k))), off: hits.some((h) => h.right > innerWidth + 1 || h.left < -1) };
+  return { wide: document.documentElement.scrollWidth - innerWidth, beside: nm.left >= av.right && Math.abs((nm.top + nm.bottom) / 2 - (av.top + av.bottom) / 2) < av.height / 2, full: !bn || (bn.left <= (innerWidth > 960 ? 0 : 1) && bn.right >= innerWidth - 1), top: !bn || bn.top <= 0.5, clash: hits.some((h, i) => hits.some((k, j) => j > i && !els[i].contains(els[j]) && !els[j].contains(els[i]) && over(h, k))), off: hits.some((h) => h.right > innerWidth + 1 || h.left < -1) };
 };
 const jobs = [];
-for (const theme of ['dark', 'light']) for (const w of [320, 360, 390, 430, 768, 1024, 1440, 1920]) jobs.push(async () => {
+for (const theme of (process.env.THEME || 'dark,light').split(',')) for (const w of [320, 360, 390, 430, 768, 1024, 1440, 1920]) jobs.push(async () => {
   const p = await open(w, theme, process.env.STATE);
   for (const u of ['/' + me, '/producer-test', '/long-test', '/new-test', '/lens-test', '/' + me + '?embed=1']) {
     await p.goto('/' === u ? u : u); await p.waitForTimeout(250); const m = await p.evaluate(measure), at = `${u} ${w} ${theme}`;
@@ -42,8 +42,8 @@ while (jobs.length) await Promise.all(jobs.splice(0, 4).map((f) => f()));
   await p.evaluate((d) => fetch('/api/availability', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }), before);
   await p.reload(); await p.waitForTimeout(400); ok('put back', (await p.locator('[data-avail-label]').innerText()) !== 'By inquiry');
   await p.locator('.pf-hd__conn button', { hasText: 'Work' }).click(); await p.waitForTimeout(300);
-  ok('Works opens the Works tab', (await p.locator('[data-ptab="works"]').getAttribute('aria-selected')) === 'true');
-  ok('no follower count anywhere', !/follower/i.test(await p.locator('.pf-hd').innerText()));
+  ok('Works opens the Works tab', (await p.locator('button[data-tab="works"]').getAttribute('aria-selected')) === 'true');
+  ok('the four numbers, in order', /Works?[\s\S]*Followers?[\s\S]*Following[\s\S]*Connections?/.test(await p.locator('.pf-hd__conn').innerText()));
   await p.evaluate(() => scrollTo({ top: 600, behavior: 'instant' })); await p.waitForTimeout(300); ok('the page dissolves behind the controls once the picture has gone', await p.evaluate(() => document.querySelector('.op').classList.contains('is-past')));
   await p.context().close();
 }

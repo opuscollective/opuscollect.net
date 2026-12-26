@@ -23,7 +23,7 @@ try {
     await me({ vis: { age, birthday } }); const r = await all();
     for (const [p, x] of Object.entries(r)) {
       t(`no birth year, age=${age} birthday=${birthday} ${p}`, !LONG.test(x.t), (x.t.match(LONG) ?? [])[0]);
-      const says = [/\d\d years old/.test(x.t), /Born March 14|March 14/.test(x.t)];
+      const says = [/\d\d years old|<dt>Age<\/dt><dd[^>]*>\d\d</.test(x.t), /Born March 14|March 14/.test(x.t)];
       if (p !== '/' + H) t(`age and birthday stay on the profile ${p}`, !says[0] && !says[1]); else t(`profile says what was chosen ${age} ${birthday}`, says[0] === (age === 'all') && says[1] === (birthday === 'all'), says);
     }
   }

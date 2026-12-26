@@ -16,6 +16,7 @@ import { ensurePlace } from './places';
 import { PLACE_BY_ID, visibleLabel } from '@/data/places';
 import { isBlockedEitherWay } from './connections';
 import { getMyProfile, mediaUrl, RESERVED, slugify } from './profiles';
+import { mediumCol } from './schema';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, randomId, sha256, str } from './util';
@@ -450,16 +451,16 @@ export async function claimSpot(env: Env, user: SessionUser, token: unknown, act
 }
 
 // ---------- works ----------
-export interface ClanWork { id: string; title: string; kind: string; releaseDate: string | null; released: boolean; cover: string | null; artist: string }
+export interface ClanWork { id: string; title: string; kind: string; medium: string; releaseDate: string | null; released: boolean; cover: string | null; artist: string }
 
-const WORK_COLS = `r.id, r.title, r.kind, r.release_date, r.released, r.cover_key,
+const workCols = async (db: D1Database) => `r.id, r.title, r.kind, ${await mediumCol(db)}, r.release_date, r.released, r.cover_key,
   (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist`;
-type WorkRow = { id: string; title: string; kind: string; release_date: string | null; released: number; cover_key: string | null; artist: string | null };
-const workView = (r: WorkRow): ClanWork => ({ id: r.id, title: r.title, kind: r.kind, releaseDate: r.release_date, released: !!r.released, cover: mediaUrl(r.cover_key), artist: r.artist ?? '' });
+type WorkRow = { id: string; title: string; kind: string; medium: string; release_date: string | null; released: number; cover_key: string | null; artist: string | null };
+const workView = (r: WorkRow): ClanWork => ({ id: r.id, title: r.title, kind: r.kind, medium: r.medium, releaseDate: r.release_date, released: !!r.released, cover: mediaUrl(r.cover_key), artist: r.artist ?? '' });
 
 /** Linked Works that are still published. */
 export async function clanWorks(db: D1Database, clanId: string): Promise<ClanWork[]> {
-  const { results } = await db.prepare(`SELECT ${WORK_COLS} FROM clan_works w JOIN releases r ON r.id = w.release_id
+  const { results } = await db.prepare(`SELECT ${await workCols(db)} FROM clan_works w JOIN releases r ON r.id = w.release_id
     WHERE w.clan_id = ? AND r.status = 'published' ORDER BY w.sort, w.created_at`).bind(clanId).all<WorkRow>();
   return results.map(workView);
 }
@@ -471,7 +472,7 @@ const ELIGIBLE = `r.status = 'published' AND (
 
 /** Works an admin can add: published, by or crediting an active member, not linked yet. */
 export async function eligibleWorks(db: D1Database, clanId: string): Promise<ClanWork[]> {
-  const { results } = await db.prepare(`SELECT ${WORK_COLS} FROM releases r WHERE ${ELIGIBLE}
+  const { results } = await db.prepare(`SELECT ${await workCols(db)} FROM releases r WHERE ${ELIGIBLE}
     AND NOT EXISTS (SELECT 1 FROM clan_works w WHERE w.clan_id = ?1 AND w.release_id = r.id)
     ORDER BY coalesce(r.release_date, '') DESC LIMIT 100`).bind(clanId).all<WorkRow>();
   return results.map(workView);

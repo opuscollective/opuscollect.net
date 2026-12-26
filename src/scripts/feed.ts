@@ -7,6 +7,7 @@
  * without a reload), so every listener sits on the page's own elements, which are replaced with the page; the one
  * window listener (the player's state) is wired once and looks the page up each time, holding on to nothing.
  */
+import { postGone } from '@/scripts/interact/profile-place';
 import { POSTS } from '@/lib/posts';
 import { glide } from '@/lib/motion';
 import { FEED } from '@/lib/feed';
@@ -51,7 +52,7 @@ function paintAudio(s: PlayerState) {
     if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`;
     if (time) time.textContent = mine && (s.t > 0 || s.playing) ? clock(s.t * 1000) : clock(total * 1000);
     if (seek) { seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0))); seek.setAttribute('aria-valuetext', clock((mine ? s.t : 0) * 1000) + ' of ' + clock(total * 1000)); }
-    el.querySelector('.fa__ctl')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
+    el.querySelector('.fa__ctl, [data-fa-ctl]')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
   });
 }
 function wirePlayer() {
@@ -308,14 +309,17 @@ function bindList(root: HTMLElement) {
         if (!(await confirmSheet({ title: 'Delete this post?', text: 'It is removed for everyone, with its pictures and audio.', yes: 'Delete' }))) return;
         btn.dataset.busy = '1';
         await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        if (post.classList.contains('fp--single')) { location.href = '/account/world'; return; }
-        kept.clear();
+        if (post.classList.contains('fp--single')) { location.href = document.querySelector<HTMLAnchorElement>('.fpg__back')?.getAttribute('href') ?? '/account/world'; return; }
+        kept.clear(); postGone(id);
         for (const x of document.querySelectorAll<HTMLElement>(`article[data-post="${CSS.escape(id)}"]`)) void leave([x]);
         toast('Post deleted');
       }
     } catch (err) { toast((err as Error).message, true); }
     delete btn.dataset.busy;
   });
+
+  // A video in a post is played by the shared player code, fetched only where there is one to play.
+  if (root.querySelector('[data-hl-play]') || root.querySelector('[data-feed-list]')) void import('@/scripts/highlights').then((m) => m.initHighlights());
 
   // More posts as the end nears: the page's own cursor, never an offset.
   const sentinel = root.querySelector<HTMLElement>('[data-feed-more]');
@@ -510,7 +514,7 @@ function bindComposer(sheet: HTMLDialogElement) {
       if (list) {
         const r = await api<{ html: string }>('/api/feed?post=' + encodeURIComponent(id)).catch(() => null);
         if (r?.html) { list.querySelector('.fd-empty')?.remove(); list.insertAdjacentHTML('afterbegin', r.html); list.firstElementChild?.scrollIntoView({ block: 'center', behavior: glide() }); }
-      } else toast('Posted');
+      } else { toast('Posted'); window.dispatchEvent(new CustomEvent('opus:posted', { detail: { id } })); }
       reset();
       sheet.close();
     } catch (e) {

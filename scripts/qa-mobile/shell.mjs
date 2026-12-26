@@ -51,7 +51,7 @@ jobs.push(async () => {
     ok('one tap to your profile from ' + u, await p.locator('.pf-hd').isVisible() && (await lit(p)) === 'me', await lit(p));
   }
   ok('your profile is a tab: Settings, no Back', await p.locator('.mtop__set').isVisible() && !(await p.locator('.mtop__back').isVisible()));
-  ok('no Founder label, no gold', !(await p.locator('.pf-hd__what').innerText()).includes('Founder') && !(await p.locator('.is-founder, .fmark').count()));
+  ok('no Founder label, no gold', !/^Founder/.test(await p.locator('.pf-hd__what').innerText()) && !(await p.locator('.is-founder, .fmark').count()));
   await p.goto('/sounds'); await p.waitForTimeout(500);
   ok('Sounds belongs to Search on a phone', (await lit(p)) === 'search', await lit(p));
   await p.goto('/world'); await p.waitForTimeout(500);

@@ -9,7 +9,7 @@ import { SOCIALS } from '@/data/socials';
 import { connectionCount } from './messages';
 import type { Listing, LocationVisibility } from '@/types/directory';
 import { madeWith, profileReleases } from './releases';
-import { RELEASE_KINDS } from '@/data/music';
+import { workKind } from '@/lib/mediums';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
 import { sampleAllowed } from '@/lib/sample-data';
 import { hiddenOwners, publicClans, publicMusicians, publicStudios, withProof } from './directory';
@@ -103,7 +103,7 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
     releases: l.kind === 'musician'
       ? rels.slice(0, 6).map((x) => ({
           title: x.title, url: '/r/' + x.id, upcoming: !x.released, cover: mediaUrl(x.coverKey), year: x.released ? x.releaseDate?.slice(0, 4) ?? '' : x.releaseDate ? 'Coming' : '',
-          meta: [x.artist && !x.own ? x.artist : '', x.roles.join(', '), RELEASE_KINDS[x.kind], x.released ? x.releaseDate?.slice(0, 4) ?? '' : x.releaseDate ? 'Coming' : ''].filter(Boolean).join(' · '),
+          meta: [x.artist && !x.own ? x.artist : '', x.roles.join(', '), workKind(x), x.released ? x.releaseDate?.slice(0, 4) ?? '' : x.releaseDate ? 'Coming' : ''].filter(Boolean).join(' · '),
         }))
       : [],
     achievements: SELF_ACHIEVEMENTS_SHOWN ? parse<string[]>(r.achievements, []).filter((a) => typeof a === 'string').slice(0, 4) : [],
@@ -130,7 +130,7 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
       links: can('links') ? base.links : [], releases: worksOpen ? base.releases.filter((x) => shownRels.some((y) => '/r/' + y.id === x.url)) : [], credits: can('credits') ? base.credits : [], featured: base.featured.filter((x) => (links.some((y) => y.url === x.url) ? can('links') : can('about'))),
       years: (can('since') && yearsLine(page.since)) || undefined,
       top: ranked.slice(0, 3).map((x) => ({ id: x.id, title: x.title, url: '/r/' + x.id, cover: mediaUrl(x.coverKey),
-        line: [creditLine(x.roles.filter((r) => r !== 'Primary Artist' || !x.own)) || RELEASE_KINDS[x.kind], x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),
+        line: [creditLine(x.roles.filter((r) => r !== 'Primary Artist' || !x.own)) || workKind(x), x.artist && !x.roles.includes('Primary Artist') ? x.artist : '', x.releaseDate?.slice(0, 4) ?? ''].filter(Boolean).join(' · ') })),
       worksTotal: worksOpen && can('worksCount') ? shownRels.length : undefined,
       tagline: page.tagline || undefined,
       song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,

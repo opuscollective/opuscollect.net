@@ -4,7 +4,7 @@
  * is simply there. No low-resolution copy exists for Opus's pictures, so the wait shows the quiet fill they stand on.
  */
 import { dur, motion } from '@/lib/motion';
-const SOFT = '.fp__pic img, .pfo img, .ms-m img, .dx-t img, [data-soft-img]';
+const SOFT = '.fp__pic img, .pt img, .sg__shots img, .ms-m img, .dx-t img, [data-soft-img]';
 const WAITED = 120;
 export function initImages() {
   const seen = new WeakMap<Element, number>();

@@ -15,7 +15,7 @@ const PLACES: RegExp[] = [
   // World: the map and the directory, a city, and its other addresses for one kind of listing.
   /^\/world(\/[\w-]+)?$/, /^\/musicians$/, /^\/clans$/,
 ];
-const NOT = /^\/(sounds|demos)\/new$|^\/works\/(add|spotify)$|^\/world\/happening$/;
+const NOT = /^\/(sounds|demos)\/new$|^\/works\/(add|new|spotify)$|^\/world\/happening$/;
 
 /** Whether this path changes without a reload. Both the page being left and the page asked for must pass. */
 export function softPlace(path: string): boolean {

@@ -1,5 +1,7 @@
 # The profile header and the calmer shell
 
+> The order of the header, its numbers and the tabs are replaced by `profile-blueprint.md` (2026-12-26). The banner, the picture and the shell below still stand.
+
 Bogo, 2026-12-25 12:50 PM CT, with a mockup: study ChatGPT and Claude for principles, not to copy; "I want Opus to have the maturity of Claude, the interaction quality of ChatGPT, the material sophistication of Apple and the creative atmosphere of a world-class recording studio"; "Do not revert to the existing generic profile composition. Build an interactive preview for review before production deployment." PREVIEW ONLY until he approves.
 
 ## The header (`ProfileTop.astro`, `profile-top.css`, `src/scripts/profile-stage.ts`)

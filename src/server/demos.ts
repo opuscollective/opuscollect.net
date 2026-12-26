@@ -802,7 +802,9 @@ export interface ProfileDemo {
   ms: number; peaks: number[] | null;
   /** The Worker's address for the current version, e.g. /api/demos/<id>/files/<fileId>. Nobody gets a token here: a private link is never listed. */
   src: string;
+  /** This viewer would be given the file (canDownloadFile): the button is never drawn for someone the server would refuse. */
   downloadable: boolean; updatedAt: number;
+  bpm: number | null; musicKey: string; genre: string;
   /** The canonical address, the artwork (or null) and, for a link Demo, where it plays. */
   href: string; art: string | null; link: DemoLink | null;
   collaborators: { handle: string; name: string; photo: string | null }[];
@@ -846,7 +848,7 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
       audience: r.audience === 'connections' ? 'connections' : r.audience === 'link' ? 'link' : '', isConnection: connected, hasLink: false });
     if (!a.listen) return false;
     return a.role === 'collab' || audience === 'public' || (audience === 'connections' && connected);
-  }).slice(0, 20);
+  }).slice(0, 60);
   if (!shown.length) return [];
 
   const people = new Map<string, ProfileDemo['collaborators']>();
@@ -864,7 +866,8 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
       id: r.id, title: r.title, context: r.context, needs: needs.map(needLabel), seeking: needs.length > 0 && !finished,
       audience: audienceOf(r.visibility, r.audience), kind: kindOf(r.kind), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
       href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), art: artSrc(r.id, r.artwork_key), link: linkOf(r),
-      downloadable: isOwner ? !!r.f_dl : false, updatedAt: r.updated_at,
+      downloadable: !!r.f_id && (isOwner || (!!r.f_dl && !!mineAccess.get(r.id)?.canDownload && r.visibility !== 'private')), updatedAt: r.updated_at,
+      bpm: r.bpm ?? null, musicKey: r.music_key ?? '', genre: r.genre ?? '',
       collaborators: isOwner || mineAccess.has(r.id) ? people.get(r.id) ?? [] : [], finished,
     };
   });

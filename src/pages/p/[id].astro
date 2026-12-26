@@ -2,11 +2,15 @@
 /**
  * One post, at its own address (/p/<id>): the post whole, then its comments in the page. Members only; a post the
  * viewer may not see answers exactly like one that does not exist.
+ *
+ * Opened from a profile's grid (`?from=<handle>`) it keeps that member's order: the newer one is a press away, the
+ * earlier ones follow underneath, and Back is the grid exactly as it was left.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import FeedKit from '@/components/feed/FeedKit.astro';
 import Comments from '@/components/feed/Comments.astro';
-import { socialReady, getPostView } from '@/server/feed';
+import { socialReady, getPostView, placeInPosts, postsOf } from '@/server/feed';
+import { mayOpen } from '@/server/identity';
 import { postHtml } from '@/lib/feed-html';
 import '@/styles/app.css';
 import '@/styles/feed.css';
@@ -19,14 +23,29 @@ const env = Astro.locals.runtime.env;
 const post = (await socialReady(env.DB).catch(() => false)) ? await getPostView(env, user, id).catch(() => null) : null;
 if (!post) return new Response(null, { status: 404 });
 const t = Date.now();
+const asked = Astro.url.searchParams.get('from')?.slice(0, 40) ?? '';
+const owner = /^[\w.-]+$/.test(asked) ? await env.DB.prepare("SELECT owner_user_id AS id, handle FROM profiles WHERE handle = ? AND kind = 'musician' AND status = 'published'").bind(asked).first<{ id: string; handle: string }>() : null;
+const place = owner && (await mayOpen(env, owner.id, user.id, 'posts')) ? await placeInPosts(env, user, owner.id, id).catch(() => null) : null;
+const older = place && owner ? await postsOf(env, user, owner.id, place.cursor).catch(() => null) : null;
+const oldHtml = older ? older.items.map((e) => postHtml(e, t)).join('') : '';
 ---
 <BaseLayout title="Post" noindex assistant={false} hideFooter>
   <section class="app">
     <div class="pg fpg" data-feed>
-      <a class="fpg__back" href="/account/world"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</a>
+      <div class="fpg__top">
+        <a class="fpg__back" href={place ? `/${owner!.handle}` : '/account/world'} data-back={place ? owner!.handle : undefined}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>{place ? '@' + owner!.handle : 'Home'}</a>
+        {place?.newer && <a class="fpg__new" href={`/p/${place.newer}?from=${owner!.handle}`} data-newer>Newer post</a>}
+      </div>
       <h1 class="sr-only">Post by {post.by.name}</h1>
       <div set:html={postHtml({ key: post.id, post, via: null, viaMine: false, why: '' }, t, { single: true })} />
       <Comments post={post.id} auto />
+      {(oldHtml || older?.next) && (
+        <>
+          <h2 class="fpg__old">Earlier</h2>
+          <div class="fd-list" data-feed-list data-src={`/api/feed?of=${encodeURIComponent(owner!.handle)}`} data-next={older!.next ?? undefined} set:html={oldHtml} />
+          <div class="fd-more" data-feed-more hidden>Loading</div>
+        </>
+      )}
     </div>
   </section>
   <FeedKit photo={null} composer={false} />
@@ -35,4 +54,19 @@ const t = Date.now();
 <script>
   import { initFeed } from '@/scripts/feed';
   initFeed();
+  // Opened from a grid, Back is a step back in history, so the grid stands where it was left. The mark is used once.
+  const KEY = 'opus.grid', back = document.querySelector<HTMLAnchorElement>('[data-back]'), newer = document.querySelector<HTMLAnchorElement>('[data-newer]');
+  let came = false;
+  try { came = !!back && sessionStorage.getItem(KEY) === back.dataset.back; sessionStorage.removeItem(KEY); } catch { /* an ordinary link */ }
+  const plain = (e: MouseEvent) => !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0;
+  if (came) {
+    back!.addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); e.stopPropagation(); history.back(); } });
+    // The newer post takes this one's place in history, so Back still means the grid.
+    newer?.addEventListener('click', (e) => {
+      if (!plain(e)) return;
+      try { sessionStorage.setItem(KEY, back!.dataset.back!); } catch { /* one step more to go back */ }
+      const go = (window as unknown as { opusGo?: (h: string, o?: { replace?: boolean }) => boolean }).opusGo;
+      if (go?.(newer.href, { replace: true })) { e.preventDefault(); e.stopPropagation(); }
+    });
+  }
 </script>

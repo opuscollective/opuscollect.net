@@ -46,7 +46,7 @@ export async function mutualCounts(env: Env, people: { userId: string; profileId
 }
 
 /**
- * Mutual connections follow the same rules as the profile's Connections (connection-faces.ts): the member says who
+ * Mutual connections follow the same rules as the profile's Connections: the member says who
  * sees them, and nobody else is sent a name or a count; people whose access has ended or who are blocked either way are left out.
  */
 export async function overlap(env: Env, viewerId: string, of: { userId: string; profileId: string }, /** The most mutual connections named. */ faceMax = 5): Promise<Overlap> {

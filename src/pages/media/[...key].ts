@@ -6,7 +6,7 @@ export const prerender = false;
 
 /**
  * Serves public images from R2. Keys are random. Only profile images (p/{profile}/photo|cover|gallery-…)
- * release artwork (r/{release}/cover-…) and post pictures (po/{post}/pic-…) are served; anything else (e.g. verification evidence) is not.
+ * a work's artwork and pictures (r/{release}/cover-…|shot-…) and post pictures (po/{post}/pic-…) are served; anything else (e.g. verification evidence) is not.
  *
  * A post's picture is not public: it is served only while its post is up (or to its author while it is a draft), to a
  * signed-in member who may read that post, and it is not kept by shared caches. A post that was deleted or hidden by a moderator stops
@@ -14,7 +14,7 @@ export const prerender = false;
  */
 export const GET: APIRoute = async ({ params, locals, request }) => {
   const key = params.key ?? '';
-  if (!/^(p\/[\w-]+\/(photo|cover|gallery)|r\/[\w-]+\/cover|po\/[\w-]+\/pic)-[\w-]+\.(jpg|webp)$/.test(key)) return new Response('Not found', { status: 404 });
+  if (!/^(p\/[\w-]+\/(photo|cover|gallery)|r\/[\w-]+\/(cover|shot)|po\/[\w-]+\/pic)-[\w-]+\.(jpg|webp)$/.test(key)) return new Response('Not found', { status: 404 });
   const post = /^po\/([\w-]+)\//.exec(key)?.[1];
   if (post) {
     const gone = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });

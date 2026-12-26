@@ -1,54 +1,45 @@
 ---
 /**
- * The quiet lines under the words in the profile header: what is true right now, a few facts, where else to find them,
- * and what you made together. It draws what it is given; who may see what is decided in [handle].astro.
- * `canvas` (the editor's own preview) marks what can be pressed. Styles: profile-top.css.
+ * The quiet lines under the words in the profile header: where else to find them, the groups they belong to, who you
+ * both know, and the door to everything else (About). It draws what it is given; who may see what is decided in
+ * [handle].astro. `canvas` (the editor's own preview) marks what can be pressed. Styles: profile-top.css.
  */
 import SocialRow from './SocialRow.astro';
 import { socialLinks } from '@/data/socials';
+import { facePic } from '@/lib/person';
 import type { Lines } from '@/lib/profile-header';
-interface Props { v: Lines; canvas?: boolean }
-const { v, canvas = false } = Astro.props;
+interface Props { v: Lines; canvas?: boolean; about?: boolean }
+const { v, canvas = false, about = false } = Astro.props;
 const ed = (k: string) => (canvas ? k : undefined);
 const social = socialLinks(v.links);
-const hasFacts = v.facts.length > 0 || v.orgs.length > 0, hasLinks = social.length > 0 || v.custom.length > 0 || !!v.artist || !!v.sound;
+const m = v.mutuals, names = m.people.slice(0, 2);
+const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const lead = v.custom[0], rest = v.custom.length - 1;
 ---
-{(v.now || hasFacts || hasLinks || v.together.length > 0) && (
-  <div class="pf-ln">
-    {v.now && (
-      <p class:list={['pf-ln__now', 'is-' + v.now.tone]} role="status">
-        <i aria-hidden="true"></i>
-        {v.now.href ? <a href={v.now.href}>{v.now.label}</a> : <b>{v.now.label}</b>}
-        {v.now.detail && <span>{v.now.detail}</span>}
-        {v.now.href && v.now.act && <a class="btn-app btn-app--sm" href={v.now.href}>{v.now.act}</a>}
-      </p>
+{(lead || social.length > 0 || v.sound || canvas || about) && (
+  <div class:list={['pf-ln__links', { 'has-web': !!lead }]} data-edit={ed('links')}>
+    {lead && <span class="pf-ln__web"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg><a href={lead.url} target="_blank" rel="noopener nofollow ugc" title={lead.label}>{site(lead.url) || lead.label}</a>{rest + social.length > 0 && <button type="button" class:list={{ 'is-narrow': rest === 0 }} data-sheet-open="pf-about" aria-haspopup="dialog">and {rest > 0 && <i class="pf-ln__w">{rest}</i>}<i class="pf-ln__p">{rest + social.length}</i> more</button>}</span>}
+    {social.length > 0 && <SocialRow links={v.links} size={20} />}
+    {v.sound && (
+      <button type="button" class="pf-ln__snd" data-psound={JSON.stringify(v.sound)} aria-label={`Play ${v.sound.title}`} data-edit={ed('sound')}>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path class="i-play" d="M8 5.500v13l11-6.500z" fill="currentColor"/><path class="i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor"/></svg>
+        <span>{v.sound.title}</span>
+      </button>
     )}
-    {hasFacts && (
-      <ul class="pf-ln__facts" role="list">
-        {v.facts.map((f) => <li data-fact={f.k} data-edit={ed(f.k)}>{f.href ? <a href={f.href} title="Open in World">{f.text}</a> : f.text}</li>)}
-        {v.orgs.slice(0, 2).map((o) => (
-          <li data-edit={ed('orgs')}><a class="pf-ln__org" href={o.href}>{o.photo && <img src={o.photo} alt="" width="20" height="20" loading="lazy" decoding="async" />}<span>{o.role + ' '}<b>{o.name}</b></span></a></li>
-        ))}
-        {v.orgs.length > 2 && <li>{v.orgs.length - 2} more</li>}
-      </ul>
-    )}
-    {hasLinks && (
-      <div class="pf-ln__links" data-edit={ed('links')}>
-        {v.sound && (
-          <button type="button" class="pf-ln__snd" data-psound={JSON.stringify(v.sound)} aria-label={`Play ${v.sound.title}`} data-edit={ed('sound')}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="i-play" d="M8 5.500v13l11-6.500z" fill="currentColor"/><path class="i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor"/></svg>
-            <span>{v.sound.title}</span>
-          </button>
-        )}
-        {social.length > 0 && <SocialRow links={v.links} size={20} />}
-        {v.artist && <a class="pf-ln__cl" href={v.artist.href} target="_blank" rel="noopener nofollow"><i class="sp-mark" aria-hidden="true"></i>{v.artist.name}<small>{v.artist.state}</small></a>}
-        {v.custom.map((l) => <a class="pf-ln__cl" href={l.url} target="_blank" rel="noopener nofollow ugc">{l.label}<i aria-hidden="true">↗</i></a>)}
-      </div>
-    )}
-    {v.together.length > 0 && (
-      <p class="pf-ln__tog">You both worked on {v.together.slice(0, 2).map((w, i) => <>{i > 0 && ', '}<a href={`/r/${w.id}`}>{w.title}</a></>)}{v.together.length > 2 && ` and ${v.together.length - 2} more`}</p>
-    )}
+    {about && !canvas && <button type="button" class="pf-ln__about" data-sheet-open="pf-about" aria-haspopup="dialog">About {v.first}</button>}
   </div>
+)}
+{v.orgs.length > 0 && (
+  <ul class="pf-ln__orgs" role="list">
+    {v.orgs.slice(0, 2).map((o) => <li data-edit={ed('orgs')}><a class="pf-ln__org" href={o.href}>{o.photo ? <img src={o.photo} alt="" width="20" height="20" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}<span>{o.role + ' '}<b>{o.name}</b></span></a></li>)}
+    {v.orgs.length > 2 && <li><button type="button" data-sheet-open="pf-about" aria-haspopup="dialog">and {v.orgs.length - 2} more</button></li>}
+  </ul>
+)}
+{m.n > 0 && names.length > 0 && (
+  <button type="button" class="pf-ln__mut" data-people="mutuals" data-of={v.handle} aria-haspopup="dialog">
+    <span class="pf-ln__faces" aria-hidden="true">{m.people.slice(0, 3).map((x) => <Fragment set:html={facePic(x.photo)} />)}</span>
+    <span>You both know <b>{names[0]!.name}</b>{names[1] && <>{m.n > 2 ? ', ' : ' and '}<b>{names[1].name}</b></>}{m.n > names.length && ` and ${m.n - names.length} other${m.n - names.length === 1 ? '' : 's'}`}</span>
+  </button>
 )}
 <script>
   import { initProfileHeader } from '@/scripts/profile-header';

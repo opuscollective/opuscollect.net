@@ -42,7 +42,7 @@ export function initPerson(): void {
         if (!alike(to.s, spot(p))) return;
         arriveFrom(p, to.s, 320);
         // Everything else on the page is new: it arrives around the picture.
-        for (const x of document.querySelectorAll<HTMLElement>('.pf-hd > :not(.pf-hd__av), .pf-bn, .ptabs, .pf-body')) if (!x.contains(p)) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur(220), easing: 'ease-out' });
+        for (const x of document.querySelectorAll<HTMLElement>('.pf-hd > :not(.pf-hd__av), .pf-bn, .pft, .pn')) if (!x.contains(p)) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur(220), easing: 'ease-out' });
       } else if (how === 'pop' && from && came && onScreen(from.s)) {
         const all = [...document.querySelectorAll<HTMLAnchorElement>(`a[href="${CSS.escape(came.path).replace(/\\\//g, '/')}"]`)].map(faceIn).filter((f): f is HTMLElement => !!f && !!f.offsetParent && onScreen(spot(f)));
         const far = (f: Element) => { const s = spot(f); return from.near ? Math.hypot(s.x - from.near.x, s.y - from.near.y) : 0; };
