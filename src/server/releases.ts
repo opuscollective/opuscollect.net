@@ -3,7 +3,7 @@
  *
  * Rules:
  * - Only the owner edits a release. Published releases are public at /r/{id}.
- * - Crediting an Opus member sends them a request. The credit links to their profile and appears
+ * - Credits are written in src/server/credits.ts. Crediting an Opus member sends them a request. The credit links to their profile and appears
  *   on their profile only after they confirm. They can decline, or remove themselves later.
  * - People not on Opus yet are credited by name (shown as plain text, never linked).
  * - Past releases are the same thing with `released` set, so a member's record is one list.
@@ -16,10 +16,10 @@ import { recognise } from '@/lib/highlights';
 import { SPECIALTY_KEYS, type Specialty } from '@/data/specialties';
 import { matchesKeywords, keywordTokens } from '@/lib/keywords';
 import { rankByVibe, vibeMatch, type VibeMatch } from '@/lib/vibe';
-import { isBlockedEitherWay } from './connections';
-import { noticeMail, sendMail } from './email';
+import { claimCredit, placeCredits, rowsOf, settleCredits, songsOf, visibleCredits, type Song } from './credits';
+import type { CreditRow } from '@/lib/credit-lines';
+import { isAsk } from '@/lib/credits';
 import { cleanUpload, cleanUrl, mediaUrl } from './profiles';
-import { notify } from './notify';
 import { mediumsReady } from './schema';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
@@ -32,13 +32,8 @@ const parse = <T>(s: string | null | undefined, fallback: T): T => { try { retur
 
 export type CreditStatus = 'unlinked' | 'pending' | 'confirmed' | 'declined';
 
-export interface Track { id: string; position: number; title: string }
-export interface Credit {
-  id: string; trackId: string | null; role: CreditRole | string; name: string; status: CreditStatus; note: string;
-  userId: string | null; handle: string | null; photoKey: string | null;
-  /** Who added the credit. A member crediting themselves is self-reported; see creditTrust in src/lib/credits.ts. */
-  createdBy: string | null;
-}
+export type Track = Song;
+export type Credit = CreditRow & { note: string };
 export interface Release {
   id: string; ownerUserId: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean;
   description: string; coverKey: string | null; links: Partial<Record<ReleaseLinkKey, string>>; genres: string[]; moods: string[];
@@ -78,24 +73,10 @@ export const artistLine = (r: Pick<ReleaseFull, 'credits' | 'ownerName'>) => {
 // ---------- reads ----------
 
 async function hydrate(db: D1Database, row: Row): Promise<ReleaseFull> {
-  const [tracks, credits, owner] = await db.batch([
-    db.prepare('SELECT id, position, title FROM release_tracks WHERE release_id = ? ORDER BY position').bind(row.id),
-    db.prepare(`SELECT c.id, c.track_id, c.role, c.name, c.status, c.note, c.user_id, c.created_by, p.handle, p.photo_key, p.status AS pstatus
-                FROM release_credits c
-                LEFT JOIN profiles p ON p.owner_user_id = c.user_id AND p.kind = 'musician'
-                WHERE c.release_id = ? ORDER BY c.created_at`).bind(row.id),
-    db.prepare("SELECT handle, display_name, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(row.owner_user_id),
-  ]);
-  const o = (owner!.results[0] as { handle: string; display_name: string; status: string } | undefined);
+  const [tracks, credits, o] = await Promise.all([songsOf(db, row.id), rowsOf(db, row.id),
+    db.prepare("SELECT handle, display_name, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(row.owner_user_id).first<{ handle: string; display_name: string; status: string }>()]);
   return {
-    ...toRelease(row),
-    tracks: tracks!.results as unknown as Track[],
-    credits: (credits!.results as { id: string; track_id: string | null; role: string; name: string; status: CreditStatus; note: string; user_id: string | null; created_by: string | null; handle: string | null; photo_key: string | null; pstatus: string | null }[])
-      .map((c) => ({
-        id: c.id, trackId: c.track_id, role: c.role, name: c.name, status: c.status, note: c.note, userId: c.user_id, createdBy: c.created_by,
-        // Link to a profile only while it's published.
-        handle: c.pstatus === 'published' ? c.handle : null, photoKey: c.pstatus === 'published' ? c.photo_key : null,
-      })),
+    ...toRelease(row), tracks, credits,
     ownerName: o?.display_name ?? 'Opus member',
     ownerHandle: o?.status === 'published' ? o.handle : null,
   };
@@ -120,7 +101,8 @@ export async function getVisibleRelease(db: D1Database, id: string, viewerId: st
   if (!row) return null;
   const full = await hydrate(db, row);
   const isOwner = viewerId === row.owner_user_id;
-  const myCredits = viewerId ? full.credits.filter((c) => c.userId === viewerId) : [];
+  full.credits = visibleCredits(full.credits, row.owner_user_id, viewerId);
+  const myCredits = viewerId ? full.credits.filter((c) => c.userId === viewerId && !isAsk(c, row.owner_user_id)) : [];
   if (row.status !== 'published' && !isOwner && !myCredits.length) return null;
   return { release: full, isOwner, myCredits };
 }
@@ -131,38 +113,18 @@ export async function listMyReleases(db: D1Database, userId: string): Promise<Re
   const { results } = await db.prepare(`
     SELECT r.*,
       (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS track_count,
-      (SELECT COUNT(*) FROM release_credits c WHERE c.release_id = r.id AND c.status = 'pending') AS pending,
+      (SELECT COUNT(*) FROM release_credits c WHERE c.release_id = r.id AND c.status = 'pending' AND c.created_by IS NOT c.user_id) AS pending,
       (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status <> 'declined') AS artist
     FROM releases r WHERE r.owner_user_id = ? ORDER BY r.updated_at DESC LIMIT 200`).bind(userId)
     .all<Row & { track_count: number; pending: number; artist: string | null }>();
   return results.map((r) => ({ ...toRelease(r), trackCount: r.track_count, pending: r.pending, artist: r.artist ?? '' }));
 }
 
-export interface CreditRequest { id: string; role: string; note: string; trackTitle: string | null; releaseId: string; releaseTitle: string; releaseStatus: string; coverKey: string | null; kindLabel: string; from: string; fromHandle: string | null; createdAt: number }
-
-/** Credits waiting for this member to confirm. */
-export async function myCreditRequests(db: D1Database, userId: string): Promise<CreditRequest[]> {
-  const { results } = await db.prepare(`
-    SELECT c.id, c.role, c.note, c.created_at, t.title AS track_title, r.id AS release_id, r.title AS release_title, r.status AS release_status, r.cover_key, r.kind,${(await mediumsReady(db)) ? ' r.medium,' : ''}
-           p.display_name AS from_name, CASE WHEN p.status = 'published' THEN p.handle END AS from_handle
-    FROM release_credits c
-    JOIN releases r ON r.id = c.release_id
-    LEFT JOIN release_tracks t ON t.id = c.track_id
-    LEFT JOIN profiles p ON p.owner_user_id = r.owner_user_id AND p.kind = 'musician'
-    WHERE c.user_id = ? AND c.status = 'pending'
-      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = r.owner_user_id) OR (b.blocker_id = r.owner_user_id AND b.blocked_id = ?))
-    ORDER BY c.created_at DESC LIMIT 100`).bind(userId, userId, userId)
-    .all<{ id: string; role: string; note: string; created_at: number; track_title: string | null; release_id: string; release_title: string; release_status: string; cover_key: string | null; kind: string; medium?: string | null; from_name: string | null; from_handle: string | null }>();
-  return results.map((r) => ({
-    id: r.id, role: r.role, note: r.note, createdAt: r.created_at, trackTitle: r.track_title, releaseId: r.release_id, releaseTitle: r.release_title,
-    releaseStatus: r.release_status, coverKey: r.cover_key, kindLabel: workKind(r), from: r.from_name ?? 'An Opus member', fromHandle: r.from_handle,
-  }));
-}
-
 export interface ProfileReleaseItem { id: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean; coverKey: string | null; roles: string[]; own: boolean; artist: string;
   /** What the work is, in the owner's words, plus where to hear it. Shown on the profile so a cover is never the only information. */
   description: string; genres: string[]; links: Partial<Record<ReleaseLinkKey, string>>; tracks: number;
-  medium: Medium | ''; media: WorkMedia; /** Whose page on Opus it is, and the member's own credits on it (to take themselves off it again). */ creditIds: string[] }
+  medium: Medium | ''; media: WorkMedia; /** Whose page on Opus it is, and the member's own credits on it (to take themselves off it again). */ creditIds: string[];
+  /** When every credit of theirs is on particular songs: how many, and the only one when it is one. */ onSongs: { n: number; title: string; at: number } | null }
 
 /**
  * A member's record for their profile: releases they own and published, plus published releases
@@ -172,21 +134,25 @@ export async function profileReleases(db: D1Database, userId: string): Promise<P
   const { results } = await db.prepare(`
     SELECT r.id, r.title, r.kind, r.release_date, r.released, r.cover_key, r.owner_user_id, r.description, r.genres, r.links,${(await mediumsReady(db)) ? ' r.medium, r.media,' : ''}
            (SELECT group_concat(c.id) FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed') AS mine,
+           (SELECT CASE WHEN SUM(c.track_id IS NULL) > 0 THEN NULL ELSE COUNT(DISTINCT c.track_id) || '|' || MIN(t.position) || '|' || MIN(t.title) END FROM release_credits c LEFT JOIN release_tracks t ON t.id = c.track_id WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed') AS on_songs,
            (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS tracks,
            (SELECT group_concat(DISTINCT c.role) FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed') AS roles,
            (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist
     FROM releases r
     WHERE r.status = 'published'
       AND (r.owner_user_id = ? OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed'))
-    ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 100`).bind(userId, userId, userId, userId)
-    .all<{ medium?: string | null; media?: string | null; mine: string | null; id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_user_id: string; roles: string | null; artist: string | null; description: string | null; genres: string | null; links: string | null; tracks: number }>();
+    ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 100`).bind(userId, userId, userId, userId, userId)
+    .all<{ on_songs: string | null; medium?: string | null; media?: string | null; mine: string | null; id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_user_id: string; roles: string | null; artist: string | null; description: string | null; genres: string | null; links: string | null; tracks: number }>();
   return results.map((r) => ({
     id: r.id, title: r.title, kind: r.kind, releaseDate: r.release_date, released: !!r.released, coverKey: r.cover_key,
     roles: (r.roles ? r.roles.split(',') : []).map(roleLabel), own: r.owner_user_id === userId, artist: r.artist ?? '',
     description: r.description ?? '', genres: parse(r.genres, []), links: parse(r.links, {}), tracks: r.tracks ?? 0,
     medium: isMedium(r.medium) ? r.medium : '', media: readMedia(r.media, r.id), creditIds: r.mine ? r.mine.split(',') : [],
+    onSongs: songsLine(r.on_songs),
   }));
 }
+
+const songsLine = (s: string | null) => { const m = /^(\d+)\|(\d+)\|([\s\S]*)$/.exec(s ?? ''); return m && Number(m[1]) ? { n: Number(m[1]), at: Number(m[2]), title: m[3]! } : null; };
 
 export interface MadeWith { n: number; people: { uid?: string; name: string; photoKey: string | null; handle?: string | null; role?: string | null }[] }
 
@@ -338,6 +304,7 @@ export interface SaveReleaseInput {
   title?: unknown; kind?: unknown; releaseDate?: unknown; released?: unknown; description?: unknown;
   genres?: unknown; moods?: unknown; links?: unknown; tracks?: unknown;
   medium?: unknown; mediaUrl?: unknown; /** Keys of the pictures, in order. */ shots?: unknown; /** Keys the member took off. Nothing else is ever removed. */ dropShots?: unknown;
+  /** Songs the member took off, by id. A song this screen didn't know about (its list arrived in another tab) stays, with its credits. */ dropTracks?: unknown;
 }
 
 export async function saveRelease(env: Env, user: SessionUser, id: string, body: SaveReleaseInput) {
@@ -358,11 +325,11 @@ export async function saveRelease(env: Env, user: SessionUser, id: string, body:
   const moods = 'moods' in body ? JSON.stringify(pickList(body.moods, MOODS, LIMITS.moods)) : row.moods;
   const links = 'links' in body ? JSON.stringify(readLinks((body.links && typeof body.links === 'object' ? body.links : {}) as Record<string, unknown>)) : row.links;
 
-  // Tracks: keep existing ids (their credits stay attached), add new ones, drop removed ones.
+  // Tracks: existing ids keep their credits, new ones are added, and only a song the member took off goes.
   const tracksIn = (Array.isArray(body.tracks) ? body.tracks : []).slice(0, LIMITS.tracks)
     .map((t) => { const o = (t ?? {}) as Record<string, unknown>; return { id: str(o.id, 40), title: str(o.title, 120) }; })
     .filter((t) => t.title);
-  const existing = new Set(((await db.prepare('SELECT id FROM release_tracks WHERE release_id = ?').bind(row.id).all<{ id: string }>()).results).map((t) => t.id));
+  const existing = new Set(((await db.prepare('SELECT id FROM release_tracks WHERE release_id = ? ORDER BY position').bind(row.id).all<{ id: string }>()).results).map((t) => t.id));
   const keep = new Set(tracksIn.filter((t) => existing.has(t.id)).map((t) => t.id));
 
   const t = now();
@@ -370,7 +337,9 @@ export async function saveRelease(env: Env, user: SessionUser, id: string, body:
     db.prepare('UPDATE releases SET title=?, kind=?, release_date=?, released=?, description=?, genres=?, moods=?, links=?, updated_at=? WHERE id=?')
       .bind(title, kind, date || null, released ? 1 : 0, description, genres, moods, links, t, row.id),
   ];
-  if ('tracks' in body) for (const old of existing) if (!keep.has(old)) stmts.push(db.prepare('DELETE FROM release_tracks WHERE id = ?').bind(old));
+  const drop = new Set((Array.isArray(body.dropTracks) ? body.dropTracks : []).map((x) => str(x, 40)));
+  let last = tracksIn.length;
+  if ('tracks' in body) for (const old of existing) if (!keep.has(old)) stmts.push(drop.has(old) ? db.prepare('DELETE FROM release_tracks WHERE id = ?').bind(old) : db.prepare('UPDATE release_tracks SET position = ? WHERE id = ?').bind(++last, old));
   tracksIn.forEach((tr, i) => {
     if (keep.has(tr.id)) stmts.push(db.prepare('UPDATE release_tracks SET position = ?, title = ? WHERE id = ?').bind(i + 1, tr.title, tr.id));
     else stmts.push(db.prepare('INSERT INTO release_tracks (id, release_id, position, title, created_at) VALUES (?, ?, ?, ?, ?)').bind(randomId(), row.id, i + 1, tr.title, t));
@@ -474,104 +443,16 @@ export async function removeCover(env: Env, user: SessionUser, id: string) {
   await env.MEDIA.delete(row.cover_key);
 }
 
-// ---------- credits ----------
+// ---------- credits (src/server/credits.ts) ----------
 
 export interface AddCreditInput { role?: unknown; trackId?: unknown; handle?: unknown; name?: unknown; note?: unknown }
 
+/** One credit at a time (Find people's request). Anything larger goes through the credits page. */
 export async function addCredit(env: Env, user: SessionUser, releaseId: string, body: AddCreditInput, origin: string) {
-  const db = env.DB;
-  const row = await ownRelease(db, user, releaseId);
-  if (!isCreditRole(body.role)) throw new HttpError(400, 'Choose a role.', 'role');
-  const role = body.role;
-  const trackId = str(body.trackId, 40) || null;
-  if (trackId && !(await db.prepare('SELECT 1 FROM release_tracks WHERE id = ? AND release_id = ?').bind(trackId, row.id).first())) throw new HttpError(400, 'That track isn’t on this release.');
-  const n = await db.prepare('SELECT COUNT(*) AS n FROM release_credits WHERE release_id = ?').bind(row.id).first<{ n: number }>();
-  if ((n?.n ?? 0) >= LIMITS.credits) throw new HttpError(400, `A release can hold up to ${LIMITS.credits} credits.`);
-  const note = str(body.note, 400);
-  const handle = str(body.handle, 40);
-  const t = now();
-  const id = randomId();
-
-  if (!handle) {
-    // Someone who isn't on Opus yet: a plain name, never linked to a profile.
-    const name = str(body.name, 80);
-    if (name.length < 2) throw new HttpError(400, 'Search for a member, or type the person’s name.', 'name');
-    await insertCredit(db, { id, releaseId: row.id, trackId, role, userId: null, name, status: 'unlinked', note: '', by: user.id, t });
-    return { id, status: 'unlinked' as const };
-  }
-
-  const target = await db.prepare("SELECT owner_user_id, display_name, status FROM profiles WHERE handle = ? AND kind = 'musician'").bind(handle)
-    .first<{ owner_user_id: string; display_name: string; status: string }>();
-  if (!target || target.status !== 'published') throw new HttpError(404, 'That member isn’t available.');
-  if (target.owner_user_id === user.id) {
-    await insertCredit(db, { id, releaseId: row.id, trackId, role, userId: user.id, name: target.display_name, status: 'confirmed', note: '', by: user.id, t });
-    return { id, status: 'confirmed' as const };
-  }
-  if (!user.emailVerified) throw new HttpError(403, 'Confirm your email before crediting other members.');
-  if (await isBlockedEitherWay(db, user.id, target.owner_user_id)) throw new HttpError(403, 'You can’t credit this member.');
-  // A member who declined this release isn't asked again.
-  const declined = await db.prepare("SELECT 1 FROM release_credits WHERE release_id = ? AND user_id = ? AND status = 'declined'").bind(row.id, target.owner_user_id).first();
-  if (declined) throw new HttpError(409, `${target.display_name} declined a credit on this release, so they won’t be asked again.`);
-  await limit(db, `credit-request:${user.id}`, 60, DAY);
-  await insertCredit(db, { id, releaseId: row.id, trackId, role, userId: target.owner_user_id, name: target.display_name, status: 'pending', note, by: user.id, t });
-  await audit(db, user.id, 'credit.requested', { id, release: row.id });
-  await notify(env, target.owner_user_id, 'credit_request', user.id, row.id, { title: row.title, href: '/r/' + row.id });
-
-  // Let them know. Best effort: the request is waiting in their Music page either way.
-  try {
-    const to = await db.prepare('SELECT email FROM users WHERE id = ?').bind(target.owner_user_id).first<{ email: string }>();
-    const me = await myMusicianProfile(db, user.id);
-    const track = trackId ? (await db.prepare('SELECT title FROM release_tracks WHERE id = ?').bind(trackId).first<{ title: string }>())?.title : null;
-    if (to) {
-      await sendMail(env, noticeMail(to.email,
-        `${me?.display_name ?? 'An Opus member'} credited you on “${row.title}”`,
-        'You’ve been credited',
-        `${me?.display_name ?? 'An Opus member'} credited you as ${CREDIT_ROLES[role].label} on ${track ? `“${track}” from ` : ''}“${row.title}”.${note ? ` They wrote: “${note}”` : ''} Confirm it to add the release to your Opus profile, or decline if it isn’t right.`,
-        'Review credit', `${origin}/works/mine`, 'Credits only appear on your profile after you confirm them.'));
-    }
-  } catch (e) { console.error('credit email', e); }
-  return { id, status: 'pending' as const };
-}
-
-async function insertCredit(db: D1Database, c: { id: string; releaseId: string; trackId: string | null; role: string; userId: string | null; name: string; status: CreditStatus; note: string; by: string; t: number }) {
-  try {
-    await db.prepare('INSERT INTO release_credits (id, release_id, track_id, role, user_id, name, status, note, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(c.id, c.releaseId, c.trackId, c.role, c.userId, c.name, c.status, c.note, c.by, c.t, c.status === 'confirmed' ? c.t : null).run();
-  } catch (e) {
-    if (String(e).includes('UNIQUE')) throw new HttpError(409, `${c.name} already has that credit here.`);
-    throw e;
-  }
-}
-
-/** A request to confirm a credit stops waiting once that work has nothing left for that member to answer, however it ended. */
-async function settleCredits(db: D1Database, releaseId: string) {
-  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE kind = 'credit_request' AND ref_id = ?2 AND read_at IS NULL
-      AND NOT EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = ?2 AND c.user_id = notifications.user_id AND c.status = 'pending')`).bind(now(), releaseId).run().catch((e) => console.error('settleCredits', e));
-}
-
-/** The owner removes a credit from their release. */
-export async function removeCredit(env: Env, user: SessionUser, releaseId: string, creditId: unknown) {
-  const row = await ownRelease(env.DB, user, releaseId);
-  const r = await env.DB.prepare('DELETE FROM release_credits WHERE id = ? AND release_id = ?').bind(str(creditId, 40), row.id).run();
-  if (!r.meta.changes) throw new HttpError(404, 'That credit is already gone.');
-  await settleCredits(env.DB, row.id);
-}
-
-/** The credited member confirms, declines, or later removes themselves. */
-export async function respondToCredit(env: Env, user: SessionUser, creditId: string, action: unknown) {
-  const db = env.DB;
-  const c = await db.prepare('SELECT c.id, c.status, c.user_id, c.release_id, r.owner_user_id, r.title FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.id = ?').bind(str(creditId, 40)).first<{ id: string; status: CreditStatus; user_id: string | null; release_id: string; owner_user_id: string; title: string }>();
-  if (!c || c.user_id !== user.id) throw new HttpError(404, 'Credit not found.');
-  if (action === 'confirm') {
-    if (c.status !== 'pending' && c.status !== 'declined') throw new HttpError(400, 'This credit is already confirmed.');
-  } else if (action === 'decline') {
-    if (c.status === 'declined') return;
-  } else throw new HttpError(400, 'Unknown action.');
-  await db.prepare('UPDATE release_credits SET status = ?, responded_at = ? WHERE id = ?').bind(action === 'confirm' ? 'confirmed' : 'declined', now(), c.id).run();
-  await audit(db, user.id, `credit.${action}`, { id: c.id });
-  await settleCredits(db, c.release_id);
-  // The person who asked hears a yes. A no is silent, as everywhere on Opus.
-  if (action === 'confirm') await notify(env, c.owner_user_id, 'credit_accepted', user.id, c.release_id, { title: c.title, href: '/r/' + c.release_id }, { once: true });
+  const song = str(body.trackId, 40);
+  const r = await placeCredits(env, user, releaseId, { handle: body.handle, name: body.name, note: body.note, roles: [body.role], whole: !song, add: song ? [song] : [] }, origin);
+  if (!r.added) throw new HttpError(409, `${r.name} already has that credit here.`);
+  return { ok: true, status: r.asked ? 'pending' : 'done' };
 }
 
 // ---------- people ----------
@@ -764,7 +645,10 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
   if (role !== 'primary-artist') {
     const shared = await sharedWork(env, user.id, title, artist, readLinks(w.links));
     // A work that can't take one more credit is no reason to lose the song: it becomes the member's own entry below.
-    if (shared && (await claimCredit(env, user, shared, { role }).then(() => true, (e) => { if (e instanceof HttpError) return false; throw e; }))) return { id: shared, existing: true, shared: true, published: true };
+    if (shared && (await claimCredit(env, user, shared, { role }).then(() => true, (e) => { if (e instanceof HttpError) return false; throw e; }))) {
+      const own = await db.prepare("SELECT status FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL").bind(shared, user.id, role).first<{ status: string }>();
+      return { id: shared, existing: true, shared: true, asked: own?.status !== 'confirmed', published: own?.status === 'confirmed' };
+    }
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(str(w.releaseDate, 10)) ? str(w.releaseDate, 10) : '';
   const { id } = await createRelease(env, user, { quick: true, skipSame: true, past: !!date, title, kind: w.kind, role, artist: role === 'primary-artist' ? '' : artist || 'Unknown artist', releaseDate: date, links: w.links });
@@ -773,91 +657,4 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
   let published = false;
   if (me.status === 'published') { try { await setReleaseStatus(env, user, id, true); published = true; } catch { /* stays a draft in My Works */ } }
   return { id, existing: false, published };
-}
-
-// ---------- everyone on a song ----------
-
-export interface Contributor { name: string; handle: string | null; photoKey: string | null; roles: string[]; songs: number; collaborators: number }
-
-/**
- * Everyone credited on a song, as people (Bogo 2026-12-07: the song at the top, then each person who worked on it with
- * their role and real counts). Members each add the song to their own profile, so the same song can exist as several
- * works: this gathers the credits of every published work with the same title and artist, one entry per person, the
- * artist first. Counts are Opus rows only: works they are credited on, and other people credited on those works.
- */
-export async function contributors(db: D1Database, releaseId: string): Promise<Contributor[]> {
-  const base = await db.prepare(
-    `SELECT r.title, (SELECT lower(c.name) FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status <> 'declined' LIMIT 1) AS artist FROM releases r WHERE r.id = ?`)
-    .bind(releaseId).first<{ title: string; artist: string | null }>();
-  if (!base) return [];
-  const { results } = await db.prepare(
-    `SELECT c.role, c.user_id, c.name, c.status, p.handle, p.display_name, p.photo_key
-     FROM release_credits c JOIN releases r ON r.id = c.release_id
-     LEFT JOIN profiles p ON p.owner_user_id = c.user_id AND p.kind = 'musician' AND p.status = 'published'
-     WHERE c.track_id IS NULL AND c.status <> 'declined'
-       AND (r.id = ?1 OR (r.status = 'published' AND lower(r.title) = lower(?2) AND ?3 <> ''
-            AND EXISTS (SELECT 1 FROM release_credits a WHERE a.release_id = r.id AND a.role = 'primary-artist' AND a.track_id IS NULL AND lower(a.name) = ?3)))
-     ORDER BY (c.role = 'primary-artist') DESC, c.created_at LIMIT 200`).bind(releaseId, base.title, base.artist ?? '')
-    .all<{ role: string; user_id: string | null; name: string; status: string; handle: string | null; display_name: string | null; photo_key: string | null }>();
-  const people = new Map<string, Contributor & { uid: string | null }>();
-  for (const c of results) {
-    const member = c.status === 'confirmed' && c.user_id && c.handle ? c.user_id : null;
-    const name = (member ? c.display_name : null) ?? c.name;
-    const key = name.trim().toLowerCase();
-    const cur = people.get(key) ?? { name, handle: null, photoKey: null, roles: [], songs: 0, collaborators: 0, uid: null };
-    if (member && !cur.uid) { cur.uid = member; cur.handle = c.handle; cur.photoKey = c.photo_key; cur.name = name; }
-    const label = roleLabel(c.role);
-    if (!cur.roles.includes(label)) cur.roles.push(label);
-    people.set(key, cur);
-  }
-  const out = [...people.values()].slice(0, 24);
-  await Promise.all(out.filter((x) => x.uid).map(async (x) => {
-    const n = await db.prepare(
-      `SELECT (SELECT COUNT(DISTINCT c.release_id) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = ?1 AND c.status = 'confirmed' AND r.status = 'published') AS songs,
-              (SELECT COUNT(DISTINCT lower(o.name)) FROM release_credits o JOIN releases r ON r.id = o.release_id WHERE r.status = 'published' AND o.status <> 'declined' AND (o.user_id IS NULL OR o.user_id <> ?1)
-                 AND o.release_id IN (SELECT m.release_id FROM release_credits m WHERE m.user_id = ?1 AND m.status = 'confirmed')) AS collaborators`)
-      .bind(x.uid).first<{ songs: number; collaborators: number }>().catch(() => null);
-    x.songs = n?.songs ?? 0; x.collaborators = n?.collaborators ?? 0;
-  }));
-  return out.map(({ uid: _uid, ...x }) => x);
-}
-
-// ---------- claim a credit from the song's page ----------
-
-/**
- * "I worked on this" (Bogo 2026-12-07: send your producer the song's page and they put themselves on it). A member
- * adds or takes back their own credit on any published work, one tap per role. No approval step for now (his call:
- * no verification yet); the work's owner can still remove any credit in the editor. A credit the owner had typed
- * under the same name and role becomes this member's.
- */
-export async function claimCredit(env: Env, user: SessionUser, releaseId: string, body: { role?: unknown; remove?: unknown }) {
-  const db = env.DB;
-  if (!isCreditRole(body.role)) throw new HttpError(400, 'Pick what you did on it.');
-  const role = body.role;
-  const r = await db.prepare("SELECT id, owner_user_id, title FROM releases WHERE id = ? AND status = 'published'").bind(releaseId).first<{ id: string; owner_user_id: string; title: string }>();
-  if (!r) throw new HttpError(404, 'That work isn’t on Opus.');
-  const me = await myMusicianProfile(db, user.id);
-  if (!me) throw new HttpError(403, 'Set up your Opus profile first, so the credit has a name.');
-  if (r.owner_user_id !== user.id && (await isBlockedEitherWay(db, user.id, r.owner_user_id))) throw new HttpError(404, 'That work isn’t on Opus.');
-  if (body.remove === true) {
-    // The owner's own artist credit stays: a work always has its artist.
-    if (r.owner_user_id === user.id && role === 'primary-artist') throw new HttpError(400, 'This is your work. Change its artist in the editor.');
-    await db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL').bind(r.id, user.id, role).run();
-    await settleCredits(db, r.id);
-    return { ok: true, on: false };
-  }
-  await limit(db, `credit-claim:${user.id}`, 60, DAY);
-  const n = await db.prepare('SELECT COUNT(*) AS n FROM release_credits WHERE release_id = ?').bind(r.id).first<{ n: number }>();
-  if ((n?.n ?? 0) >= LIMITS.credits) throw new HttpError(400, 'This work has as many credits as it can hold.');
-  const t = now();
-  await db.batch([
-    db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id IS NULL AND role = ? AND track_id IS NULL AND lower(name) = lower(?)').bind(r.id, role, me.display_name),
-    db.prepare("DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL").bind(r.id, user.id, role),
-    db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
-      .bind(randomId(), r.id, role, user.id, me.display_name, user.id, t, t),
-  ]);
-  await settleCredits(db, r.id);
-  await audit(db, user.id, 'credit.claimed', { release: r.id, role });
-  await notify(env, r.owner_user_id, 'credit_added', user.id, r.id, { title: r.title, href: '/r/' + r.id }, { once: true });
-  return { ok: true, on: true };
 }

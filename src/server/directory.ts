@@ -117,10 +117,10 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = pub.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL
         ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key,
       (SELECT COUNT(DISTINCT c.release_id) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = pub.owner_user_id AND c.status = 'confirmed' AND r.status = 'published') AS credits_n,
-      (SELECT COUNT(DISTINCT lower(o.name)) FROM release_credits o JOIN releases r ON r.id = o.release_id WHERE r.status = 'published' AND o.status <> 'declined' AND (o.user_id IS NULL OR o.user_id <> pub.owner_user_id)
+      (SELECT COUNT(DISTINCT lower(o.name)) FROM release_credits o JOIN releases r ON r.id = o.release_id WHERE r.status = 'published' AND o.status IN ('confirmed', 'unlinked') AND (o.user_id IS NULL OR o.user_id <> pub.owner_user_id)
          AND o.release_id IN (SELECT mc.release_id FROM release_credits mc WHERE mc.user_id = pub.owner_user_id AND mc.status = 'confirmed')) AS collab_n,
       (SELECT group_concat(specialty) FROM profile_specialties s WHERE s.profile_id = pub.id AND s.is_primary = 0) AS specialties,
-      (SELECT group_concat(DISTINCT c.role) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = pub.owner_user_id AND c.status <> 'declined' AND r.status = 'published') AS roles_have,
+      (SELECT group_concat(DISTINCT c.role) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = pub.owner_user_id AND c.status = 'confirmed' AND r.status = 'published') AS roles_have,
       (SELECT COUNT(*) FROM profile_gallery pg WHERE pg.profile_id = pub.id) AS photos_n,
       CASE WHEN json_valid(pub.portfolio) THEN json_array_length(pub.portfolio) ELSE 0 END AS links_n,
       (SELECT group_concat(genre, '|') FROM profile_genres g WHERE g.profile_id = pub.id) AS genres,

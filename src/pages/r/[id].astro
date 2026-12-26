@@ -5,7 +5,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Atmosphere from '@/components/ui/Atmosphere.astro';
-import { CREDIT_ROLE_KEYS, MUSIC_ROLE_KEYS, RELEASE_LINK_LABEL, roleLabel, type ReleaseLinkKey } from '@/data/music';
+import { CREDIT_ROLE_KEYS, RELEASE_LINK_LABEL, type ReleaseLinkKey } from '@/data/music';
 import { artistLine, formatDate, getVisibleRelease, releaseMeta, type Credit } from '@/server/releases';
 import { mediaUrl } from '@/server/profiles';
 import { clansForWork } from '@/server/clans';
@@ -15,9 +15,13 @@ import { MEDIUMS } from '@/lib/mediums';
 import { recognise, stillPath } from '@/lib/highlights';
 import '@/styles/app.css';
 import '@/styles/highlights.css';
-import { contributors } from '@/server/releases';
+import '@/styles/credits.css';
 import Person from '@/components/ui/Person.astro';
-import { CREDIT_ROLES } from '@/data/music';
+import CreditLines from '@/components/works/CreditLines.astro';
+import { askText, byPerson, creditLines, roleScopes, roleSentence, type CreditLine } from '@/lib/credit-lines';
+import { performers } from '@/lib/credit-import';
+import { TRUST_LABEL, isAsk } from '@/lib/credits';
+import { creditsReady } from '@/server/schema';
 import { displayMeta, getReleaseMeta, type DisplayMeta } from '@/server/release-meta';
 export const prerender = false;
 
@@ -32,7 +36,6 @@ const { release: r, isOwner, myCredits } = found;
 const shown = r.credits.filter((c) => c.status !== 'declined');
 // Every whole-release credit, artists first, each with how it was confirmed.
 const primary = shown.filter((c) => !c.trackId && c.role === 'primary-artist');
-const byTrack = (id: string) => shown.filter((c) => c.trackId === id);
 const linked = (c: Credit) => c.status === 'confirmed' && c.handle;
 const links = Object.entries(r.links).filter(([, v]) => !!v) as [ReleaseLinkKey, string][];
 const pendingMine = myCredits.filter((c) => c.status === 'pending');
@@ -42,16 +45,9 @@ const medium = r.medium ? MEDIUMS[r.medium] : null; // null = music
 const seen = medium && r.media.url ? recognise(r.media.url) : null;
 const video = seen?.playable && seen.id ? seen : null;
 const shots = medium ? r.media.shots : [];
-const claimRoles = medium ? [...medium.roles, ...CREDIT_ROLE_KEYS.filter((k) => !(medium.roles as readonly string[]).includes(k))] : MUSIC_ROLE_KEYS;
 // Clans that feature this Work on their page (bands, collectives, crews, labels).
 // A listening party scheduled for this work, if there is one.
 const party = medium ? null : await activePartyForRelease(Astro.locals.runtime.env.DB, r.id);
-// Everyone on the song as people, gathered across every member who added it (Bogo 2026-12-07).
-// "I worked on this" (Bogo 2026-12-07): any member puts themselves on the song from its page; visitors join first and come back here.
-const myRoles = viewer ? r.credits.filter((c) => !c.trackId && c.status === 'confirmed' && c.userId === viewer.id).map((c) => c.role) : [];
-const canClaim = r.status === 'published';
-const crew = await contributors(Astro.locals.runtime.env.DB, r.id).catch(() => []);
-
 // Release details (label, ℗ and © lines, length, codes) from the official free sources the work links to, cached; the
 // owner's corrections win and are never overwritten by a later import. Waits at most 2.5 s; a slow source fills in later.
 let meta: DisplayMeta | null = null;
@@ -64,7 +60,7 @@ if (!medium && (r.status === 'published' || isOwner)) {
 const fmtLen = (ms: number) => { const m = Math.floor(ms / 60000), sec = Math.round((ms % 60000) / 1000); return ms >= 3600000 ? `${Math.floor(ms / 3600000)} hr ${Math.floor((ms % 3600000) / 60000)} min` : m >= 10 && sec >= 0 && ms > 600000 ? `${Math.round(ms / 60000)} min` : `${m}:${String(sec).padStart(2, '0')}`; };
 // Track lengths and explicit marks, matched to the tracks on Opus by position (then title).
 const metaTrack = (pos: number, title: string) => meta?.tracks.find((t) => t.n === pos && t.disc <= 1 && t.title.toLowerCase().startsWith(title.toLowerCase().slice(0, 12))) ?? meta?.tracks.find((t) => t.title.toLowerCase() === title.toLowerCase());
-// With no tracks on Opus, the imported tracklist stands in (read-only, from the source).
+// With no tracks on Opus, the imported tracklist stands in, from the source.
 const importedTracks = r.tracks.length === 0 && meta && meta.tracks.length > 1 ? meta.tracks : [];
 const fromLabel = (f?: { from: string }) => (f?.from === 'you' ? 'Added on Opus' : '');
 const details = meta ? ([
@@ -78,12 +74,38 @@ const details = meta ? ([
   meta.isrc ? ['ISRC', meta.isrc.value, ''] : null,
 ].filter(Boolean) as [string, string, string][]) : [];
 const explicit = !!meta?.explicit?.value;
-// Credits grouped by what people did, in the industry's order; a person with two roles appears under both.
-const ROLE_ORDER = Object.values(CREDIT_ROLES).map((x) => x.label as string);
-const byRole = new Map<string, typeof crew>();
-for (const c of crew) for (const role of c.roles) { const l = byRole.get(role) ?? []; l.push(c); byRole.set(role, l); }
-const roleGroups = [...byRole.entries()].sort((a, b) => (ROLE_ORDER.indexOf(a[0]) + 1 || 99) - (ROLE_ORDER.indexOf(b[0]) + 1 || 99));
-const plural = (role: string, n: number) => (n > 1 && !/s$/.test(role) ? role + 's' : role);
+
+// ---- Credits (docs/credits.md). A song has its own, under it; whole-release credits are never repeated as a song's.
+const multi = r.tracks.length > 1 || importedTracks.length > 1;
+const songs = r.tracks.length > 0
+  ? r.tracks.map((t) => { const m = metaTrack(t.position, t.title); return { id: t.id, n: t.position, title: t.title, explicit: !!m?.explicit, ms: m?.ms || t.ms, artists: m?.artists ?? [] }; })
+  : importedTracks.map((t, i) => ({ id: '', n: i + 1, title: t.title, explicit: t.explicit, ms: t.ms, artists: t.artists }));
+// Who performs a song is the one credit a streaming service gives. It stands in, as plain names, while nobody on Opus has said.
+const performed = (x: { title: string; artists: string[] }): CreditLine[] => {
+  const all = performers('spotify', [{ n: 1, ...x }], meta?.artists?.value ?? []), line = (by: string, role: string): CreditLine[] => {
+    const people = all.filter((p) => p.items[0]!.role === role).map((p) => ({ name: p.name, handle: null, trust: 'imported' as const, key: p.name }));
+    return people.length ? [{ by, people }] : [];
+  };
+  return [...line('Performed by', 'primary-artist'), ...line('Featuring', 'featured-artist')];
+};
+const list = multi ? songs.map((x) => {
+  const own = creditLines(shown.filter((c) => x.id && c.trackId === x.id));
+  // A guest the owner lists under Featuring is not repeated from the catalogue's list of performers.
+  const said = new Set(own.filter((l) => l.by === 'Featuring').flatMap((l) => l.people.map((p) => p.name.toLowerCase())));
+  const heard = performed(x).filter((l) => !own.some((o) => o.by === l.by)).map((l) => ({ ...l, people: l.people.filter((p) => !said.has(p.name.toLowerCase())) })).filter((l) => l.people.length);
+  return { ...x, lines: own.some((l) => l.by === 'Performed by') ? own : [...heard, ...own] };
+}) : [];
+const everyone = byPerson(shown, r.tracks), project = byPerson(shown.filter((c) => !c.trackId), r.tracks);
+// A single is its song: its credits read as lines, right on the page. An album whose songs aren't known, or a work that isn't music, reads by person.
+const single = !medium && !multi && (r.tracks.length === 1 || r.kind === 'single' || !!meta && meta.tracks.length === 1);
+const lines = single ? creditLines(shown) : [];
+const canClaim = r.status === 'published';
+const mine = viewer ? everyone.find((p) => p.userId === viewer.id) ?? null : null;
+const myAsk = viewer && !isOwner ? r.credits.filter((c) => c.userId === viewer.id && isAsk(c, r.ownerUserId)) : [];
+const waits = pendingMine.length > 0 ? byPerson(pendingMine, r.tracks)[0]! : null, waitNote = pendingMine.find((c) => c.note)?.note;
+const canFix = !!viewer && !isOwner && canClaim && (await creditsReady(Astro.locals.runtime.env.DB));
+const claimData = viewer && canClaim && !isOwner ? { id: r.id, roles: medium ? medium.roles : [], songs: multi ? songs.map((x) => ({ id: x.id || 'p:' + x.n, n: x.n, title: x.title })) : [], open: Astro.url.searchParams.has('claim') && !mine } : null;
+const desk = `/works/${r.id}/credits`;
 const featured = shown.filter((c) => !c.trackId && c.role === 'featured-artist');
 const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.runtime.env.DB, r.id).catch(() => []) : [];
 ---
@@ -143,59 +165,58 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
       ))}</ul>
     )}
 
-    {pendingMine.length > 0 && (
-      <div class="state sg__mine">
-        <h2>You’re credited as {pendingMine.map((c) => roleLabel(c.role)).join(', ')}</h2>
-        <p>Confirm to add this {medium ? 'work' : 'release'} to your Opus profile, or decline if it isn’t right.</p>
-        <div class="state__acts" data-ids={pendingMine.map((c) => c.id).join(',')}>
-          <button class="btn-app" data-answer="confirm">Confirm</button><button class="btn-app btn-app--ghost" data-answer="decline">Decline</button>
-        </div>
+    {waits && (
+      <div class="state sg__mine" data-ids={pendingMine.map((c) => c.id).join()}>
+        <h2>{r.ownerName} credited you</h2>
+        <p>{askText(waits, r.tracks.length)}.{waitNote && <> “{waitNote}”</>}</p>
+        <div class="state__acts"><button class="btn-app" data-answer="confirm">Confirm</button><button class="btn-app btn-app--ghost" data-answer="decline">Decline</button></div>
       </div>
     )}
 
     <div class="sg__body">
       <div class="sg__main">
-        {(r.tracks.length > 0 || importedTracks.length > 0) && (
-          <section class="sg__sec" aria-labelledby="h-tracks"><h2 id="h-tracks">Tracks</h2>
-            <ol class="sg__tracks" role="list">{r.tracks.length > 0 ? r.tracks.map((t) => {
-              const tc = byTrack(t.id); const mt = metaTrack(t.position, t.title);
+        {multi && (
+          <section class="sg__sec" aria-labelledby="h-tracks">
+            <div class="sg__sh"><h2 id="h-tracks">Tracks</h2>{list.filter((x) => x.lines.length).length > 1 && <button type="button" class="sg__all" data-tk-all aria-pressed="false">Show credits</button>}</div>
+            <ol class="tk" role="list" data-tk>{list.map((x) => {
+              const open = x.lines.length > 0 || isOwner, inside = <><span class="tk__n">{x.n}</span><span class="tk__t">{x.title}{x.explicit && <span class="sg__e" title="Explicit" aria-label="Explicit">E</span>}</span><span class="tk__len">{x.ms > 0 ? fmtLen(x.ms) : ''}</span></>;
               return (
-                <li>
-                  <span class="sg__n">{t.position}</span>
-                  <span class="sg__tt"><b>{t.title}{mt?.explicit && <span class="sg__e" aria-label="Explicit">E</span>}</b>
-                    {tc.length > 0 && <small>{tc.map((c, i) => <>{i > 0 && ' · '}<span class="sg__tr">{roleLabel(c.role)}</span> {linked(c) ? <a href={`/${c.handle}`}>{c.name}</a> : c.name}</>)}</small>}
-                  </span>
-                  <span class="sg__len">{mt && mt.ms > 0 ? fmtLen(mt.ms) : ''}</span>
+                <li id={`song-${x.n}`}>
+                  {open ? <>
+                    <button type="button" class="tk__row" aria-expanded="false" aria-controls={`cr-${x.n}`} data-tk-row>{inside}<svg class="tk__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+                    <div class="tk__more" id={`cr-${x.n}`} role="region" aria-label={`Credits for ${x.title}`} inert><div>
+                      <div class="tk__in">
+                        <CreditLines lines={x.lines} />
+                        {isOwner && <a class="tk__add" href={`${desk}?song=${x.n}`}>{x.id && shown.some((c) => c.trackId === x.id) ? 'Edit credits' : 'Add who made it'}</a>}
+                      </div>
+                    </div></div>
+                  </> : <div class="tk__row">{inside}</div>}
                 </li>
               );
-            }) : importedTracks.map((t) => (
-              <li>
-                <span class="sg__n">{t.n}</span>
-                <span class="sg__tt"><b>{t.title}{t.explicit && <span class="sg__e" aria-label="Explicit">E</span>}</b>{t.artists.length > 1 && <small>{t.artists.join(', ')}</small>}</span>
-                <span class="sg__len">{t.ms > 0 ? fmtLen(t.ms) : ''}</span>
-              </li>
-            ))}</ol>
+            })}</ol>
           </section>
         )}
-        {roleGroups.length > 0 && (
+        {!multi && everyone.length > 0 && (
           <section class="sg__sec" aria-labelledby="h-credits"><h2 id="h-credits">Credits</h2>
-            <dl class="sg__cr">{roleGroups.map(([role, ppl]) => (
-              <div>
-                <dt>{plural(role, ppl.length)}</dt>
-                <dd><ul role="list">{ppl.map((c) => (
-                  <li><Person name={c.name} href={c.handle ? `/${c.handle}` : null} photo={c.photoKey ? mediaUrl(c.photoKey) : null}
-                    line={c.handle ? [c.songs > 1 ? `${c.songs} works on Opus` : 'On Opus'].join('') : 'Not on Opus yet'} /></li>
-                ))}</ul></dd>
-              </div>
-            ))}</dl>
+            {single ? <CreditLines lines={lines} large /> : <ul class="cp cp--main" role="list">{everyone.map((p) => <li><b>{p.handle ? <a href={`/${p.handle}`}>{p.name}</a> : p.name}</b><span>{roleSentence(p.roles.map((x) => x.role))}</span></li>)}</ul>}
+            <button type="button" class="see-all sg__more" data-sheet-open="credits-all">Everyone on this {medium ? 'work' : 'release'}</button>
           </section>
         )}
       </div>
-      {details.length > 0 && (
-        <aside class="sg__side" aria-labelledby="h-details">
-          <h2 id="h-details">Release details</h2>
-          <dl class="sg__dl">{details.map(([k, v, note]) => <div><dt>{k}</dt><dd>{v}{note && <small>{note}</small>}</dd></div>)}</dl>
-          {meta && meta.sources.length > 0 && <p class="sg__src">Details from {meta.sources.map((x, i) => <>{i > 0 && ' and '}<a href={x.url} target="_blank" rel="noopener nofollow">{x.name}</a></>)}. Labels and rights holders are shown as published there; Opus doesn’t confirm ownership.</p>}
+      {(details.length > 0 || (multi && everyone.length > 0)) && (
+        <aside class="sg__side">
+          {multi && everyone.length > 0 && (
+            <section aria-labelledby="h-project">
+              {project.length > 0 && <><h2 id="h-project">Project credits</h2>
+                <ul class="cp" role="list">{project.slice(0, 6).map((p) => <li><b>{p.handle ? <a href={`/${p.handle}`}>{p.name}</a> : p.name}</b><span>{roleSentence(p.roles.map((x) => x.role))}</span></li>)}</ul></>}
+              <button type="button" class="see-all sg__more" data-sheet-open="credits-all">{project.length > 0 ? 'Everyone on this release' : 'All credits'}</button>
+            </section>
+          )}
+          {details.length > 0 && <section aria-labelledby="h-details">
+            <h2 id="h-details">Release details</h2>
+            <dl class="sg__dl">{details.map(([k, v, note]) => <div><dt>{k}</dt><dd>{v}{note && <small>{note}</small>}</dd></div>)}</dl>
+            {meta && meta.sources.length > 0 && <p class="sg__src">Details from {meta.sources.map((x, i) => <>{i > 0 && ' and '}<a href={x.url} target="_blank" rel="noopener nofollow">{x.name}</a></>)}. Labels and rights holders are shown as published there; Opus doesn’t confirm ownership.</p>}
+          </section>}
         </aside>
       )}
     </div>
@@ -214,21 +235,27 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
         </form>
       </details>
     )}
-    {canClaim && (
-      <section class="pg-sec clm" data-claim={r.id}>
-        {viewer ? (
-          <details open={Astro.url.searchParams.has('claim') && myRoles.length === 0}>
-            <summary class="btn-app btn-app--ghost">{myRoles.length > 0 ? 'Change what you did' : 'I worked on this'}</summary>
-            <div class="clm__chips">{claimRoles.map((k) => <button type="button" class="clm__chip" data-role={k} aria-pressed={myRoles.includes(k) ? 'true' : 'false'}>{roleLabel(k)}</button>)}</div>
-            <p class="clm__say" data-claim-say role="status"></p>
-          </details>
-        ) : (
-          <a class="btn-app btn-app--ghost" href={`/sign-up?next=${encodeURIComponent(`/r/${r.id}?claim=1`)}`}>Worked on this? Add your credit</a>
-        )}
-      </section>
-    )}
-    <p class="sg__fine">Credits are added by members themselves. Counts are works and people on Opus.{!isOwner && <> <button class="report-link" type="button" data-report-kind="work" data-report-id={r.id} data-report-name={r.title}>Report this work</button></>}</p>
+    <div class="sg__acts">
+      {isOwner && <a class="btn-app btn-app--ghost" href={desk}>Edit credits</a>}
+      {claimData && myAsk.length === 0 && <button type="button" class="btn-app btn-app--ghost" data-claim-open>{mine ? 'Add something else you did' : 'I worked on this'}</button>}
+      {myAsk.length > 0 && <p class="sg__asked"><span>You told {r.ownerName} you worked on this. It shows once they confirm.</span> <button type="button" class="btn-app btn-app--quiet btn-app--sm" data-claim-undo>Take it back</button></p>}
+      {canFix && <button type="button" class="btn-app btn-app--quiet" data-fix-open>Suggest a correction</button>}
+      {!viewer && canClaim && <a class="btn-app btn-app--ghost" href={`/sign-up?next=${encodeURIComponent(`/r/${r.id}?claim=1`)}`}>Worked on this? Add your credit</a>}
+    </div>
+    <p class="sg__fine">A linked name is a member who confirmed the credit.{!isOwner && <> <button class="report-link" type="button" data-report-kind="work" data-report-id={r.id} data-report-name={r.title}>Report this work</button></>}</p>
   </article>
+  {everyone.length > 0 && (
+    <dialog class="sheet sheet--wide" id="credits-all" aria-labelledby="ca-h">
+      <div class="sheet__head"><h2 id="ca-h">Credits</h2><button type="button" class="icon-btn" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sheet__body"><ul class="ca" role="list">{everyone.map((p) => (
+        <li>
+          <Person name={p.name} href={p.handle ? `/${p.handle}` : null} photo={p.photoKey ? mediaUrl(p.photoKey) : null} line={TRUST_LABEL[p.trust]} />
+          <ul role="list">{roleScopes(p, r.tracks.length).map((x) => <li><span>{x.what}</span>{x.where && <small>{x.where}</small>}</li>)}</ul>
+        </li>
+      ))}</ul></div>
+    </dialog>
+  )}
+  {claimData && <script type="application/json" id="claim-data" set:html={JSON.stringify(claimData).replace(/</g, '\\u003c')}></script>}
   {shots.length > 0 && (
     <dialog class="sgv" aria-label={r.title}>
       <img alt="" />
@@ -283,28 +310,56 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
     void sendMeta({ manual: { label: String(f.get('label') ?? ''), phonographic: String(f.get('phonographic') ?? ''), copyright: String(f.get('copyright') ?? '') } }, mf.querySelector('button[type=submit]'));
   });
   document.querySelector<HTMLButtonElement>('[data-meta-refresh]')?.addEventListener('click', (e) => void sendMeta({ refresh: true }, e.currentTarget as HTMLButtonElement));
-  // One tap per role; the page redraws so the circles and counts are the saved ones.
-  const claim = document.querySelector<HTMLElement>('[data-claim]');
-  claim?.addEventListener('click', async (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-role]');
-    if (!b) return;
-    const on = b.getAttribute('aria-pressed') === 'true';
-    b.disabled = true;
-    const r = await fetch('/api/works/claim', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: claim.dataset.claim, role: b.dataset.role, remove: on }) }).catch(() => null);
-    if (r?.ok) { location.replace(location.pathname); return; }
-    b.disabled = false;
-    claim.querySelector('[data-claim-say]')!.textContent = ((await r?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? 'That didn’t save. Try again.';
-  });
+  const send = async (url: string, body: unknown) => {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const d = ((await r?.json().catch(() => ({}))) ?? {}) as { error?: string };
+    if (!r?.ok) throw new Error(d.error ?? 'That didn’t save. Try again.');
+  };
+  const reload = () => location.replace(location.pathname);
 
+  // ---- Songs: the whole row opens that song's credits. The address of a song (#song-4) opens it.
+  const tk = document.querySelector<HTMLElement>('[data-tk]'), all = document.querySelector<HTMLButtonElement>('[data-tk-all]');
+  if (tk) {
+    const rows = [...tk.querySelectorAll<HTMLButtonElement>('[data-tk-row]')];
+    const set = (b: HTMLButtonElement, on: boolean) => { b.setAttribute('aria-expanded', String(on)); document.getElementById(b.getAttribute('aria-controls')!)!.inert = !on; };
+    const sync = () => { const on = rows.length > 0 && rows.every((b) => b.getAttribute('aria-expanded') === 'true'); all?.setAttribute('aria-pressed', String(on)); if (all) all.textContent = on ? 'Hide credits' : 'Show credits'; };
+    rows.forEach((b) => b.addEventListener('click', () => { set(b, b.getAttribute('aria-expanded') !== 'true'); sync(); }));
+    all?.addEventListener('click', () => { const on = all.getAttribute('aria-pressed') !== 'true'; rows.forEach((b) => set(b, on)); sync(); });
+    const named = /^#song-\d+$/.test(location.hash) ? tk.querySelector<HTMLButtonElement>(location.hash + ' [data-tk-row]') : null;
+    if (named) { set(named, true); sync(); requestAnimationFrame(() => named.scrollIntoView({ block: 'center' })); }
+  }
+
+  // ---- A credit waiting for this member: one answer for everything on this release.
+  const relId = location.pathname.split('/')[2]!;
   document.querySelectorAll<HTMLButtonElement>('[data-answer]').forEach((b) => b.addEventListener('click', async () => {
-    const host = b.closest<HTMLElement>('[data-ids]')!;
-    host.querySelectorAll('button').forEach((x) => (x.disabled = true)); b.dataset.busy = '';
-    for (const id of host.dataset.ids!.split(',')) {
-      const r = await fetch(`/api/credits/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.answer }) });
-      if (!r.ok) { (window as unknown as { opusToast: (t: string, o?: { error: boolean }) => void }).opusToast((await r.json().catch(() => ({}))).error ?? 'Something went wrong.', { error: true }); host.querySelectorAll('button').forEach((x) => (x.disabled = false)); return; }
-    }
-    location.reload();
+    const both = [...b.parentElement!.querySelectorAll('button')];
+    both.forEach((x) => { x.disabled = true; }); b.dataset.busy = '';
+    try { await send(`/api/releases/${relId}/credits`, { do: 'answer', action: b.dataset.answer, ids: b.closest<HTMLElement>('[data-ids]')!.dataset.ids!.split(',') }); reload(); }
+    catch (e) { say((e as Error).message, true); both.forEach((x) => { x.disabled = false; }); delete b.dataset.busy; }
   }));
+
+  // ---- "I worked on this": what, and on which songs. Its owner says yes before anybody else sees it.
+  const cd = document.getElementById('claim-data');
+  if (cd) {
+    const c = JSON.parse(cd.textContent!) as { id: string; roles: string[]; songs: { id: string; n: number; title: string }[]; open: boolean };
+    const open = async () => {
+      const { pickSheet } = await import('@/scripts/credit-pick');
+      pickSheet({ title: 'What did you do on it?', songs: c.songs, first: c.roles, without: ['primary-artist'], yes: 'Send to the owner', note: 'They confirm it before it shows on this page and your profile.',
+        save: async (v) => { await send('/api/works/claim', { id: c.id, roles: v.roles, songs: v.whole ? [] : v.add, detail: v.detail }); say('Sent'); reload(); } });
+    };
+    document.querySelector('[data-claim-open]')?.addEventListener('click', () => void open());
+    if (c.open) void open();
+  }
+  document.querySelector<HTMLButtonElement>('[data-claim-undo]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement; b.dataset.busy = '';
+    try { await send('/api/works/claim', { id: relId, remove: true }); reload(); } catch (x) { delete b.dataset.busy; say((x as Error).message, true); }
+  });
+  document.querySelector('[data-fix-open]')?.addEventListener('click', async () => {
+    const { askSheet } = await import('@/scripts/confirm-sheet');
+    const text = await askSheet({ title: 'Suggest a correction', text: 'Only the owner of this release sees it.', label: 'What should change?', placeholder: 'Track 4 was mixed by…', yes: 'Send', no: 'Cancel', maxLength: 600, required: true });
+    if (!text) return;
+    try { await send(`/api/releases/${relId}/credits`, { do: 'correct', text }); say('Sent to the owner'); } catch (x) { say((x as Error).message, true); }
+  });
 </script>
 
 <style>
@@ -350,26 +405,15 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
   .sg__body:not(:has(.sg__side)) { grid-template-columns: minmax(0, 1fr); }
   .sg__main { display: grid; gap: 48px; align-content: start; min-width: 0; }
   .sg__sec h2, .sg__side h2 { margin: 0 0 14px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
-  .sg__side h2 { font-size: var(--fs-sec); }
-  .sg__tracks { margin: 0; padding: 0; list-style: none; }
-  .sg__tracks li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 12px 0; }
-  .sg__tracks li + li { border-top: 1px solid var(--line-faint); }
-  .sg__n, .sg__len { font-size: var(--fs-sub); color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .sg__tt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .sg__tt b { font-size: var(--fs-body); font-weight: var(--fw-ui); overflow-wrap: anywhere; }
-  .sg__tt small { font-size: var(--fs-sub); color: var(--text-2); }
-  .sg__tt small a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-  .sg__tr { color: var(--text-3); }
-  /* Credits: the role on the left, the people who did it on the right. Names link only to confirmed Opus members. */
-  .sg__cr { margin: 0; }
-  .sg__cr > div { display: grid; grid-template-columns: minmax(120px, 11em) minmax(0, 1fr); gap: 16px; padding: 14px 0; }
-  .sg__cr > div + div { border-top: 1px solid var(--line-faint); }
-  .sg__cr dt { padding-top: 5px; font-size: var(--fs-sub); color: var(--text-3); }
-  .sg__cr dd { margin: 0; min-width: 0; }
-  .sg__cr ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 20px; margin: 0; padding: 0; list-style: none; }
-  .sg__cr li { min-width: 0; }
-  /* Release details: quiet, factual, attributed. */
-  .sg__side { align-self: start; min-width: 0; }
+  .sg__side h2 { font-size: var(--fs-sec); line-height: 24px; }
+  @media (min-width: 961px) { .sg__side { padding-top: 10px; } }
+  .sg__sh { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 6px; } .sg__sh h2 { margin: 0; }
+  .sg__all { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; } .sg__all:hover { color: var(--text); }
+  .sg__all:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-xs); }
+  .sg__more { margin-top: 18px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+  .sg__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: clamp(36px, 5vw, 56px); }
+  .sg__asked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
+  .sg__side { display: grid; gap: 40px; align-self: start; min-width: 0; }
   .sg__dl { margin: 0; }
   .sg__dl > div { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-faint); font-size: var(--fs-sub); }
   .sg__dl > div:last-child { border-bottom: 1px solid var(--line-faint); }
@@ -390,16 +434,5 @@ const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.run
     .sg__head { grid-template-columns: minmax(0, 1fr); align-items: start; }
     .sg__cover { width: min(100%, 240px); }
     .sg__listen > :global(.btn-app) { flex: 1 1 auto; }
-    .sg__cr > div { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .sg__cr ul { grid-template-columns: minmax(0, 1fr); }
   }
-  .clm summary { display: inline-flex; list-style: none; cursor: pointer; }
-  .clm summary::-webkit-details-marker { display: none; }
-  .clm__chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 18px; max-width: 760px; }
-  .clm__chip { min-height: 52px; padding: 8px 12px; border-radius: var(--r-md); border: 0; background: var(--fill-2); color: var(--text); font: inherit; font-size: var(--fs-ui); cursor: pointer; }
-  .clm__chip:hover { background: var(--line); }
-  .clm__chip:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .clm__chip[aria-pressed='true'] { background: var(--text); color: var(--bg); }
-  .clm__chip:disabled { opacity: .5; }
-  .clm__say { min-height: 18px; margin: 10px 0 0; font-size: var(--fs-sub); color: var(--text-3); }
 </style>

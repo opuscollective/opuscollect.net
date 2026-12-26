@@ -1,0 +1,7 @@
+---
+/** One song's credits (or a single's) as short lines: what was done on the left, who did it on the right. A name is a link only for a member who confirmed it. */
+import type { CreditLine } from '@/lib/credit-lines';
+interface Props { lines: CreditLine[]; large?: boolean }
+const { lines, large } = Astro.props;
+---
+{lines.length > 0 && <dl class:list={['cl', large && 'cl--large']}>{lines.map((l) => <div><dt>{l.by}</dt><dd>{l.people.map((p, i) => <>{i > 0 && ', '}{p.handle ? <a href={`/${p.handle}`}>{p.name}</a> : <span>{p.name}</span>}</>)}</dd></div>)}</dl>}

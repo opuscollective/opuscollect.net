@@ -8,8 +8,8 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import AddWork from '@/components/works/AddWork.astro';
 import WorkCard from '@/components/works/WorkCard.astro';
-import { roleLabel } from '@/data/music';
-import { listMyReleases, myCreditRequests } from '@/server/releases';
+import { listMyReleases } from '@/server/releases';
+import { myCreditRequests } from '@/server/credits';
 import { mediaUrl } from '@/server/profiles';
 import { spotifyOn } from '@/server/works-lookup';
 import '@/styles/app.css';
@@ -62,10 +62,10 @@ const none = !failed && releases.length === 0;
         <section class="wk-sec" id="requests" aria-labelledby="mw-req">
           <div class="sec-head"><h2 id="mw-req">Credits waiting for you <span>{requests.length}</span></h2></div>
           <ul class="mu-req" role="list">{requests.map((r) => (
-            <li data-credit={r.id}>
+            <li data-credit={r.releaseId} data-ids={r.ids.join()}>
               <a class="mu-req__cover" href={`/r/${r.releaseId}`} style={r.coverKey ? `background-image:url(${mediaUrl(r.coverKey)})` : ''} aria-label={r.releaseTitle}></a>
               <div class="mu-req__body">
-                <p><b>{roleLabel(r.role)}</b> on {r.trackTitle ? <>“{r.trackTitle}” from </> : null}<a class="link" href={`/r/${r.releaseId}`}>{r.releaseTitle}</a></p>
+                <p><a class="link" href={`/r/${r.releaseId}`}>{r.releaseTitle}</a><br /><b>{r.what}</b></p>
                 <p class="dim">From {r.fromHandle ? <a class="link" href={`/${r.fromHandle}`}>{r.from}</a> : r.from}{r.releaseStatus !== 'published' && ' · not released yet'}</p>
                 {r.note && <p class="mu-req__note">“{r.note}”</p>}
                 <div class="row"><button class="btn-app" data-answer="confirm">Confirm</button><button class="btn-app btn-app--ghost" data-answer="decline">Decline</button></div>
@@ -147,7 +147,7 @@ const none = !failed && releases.length === 0;
     const err = li.querySelector<HTMLElement>('[data-answer-err]')!;
     li.querySelectorAll('button').forEach((x) => (x.disabled = true));
     err.textContent = '';
-    const r = await fetch(`/api/credits/${li.dataset.credit}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: b.dataset.answer }) });
+    const r = await fetch(`/api/releases/${li.dataset.credit}/credits`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ do: 'answer', action: b.dataset.answer, ids: li.dataset.ids!.split(',') }) });
     if (r.ok) location.reload();
     else { li.querySelectorAll('button').forEach((x) => (x.disabled = false)); err.textContent = (await r.json().catch(() => ({}))).error ?? 'Something went wrong.'; }
   }));

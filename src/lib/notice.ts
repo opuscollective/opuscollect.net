@@ -23,6 +23,11 @@ const KINDS: Record<string, Maker> = {
   credit_request: (d, id) => ({ line: `credited you on ${t(d, 'their work')}`, act: 'Review', href: d.href || `/r/${id}` }),
   credit_accepted: (d, id) => ({ line: `confirmed their credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
   credit_added: (d, id) => ({ line: `added a credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
+  // A member asks to be credited on somebody's work; its owner answers. A correction is only ever a suggestion.
+  credit_ask: (d, id) => ({ line: `says they worked on ${t(d, 'your work')}`, act: 'Review', href: d.href || `/works/${id}/credits` }),
+  credit_approved: (d, id) => ({ line: `confirmed your credit on ${t(d, 'their work')}`, act: 'View', href: d.href || `/r/${id}` }),
+  credit_correction: (d, id) => ({ line: `suggested a correction to the credits on ${t(d, 'your work')}`, act: 'Review', href: d.href || `/works/${id}/credits` }),
+  credit_corrected: (d, id) => ({ line: `updated the credits on ${t(d, 'their work')}`, act: 'View', href: d.href || `/r/${id}` }),
   booking_request: (d) => ({ line: `asked to book ${t(d, 'your studio')}`, act: 'Answer', href: d.href || '/business' }),
   booking_answer: (d) => ({ line: `answered your booking at ${t(d, 'the studio')}`, act: 'Open', href: d.href || '/account/bookings' }),
   // The feed (sent by src/server/feed.ts and posts.ts). None of these waits for an answer and none is emailed.
@@ -74,7 +79,7 @@ export function noticeText(kind: string, data: NoticeData, refId: string | null)
 }
 export const NOTICE_KINDS = Object.keys(KINDS);
 /** Kinds that wait for the member's answer; they stay at the top of "For you". */
-export const NEEDS_ANSWER = new Set(['connection_request', 'credit_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
+export const NEEDS_ANSWER = new Set(['connection_request', 'credit_request', 'credit_ask', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
 
 /** What is true right now between the member and the person or thing a notification is about (read fresh by src/server/notify.ts). */
 export interface NoticeFacts { /** The connection's own status. */ conn?: string; connId?: string | null; /** Do I follow them already? Undefined = following isn't available. */ following?: boolean; /** The Session's state, for an invitation. */ session?: 'live' | 'soon'; /** Can this person still be reached (a published page)? */ handle?: string }

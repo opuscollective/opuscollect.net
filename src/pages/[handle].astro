@@ -30,7 +30,7 @@ import { statusLabel } from '@/lib/online';
 import { audienceOf, bannerStyle, languageName, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
 import type { HeaderSound, Lines, Now } from '@/lib/profile-header';
 import { madeWith, profileReleases } from '@/server/releases';
-import { myCreditRequests } from '@/server/releases';
+import { myCreditRequests } from '@/server/credits';
 import { roleLabel } from '@/data/music';
 import { markOf, workKind } from '@/lib/mediums';
 import { postTile, workTile, type WorkTile } from '@/lib/profile-tiles';
@@ -269,8 +269,8 @@ const GROUP = { music: 'Music', video: 'Video', images: 'Images', project: 'Proj
 const yearOf = (x: Rec) => x.releaseDate?.slice(0, 4) ?? '';
 const showIn = (x: Rec) => ({ act: 'credit-work', id: x.id, label: alsoWorks.has(x.id) ? 'Take out of Works' : 'Show in Works', on: alsoWorks.has(x.id) });
 const relTile = (x: Rec, credit: boolean): WorkTile => ({
-  key: x.id, title: x.title, cover: coverOf(x), mark: markOf(x.medium), href: '/r/' + x.id, tags: [GROUP[markOf(x.medium)], ...(credit ? x.roles : [])],
-  part: credit ? x.roles.join(', ') : undefined, line: credit ? [x.artist, yearOf(x)].filter(Boolean).join(' · ') : [workKind(x), yearOf(x)].filter(Boolean).join(' · '),
+  key: x.id, title: x.title, cover: coverOf(x), mark: markOf(x.medium), href: '/r/' + x.id + (credit && x.onSongs?.n === 1 ? '#song-' + x.onSongs.at : ''), tags: [GROUP[markOf(x.medium)], ...(credit ? x.roles : [])],
+  part: credit ? x.roles.join(', ') + (x.onSongs ? ' · ' + (x.onSongs.n === 1 ? x.onSongs.title : x.onSongs.n + ' songs') : '') : undefined, line: credit ? [x.artist, yearOf(x)].filter(Boolean).join(' · ') : [workKind(x), yearOf(x)].filter(Boolean).join(' · '),
 });
 const reelTiles: WorkTile[] = !on('about') ? [] : p.portfolio.map((h): WorkTile | null => {
   const r = recognise(h.url); if (!r) return null;
@@ -545,9 +545,9 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
             <section class="pn__p" id="pan-credits" role="tabpanel" aria-labelledby="tab-credits" data-pan="credits" data-sec="credits" data-off={off('credits')} hidden>
               {asked.length > 0 && (
                 <ul class="cq" role="list" aria-label="Credits waiting for you">{asked.map((c) => (
-                  <li data-credit={c.id}>
+                  <li data-credit={c.releaseId} data-ids={c.ids.join()}>
                     {c.coverKey ? <img src={mediaUrl(c.coverKey)!} alt="" width="56" height="56" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}
-                    <span class="cq__t"><b>{c.releaseTitle}</b><small>{c.fromHandle ? <a href={'/' + c.fromHandle}>{c.from}</a> : c.from} credited you as {roleLabel(c.role)}</small></span>
+                    <span class="cq__t"><b>{c.releaseTitle}</b><small>{c.fromHandle ? <a href={'/' + c.fromHandle}>{c.from}</a> : c.from} credited you: {c.what}</small></span>
                     <span class="cq__a"><button type="button" class="btn-app btn-app--sm" data-credit-act="confirm">Accept</button><button type="button" class="btn-app btn-app--soft btn-app--sm" data-credit-act="decline">Decline</button></span>
                   </li>
                 ))}</ul>
