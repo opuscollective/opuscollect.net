@@ -79,7 +79,7 @@ export function initArrange(): void {
     catch (err) { page = { ...page, [key]: was }; flip(seen(list), () => { paint(li, b, !on); list.insertBefore(li, before); }, { ms: 260 }); toast((err as Error).message, true); }
   };
   const showCredit = async (b: HTMLElement) => {
-    const id = b.dataset.id!, was = [...page.creditWorks], on = !was.includes(id), next = on ? [...was, id] : was.filter((x) => x !== id);
+    const id = b.dataset.id!, was = [...page.creditWorks], pinsWere = page.pinWorks, on = !was.includes(id), next = on ? [...was, id] : was.filter((x) => x !== id);
     page = { ...page, creditWorks: next, pinWorks: on ? page.pinWorks : page.pinWorks.filter((x) => x !== id) };
     const all = op.querySelectorAll<HTMLElement>(`[data-tile-act="credit-work"][data-id="${CSS.escape(id)}"]`);
     const say = (v: boolean) => all.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = v ? 'Take out of Works' : 'Show in Works'; });
@@ -88,8 +88,8 @@ export function initArrange(): void {
     let undo = () => {};
     if (on && works && src) { const c = src.cloneNode(true) as HTMLElement; works.append(c); undo = () => c.remove(); }
     else if (!on && here) { const next = here.nextSibling, par = here.parentNode!; here.remove(); undo = () => par.insertBefore(here, next); }
-    try { await save({ creditWorks: next, pinWorks: page.pinWorks, ...(on ? {} : { featured: null }) }); toast(on ? 'Shown in Works' : 'Only in Credits now'); if (on && !works) location.reload(); }
-    catch (err) { page = { ...page, creditWorks: was }; say(!on); undo(); toast((err as Error).message, true); }
+    try { await save({ creditWorks: next, pinWorks: page.pinWorks, ...(on ? {} : { featured: null, essentials: [] }) }); toast(on ? 'Shown in Works' : 'Only in Credits now'); if (on && !works) location.reload(); }
+    catch (err) { page = { ...page, creditWorks: was, pinWorks: pinsWere }; say(!on); undo(); toast((err as Error).message, true); }
   };
   const drop = async (b: HTMLElement) => {
     const li = b.closest<HTMLElement>('.pt')!;

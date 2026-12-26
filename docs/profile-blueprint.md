@@ -27,7 +27,7 @@ Bogo, 2026-12-26: "Customize the identity. Standardize the experience." One layo
 - YouTube and Vimeo play in place from an iframe Opus builds from a checked id. Nothing is asked of either before a press except the still, which goes through Opus.
 
 ## Releasing and rolling back
-Migration **0054** (`ALTER TABLE releases ADD COLUMN medium`, `media`) goes on a database BEFORE this code. Additive; no row is changed. Without it the code offers music only. Rolling the code back afterwards is safe: older code shows a photography project as a release with its cover. No keys, services or settings are needed.
+Migration **0054** (`ALTER TABLE releases ADD COLUMN medium`, `media`) goes on a database BEFORE this code. Additive; no row is changed. Without it the code offers music only. Rolling the code back afterwards loses nothing: older code shows such a work as a Single without its pictures until the new code returns. No keys, services or settings are needed.
 
 ## Not built, and why
 - **Video files in a post or a work**: storage and delivery cost is Bogo's decision (Phase 2 of the feed). Links to YouTube and Vimeo play.
