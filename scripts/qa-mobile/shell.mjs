@@ -10,8 +10,9 @@ const b = await chromium.launch();
 async function at(url, o = {}) {
   const c = await b.newContext({ baseURL: BASE, storageState: STATE, viewport: { width: o.w ?? 390, height: o.h ?? 844 }, isMobile: true, hasTouch: true, colorScheme: o.theme ?? 'dark', reducedMotion: o.reduced ? 'reduce' : 'no-preference' });
   await c.addInitScript((t) => { try { localStorage.setItem('opus.theme', t); } catch { /* private */ } }, o.theme ?? 'dark');
+  // The welcome tour covers the page on purpose; each page here is one where a tip has only just been shown.
+  await c.addInitScript(() => { try { localStorage.setItem('opus.guide.v1', JSON.stringify({ seen: {}, shown: [Date.now()], first: Date.now(), views: {} })); } catch { /* private */ } });
   const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => ok('no page error on ' + url, false, e.message));
-  await p.route('**/api/guide*', (r) => r.abort());
   await p.goto(url); await p.waitForTimeout(700);
   return { c, p };
 }
