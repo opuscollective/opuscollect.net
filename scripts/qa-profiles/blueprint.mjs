@@ -49,7 +49,7 @@ if (only.includes('2')) {
   await p.goto(BASE + '/bogo-fixture'); await p.waitForTimeout(700); await p.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(300);
   t('the tabs hold the top', await p.evaluate(() => document.querySelector('.pft').classList.contains('is-stuck') && Math.abs(document.querySelector('.pft').getBoundingClientRect().top) < 70));
   const y = await p.evaluate(() => scrollY), tile = p.locator('[data-tiles="posts"] .pt__a').nth(5); await tile.click(); await p.waitForURL('**/p/**'); await p.waitForTimeout(600);
-  t('a post opens in its person’s order', (await p.locator('.fpg__top').count()) === 1 && (await p.locator('.fpg__old').count()) === 1, p.url());
+  t('a post opens in its person’s order', (await p.locator('.fpg__top').count()) === 1 && (await p.locator('[data-run] [data-post]').count()) > 1, p.url());
   await p.goBack(); await p.waitForTimeout(900); const y2 = await p.evaluate(() => scrollY); t('Back returns to the same place', Math.abs(y - y2) < 4, `${y} ${y2}`);
   await p.click('button[data-tab="works"]'); await p.waitForTimeout(300); await p.click('button[data-tab="posts"]'); await p.waitForTimeout(300); t('each tab keeps its place', Math.abs((await p.evaluate(() => scrollY)) - y) < 4);
   await p.context().close();

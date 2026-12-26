@@ -159,3 +159,7 @@ dialog.sheet.pe-pv { width: min(1160px, calc(100vw - 48px)); height: min(900px, 
 }
 
 #pe-li small { display: block; margin: 2px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
+/* What About held: closed, at the foot, only for someone who wrote something there. */
+.pe-kept > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; list-style: none; cursor: pointer; color: var(--text-2); } .pe-kept > summary::-webkit-details-marker { display: none; }
+.pe-kept > summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 6px; } .pe-kept[open] > summary .pe-go { rotate: 90deg; } .pe-kept > .pe-hint { margin: 0 0 8px; }
+.pe-kept[hidden] { display: none; }

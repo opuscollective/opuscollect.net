@@ -1,12 +1,19 @@
-/* The people behind the numbers on a profile (PeopleSheet.astro). */
-/* The people behind a number. */
+/* Followers, Following and Connections of a profile (PeopleSheet.astro). */
 .ppl__l { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .ppl__l li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
 .ppl__l li > .person { flex: 1; min-width: 0; } .ppl__l li > small { flex: none; color: var(--text-3); font-size: var(--fs-meta); }
-.ppl .sheet__body { min-height: min(320px, 50dvh); }
+.ppl.sheet[open] { height: min(86dvh, 640px); }
+.ppl__tabs.ppl__tabs { flex: none; margin: 0 16px 4px; padding: 0; } .ppl__tabs .tabs__tab { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 0 8px; font-size: 15px; } .ppl__tabs .tabs__n { font-weight: 400; }
+/* The three lists stand in one row that the browser scrolls and snaps: a finger, a trackpad and the tabs move the same thing. */
+.ppl__pager { position: relative; flex: 1 1 auto; min-height: 0; display: flex; overflow: auto hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; } .ppl__pager::-webkit-scrollbar { display: none; }
+.ppl__p { flex: 0 0 100%; min-width: 0; padding: 10px 24px 20px; overflow: hidden auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.ppl__sub { display: flex; gap: 20px; margin: -4px 0 8px; } .ppl__sub button { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 14px; cursor: pointer; }
+.ppl__sub button::after { content: ''; position: absolute; inset: -2px -8px; } .ppl__sub button[aria-pressed='true'] { color: var(--text); font-weight: 600; } .ppl__sub button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.ppl__w { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-alert); color: #fff; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; } .ppl__w[hidden] { display: none; }
+@media (max-width: 760px) { .ppl.sheet[open] { height: 86dvh; } .ppl__p { padding: 8px 20px 20px; } }
 .ppl__sk { justify-content: flex-start !important; } .ppl__sk i:first-child { width: 40px; height: 40px; border-radius: 50%; } .ppl__sk i:last-child { width: 45%; height: 14px; border-radius: 4px; }
 .ppl__m { margin-top: 12px; }
-.ppl__tabs { margin-bottom: 12px; } .ppl__tabs[hidden], .ppl__q[hidden] { display: none; }
+.ppl__q[hidden] { display: none; }
 .ppl__q { width: 100%; margin-bottom: 12px; }
 .ppl__acts { flex: none; display: flex; align-items: center; gap: 8px; } .ppl__acts:has(> .icon-btn) { gap: 0; margin-right: -12px; } .ppl__acts .icon-btn { width: 44px; height: 44px; color: var(--text-3); }
 .ppl__requests { flex-wrap: wrap; padding-block: 8px; }

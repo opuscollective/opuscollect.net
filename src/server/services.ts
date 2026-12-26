@@ -181,12 +181,12 @@ export async function getService(env: Env, idRaw: unknown, viewer: SessionUser |
   return svc(r);
 }
 /** Active services, newest first. Order is never paid for; blocked people are left out. */
-export async function browseServices(env: Env, viewer: SessionUser, opts: { category?: string; max?: number; notMine?: boolean } = {}): Promise<Service[]> {
+export async function browseServices(env: Env, viewer: SessionUser, opts: { category?: string; max?: number; notMine?: boolean; /** One member's own, by handle. */ by?: string } = {}): Promise<Service[]> {
   if (!(await servicesReady(env))) return [];
   const cat = isCategory(opts.category) ? opts.category : null;
-  const { results } = await env.DB.prepare(SVC_SELECT + ` WHERE s.status = 'active' AND p.status = 'published' ${cat ? 'AND s.category = ?2' : ''} ${opts.notMine ? 'AND s.owner_user_id <> ?1' : ''}
+  const { results } = await env.DB.prepare(SVC_SELECT + ` WHERE s.status = 'active' AND p.status = 'published' ${cat ? 'AND s.category = ?2' : ''} ${opts.by ? 'AND p.handle = ?3' : ''} ${opts.notMine ? 'AND s.owner_user_id <> ?1' : ''}
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?1 AND b.blocked_id = s.owner_user_id) OR (b.blocker_id = s.owner_user_id AND b.blocked_id = ?1))
-    ORDER BY s.updated_at DESC LIMIT ` + clampMax(opts.max)).bind(...(cat ? [viewer.id, cat] : [viewer.id])).all<SvcRow>();
+    ORDER BY s.updated_at DESC LIMIT ` + clampMax(opts.max)).bind(...(opts.by ? [viewer.id, cat, opts.by] : cat ? [viewer.id, cat] : [viewer.id])).all<SvcRow>();
   return results.map(svc);
 }
 

@@ -101,12 +101,20 @@ function refHtml(p: PostLike): string {
 </a>`;
 }
 
+/** The shape several pictures share, from the first one: never taller than 4:5 or wider than 1.91:1. */
+export const carouselRatio = (first: string): number => { const z = sizeInName(first); return z ? Math.round(Math.min(1.91, Math.max(0.8, z.w / z.h)) * 1000) / 1000 : 1; };
+const ARROW = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 function picsHtml(p: PostLike): string {
   const n = Math.min(4, p.pics.length);
   // One picture alone keeps its own shape: its size is in its name, so nothing under it moves when it arrives.
   const room = (u: string) => { const z = n === 1 ? sizeInName(u) : null; return z ? ` width="${z.w}" height="${z.h}"` : ''; };
-  return `<div class="fp__pics fp__pics--${n}">${p.pics.slice(0, 4).map((u, i) =>
-    `<button class="fp__pic" type="button" data-pic="${esc(u)}" aria-label="Open picture ${i + 1} of ${n}"><img src="${esc(u)}" alt=""${room(u)} loading="lazy" decoding="async" /></button>`).join('')}</div>`;
+  const pics = p.pics.slice(0, 4).map((u, i) =>
+    `<button class="fp__pic" type="button" data-pic="${esc(u)}" aria-label="Open picture ${i + 1} of ${n}"><img src="${esc(u)}" alt=""${room(u)} loading="lazy" decoding="async" /></button>`).join('');
+  if (n === 1) return `<div class="fp__pics fp__pics--1">${pics}</div>`;
+  // Several are one row to swipe through (src/scripts/feed.ts); the arrows are for a pointer.
+  return `<div class="fp__car" style="--ar:${carouselRatio(p.pics[0]!)}"><div class="fp__cars" data-car-row role="group" aria-label="${n} pictures">${pics}</div>`
+    + `<span class="fp__carn" data-car-n aria-hidden="true">1/${n}</span>`
+    + `<button class="fp__cargo" type="button" data-car-go="-1" aria-label="Previous picture" hidden>${ARROW('M14.500 6l-6 6 6 6')}</button><button class="fp__cargo" type="button" data-car-go="1" aria-label="Next picture">${ARROW('M9.500 6l6 6-6 6')}</button></div>`;
 }
 
 /** The first link in a post that Opus can play in place (YouTube, Vimeo). */

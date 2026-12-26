@@ -42,7 +42,7 @@ export function initArrange(): void {
   const lost = (img: HTMLImageElement) => {
     const li = img.closest<HTMLElement>('.pt'); if (!li || li.querySelector('.pt__say, .pt__f')) { img.remove(); return; }
     const s = document.createElement('span'); s.className = 'pt__say pt__say--t'; s.setAttribute('aria-hidden', 'true');
-    s.textContent = li.querySelector('.hl__t')?.textContent || (li.querySelector('.pt__a')?.getAttribute('aria-label') ?? '').replace(/^Pinned\. |^Video: |\. \d+ likes?, \d+ comments?$/g, '').replace(/^Video: /, '').replace(/https?:\/\/\S+/g, '').trim() || 'Video';
+    const w = document.createElement('span'); s.append(w); w.textContent = li.querySelector('.hl__t')?.textContent || (li.querySelector('.pt__a')?.getAttribute('aria-label') ?? '').replace(/^Pinned\. |^Video: |\. \d+ likes?, \d+ comments?$/g, '').replace(/^Video: /, '').replace(/https?:\/\/\S+/g, '').trim() || 'Video';
     li.classList.add('pt--say'); img.replaceWith(s);
   };
   op.addEventListener('error', (e) => { const t = e.target as Element; if (t instanceof HTMLImageElement && t.matches('.pt__i')) lost(t); }, true);

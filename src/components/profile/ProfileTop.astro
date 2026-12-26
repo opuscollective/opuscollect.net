@@ -1,11 +1,11 @@
 ---
 /**
  * The top of every profile, the same for everyone (Bogo 2026-12-26; docs/profile-blueprint.md): the member's banner
- * leaving into the page, their portrait, and beside it the name with its check, @handle, four numbers, what they do,
+ * leaving into the page, their portrait, and beside it the name with its check, @handle, three numbers, what they do,
  * their words, and where they are with whether they are open to work. Then one row of actions across the page.
  *
  * This draws what it is given and decides nothing about who may see what: [handle].astro does. Styles: profile-top.css.
- * Slots: `now` (what is happening), `after` (links, people, groups, the door to About), `act` (the actions), `more`.
+ * Slots: `now` (what is happening), `after` (links, groups, who you both know), `act` (the actions), `more`.
  */
 import '@/styles/profile-top.css';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
