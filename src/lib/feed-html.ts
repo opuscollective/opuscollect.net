@@ -9,6 +9,7 @@ import { clock } from './demos.ts';
 import { countLabel, shortAgo } from './feed.ts';
 import { facePic } from './person.ts';
 import { soundArtUrl } from './sound-art.ts';
+import { recognise, stillPath } from './highlights.ts';
 
 interface Who { handle: string; name: string; photo: string | null; verified: boolean }
 interface Audio { src: string; ms: number; peaks: number[] | null; title: string }
@@ -108,6 +109,17 @@ function picsHtml(p: PostLike): string {
     `<button class="fp__pic" type="button" data-pic="${esc(u)}" aria-label="Open picture ${i + 1} of ${n}"><img src="${esc(u)}" alt=""${room(u)} loading="lazy" decoding="async" /></button>`).join('')}</div>`;
 }
 
+/** The first link in a post that Opus can play in place (YouTube, Vimeo). */
+export function postVideo(body: string): { id: string; provider: string; start: number; href: string; tall: boolean } | null {
+  for (const m of body.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+    const r = recognise(m[0].replace(/[).,!?;:]+$/, ''));
+    if (r?.playable && r.id) return { id: r.id, provider: r.provider, start: r.start, href: r.href, tall: r.kind === 'short' };
+  }
+  return null;
+}
+/** Its still, and the provider's own player once it is pressed (src/scripts/highlights.ts): nothing of theirs loads before that. */
+const videoHtml = (v: NonNullable<ReturnType<typeof postVideo>>) => `<div class="hl hl--lead fp__vid${v.tall ? ' fp__vid--tall' : ''}" data-hl-id="${esc(v.id)}" data-hl-provider="${esc(v.provider)}" data-hl-start="${v.start}"><button type="button" class="hl__frame" data-hl-play aria-label="Play the video"><img class="hl__img" src="${esc(stillPath(v.id))}" alt="" loading="lazy" decoding="async" /><span class="fp__vplay" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M8.500 5.500v13l10.500-6.500z" fill="currentColor"/></svg></span></button></div>`;
+
 const act = (name: string, label: string, icon: string, n: number, on = false) =>
   `<button class="fp__act fp__act--${name}" type="button" data-act="${name}" aria-label="${label}"${name === 'comment' || name === 'share' ? '' : ` aria-pressed="${on}"`}>${icon}<span class="fp__n" data-n>${countLabel(n)}</span></button>`;
 
@@ -125,7 +137,8 @@ export function postHtml(e: EntryLike, t: number, o: { single?: boolean } = {}):
     : `<span class="fp__face" aria-hidden="true">${facePic(by.photo)}</span>`;
   const via = e.via ? `<p class="fp__via">${FEED_ICON.repost}<span>${e.viaMine ? 'You reposted' : esc(e.via.name) + ' reposted'}</span></p>`
     : p.activity ? `<p class="fp__via"><span>${esc(p.activity)}</span></p>` : '';
-  const media = (p.pics.length ? picsHtml(p) : '') + (p.audio ? audioHtml(p.audio, { id: p.id, by: by.name, cover: null, href: p.href, sub: by.name }) : '') + (p.ref ? refHtml(p) : '');
+  const vid = p.pics.length || p.audio || p.ref ? null : postVideo(p.body);
+  const media = (p.pics.length ? picsHtml(p) : '') + (vid ? videoHtml(vid) : '') + (p.audio ? audioHtml(p.audio, { id: p.id, by: by.name, cover: null, href: p.href, sub: by.name }) : '') + (p.ref ? refHtml(p) : '');
   return `<article class="fp${o.single ? ' fp--single' : ''}" data-post="${esc(p.id)}" data-key="${esc(e.key)}" data-href="${esc(p.href)}"${p.mine ? ' data-mine' : ''}>
   ${via}
   ${face}

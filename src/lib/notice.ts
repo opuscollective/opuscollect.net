@@ -20,6 +20,8 @@ const KINDS: Record<string, Maker> = {
   session_declined: (d, id) => ({ line: `couldn’t fit you in ${t(d, 'the session')}`, act: 'Sessions', href: d.href || '/world?show=sessions' }),
   session_joined: (d, id) => ({ line: `joined ${t(d, 'your session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
   session_host: (d, id) => ({ line: `made you the host of ${t(d, 'the session')}`, act: 'Open', href: d.href || `/sessions/${id}` }),
+  credit_request: (d, id) => ({ line: `credited you on ${t(d, 'their work')}`, act: 'Review', href: d.href || `/r/${id}` }),
+  credit_accepted: (d, id) => ({ line: `confirmed their credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
   credit_added: (d, id) => ({ line: `added a credit on ${t(d, 'your work')}`, act: 'View', href: d.href || `/r/${id}` }),
   booking_request: (d) => ({ line: `asked to book ${t(d, 'your studio')}`, act: 'Answer', href: d.href || '/business' }),
   booking_answer: (d) => ({ line: `answered your booking at ${t(d, 'the studio')}`, act: 'Open', href: d.href || '/account/bookings' }),
@@ -72,7 +74,7 @@ export function noticeText(kind: string, data: NoticeData, refId: string | null)
 }
 export const NOTICE_KINDS = Object.keys(KINDS);
 /** Kinds that wait for the member's answer; they stay at the top of "For you". */
-export const NEEDS_ANSWER = new Set(['connection_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
+export const NEEDS_ANSWER = new Set(['connection_request', 'credit_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
 
 /** What is true right now between the member and the person or thing a notification is about (read fresh by src/server/notify.ts). */
 export interface NoticeFacts { /** The connection's own status. */ conn?: string; connId?: string | null; /** Do I follow them already? Undefined = following isn't available. */ following?: boolean; /** The Session's state, for an invitation. */ session?: 'live' | 'soon'; /** Can this person still be reached (a published page)? */ handle?: string }

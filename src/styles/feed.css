@@ -183,7 +183,7 @@ button.fp__act:active { transform: scale(var(--m-tap-sm)); }
   .fa__bars path { stroke-width: 1.5; }
   /* A repost's line pushes the post down a row; its menu follows. */
   .fp:has(> .fp__via) .fp__more { top: 36px; }
-  .fpg__back { display: none; }
+  .fpg__top:not(:has(.fpg__new)) { display: none; } .fpg__top .fpg__back { display: none; }
 }
 @media (max-width: 360px) {
   .fa { grid-template-columns: 60px minmax(0, 1fr); }
@@ -223,6 +223,15 @@ dialog.sheet .fcs__to { position: sticky; bottom: 68px; z-index: 2; margin: 0 -2
 
 /* ---------- One post on its own page ---------- */
 .fpg { max-width: 680px; margin-inline: auto; }
+.fpg__top { display: flex; justify-content: space-between; }
+.fpg__new { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; } .fpg__new:hover, .fpg__back:hover { color: var(--text); }
+.fpg__old { margin: 40px 0 8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -.015em; }
+/* A video in a post: its own shape is held from the start, and the player takes the still's place. */
+.fp__vid .hl__frame { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: var(--r-card); overflow: hidden; background: #0c0c0e; cursor: pointer; }
+.fp__vid--tall .hl__frame { aspect-ratio: 9 / 16; max-width: 340px; }
+.fp__vid :is(.hl__img, .hl__player) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+.fp__vplay { position: absolute; inset: 0; display: grid; place-items: center; margin: auto; width: 64px; height: 64px; border-radius: 50%; background: rgb(16 16 18 / .62); color: #fff; }
+.fp__vid .hl__frame[data-state]:not([data-state='error']) .fp__vplay { display: none; } .fp__vid .hl__frame:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .fpg__back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 4px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
 .fp--single { border-bottom: 0; }
 .fp--single .fp__body { font-size: 17px; }

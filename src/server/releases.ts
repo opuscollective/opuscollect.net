@@ -11,16 +11,21 @@
 import { publicClock } from './clock-of';
 import { GENRES } from '@/data/genres';
 import { CREDIT_ROLES, LIMITS, MOODS, RELEASE_KINDS, RELEASE_LINK_KEYS, isCreditRole, roleLabel, type CreditRole, type ReleaseKind, type ReleaseLinkKey } from '@/data/music';
+import { isMedium, readMedia, workKind, SHOTS_MAX, type Medium, type Shot, type WorkMedia } from '@/lib/mediums';
+import { recognise } from '@/lib/highlights';
 import { SPECIALTY_KEYS, type Specialty } from '@/data/specialties';
 import { matchesKeywords, keywordTokens } from '@/lib/keywords';
 import { rankByVibe, vibeMatch, type VibeMatch } from '@/lib/vibe';
 import { isBlockedEitherWay } from './connections';
 import { noticeMail, sendMail } from './email';
 import { cleanUpload, cleanUrl, mediaUrl } from './profiles';
+import { notify } from './notify';
+import { mediumsReady } from './schema';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, randomId, str } from './util';
-import { sameTitle } from './works-parse';
+import { sameArtist, sameTitle } from './works-parse';
+import { hiddenOwners } from './directory';
 
 const DAY = 86_400_000;
 const parse = <T>(s: string | null | undefined, fallback: T): T => { try { return s ? (JSON.parse(s) as T) : fallback; } catch { return fallback; } };
@@ -38,23 +43,26 @@ export interface Release {
   id: string; ownerUserId: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean;
   description: string; coverKey: string | null; links: Partial<Record<ReleaseLinkKey, string>>; genres: string[]; moods: string[];
   status: 'draft' | 'published'; createdAt: number; updatedAt: number; publishedAt: number | null;
+  /** '' = a music release. What else it is made of is `media`. */
+  medium: Medium | ''; media: WorkMedia;
 }
 export interface ReleaseFull extends Release { tracks: Track[]; credits: Credit[]; ownerName: string; ownerHandle: string | null }
 
 interface Row {
   id: string; owner_user_id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; description: string;
-  cover_key: string | null; links: string; genres: string; moods: string; status: 'draft' | 'published'; created_at: number; updated_at: number; published_at: number | null;
+  cover_key: string | null; links: string; genres: string; moods: string; status: 'draft' | 'published'; created_at: number; updated_at: number; published_at: number | null; medium?: string | null; media?: string | null;
 }
 
 const toRelease = (r: Row): Release => ({
   id: r.id, ownerUserId: r.owner_user_id, title: r.title, kind: r.kind, releaseDate: r.release_date, released: !!r.released,
   description: r.description, coverKey: r.cover_key, links: parse(r.links, {}), genres: parse(r.genres, []), moods: parse(r.moods, []),
   status: r.status, createdAt: r.created_at, updatedAt: r.updated_at, publishedAt: r.published_at,
+  medium: isMedium(r.medium) ? r.medium : '', media: readMedia(r.media, r.id),
 });
 
 /** "Single · 2026" style line for cards. */
-export const releaseMeta = (r: Pick<Release, 'kind' | 'releaseDate' | 'released'>) =>
-  [RELEASE_KINDS[r.kind] ?? r.kind, r.releaseDate ? (r.released ? r.releaseDate.slice(0, 4) : `Out ${formatDate(r.releaseDate)}`) : null].filter(Boolean).join(' · ');
+export const releaseMeta = (r: Pick<Release, 'kind' | 'releaseDate' | 'released'> & { medium?: string }) =>
+  [workKind(r), r.releaseDate ? (r.released ? r.releaseDate.slice(0, 4) : `Out ${formatDate(r.releaseDate)}`) : null].filter(Boolean).join(' · ');
 
 export function formatDate(d: string) {
   const t = Date.parse(`${d}T12:00:00Z`);
@@ -130,12 +138,12 @@ export async function listMyReleases(db: D1Database, userId: string): Promise<Re
   return results.map((r) => ({ ...toRelease(r), trackCount: r.track_count, pending: r.pending, artist: r.artist ?? '' }));
 }
 
-export interface CreditRequest { id: string; role: string; note: string; trackTitle: string | null; releaseId: string; releaseTitle: string; releaseStatus: string; coverKey: string | null; from: string; fromHandle: string | null; createdAt: number }
+export interface CreditRequest { id: string; role: string; note: string; trackTitle: string | null; releaseId: string; releaseTitle: string; releaseStatus: string; coverKey: string | null; kindLabel: string; from: string; fromHandle: string | null; createdAt: number }
 
 /** Credits waiting for this member to confirm. */
 export async function myCreditRequests(db: D1Database, userId: string): Promise<CreditRequest[]> {
   const { results } = await db.prepare(`
-    SELECT c.id, c.role, c.note, c.created_at, t.title AS track_title, r.id AS release_id, r.title AS release_title, r.status AS release_status, r.cover_key,
+    SELECT c.id, c.role, c.note, c.created_at, t.title AS track_title, r.id AS release_id, r.title AS release_title, r.status AS release_status, r.cover_key, r.kind,${(await mediumsReady(db)) ? ' r.medium,' : ''}
            p.display_name AS from_name, CASE WHEN p.status = 'published' THEN p.handle END AS from_handle
     FROM release_credits c
     JOIN releases r ON r.id = c.release_id
@@ -144,16 +152,17 @@ export async function myCreditRequests(db: D1Database, userId: string): Promise<
     WHERE c.user_id = ? AND c.status = 'pending'
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = r.owner_user_id) OR (b.blocker_id = r.owner_user_id AND b.blocked_id = ?))
     ORDER BY c.created_at DESC LIMIT 100`).bind(userId, userId, userId)
-    .all<{ id: string; role: string; note: string; created_at: number; track_title: string | null; release_id: string; release_title: string; release_status: string; cover_key: string | null; from_name: string | null; from_handle: string | null }>();
+    .all<{ id: string; role: string; note: string; created_at: number; track_title: string | null; release_id: string; release_title: string; release_status: string; cover_key: string | null; kind: string; medium?: string | null; from_name: string | null; from_handle: string | null }>();
   return results.map((r) => ({
     id: r.id, role: r.role, note: r.note, createdAt: r.created_at, trackTitle: r.track_title, releaseId: r.release_id, releaseTitle: r.release_title,
-    releaseStatus: r.release_status, coverKey: r.cover_key, from: r.from_name ?? 'An Opus member', fromHandle: r.from_handle,
+    releaseStatus: r.release_status, coverKey: r.cover_key, kindLabel: workKind(r), from: r.from_name ?? 'An Opus member', fromHandle: r.from_handle,
   }));
 }
 
 export interface ProfileReleaseItem { id: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean; coverKey: string | null; roles: string[]; own: boolean; artist: string;
   /** What the work is, in the owner's words, plus where to hear it. Shown on the profile so a cover is never the only information. */
-  description: string; genres: string[]; links: Partial<Record<ReleaseLinkKey, string>>; tracks: number }
+  description: string; genres: string[]; links: Partial<Record<ReleaseLinkKey, string>>; tracks: number;
+  medium: Medium | ''; media: WorkMedia; /** Whose page on Opus it is, and the member's own credits on it (to take themselves off it again). */ creditIds: string[] }
 
 /**
  * A member's record for their profile: releases they own and published, plus published releases
@@ -161,19 +170,21 @@ export interface ProfileReleaseItem { id: string; title: string; kind: ReleaseKi
  */
 export async function profileReleases(db: D1Database, userId: string): Promise<ProfileReleaseItem[]> {
   const { results } = await db.prepare(`
-    SELECT r.id, r.title, r.kind, r.release_date, r.released, r.cover_key, r.owner_user_id, r.description, r.genres, r.links,
+    SELECT r.id, r.title, r.kind, r.release_date, r.released, r.cover_key, r.owner_user_id, r.description, r.genres, r.links,${(await mediumsReady(db)) ? ' r.medium, r.media,' : ''}
+           (SELECT group_concat(c.id) FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed') AS mine,
            (SELECT COUNT(*) FROM release_tracks t WHERE t.release_id = r.id) AS tracks,
            (SELECT group_concat(DISTINCT c.role) FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed') AS roles,
            (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist
     FROM releases r
     WHERE r.status = 'published'
       AND (r.owner_user_id = ? OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ? AND c.status = 'confirmed'))
-    ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 100`).bind(userId, userId, userId)
-    .all<{ id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_user_id: string; roles: string | null; artist: string | null; description: string | null; genres: string | null; links: string | null; tracks: number }>();
+    ORDER BY coalesce(r.release_date, '') DESC, r.published_at DESC LIMIT 100`).bind(userId, userId, userId, userId)
+    .all<{ medium?: string | null; media?: string | null; mine: string | null; id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_user_id: string; roles: string | null; artist: string | null; description: string | null; genres: string | null; links: string | null; tracks: number }>();
   return results.map((r) => ({
     id: r.id, title: r.title, kind: r.kind, releaseDate: r.release_date, released: !!r.released, coverKey: r.cover_key,
     roles: (r.roles ? r.roles.split(',') : []).map(roleLabel), own: r.owner_user_id === userId, artist: r.artist ?? '',
     description: r.description ?? '', genres: parse(r.genres, []), links: parse(r.links, {}), tracks: r.tracks ?? 0,
+    medium: isMedium(r.medium) ? r.medium : '', media: readMedia(r.media, r.id), creditIds: r.mine ? r.mine.split(',') : [],
   }));
 }
 
@@ -222,6 +233,15 @@ const readLinks = (v: unknown) => {
   return links;
 };
 
+/** A work's own video or project link: any https address, kept as pasted. */
+function mediaLink(v: unknown): string {
+  const raw = str(v, 500);
+  if (!raw) return '';
+  const u = recognise(raw)?.href;
+  if (!u || !u.startsWith('https://')) throw new HttpError(400, 'Use a full link that starts with https://', 'mediaUrl');
+  return u;
+}
+
 export interface CreateReleaseInput {
   past?: unknown; title?: unknown;
   /** Add Work (2026-11-18): the four essentials in one step, plus optional details. */
@@ -230,6 +250,8 @@ export interface CreateReleaseInput {
   skipSame?: boolean;
   /** Streaming links found by Add Work's song search or pasted link. Validated per platform. */
   links?: unknown;
+  /** Something other than music (src/lib/mediums.ts), and the video or project it lives at. */
+  medium?: unknown; mediaUrl?: unknown;
 }
 
 export async function createRelease(env: Env, user: SessionUser, body: CreateReleaseInput) {
@@ -243,7 +265,8 @@ export async function createRelease(env: Env, user: SessionUser, body: CreateRel
   if (quick && !isCreditRole(body.role)) throw new HttpError(400, 'Choose what you did on it.', 'role');
   const role: CreditRole = isCreditRole(body.role) ? body.role : 'primary-artist';
   const artist = str(body.artist, 80);
-  if (quick && role !== 'primary-artist' && artist.length < 2) throw new HttpError(400, 'Add the artist’s name, so the work is credited to them.', 'artist');
+  // A project of the member's own needs nobody else's name; a song they played a part in does.
+  if (quick && !body.medium && role !== 'primary-artist' && artist.length < 2) throw new HttpError(400, 'Add the artist’s name, so the work is credited to them.', 'artist');
   const date = str(body.releaseDate, 10);
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'Use a full date (year, month and day).', 'releaseDate');
   if (past && quick && !date) throw new HttpError(400, 'Add the date it came out.', 'releaseDate');
@@ -261,6 +284,10 @@ export async function createRelease(env: Env, user: SessionUser, body: CreateRel
   if ((n?.n ?? 0) >= LIMITS.releases) throw new HttpError(400, `You can keep up to ${LIMITS.releases} works.`);
   const id = randomId();
   const t = now();
+  const medium = isMedium(body.medium) ? body.medium : '';
+  if (body.medium && !medium) throw new HttpError(400, 'Choose what kind of work it is.', 'medium');
+  if (medium && !(await mediumsReady(db))) throw new HttpError(503, 'Only music can be added right now. Try again later.');
+  const mediaUrl_ = medium ? mediaLink(body.mediaUrl) : '';
   // The member adding the work is credited in the role they chose (Primary Artist unless they say otherwise).
   // That credit is self-reported. When they worked on someone else's release, the artist is named, unlinked.
   const stmts = [
@@ -273,30 +300,32 @@ export async function createRelease(env: Env, user: SessionUser, body: CreateRel
     stmts.push(db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at) VALUES (?, ?, 'primary-artist', NULL, ?, 'unlinked', ?, ?)")
       .bind(randomId(), id, artist, user.id, t));
   }
+  if (medium) stmts.push(db.prepare('UPDATE releases SET medium = ?, media = ? WHERE id = ?').bind(medium, JSON.stringify({ url: mediaUrl_, shots: [] }), id));
   await db.batch(stmts);
   await audit(db, user.id, 'release.created', { id, past, quick });
   return { id, handle: me.handle, profilePublished: me.status === 'published' };
 }
 
-export interface PublicWork { id: string; title: string; kind: ReleaseKind; releaseDate: string | null; released: boolean; coverKey: string | null; artist: string; ownerName: string; ownerHandle: string; credits: number }
+export interface PublicWork { id: string; title: string; kind: ReleaseKind; medium: string; releaseDate: string | null; released: boolean; coverKey: string | null; artist: string; ownerName: string; ownerHandle: string; credits: number }
 
 /** Published works from published profiles, newest first. Real records only; the count is the real total. */
 export async function listPublicWorks(db: D1Database, opts: { kind?: string | null; limit?: number; offset?: number } = {}): Promise<{ works: PublicWork[]; total: number }> {
   const kind = opts.kind && opts.kind in RELEASE_KINDS ? opts.kind : null;
   const lim = Math.min(Math.max(opts.limit ?? 24, 1), 60);
   const off = Math.max(opts.offset ?? 0, 0);
+  const has = await mediumsReady(db);
   const from = `FROM releases r JOIN profiles p ON p.owner_user_id = r.owner_user_id AND p.kind = 'musician' AND p.status = 'published'
-    WHERE r.status = 'published' AND (?1 IS NULL OR r.kind = ?1)`;
+    WHERE r.status = 'published' AND (?1 IS NULL OR (r.kind = ?1${has ? " AND coalesce(r.medium, '') = ''" : ''}))`;
   const [rows, count] = await db.batch([
-    db.prepare(`SELECT r.id, r.title, r.kind, r.release_date, r.released, r.cover_key, p.display_name AS owner_name, p.handle AS owner_handle,
+    db.prepare(`SELECT r.id, r.title, r.kind, ${has ? 'r.medium' : "'' AS medium"}, r.release_date, r.released, r.cover_key, p.display_name AS owner_name, p.handle AS owner_handle,
         (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist,
         (SELECT COUNT(*) FROM release_credits c WHERE c.release_id = r.id AND c.status IN ('confirmed', 'unlinked')) AS credits
       ${from} ORDER BY coalesce(r.published_at, r.updated_at) DESC LIMIT ?2 OFFSET ?3`).bind(kind, lim, off),
     db.prepare(`SELECT COUNT(*) AS n ${from}`).bind(kind),
   ]);
-  type R = { id: string; title: string; kind: ReleaseKind; release_date: string | null; released: number; cover_key: string | null; owner_name: string; owner_handle: string; artist: string | null; credits: number };
+  type R = { id: string; title: string; kind: ReleaseKind; medium: string | null; release_date: string | null; released: number; cover_key: string | null; owner_name: string; owner_handle: string; artist: string | null; credits: number };
   return {
-    works: (rows!.results as R[]).map((r) => ({ id: r.id, title: r.title, kind: r.kind, releaseDate: r.release_date, released: !!r.released, coverKey: r.cover_key,
+    works: (rows!.results as R[]).map((r) => ({ id: r.id, title: r.title, kind: r.kind, medium: r.medium ?? '', releaseDate: r.release_date, released: !!r.released, coverKey: r.cover_key,
       artist: r.artist || r.owner_name, ownerName: r.owner_name, ownerHandle: r.owner_handle, credits: r.credits })),
     total: (count!.results[0] as { n: number } | undefined)?.n ?? 0,
   };
@@ -308,6 +337,7 @@ const pickList = (v: unknown, allowed: readonly string[], max: number) =>
 export interface SaveReleaseInput {
   title?: unknown; kind?: unknown; releaseDate?: unknown; released?: unknown; description?: unknown;
   genres?: unknown; moods?: unknown; links?: unknown; tracks?: unknown;
+  medium?: unknown; mediaUrl?: unknown; /** Keys of the pictures, in order. */ shots?: unknown; /** Keys the member took off. Nothing else is ever removed. */ dropShots?: unknown;
 }
 
 export async function saveRelease(env: Env, user: SessionUser, id: string, body: SaveReleaseInput) {
@@ -323,10 +353,10 @@ export async function saveRelease(env: Env, user: SessionUser, id: string, body:
   const released = body.released === true;
   if (released && date && date > new Date(now() + DAY).toISOString().slice(0, 10)) throw new HttpError(400, 'An already-released project needs a date in the past.', 'releaseDate');
   const description = str(body.description, 1500);
-  const genres = pickList(body.genres, GENRES, LIMITS.genres);
-  const moods = pickList(body.moods, MOODS, LIMITS.moods);
-  const linksIn = (body.links && typeof body.links === 'object' ? body.links : {}) as Record<string, unknown>;
-  const links = readLinks(linksIn);
+  // A part of the work the screen doesn't show is not sent, and what is stored stays.
+  const genres = 'genres' in body ? JSON.stringify(pickList(body.genres, GENRES, LIMITS.genres)) : row.genres;
+  const moods = 'moods' in body ? JSON.stringify(pickList(body.moods, MOODS, LIMITS.moods)) : row.moods;
+  const links = 'links' in body ? JSON.stringify(readLinks((body.links && typeof body.links === 'object' ? body.links : {}) as Record<string, unknown>)) : row.links;
 
   // Tracks: keep existing ids (their credits stay attached), add new ones, drop removed ones.
   const tracksIn = (Array.isArray(body.tracks) ? body.tracks : []).slice(0, LIMITS.tracks)
@@ -338,14 +368,16 @@ export async function saveRelease(env: Env, user: SessionUser, id: string, body:
   const t = now();
   const stmts: D1PreparedStatement[] = [
     db.prepare('UPDATE releases SET title=?, kind=?, release_date=?, released=?, description=?, genres=?, moods=?, links=?, updated_at=? WHERE id=?')
-      .bind(title, kind, date || null, released ? 1 : 0, description, JSON.stringify(genres), JSON.stringify(moods), JSON.stringify(links), t, row.id),
+      .bind(title, kind, date || null, released ? 1 : 0, description, genres, moods, links, t, row.id),
   ];
-  for (const old of existing) if (!keep.has(old)) stmts.push(db.prepare('DELETE FROM release_tracks WHERE id = ?').bind(old));
+  if ('tracks' in body) for (const old of existing) if (!keep.has(old)) stmts.push(db.prepare('DELETE FROM release_tracks WHERE id = ?').bind(old));
   tracksIn.forEach((tr, i) => {
     if (keep.has(tr.id)) stmts.push(db.prepare('UPDATE release_tracks SET position = ?, title = ? WHERE id = ?').bind(i + 1, tr.title, tr.id));
     else stmts.push(db.prepare('INSERT INTO release_tracks (id, release_id, position, title, created_at) VALUES (?, ?, ?, ?, ?)').bind(randomId(), row.id, i + 1, tr.title, t));
   });
+  const isWork = isMedium(row.medium), url = 'mediaUrl' in body && isWork ? mediaLink(body.mediaUrl) : null;
   await db.batch(stmts);
+  if (isWork) await saveMedia(env, row, isMedium(body.medium) ? body.medium : row.medium!, url, body);
   if (row.status === 'published') {
     const missing = missingForPublish({ title, released, releaseDate: date || null });
     if (missing.length) {
@@ -354,6 +386,27 @@ export async function saveRelease(env: Env, user: SessionUser, id: string, body:
     }
   }
   return getReleaseForOwner(db, user, row.id);
+}
+
+/**
+ * A work that isn't music: its medium, its link, and the order of its pictures. Only a picture the member took off is
+ * removed; one this screen didn't know about (added in another tab, or still arriving) stays, at the end. Written only
+ * over what was read, so an upload that lands in between is never lost.
+ */
+async function saveMedia(env: Env, row: Row, medium: string, url: string | null, body: SaveReleaseInput) {
+  const db = env.DB, keys = (v: unknown) => new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const order = [...keys(body.shots)], drop = keys(body.dropShots);
+  for (let i = 0; i < 6; i++) {
+    const raw = (await db.prepare('SELECT media FROM releases WHERE id = ?').bind(row.id).first<{ media: string | null }>())?.media ?? null;
+    const had = readMedia(raw, row.id), left = had.shots.filter((x) => !drop.has(x.k)), at = (k: string) => { const n = order.indexOf(k); return n < 0 ? order.length : n; };
+    const shots = left.map((x, n) => ({ x, n })).sort((p, q) => at(p.x.k) - at(q.x.k) || p.n - q.n).map((p) => p.x);
+    const r = await db.prepare('UPDATE releases SET medium = ?, media = ? WHERE id = ? AND media IS ?').bind(medium, JSON.stringify({ url: url ?? had.url, shots }), row.id, raw).run();
+    if (!r.meta.changes) continue;
+    const gone = had.shots.filter((x) => drop.has(x.k)).map((x) => x.k);
+    if (gone.length) await env.MEDIA.delete(gone);
+    return;
+  }
+  throw new HttpError(409, 'A picture was being added at the same moment. Save again.');
 }
 
 export function missingForPublish(r: Pick<Release, 'title' | 'released' | 'releaseDate'>) {
@@ -380,7 +433,9 @@ export async function setReleaseStatus(env: Env, user: SessionUser, id: string, 
 export async function deleteRelease(env: Env, user: SessionUser, id: string) {
   const row = await ownRelease(env.DB, user, id);
   await env.DB.prepare('DELETE FROM releases WHERE id = ?').bind(row.id).run();
-  if (row.cover_key) await env.MEDIA.delete(row.cover_key);
+  await settleCredits(env.DB, row.id);
+  const files = [row.cover_key, ...readMedia(row.media, row.id).shots.map((x) => x.k)].filter((k): k is string => !!k);
+  if (files.length) await env.MEDIA.delete(files);
   await audit(env.DB, user.id, 'release.deleted', { id: row.id });
 }
 
@@ -389,10 +444,27 @@ export async function uploadCover(env: Env, user: SessionUser, id: string, reque
   await limit(env.DB, `upload:${user.id}`, 30, 60 * 60_000);
   const { clean, ext, type } = await cleanUpload(request);
   const key = `r/${row.id}/cover-${randomId(12)}.${ext}`;
-  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined); // R2Object is not serializable through the local dev proxy
+  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }); // R2Object is not serializable through the local dev proxy
   await env.DB.prepare('UPDATE releases SET cover_key = ?, updated_at = ? WHERE id = ?').bind(key, now(), row.id).run();
   if (row.cover_key) await env.MEDIA.delete(row.cover_key);
   return mediaUrl(key)!;
+}
+
+/** One more picture on a work that isn't music. The first one stands in as its cover until the member picks another. */
+export async function addShot(env: Env, user: SessionUser, id: string, request: Request, size: { w: unknown; h: unknown }) {
+  const db = env.DB, row = await ownRelease(db, user, id);
+  if (!isMedium(row.medium)) throw new HttpError(400, 'Pictures go on projects. Use artwork for a release.');
+  if (readMedia(row.media, row.id).shots.length >= SHOTS_MAX) throw new HttpError(400, `A work holds up to ${SHOTS_MAX} pictures.`);
+  await limit(db, `upload:${user.id}`, 60, 60 * 60_000);
+  const { clean, ext, type } = await cleanUpload(request);
+  const key = `r/${row.id}/shot-${randomId(12)}.${ext}`;
+  await env.MEDIA.put(key, clean, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } });
+  const shot: Shot = { k: key, w: Math.round(Number(size.w)) || 0, h: Math.round(Number(size.h)) || 0 };
+  // Added inside the database, so several uploads at once never drop one another.
+  const r = await db.prepare(`UPDATE releases SET media = json_insert(CASE WHEN json_type(media, '$.shots') = 'array' THEN media ELSE '{"url":"","shots":[]}' END, '$.shots[#]', json(?1)), updated_at = ?2
+      WHERE id = ?3 AND coalesce(json_array_length(media, '$.shots'), 0) < ${SHOTS_MAX}`).bind(JSON.stringify(shot), now(), row.id).run();
+  if (!r.meta.changes) { await env.MEDIA.delete(key); throw new HttpError(400, `A work holds up to ${SHOTS_MAX} pictures.`); }
+  return { key, url: mediaUrl(key)!, w: shot.w, h: shot.h };
 }
 
 export async function removeCover(env: Env, user: SessionUser, id: string) {
@@ -443,6 +515,7 @@ export async function addCredit(env: Env, user: SessionUser, releaseId: string, 
   await limit(db, `credit-request:${user.id}`, 60, DAY);
   await insertCredit(db, { id, releaseId: row.id, trackId, role, userId: target.owner_user_id, name: target.display_name, status: 'pending', note, by: user.id, t });
   await audit(db, user.id, 'credit.requested', { id, release: row.id });
+  await notify(env, target.owner_user_id, 'credit_request', user.id, row.id, { title: row.title, href: '/r/' + row.id });
 
   // Let them know. Best effort: the request is waiting in their Music page either way.
   try {
@@ -470,17 +543,24 @@ async function insertCredit(db: D1Database, c: { id: string; releaseId: string; 
   }
 }
 
+/** A request to confirm a credit stops waiting once that work has nothing left for that member to answer, however it ended. */
+async function settleCredits(db: D1Database, releaseId: string) {
+  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE kind = 'credit_request' AND ref_id = ?2 AND read_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = ?2 AND c.user_id = notifications.user_id AND c.status = 'pending')`).bind(now(), releaseId).run().catch((e) => console.error('settleCredits', e));
+}
+
 /** The owner removes a credit from their release. */
 export async function removeCredit(env: Env, user: SessionUser, releaseId: string, creditId: unknown) {
   const row = await ownRelease(env.DB, user, releaseId);
   const r = await env.DB.prepare('DELETE FROM release_credits WHERE id = ? AND release_id = ?').bind(str(creditId, 40), row.id).run();
   if (!r.meta.changes) throw new HttpError(404, 'That credit is already gone.');
+  await settleCredits(env.DB, row.id);
 }
 
 /** The credited member confirms, declines, or later removes themselves. */
 export async function respondToCredit(env: Env, user: SessionUser, creditId: string, action: unknown) {
   const db = env.DB;
-  const c = await db.prepare('SELECT id, status, user_id FROM release_credits WHERE id = ?').bind(str(creditId, 40)).first<{ id: string; status: CreditStatus; user_id: string | null }>();
+  const c = await db.prepare('SELECT c.id, c.status, c.user_id, c.release_id, r.owner_user_id, r.title FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.id = ?').bind(str(creditId, 40)).first<{ id: string; status: CreditStatus; user_id: string | null; release_id: string; owner_user_id: string; title: string }>();
   if (!c || c.user_id !== user.id) throw new HttpError(404, 'Credit not found.');
   if (action === 'confirm') {
     if (c.status !== 'pending' && c.status !== 'declined') throw new HttpError(400, 'This credit is already confirmed.');
@@ -489,6 +569,9 @@ export async function respondToCredit(env: Env, user: SessionUser, creditId: str
   } else throw new HttpError(400, 'Unknown action.');
   await db.prepare('UPDATE release_credits SET status = ?, responded_at = ? WHERE id = ?').bind(action === 'confirm' ? 'confirmed' : 'declined', now(), c.id).run();
   await audit(db, user.id, `credit.${action}`, { id: c.id });
+  await settleCredits(db, c.release_id);
+  // The person who asked hears a yes. A no is silent, as everywhere on Opus.
+  if (action === 'confirm') await notify(env, c.owner_user_id, 'credit_accepted', user.id, c.release_id, { title: c.title, href: '/r/' + c.release_id }, { once: true });
 }
 
 // ---------- people ----------
@@ -613,7 +696,7 @@ async function keepArtwork(env: Env, id: string, url: string): Promise<string | 
     const { body: img, type } = await fetchArtwork(url);
     if (type === 'image/png') throw new Error('png');
     const key = `r/${id}/cover-${randomId(12)}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
-    await env.MEDIA.put(key, img, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }).then(() => undefined);
+    await env.MEDIA.put(key, img, { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } });
     await env.DB.prepare('UPDATE releases SET cover_key = ? WHERE id = ?').bind(key, id).run();
     return key;
   } catch { return null; /* no artwork: the tile draws its own face */ }
@@ -642,6 +725,22 @@ async function refreshFromCatalogue(env: Env, id: string, w: Record<string, unkn
   return did;
 }
 
+/**
+ * The published release of its own artist, a member, that is this very work: the same address on Spotify or Apple Music,
+ * the same title, and an artist who goes by the name the catalogue gives. A link alone proves nothing: anyone can type one.
+ */
+async function sharedWork(env: Env, userId: string, title: string, artist: string, links: Partial<Record<ReleaseLinkKey, string>>): Promise<string | null> {
+  if (!artist || (!links.spotify && !links.appleMusic)) return null;
+  const { results } = await env.DB.prepare(`SELECT r.id, r.title, r.owner_user_id AS owner, p.display_name AS name FROM releases r JOIN profiles p ON p.owner_user_id = r.owner_user_id AND p.kind = 'musician' AND p.status = 'published'
+      WHERE r.status = 'published' AND r.owner_user_id <> ?1
+        AND ((?2 <> '' AND json_extract(r.links, '$.spotify') = ?2) OR (?3 <> '' AND json_extract(r.links, '$.appleMusic') = ?3))
+        AND EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.user_id = r.owner_user_id AND c.status = 'confirmed')
+        AND NOT EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ?1 AND c.status = 'declined')
+      ORDER BY r.published_at LIMIT 20`).bind(userId, links.spotify ?? '', links.appleMusic ?? '').all<{ id: string; title: string; owner: string; name: string }>();
+  const want = sameTitle(title), hide = results.length ? await hiddenOwners(env, userId) : new Set<string>();
+  return results.find((r) => !!want && sameTitle(r.title) === want && sameArtist(artist, r.name) && !hide.has(r.owner))?.id ?? null;
+}
+
 export async function quickCredit(env: Env, user: SessionUser, body: QuickCreditInput) {
   const db = env.DB;
   const w = (body.work && typeof body.work === 'object' ? body.work : {}) as Record<string, unknown>;
@@ -659,6 +758,13 @@ export async function quickCredit(env: Env, user: SessionUser, body: QuickCredit
       .bind(randomId(), same.id, role, user.id, me.display_name, user.id, t, t).run();
     const refreshed = await refreshFromCatalogue(env, same.id, w);
     return { id: same.id, existing: true, published: true, refreshed };
+  }
+  // Somebody's own release that is already on Opus is one work with many contributors, never a copy per person
+  // (Bogo 2026-12-26). The same page on Spotify or Apple Music is what makes it the same work; a name alone never does.
+  if (role !== 'primary-artist') {
+    const shared = await sharedWork(env, user.id, title, artist, readLinks(w.links));
+    // A work that can't take one more credit is no reason to lose the song: it becomes the member's own entry below.
+    if (shared && (await claimCredit(env, user, shared, { role }).then(() => true, (e) => { if (e instanceof HttpError) return false; throw e; }))) return { id: shared, existing: true, shared: true, published: true };
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(str(w.releaseDate, 10)) ? str(w.releaseDate, 10) : '';
   const { id } = await createRelease(env, user, { quick: true, skipSame: true, past: !!date, title, kind: w.kind, role, artist: role === 'primary-artist' ? '' : artist || 'Unknown artist', releaseDate: date, links: w.links });
@@ -728,7 +834,7 @@ export async function claimCredit(env: Env, user: SessionUser, releaseId: string
   const db = env.DB;
   if (!isCreditRole(body.role)) throw new HttpError(400, 'Pick what you did on it.');
   const role = body.role;
-  const r = await db.prepare("SELECT id, owner_user_id FROM releases WHERE id = ? AND status = 'published'").bind(releaseId).first<{ id: string; owner_user_id: string }>();
+  const r = await db.prepare("SELECT id, owner_user_id, title FROM releases WHERE id = ? AND status = 'published'").bind(releaseId).first<{ id: string; owner_user_id: string; title: string }>();
   if (!r) throw new HttpError(404, 'That work isn’t on Opus.');
   const me = await myMusicianProfile(db, user.id);
   if (!me) throw new HttpError(403, 'Set up your Opus profile first, so the credit has a name.');
@@ -737,6 +843,7 @@ export async function claimCredit(env: Env, user: SessionUser, releaseId: string
     // The owner's own artist credit stays: a work always has its artist.
     if (r.owner_user_id === user.id && role === 'primary-artist') throw new HttpError(400, 'This is your work. Change its artist in the editor.');
     await db.prepare('DELETE FROM release_credits WHERE release_id = ? AND user_id = ? AND role = ? AND track_id IS NULL').bind(r.id, user.id, role).run();
+    await settleCredits(db, r.id);
     return { ok: true, on: false };
   }
   await limit(db, `credit-claim:${user.id}`, 60, DAY);
@@ -749,6 +856,8 @@ export async function claimCredit(env: Env, user: SessionUser, releaseId: string
     db.prepare("INSERT INTO release_credits (id, release_id, role, user_id, name, status, created_by, created_at, responded_at) VALUES (?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)")
       .bind(randomId(), r.id, role, user.id, me.display_name, user.id, t, t),
   ]);
+  await settleCredits(db, r.id);
   await audit(db, user.id, 'credit.claimed', { release: r.id, role });
+  await notify(env, r.owner_user_id, 'credit_added', user.id, r.id, { title: r.title, href: '/r/' + r.id }, { once: true });
   return { ok: true, on: true };
 }

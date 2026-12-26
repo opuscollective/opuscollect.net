@@ -31,7 +31,7 @@ html:not([data-motion='fluid']) details[open] > .menu { animation-name: fade-in;
 @property --edge-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --edge-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll(self inline)) {
-  :is(.shelf, .prow, .hj-strip, .dv-find__scopes, .dv-find__filters, .dv-ppl, .hls--row, .tabs, .ptabs__in, .edges) {
+  :is(.shelf, .prow, .hj-strip, .dv-find__scopes, .dv-find__filters, .dv-ppl, .hls--row, .tabs, .edges) {
     -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-l), #000 calc(100% - var(--edge-r)), transparent);
     mask-image: linear-gradient(to right, transparent, #000 var(--edge-l), #000 calc(100% - var(--edge-r)), transparent);
     animation: edge-l linear both, edge-r linear both; animation-timeline: scroll(self inline), scroll(self inline); animation-range: 0 48px, calc(100% - 48px) 100%; }

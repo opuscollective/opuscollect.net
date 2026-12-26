@@ -196,10 +196,23 @@ export async function feedPage(env: Env, viewer: SessionUser, tab: FeedTab, curs
   return forYou(env, viewer, cur, t);
 }
 
+/** Where a post stands in its member's own list, and the one that came after it: what a post opened from a profile's grid needs. */
+export async function placeInPosts(env: Env, viewer: SessionUser, ownerId: string, id: string): Promise<{ cursor: string; newer: string | null } | null> {
+  const db = env.DB;
+  const at = await db.prepare("SELECT id, created_at FROM posts WHERE user_id = ?1 AND (id = ?2 OR repost_post = ?2) AND status = 'visible' AND on_feed = 1 ORDER BY id = ?2 DESC LIMIT 1").bind(ownerId, id).first<{ id: string; created_at: number }>();
+  if (!at) return null;
+  const { results } = await db.prepare(`SELECT o.id, o.repost_post FROM posts o WHERE o.user_id = ?1 AND o.status = 'visible' AND o.on_feed = 1 AND o.repost_track IS NULL
+      AND (o.created_at > ?2 OR (o.created_at = ?2 AND o.id > ?3)) ORDER BY o.created_at, o.id LIMIT 4`).bind(ownerId, at.created_at, at.id).all<{ id: string; repost_post: string | null }>();
+  for (const r of results) { const to = r.repost_post ?? r.id; if (await getPostView(env, viewer, to)) return { cursor: encodeCursor({ at: at.created_at, id: at.id }), newer: to }; }
+  return { cursor: encodeCursor({ at: at.created_at, id: at.id }), newer: null };
+}
+
+/** A grid shows more at once than a feed does. */
+export const GRID_PAGE = 24, GRID_MAX = 30;
 /** One member's posts and reposts, newest first: the profile's Posts tab. */
 export async function postsOf(env: Env, viewer: SessionUser, ownerId: string, cursor?: unknown, size: number = FEED.page): Promise<FeedPage> {
   if (!viewer.emailVerified || !(await socialReady(env.DB))) return { items: [], next: null };
-  return timeline(env, viewer, 'o.user_id = ?2', [ownerId], decodeCursor(cursor) ?? START, Math.min(FEED.page, Math.max(1, size)));
+  return timeline(env, viewer, 'o.user_id = ?2', [ownerId], decodeCursor(cursor) ?? START, Math.min(GRID_MAX, Math.max(1, size)));
 }
 
 /** What the member saved, most recently saved first. Private to them. */

@@ -9,7 +9,7 @@ import { edges } from '@/lib/stretch';
  * A row sets how it looks with --tab-on, --tab-shadow, --tab-h (never taller than the item) and --tab-r. Any new row
  * joins by carrying `data-seg`.
  */
-const ROWS = '.tabs, .fd-tabs:not(.fd-tabs--one), .ms-tabs, .ins-nav, .ins-seg, .theme--seg, .ptabs__in, .wp__kinds, [data-seg]';
+const ROWS = '.tabs, .fd-tabs:not(.fd-tabs--one), .ms-tabs, .ins-nav, .ins-seg, .theme--seg, .wp__kinds, [data-seg]';
 const ON = ':is([aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"]), .is-on)';
 
 const px = (n: number) => Math.round(n * 2) / 2 + 'px';

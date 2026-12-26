@@ -11,10 +11,10 @@ import { confirmSheet } from '@/scripts/confirm-sheet';
 interface Listed { handle: string; name: string; photo: string | null; verified: boolean; line: string; mutual: boolean; me: boolean }
 interface Conn { id: string; message: string; other: { handle: string | null; name: string; specialty: string | null; place: string; photoKey: string | null; verified: boolean } }
 interface Mine { incoming: Conn[]; outgoing: Conn[]; connected: Conn[] }
-type View = 'connections' | 'mutuals' | 'requests' | 'sent';
+type View = 'connections' | 'followers' | 'following' | 'mutuals' | 'requests' | 'sent';
 
-const LABEL: Record<View, string> = { connections: 'All', mutuals: 'Mutual', requests: 'Requests', sent: 'Sent' };
-const NONE: Record<View, string> = { connections: 'No connections yet.', mutuals: 'Nobody in common yet.', requests: 'No requests waiting.', sent: 'No requests sent.' };
+const LABEL: Record<View, string> = { connections: 'All', followers: 'Followers', following: 'Following', mutuals: 'Mutual', requests: 'Requests', sent: 'Sent' };
+const NONE: Record<View, string> = { connections: 'No connections yet.', followers: 'No followers yet.', following: 'Not following anyone yet.', mutuals: 'Nobody in common yet.', requests: 'No requests waiting.', sent: 'No requests sent.' };
 const PAGE = 60, ROOM = 8;
 const CHAT = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a8 8 0 1 1-3.7 15.1L4 20l1-4.1A8 8 0 0 1 12 4Z"/></svg>';
 const DOTS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>';
@@ -99,10 +99,10 @@ export function initProfilePeople(): void {
     if (!own) void load(true); else if (mine) draw(); else void readMine();
   };
   const open = (v: View, b: HTMLElement) => {
-    of = b.dataset.of!; own = b.dataset.own !== undefined && v !== 'mutuals'; mine = null;
-    const other: View[] = ['connections', 'mutuals'];
-    views = own ? ['connections', 'requests', 'sent'] : other;
-    title.textContent = views.length < 2 ? 'People you both know' : 'Connections';
+    of = b.dataset.of!; const follow = v === 'followers' || v === 'following'; own = b.dataset.own !== undefined && !follow && v !== 'mutuals'; mine = null;
+    // Following is one-way and connecting is mutual: two lists that never mix (Bogo 2026-12-26).
+    views = follow ? ['followers', 'following'] : own ? ['connections', 'requests', 'sent'] : b.dataset.nomut !== undefined ? ['connections'] : ['connections', 'mutuals'];
+    title.textContent = follow ? 'Followers and following' : 'Connections';
     all.hidden = !own;
     dlg.showModal(); show(v);
   };

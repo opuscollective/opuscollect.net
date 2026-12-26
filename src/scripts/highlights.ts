@@ -7,11 +7,12 @@
  * how a refusal becomes a designed fallback and how one sound at a time is kept: starting a video pauses Opus's
  * player and any other video, and starting a sound pauses the video.
  */
-import { HIGHLIGHT_CAPTION_MAX, HIGHLIGHT_MAX, HIGHLIGHT_TITLE_MAX, KIND_LABEL, highlightsHtml, move, ordered, recognise, stillPath, youtubeEmbed, youtubeError, youtubeWatch, type DrawOptions, type HighlightItem } from '@/lib/highlights';
+import { HIGHLIGHT_CAPTION_MAX, HIGHLIGHT_MAX, HIGHLIGHT_TITLE_MAX, KIND_LABEL, highlightsHtml, move, ordered, recognise, stillPath, isVimeoId, vimeoEmbed, vimeoWatch, youtubeEmbed, youtubeError, youtubeWatch, type DrawOptions, type HighlightItem } from '@/lib/highlights';
 import { esc } from '@/lib/html';
 import { engine } from '@/scripts/sound/player';
 
-const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+const YT_ORIGIN = 'https://www.youtube-nocookie.com', VM_ORIGIN = 'https://player.vimeo.com';
+const watchOn = (id: string, start: number) => isVimeoId(id) ? { href: vimeoWatch(id), name: 'Vimeo' } : { href: youtubeWatch(id, start), name: 'YouTube' };
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const CHEV = (d: 'l' | 'r') => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d === 'l' ? 'm14.5 6-6 6 6 6' : 'm9.5 6 6 6-6 6'}"/></svg>`;
 const OUT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg>';
@@ -20,7 +21,7 @@ const OUT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke=
 
 interface Live { frame: HTMLElement; iframe: HTMLIFrameElement; id: string; start: number; playing: boolean; poll: number }
 const live = new Set<Live>();
-const post = (p: Live, func: string) => { try { p.iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), YT_ORIGIN); } catch { /* gone */ } };
+const post = (p: Live, func: string) => { try { if (isVimeoId(p.id)) p.iframe.contentWindow?.postMessage(JSON.stringify({ method: func === 'pauseVideo' ? 'pause' : 'play' }), VM_ORIGIN); else p.iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), YT_ORIGIN); } catch { /* gone */ } };
 export function pauseVideos(except?: Live): void { for (const p of live) if (p !== except && p.playing) post(p, 'pauseVideo'); }
 
 function fallback(p: Live, code: number): void {
@@ -29,7 +30,7 @@ function fallback(p: Live, code: number): void {
   p.frame.dataset.state = 'error';
   const box = document.createElement('div');
   box.className = 'hl__fall';
-  box.innerHTML = `<p>${esc(why.line)}</p><a class="btn-app btn-app--sm" href="${esc(youtubeWatch(p.id, p.start))}" target="_blank" rel="noopener">Watch on YouTube ${OUT}</a>`;
+  box.innerHTML = `<p>${esc(why.line)}</p><a class="btn-app btn-app--sm" href="${esc(watchOn(p.id, p.start).href)}" target="_blank" rel="noopener">Watch on ${watchOn(p.id, p.start).name} ${OUT}</a>`;
   p.frame.querySelector('.hl__fall')?.remove();
   p.frame.append(box);
 }
@@ -46,6 +47,19 @@ let listening = false;
 function listen(): void {
   if (listening) return;
   listening = true;
+  const started = (p: Live) => { clearInterval(p.poll); if (engine.playing) engine.pause(); (window as unknown as { opusPlayer?: { pause(): void } }).opusPlayer?.pause(); document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((m) => { if (!m.paused) m.pause(); }); pauseVideos(p); };
+  // Vimeo's documented player messages: play, pause, ended and error, once we have said we are listening.
+  window.addEventListener('message', (e) => {
+    if (e.origin !== VM_ORIGIN) return;
+    const p = [...live].find((x) => x.iframe.contentWindow === e.source);
+    if (!p) return;
+    let d: { event?: string };
+    try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    if (d?.event === 'error') { fallback(p, 101); return; }
+    if (d?.event === 'play' || d?.event === 'playing') { p.playing = true; p.frame.dataset.state = 'playing'; started(p); }
+    if (d?.event === 'pause' || d?.event === 'ended' || d?.event === 'finish') { p.playing = false; p.frame.dataset.state = d.event === 'pause' ? 'paused' : 'ended'; }
+  });
+  window.addEventListener('opus:player', (e) => { if ((e as CustomEvent<{ playing: boolean }>).detail.playing) pauseVideos(); });
   window.addEventListener('message', (e) => {
     if (e.origin !== YT_ORIGIN || typeof e.data !== 'string') return;
     const p = [...live].find((x) => x.iframe.contentWindow === e.source);
@@ -57,7 +71,7 @@ function listen(): void {
     if (Number.isNaN(state)) return;
     p.playing = state === 1 || state === 3;
     p.frame.dataset.state = state === 1 ? 'playing' : state === 0 ? 'ended' : state === 2 ? 'paused' : p.frame.dataset.state ?? 'loading';
-    if (state === 1) { clearInterval(p.poll); if (engine.playing) engine.pause(); document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((m) => { if (!m.paused) m.pause(); }); pauseVideos(p); }
+    if (state === 1) started(p);
   });
   // One sound at a time: Opus's own player, or any audio element on the page, starting stops a video.
   engine.addEventListener('change', () => { if (engine.playing) pauseVideos(); });
@@ -76,10 +90,15 @@ export function playIn(frame: HTMLElement, id: string, start = 0, title = 'Video
   iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
   iframe.allowFullscreen = true;
   iframe.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses a player that arrives with no referrer
-  iframe.src = youtubeEmbed(id, { start, origin: location.origin });
+  iframe.src = isVimeoId(id) ? vimeoEmbed(id, { start }) : youtubeEmbed(id, { start, origin: location.origin });
   const p: Live = { frame, iframe, id, start, playing: false, poll: 0 };
   frame.dataset.state = 'loading';
   iframe.addEventListener('load', () => {
+    if (isVimeoId(id)) {
+      for (const value of ['play', 'pause', 'ended', 'error']) try { iframe.contentWindow?.postMessage(JSON.stringify({ method: 'addEventListener', value }), VM_ORIGIN); } catch { /* gone */ }
+      if (frame.dataset.state === 'loading') frame.dataset.state = 'ready';
+      return;
+    }
     // YouTube's handshake: say we are listening (until it answers), then ask for state and errors.
     const hello = () => { try { iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN); for (const ev of ['onStateChange', 'onError']) iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [ev], id: 1, channel: 'widget' }), YT_ORIGIN); } catch { /* gone */ } };
     hello();
@@ -90,6 +109,7 @@ export function playIn(frame: HTMLElement, id: string, start = 0, title = 'Video
   live.add(p);
   frame.append(iframe);
   if (engine.playing) engine.pause();
+  (window as unknown as { opusPlayer?: { pause(): void } }).opusPlayer?.pause();
   pauseVideos(p);
 }
 
@@ -102,7 +122,7 @@ function viewableOf(li: HTMLElement): Viewable | null {
   const id = li.dataset.hlId;
   if (!id) return null;
   const start = Number(li.dataset.hlStart) || 0;
-  return { id, start, tall: 'hlTall' in li.dataset, title: li.querySelector('.hl__t')?.textContent ?? '', caption: li.querySelector('.hl__c')?.textContent ?? '', meta: li.querySelector('.hl__m')?.textContent ?? '', href: youtubeWatch(id, start) };
+  return { id, start, tall: 'hlTall' in li.dataset, title: li.querySelector('.hl__t')?.textContent ?? '', caption: li.querySelector('.hl__c')?.textContent ?? '', meta: li.querySelector('.hl__m')?.textContent ?? '', href: watchOn(id, start).href };
 }
 function show(i: number): void {
   if (!viewer) return;
@@ -114,7 +134,7 @@ function show(i: number): void {
   viewer.querySelector('.hlv__t')!.textContent = v.title;
   const c = viewer.querySelector<HTMLElement>('.hlv__c')!; c.textContent = v.caption; c.hidden = !v.caption;
   viewer.querySelector('.hlv__m')!.textContent = v.meta;
-  viewer.querySelector<HTMLAnchorElement>('.hlv__out')!.href = v.href;
+  const out = viewer.querySelector<HTMLAnchorElement>('.hlv__out')!; out.href = v.href; out.firstChild!.textContent = 'Watch on ' + watchOn(v.id, 0).name + ' ';
   viewer.querySelectorAll<HTMLElement>('.hlv__nav').forEach((b) => { b.hidden = viewing.length < 2; });
   playIn(stage, v.id, v.start, v.title);
 }
@@ -162,7 +182,7 @@ export function initHighlights(): void {
     openViewer(list, Math.max(0, cards.indexOf(li)), btn);
   });
   // A still YouTube doesn't have: the card keeps its shape on a quiet plate.
-  document.addEventListener('error', (e) => { const img = e.target as HTMLElement; if (img instanceof HTMLImageElement && img.classList.contains('hl__img')) { img.closest('.hl__frame')?.classList.add('hl__frame--plate'); img.remove(); } }, true);
+  document.addEventListener('error', (e) => { const img = e.target as HTMLElement; if (img instanceof HTMLImageElement && img.classList.contains('hl__img') && !img.closest('.pt')) { img.closest('.hl__frame')?.classList.add('hl__frame--plate'); img.remove(); } }, true);
 }
 
 // ---- The owner's manager: add by pasting a link, caption, pin, reorder, remove. Saving is the caller's.
@@ -187,7 +207,7 @@ export function openManager(o: ManagerOptions): void {
   d.setAttribute('aria-labelledby', 'hlm-h');
   d.innerHTML = `<div class="sheet__head"><h2 id="hlm-h">Highlights</h2><button type="button" class="icon-btn" data-hlm-close aria-label="Close">${X}</button></div>`
     + `<div class="sheet__body"><form class="hlm__add" novalidate><label class="sr-only" for="hlm-url">Paste a link</label>`
-    + `<input class="input" id="hlm-url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube link" maxlength="500" />`
+    + `<input class="input" id="hlm-url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube or Vimeo link" maxlength="500" />`
     + `<button class="btn-app" type="submit">Add</button></form><p class="hlm__say" role="status" aria-live="polite"></p><ol class="hlm__list" role="list"></ol></div>`
     + `<div class="sheet__foot"><button type="button" class="btn-app btn-app--ghost" data-hlm-close>Cancel</button><button type="button" class="btn-app" data-hlm-save>Save</button></div>`;
   document.body.append(d);

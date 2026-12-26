@@ -89,7 +89,7 @@ const none = !failed && releases.length === 0;
         <section class="wk-sec" aria-labelledby="mw-out">
           <div class="sec-head"><h2 id="mw-out">On your profile <span>{out.length}</span></h2><button type="button" data-add-work>Add by hand</button></div>
           <ul class="wk-grid" role="list">{out.map((r) => (
-            <li class="mw-item" data-work={r.id} data-title={r.title}><button type="button" class="icon-btn mw-more" data-more aria-label={'More for ' + r.title}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `${r.pending} waiting` : undefined} statusTone="wait" /></li>
+            <li class="mw-item" data-work={r.id} data-title={r.title}><button type="button" class="icon-btn mw-more" data-more aria-label={'More for ' + r.title}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} medium={r.medium} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `${r.pending} waiting` : undefined} statusTone="wait" /></li>
           ))}</ul>
         </section>
       )}
@@ -98,7 +98,7 @@ const none = !failed && releases.length === 0;
         <section class="wk-sec" aria-labelledby="mw-drafts">
           <div class="sec-head"><h2 id="mw-drafts">Drafts <span>{building.length}</span></h2></div>
           <ul class="wk-grid" role="list">{building.map((r) => (
-            <li class="mw-item" data-work={r.id} data-title={r.title}><button type="button" class="icon-btn mw-more" data-more aria-label={'More for ' + r.title}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `Draft · ${r.pending} waiting` : 'Draft'} statusTone="draft" /></li>
+            <li class="mw-item" data-work={r.id} data-title={r.title}><button type="button" class="icon-btn mw-more" data-more aria-label={'More for ' + r.title}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><WorkCard href={`/works/${r.id}`} title={r.title} by={r.artist || undefined} kind={r.kind} medium={r.medium} year={r.releaseDate?.slice(0, 4)} coverKey={r.coverKey} status={r.pending ? `Draft · ${r.pending} waiting` : 'Draft'} statusTone="draft" /></li>
           ))}</ul>
         </section>
       )}

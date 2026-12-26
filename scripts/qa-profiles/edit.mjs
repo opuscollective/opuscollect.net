@@ -1,7 +1,7 @@
 /**
  * Edit profile, end to end, in a real browser against a local build (never a live site):
  *   npx wrangler dev --port 4321 --local   then   STATE=/tmp/qa/bogo-fixture.json node scripts/qa-profiles/edit.mjs
- * Changes a fixture member and puts most of it back. Checks saving, undo, refusals, lost connections, rapid presses, order,
+ * Changes a fixture member and puts most of it back. Checks saving, undo, refusals, lost connections, rapid presses,
  * the preview, both crop dialogs and leaving. Counts the presses each everyday task takes.
  */
 import { createRequire } from 'node:module';
@@ -72,13 +72,9 @@ async function run(w) {
   await change(async () => { await p.fill('[data-tags="tools"] input', 'Tape echo'); await p.keyboard.press('Enter'); }); t(n('tool added'), (await get()).identity.facts.tools.includes('Tape echo'));
   await change(() => p.click('[data-tags="tools"] li[data-v="Tape echo"] button')); t(n('tool removed'), !(await get()).identity.facts.tools.includes('Tape echo'));
 
-  // Order: arrow keys, then a drag.
-  const first = await p.getAttribute('[data-sort] li:first-child', 'data-k');
-  await p.focus(`[data-sort] li:first-child [data-grip]`); await change(() => p.keyboard.press('ArrowDown')); t(n('moved with a key'), (await get()).identity.page.order[1] === first);
-  await p.locator(`[data-k="${first}"] [data-grip]`).scrollIntoViewIfNeeded(); await p.evaluate((k) => document.querySelector(`[data-k="${k}"]`).scrollIntoView({ block: 'center' }), first); await p.waitForTimeout(200);
-  const box = await p.locator(`[data-k="${first}"] [data-grip]`).boundingBox();
-  await change(async () => { await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); await p.mouse.move(box.x + 20, box.y - 25, { steps: 5 }); await p.mouse.move(box.x + 20, box.y - 50, { steps: 5 }); await p.mouse.up(); });
-  t(n('moved by dragging'), (await get()).identity.page.order[0] === first, JSON.stringify((await get()).identity.page.order));
+  // The page's shape is the same for everyone: its parts are shown or hidden here, never moved.
+  t(n('no order to change'), await p.locator('[data-sort], [data-grip]').count() === 0);
+  t(n('the four tabs are listed'), (await Promise.all(['posts', 'works', 'demos', 'credits'].map((k) => p.locator(`[data-vis="${k}"]`).count()))).every((x) => x === 1));
 
   // Crops.
   await p.evaluate(() => scrollTo(0, 0)); await p.click('[data-cam="cover"]'); await p.waitForTimeout(200); await p.click('[data-frame]'); await p.waitForTimeout(500);

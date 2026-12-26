@@ -11,7 +11,7 @@ import { clanAdmins, GROUP_TYPES, ROLE_SUGGESTIONS, clanWorks, eligibleWorks, ge
 import { listHostedEvents } from '@/server/events';
 import { groupUpcoming, isGroupMember } from '@/server/group-chat';
 import { getMyProfile, mediaUrl } from '@/server/profiles';
-import { RELEASE_KINDS } from '@/data/music';
+import { workKind } from '@/lib/mediums';
 import { GROUP_SECTIONS, getPageConfig } from '@/server/page-config';
 import { profileReleases } from '@/server/releases';
 import '@/styles/app.css';
@@ -153,7 +153,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           <li><a class="cl-w" href={`/r/${w.id}`}>
             <span class="cl-w__cover" style={w.cover ? `background-image:url(${w.cover})` : ''}></span>
             <b>{w.title}</b>
-            <small>{[RELEASE_KINDS[w.kind as keyof typeof RELEASE_KINDS], w.released ? w.releaseDate?.slice(0, 4) : 'Coming'].filter(Boolean).join(' · ')}</small>
+            <small>{[workKind(w), w.released ? w.releaseDate?.slice(0, 4) : 'Coming'].filter(Boolean).join(' · ')}</small>
           </a>{admin && <button type="button" class="cl-w__rm" data-unlink-work={w.id}>Remove from page</button>}</li>
         ))}</ul>
       </section>
@@ -264,7 +264,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           <p class="dim">Pick Works to show on the page.</p>
           {eligible.length ? (
             <div class="cl-works">{eligible.map((w) => (
-              <label><input type="checkbox" data-link-work={w.id} /> {w.title} <small>{[w.artist, RELEASE_KINDS[w.kind as keyof typeof RELEASE_KINDS], w.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</small></label>
+              <label><input type="checkbox" data-link-work={w.id} /> {w.title} <small>{[w.artist, workKind(w), w.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</small></label>
             ))}</div>
           ) : <p class="cl__empty" style="margin-top:12px">No Works to add yet.</p>}
         </div>

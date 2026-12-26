@@ -5,6 +5,7 @@
 import { recordConsent, requireConsent } from './consent';
 import { claim, gate, promoteIfAdmin, spend, unclaim } from './access';
 import { isRevoked } from './revoke';
+import { readMedia } from '@/lib/mediums';
 
 /**
  * Codes on screen instead of by email: only where DEV_CODES=1 (local .dev.vars, or a preview Bogo chooses), never
@@ -294,6 +295,9 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   keys.push(...(await col('SELECT image_key AS k FROM events WHERE organizer_user_id = ? AND image_key IS NOT NULL')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT t.audio_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT t.visual_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
+  // The pictures of works that aren't music (migration 0054) are read through the same rule that shows them.
+  const works = await db.prepare("SELECT id, media FROM releases WHERE owner_user_id = ? AND media <> ''").bind(user.id).all<{ id: string; media: string }>().catch(() => ({ results: [] as { id: string; media: string }[] }));
+  keys.push(...works.results.flatMap((w) => readMedia(w.media, w.id).shots.map((x) => x.k)));
   for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
   // Private settings kept outside the database: why they came to Opus, the email switch, Discover, availability,
   // guidance seen, the page settings of every profile they own (tagline, links, notes), their Discord link and calendar feed.
