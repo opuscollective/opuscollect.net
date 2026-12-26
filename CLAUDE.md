@@ -540,22 +540,22 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The page-bottom fade (`body::after`) is off on desktop profiles: it washed a white band across whatever stood at the window's foot.
 - `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
 
-## Phones and Opus Glass (Bogo 2026-12-25; PREVIEW ONLY until he approves; full detail `docs/phone-experience.md`, `docs/material-system.md`)
+## Phones and Opus Glass (Bogo 2026-12-25; released on his word the same day; full detail `docs/phone-experience.md`, `docs/material-system.md`)
 - His words: "The user's own profile must be permanently accessible from the bottom navigation through their actual circular profile picture"; "Remove the Founder label and gold profile treatment"; the look had become "too flat, generic and almost cartoonish"; "Do not indiscriminately apply glass to everything". Where this differs from anything above or below, it wins.
 - **Phone bar**: Home, Search, World, Sessions, your picture; the plus beside it. Sounds is not in the phone bar (Search, your Library, the plus). Settings opens from the top of your own profile.
 - **One material system** (`material.css`, `look-glass.css`): ground, light, pane, and three weights of glass (liquid, frosted, deep). Glass only on what floats; one blurred layer per object, never nested; never a live `filter: blur` in a page (`ambient.ts`). Groups are `--pane`, never flat grey.
 - **No Founder label and no gold anywhere.** Supersedes every line in this file that draws them.
-- Strengths clear / balanced / deep at `/lab/glass` (preview only); balanced is worn. My choices, unconfirmed: balanced, Sounds leaving the bar, no words under the icons, the deeper black (#0b0b0d).
+- Strengths clear / balanced / deep at `/lab/glass` (preview only); **balanced is worn, his choice**. My choices, unconfirmed: Sounds leaving the bar, no words under the icons, the deeper black (#0b0b0d).
 - Shell scripts run once: anything they wire inside `<main>` must listen for `opus:page` (the theme choice in Settings was dead after moving between pages until this).
 - Checks: `scripts/qa-mobile/shell.mjs`, `tests/material.test.ts`. Chromium only; Safari and a real iPhone are not verified.
 
-## Profile header and the calmer shell (Bogo 2026-12-25; PREVIEW ONLY until he approves; full detail `docs/profile-header.md`)
+## Profile header and the calmer shell (Bogo 2026-12-25; released on his word the same day; full detail `docs/profile-header.md`)
 - His words: "maturity of Claude, the interaction quality of ChatGPT, the material sophistication of Apple and the creative atmosphere of a world-class recording studio"; "The banner should feel like part of the environment"; "Do not introduce new public statistics simply because they appear in the mockup"; "Do not revert to the existing generic profile composition."
 - **One header**: `ProfileTop.astro` (`.pf-bn`, `.pf-hd`, `.pf-st`). Picture beside the name, then roles, city, Works / Connections / Mutuals with availability, biography. No follower counts. Where this differs from any profile text in this file, it wins.
 - **Words over a picture** go through `profile-stage.ts` (measured brightness, 4.5:1). Never a fixed dark band.
 - **The shell** is `look-calm.css`: titles at 500, lists without boxes, one strong thing per screen. Do not put boxes back around `.rows`.
-- **People are circles, works are square or subtly rounded artwork, everywhere** (his decision 2026-12-25, 2:53 PM CT, after seeing both; the rounded-square portrait is rejected, do not bring it back). The portrait has a sliver of frosted glass as its rim; no thick borders, glows or decorative rings; presence marks stay small.
-- My choices, unconfirmed: the rim's strength; the tagline moves to About when there is a biography.
+- **People are circles, works are square or subtly rounded artwork, everywhere** (his decision 2026-12-25, 2:53 PM CT, after seeing both; the rounded-square portrait is rejected, do not bring it back). The portrait has **no rim** (his word, 9:34 PM CT, after seeing a frosted one); no borders, glows or decorative rings; presence marks stay small.
+- My choice, unconfirmed: the tagline moves to About when there is a biography.
 - PR 119 also rebuilds the header and must be fitted to this one.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
@@ -564,6 +564,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-25 (9:34 PM CT): Bogo: "Do the balanced glass. Do the circled photo with no rim. PUSH IT ALL TO PRODUCTiON." PR 124 released: phones, Opus Glass, the profile header, the calmer shell and the second motion pass. No migration. PR 119 (migration 0053) is not in it.
 
 - 2026-12-25 (2:53 PM CT): Bogo chose circular pictures for people on profiles too, with an extremely subtle frosted rim (Part 1, "Profile header and the calmer shell"). Group rosters became circles with it.
 

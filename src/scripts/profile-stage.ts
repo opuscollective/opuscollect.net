@@ -61,6 +61,9 @@ export function initStatus(toast: (t: string, error?: boolean) => void): void {
         if (on) label.textContent = x.querySelector('b')!.textContent;
       });
       dot.classList.toggle('is-on', j.availability.status === 'open' || j.availability.status === 'inquiry');
+      // The Availability section further down says the same thing, or steps aside when there is nothing to offer.
+      const sec = document.getElementById('availability'), said = sec?.querySelector('.pf-av b');
+      if (sec && said) { sec.hidden = j.availability.status === 'off'; said.textContent = label.textContent; sec.querySelector('.pf-av__dot')?.classList.toggle('is-on', dot.classList.contains('is-on')); }
       toast(label.textContent + '');
     } catch { toast('Couldn’t change it. Check your connection and try again.', true); }
     finally { busy = false; delete box.dataset.busy; }

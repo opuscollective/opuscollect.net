@@ -3,7 +3,7 @@
    shares one left edge. The picture is never dimmed with black or washed with white: it is there in shares (--s1 behind
    the name, --s2 behind what follows), worked out from how bright it is there (src/lib/profile-stage.ts). */
 .op {
-  --av: 80px; --rim: 2.5px; --air: 132px; --top: 0px;                 /* --top: how far the picture runs up behind a bar */
+  --av: 80px; --air: 132px; --top: 0px;                 /* --top: how far the picture runs up behind a bar */
   --nm: 28px; --nm-m: 21px; --nm-s: 18px;
   --at: calc(var(--top) + var(--air));                                /* where the portrait begins, from the picture's top */
 }
@@ -28,15 +28,10 @@
 .pf-hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px;
   grid-template-areas: 'av id act more' 'what what what what' 'row row row row' 'bio bio bio bio' 'aft aft aft aft'; }
 .pf-hd > .mp__shared { grid-area: aft; margin-top: 10px; }
-.pf-hd__av { grid-area: av; position: relative; width: var(--av); aspect-ratio: 1; border-radius: 50%; isolation: isolate; background: var(--fill); }
+.pf-hd__av { grid-area: av; position: relative; width: var(--av); aspect-ratio: 1; border-radius: 50%; background: var(--fill); }
 .pf-hd__av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: inherit; }
 .pf-hd__av.st-blank::before { width: 32%; max-width: 44px; }
-/* A person is a circle, everywhere. Here the picture is set into the banner by a sliver of frosted glass: what is behind
-   it, softened, with one hair of light on its edge. No shadow, so it lies in the page and is not a card on it. */
-.pf-hd__av::after { content: ''; position: absolute; z-index: -1; inset: calc(var(--rim) * -1); border-radius: 50%; background: rgb(255 255 255 / .13); -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .2); }
-[data-theme='light'] .pf-hd__av::after { background: rgb(255 255 255 / .42); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .6), 0 0 0 .5px rgb(20 20 30 / .07); }
-/* In a Session the thin red ring stands where the glass was: one ring, never two. */
-.pf-hd__av:has(> .st-live)::after { content: none; }
+/* A person is a circle, everywhere, with nothing around it: no rim, border or shadow. The thin red ring means a Session. */
 .pf-hd__av .st-dot { box-shadow: 0 0 0 1.5px var(--bg); }
 .pf-hd__av .st-live { inset: -3px; box-shadow: 0 0 0 1.5px var(--now); }
 
@@ -143,11 +138,11 @@
 }
 /* A tablet's side bar floats, so the picture runs under it to the edge of the screen. */
 @media (min-width: 641px) and (max-width: 960px) { .is-signed-in .pf-bn { --under: 88px; } }
-@media (min-width: 641px) { .op { --av: 108px; --rim: 3px; --air: 176px; --nm: 38px; --nm-m: 32px; --nm-s: 26px; } .pf-hd { column-gap: 20px; } .pf-hd__more { margin-left: -12px; } }
+@media (min-width: 641px) { .op { --av: 108px; --air: 176px; --nm: 38px; --nm-m: 32px; --nm-s: 26px; } .pf-hd { column-gap: 20px; } .pf-hd__more { margin-left: -12px; } }
 
 /* ---------- desktop: the portrait stands beside everything that says who this is ---------- */
 @media (min-width: 961px) {
-  .op { --av: 140px; --rim: 3.5px; --air: clamp(168px, 24vh, 236px); --nm: 46px; --nm-m: 38px; --nm-s: 30px; }
+  .op { --av: 140px; --air: clamp(168px, 24vh, 236px); --nm: 46px; --nm-m: 38px; --nm-s: 30px; }
   .is-signed-in .op { --under: var(--rail-w, 0px); }
   .is-signed-in .pf-bn { --under: var(--rail-w, 0px); }
   .op.op { padding-top: 0; }

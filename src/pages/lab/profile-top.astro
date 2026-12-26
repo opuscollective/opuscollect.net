@@ -17,7 +17,6 @@ if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new R
 const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
 const theme = q.get('t') === 'light' ? 'light' : 'dark';
 const GROUPS = [
-  ['f', 'Rim', [['', 'Glass rim'], ['plain', 'No rim']]],
   ['t', 'Theme', [['dark', 'Dark'], ['light', 'Light']]],
   ['w', 'Screen', [['phone', 'Phone'], ['desktop', 'Desktop']]],
   ['before', 'App', [['', 'New'], ['1', 'Before']]],
@@ -41,16 +40,16 @@ const SCREENS = [...Object.entries(EXAMPLES).map(([k, e]) => ['top:' + k, e.tab]
     <footer class="pt__foot"><button class="btn-app" type="button" data-wear>Use on this preview</button><p role="status" data-say>Puts the app finish you chose here on your own preview, in this browser only.</p></footer>
     <script>
       const frame = document.querySelector('iframe')!, stage = document.querySelector<HTMLElement>('.pt__stage')!, say = document.querySelector<HTMLElement>('[data-say]')!;
-      const q = new URLSearchParams(location.search), v = { f: q.get('f') === 'plain' ? 'plain' : '', t: q.get('t') === 'light' ? 'light' : 'dark', w: q.get('w') ?? (innerWidth > 900 ? 'desktop' : 'phone'), before: q.get('before') === '1' ? '1' : '', scr: q.get('s') && q.get('s') !== 'top' ? q.get('s') + ':' : 'top:' + (q.get('id') || 'own') } as Record<string, string>;
+      const q = new URLSearchParams(location.search), v = { t: q.get('t') === 'light' ? 'light' : 'dark', w: q.get('w') ?? (innerWidth > 900 ? 'desktop' : 'phone'), before: q.get('before') === '1' ? '1' : '', scr: q.get('s') && q.get('s') !== 'top' ? q.get('s') + ':' : 'top:' + (q.get('id') || 'own') } as Record<string, string>;
       const size = () => { const w = v.w === 'desktop' ? 1360 : 390, h = v.w === 'desktop' ? 860 : 800, k = Math.min(1, stage.clientWidth / w); frame.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});margin-bottom:${-h * (1 - k)}px;margin-right:${-w * (1 - k)}px`; };
       const draw = (load = true) => {
         document.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => b.setAttribute('aria-selected', String(v[b.dataset.k!] === b.dataset.v)));
         document.querySelectorAll<HTMLElement>('[data-scr]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scr === v.scr)));
         document.documentElement.dataset.theme = v.t; stage.dataset.w = v.w; size();
         const [s, id] = v.scr!.split(':'), p = new URLSearchParams({ s: s!, id: id ?? '', t: v.t!, n: '3' });
-        if (v.f) p.set('f', v.f); if (v.before) p.set('before', '1');
+        if (v.before) p.set('before', '1');
         if (load) frame.src = '/lab/identity/frame?' + p + '&c=' + frame.dataset.c;
-        const a = new URLSearchParams({ s: s!, id: id ?? '', t: v.t!, w: v.w! }); if (v.f) a.set('f', v.f); if (v.before) a.set('before', '1');
+        const a = new URLSearchParams({ s: s!, id: id ?? '', t: v.t!, w: v.w! }); if (v.before) a.set('before', '1');
         history.replaceState(null, '', '?' + a);
       };
       document.addEventListener('click', (e) => {
