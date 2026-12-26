@@ -130,6 +130,7 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
 <script>
   import { cleanAvailability, defaultZone, freeSlots, AVAIL_STATUS, typeLabel, type Availability } from '@/lib/availability';
   import { zoneName } from '@/lib/place-tz';
+  import { glide } from '@/lib/motion';
   import { formatSlot, isTimeZone, tzAbbr } from '@/lib/booking-time';
 
   const form = document.querySelector<HTMLFormElement>('[data-av]');
@@ -231,7 +232,7 @@ const horizon = (d: number) => (d === 14 ? '2 weeks' : d === 30 ? '1 month' : d 
       clearErrs();
       const p = document.createElement('p'); p.className = 'field__error'; p.setAttribute('role', 'alert'); p.dataset.avErr = ''; p.textContent = msg;
       el.after(p); el.setAttribute('aria-invalid', 'true');
-      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      el.scrollIntoView({ block: 'center', behavior: glide() });
       (el.querySelector<HTMLElement>('input, select, button') ?? el).focus({ preventScroll: true });
       return true;
     };

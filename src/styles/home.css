@@ -9,7 +9,7 @@
 .hj-amb { position: absolute; z-index: -1; inset: -48px 0 auto; height: 560px; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); -webkit-mask-composite: source-in;
   mask-image: linear-gradient(180deg, #000 20%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-composite: intersect; }
-.hj-amb i { position: absolute; inset: 0; background: center / cover no-repeat; filter: blur(48px) saturate(1.3); transform: scale(1.35); opacity: 0; transition: opacity calc(var(--m-modal) * 2) ease; }
+.hj-amb i { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity calc(var(--m-modal) * 2) ease; }
 .hj-amb i.is-on { opacity: 0.26; }
 [data-theme='dark'] .hj-amb i.is-on { opacity: 0.42; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .hj-amb i.is-on { opacity: 0.42; } }
@@ -154,7 +154,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .hj-panel { margin-top: 14px; }
   .hj-line__l li:nth-child(n + 5) { display: grid; }
 }
-@media (prefers-reduced-motion: reduce) { .hj-p { animation: none; } }
+html:not([data-motion='fluid']) { .hj-p { animation: none; } }
 
 /* ============================================================================================================
    Home like the mock-up (Bogo 2026-12-17, on the playground's Home: "Make the home look like this. This is the
@@ -217,7 +217,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .hj-t__d { font-size: var(--fs-sub); }
   .hj-panel { margin-top: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .hj-t__pic { transition: none; } }
+html:not([data-motion='fluid']) { .hj-t__pic { transition: none; } }
 
 /* ---- The playground's feel (Bogo 2026-12-17 4:46 PM: "This is the blueprint") ----
    The chosen item lifts with a small spring from its foot, the others step back further, and the page's light

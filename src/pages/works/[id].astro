@@ -191,6 +191,7 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
   const toastErr = (t: string) => (window as unknown as { opusToast: (t: string, o?: { error: boolean }) => void }).opusToast(t, { error: true });
   import { status, values } from '@/scripts/form';
   import { prepareImage } from '@/scripts/image';
+  import { reorder } from '@/scripts/interact/reorder';
 
   const data = JSON.parse(document.getElementById('release-data')!.textContent!) as { id: string; tracks: { id: string; title: string }[] };
   const api = (path = '', init?: RequestInit) => fetch(`/api/releases/${data.id}${path}`, { headers: { 'content-type': 'application/json' }, ...init });
@@ -220,25 +221,21 @@ const hasVibe = r.genres.length > 0 || r.moods.length > 0;
     const rows = [...tracksHost.children] as HTMLElement[];
     rows.forEach((row, i) => {
       row.querySelector('.mb-track__n')!.textContent = String(i + 1);
-      row.querySelector<HTMLButtonElement>('[data-up]')!.disabled = i === 0;
-      row.querySelector<HTMLButtonElement>('[data-down]')!.disabled = i === rows.length - 1;
     });
   }
+  const order = reorder(tracksHost, { name: (row) => row.querySelector('input')?.value.trim() ?? '', moved: renumber });
   function addTrack(t: { id?: string; title?: string } = {}, focus = false) {
     const row = document.createElement('div');
     row.className = 'mb-track';
     row.dataset.id = t.id ?? '';
     row.innerHTML = `<span class="mb-track__n"></span><input class="input" maxlength="120" placeholder="Track title" aria-label="Track title" />
-      <button type="button" class="mb-x" data-up aria-label="Move up">↑</button><button type="button" class="mb-x" data-down aria-label="Move down">↓</button>
-      <button type="button" class="mb-x" data-x aria-label="Remove track">×</button>`;
+      <span data-ro></span><button type="button" class="mb-x" data-x aria-label="Remove track">×</button>`;
     row.querySelector('input')!.value = t.title ?? '';
     row.querySelector('[data-x]')!.addEventListener('click', async () => {
       if (row.dataset.id && !(await confirmSheet({ title: 'Remove this track?', text: 'Credits on it are removed when you save.', yes: 'Remove track' }))) return;
       row.remove(); renumber();
     });
-    row.querySelector('[data-up]')!.addEventListener('click', () => { row.previousElementSibling?.before(row); renumber(); });
-    row.querySelector('[data-down]')!.addEventListener('click', () => { row.nextElementSibling?.after(row); renumber(); });
-    tracksHost.append(row); renumber();
+    tracksHost.append(row); order.add(row, row.querySelector<HTMLElement>('[data-ro]')!); renumber();
     if (focus) row.querySelector('input')!.focus();
   }
   data.tracks.forEach((t) => addTrack(t));

@@ -117,7 +117,8 @@ const about: Row[] = [
           <section class="st__sec" id="st-prefs" aria-labelledby="h-prefs">
             <h2 id="h-prefs">Preferences</h2>
             <ul class="rows" role="list">
-              <li class="rowi st__theme" id="st-look"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.appearance} /><span class="rowi__t"><b>Appearance</b></span><ThemeSwitch variant="segmented" /></li>
+              <li class="rowi st__theme" id="st-look"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.appearance} /><span class="rowi__t"><b>Appearance</b></span><ThemeSwitch variant="segmented" motion={false} /></li>
+              <li><a class="rowi" href="/account/accessibility"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.access} /><span class="rowi__t"><b>Accessibility</b><small>Motion</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.bell} /><span class="rowi__t"><b>Email me when someone is waiting</b></span>
                 <span class="sw"><input type="checkbox" data-mail-on checked={mailOn} /><i aria-hidden="true"></i></span></label></li>
             </ul>

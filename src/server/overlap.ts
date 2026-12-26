@@ -42,7 +42,7 @@ export async function mutualCounts(env: Env, people: { userId: string; profileId
  * Mutual connections follow the same rules as the profile's Connections (connection-faces.ts): the member can switch them
  * off, and then nobody is sent a name or a count; people whose access has ended or who are blocked either way are left out.
  */
-export async function overlap(env: Env, viewerId: string, of: { userId: string; profileId: string }): Promise<Overlap> {
+export async function overlap(env: Env, viewerId: string, of: { userId: string; profileId: string }, /** The most mutual connections named. */ faceMax = 5): Promise<Overlap> {
   const db = env.DB, ownerId = of.userId;
   if (!viewerId || !ownerId || viewerId === ownerId) return NO_OVERLAP;
   const both = `WITH mine AS (SELECT CASE WHEN requester_id = ?1 THEN addressee_id ELSE requester_id END AS u FROM connections WHERE (requester_id = ?1 OR addressee_id = ?1) AND status = 'accepted'),
@@ -66,7 +66,7 @@ export async function overlap(env: Env, viewerId: string, of: { userId: string; 
   return {
     connected: !!link,
     mutualCount: new Set(shown.map((k) => k.u)).size,
-    mutuals: shown.filter((k): k is typeof k & { handle: string } => !!k.handle).slice(0, 5).map((f) => ({ handle: f.handle, name: f.display_name, photo: mediaUrl(f.photo_key) ?? null })),
+    mutuals: shown.filter((k): k is typeof k & { handle: string } => !!k.handle).slice(0, faceMax).map((f) => ({ handle: f.handle, name: f.display_name, photo: mediaUrl(f.photo_key) ?? null })),
     works: works.results.map((w) => ({ id: w.id, title: w.title, cover: mediaUrl(w.cover_key) ?? null, year: w.release_date?.slice(0, 4) ?? '' })),
   };
 }

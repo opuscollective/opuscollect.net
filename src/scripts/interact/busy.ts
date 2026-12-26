@@ -11,14 +11,16 @@ export function uploading<T>(work: Promise<T>): Promise<T> {
   return work.finally(() => { if (!--n) { document.documentElement.classList.remove('is-uploading'); window.onbeforeunload = null; } });
 }
 /** Sends one body with real progress (0 to 1, as the browser reports it). Rejects with words that are safe to show. */
-export function sendBody<T>(url: string, method: string, type: string, body: Blob, onProgress: (f: number) => void): Promise<T> {
+export function sendBody<T>(url: string, method: string, type: string, body: Blob, onProgress: (f: number) => void, signal?: AbortSignal): Promise<T> {
   return uploading(new Promise<T>((ok, no) => {
     const x = new XMLHttpRequest();
+    if (signal?.aborted) { no(new Error('Stopped.')); return; }
+    signal?.addEventListener('abort', () => x.abort(), { once: true }); x.onabort = () => no(new Error('Stopped.'));
     x.open(method, url);
     x.setRequestHeader('content-type', type);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     x.onload = () => { let d = {} as T & { error?: string }; try { d = JSON.parse(x.responseText); } catch { /* not JSON */ } if (x.status >= 200 && x.status < 300) ok(d); else no(new Error(d.error || 'The upload didn’t finish. Please try again.')); };
-    x.onerror = () => no(new Error('The connection dropped. Your words are still here; try again.'));
+    x.onerror = () => no(new Error('The connection dropped. Nothing is lost; try again.'));
     x.send(body);
   }));
 }

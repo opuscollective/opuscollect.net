@@ -21,7 +21,7 @@ function apply(p: MotionPref) {
   const m: MotionMode = resolveMotion(p, os().matches, sessionAuto());
   const changed = d.dataset.motion !== m;
   d.dataset.motion = m; d.dataset.motionPref = p;
-  document.querySelectorAll<HTMLElement>('[data-motion-value]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.motionValue === p)));
+  document.querySelectorAll<HTMLElement>('[data-motion-value]').forEach((b) => { const on = b.dataset.motionValue === p; if (b instanceof HTMLInputElement) b.checked = on; else b.setAttribute('aria-checked', String(on)); });
   if (changed) window.dispatchEvent(new CustomEvent<MotionMode>('opus:motion', { detail: m }));
 }
 

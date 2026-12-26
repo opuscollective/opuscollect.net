@@ -117,8 +117,8 @@
   #rail-menu .railm__dc[data-on]::after { content: ''; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--c-live); }
 
   /* ── Create's menu */
-  .rcm:not([hidden]) { display: grid; gap: 2px; position: fixed; z-index: 71; min-width: 232px; padding: 8px; border-radius: 18px; background: var(--surface-raised); box-shadow: var(--shadow-pop); }
-  .rcm__row { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
+  .rcm:not([hidden]) { display: grid; gap: 2px; position: fixed; z-index: 71; min-width: 232px; padding: 6px; }
+  .rcm__row { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
   .rcm__row[hidden] { display: none; }
   .rcm__row svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .rcm__row:hover { background: var(--surface-hover); }
@@ -218,18 +218,18 @@
 @keyframes rail-on { from { opacity: 0; transform: scale(.86); } }
 @keyframes rail-off { to { opacity: 0; } }
 @keyframes rail-say { from { opacity: 0; transform: translateX(-6px); } }
-@media (min-width: 961px) and (prefers-reduced-motion: reduce) { .rsp, .rtip, #app-rail .rail__ic, #app-rail .rail__lens { transition: none !important; } #app-rail .ri--f { animation: none !important; } }
+@media (min-width: 961px) { html:not([data-motion='fluid']) { .rsp, .rtip, #app-rail .rail__ic, #app-rail .rail__lens { transition: none !important; } #app-rail .ri--f { animation: none !important; } } }
 
 @keyframes rail-menu { from { opacity: 0; transform: translateY(6px) scale(.98); } }
-@media (prefers-reduced-motion: reduce) { #rail-menu, .rcm { animation: none !important; } }
+html:not([data-motion='fluid']) :is(#rail-menu, .rcm) { animation: none !important; }
 
 /* ── Phones: the glass bar (signature.css), refined 2026-12-24 with Messages. Still the floating capsule and its movable
    lens; the glass is denser, so what scrolls beneath never competes with the icons, the place you are in is its solid
    icon as on the desktop bar, and the lens arrives without overshoot. */
 @media (max-width: 640px) {
-  html.is-signed-in #app-rail { background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 1px var(--line-faint), 0 12px 32px -14px rgb(0 0 0 / .34); }
+  html.is-signed-in #app-rail { background: color-mix(in srgb, var(--bg) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 1px var(--line-faint), 0 12px 32px -14px rgb(0 0 0 / .34); }
   html.is-signed-in #app-rail .rail__ic svg:not(.opus-mark) { width: 26px; height: 26px; }
-  html.is-signed-in #app-rail:not(.is-drag) .rail__lens { box-shadow: none; background: color-mix(in srgb, var(--text) 8%, transparent); transition-timing-function: var(--m-arrive); transition-duration: calc(260ms * var(--m-scale)); }
+  html.is-signed-in #app-rail:not(.is-drag) .rail__lens { box-shadow: none; background: color-mix(in srgb, var(--text) 8%, transparent); }
   #app-rail .rail__i[aria-current] .ri--o { display: none; }
   #app-rail .rail__i[aria-current] .ri--f { display: block; fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
   #app-rail .ri--f .ln { fill: none; stroke-width: 2.7; }

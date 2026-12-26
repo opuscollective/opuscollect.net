@@ -8,7 +8,7 @@ import { roomIcon } from '@/lib/room-icons';
 import { dayAmount, sunAt, sunlight } from '@/lib/sun';
 import { zoneAt } from '@/lib/tz-any';
 import { geoTowns } from '@/scripts/geo-lookup';
-import { reorder } from '@/scripts/interact/reorder';
+import { reorder } from '@/scripts/interact/reorder-marked';
 
 interface City { n: string; lat: number; lng: number; tz: string }
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;

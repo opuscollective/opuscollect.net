@@ -41,7 +41,7 @@ const none = !failed && releases.length === 0;
         {!none && (
           <div class="pg-acts">
             {profile && <a class="btn-app btn-app--ghost" href="/works/highlights">Highlights and credits</a>}
-            {profile?.status === 'published' && <a class="btn-app btn-app--ghost" href={`/${profile.handle}#works`}>View profile</a>}
+            {profile?.status === 'published' && <a class="btn-app btn-app--ghost wk-view" href={`/${profile.handle}#works`}>View profile</a>}
             <a class="btn-app" href="/works/add">Add work</a>
           </div>
         )}

@@ -1,0 +1,76 @@
+---
+/**
+ * Glass, three strengths of it (Bogo 2026-12-25: "Explore multiple levels of glass intensity before committing to a
+ * direction"). The same objects over the same pictures: the bar, the player, a Session in progress, a menu and a sheet.
+ * "Wear it" puts one on this preview, in this browser. ?t=dark|light &g=clear|balanced|deep. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/lab/glass.css';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+import { roomIcon } from '@/lib/room-icons';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
+const theme = q.get('t') === 'light' ? 'light' : 'dark';
+const LEVELS = [
+  ['clear', 'Clear', 'The picture behind shows most. Closest to liquid glass.'],
+  ['balanced', 'Balanced', 'What Opus wears now. Depth, and words that stay easy to read.'],
+  ['deep', 'Deep', 'Nearly solid, a trace of what is behind.'],
+] as const;
+const one = LEVELS.find((x) => x[0] === q.get('g'))?.[0] ?? 'balanced';
+const TABS = ['<path d="M4 11 12 4.500 20 11v8.500h-5V14H9v5.500H4z"/>', '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>', '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16"/>', '<path d="M5 10v4M9 7v10M13 9v6M17 5v14M21 10v4"/>'];
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Glass · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="gl">
+    <header class="gl__top">
+      <h1>Glass</h1>
+      <div class="tabs gl__pick" role="group" aria-label="Strength">{LEVELS.map((x) => <button class="tabs__tab" type="button" data-pick={x[0]} aria-selected={x[0] === one ? 'true' : 'false'}>{x[1]}</button>)}</div>
+      <button class="btn-app btn-app--soft btn-app--sm" type="button" data-theme-go>{theme === 'dark' ? 'Light' : 'Dark'}</button>
+    </header>
+    <main class="gl__row" data-one={one}>
+      {LEVELS.map(([id, name, line]) => (
+        <section class="gl__c" data-level={id} data-glass={id} data-theme={theme} aria-label={name}>
+          <div class="gl__scene">
+            <div class="gl__scroll" tabindex="0" aria-label="Example page, scroll it behind the glass">
+              {[1, 2, 3, 4, 5, 6].map((n) => <img src={`/images/placeholders/${['producer', 'dj', 'vocalist', 'mixing-engineer', 'recording-artist', 'songwriter'][n - 1]}.jpg`} alt="" loading="lazy" />)}
+              <p>Words on the page pass behind the bars too, so this is the other thing to judge: whether what is behind ever competes with what is in front.</p>
+            </div>
+            <div class="gl__menu glass"><button type="button" class="menu__row">Share profile</button><button type="button" class="menu__row">Copy link</button><button type="button" class="menu__row">Request session</button></div>
+            <div class="gl__ses glass glass--liquid"><span class="gl__live" aria-hidden="true"></span><span><b>Night Session</b><small>4 in the room</small></span><Fragment set:html={roomIcon('mic')} /></div>
+            <div class="gl__play glass glass--liquid"><img src="/images/placeholders/dj.jpg" alt="" /><span><b>Example song</b><small>Example artist</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z" fill="currentColor" /></svg></div>
+            <div class="gl__bar">
+              <div class="gl__tabs glass glass--liquid">{TABS.map((d, i) => <span class:list={{ 'is-on': i === 0 }}><svg viewBox="0 0 24 24" aria-hidden="true" set:html={d} /></span>)}<span><img src="/images/placeholders/recording-artist.jpg" alt="" /></span></div>
+              <div class="gl__plus glass glass--liquid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></div>
+            </div>
+            <div class="gl__sheet glass glass--dense" data-sheet hidden><i aria-hidden="true"></i><h2>Example sheet</h2><p>Deep frost: something is read or written here, so it is the most solid of the three.</p><button class="btn-app" type="button" data-shut>Done</button></div>
+          </div>
+          <div class="gl__say"><div><h2>{name}</h2><p>{line}</p></div><div class="gl__acts"><button class="btn-app btn-app--soft btn-app--sm" type="button" data-open>Open a sheet</button><button class="btn-app btn-app--sm" type="button" data-wear={id}>Wear it</button></div></div>
+        </section>
+      ))}
+    </main>
+    <p class="gl__note" role="status" data-say>Wear it, then use the preview as usual. Only this browser changes.</p>
+    <script>
+      const row = document.querySelector<HTMLElement>('[data-one]')!, say = document.querySelector<HTMLElement>('[data-say]')!;
+      document.addEventListener('click', (e) => {
+        const b = (e.target as Element).closest<HTMLButtonElement>('button'), c = b?.closest<HTMLElement>('[data-level]');
+        if (!b) return;
+        if (b.dataset.pick) { row.dataset.one = b.dataset.pick; document.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-selected', String(x === b))); history.replaceState(null, '', '?t=' + document.documentElement.dataset.theme + '&g=' + b.dataset.pick); }
+        if (b.hasAttribute('data-theme-go')) location.search = '?t=' + (document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark') + '&g=' + row.dataset.one;
+        if (b.hasAttribute('data-open') || b.hasAttribute('data-shut')) { const s = c!.querySelector<HTMLElement>('[data-sheet]')!; s.hidden = b.hasAttribute('data-shut'); }
+        if (b.dataset.wear) {
+          document.cookie = 'opus_glass=' + b.dataset.wear + '; path=/; max-age=1209600; samesite=lax';
+          say.innerHTML = 'This browser now wears ' + b.dataset.wear + ' glass. <a class="link" href="/">Open Opus</a>';
+          say.scrollIntoView({ block: 'center' });
+        }
+      });
+    </script>
+  </body>
+</html>

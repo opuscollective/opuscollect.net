@@ -3,12 +3,15 @@ import { decodeLab, demoOf, labVars, type Lab } from '@/lib/motion-lab';
 import { initUi } from '@/scripts/ui';
 import { EVERYDAY } from './everyday';
 import { SIGNATURE } from './signature';
+import { NATIVE } from './native';
+import { initTabLens } from '@/scripts/tab-lens';
 import { Kit, type Shown } from './kit';
 
-const root = document.documentElement, q = new URLSearchParams(location.search), k = new Kit(), all = { ...EVERYDAY, ...SIGNATURE };
+const root = document.documentElement, q = new URLSearchParams(location.search), k = new Kit(), all = { ...EVERYDAY, ...SIGNATURE, ...NATIVE };
 let shown: Shown = {}, id = demoOf(q.get('d')).id;
 const wear = (l: Lab) => {
   k.lab = l;
+  for (const n of ['--glass-thin', '--glass-regular', '--glass-dense', '--glass-blur', '--glass-sat', '--glass-line']) root.style.removeProperty(n);
   for (const [n, v] of Object.entries(labVars(l))) root.style.setProperty(n, v);
   if (root.dataset.motion !== k.mode) { root.dataset.motion = k.mode; dispatchEvent(new CustomEvent('opus:motion', { detail: k.mode })); }
 };
@@ -30,7 +33,7 @@ addEventListener('message', (e) => {
   if (e.origin !== location.origin) return; const m = e.data as Told;
   if (m?.opusMotion === 'set') set(m); else if (m?.opusMotion === 'play') play(); else if (m?.opusMotion === 'reset') mount();
 });
-initUi();
+initUi(); initTabLens();
 const c0 = q.get('c') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'd_reduced-1' : 'd'); // the device's own setting, unless the address says otherwise
 set({ c: c0, slow: Number(q.get('x')) || 1, effect: q.get('e') !== '0', theme: q.get('t') === 'light' ? 'light' : 'dark' });
 mount();

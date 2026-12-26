@@ -5,19 +5,13 @@
  * The choice is applied by src/scripts/theme.ts and saved in this browser.
  */
 import Icon from './Icon.astro';
-interface Props { variant?: 'icon' | 'segmented'; labels?: boolean }
-const { variant = 'icon', labels = false } = Astro.props;
+import { MOTION_CHOICES as MOTION } from '@/lib/motion';
+interface Props { variant?: 'icon' | 'segmented'; labels?: boolean; motion?: boolean }
+const { variant = 'icon', labels = false, motion = true } = Astro.props;
 const OPTIONS = [
   { value: 'system', label: 'System', icon: 'monitor' },
   { value: 'light', label: 'Light', icon: 'sun' },
   { value: 'dark', label: 'Dark', icon: 'moon' },
-] as const;
-/** Motion: Auto follows the device; the three modes override it (see src/lib/motion.ts). */
-const MOTION = [
-  { value: 'auto', label: 'Auto', hint: 'Follows your device' },
-  { value: 'fluid', label: 'Fluid', hint: 'Full Opus motion' },
-  { value: 'reduced', label: 'Reduced', hint: 'Less movement' },
-  { value: 'off', label: 'Off', hint: 'No nonessential animation' },
 ] as const;
 ---
 {variant === 'icon' ? (
@@ -56,14 +50,14 @@ const MOTION = [
         </button>
       ))}
     </div>
-    {labels && <p class="theme__cap" aria-hidden="true">Motion</p>}
-    <div class="theme theme--seg" role="radiogroup" aria-label="Motion" data-motion-switch>
+    {labels && motion && <p class="theme__cap" aria-hidden="true">Motion</p>}
+    {motion && <div class="theme theme--seg" role="radiogroup" aria-label="Motion" data-motion-switch>
       {MOTION.map((o) => (
-        <button type="button" role="radio" aria-checked="false" data-motion-value={o.value} title={o.hint}>
-          <span>{o.label}</span>
+        <button type="button" role="radio" aria-checked="false" aria-label={o.label} data-motion-value={o.value} title={o.hint}>
+          <span>{o.short}</span>
         </button>
       ))}
-    </div>
+    </div>}
   </div>
 )}
 
@@ -94,7 +88,7 @@ const MOTION = [
   .theme__ico { display: none; }
   :global([data-theme='light']) .theme__ico--light, :global([data-theme='dark']) .theme__ico--dark { display: block; }
   :global(html:not([data-theme])) .theme__ico--light { display: block; }
-  .theme__menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 168px; padding: 6px; border-radius: var(--r-md); background: var(--surface-raised); box-shadow: var(--shadow-pop); z-index: 10; }
+  .theme__menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 168px; padding: 6px; z-index: 10; }
   .theme__group { margin: 6px 10px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
   .theme__group + div + .theme__group, div + .theme__group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-faint); }
   .theme__menu { transform-origin: top right; }
@@ -115,5 +109,8 @@ const MOTION = [
   .theme--seg button { transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease), box-shadow var(--m-control) var(--m-ease); }
   .theme--seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font-size: 13px; }
   @media (max-width: 960px) { .theme--seg button { min-height: var(--h-ctl); font-size: var(--fs-sub); } }
-  .theme--seg [aria-checked='true'] { background: var(--surface-raised); color: var(--text); box-shadow: 0 1px 2px var(--shadow-c); }
+  .theme--seg { --tab-h: 100px; --tab-r: 999px; --tab-on: var(--surface-raised); --tab-shadow: 0 1px 2px var(--shadow-c); position: relative; }
+  .theme--seg button { position: relative; z-index: 1; }
+  .theme--seg [aria-checked='true'] { color: var(--text); }
+  .theme--seg:not([data-lens]) [aria-checked='true'] { background: var(--tab-on); box-shadow: var(--tab-shadow); }
 </style>

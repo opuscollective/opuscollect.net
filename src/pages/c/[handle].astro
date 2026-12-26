@@ -289,6 +289,8 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
 
 <script>
   import { askSheet } from '@/scripts/confirm-sheet';
+  import { glide } from '@/lib/motion';
+  import { copyWith } from '@/scripts/interact/small';
   import { watchLive } from '@/scripts/live-status';
   watchLive();
   // A confirmation is a sheet, never a browser dialog.
@@ -318,7 +320,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
     if (!t) return;
     ev.preventDefault();
     if (t instanceof HTMLDetailsElement) t.open = true;
-    t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    t.scrollIntoView({ behavior: glide(), block: 'start' });
   }));
   const inviteUrl = root.querySelector<HTMLInputElement>('[data-invite-url]');
   if (inviteUrl) {
@@ -373,7 +375,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           box.innerHTML = '<b></b><div class="cl-link" style="margin-top:10px"><input class="input" readonly /><button class="btn-app" type="button">Copy</button></div><p style="margin:8px 0 0;font-size:13px">Send this to them. It works once, for this spot. Their spot stays private until they accept.</p>';
           box.querySelector('b')!.textContent = `Invite link for ${String(d.name)}`;
           const inp = box.querySelector('input')!; inp.value = String(d.link);
-          box.querySelector('button')!.addEventListener('click', async () => { inp.select(); try { await navigator.clipboard.writeText(inp.value); } catch { document.execCommand('copy'); } box.querySelector('button')!.textContent = 'Copied'; });
+          box.querySelector('button')!.addEventListener('click', () => { inp.select(); void copyWith(box.querySelector('button'), inp.value); });
           add.querySelector('.form-status')!.replaceWith(box);
           add.reset();
           box.insertAdjacentHTML('afterend', '<div class="row field--wide"><button class="btn-app btn-app--ghost" type="button" data-done>Done</button></div>');
@@ -396,7 +398,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         const row = document.createElement('div'); row.className = 'cl-link';
         row.innerHTML = '<input class="input" readonly /><button class="btn-app" type="button">Copy</button>';
         const inp = row.querySelector('input')!; inp.value = String(d.link);
-        row.querySelector('button')!.addEventListener('click', async () => { try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand('copy'); } row.querySelector('button')!.textContent = 'Copied'; });
+        row.querySelector('button')!.addEventListener('click', () => void copyWith(row.querySelector('button'), inp.value));
         li.append(row);
       } catch (e) { say((e as Error).message); }
     });

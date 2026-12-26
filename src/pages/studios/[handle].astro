@@ -154,6 +154,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
 
 <script>
   import { bindForm, values } from '@/scripts/form';
+  import { glide } from '@/lib/motion';
   const root = document.querySelector<HTMLElement>('[data-bk]');
   if (root) {
     const handle = root.dataset.handle!;
@@ -246,7 +247,7 @@ const description = `${studio.name}: ${STUDIO_TYPES[studio.studioType].label.toL
         root.querySelector('[data-done-summary]')!.innerHTML = `<b>${esc(svc().dataset.name!)}</b><br>${esc(String(d.when))}<br>Reference <b>${esc(String(d.ref))}</b>`;
         root.querySelector<HTMLAnchorElement>('[data-done-link]')!.href = String(d.manageUrl);
         done.querySelector('h2')!.focus?.();
-        done.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        done.scrollIntoView({ block: 'nearest', behavior: glide() });
       },
     });
   }

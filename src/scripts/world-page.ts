@@ -22,7 +22,7 @@ import type { TerritoryPin } from './world-map';
 import { cityGuideHeader, compact } from '@/lib/city-guide-html';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
-import { motion } from '@/lib/motion';
+import { motion, glide } from '@/lib/motion';
 import type { WorldStats } from '@/lib/world';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
@@ -825,7 +825,7 @@ export async function initWorld(root: HTMLElement) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wg__arw'; b.dataset.dir = String(dir); b.setAttribute('aria-label', dir < 0 ? 'Back' : 'More');
       b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
-      b.addEventListener('click', (e) => { e.stopPropagation(); row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+      b.addEventListener('click', (e) => { e.stopPropagation(); row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: glide() }); });
       host.append(b); return b;
     };
     const prev = mk(-1), next = mk(1);
@@ -931,7 +931,7 @@ export async function initWorld(root: HTMLElement) {
   function showCard(id: string) {
     const c = track.querySelector<HTMLElement>(`.wt[data-id="${CSS.escape(id)}"]`);
     if (!c || cards.hidden) return;
-    track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: glide() });
   }
 
   // ---------- Controls ----------
@@ -1077,7 +1077,7 @@ export async function initWorld(root: HTMLElement) {
   function select(id: string, from: 'card' | 'map' | 'search') {
     markActive(id);
     const l = byId.get(id);
-    if (from === 'map') { cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' }); showCard(id); }
+    if (from === 'map') { cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: glide() }); showCard(id); }
     // Keep the visitor's map position; only pan if the marker is off screen.
     if (from !== 'map' && l && map) { if (from === 'search') map.flyToListing(l); else map.ensureVisible(l); }
     openPreview(id);
@@ -1397,7 +1397,7 @@ export async function initWorld(root: HTMLElement) {
     if (t.closest('[data-preview-close]')) closePreview();
     if (t.closest('[data-preview-retry]') && previewId) openPreview(previewId, false);
     const g = t.closest<HTMLElement>('[data-g]');
-    if (g) { const strip = g.closest('[data-gallery]')!.querySelector<HTMLElement>('.pg__strip')!; strip.scrollBy({ left: Number(g.dataset.g) * strip.clientWidth * 0.85, behavior: reduceMotion.matches ? 'auto' : 'smooth' }); }
+    if (g) { const strip = g.closest('[data-gallery]')!.querySelector<HTMLElement>('.pg__strip')!; strip.scrollBy({ left: Number(g.dataset.g) * strip.clientWidth * 0.85, behavior: glide() }); }
   });
   scrim.addEventListener('click', () => closePreview());
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && previewId && !(e.target as Element)?.closest?.('[data-search]')) closePreview(); });

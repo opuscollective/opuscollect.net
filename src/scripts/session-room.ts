@@ -7,6 +7,7 @@
  * Kept current three ways, each covering for the others: the answer to every press, the room's socket (it says only
  * "look again"), and a check every ten seconds.
  */
+import { motion } from '@/lib/motion';
 import { clockFor } from '@/lib/clock';
 import { yourTime } from '@/lib/when';
 import { esc } from '@/lib/html';
@@ -41,7 +42,7 @@ export const roomApi: RoomApi = {
   },
 };
 const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
-export const fluid = () => document.documentElement.dataset.motion === 'fluid' || (!document.documentElement.dataset.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+export const fluid = () => motion() === 'fluid';
 
 /** A sheet of this page's own, removed when it closes. */
 export function sheet(title: string, body: string): HTMLDialogElement {

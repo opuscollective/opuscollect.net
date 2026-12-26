@@ -3,6 +3,7 @@
 @import './signature.css';
 @import './motion.css';
 @import './rail.css';
+@import './material.css';
 @import './touch.css';
 @import './interact.css';
 @import './quick-actions.css';
@@ -123,6 +124,12 @@ html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child
 html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child(3) { animation-delay: 80ms; }
 html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child(n + 4) { animation-delay: 120ms; }
 html[data-motion='fluid'] #main.is-in > :not(.app), html[data-motion='fluid'] #main.is-in > .app:not(:has(> .pg, > .app__wrap)) { animation: pg-fade 320ms var(--m-arrive) backwards; }
+/* Phones and tablets: a tab is simply there, with a breath of a fade, and nothing slides: a whole page moving under two
+   glass bars is work the phone can be seen doing. */
+@media (max-width: 960px) {
+  html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap), html[data-motion='fluid'] #main.is-in > :not(.app), html[data-motion='fluid'] #main.is-in > .app:not(:has(> .pg, > .app__wrap)) { animation: pg-fade 150ms linear backwards; }
+  html[data-motion='fluid'] #main.is-in > .app > :is(.pg, .app__wrap) > :nth-child(n) { animation: none; }
+}
 @keyframes pg-in { from { opacity: 0; transform: translate3d(calc(var(--dir, 1) * 14px), 0, 0); } }
 @keyframes pg-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
 @keyframes pg-fade { from { opacity: 0; } }
@@ -203,7 +210,8 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
    Open now / Closed) are drawn by src/scripts/live-status.ts from real facts only; absent when there is nothing true
    to say. Sage (--c-live) is the availability colour, so it carries Online and Open now and nothing else. */
 [data-face] { position: relative; }
-.st-dot { position: absolute; right: 8%; bottom: 8%; z-index: 3; width: 13px; height: 13px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2.5px var(--c-bg); }
+/* Small beside the picture whatever its size, and centred on the circle's own edge (14.6% in, at 45 degrees). */
+.st-dot { --d: clamp(8px, 11%, 13px); position: absolute; right: calc(14.6% - var(--d) / 2); bottom: calc(14.6% - var(--d) / 2); z-index: 3; width: var(--d); aspect-ratio: 1; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px var(--c-bg); }
 /* Creating now (Opus Presence): a red ring around the circle while the member is in a live public Session. Red = Live only. */
 .st-live { position: absolute; inset: -3px; z-index: 2; border-radius: 50%; box-shadow: 0 0 0 2px var(--now); pointer-events: none; }
 /* The note sits over the top of the picture like a thought: two short lines at most. */

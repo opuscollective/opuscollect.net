@@ -186,6 +186,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
             </div>
           )}
           {!user.emailConfirmed && <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account">Confirm your email to secure your account</a> when you have a moment.</p>}
+          {user.emailConfirmed && <p class="au__fine" style="margin-top:20px"><a class="au__quiet" href="/account">Settings and sign out</a></p>}
         </>
       )}
   </AuthFrame>
@@ -194,6 +195,8 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
 <script>
   import { profile as coinMoment } from '@/scripts/motion/moments';
   import { once } from '@/scripts/motion/core';
+  import { glide } from '@/lib/motion';
+  import { copyWith } from '@/scripts/interact/small';
   import { status, values } from '@/scripts/form';
   import { cropPhoto } from '@/scripts/image';
   import { initSpecPickers } from '@/scripts/spec-picker';
@@ -300,7 +303,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
         !v0.primarySpecialty && fail('primarySpecialty', 'Choose what you do. Pick the one that fits best.'),
         !v0.placeId && fail('placeId', 'Choose your city from the list as you type.'),
       ].filter(Boolean) as HTMLElement[];
-      if (bad.length) { bad[0].querySelector<HTMLElement>('input')?.focus(); bad[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      if (bad.length) { bad[0].querySelector<HTMLElement>('input')?.focus(); bad[0].scrollIntoView({ block: 'center', behavior: glide() }); return; }
       go.disabled = true; go.textContent = 'Saving…';
       try {
         await save(false);
@@ -355,8 +358,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
     const url = live.dataset.url!;
     const copy = live.querySelector<HTMLButtonElement>('[data-copy]')!;
     copy.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Link copied'); } catch { copy.textContent = 'Press and hold the link to copy'; }
-      setTimeout(() => (copy.textContent = 'Copy link'), 2200);
+      await copyWith(copy, url);
     });
     const share = live.querySelector<HTMLButtonElement>('[data-share]')!;
     if (navigator.share) { share.hidden = false; share.addEventListener('click', () => navigator.share({ url, title: 'My page on Opus' }).catch(() => {})); }
@@ -405,7 +407,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
   .st__live-2:has([data-share][hidden]) { grid-template-columns: 1fr; }
   @keyframes st-pop { from { opacity: 0; transform: scale(.9); } }
   @keyframes st-rise { from { opacity: 0; transform: translateY(8px); } }
-  @media (prefers-reduced-motion: reduce) { .st__pic, .st__hi, .st__live-t { animation: none; } }
+  :global(html:not([data-motion='fluid'])) :is(.st__pic, .st__hi, .st__live-t) { animation: none; }
   .st__why { margin-top: 40px; }
   .st__why-h { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
   .st__skip { display: inline-flex; align-items: center; min-height: var(--h-ctl); padding: 0 4px; color: var(--text-2); font-size: var(--fs-body); text-decoration: none; }

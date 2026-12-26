@@ -66,7 +66,7 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
   :global(.hl-row) { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px; border-radius: var(--r-md); background: var(--fill); }
   :global(.hl-row__f) { display: grid; gap: 8px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); }
   :global(.hl-row .input) { min-height: 44px; background: var(--fill-2); }
-  :global(.hl-row__b) { display: flex; gap: 2px; }
+  :global(.hl-row__b) { display: flex; align-items: center; gap: 2px; }
   :global(.hl-row__b button) { width: 40px; height: 44px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font: inherit; cursor: pointer; }
   :global(.hl-row__b button:disabled) { opacity: .3; cursor: default; }
   @media (hover: hover) { :global(.hl-row__b button:not(:disabled):hover) { background: var(--fill-2); color: var(--text); } }
@@ -78,6 +78,9 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
 </style>
 
 <script>
+  import { reorder } from '@/scripts/interact/reorder';
+  import { leave } from '@/scripts/interact/leave';
+  import { inline } from '@/scripts/motion/confirm';
   type Row = Record<string, string | boolean>;
   const el = document.getElementById('hl-data')!;
   const data = JSON.parse(el.textContent || '{}') as { portfolio: Row[]; credits: Row[]; collaborations: string[] };
@@ -93,6 +96,7 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
   const LIMIT: Record<string, number> = { portfolio: MAX, credits: 30, collaborations: 20 };
   const host = (k: string) => form.querySelector<HTMLElement>(`[data-rows="${k}"]`)!;
 
+  const order = reorder(host('portfolio'), { name: (r) => r.querySelector<HTMLInputElement>('[data-k="title"]')?.value.trim() ?? '', moved: () => check() });
   function row(k: string, v: Row | string = {}) {
     const spec = FIELDS[k]!;
     const r = document.createElement('div'); r.className = 'hl-row';
@@ -109,19 +113,15 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
     }
     const b = document.createElement('div'); b.className = 'hl-row__b';
     const btn = (t: string, label: string, act: string) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.setAttribute('aria-label', label); x.dataset.act = act; return x; };
-    if (k === 'portfolio') b.append(btn('↑', 'Move up', 'up'), btn('↓', 'Move down', 'down'));
-    b.append(btn('×', 'Remove', 'rm'));
     r.append(f, b);
     host(k).append(r);
+    if (k === 'portfolio') order.add(r, b);
+    b.append(btn('×', 'Remove', 'rm'));
     return r;
   }
   function paint() {
     for (const k of Object.keys(FIELDS)) {
       const rows = Array.from(host(k).children) as HTMLElement[];
-      rows.forEach((r, i) => {
-        const up = r.querySelector<HTMLButtonElement>('[data-act="up"]'), down = r.querySelector<HTMLButtonElement>('[data-act="down"]');
-        if (up) up.disabled = i === 0; if (down) down.disabled = i === rows.length - 1;
-      });
       const add = form.querySelector<HTMLButtonElement>(`[data-add="${k}"]`)!; add.hidden = rows.length >= LIMIT[k]!;
       const n = form.querySelector<HTMLElement>(`[data-n="${k}"]`); if (n) n.textContent = rows.length ? rows.length + ' of ' + LIMIT[k] : '';
     }
@@ -152,10 +152,7 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
     const act = t.closest<HTMLButtonElement>('[data-act]');
     if (!act) return;
     const r = act.closest<HTMLElement>('.hl-row')!;
-    if (act.dataset.act === 'rm') r.remove();
-    else if (act.dataset.act === 'up' && r.previousElementSibling) r.parentElement!.insertBefore(r, r.previousElementSibling);
-    else if (act.dataset.act === 'down' && r.nextElementSibling) r.parentElement!.insertBefore(r.nextElementSibling, r);
-    paint(); check();
+    if (act.dataset.act === 'rm') void leave([r]).then(() => { paint(); check(); });
   });
   let leaving = false;
   window.addEventListener('beforeunload', (e) => { if (dirty() && !leaving) { e.preventDefault(); e.returnValue = ''; } });
@@ -170,7 +167,7 @@ const data = { portfolio: p.portfolio, credits: p.credits, collaborations: p.col
       const r = await fetch('/api/profile/extras', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body()) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? 'That didn’t save. Try again.');
-      base = JSON.stringify(body()); toast('Saved');
+      base = JSON.stringify(body()); inline(save);
     } catch (er) { toast((er as Error).message, true); save.disabled = false; }
     finally { delete save.dataset.busy; check(); }
   });

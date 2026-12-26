@@ -199,6 +199,8 @@ const GO = '<svg class="pe-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m
   import { bindForm, values } from '@/scripts/form';
   import { prepareImage, cropPhoto, positionBanner } from '@/scripts/image';
   import { initSpecSheet } from '@/scripts/spec-sheet';
+  import { sendBody } from '@/scripts/interact/busy';
+  import { ring } from '@/scripts/interact/ring';
   import { isMusicSpecialty } from '@/data/specialties';
 
   const form = document.querySelector<HTMLFormElement>('[data-profile]')!;
@@ -305,10 +307,10 @@ const GO = '<svg class="pe-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m
       // Re-encoded in the browser: resized, turned upright, and every bit of metadata (GPS too) dropped before upload.
       const blob = slot === 'photo' ? await cropPhoto(file, 800) : await prepareImage(file, 2400, 'free');
       if (!blob) return;
-      const r = await fetch(`/api/profile/image?slot=${slot}`, { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error ?? 'Upload failed.');
       const el = form.querySelector<HTMLElement>(slot === 'photo' ? '[data-photo-preview]' : '[data-cover-preview]')!;
+      const up = ring(el, slot === 'photo' ? 'Uploading photo' : 'Uploading banner');
+      const d = await sendBody<{ url: string }>(`/api/profile/image?slot=${slot}`, 'POST', blob.type, blob, (f) => (f < 1 ? up.set(f) : up.wait('Finishing'))).catch((x) => { up.remove(); throw x; });
+      up.done();
       el.style.backgroundImage = `url(${d.url})`;
       form.querySelectorAll<HTMLElement>(`[data-remove="${slot}"]`).forEach((x) => { x.hidden = false; });
       if (slot === 'photo') { window.dispatchEvent(new CustomEvent('opus:me-patch', { detail: { photo: d.url } })); say('Photo updated'); }

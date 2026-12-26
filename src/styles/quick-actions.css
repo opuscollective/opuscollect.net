@@ -118,4 +118,4 @@ li.is-moving .qa-ud { display: flex; }
 .qa-found .rsp__row { display: flex; align-items: center; gap: 12px; min-height: 60px; color: var(--text); text-decoration: none; }
 .qa-found .rsp__pic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-xs); background: var(--fill); }
 .qa-found .rsp__w { display: grid; } .qa-found .rsp__n { font-weight: var(--fw-ui); } .qa-found .rsp__s { font-size: var(--fs-meta); color: var(--text-3); }
-@media (prefers-reduced-motion: reduce) { .qa-tile:active, .qa-it:active { transform: none; } }
+html:not([data-motion='fluid']) :is(.qa-tile, .qa-it):active { transform: none; }

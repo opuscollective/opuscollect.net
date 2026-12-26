@@ -89,7 +89,7 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   .sm { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); }
   @keyframes sm-in { from { opacity: 0; transform: translateY(40px); } }
 }
-@media (prefers-reduced-motion: reduce) { .sm[open], .sm[open]::backdrop { animation: none; } }
+html:not([data-motion='fluid']) { .sm[open], .sm[open]::backdrop { animation: none; } }
 
 /* ── The first glimpse of World (Bogo 2026-12-15): Horizon's planet behind a pane of glass. ──
    One centred pane holds the whole experience: the symbol, one heading, the form. No statement on these screens.

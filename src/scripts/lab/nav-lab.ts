@@ -10,6 +10,7 @@
 import { BOX, FAMILIES, FIT, type Family, type IconKey } from '@/data/lab/nav-icons';
 import { TILE_ART } from '@/data/lab/tile-art';
 import { arc } from '@/lib/fan';
+import { motion } from '@/lib/motion';
 import { gridStep } from '@/lib/quick-actions-html';
 
 const root = document.documentElement, rail = document.querySelector<HTMLElement>('#app-rail');
@@ -50,7 +51,7 @@ const own = (el: Element) => { const svg = el.querySelector<SVGElement>('svg.qa-
 const EDGE = 12;
 let box: HTMLElement | null = null, openedAt = 0;
 const num = (v: string, d: number) => { const n = parseFloat(getComputedStyle(root).getPropertyValue(v)); return Number.isFinite(n) ? n : d; };
-const moves = () => root.dataset.motion !== 'off' && root.dataset.motion !== 'reduced' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const moves = () => motion() === 'fluid';
 
 const items = () => (box ? [...box.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')] : []);
 /** The circle opening: every part of it is one set of animations, so a press midway turns it round from where it is. */

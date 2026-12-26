@@ -11,7 +11,7 @@
  */
 ---
 <aside class="pdock" data-pdock hidden aria-label="Now playing">
-  <a class="pdock__what" data-pdock-open href="/">
+  <a class="pdock__what" data-pdock-open href="/" aria-haspopup="dialog">
     <span class="pdock__cover" data-pdock-cover aria-hidden="true"></span>
     <span class="pdock__t"><b data-pdock-title></b><span data-pdock-by></span></span>
   </a>
@@ -19,9 +19,26 @@
   <button class="pdock__btn pdock__btn--x" type="button" data-pdock-close aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>
   <span class="pdock__bar" aria-hidden="true"><i data-pdock-bar></i></span>
 </aside>
+{/* The same sound, larger. The picture grows out of the bar and goes back into it; the sound itself is never touched. */}
+<dialog class="sheet pnow" data-pnow aria-labelledby="pnow-t">
+  <header class="sheet__head"><h2 class="sr-only">Now playing</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></header>
+  <div class="sheet__body">
+    <span class="pnow__cover" data-pnow-cover aria-hidden="true"></span>
+    <p class="pnow__t" id="pnow-t"><b data-pnow-title></b><span data-pnow-by></span></p>
+    <input class="pnow__seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position" data-pnow-seek />
+    <p class="pnow__times" aria-hidden="true"><span data-pnow-at>0:00</span><span data-pnow-len></span></p>
+    <div class="pnow__ctl">
+      <button class="pnow__skip" type="button" data-pnow-by-s="-15" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500"/></svg><i>15</i></button>
+      <button class="pnow__play" type="button" data-pnow-play aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pdock__i-play" d="M8 5.500v13l11-6.500z"/><path class="pdock__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
+      <button class="pnow__skip" type="button" data-pnow-by-s="15" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900L20 8.500M20 4v4.500h-4.500"/></svg><i>15</i></button>
+    </div>
+    <button class="btn-app btn-app--soft btn-app--block" type="button" data-pnow-post>Open post</button>
+  </div>
+</dialog>
 
 <script>
   import { startPresence } from '@/scripts/presence-beat';
+  import { arriveFrom, onScreen, spot } from '@/scripts/interact/object';
   startPresence();
   interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
   interface State { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string; /** The page of what is playing (a post). */ href: string }
@@ -43,8 +60,10 @@
       $('[data-pdock-toggle]').setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
       $('[data-pdock-bar]').style.transform = 'scaleX(' + (s.d ? Math.min(1, s.t / s.d) : 0) + ')';
       window.dispatchEvent(new CustomEvent('opus:player', { detail: s }));
+      if (big?.open) paintBig(s);
     };
     const show = (t: Track) => {
+      if (big?.open) fillBig(t);
       $('[data-pdock-title]').textContent = t.title;
       $('[data-pdock-by]').textContent = t.by;
       $('[data-pdock-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : '';
@@ -54,6 +73,46 @@
         if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.by, album: 'Opus', artwork: t.cover && !t.cover.startsWith('data:') ? [{ src: t.cover }] : [] });
       } catch { /* not supported here */ }
     };
+    // ----- the same sound, larger -----
+    const big = document.querySelector<HTMLDialogElement>('[data-pnow]');
+    const b$ = <T extends HTMLElement = HTMLElement>(s: string) => big!.querySelector<T>(s)!;
+    const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    let held = false; // a finger on the position: it says where, not the sound
+    const fillBig = (t: Track) => { b$('[data-pnow-title]').textContent = t.title; b$('[data-pnow-by]').textContent = t.by; b$('[data-pnow-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : ''; b$('[data-pnow-post]').hidden = !t.href; };
+    const paintBig = (s: State) => {
+      if (!cur) { big!.close(); return; }
+      const seek = b$<HTMLInputElement>('[data-pnow-seek]'), at = held ? (Number(seek.value) / 1000) * s.d : s.t;
+      if (!held) seek.value = String(s.d ? Math.round((s.t / s.d) * 1000) : 0);
+      seek.style.setProperty('--f', String(Number(seek.value) / 1000)); seek.setAttribute('aria-valuetext', mmss(at) + ' of ' + mmss(s.d));
+      b$('[data-pnow-at]').textContent = mmss(at); b$('[data-pnow-len]').textContent = s.d ? mmss(s.d) : '';
+      big!.dataset.state = s.playing ? 'playing' : loading ? 'loading' : 'paused'; b$('[data-pnow-play]').setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
+    };
+    if (big) {
+      const small = $('[data-pdock-cover]'), cover = b$('[data-pnow-cover]');
+      $('[data-pdock-open]').addEventListener('click', (e) => {
+        if (!cur || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault(); const from = spot(small); fillBig(cur); big.showModal(); paintBig(state());
+        small.style.visibility = 'hidden'; const a = arriveFrom(cover, from, 320); if (!a) small.style.visibility = ''; else a.finished.catch(() => undefined).then(() => { small.style.visibility = ''; });
+      });
+      // On the way back it is the small picture that travels, over the page, from where the large one stood.
+      new MutationObserver(() => { if (big.classList.contains('is-closing') && !dock.hidden) { const s = spot(cover); if (onScreen(s)) { dock.classList.add('is-landing'); arriveFrom(small, s, 260)?.finished.catch(() => undefined).then(() => dock.classList.remove('is-landing')); } } }).observe(big, { attributes: true, attributeFilter: ['class'] });
+      const seek = b$<HTMLInputElement>('[data-pnow-seek]');
+      seek.addEventListener('pointerdown', () => { held = true; });
+      seek.addEventListener('input', () => { if (held) paintBig(state()); else api.seek(Number(seek.value) / 1000); });
+      seek.addEventListener('change', () => { held = false; api.seek(Number(seek.value) / 1000); });
+      // Let go without having moved, there is no `change`: the position is the sound's again.
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) seek.addEventListener(t, () => setTimeout(() => { held = false; }));
+      // Arrow keys move five seconds, whatever the length.
+      seek.addEventListener('keydown', (e) => { const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key], s = state(); if (by && s.d) { e.preventDefault(); held = false; api.seek((s.t + by) / s.d); } });
+      big.querySelectorAll<HTMLElement>('[data-pnow-by-s]').forEach((b) => b.addEventListener('click', () => { const s = state(); if (s.d) api.seek(Math.max(0, s.t + Number(b.dataset.pnowByS)) / s.d); }));
+      b$('[data-pnow-play]').addEventListener('click', () => api.toggle());
+      b$('[data-pnow-post]').addEventListener('click', () => {
+        const to = cur?.href; if (!to) return;
+        // The sheet gives its history step back first, then the post opens without a reload, so the sound goes on.
+        big.addEventListener('close', () => { let done = false; const go = () => { if (done) return; done = true; const g = (window as { opusGo?: (h: string) => boolean }).opusGo; if (!g?.(to)) location.href = to; }; addEventListener('popstate', () => setTimeout(go), { once: true }); setTimeout(go, 300); }, { once: true });
+        big.close();
+      });
+    }
     const api = {
       play(t: Track) {
         error = '';
@@ -90,8 +149,7 @@
 <style is:global>
   .pdock[hidden] { display: none; }
   .pdock { position: fixed; z-index: 45; left: calc(var(--rail-w, 0px) + (100vw - var(--rail-w, 0px)) / 2); bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(460px, 100vw - var(--rail-w, 0px) - 32px); height: 56px; padding: 0 8px 0 8px; border-radius: 18px; overflow: hidden;
-    background: color-mix(in srgb, var(--surface-raised, var(--bg)) 94%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 0 0 1px var(--line-faint), 0 12px 32px rgb(0 0 0 / 0.28); color: var(--text); }
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pdock { background: var(--surface-raised, var(--bg)); } }
+    color: var(--text); }
   .pdock__what { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; height: 100%; color: inherit; text-decoration: none; }
   .pdock__cover { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm, 6px); background: var(--fill-2) center / cover no-repeat; }
   .pdock__t { min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
@@ -107,6 +165,34 @@
   .pdock[data-state='playing'] .pdock__i-pause { display: block; }
   .pdock[data-state='playing'] .pdock__i-play { display: none; }
   .pdock[data-state='loading'] .pdock__btn:not(.pdock__btn--x) { opacity: 0.55; }
+  /* In flight back into the bar the picture is over everything, so the bar must not cut it. */
+  .pdock.is-landing { overflow: visible; z-index: 60; } .pdock.is-landing .pdock__cover { z-index: 1; }
+  .pnow { --pnow: min(340px, 74vw, 44dvh); }
+  @media (min-width: 761px) { dialog.sheet.pnow { width: 420px; } }
+  .pnow .sheet__head { border: 0; justify-content: flex-end; }
+  .pnow .sheet__body { display: grid; justify-items: center; padding-top: 0; overflow-x: clip; }
+  .pnow__cover { width: var(--pnow); aspect-ratio: 1; border-radius: var(--r-card); background: var(--fill-2) center / cover no-repeat; }
+  .pnow__t { display: grid; gap: 4px; width: 100%; max-width: 340px; margin: 22px 0 0; }
+  .pnow__t b { color: var(--text); font-size: var(--fs-head); font-weight: var(--fw-title); line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pnow__t span { color: var(--text-2); font-size: var(--fs-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pnow__seek { appearance: none; -webkit-appearance: none; width: 100%; max-width: 340px; height: 44px; margin: 6px 0 -10px; background: none; cursor: pointer; touch-action: none; --bar: linear-gradient(to right, var(--text) calc(var(--f, 0) * 100%), var(--fill-2) 0); }
+  .pnow__seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--bar); }
+  .pnow__seek::-moz-range-track { height: 4px; border-radius: 2px; background: var(--bar); }
+  .pnow__seek::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--text); transition: transform var(--m-hover) var(--m-out); }
+  .pnow__seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
+  .pnow__seek:active::-webkit-slider-thumb { transform: scale(1.35); }
+  .pnow__seek:focus-visible { outline: none; } .pnow__seek:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); outline-offset: 3px; } .pnow__seek:focus-visible::-moz-range-thumb { outline: 2px solid var(--text); outline-offset: 3px; }
+  .pnow__times { display: flex; justify-content: space-between; width: 100%; max-width: 340px; margin: 0; color: var(--text-2); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+  .pnow__ctl { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 10px 0 24px; }
+  .pnow__ctl button { position: relative; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: transform var(--m-hover) var(--m-out); }
+  .pnow__ctl button:active { transform: scale(var(--m-tap-sm)); } .pnow__ctl button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .pnow__ctl svg { width: 28px; height: 28px; } .pnow__skip i { position: absolute; font-style: normal; font-size: 9px; font-weight: 650; top: 50%; left: 50%; transform: translate(-50%, -44%); }
+  .pnow__ctl .pnow__play { width: 68px; height: 68px; background: var(--text); color: var(--bg); } .pnow__play svg { width: 32px; height: 32px; fill: currentColor; }
+  .pnow[data-state='playing'] .pdock__i-pause { display: block; } .pnow[data-state='playing'] .pdock__i-play { display: none; } .pnow[data-state='loading'] .pnow__play { opacity: .55; }
+  .pnow .btn-app--block { max-width: 340px; }
+  /* It stands where it will stay; only the picture travels and the rest fades in around it. */
+  html[data-motion='fluid'] dialog.sheet.pnow[open]:not(.is-closing) { animation: fade-in 200ms var(--m-ease) both; }
+  html[data-motion='fluid'] dialog.sheet.pnow.is-closing { animation: fade-out 160ms var(--m-ease) both; }
   .pdock__bar { position: absolute; left: 16px; right: 16px; bottom: 0; border-radius: 2px; overflow: hidden; height: 2px; background: var(--line-faint); }
   .pdock__bar i { display: block; height: 100%; background: var(--text); transform-origin: 0 50%; transform: scaleX(0); }
   @media (hover: hover) { .pdock__btn:hover { background: var(--nav-hover); } }

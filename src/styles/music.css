@@ -29,7 +29,7 @@
 .mb-file { position: relative; overflow: hidden; width: max-content; }
 .mb-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .mb-tracks { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 12px; }
-.mb-track { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+.mb-track { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .mb-track__n { font-size: 13px; color: var(--c-fg-faint); text-align: right; font-variant-numeric: tabular-nums; }
 .mb-track .input { min-height: 42px; font-size: 14px; }
 .mb-x { width: 36px; height: 36px; border: 1px solid var(--c-ink-600); border-radius: 50%; background: none; color: var(--c-fg-faint); cursor: pointer; font: inherit; }
@@ -99,5 +99,5 @@
   .mb-head { grid-template-columns: 1fr; }
   .rp__head, .rp__grid { grid-template-columns: 1fr; }
   .rp__cover { max-width: 320px; }
-  .mb-track { grid-template-columns: 22px minmax(0, 1fr) auto auto auto; }
+  .mb-track { grid-template-columns: 22px minmax(0, 1fr) auto auto; }
 }

@@ -456,7 +456,12 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Drafts** are per account on the device, cleared at sign-out, always announced with Discard when they return. Never a password, code or file.
 - A post picture's size is in its R2 name (`-WxH`), read by `image-size.ts`; no migration.
 - Changed feel: the switch knob and the tab surface no longer overshoot; phone sheets, menus and the page's light read their own tokens.
-- **Playground** `/lab/interactions` (preview and local only): 31 interactions, presets Minimal, Native, Expressive, Opus. "Playground only" entries are proposals, not decisions: do not roll one out without his word.
+- **The second pass** (Bogo 2026-12-25, 03:34 and 03:35 UTC: "I'm giving you the creative discretion to determine which interactions deserve to become part of the actual platform"): what went in, what was refined, what was left out and why is the table in `docs/opus-motion-system.md`. Use the shared pieces, never a second version: `viewer`, `arriveFrom`, `data-grow` (object.ts), `reorder`, `swipe`, `ring`, `copyWith` / `pop` / `turn` (small.ts), `inline`, `data-busy`, `data-seg` for a row of choices, `.glass` (`material.css`).
+- **Motion setting**: Settings > Accessibility (`/account/accessibility`), System default / Full / Reduced / No motion. New work follows it through the tokens, `dur()` or `motion()`; nothing may need motion to work.
+- **Glass is for what floats and goes away**, never for content; phone sheets stay solid.
+- **Success is said only after the server said it; a percentage only when it is measured.**
+- **Mutual connections obey the member's Connections switch**, revoked access and blocks, in `overlap()` itself.
+- **Playground** `/lab/interactions` (preview and local only): 43 interactions, presets Minimal, Native, Expressive, Opus, six more dials for springs, stretch and glass. The bending tab bar is there and NOT in the app (my judgement).
 - Checks: `scripts/qa-interact/verify.mjs` (the app), `lab.mjs` (the playground), `measure.mjs`. Chromium only; Safari and a real phone are not verified.
 
 ## Visual identity (C, Atmospheric Black, chosen 2026-12-25; PREVIEW ONLY; full record: `docs/visual-identity.md`)
@@ -535,7 +540,40 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The page-bottom fade (`body::after`) is off on desktop profiles: it washed a white band across whatever stood at the window's foot.
 - `astro dev` breaks this page's script under the soft navigation; test its interactions on the built site (`wrangler dev`).
 
+## Phones and Opus Glass (Bogo 2026-12-25; released on his word the same day; full detail `docs/phone-experience.md`, `docs/material-system.md`)
+- His words: "The user's own profile must be permanently accessible from the bottom navigation through their actual circular profile picture"; "Remove the Founder label and gold profile treatment"; the look had become "too flat, generic and almost cartoonish"; "Do not indiscriminately apply glass to everything". Where this differs from anything above or below, it wins.
+- **Phone bar**: Home, Search, World, Sessions, your picture; the plus beside it. Sounds is not in the phone bar (Search, your Library, the plus). Settings opens from the top of your own profile.
+- **One material system** (`material.css`, `look-glass.css`): ground, light, pane, and three weights of glass (liquid, frosted, deep). Glass only on what floats; one blurred layer per object, never nested; never a live `filter: blur` in a page (`ambient.ts`). Groups are `--pane`, never flat grey.
+- **No Founder label and no gold anywhere.** Supersedes every line in this file that draws them.
+- Strengths clear / balanced / deep at `/lab/glass` (preview only); **balanced is worn, his choice**. My choices, unconfirmed: Sounds leaving the bar, no words under the icons, the deeper black (#0b0b0d).
+- Shell scripts run once: anything they wire inside `<main>` must listen for `opus:page` (the theme choice in Settings was dead after moving between pages until this).
+- Checks: `scripts/qa-mobile/shell.mjs`, `tests/material.test.ts`. Chromium only; Safari and a real iPhone are not verified.
+
+## Profile header and the calmer shell (Bogo 2026-12-25; released on his word the same day; full detail `docs/profile-header.md`)
+- His words: "maturity of Claude, the interaction quality of ChatGPT, the material sophistication of Apple and the creative atmosphere of a world-class recording studio"; "The banner should feel like part of the environment"; "Do not introduce new public statistics simply because they appear in the mockup"; "Do not revert to the existing generic profile composition."
+- **One header**: `ProfileTop.astro` (`.pf-bn`, `.pf-hd`, `.pf-st`). Picture beside the name, then roles, city, Works / Connections / Mutuals with availability, biography. No follower counts. Where this differs from any profile text in this file, it wins.
+- **Words over a picture** go through `profile-stage.ts` (measured brightness, 4.5:1). Never a fixed dark band.
+- **The shell** is `look-calm.css`: titles at 500, lists without boxes, one strong thing per screen. Do not put boxes back around `.rows`.
+- **People are circles, works are square or subtly rounded artwork, everywhere** (his decision 2026-12-25, 2:53 PM CT, after seeing both; the rounded-square portrait is rejected, do not bring it back). The portrait has **no rim** (his word, 9:34 PM CT, after seeing a frosted one); no borders, glows or decorative rings; presence marks stay small.
+- My choice, unconfirmed: the tagline moves to About when there is a biography.
+- PR 119 also rebuilds the header and must be fitted to this one.
+
+## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
+- Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
+- **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
+- Do not start a native app or imitate system surfaces inside the website.
+
 # Part 2 — Reference and decision history
+
+- 2026-12-25 (9:34 PM CT): Bogo: "Do the balanced glass. Do the circled photo with no rim. PUSH IT ALL TO PRODUCTiON." PR 124 released: phones, Opus Glass, the profile header, the calmer shell and the second motion pass. No migration. PR 119 (migration 0053) is not in it.
+
+- 2026-12-25 (2:53 PM CT): Bogo chose circular pictures for people on profiles too, with an extremely subtle frosted rim (Part 1, "Profile header and the calmer shell"). Group rosters became circles with it.
+
+- 2026-12-25 (12:50 PM CT): Bogo sent a profile header mockup and named ChatGPT and Claude as references, both themes, preview first (Part 1, "Profile header and the calmer shell").
+
+- 2026-12-25 (12:40 PM CT): Bogo put native operating system integration on the long-term roadmap (Part 1, "Native integration"). My proposals, unconfirmed: a Capacitor shell with SwiftUI for the system surfaces, the four stages, private by default on a locked phone.
+
+- 2026-12-25 (10:56 and 10:58 AM CT): Bogo's phone redesign and visual elevation briefs, with "It was also glitching a lil bit on my iPhone 14 Pro Max". Built together on a preview (Part 1, "Phones and Opus Glass"). Independent review, one blocker (World's edges), fixed.
 
 - 2026-12-25 (10:32 AM CT): Bogo asked for the whole preview stack to be made ready for production (Part 1, "Release of 2026-12-25"). My reading: with the Atmospheric Black look. Not in it: PRs 119, 122, 123.
 - 2026-12-25 (1:40 AM CT): Bogo asked for studios in the Session form, local times in World, a World Clock and a new scheduler. Built on a preview (Part 1, "Studios, clocks and scheduling"); the saved World Clock stays a playground, by his order of priority.
@@ -544,6 +582,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - 2026-12-25: Bogo's nine UX principles and nine questions made permanent (Part 1, "UX principles"). Built with the audit, PREVIEW ONLY: First steps on Your Opus, setup steps that name only what this person will meet, "Choose who can hear" after a first private Sound, an ended Session's wording and Message. My choices, unconfirmed: the five steps and their words, First steps living on Your Opus rather than Home.
 - 2026-12-25: Bogo's motion and interaction brief built on a preview (Part 1, "Motion and interaction system"). My choices, unconfirmed: the exact timings inside his ranges, no spring in the recommended preset, thirty days for drafts, ten minutes for Back.
 - 2026-12-24 (9:31 PM CT): Bogo chose A, Monochrome, for the side bar (my recommendation was F). The rose, teal and tile drawings in the entry below are therefore not used. Preview only.
+- 2026-12-25 (9:34 PM CT the evening before): Bogo gave discretion over which interactions ship, plus an addendum on glass, a bending tab bar, a stretching selection, button states, shared elements and progress rings. Built on the preview (Part 1, "Motion and interaction system", the second pass). My choices: the bending bar stays in the playground; the home-screen icon fills its shape; glass values.
 - 2026-12-24 (7:26 PM CT): Bogo's side bar direction and colour briefs: Phosphor and the 220px bar as the working approved direction, red badges, Connections out of the bar, circular Create, five colour variations and a sixth; "Do not deploy to production." Part 1, "Visual identity". My choices: rose for Sessions and teal for Messages (so neither reads as live red or online green), the drawings on the tiles, `#e22e2c` for the badge (his two reds do not reach 4.5:1 under white numbers), the preview wearing the look by default.
 
 - 2026-12-24 (6:42 PM CT): Bogo: C for the app, Soft Graphite B for the side bar, new icons and type to compare, and a radial Create to evaluate; "Do not deploy to production." Built on the preview (Part 1, "Visual identity"). My choices: the glyphs, Instrument Sans as the fourth typeface, the fan only on the closed bar.

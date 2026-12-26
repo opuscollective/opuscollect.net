@@ -76,6 +76,7 @@ const share = new URL(p.href, Astro.url).href;
 </BaseLayout>
 
 <script>
+  import { copyWith } from '@/scripts/interact/small';
   import { localDay, partsIn } from '@/lib/booking-time';
   import { mountWhen } from '@/scripts/when';
   import { confirmSheet } from '@/scripts/confirm-sheet';
@@ -92,15 +93,11 @@ const share = new URL(p.href, Astro.url).href;
       const v = values(form) as Record<string, string>;
       return { note: v.note, showOnMap: v.showOnMap, timezone: tz, startsAt: when.start(), notes: notes() };
     };
-    bindForm(form, { url: `/api/parties/${id}`, body, busyLabel: 'Saving…', onSuccess: () => status(form, 'Saved.', 'ok') });
+    bindForm(form, { url: `/api/parties/${id}`, body, busyLabel: 'Saving…', done: 'Saved', onSuccess: () => undefined });
     // Notes save on their own when you leave the field.
     root.querySelectorAll<HTMLInputElement>('[data-note]').forEach((n) => n.addEventListener('change', () => { void fetch(`/api/parties/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body()) }); }));
 
-    root.querySelector('[data-copy]')!.addEventListener('click', async (e) => {
-      const b = e.currentTarget as HTMLElement;
-      await navigator.clipboard.writeText(root.querySelector<HTMLInputElement>('[data-share-url]')!.value).catch(() => undefined);
-      b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy link'), 2000);
-    });
+    root.querySelector('[data-copy]')!.addEventListener('click', (e) => void copyWith(e.currentTarget as HTMLElement, root.querySelector<HTMLInputElement>('[data-share-url]')!.value));
     root.querySelector('[data-cancel]')!.addEventListener('click', async () => {
       if (!(await confirmSheet({ title: 'Cancel this party?', text: 'The link stops working and the uploaded files are deleted.', yes: 'Cancel party', no: 'Keep it' }))) return;
       const r = await fetch(`/api/parties/${id}`, { method: 'DELETE' });

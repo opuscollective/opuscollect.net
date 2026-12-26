@@ -26,7 +26,7 @@ export const NOTE_MAX = 220;
 export interface PageConfig { tagline: string; featured: string | null; links: PageLink[]; order: PageSection[]; hide: PageSection[]; essentials: string[]; notes: Record<string, string>;
   /** Look: keys from src/lib/page-style.ts. Empty = the default for the account. */
   accent: string; backdrop: string;
-  /** The title worn under the name: 'level', 'founder' or 'a:<achievement id>'. Shown only while earned. */
+  /** The title worn under the name: 'level' or 'a:<achievement id>'. Shown only while earned. */
   title: string;
   /** Achievements the member puts first in their showcase (ids, up to MAX_PINS). */
   pins: string[];

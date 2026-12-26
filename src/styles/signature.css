@@ -51,13 +51,6 @@
 .sw i { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
 .sw input:checked + i { background: var(--sig-track-on); }
 
-/* ---- desktop dialogs are smoked glass (a phone sheet moves, so it stays solid) ---- */
-@media (min-width: 761px) {
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    dialog.sheet { background: color-mix(in srgb, var(--surface-raised) 80%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); }
-  }
-}
-
 /* ---- where you are, desktop: polished metal behind the icon, no filled row ---- */
 @media (min-width: 961px) {
   html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand), html.is-signed-in .rail .rail__i--deskon { background: none; }
@@ -84,7 +77,7 @@
   /* the session bar stands on the tab bar as the same glass */
   html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 134px; }
   html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 70px; }
-  html.is-signed-in .rail .sdock { bottom: calc(100% + 8px); border-radius: 22px; border: 0; background: var(--sig-glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); overflow: hidden; }
+  html.is-signed-in .rail .sdock { bottom: calc(100% + 8px); border-radius: 22px; border: 0; background: color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); overflow: hidden; }
 }
 
 /* ---- phone type: one step calmer (his word: "oversized and excessively bold"); fields stay 16px ---- */
@@ -96,11 +89,7 @@
 /* ---- the mark of where you are is one object: it glides to the next place when the page changes (global.css) ---- */
 html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) .rail__ic { view-transition-name: rail-ind; }
 
-@media (prefers-reduced-motion: reduce) {
-  .sw i::after { transition-duration: .01ms; }
-  .btn-app:active, .px-btn:active, .ds-btn:active { transform: none; }
-  html.is-signed-in .rail .rail__i[aria-current] .rail__ic { view-transition-name: none; }
-}
+html:not([data-motion='fluid']).is-signed-in .rail .rail__i[aria-current] .rail__ic { view-transition-name: none; }
 
 /* ============================================================================================================
    The locked design language (Bogo 2026-12-17: "We're committing to C — Signature Opus as our foundation";
@@ -111,11 +100,15 @@ html.is-signed-in .rail .rail__i[aria-current]:not(.rail__brand):not(.rail__me) 
 /* ---- shape: one family of corners ---- */
 :root { --r-panel: 22px; --r-xl: 22px; --sig-r-float: 22px; }
 
+/* Every light on a page is a picture made soft once (src/scripts/ambient.ts), never a live filter: until it is, nothing is drawn. */
+:is(.fa, .fr):not([data-soft])::before, :is(.atmos i, .pf-bn i, .hj-amb i, .ft__amb img):not([data-soft]) { opacity: 0 !important; }
+:is(.atmos i, .pf-bn i, .ft__amb) { transition: opacity 600ms var(--m-ease); }
+
 /* ---- atmosphere: the page's own artwork as still light behind its first screen (Atmosphere.astro) ---- */
-.app:has(> .atmos), .mp:has(> .atmos) { position: relative; isolation: isolate; }
+.app:has(> .atmos), .mp:has(.pf-bn) { position: relative; isolation: isolate; }
 .atmos { position: absolute; z-index: -1; inset: 0 0 auto; height: min(620px, 80vh); overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, #000 12%, transparent); mask-image: linear-gradient(180deg, #000 12%, transparent); }
-.atmos i { position: absolute; inset: -60px; background: center / cover no-repeat; filter: blur(56px) saturate(1.35); opacity: .24; }
+.atmos i { position: absolute; inset: -60px; background: center / cover no-repeat; opacity: .24; }
 [data-theme='dark'] .atmos i { opacity: .4; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .atmos i { opacity: .4; } }
 
@@ -187,13 +180,7 @@ html.is-signed-in body::before { content: ''; position: fixed; z-index: 45; top:
 @media (min-width: 961px) {
   html.is-signed-in body::before { height: 44px; }
 }
-@media (max-width: 960px) {
-  /* the top bar is the edge: no hairline, and what scrolls under it dissolves just beneath */
-  html.is-signed-in .mtop { border-bottom: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); }
-  html.is-signed-in .mtop::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 22px; pointer-events: none; background: linear-gradient(var(--bg), transparent); opacity: .9; }
-}
-html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after,
-html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content: none; }
+html.is-signed-in:has(.world) body::before, html.is-signed-in:has(.world) body::after { content: none; }
 
 /* ============================================================================================================
    The desktop side bar is Liquid Glass (Bogo 2026-12-17, on the playground's direction A: "Take the sidebar from
@@ -241,7 +228,7 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
   /* until the lens has been placed (the first instant of a page), the row carries the same glass itself */
   html.is-signed-in .rail:not([data-lens]) .rail__i[aria-current]:not(.rail__brand):not(.rail__me) { background: var(--sig-lens); box-shadow: var(--sig-lens-edge); }
 }
-@media (min-width: 961px) and (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens, html.is-signed-in .rail .rail__lens.is-on { transition: none; view-transition-name: none; } }
+@media (min-width: 961px) { html:not([data-motion='fluid']).is-signed-in .rail .rail__lens { transition: none; view-transition-name: none; } }
 /* icons alone (961 to 1279): the row is as wide as its icon, so the lens sits square around it */
 @media (min-width: 961px) and (max-width: 1279px) { html.is-signed-in .rail { padding-left: 6px; padding-right: 6px; } }
 
@@ -277,7 +264,7 @@ html.is-signed-in:has(.world) .mtop::after, html.mdr-open .mtop::after { content
   html.is-signed-in .rail .rail__i .rail__ic { transition: color calc(180ms * var(--m-scale)) ease calc(90ms * var(--m-scale)); }
 }
 .sw i::after { transition-duration: var(--m-toggle); transition-timing-function: var(--m-out); }
-@media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__lens { transition: none; } .sw i::after { transition-duration: .01ms; } }
+html:not([data-motion='fluid']).is-signed-in .rail .rail__lens { transition: none; }
 
 /* ============================================================================================================
    One centred column, at the playground's scale (Bogo 2026-12-18: "there needs to be a border around the
@@ -350,7 +337,7 @@ html[data-theme='dark'] .hj-amb i.is-on { opacity: .32; }
   html.is-signed-in .rail .rail__ic svg:not(.opus-mark) { width: 25px; height: 25px; }
   html.is-signed-in .rail { left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); }
   html.is-signed-in .rail .rail__lens { border-radius: 27px; background: var(--sig-lens); box-shadow: var(--sig-lens-edge);
-    transition: transform var(--m-travel) var(--m-pop), width calc(300ms * var(--m-scale)) var(--m-arrive), height calc(300ms * var(--m-scale)) var(--m-arrive), opacity var(--m-hover) ease, background-color var(--m-hover) ease; }
+    transition: left calc(var(--lens-l, 170ms) * var(--m-scale)) var(--m-out), right calc(var(--lens-r, 170ms) * var(--m-scale)) var(--m-out), transform var(--m-control) var(--m-out), opacity var(--m-hover) ease, background-color var(--m-hover) ease; }
   /* until the lens has been placed, the tab carries the same glass itself */
   html.is-signed-in .rail:not([data-lens]) .rail__i[aria-current]:not(.rail__brand) { background: var(--sig-lens); box-shadow: var(--sig-lens-edge); }
   /* In the hand: it follows the finger with no delay, larger and clearer, like a glass held over the bar. */
@@ -363,7 +350,7 @@ html[data-theme='dark'] .hj-amb i.is-on { opacity: .32; }
   html.is-signed-in .rail.is-drag .rail__i:active .rail__ic { transform: none; }
   html.is-signed-in .rail.is-drag .rail__i.is-near:active .rail__ic { transform: scale(1.22); }
 }
-@media (prefers-reduced-motion: reduce) { html.is-signed-in .rail .rail__ic { transition: none; } }
+html:not([data-motion='fluid']).is-signed-in .rail .rail__ic { transition: none; }
 
 /* ============================================================================================================
    From the home screen Opus is an app (Bogo 2026-12-18: "it doesn't feel like a native app whenever I'm

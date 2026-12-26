@@ -140,7 +140,7 @@ function shell(doc: Document, url: URL): void {
 }
 
 // Where the member is among the places of the navigation, top to bottom (left to right on phones): the side a page arrives from.
-const railAt = (): number => [...document.querySelectorAll('#app-rail a.rail__i[href]:not(.rail__brand):not(.rail__me)')].findIndex((a) => a.hasAttribute('aria-current'));
+const railAt = (): number => [...document.querySelectorAll('#app-rail a.rail__i[href]:not(.rail__brand)')].findIndex((a) => a.hasAttribute('aria-current'));
 let at = -1, inT = 0;
 // Where each tab was left, for this visit only (never stored).
 const tabY = new Map<string, number>();

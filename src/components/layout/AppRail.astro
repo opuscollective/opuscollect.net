@@ -74,7 +74,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     <span class="rail__l">Home</span>
   </a>
   {/* Search is also what Discover was (Bogo 2026-12-23): the field, and suggested content under it. Cmd/Ctrl+K opens the same search over any page. */}
-  {DISCOVER_ENABLED && <a aria-label="Search" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" data-go="search" href="/search" aria-current={cur(at.search)} data-rail-search-open>
+  {DISCOVER_ENABLED && <a aria-label="Search and Discover" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" data-go="search" href="/search" aria-current={cur(at.search)} data-rail-search-open>
     <span class="rail__ic"><Fragment set:html={ic('search')} /></span>
     <span class="rail__l">Search</span>
     <kbd class="rail__kbd rail__desk" aria-hidden="true" data-rail-kbd></kbd>
@@ -89,7 +89,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     <span class="rail__l">Happening</span>
   </a>}
   {/* Sounds (was Demos; Bogo 2026-12-16, navigation option B): the Sound Library. */}
-  {DEMOS_ENABLED && <a aria-label={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} data-tip={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i" data-go="sounds" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
+  {DEMOS_ENABLED && <a aria-label={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} data-tip={SOUNDS_ENABLED ? 'Sounds' : 'Demos'} class="rail__i rail__roomy" data-go="sounds" href={SOUNDS_ENABLED ? '/sounds' : '/demos'} aria-current={cur(at.demos)}>
     <span class="rail__ic"><Fragment set:html={ic('sounds')} /></span>
     <span class="rail__l">{SOUNDS_ENABLED ? 'Sounds' : 'Demos'}</span>
   </a>}
@@ -121,7 +121,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   <SessionDock />
   {/* The member: one block, their page and More together. */}
   <div class="rail__acct">
-  <a aria-label="Your profile" data-tip="Profile" class="rail__i rail__desk rail__me" href="/me">
+  <a aria-label="Your profile" data-tip="Profile" class="rail__i rail__me" data-go="me" href="/me">
     <span class="rail__ic"><span class="rail__face st-blank" data-rail-face></span></span>
     <span class="rail__l"><span class="rail__nm"><span class="rail__name" data-rail-name>Profile</span><span class="rail__seal" title="Opus Verified" data-rail-seal hidden set:html={SEAL_SVG} /></span><span class="rail__at" data-rail-at></span></span>
   </a>
@@ -131,6 +131,11 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   </button>
   </div>
 </nav>
+{/* The member's own page is a place on the bar (Bogo 2026-12-25: "permanently accessible from the bottom navigation through
+    their actual circular profile picture"). Before the bar is painted: their picture as this device last knew it, and the
+    mark on it when they are on their page. On phones and tablets everything that is theirs (Settings, Works, Your Opus…)
+    belongs to it too; the side bar keeps those under Home. */}
+<script is:inline>(function(w,d){var H=/^\/(account(?!\/world(\/|$))|works|business|bookings|clans\/(mine|new)|world\/cities|events|services|opportunities|projects|party)(\/|$)/;w.__railMe=function(handle){var r=d.getElementById('app-rail'),m=r&&r.querySelector('.rail__me');if(!m)return;var p=location.pathname.toLowerCase(),h='/'+String(handle||'').toLowerCase(),touch=w.matchMedia('(max-width: 960px)').matches,own=/^\/(network|me)(\/|$)/.test(p)||h!=='/'&&(p===h||p.indexOf(h+'/')===0&&!/^\/[^/]+\/(sounds|demos)\//.test(p)),home=r.querySelector('[data-go="home"]');if(touch&&H.test(p)){own=true;if(home)home.removeAttribute('aria-current')}else if(H.test(p)&&home)home.setAttribute('aria-current','page');d.documentElement.toggleAttribute('data-own',h!=='/'&&p===h);var s=r.querySelector('.rail__roomy[aria-current]'),g=r.querySelector('[data-go="search"]');if(s&&g&&w.matchMedia('(max-width: 640px)').matches)g.setAttribute('aria-current','page');if(own&&!r.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'))m.setAttribute('aria-current','page');else m.removeAttribute('aria-current')};var x=null;try{x=JSON.parse(localStorage.getItem('opus.rail.me')||'null')}catch(e){}x=x&&x.me;if(d.cookie.indexOf('opus_in=1')<0)x=null;if(x&&x.handle)d.querySelector('.rail__me').href='/'+x.handle;w.__railMe(x&&x.handle);if(x&&x.photo){var f=d.querySelector('.rail__me [data-rail-face]');f.classList.remove('st-blank');f.style.backgroundImage='url("'+x.photo+'")'}})(window,document)</script>
 
 {/* Create's menu: the member's Quick Actions (src/lib/quick-actions.ts), theirs first. These four rows stand here until the
     browser has their own list (src/scripts/quick-actions.ts); each is a link that works by itself. */}
@@ -192,6 +197,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 </div>
 
 <script>
+  import { edges } from '@/lib/stretch';
   const rail = document.querySelector<HTMLElement>('#app-rail');
   // The look Opus wears (src/server/wear-look.ts) brings its own icons and Create.
   if (document.documentElement.dataset.look) void import('@/scripts/lab/nav-lab');
@@ -206,8 +212,14 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     const spot = () => rail.querySelector<HTMLElement>('.rail__i--on')
       ?? rail.querySelector<HTMLElement>('.rail__i--deskon')
       ?? rail.querySelector<HTMLElement>('.rail__i[aria-current]:not(.rail__brand):not(.rail__me)')
-      ?? (wide.matches ? rail.querySelector<HTMLElement>('.rail__me[aria-current]') : null);
+      ?? rail.querySelector<HTMLElement>('.rail__me[aria-current]');
     let was = '';
+    /** Phones: the lens stretches from one tab to the next like every other chosen surface (src/lib/stretch.ts). */
+    const spread = (x: number, y: number, w: number, h: number) => {
+      const e = edges(x - (parseFloat(lens.style.left) || 0));
+      lens.style.setProperty('--lens-l', e.start + 'ms'); lens.style.setProperty('--lens-r', e.end + 'ms');
+      Object.assign(lens.style, { transform: '', width: 'auto', left: x + 'px', right: rail.clientWidth - x - w + 'px', top: y + 'px', height: h + 'px' });
+    };
     const place = (still = false) => {
       // Desktop: the lens covers the whole row. Phones and tablets: it is the pill behind the icon of the place you are in.
       const row = spot(), t = wide.matches || phone.matches ? row : row?.querySelector<HTMLElement>('.rail__ic') ?? null;
@@ -219,7 +231,8 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
       if (now === was && !still) return;
       const first = !rail.hasAttribute('data-lens');
       if (first || still) lens.classList.add('is-still');
-      lens.style.transform = 'translate(' + x + 'px,' + y + 'px)'; lens.style.width = t.offsetWidth + 'px'; lens.style.height = t.offsetHeight + 'px';
+      if (phone.matches) spread(x, y, t.offsetWidth, t.offsetHeight);
+      else { lens.style.left = lens.style.right = lens.style.top = ''; lens.style.transform = 'translate(' + x + 'px,' + y + 'px)'; lens.style.width = t.offsetWidth + 'px'; lens.style.height = t.offsetHeight + 'px'; }
       lens.classList.add('is-on'); rail.setAttribute('data-lens', ''); was = now;
       if (first || still) { void lens.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => lens.classList.remove('is-still'))); }
     };
@@ -230,7 +243,10 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     new MutationObserver((rs) => { if (rs.some((r) => r.target !== lens && r.target !== rail)) place(held); }).observe(rail, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'class'] });
     new MutationObserver(() => place()).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     new ResizeObserver(() => { was = ''; place(true); }).observe(rail);
-    addEventListener('resize', () => { was = ''; requestAnimationFrame(() => place(true)); });
+    // Safari resizes the window every time its toolbars slide away or back. The bar has not changed then, so nothing is
+    // measured or moved: doing it anyway stopped the mark in the middle of its travel.
+    let width = innerWidth;
+    addEventListener('resize', () => { if (innerWidth === width && phone.matches) return; width = innerWidth; was = ''; requestAnimationFrame(() => place(true)); });
     wide.addEventListener('change', () => { was = ''; place(true); });
     phone.addEventListener('change', () => { was = ''; place(true); });
 
@@ -243,7 +259,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     const carry = (cx: number) => {
       const R = rail.getBoundingClientRect(), w = lens.offsetWidth, pad = 4;
       const x = Math.max(pad, Math.min(R.width - w - pad, cx - R.left - w / 2));
-      lens.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round((R.height - lens.offsetHeight) / 2) + 'px) scale(1.14)';
+      lens.style.left = x + 'px'; lens.style.right = rail.clientWidth - x - w + 'px'; lens.style.transform = 'scale(1.14)';
       const n = nearest(R.left + x + w / 2);
       if (n !== near) { near?.classList.remove('is-near'); n?.classList.add('is-near'); near = n; }
     };
@@ -281,7 +297,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     rail.classList.add('is-used');
     if (!own && Date.now() - swallow < 450) { e.preventDefault(); e.stopPropagation(); return; }
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rail__i[href]');
-    if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || a.classList.contains('rail__me')) return;
+    if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || (a.classList.contains('rail__me') && !matchMedia('(max-width: 960px)').matches)) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e as MouseEvent).button) return;
     // At once, in the same frame as the tap, as in the playground: it used to wait for the next page to arrive
     // (the page change handles the click itself, which this took for "handled in place"), so the mark left late and
@@ -348,10 +364,12 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   type Me = { me: { name: string; handle?: string; photo: string | null; verified?: boolean } | null; discord: string | null; services?: boolean };
   // The member's own page lights their own row, like any other place.
   let mine = '';
-  const markMe = () => { const row = document.querySelector<HTMLElement>('.rail__me'); if (!row) return; const p = location.pathname.toLowerCase(), h = '/' + mine.toLowerCase(); const on = (/^\/network(\/|$)/.test(p) || (!!mine && (p === h || p.startsWith(h + '/')))) && !rail?.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'); if (on) row.setAttribute('aria-current', 'page'); else row.removeAttribute('aria-current'); };
+  const markMe = () => (window as unknown as { __railMe?: (h: string) => void }).__railMe?.(mine);
+  addEventListener('opus:put', markMe); // as the new page is put in, before the bar is drawn again
+  matchMedia('(max-width: 960px)').addEventListener('change', markMe);
   addEventListener('opus:page', markMe);
   const drawMe = (d: Me) => {
-    mine = d.me?.handle ?? ''; markMe();
+    mine = d.me?.handle ?? ''; if (mine) document.querySelector<HTMLAnchorElement>('.rail__me')!.href = '/' + mine; markMe(); // their own address, so a second tap goes to its top
     document.querySelectorAll<HTMLElement>('[data-rail-at]').forEach((n) => { n.textContent = mine ? '@' + mine : ''; });
     document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
     document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
@@ -665,7 +683,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     .rail__dc[data-on] .rail__ic::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 2.5%, var(--bg)); }
 
     /* More (Bogo 2026-12-14): a rounded panel, a few rows, each a line icon and a label at an even 60px pitch, one divider before Sign out. */
-    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 16px; border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: var(--shadow-pop); }
+    .is-signed-in .railm:not([hidden]) { display: block; position: fixed; z-index: 71; left: 12px; bottom: 70px; width: 264px; padding: 8px; }
     .railm__view[hidden] { display: none; }
     /* Appearance: the controls take the panel's width; labels only, and Motion's four choices sit two by two. */
     .railm .railm__view .theme--seg { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: 1fr; }

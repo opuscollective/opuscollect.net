@@ -1,5 +1,6 @@
 /**
- * The Opus motion system: one setting, read everywhere.
+ * The Opus motion system: one setting, read everywhere. Members choose it at Settings > Accessibility > Motion, as
+ * System default (auto), Full motion (fluid), Reduced motion (reduced) or No motion (off).
  *
  * Preference (saved in this browser, like the theme): 'auto' | 'fluid' | 'reduced' | 'off'.
  * Mode (what the page uses): 'fluid' | 'reduced' | 'off', on <html data-motion>.
@@ -8,6 +9,8 @@
  *   'reduced'. It never flips back and forth on a short stutter.
  * - An explicit choice always wins, including over the operating system.
  * The inline script in BaseLayout applies the mode before first paint; CSS reads the tokens in tokens.css.
+ * New code never asks the device itself (no `prefers-reduced-motion` in a sheet or a script, tests/motion-pref.test.ts):
+ * it reads the mode, so a member's own choice reaches everything that is built later as well.
  */
 export type MotionPref = 'auto' | 'fluid' | 'reduced' | 'off';
 export type MotionMode = 'fluid' | 'reduced' | 'off';
@@ -35,6 +38,17 @@ export function onMotion(fn: (m: MotionMode) => void): () => void {
   window.addEventListener('opus:motion', h);
   return () => window.removeEventListener('opus:motion', h);
 }
+
+/** How a scroll that a script starts should travel: `scrollTo({ behavior: glide() })`. */
+export const glide = (): ScrollBehavior => (motion() === 'fluid' ? 'smooth' : 'auto');
+
+/** The four choices, in the order they are offered. */
+export const MOTION_CHOICES: { value: MotionPref; label: string; short: string; hint: string }[] = [
+  { value: 'auto', label: 'System default', short: 'System', hint: 'Follows this device’s setting.' },
+  { value: 'fluid', label: 'Full motion', short: 'Full', hint: 'Everything moves as designed, whatever this device asks for.' },
+  { value: 'reduced', label: 'Reduced motion', short: 'Reduced', hint: 'Things fade instead of travelling.' },
+  { value: 'off', label: 'No motion', short: 'None', hint: 'Every change happens at once.' },
+];
 
 /** Resolve a preference to a mode (pure, for tests). */
 export function resolveMotion(pref: MotionPref, osReduce: boolean, sessionAuto?: string | null): MotionMode {

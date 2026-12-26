@@ -14,7 +14,7 @@ import { softPlace } from '@/lib/soft-place';
 import { dur, motion } from '@/lib/motion';
 import { closeSheet, openSheet, toast } from './ui';
 import { flip } from './interact/leave';
-import { reorder } from './interact/reorder';
+import { reorder } from './interact/reorder-marked';
 
 type State = QuickState & { uid: string; handle: string | null; at: number };
 type View = 'menu' | 'edit' | 'feedback' | 'record';

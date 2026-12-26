@@ -128,9 +128,11 @@ export const PRESETS: Record<Exclude<LookId, 'now'>, Preset> = {
 export const PLACES = ['hHome', 'hSearch', 'hWorld', 'hSounds', 'hSessions', 'hMessages', 'hBell', 'hCreate'];
 /** The colours Bogo's brief starts from, as given, beside the refined set the looks use. */
 export const HIS_COLORS: Values = { hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld: '#4285f4', hSounds: '#a078f5', hSessions: '#ff5147', hMessages: '#34c759', hBell: '#ffae35', hCreate: '#ffffff' };
-/** Bogo's own C, chosen 2026-12-25 as the primary direction, with Soft Graphite as its side bar. Kept as he set it. (His
- *  two navigation weights are the earlier bar's; Soft Graphite has its own.) */
-export const PICK = 'c_family-geist_wNav-520_wNavOn-510';
+/** Bogo's own C, chosen 2026-12-25 as the primary direction, with Soft Graphite as its side bar. His type is as he set it.
+ *  The dark tones are a step deeper than the preset's and the artwork's light is stronger, for the material brief of the
+ *  same day ("too flat, generic"): glass needs a dark page and something to catch. (His two navigation weights are the
+ *  earlier bar's; Soft Graphite has its own.) */
+export const PICK = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26';
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
 

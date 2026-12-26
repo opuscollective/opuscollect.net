@@ -27,6 +27,10 @@
   .fa__title a { position: relative; }
   .fa__title a::after { content: ''; position: absolute; inset: -12px 0 -10px; }
 
+  /* A button is drawn 40px here (look-glass.css) and reached at 44. */
+  :where(.btn-app) { position: relative; }
+  .btn-app:not(.btn-app--block)::after { content: ''; position: absolute; inset: -2px 0; }
+
   .pf-see { position: relative; }
   .pf-see::after { content: ''; position: absolute; inset: -6px -8px; }
   a.hj-row__txt { position: relative; }

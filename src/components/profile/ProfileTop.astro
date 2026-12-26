@@ -1,0 +1,114 @@
+---
+/**
+ * The top of a profile (Bogo 2026-12-25, from their own mockup; docs/profile-header.md): the member's picture is the
+ * place the page stands in, running edge to edge behind the app's controls and into the page. On it, in one row: the
+ * portrait, the name with its check and handle, and the actions. Then what they do and where, their numbers with whether
+ * they are open to work, and their own words.
+ *
+ * This draws what it is given and decides nothing about who may see what: [handle].astro does. Styles: profile-top.css.
+ * Slots: `act` (the actions), `more` (the "···"), `after` (anything under the bio).
+ */
+import '@/styles/profile-top.css';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import { nameSize } from '@/lib/profile-stage';
+
+export interface Stat { n: number; label: string; href?: string; tab?: string; sheet?: string }
+interface Props {
+  name: string; handle: string; pid?: string;
+  verified?: boolean;
+  /** Their photo, else the artwork of a release of theirs. */
+  face: { src: string; art?: boolean } | null;
+  /** `banner`: their own picture, sharp. `light`: artwork or their photo as soft light, for someone with no banner. */
+  stage: { kind: 'banner'; src: string; y: number } | { kind: 'light'; src: string } | null;
+  roles: string[];
+  place?: { label: string; href?: string; title?: string } | null;
+  stats?: Stat[];
+  /** `set`: the owner changes it here. `ask`: opens the request sheet. `say`: only says so. */
+  status?: { label: string; on: boolean; as: 'set' | 'ask' | 'say' | 'link'; href?: string } | null;
+  statuses?: { key: string; label: string; hint: string; on: boolean }[];
+  note?: string;
+  bio?: string; bioKind?: 'bio' | 'tagline';
+  own?: boolean;
+}
+const { name, handle, pid, verified, face, stage, roles, place, stats = [], status, statuses = [], note, bio = '', bioKind = 'bio', own } = Astro.props;
+const LONG = 170;
+const cut = name.trim().lastIndexOf(' ') + 1, first = name.trim().slice(0, cut), last = name.trim().slice(cut);
+const chev = '<svg class="pf-av__c" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
+---
+{stage && (
+  <div class:list={['pf-bn', { 'pf-bn--light': stage.kind === 'light' }]} data-stage aria-hidden="true">
+    {stage.kind === 'banner'
+      ? <><i style={`background-image:url("${encodeURI(stage.src)}")`}></i><img src={stage.src} alt="" width="1600" height="700" decoding="async" fetchpriority="high" style={`object-position:50% ${stage.y}%`} /></>
+      : <i style={`background-image:url("${encodeURI(stage.src)}")`}></i>}
+  </div>
+)}
+<div class="pf-air" data-stage-air></div>
+<header class:list={['pf-hd', own ? 'is-own' : 'is-visit']}>
+  <div class:list={['pf-hd__av', { 'is-art': face?.art, 'st-blank': !face }]} data-pid={pid} data-face={pid ? '' : undefined} style={`view-transition-name:pf-${handle}`}>
+    {face
+      ? <img src={face.src} alt={face.art ? `Artwork by ${name}` : `Photo of ${name}`} width="160" height="160" decoding="async" fetchpriority={stage?.kind === 'banner' ? 'auto' : 'high'} />
+      : <span class="sr-only">No photo yet</span>}
+  </div>
+  <div class="pf-hd__id">
+    <h1 class="pf-hd__name" data-size={nameSize(name)}>
+      {/* The check belongs to the last word, so on a name of two lines it never stands alone. */}
+      {first}<span class="pf-hd__last">{last}{verified && (
+        <details class="mp__vf">
+          <summary class="mp__vf-s" aria-label="Opus Verified. What it means"><VerifiedBadge size={20} /></summary>
+          <div role="note">
+            <b>Opus Verified</b>
+            <p>Given by Opus, one person at a time, for real creative work. It can’t be bought or applied for.</p>
+          </div>
+        </details>
+      )}</span>
+    </h1>
+    <p class="pf-hd__user">@{handle}{note && <span class="pf-hd__note">{note}</span>}</p>
+  </div>
+  {Astro.slots.has('act') && <div class="pf-hd__act"><slot name="act" /></div>}
+  {Astro.slots.has('more') && <div class="pf-hd__more"><slot name="more" /></div>}
+  {(roles.length > 0 || place) && (
+    <div class="pf-hd__what">
+      {roles.length > 0 && <p class="pf-hd__role">{roles.map((r, i) => <>{i > 0 && <Fragment set:html={' <i aria-hidden="true">·</i> '} />}<span>{r}</span></>)}</p>}
+      {place && (
+        <p class="pf-hd__loc">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11Z"/><circle cx="12" cy="10" r="2.300"/></svg>
+          {place.href ? <a href={place.href} title={place.title}>{place.label}</a> : <span>{place.label}</span>}
+        </p>
+      )}
+    </div>
+  )}
+  {(stats.length > 0 || status) && (
+    <div class="pf-hd__row">
+      {stats.length > 0 && (
+        <ul class="pf-hd__conn" role="list">
+          {stats.map((s) => {
+            const inner = <><b>{s.n.toLocaleString('en-US')}</b><span>{s.label}</span></>;
+            return <li>{s.href ? <a href={s.href}>{inner}</a> : s.tab ? <button type="button" data-goto={s.tab}>{inner}</button> : s.sheet ? <button type="button" data-sheet-open={s.sheet} aria-haspopup="dialog">{inner}</button> : <span class="pf-hd__n">{inner}</span>}</li>;
+          })}
+        </ul>
+      )}
+      {status && (status.as === 'set' ? (
+        <details class="pf-st" data-avail>
+          <summary class="glass glass--liquid"><i class:list={['pf-av__dot', { 'is-on': status.on }]} data-avail-dot aria-hidden="true"></i><span data-avail-label>{status.label}</span><Fragment set:html={chev} /></summary>
+          <div class="menu">
+            {statuses.map((s) => <button type="button" class="menu__row pf-av__o" data-avail-set={s.key} aria-pressed={s.on ? 'true' : 'false'}><span><b>{s.label}</b><small>{s.hint}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.500 12.500 4.200 4.200 8.800-9.400"/></svg></button>)}
+            {status.href && <a class="menu__row pf-av__h" href={status.href}>Hours and session types</a>}
+          </div>
+        </details>
+      ) : status.as === 'ask' ? (
+        <button class="pf-st pf-st--b glass glass--liquid" type="button" data-sheet-open="rq-sheet" aria-haspopup="dialog"><i class:list={['pf-av__dot', { 'is-on': status.on }]} aria-hidden="true"></i>{status.label}<Fragment set:html={chev} /></button>
+      ) : status.as === 'link' ? (
+        <a class="pf-st pf-st--b glass glass--liquid" href={status.href}><i class="pf-av__dot" aria-hidden="true"></i>{status.label}</a>
+      ) : (
+        <span class="pf-st pf-st--b glass glass--liquid"><i class:list={['pf-av__dot', { 'is-on': status.on }]} aria-hidden="true"></i>{status.label}</span>
+      ))}
+    </div>
+  )}
+  {bio && (
+    <div class:list={['pf-hd__bio', { 'is-long': bio.length > LONG }]} data-hbio>
+      <p class:list={{ 'pf-hd__tag': bioKind === 'tagline' }}>{bio}</p>
+      {bio.length > LONG && <button type="button" class="pf-hd__bmore" data-hbio-more aria-expanded="false">more</button>}
+    </div>
+  )}
+  <slot name="after" />
+</header>

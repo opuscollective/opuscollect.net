@@ -113,6 +113,7 @@ const needs = srv ? [...BOT_NEEDS, ...BOT_EXTRAS].map((n) => ({ name: n.name, wh
   </section>
 </BaseLayout>
 <script>
+  import { copyWith } from '@/scripts/interact/small';
   import { confirmSheet } from '@/scripts/confirm-sheet';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
   const busy = (on: boolean) => document.querySelectorAll<HTMLInputElement>('.ds [data-choose], .ds [data-switch]').forEach((x) => { x.disabled = on; });
@@ -142,9 +143,7 @@ const needs = srv ? [...BOT_NEEDS, ...BOT_EXTRAS].map((n) => ({ name: n.name, wh
     if (s.checked && !(await confirmSheet({ title: door ? 'Open invitations?' : 'Let roles follow Opus?', text: door ? 'Everyone holding the Core Collective role can get one invitation to Opus from the bot. Nobody is messaged.' : 'Everyone who connected their Discord gets Opus Member, so the whole server can see who is on Opus. Opus touches only the roles chosen below.', yes: 'Turn on', no: 'Not now', danger: false }))) { s.checked = false; return; }
     if (!(await send({ action: s.dataset.switch, on: s.checked }))) s.checked = !s.checked; else window.opusToast?.('Saved');
   }));
-  document.querySelector('.ds [data-copy-all]')?.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(document.querySelector<HTMLTextAreaElement>('[data-readout]')!.value); window.opusToast?.('Copied'); } catch { window.opusToast?.('Couldn’t copy.', { error: true }); }
-  });
+  document.querySelector('.ds [data-copy-all]')?.addEventListener('click', (e) => void copyWith(e.currentTarget as HTMLElement, document.querySelector<HTMLTextAreaElement>('[data-readout]')!.value));
 </script>
 <style>
   .ds__back { margin: 0 0 6px; font-size: var(--fs-sub); } .ds__back a { color: var(--text-2); text-decoration: none; } .ds__back a::before { content: '‹ '; }

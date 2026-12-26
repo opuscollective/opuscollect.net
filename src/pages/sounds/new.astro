@@ -185,6 +185,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
   import { measure, problemWith, sendFile, titleFrom, type Measured } from '@/scripts/demo-upload';
   import { initPlayers, pauseAll } from '@/scripts/demo-player';
   import { prepareImage } from '@/scripts/image';
+  import { glide } from '@/lib/motion';
   import { keepForm } from '@/scripts/interact/drafts';
   import { dropFile, heldFile } from '@/scripts/hand-off';
   import { normKey, instrumentLabel, moodLabel } from '@/lib/sounds';
@@ -220,7 +221,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
       $('[data-drop-picked]').hidden = s === 'empty';
     };
     const reveal = (el: HTMLElement, focus = false) => {
-      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      el.scrollIntoView({ block: 'center', behavior: glide() });
       if (focus) el.focus({ preventScroll: true });
     };
     const problem = (msg: string) => { $('[data-file-err-t]').textContent = msg; err.hidden = false; reveal(drop); };

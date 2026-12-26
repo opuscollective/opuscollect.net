@@ -1,0 +1,86 @@
+/* ============================================================================================================
+   Opus Glass (Bogo 2026-12-25: "Reintroduce liquid glass and frosted materials where they serve a meaningful purpose";
+   "Establish a cohesive material system rather than introducing isolated CSS effects"). docs/material-system.md.
+
+   Glass is for what floats over the page. The page itself is dark and still, and its groups are thin panes of light
+   (`--pane`), never slabs of grey. Three weights, by what a person does there:
+     regular  liquid: the bars, the player, the Session in progress, round controls. Icons and a line or two of words.
+     thin     frosted: a menu, a popover. Read in a glance.
+     dense    deep frost: a sheet, a dialog, a side panel. Something is read or written here.
+   Three strengths of the whole system, `data-glass` on <html>: clear, balanced (the default) and deep. Only the preview
+   can choose one (/lab/glass); the product wears `balanced`.
+
+   How it stays readable: what is behind the glass is blurred, coloured up and then dimmed (`--glass-dim`), so the pane can
+   be thin and still carry words. tests/material.test.ts works out every weight, strength and theme over pure white and
+   pure black. No blur in the browser, or "reduce transparency" on the device: the same surfaces, solid.
+
+   How it stays smooth: one blurred layer per floating object, never one inside another, never one on something that is
+   part of the page's scroll. A phone sheet is solid while it moves with a finger. The light of a cover is a small picture
+   that is already soft (src/scripts/ambient.ts), not a live filter.
+   ============================================================================================================ */
+:root, .tone-light {
+  --glass-regular: 64%; --glass-thin: 80%; --glass-dense: 88%;   /* how much of the pane is there */
+  --glass-blur: 28px; --glass-sat: 1.8; --glass-dim: 1.06;
+  --glass-tint: #ffffff;
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / .55), rgb(255 255 255 / .12) 46%, rgb(255 255 255 / 0));
+  --glass-hi: rgb(255 255 255 / .95);                            /* the light its top edge catches */
+  --glass-lo: rgb(255 255 255 / .5);                             /* and what comes back round the bottom */
+  --glass-line: rgb(20 20 30 / .09);
+  --glass-drop: 0 1px 2px rgb(20 20 30 / .06), 0 12px 32px -10px rgb(20 20 30 / .22);
+  --glass-far: 0 2px 8px rgb(20 20 30 / .06), 0 32px 80px -24px rgb(20 20 30 / .34);
+  --glass-ink-2: #2c2c31;                                        /* the second voice on liquid glass */
+  --glass-lens: rgb(20 20 30 / .085); --glass-lens-edge: inset 0 .5px 0 rgb(255 255 255 / .7), inset 0 0 0 .5px rgb(20 20 30 / .05);
+  --glass-r: 20px;                                               /* a menu; a row inside it is this less the padding */
+  --pane: rgb(20 20 30 / .035); --pane-2: rgb(20 20 30 / .07); --pane-edge: inset 0 0 0 .5px rgb(20 20 30 / .07);
+}
+[data-theme='dark'], .tone-dark {
+  --glass-regular: 52%; --glass-thin: 76%; --glass-dense: 84%;
+  --glass-dim: .56;
+  --glass-tint: #17171a;
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / .085), rgb(255 255 255 / .025) 46%, rgb(255 255 255 / .01));
+  --glass-hi: rgb(255 255 255 / .26);
+  --glass-lo: rgb(255 255 255 / .09);
+  --glass-line: rgb(255 255 255 / .1);
+  --glass-drop: 0 1px 2px rgb(0 0 0 / .32), 0 14px 34px -8px rgb(0 0 0 / .6);
+  --glass-far: 0 2px 8px rgb(0 0 0 / .32), 0 36px 88px -20px rgb(0 0 0 / .8);
+  --glass-ink-2: #dcdce0;
+  --glass-lens: rgb(255 255 255 / .13); --glass-lens-edge: inset 0 .5px 0 rgb(255 255 255 / .3), inset 0 0 0 .5px rgb(255 255 255 / .07);
+  --pane: rgb(255 255 255 / .045); --pane-2: rgb(255 255 255 / .085); --pane-edge: inset 0 .5px 0 rgb(255 255 255 / .1), inset 0 0 0 .5px rgb(255 255 255 / .04);
+}
+[data-glass='clear'] { --glass-regular: 52%; --glass-thin: 78%; --glass-dense: 84%; --glass-blur: 12px; --glass-sat: 2; --glass-ink-2: #1b1b1f; }
+[data-glass='clear'][data-theme='dark'] { --glass-regular: 24%; --glass-thin: 73%; --glass-dense: 74%; --glass-dim: .5; --glass-ink-2: #ffffff; }
+[data-glass='deep'] { --glass-regular: 86%; --glass-thin: 92%; --glass-dense: 97%; --glass-blur: 40px; }
+[data-glass='deep'][data-theme='dark'] { --glass-regular: 84%; --glass-thin: 91%; --glass-dense: 96%; --glass-dim: .7; }
+/* Worked out where the values above are, so a surface only says which weight it is. */
+:root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass] {
+  --glass-fx: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-dim));
+  --glass-edge: inset 0 .5px 0 var(--glass-hi), inset 0 -.5px 0 var(--glass-lo), inset 0 0 0 .5px var(--glass-line);
+}
+
+/* #rail-menu gives this list the weight of an id, so the two after it carry one too (#_ matches nothing). */
+:is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div) { --glass-a: var(--glass-thin); --glass-off: var(--glass-drop); border: 0; border-radius: var(--glass-r); }
+:is(.glass--dense, .on-pop, #_) { --glass-a: var(--glass-dense); --glass-off: var(--glass-far); }
+/* The player and the Session in progress stand over the page the way the tab bar does. */
+:is(.glass--liquid, .pdock, #_) { --glass-a: var(--glass-regular); --glass-off: var(--glass-drop); --text-2: var(--glass-ink-2); }
+:is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div, .pdock) {
+  background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx);
+  box-shadow: var(--glass-edge), var(--glass-off);
+  --text-3: var(--text-2);                                        /* the quietest grey is for solid ground only */
+}
+.menu__row, .ms-menu > button, .rcm__row, .railm__row { border-radius: calc(var(--glass-r) - 6px); }
+@media (min-width: 761px) { dialog.sheet { --glass-a: var(--glass-dense); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); } }
+
+/* Solid: the same surfaces with nothing showing through. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-thin: 100%; --glass-regular: 100%; --glass-dense: 100%; }
+}
+/* Safari before 18 knows only the prefixed name, and not with a variable in it: it is given the blur in plain numbers, and
+   more of the pane, since nothing dims what is behind. */
+@supports (not (backdrop-filter: blur(1px))) and (-webkit-backdrop-filter: blur(1px)) {
+  :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-regular: 84%; --glass-thin: 91%; --glass-dense: 96%; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-thin: 100%; --glass-regular: 100%; --glass-dense: 100%; --glass-blur: 0px; --glass-line: color-mix(in srgb, var(--text) 24%, transparent); }
+}
+@media (forced-colors: active) { :is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .pdock, dialog.sheet, #app-rail, .qplus) { border: 1px solid CanvasText; } }

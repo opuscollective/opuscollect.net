@@ -71,3 +71,49 @@ html:not([data-motion='fluid']) details[open] > .menu { animation-name: fade-in;
 .fnew__sent { display: grid; gap: 8px; margin: 14px 0 0; color: var(--text-2); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 .ms-off button { min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--text); font: inherit; font-weight: var(--fw-ui); cursor: pointer; }
 .ms-off { font-variant-numeric: tabular-nums; }
+
+/* ---------- How far it has really got (interact/ring.ts). A share when one is known, else it turns. */
+.ring { display: grid; justify-items: center; align-content: center; gap: 8px; }
+.ring__c { display: grid; width: 40px; height: 40px; }
+.ring svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ring__t { opacity: 0.25; }
+.ring__f { stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--f, 0)); transition: stroke-dashoffset var(--m-menu) linear; }
+.ring__k { visibility: hidden; }
+.ring[data-s='wait'] .ring__f { stroke-dashoffset: 0.74; transition: none; }
+.ring[data-s='wait'] svg { animation: spin 1s linear infinite; }
+html[data-motion='off'] .ring[data-s='wait'] .ring__f { stroke-dashoffset: 1; }
+.ring[data-s='done'] { --f: 1; } .ring[data-s='done'] .ring__k { visibility: visible; }
+.ring[data-s='failed'] .ring__c { display: none; }
+.ring--over { position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: rgb(0 0 0 / 0.5); color: #fff; }
+.ring__again { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: rgb(0 0 0 / 0.6); color: #fff; font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; }
+.ring__again:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ph__grid .ring__again { position: static; }
+
+/* ---------- Putting a list in order (interact/reorder.ts): a grip, and Up and Down when it is pressed. */
+.ro { display: inline-flex; align-items: center; }
+.ro > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
+.ro > .ro__g { cursor: grab; touch-action: none; } .ro__b { display: none !important; }
+.is-ud .ro__b { display: grid !important; animation: fade-in var(--m-hover) var(--m-ease); }
+.ro > button:disabled { opacity: 0.3; cursor: default; }
+.ro svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .ro > button:not(:disabled):hover { background: var(--nav-hover); color: var(--text); } }
+.ro > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.is-sorting { user-select: none; -webkit-user-select: none; } .is-sorting .ro__g { cursor: grabbing; }
+.is-sorting > * { transition: transform var(--m-control) var(--m-out); }
+.is-sorting > .is-lifted-row { position: relative; z-index: 2; transition: none; background: var(--surface-raised) !important; box-shadow: var(--glass-drop, 0 14px 36px -12px rgb(0 0 0 / 0.3)); border-radius: var(--r-md); }
+
+/* ---------- A row pulled aside (interact/swipe.ts). */
+.ms-li .ms-row { touch-action: pan-y pinch-zoom; }
+.is-swiping { overflow: clip; border-radius: 14px; background: var(--fill-2); }
+.is-swiping > .ms-row, .is-swiping > .ms-row:active { background: var(--bg); } .is-swiping > .ms-row__m { visibility: hidden; }
+.swipe-under { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+.is-far > .swipe-under { color: var(--text); font-weight: var(--fw-title); }
+
+/* ---------- Faces that overlap make room when pointed at. Drawn with transforms, so nothing beside them moves. */
+.sx__faces i { transition: transform var(--m-menu) var(--m-out); }
+@media (hover: hover) {
+  html[data-motion='fluid'] :is(a, button):hover :is(.faces .person__pic, .sx__faces i):nth-child(2) { transform: translateX(4px); }
+  html[data-motion='fluid'] :is(a, button):hover :is(.faces .person__pic, .sx__faces i):nth-child(3) { transform: translateX(8px); }
+  html[data-motion='fluid'] :is(a, button):hover :is(.faces .person__pic, .sx__faces i):nth-child(4) { transform: translateX(12px); }
+  html[data-motion='fluid'] :is(a, button):hover :is(.faces .person__pic, .sx__faces i):nth-child(5) { transform: translateX(16px); }
+}

@@ -82,7 +82,6 @@
   & :is(.ms-find, .rsp__find, .snd-find, .dx-find) { border-radius: var(--lk-rFind); background: var(--lk-surface); }
 
   /* ---------- tabs: one place, drawn three ways ---------- */
-  & .tab-lens, & .ms-tabs > i { transition-timing-function: var(--lk-ease); transition-duration: var(--m-control); }
   & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button) { font-weight: var(--lk-wUi); }
   /* The chosen tab is a little heavier without being wider, so nothing beside it moves. */
   & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button):is([aria-selected='true'], [aria-current], .is-on) { -webkit-text-stroke: .25px; }
@@ -130,13 +129,12 @@
     &[data-lk-nav='plain'] #app-rail .rail__i:not([aria-current]) { color: var(--lk-text3); }
     &[data-lk-navmat='solid'] #app-rail { background: var(--lk-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
     &[data-lk-navmat='clear'] #app-rail { background: color-mix(in srgb, var(--lk-elevated) 58%, transparent); }
-    & .mtop { background: color-mix(in srgb, var(--lk-canvas) 94%, transparent); }
   }
 
   /* ---------- menus, dialogs, sheets ---------- */
-  & :is(.menu, .ms-menu, .rcm, #rail-menu) { border-radius: var(--lk-rPanel); background: var(--lk-elevated); box-shadow: var(--shadow-pop); border: 0; animation-duration: var(--m-menu); }
-  & :is(.menu__row, .ms-menu > button, .railm__row) { border-radius: calc(var(--lk-rPanel) - 6px); font-weight: var(--lk-wBody); font-size: 15px; }
-  & dialog.sheet:not(.nts) { background: var(--lk-elevated); box-shadow: var(--shadow-pop); --surface-hover: var(--lk-selected); --fill: var(--lk-hover); --fill-2: var(--lk-selected); }
+  & :is(.menu, .ms-menu, .rcm, #rail-menu) { animation-duration: var(--m-menu); }
+  & :is(.menu__row, .ms-menu > button, .railm__row) { font-weight: var(--lk-wBody); font-size: 15px; }
+  & dialog.sheet:not(.nts) { --surface-hover: var(--lk-selected); --fill: var(--lk-hover); --fill-2: var(--lk-selected); }
   & .toast { background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--shadow-pop); font-weight: var(--lk-wUi); }
   & .toast--error { background: var(--lk-elevated); color: var(--danger); }
   & .rtip { background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--shadow-pop); font-weight: var(--lk-wBody); }
@@ -200,11 +198,11 @@
 
   /* ---------- music: the light comes from the artwork that is playing (--lk-lit, look-light.ts) ---------- */
   & .atmos { opacity: var(--lk-ambient); }
-  & .pdock { overflow: hidden; border: 0; border-radius: 28px; background: color-mix(in srgb, var(--lk-elevated) var(--lk-alpha), transparent); backdrop-filter: var(--lk-blurs); -webkit-backdrop-filter: var(--lk-blurs); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), var(--lk-shadow); }
+  & .pdock { border-radius: 28px; }
   & .pdock::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--lk-lit), transparent 78%); opacity: var(--lk-art); transition: --lk-lit calc(var(--lk-mAtm) * var(--m-scale)) linear; --lk-lit: var(--lk-cover, transparent); }
   /* The cover's colour at a depth white words can stand on, whatever the cover is. */
-  &[data-theme='dark'] :is(.fa, .fr)::before { filter: blur(44px) saturate(1.7) brightness(.38); opacity: var(--lk-art); }
-  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .28); filter: blur(44px) saturate(1.8); }
+  &[data-theme='dark'] :is(.fa, .fr)::before { filter: brightness(.38); opacity: var(--lk-art); }
+  &[data-theme='light'] :is(.fa, .fr)::before { opacity: calc(var(--lk-art) * .28); }
   &[data-theme='dark'] .pdock::before { filter: brightness(.55); }
   & .pdock__cover { border-radius: var(--lk-rSm); }
 

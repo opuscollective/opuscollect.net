@@ -173,6 +173,138 @@ const T = {
     ok('a deleted post leaves the list', (await p.locator('[data-post]', { hasText: 'QA picture' }).count()) === 0);
     await c.close();
   },
+  async pictures() {
+    const { c, p } = await at(HOME);
+    const t = p.locator('[data-pic]').first(); await t.scrollIntoViewIfNeeded(); const box = await t.boundingBox();
+    await t.click(); await p.waitForTimeout(30);
+    ok('a picture opens at once', await p.locator('dialog.fpv[open]').count() === 1);
+    const flew = await p.evaluate(() => document.querySelector('.fpv img').getAnimations().some((a) => a.effect.getKeyframes()[0].clipPath?.startsWith('inset')));
+    ok('it grows out of the one that was pressed', flew);
+    await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+    ok('closed half way through opening, it is gone', await p.locator('dialog.fpv').count() === 0);
+    ok('and the small one is back where it was', await t.evaluate((e) => getComputedStyle(e).visibility === 'visible') && Math.abs((await t.boundingBox()).y - box.y) < 2);
+    ok('focus returns to it', await t.evaluate((e) => document.activeElement === e));
+    await t.click(); await p.waitForTimeout(500); await p.goBack(); await p.waitForTimeout(500);
+    ok('Back closes the picture, not the page', await p.locator('dialog.fpv').count() === 0 && p.url() === HOME);
+    await c.close();
+    const m = await at(HOME, { vp: { width: 390, height: 844 }, touch: true });
+    const s = await m.c.newCDPSession(m.p), touch = async (type, pts) => s.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const q = m.p.locator('[data-pic]').first(); await q.scrollIntoViewIfNeeded(); await q.tap(); await m.p.waitForTimeout(500);
+    await touch('touchStart', [{ x: 195, y: 400 }]); for (let y = 410; y <= 440; y += 10) await touch('touchMove', [{ x: 195, y }]); await m.p.waitForTimeout(400); await touch('touchEnd', []); await m.p.waitForTimeout(400);
+    ok('a short pull lets the picture return', await m.p.locator('dialog.fpv[open]').count() === 1 && await m.p.evaluate(() => !document.querySelector('.fpv img').style.transform));
+    await touch('touchStart', [{ x: 195, y: 400 }]); for (let y = 420; y <= 580; y += 20) await touch('touchMove', [{ x: 195, y }]); await touch('touchEnd', []); await m.p.waitForTimeout(600);
+    ok('a long pull puts it away', await m.p.locator('dialog.fpv').count() === 0);
+    await m.c.close();
+  },
+  async player() {
+    const { c, p } = await at(HOME), st = () => p.evaluate(() => window.opusPlayer.state());
+    await p.locator('[data-fa-play]').first().click(); await p.waitForTimeout(500);
+    await p.click('[data-pdock-open]'); await p.waitForTimeout(400);
+    ok('the bar opens into the larger player', await p.locator('[data-pnow][open]').count() === 1 && (await st()).playing);
+    const t0 = (await st()).t; await p.click('[data-pnow-by-s="15"]').catch(() => {}); await p.locator('[data-pnow-seek]').focus(); await p.keyboard.press('Home'); await p.waitForTimeout(150);
+    ok('the position answers the keyboard', (await st()).t < 1.5, String(t0));
+    await p.evaluate(() => { const i = document.querySelector('[data-pnow-seek]'); i.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); i.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+    if (!(await st()).playing) await p.click('[data-pnow-play]');
+    const v0 = await p.locator('[data-pnow-seek]').inputValue(); await p.waitForTimeout(700); ok('a press that moves nothing does not hold the position', (await p.locator('[data-pnow-seek]').inputValue()) !== v0);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    ok('it folds back and the sound goes on', await p.locator('[data-pnow][open]').count() === 0 && (await st()).playing);
+    await p.click('[data-pdock-open]'); await p.waitForTimeout(300); await p.click('[data-pnow-post]'); await p.waitForURL('**/p/*'); await p.waitForTimeout(500);
+    ok('Open post keeps the sound playing', (await st()).playing);
+    await p.goBack(); await p.waitForTimeout(700); ok('one Back returns to Home', p.url() === HOME, p.url());
+    await c.close();
+  },
+  async person() {
+    const { c, p } = await at(HOME);
+    await p.evaluate(() => { window.__fly = []; const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (this.matches?.('.pf-hd__av') || this.closest?.('.fp')) if (Array.isArray(k) && k[0].clipPath) window.__fly.push(this.className); return a.call(this, k, o); }; });
+    await p.locator('.fp__name[href="/producer-test"], .fp__name a[href="/producer-test"]').first().scrollIntoViewIfNeeded(); await p.waitForTimeout(200); const y = await p.evaluate(() => scrollY);
+    await p.locator('.fp__name[href="/producer-test"], .fp__name a[href="/producer-test"]').first().click(); await p.waitForURL('**/producer-test'); await p.waitForTimeout(500);
+    ok('a face travels to its profile', (await p.evaluate(() => window.__fly.length)) === 1);
+    ok('and everything on the page is there', await p.evaluate(() => [...document.querySelectorAll('.pf-hd__name, .ptabs, .pf-body')].every((e) => +getComputedStyle(e).opacity === 1)));
+    await p.goBack(); await p.waitForTimeout(700);
+    ok('Back takes it home', (await p.evaluate(() => window.__fly.length)) === 2 && Math.abs(await p.evaluate(() => scrollY) - y) < 4, JSON.stringify([await p.evaluate(() => [window.__fly.length, scrollY]), y]));
+    await c.close();
+    const r = await at(HOME, { reduced: true });
+    await r.p.locator('.fp__name[href="/producer-test"], .fp__name a[href="/producer-test"]').first().click(); await r.p.waitForURL('**/producer-test'); await r.p.waitForTimeout(100);
+    ok('reduced motion: the profile is simply there', await r.p.evaluate(() => document.querySelector('.pf-hd__av').getAnimations().length === 0));
+    await r.c.close();
+  },
+  async order() {
+    const { c, p } = await at(BASE + '/works/highlights');
+    await p.route('**/api/profile/extras', async (r) => { await new Promise((x) => setTimeout(x, 500)); await r.fulfill({ json: { ok: true } }); });
+    const box = p.locator('[data-rows="portfolio"]'), names = () => box.locator('[data-k="title"]').evaluateAll((l) => l.map((i) => i.value).join(''));
+    while (await box.locator('.hl-row').count()) { const n = await box.locator('.hl-row').count(); await box.locator('[data-act="rm"]').first().click(); await p.waitForTimeout(320); if (await box.locator('.hl-row').count() === n) break; }
+    for (const n of 'ABCD') { await p.click('[data-add="portfolio"]'); await box.locator('[data-k="title"]').last().fill(n); await box.locator('[data-k="url"]').last().fill('https://example.com/' + n); }
+    const grip = (i) => box.locator('.ro__g').nth(i);
+    await grip(0).focus(); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(260);
+    ok('arrow keys move a row', (await names()) === 'BACD', await names());
+    ok('and keep the focus on it', await p.evaluate(() => document.activeElement?.className === 'ro__g' && document.activeElement.closest('.hl-row').querySelector('input').value === 'A'));
+    const a = await grip(0).boundingBox(), z = await grip(3).boundingBox();
+    await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(a.x + 20, a.y + 60, { steps: 4 }); await p.mouse.move(a.x + 20, z.y + 24, { steps: 8 }); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(300);
+    ok('dragging moves it to the end', (await names()) === 'ACDB', await names());
+    ok('nothing is left displaced', await box.locator('.hl-row').evaluateAll((l) => l.every((r) => !r.style.transform)));
+    await grip(1).click(); await p.waitForTimeout(100); await box.locator('.hl-row').nth(1).locator('.ro__b').first().click(); await p.waitForTimeout(260);
+    ok('a press shows Up and Down, and they work', (await names()) === 'CADB', await names());
+    const save = p.locator('[data-save]'), w0 = (await save.boundingBox()).width; await save.click(); await p.waitForTimeout(250);
+    ok('a busy button keeps its size', Math.abs((await save.boundingBox()).width - w0) < 0.6); await p.waitForTimeout(450);
+    ok('then says Saved, the same size, and no toast', (await save.textContent()).trim() === 'Saved' && Math.abs((await save.boundingBox()).width - w0) < 3 && await p.locator('.toast').count() === 0, await save.textContent());
+    await c.close();
+  },
+  async swipe() {
+    const { c, p } = await at(BASE + '/messages?sample=25', { vp: { width: 390, height: 844 }, touch: true });
+    const s = await c.newCDPSession(p), go = async (type, x, y) => { await s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); };
+    const row = p.locator('.ms-li', { hasNot: p.locator('[data-thread="global"]') }).nth(3), key = () => p.locator('.ms-li [data-thread]').evaluateAll((l) => l.map((x) => x.dataset.thread));
+    const id = await row.locator('[data-thread]').getAttribute('data-thread'), b0 = await row.boundingBox(), y = b0.y + 30;
+    await go('touchStart', 320, y); for (let x = 310; x >= 260; x -= 10) await go('touchMove', x, y); await p.waitForTimeout(300); await go('touchEnd'); await p.waitForTimeout(400);
+    ok('a short swipe goes back', (await key()).includes(id) && p.url().includes('/messages?'));
+    await go('touchStart', 340, y); for (let x = 330; x >= 120; x -= 15) await go('touchMove', x, y); await go('touchEnd'); await p.waitForTimeout(700);
+    ok('a long swipe archives', !(await key()).includes(id) && p.url().includes('/messages?'), p.url());
+    ok('nothing is left aside', await p.locator('.swipe-under').count() === 0);
+    await c.close();
+  },
+  async photos() {
+    const { c, p } = await at(BASE + '/account/photos');
+    let sent = 0, mode = 'slow'; const gone = [];
+    await p.route('**/api/photos*', async (r) => {
+      if (r.request().method() === 'DELETE') { gone.push(r.request().url()); return r.fulfill({ json: { ok: true } }); }
+      sent++; await new Promise((x) => setTimeout(x, mode === 'slow' ? 900 : 60)); await (mode === 'fail' ? r.fulfill({ status: 413, json: { error: 'That photo is too large.' } }) : r.fulfill({ json: { photo: { id: 'qa' + sent, url: '/icons/icon-192.png' } } })).catch(() => {});
+    });
+    const png = Buffer.from(await p.evaluate(() => { const k = document.createElement('canvas'); k.width = k.height = 600; k.getContext('2d').fillRect(0, 0, 300, 300); return k.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const add = (n) => p.locator('[data-pick]').setInputFiles(Array.from({ length: n }, (_, i) => ({ name: i + '.png', mimeType: 'image/png', buffer: png }))), li = p.locator('[data-grid] li'), n0 = await li.count();
+    await add(2); await p.waitForTimeout(400);
+    ok('photos take their places at once, each with its ring', await li.count() === n0 + 2 && await p.locator('.ring').count() === 2);
+    ok('leaving is asked about', await p.evaluate(() => document.documentElement.classList.contains('is-uploading')));
+    await li.nth(n0).locator('[data-rm]').click(); await p.waitForTimeout(2600);
+    ok('one taken away on its way stays away', await li.count() === n0 + 1 && await li.last().getAttribute('data-id') === 'qa2', await li.last().getAttribute('data-id'));
+    ok('and the guard is lifted after', !(await p.evaluate(() => document.documentElement.classList.contains('is-uploading'))));
+    mode = 'fail'; await add(1); await p.waitForTimeout(700);
+    ok('a refused photo offers another try', await p.locator('.ring__again').count() === 1);
+    mode = 'ok'; await p.locator('.ring__again').click(); await p.waitForTimeout(700); ok('and the other try keeps it', !!(await li.last().getAttribute('data-id')));
+    mode = 'fail'; await add(1); await p.waitForTimeout(700); await li.last().locator('[data-rm]').click(); ok('or it can be taken away', await li.count() === n0 + 2);
+    await c.close();
+  },
+  async composer() {
+    const { c, p } = await at(HOME);
+    await p.evaluate(() => { window.__g = 0; const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (this.id === 'fd-new') window.__g++; return a.call(this, k, o); }; });
+    await p.click('[data-rail-create]'); await p.waitForTimeout(350); await p.locator('.nvg [role="menuitem"]', { hasText: 'Create post' }).click(); await p.waitForTimeout(450);
+    ok('Create grows into the composer', await p.locator('#fd-new[open]').count() === 1 && (await p.evaluate(() => window.__g)) === 1);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok('and Escape closes it', await p.locator('#fd-new[open]').count() === 0);
+    await c.close();
+  },
+  async setting() {
+    const { c, p } = await at(BASE + '/account/accessibility');
+    for (const [v, mode] of [['off', 'off'], ['reduced', 'reduced'], ['fluid', 'fluid'], ['auto', 'fluid']]) {
+      await p.locator(`[data-motion-set="${v}"], input[name="motion"][value="${v}"]`).first().click({ force: true }); await p.waitForTimeout(60);
+      ok('Motion ' + v + ' applies at once', (await p.evaluate(() => document.documentElement.dataset.motion)) === mode);
+      await p.reload(); ok('Motion ' + v + ' is kept', (await p.evaluate(() => document.documentElement.dataset.motion)) === mode);
+    }
+    await p.locator('[data-motion-set="off"], input[name="motion"][value="off"]').first().click({ force: true });
+    await p.goto(HOME); await p.waitForTimeout(500);
+    await p.locator('[data-pic]').first().click(); await p.waitForTimeout(30); ok('No motion: a picture still opens', await p.locator('dialog.fpv[open]').count() === 1);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(30); ok('No motion: and closes at once', await p.locator('dialog.fpv').count() === 0);
+    await p.locator('[data-fa-play]').first().click(); await p.waitForTimeout(300); await p.click('[data-pdock-open]'); await p.waitForTimeout(50); ok('No motion: the player opens', await p.locator('[data-pnow][open]').count() === 1);
+    ok('No motion: nothing is animating', await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length) === 0);
+    await c.close();
+  },
   async reduced() {
     const { c, p } = await at(HOME, { reduced: true });
     await p.locator('[data-post] details summary').first().click();
