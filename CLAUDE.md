@@ -575,7 +575,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **Follow is one way and quiet, Connect is mutual and filled.** Availability is words, online is the dot, live is red.
 - State that must survive leaving a page lives in a module the shell starts (`interact/profile-place.ts`), never in the page's own script.
 - My choices, unconfirmed: six pinned works; filters only past twelve; a private follower is not named in other people's lists; photos of non-photographers are one tile.
-- Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`. Chromium only.
+- The sticky tabs stand at z-index 20 and the header's menus at 30; a new menu in the header goes at 30 too.
+- Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`, `menus.mjs`. Chromium only.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
