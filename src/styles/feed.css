@@ -105,10 +105,6 @@
 .fp__pic:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
 .fp__pics--1 .fp__pic { max-height: 560px; }
 .fp__pics--1 .fp__pic img { height: auto; max-height: 560px; }
-.fp__pics--2 { grid-template-columns: 1fr 1fr; aspect-ratio: 16 / 10; }
-.fp__pics--3 { grid-template-columns: 1.4fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 16 / 10; }
-.fp__pics--3 .fp__pic:first-child { grid-row: 1 / span 2; }
-.fp__pics--4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 16 / 11; }
 
 /* Answers: one row of quiet icons; a count only when there is one. */
 .fp__acts { display: flex; align-items: center; justify-content: space-between; max-width: 420px; margin: 8px 0 0 -10px; }
@@ -183,7 +179,6 @@ button.fp__act:active { transform: scale(var(--m-tap-sm)); }
   .fa__bars path { stroke-width: 1.5; }
   /* A repost's line pushes the post down a row; its menu follows. */
   .fp:has(> .fp__via) .fp__more { top: 36px; }
-  .fpg__top:not(:has(.fpg__new)) { display: none; } .fpg__top .fpg__back { display: none; }
 }
 @media (max-width: 360px) {
   .fa { grid-template-columns: 60px minmax(0, 1fr); }
@@ -224,8 +219,6 @@ dialog.sheet .fcs__to { position: sticky; bottom: 68px; z-index: 2; margin: 0 -2
 /* ---------- One post on its own page ---------- */
 .fpg { max-width: 680px; margin-inline: auto; }
 .fpg__top { display: flex; justify-content: space-between; }
-.fpg__new { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; } .fpg__new:hover, .fpg__back:hover { color: var(--text); }
-.fpg__old { margin: 40px 0 8px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -.015em; }
 /* A video in a post: its own shape is held from the start, and the player takes the still's place. */
 .fp__vid .hl__frame { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: var(--r-card); overflow: hidden; background: #0c0c0e; cursor: pointer; }
 .fp__vid--tall .hl__frame { aspect-ratio: 9 / 16; max-width: 340px; }
@@ -327,3 +320,17 @@ dialog.fpv[open] { display: grid; place-items: center; }
 /* The page's bottom fade washed a band across pictures in the feed: off on Home and a post's page from the desktop up. */
 @media (min-width: 961px) { html.is-signed-in:has(.fd) body::after, html.is-signed-in:has(.fpg) body::after { content: none; } }
 @media (pointer: coarse) { .fp__act { height: 44px; } .fa__ctl { width: 44px; height: 44px; } }
+
+/* Several pictures in one post: one shape, one row, one at a time. */
+.fp__car { position: relative; border-radius: var(--r-panel, 16px); overflow: hidden; background: var(--pane, var(--fill)); }
+.fp__cars { display: flex; aspect-ratio: var(--ar, 1); overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .fp__cars::-webkit-scrollbar { display: none; }
+.fp__cars > .fp__pic { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; } .fp__cars img { width: 100%; height: 100%; object-fit: cover; }
+.fp__carn { position: absolute; top: 12px; right: 12px; padding: 3px 9px; border-radius: 11px; background: rgb(12 12 14 / .62); color: #fff; font-size: 13px; font-weight: 500; line-height: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.fp__cargo { position: absolute; top: 50%; left: 10px; display: none; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0; border-radius: 50%; background: rgb(12 12 14 / .62); color: #fff; cursor: pointer; } .fp__cargo[data-car-go='1'] { left: auto; right: 10px; } .fp__cargo svg { width: 20px; height: 20px; } .fp__cargo[hidden] { display: none !important; } .fp__cargo:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+@media (hover: hover) and (pointer: fine) { .fp__cargo { display: grid; opacity: 0; transition: opacity var(--m-hover) var(--m-ease); } .fp__car:is(:hover, :focus-within) .fp__cargo { opacity: 1; } }
+@media (max-width: 640px) { .fp__car { margin-inline: calc(var(--page-x, 20px) * -1); border-radius: 0; } }
+
+/* A person's posts, opened at one of them (post-run.ts). The posts put in above are measured by the script, not by the browser. */
+[data-run] { overflow-anchor: none; }
+@media (max-width: 960px) { .fpg__top { display: none; } }
+@media (min-width: 961px) { html.is-signed-in:has(.fpg--run) body::before { content: none; } .fpg--run .fpg__top { position: sticky; top: 0; z-index: 5; margin-inline: -16px; padding: 14px 16px 6px; background: linear-gradient(var(--bg) 72%, transparent); } }

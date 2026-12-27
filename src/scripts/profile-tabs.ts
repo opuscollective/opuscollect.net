@@ -21,8 +21,8 @@ export function initTabs(): void {
   const jump = (to: number) => window.scrollTo({ top: to, behavior: 'instant' as ScrollBehavior });
   onLeave(op.dataset.who ?? '', () => {
     if (!op.isConnected) return null;
-    const g = op.querySelector<HTMLElement>('[data-grid]');
-    return { at: Date.now(), tab: now, y: { ...y, [now]: scrollY }, grid: g?.innerHTML ?? '', next: g?.dataset.next ?? '', top: scrollY };
+    const g = op.querySelector<HTMLElement>('[data-grid]'), f = op.querySelector<HTMLElement>('[data-pfeed] [data-feed-list]');
+    return { at: Date.now(), tab: now, y: { ...y, [now]: scrollY }, grid: g?.innerHTML ?? '', next: g?.dataset.next ?? '', top: scrollY, view: op.dataset.pv ?? '', feed: f?.dataset.read !== undefined ? f.innerHTML : '', feedNext: f?.dataset.next ?? '' };
   });
 
   const show = (id: ProfileTab, how: 'init' | 'tap' | 'pop') => {
@@ -96,7 +96,7 @@ export function initTabs(): void {
   host.addEventListener('pointerdown', (e) => {
     // The screen's own edges belong to the system's Back gesture; a slider keeps its own drag.
     if (e.pointerType !== 'touch' || !e.isPrimary || busy || e.clientX < 22 || e.clientX > innerWidth - 22) return;
-    if ((e.target as Element).closest('[role="slider"], input, .pn-flt')) return;
+    if ((e.target as Element).closest('[role="slider"], input, .pn-flt, [data-car-row]')) return;
     id = e.pointerId; x0 = tx = e.clientX; y0 = e.clientY; lt = e.timeStamp; dx = vx = 0; locked = false; wide = host.clientWidth || 1;
   });
   host.addEventListener('pointermove', (e) => {
@@ -137,6 +137,6 @@ export function initTabs(): void {
     }
     reading = false; near();
   };
-  const near = () => { if (op.isConnected && now === 'posts' && grid?.dataset.next && !reading && !failed && grid.getBoundingClientRect().bottom < innerHeight + 900) void load(); };
+  const near = () => { if (op.isConnected && now === 'posts' && !grid?.hidden && grid?.dataset.next && !reading && !failed && grid.getBoundingClientRect().bottom < innerHeight + 900) void load(); };
   addEventListener('scroll', near, { passive: true }); near();
 }

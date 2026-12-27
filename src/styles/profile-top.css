@@ -51,9 +51,10 @@
 .mp__vf b { display: block; margin-bottom: 4px; font-weight: var(--fw-ui); color: var(--text); }
 .mp__vf p { margin: 0; }
 
-/* Four numbers, always in this order. An "i" is only the word, so a script can change it; the lock says nobody else sees the number. */
-.pf-hd__conn { grid-area: st; display: flex; justify-content: space-between; gap: 4px; margin: 20px 0 0; padding: 0; list-style: none; }
-.pf-hd__conn :is(button, .pf-hd__n) { position: relative; display: grid; gap: 1px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; text-align: left; }
+/* An "i" is only the word, so a script can change it; the lock says nobody else sees the number.
+   Three numbers: three equal, centred columns on a phone, one compact line from 641px. */
+.pf-hd__conn { grid-area: st; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 20px 0 0; padding: 0; list-style: none; }
+.pf-hd__conn :is(button, .pf-hd__n) { position: relative; display: grid; gap: 1px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; width: 100%; text-align: center; }
 .pf-hd__conn button { cursor: pointer; }
 .pf-hd__conn button::after { content: ''; position: absolute; inset: -6px -8px; }
 .pf-hd__conn button:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
@@ -137,11 +138,11 @@
 .pf-ln__web svg { flex: none; width: 17px; height: 17px; margin-left: -2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pf-ln__web a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; text-decoration: none; }
 .pf-ln__web button, .pf-ln__orgs button { position: relative; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; white-space: nowrap; cursor: pointer; }
-:is(.pf-ln__web, .pf-ln__orgs) button::after, .pf-ln__about::after { content: ''; position: absolute; inset: -10px -8px; }
+:is(.pf-ln__web, .pf-ln__orgs) button::after { content: ''; position: absolute; inset: -10px -8px; }
 .pf-hd__what .pf-ln__links .soc { justify-content: flex-start; gap: 0; margin: 0 0 0 -11px; padding: 0; list-style: none; }
 .pf-hd__what .pf-ln__links .soc.soc a { width: 42px; height: 44px; box-shadow: none; color: var(--text-2); }
 .pf-ln__links > .pf-ln__web + .soc.soc { margin-left: -14px; }
-@media (hover: hover) { .pf-hd__what .pf-ln__links .soc.soc a:hover { color: var(--text); background: none; } .pf-ln__web a:hover, :is(.pf-ln__web, .pf-ln__orgs) button:hover, .pf-ln__about:hover { color: var(--text); } }
+@media (hover: hover) { .pf-hd__what .pf-ln__links .soc.soc a:hover { color: var(--text); background: none; } .pf-ln__web a:hover, :is(.pf-ln__web, .pf-ln__orgs) button:hover { color: var(--text); } }
 .pf-ln__snd { position: relative; display: inline-flex; align-items: center; gap: 7px; max-width: min(100%, 260px); min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
 .pf-ln__snd::after { content: ''; position: absolute; inset: -6px; }
 .pf-ln__snd[hidden] { display: none; }
@@ -156,11 +157,12 @@
 .pf-ln__mut b { font-weight: 500; color: var(--text); }
 .pf-ln__faces { flex: none; display: flex; } .pf-ln__faces .person__pic { width: 24px; height: 24px; box-shadow: 0 0 0 2px var(--bg); } .pf-ln__faces .person__pic + .person__pic { margin-left: -8px; }
 .pf-ln__web i { font-style: normal; } .pf-ln__p, .pf-ln__web .is-narrow { display: none; }
-.pf-ln__about { position: relative; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
-.pf-hd :is(.pf-ln__web a, .pf-ln__web button, .pf-ln__orgs :is(a, button), .pf-ln__mut, .pf-ln__about, .pf-ln__snd):focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
+/* What "and 3 more" opens. */
+.pf-ln__x { display: none; } .is-open > .pf-ln__x { display: inline-flex; } .is-open > .pf-ln__m, .is-open button[hidden] { display: none; }
+.pf-hd :is(.pf-ln__web a, .pf-ln__web button, .pf-ln__orgs :is(a, button), .pf-ln__mut, .pf-ln__snd):focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 
 @media (max-width: 960px) {
-  .pf-ln__links.has-web .soc { display: none; } .pf-ln__w { display: none; } .pf-ln__p { display: inline; } .pf-ln__web .is-narrow { display: inline; }
+  .pf-ln__links.has-web:not(.is-open) .soc { display: none; } .pf-ln__w { display: none; } .pf-ln__p { display: inline; } .pf-ln__web .is-narrow { display: inline; }
   .is-signed-in .op { --top: var(--hdr-h, 0px); }
   .op.op { padding-top: 0; }
   .is-signed-in:has(.op:not(.is-past)) .mtop::after { content: none; }
@@ -170,7 +172,7 @@
 @media (max-width: 374px) { .op { --av: 72px; --nm: 22px; --nm-m: 19px; --nm-s: 17px; } .pf-hd { column-gap: 12px; } .pf-hd__act { gap: 6px; } }
 /* A tablet's side bar floats, so the picture runs under it to the edge of the screen. */
 @media (min-width: 641px) and (max-width: 960px) { .is-signed-in .pf-bn { --under: 88px; } }
-/* A phone says where else to find them in one line; the rest of the list is one press away, in About. */
+/* A phone says where else to find them in one line; the rest of the list opens under it. */
 @media (max-width: 640px) {
   .pf-ln__links { gap: 0 18px; } .pf-hd__what { gap: 5px; margin-top: 14px; } .pf-hd__conn { margin-top: 18px; } .pf-hd__act { margin-top: 14px; }
 }
@@ -180,8 +182,8 @@
   .op { --av: 124px; --air: 172px; --nm: 32px; --nm-m: 28px; --nm-s: 24px; }
   .pf-hd { column-gap: 28px; grid-template-areas: 'av id' 'av st' 'av wh' 'ac ac'; grid-template-rows: auto auto 1fr; }
   .pf-hd__av { align-self: start; } .pf-hd__id { align-self: end; padding-top: 4px; }
-  .pf-hd__conn { justify-content: flex-start; gap: 8px 28px; margin-top: 14px; }
-  .pf-hd__conn :is(button, .pf-hd__n) { display: flex; align-items: baseline; gap: 6px; }
+  .pf-hd__conn { display: flex; justify-content: flex-start; gap: 8px 28px; margin-top: 14px; }
+  .pf-hd__conn :is(button, .pf-hd__n) { display: flex; width: auto; align-items: baseline; gap: 6px; }
   .pf-hd__conn b { font-size: 16px; } .pf-hd__conn span { font-size: 15px; } .pf-hd__conn i { text-transform: lowercase; }
   .pf-hd__what { align-self: start; margin-top: 14px; }
   .pf-hd__act { margin-top: 28px; }
