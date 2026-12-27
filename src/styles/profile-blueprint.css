@@ -20,7 +20,7 @@ html.is-signed-in:has(.op[data-who]) body::before { content: none; }
 .mp__more summary::-webkit-details-marker, .mp__vf summary::-webkit-details-marker { display: none; }
 .mp__more summary:hover { color: var(--text); background: var(--surface-hover); }
 .mp__more summary:focus-visible, .mp__vf summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.mp__more div { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; min-width: 210px; padding: 6px; }
+.mp__more div { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 210px; padding: 6px; }
 .mp__more button, .mp__more-link { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font: inherit; font-size: var(--fs-sub); text-decoration: none; white-space: nowrap; cursor: pointer; }
 .mp__more button { color: var(--danger); } .mp__more button.mp__more-plain { color: var(--text); }
 .mp__more button:hover, .mp__more-link:hover { background: var(--surface-hover); }
@@ -69,7 +69,7 @@ html:has(.pf[data-embed]) main { margin: 0 !important; padding: 0 !important; }
 @media (hover: hover) { .pf[data-embed='edit'] [data-edit] { cursor: pointer; } .pf[data-embed='edit'] [data-edit]:hover { outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent); outline-offset: 5px; border-radius: var(--r-xs); } }
 
 /* ---------- the four tabs ---------- */
-.pft { position: sticky; top: 0; z-index: 20; margin-top: 28px; }
+.pft { position: sticky; top: 0; z-index: 20; margin-top: 28px; } /* the header's menus stand at 30, above this */
 .pft::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--hdr-h, 0px) * -1) calc(50% - 50vw) 0; background: var(--bg); opacity: 0; pointer-events: none; }
 .pft.is-stuck::before { opacity: 1; }
 .pft__in { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: inset 0 -1px 0 var(--line-faint); }
