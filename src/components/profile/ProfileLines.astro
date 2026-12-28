@@ -1,24 +1,25 @@
 ---
 /**
- * The quiet lines under the words in the profile header: where else to find them, the groups they belong to, who you
- * both know, and the door to everything else (About). It draws what it is given; who may see what is decided in
+ * The quiet lines under the words in the profile header: where else to find them, the groups they belong to and who you
+ * both know. What does not fit in a line opens in place (profile-header.ts). It draws what it is given; who may see what is decided in
  * [handle].astro. `canvas` (the editor's own preview) marks what can be pressed. Styles: profile-top.css.
  */
 import SocialRow from './SocialRow.astro';
 import { socialLinks } from '@/data/socials';
 import { facePic } from '@/lib/person';
 import type { Lines } from '@/lib/profile-header';
-interface Props { v: Lines; canvas?: boolean; about?: boolean }
-const { v, canvas = false, about = false } = Astro.props;
+interface Props { v: Lines; canvas?: boolean }
+const { v, canvas = false } = Astro.props;
 const ed = (k: string) => (canvas ? k : undefined);
 const social = socialLinks(v.links);
 const m = v.mutuals, names = m.people.slice(0, 2);
 const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const lead = v.custom[0], rest = v.custom.length - 1;
+const lead = v.custom[0], others = v.custom.slice(1), rest = others.length;
 ---
-{(lead || social.length > 0 || v.sound || canvas || about) && (
+{(lead || social.length > 0 || v.sound || canvas) && (
   <div class:list={['pf-ln__links', { 'has-web': !!lead }]} data-edit={ed('links')}>
-    {lead && <span class="pf-ln__web"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg><a href={lead.url} target="_blank" rel="noopener nofollow ugc" title={lead.label}>{site(lead.url) || lead.label}</a>{rest + social.length > 0 && <button type="button" class:list={{ 'is-narrow': rest === 0 }} data-sheet-open="pf-about" aria-haspopup="dialog">and {rest > 0 && <i class="pf-ln__w">{rest}</i>}<i class="pf-ln__p">{rest + social.length}</i> more</button>}</span>}
+    {lead && <span class="pf-ln__web"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg><a href={lead.url} target="_blank" rel="noopener nofollow ugc" title={lead.label}>{site(lead.url) || lead.label}</a>{rest + social.length > 0 && <button type="button" class:list={{ 'is-narrow': rest === 0 }} data-ln-more aria-expanded="false">and {rest > 0 && <i class="pf-ln__w">{rest}</i>}<i class="pf-ln__p">{rest + social.length}</i> more</button>}</span>}
+    {others.map((l) => <span class="pf-ln__web pf-ln__x"><a href={l.url} target="_blank" rel="noopener nofollow ugc" title={l.label}>{site(l.url) || l.label}</a></span>)}
     {social.length > 0 && <SocialRow links={v.links} size={20} />}
     {v.sound && (
       <button type="button" class="pf-ln__snd" data-psound={JSON.stringify(v.sound)} aria-label={`Play ${v.sound.title}`} data-edit={ed('sound')}>
@@ -26,13 +27,12 @@ const lead = v.custom[0], rest = v.custom.length - 1;
         <span>{v.sound.title}</span>
       </button>
     )}
-    {about && !canvas && <button type="button" class="pf-ln__about" data-sheet-open="pf-about" aria-haspopup="dialog">About {v.first}</button>}
   </div>
 )}
 {v.orgs.length > 0 && (
   <ul class="pf-ln__orgs" role="list">
-    {v.orgs.slice(0, 2).map((o) => <li data-edit={ed('orgs')}><a class="pf-ln__org" href={o.href}>{o.photo ? <img src={o.photo} alt="" width="20" height="20" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}<span>{o.role + ' '}<b>{o.name}</b></span></a></li>)}
-    {v.orgs.length > 2 && <li><button type="button" data-sheet-open="pf-about" aria-haspopup="dialog">and {v.orgs.length - 2} more</button></li>}
+    {v.orgs.map((o, i) => <li class={i > 1 ? 'pf-ln__x' : undefined} data-edit={ed('orgs')}><a class="pf-ln__org" href={o.href}>{o.photo ? <img src={o.photo} alt="" width="20" height="20" loading="lazy" decoding="async" /> : <i class="st-blank" aria-hidden="true"></i>}<span>{o.role + ' '}<b>{o.name}</b></span></a></li>)}
+    {v.orgs.length > 2 && <li class="pf-ln__m"><button type="button" data-ln-more aria-expanded="false">and {v.orgs.length - 2} more</button></li>}
   </ul>
 )}
 {m.n > 0 && names.length > 0 && (

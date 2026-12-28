@@ -84,6 +84,7 @@ const POST_SELECT = `SELECT o.id, o.user_id, o.body, o.created_at, o.audio_key, 
 /** A post anyone may be shown: up, on a feed, written by a member with a published profile, nobody blocked. */
 const SHOWN = `o.status = 'visible' AND o.on_feed = 1 AND o.repost_post IS NULL AND o.repost_track IS NULL AND p.id IS NOT NULL AND ${NOT_BLOCKED('o.user_id')}`;
 const BEFORE = (a: string, b: string) => `(o.created_at < ${a} OR (o.created_at = ${a} AND o.id < ${b}))`;
+const AFTER = (a: string, b: string) => `(o.created_at > ${a} OR (o.created_at = ${a} AND o.id > ${b}))`;
 const START: Cursor = { at: Number.MAX_SAFE_INTEGER, id: '\uffff' };
 
 const author = (r: MemberRow & { user_id: string; pid: string | null; primary_specialty: string | null }): FeedAuthor =>
@@ -115,20 +116,21 @@ async function hydrate(env: Env, viewer: SessionUser, rows: PostRow[]): Promise<
 const entry = (post: FeedPostView, why = ''): FeedEntry => ({ key: post.id, post, via: null, viaMine: false, why });
 
 /** Posts and reposts from a set of people, newest first: Following, and one member's profile. */
-async function timeline(env: Env, viewer: SessionUser, who: string, binds: unknown[], cur: Cursor, size: number): Promise<FeedPage> {
+async function timeline(env: Env, viewer: SessionUser, who: string, binds: unknown[], cur: Cursor, size: number, /** The ones after the cursor instead: still drawn newest first, and `next` then leads further up. */ newer = false): Promise<FeedPage> {
   const db = env.DB;
   const n = binds.length;
   type Row = MemberRow & { id: string; user_id: string; created_at: number; repost_post: string | null };
   const [{ results }, gone] = await Promise.all([
     db.prepare(`SELECT o.id, o.user_id, o.created_at, o.repost_post, ${MEMBER_COLS} FROM posts o ${MEMBER_JOIN('o.user_id')}
       WHERE o.status = 'visible' AND o.on_feed = 1 AND o.repost_track IS NULL AND p.id IS NOT NULL AND ${NOT_BLOCKED('o.user_id')} AND ${who}
-        AND ${BEFORE('?' + (n + 2), '?' + (n + 3))}
-      ORDER BY o.created_at DESC, o.id DESC LIMIT ${size + 1}`).bind(viewer.id, ...binds, cur.at, cur.id).all<Row>(),
+        AND ${(newer ? AFTER : BEFORE)('?' + (n + 2), '?' + (n + 3))}
+      ORDER BY o.created_at ${newer ? 'ASC' : 'DESC'}, o.id ${newer ? 'ASC' : 'DESC'} LIMIT ${size + 1}`).bind(viewer.id, ...binds, cur.at, cur.id).all<Row>(),
     revokedOwners(env),
   ]);
   const page = results.slice(0, size);
   const last = page[page.length - 1];
   const next = results.length > size && last ? encodeCursor({ at: last.created_at, id: last.id }) : null;
+  if (newer) page.reverse();
   const ids = [...new Set(page.map((r) => r.repost_post ?? r.id))];
   if (!ids.length) return { items: [], next };
   const rows = (await db.prepare(`${POST_SELECT} WHERE ${SHOWN} AND o.id IN (${marks(ids.length, 2)})`).bind(viewer.id, ...ids).all<PostRow>()).results.filter((r) => !gone.has(r.user_id));
@@ -196,23 +198,27 @@ export async function feedPage(env: Env, viewer: SessionUser, tab: FeedTab, curs
   return forYou(env, viewer, cur, t);
 }
 
-/** Where a post stands in its member's own list, and the one that came after it: what a post opened from a profile's grid needs. */
-export async function placeInPosts(env: Env, viewer: SessionUser, ownerId: string, id: string): Promise<{ cursor: string; newer: string | null } | null> {
-  const db = env.DB;
-  const at = await db.prepare("SELECT id, created_at FROM posts WHERE user_id = ?1 AND (id = ?2 OR repost_post = ?2) AND status = 'visible' AND on_feed = 1 ORDER BY id = ?2 DESC LIMIT 1").bind(ownerId, id).first<{ id: string; created_at: number }>();
-  if (!at) return null;
-  const { results } = await db.prepare(`SELECT o.id, o.repost_post FROM posts o WHERE o.user_id = ?1 AND o.status = 'visible' AND o.on_feed = 1 AND o.repost_track IS NULL
-      AND (o.created_at > ?2 OR (o.created_at = ?2 AND o.id > ?3)) ORDER BY o.created_at, o.id LIMIT 4`).bind(ownerId, at.created_at, at.id).all<{ id: string; repost_post: string | null }>();
-  for (const r of results) { const to = r.repost_post ?? r.id; if (await getPostView(env, viewer, to)) return { cursor: encodeCursor({ at: at.created_at, id: at.id }), newer: to }; }
-  return { cursor: encodeCursor({ at: at.created_at, id: at.id }), newer: null };
-}
-
 /** A grid shows more at once than a feed does. */
 export const GRID_PAGE = 24, GRID_MAX = 30;
 /** One member's posts and reposts, newest first: the profile's Posts tab. */
 export async function postsOf(env: Env, viewer: SessionUser, ownerId: string, cursor?: unknown, size: number = FEED.page): Promise<FeedPage> {
   if (!viewer.emailVerified || !(await socialReady(env.DB))) return { items: [], next: null };
   return timeline(env, viewer, 'o.user_id = ?2', [ownerId], decodeCursor(cursor) ?? START, Math.min(GRID_MAX, Math.max(1, size)));
+}
+
+/** The posts after a place in someone's posts: what stands above a post that was opened from their grid. */
+export async function newerPostsOf(env: Env, viewer: SessionUser, ownerId: string, cursor: unknown): Promise<FeedPage> {
+  const cur = decodeCursor(cursor);
+  if (!cur || !viewer.emailVerified || !(await socialReady(env.DB))) return { items: [], next: null };
+  return timeline(env, viewer, 'o.user_id = ?2', [ownerId], cur, FEED.page, true);
+}
+/** Someone's posts from one of them on, that one first (as their own post, else as their repost). Null when it isn't among them. */
+export async function postsFrom(env: Env, viewer: SessionUser, ownerId: string, id: string): Promise<(FeedPage & { newer: string }) | null> {
+  const at = await env.DB.prepare("SELECT id, created_at FROM posts WHERE user_id = ?1 AND (id = ?2 OR repost_post = ?2) AND status = 'visible' AND on_feed = 1 ORDER BY id = ?2 DESC LIMIT 1").bind(ownerId, id).first<{ id: string; created_at: number }>();
+  if (!at) return null;
+  // '~' sorts after every character an id is made of, so the post itself is the first one before the cursor.
+  const page = await timeline(env, viewer, 'o.user_id = ?2', [ownerId], { at: at.created_at, id: at.id + '~' }, FEED.page);
+  return page.items[0]?.post.id === id ? { ...page, newer: encodeCursor({ at: at.created_at, id: at.id }) } : null;
 }
 
 /** What the member saved, most recently saved first. Private to them. */

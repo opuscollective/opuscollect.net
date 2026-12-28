@@ -10,7 +10,7 @@ import Tags from '@/components/profile/edit/Tags.astro';
 import Socials from '@/components/profile/edit/Socials.astro';
 import OnlineKit from '@/components/home/OnlineKit.astro';
 import { statusLabel } from '@/lib/online';
-import { FACT_MAX, LANGUAGES, LOOKING_IDEAS, SECTION_LABEL, TAGLINE_MAX, TEXT_MAX, TOOL_IDEAS, bannerStyle, birthdayLabel, languageName, readerLocale, type SectionKey } from '@/lib/profile-identity';
+import { FACT_MAX, LANGUAGES, LOOKING_IDEAS, SECTION_LABEL, TAGLINE_MAX, TEXT_MAX, TOOL_IDEAS, bannerStyle, languageName, type SectionKey } from '@/lib/profile-identity';
 import { mine as ownIdentity, readIdentity } from '@/server/identity';
 import { membershipsOf } from '@/server/clans';
 import { profileDemos } from '@/server/demos';
@@ -49,8 +49,9 @@ const playable = [
   { group: 'Releases', items: own.filter((x) => x.links.appleMusic || x.links.spotify).map((x) => ({ id: x.id, title: x.title })) },
 ].filter((g) => g.items.length);
 const door: Partial<Record<SectionKey, string>> = { works: '/works/mine', credits: '/works/mine', demos: '/sounds?tab=library', photos: '/account/photos', about: '/works/highlights', connections: '/network', ...(reqReady ? { availability: '/account/availability' } : {}) };
-// The four tabs first, in the order every profile has them; then what stands in the header, Works and About.
+// The four tabs first, in the order every profile has them; then what stands in the header and in Works.
 const order = (['posts', 'works', 'demos', 'credits', 'about', 'photos', 'availability', 'connections', 'collaborators'] as const).filter((k) => k !== 'availability' || reqReady);
+const kept = !!birth || !!(f.hometown || f.tools.length || f.languages.length || f.workingOn || f.lookingFor.length || f.influences.length || f.rotation.length || f.philosophy);
 const status = online?.me.status ? statusLabel(online.me.status) : '';
 const months = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, i, 1)));
 const tag = (v: string) => ({ v, t: v });
@@ -107,24 +108,9 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
             <div class="pe-f" data-row="displayName"><label for="pe-name">Name</label><div class="pe-c"><input class="input" id="pe-name" data-f="displayName" value={p.displayName} maxlength="80" required autocomplete="name" /></div></div>
             <div class="pe-f" data-row="handle"><label for="pe-handle">Username</label><div class="pe-c"><span class="pe-at"><span aria-hidden="true">opuscollect.net/</span><input class="input" id="pe-handle" data-handle value={p.handle} maxlength="30" autocapitalize="off" autocomplete="off" spellcheck="false" /></span></div></div>
             <div class="pe-f pe-f--top" data-row="bio"><label for="pe-bio">Bio</label><div class="pe-c"><textarea class="textarea" id="pe-bio" rows="3" data-f="bio" maxlength="1200" placeholder="Who you are and what you make.">{p.bio}</textarea></div></div>
-            <div class="pe-f pe-f--top" data-row="tagline"><label for="pe-tag">One line</label><div class="pe-c"><textarea class="textarea" id="pe-tag" rows="2" data-f="page.tagline" maxlength={TAGLINE_MAX} placeholder="What you stand for, in a line. It opens your About.">{page.tagline}</textarea></div></div>
+            <div class="pe-f pe-f--top" data-row="tagline"><label for="pe-tag">One line</label><div class="pe-c"><textarea class="textarea" id="pe-tag" rows="2" data-f="page.tagline" maxlength={TAGLINE_MAX} placeholder="What you do, in a line. Shown until you write a bio.">{page.tagline}</textarea></div></div>
             <div class="pe-f" data-row="place"><span class="pe-l">City</span><div class="pe-c" data-place="placeId"><PlaceSelect selected={p.placeId} required /></div><Vis k="location" a={vis.location} name="City" /></div>
             <div class="pe-f" data-row="now-in"><span class="pe-l">Right now in</span><div class="pe-c" data-place="page.away"><PlaceSelect name="away" selected={page.away} placeholder="Away from home? Add the city" /></div></div>
-            <div class="pe-f" data-row="hometown"><span class="pe-l">Hometown</span><div class="pe-c" data-place="facts.hometown"><PlaceSelect name="hometown" selected={f.hometown} placeholder="Where you’re from" /></div><Vis k="hometown" a={vis.hometown} name="Hometown" /></div>
-            <div class="pe-f pe-f--top" data-row="birth">
-              <span class="pe-l" id="pe-b">Birthday</span>
-              <div class="pe-c" role="group" aria-labelledby="pe-b">
-                <div class="pe-birth" data-birth>
-                  <select class="input" data-b="month" aria-label="Month"><option value="">Month</option>{months.map((m, i) => <option value={i + 1} selected={birth?.month === i + 1}>{m}</option>)}</select>
-                  <input class="input" data-b="day" aria-label="Day" inputmode="numeric" maxlength="2" placeholder="Day" value={birth?.day ?? ''} autocomplete="off" />
-                  <input class="input" data-b="year" aria-label="Year, optional" inputmode="numeric" maxlength="4" placeholder="Year" value={birth?.year ?? ''} autocomplete="off" />
-                </div>
-                <small class="pe-hint">Private. The year is optional and is never shown.</small>
-              </div>
-            </div>
-            <div class="pe-f pe-f--sw" data-row="age" data-needs="year" hidden={!birth?.year}><span class="pe-l">Show my age</span><Vis k="age" a={vis.age} name="Age" /></div>
-            <div class="pe-f pe-f--sw" data-row="birthday" data-needs="birth" hidden={!birth}><span class="pe-l">Show my birthday<small data-b-say>{birth ? birthdayLabel(birth, readerLocale(Astro.request.headers.get('accept-language'))) : ''}</small></span><Vis k="birthday" a={vis.birthday} name="Birthday" /></div>
-            <p class="pe-hint pe-warn" data-implied hidden={!id.yearImplied}>With both on, people can work out the year you were born.</p>
           </div>
         </section>
 
@@ -134,8 +120,6 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
             <div class="pe-f" data-row="roles"><button type="button" class="pe-row" data-sheet-open="spec-sheet"><span class="pe-l">Roles</span><b data-spec-summary></b><Fragment set:html={GO} /></button></div>
             <div class="pe-f" data-row="genres" hidden={!music}><button type="button" class="pe-row" data-sheet-open="genre-sheet"><span class="pe-l">Genres</span><b data-genre-summary></b><Fragment set:html={GO} /></button><Vis k="genres" a={vis.genres} name="Genres" /></div>
             <div class="pe-f pe-f--top" data-row="since"><span class="pe-l">Creating since</span><div class="pe-c"><SinceRow since={page.since} /></div><Vis k="since" a={vis.since} name="Creating since" /></div>
-            <div class="pe-f" data-row="tools"><span class="pe-l">Tools</span><div class="pe-c"><Tags name="tools" label="Tools" values={f.tools.map(tag)} max={FACT_MAX.tools} len={TEXT_MAX.tag} ideas={TOOL_IDEAS.map(tag)} placeholder="Ableton, a 1073, a Leica" /></div><Vis k="tools" a={vis.tools} name="Tools" /></div>
-            <div class="pe-f" data-row="languages"><span class="pe-l">Languages</span><div class="pe-c"><Tags name="languages" label="Languages" values={f.languages.map((v) => ({ v, t: languageName(v) }))} max={FACT_MAX.languages} len={40} ideas={LANGUAGES.map((v) => ({ v, t: languageName(v) }))} closed placeholder="Add a language" /></div><Vis k="languages" a={vis.languages} name="Languages" /></div>
             <div class="pe-f" data-row="orgs"><a class="pe-row" href="/clans/mine"><span class="pe-l">Groups</span><b>{groups.length ? groups.map((g) => g.clan.name).join(', ') : 'Add a band, label or company'}</b><Fragment set:html={GO} /></a><Vis k="orgs" a={vis.orgs} name="Groups" /></div>
           </div>
         </section>
@@ -145,17 +129,6 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
           <div class="pe-list">
             {online?.me.canSet && <div class="pe-f" data-row="status"><button type="button" class="pe-row" data-sheet-open="on-status"><span class="pe-l">Status</span><b data-status-say>{status || 'Set a status'}</b><Fragment set:html={GO} /></button></div>}
             {reqReady && <div class="pe-f" data-row="availability"><a class="pe-row" href="/account/availability"><span class="pe-l">Availability</span><b>Hours and session types</b><Fragment set:html={GO} /></a></div>}
-            <div class="pe-f" data-row="workingOn"><label for="pe-wo">Working on</label><div class="pe-c"><input class="input" id="pe-wo" data-f="facts.workingOn" maxlength={TEXT_MAX.workingOn} value={f.workingOn} placeholder="A five-song EP" /></div><Vis k="workingOn" a={vis.workingOn} name="Working on" /></div>
-            <div class="pe-f" data-row="lookingFor"><span class="pe-l">Looking for</span><div class="pe-c"><Tags name="lookingFor" label="Looking for" values={f.lookingFor.map(tag)} max={FACT_MAX.lookingFor} len={TEXT_MAX.tag} ideas={LOOKING_IDEAS.map(tag)} placeholder="Vocalists, studio time" /></div><Vis k="lookingFor" a={vis.lookingFor} name="Looking for" /></div>
-          </div>
-        </section>
-
-        <section class="pe-g" aria-labelledby="pe-taste">
-          <h2 class="pe-h" id="pe-taste">What moves you</h2>
-          <div class="pe-list">
-            <div class="pe-f" data-row="influences"><span class="pe-l">Influences</span><div class="pe-c"><Tags name="influences" label="Influences" values={f.influences.map(tag)} max={FACT_MAX.influences} len={TEXT_MAX.tag} placeholder="Who shaped you" /></div><Vis k="influences" a={vis.influences} name="Influences" /></div>
-            <div class="pe-f" data-row="rotation"><span class="pe-l">In rotation</span><div class="pe-c"><Tags name="rotation" label="In rotation" values={f.rotation.map(tag)} max={FACT_MAX.rotation} len={TEXT_MAX.song} placeholder="Songs you can’t stop playing" /></div><Vis k="rotation" a={vis.rotation} name="In rotation" /></div>
-            <div class="pe-f" data-row="philosophy"><label for="pe-ph">In your words</label><div class="pe-c"><input class="input" id="pe-ph" data-f="facts.philosophy" maxlength={TEXT_MAX.philosophy} value={f.philosophy} placeholder="How you work, in one line" /></div><Vis k="philosophy" a={vis.philosophy} name="In your words" /></div>
           </div>
         </section>
 
@@ -182,7 +155,6 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
           <div class="pe-list pe-list--tight">
             <div class="pe-f pe-f--sw"><span class="pe-l">Number of works</span><Vis k="worksCount" a={vis.worksCount} name="Number of works" /></div>
             <div class="pe-f pe-f--sw"><span class="pe-l">Followers and following</span><Vis k="followers" a={vis.followers} name="Followers and following" /></div>
-            <div class="pe-f pe-f--sw"><span class="pe-l">On Opus since</span><Vis k="joined" a={vis.joined} name="On Opus since" /></div>
           </div>
         </section>
 
@@ -193,6 +165,33 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
           <button type="button" class="pe-txt" data-add-link>Add your own link</button>
           <div class="pe-list"><div class="pe-f"><a class="pe-row" href="/account/connected"><span class="pe-l">Connected accounts</span><b></b><Fragment set:html={GO} /></a></div></div>
         </section>
+
+        {/* About left the profile (Bogo 2026-12-26). What someone wrote there is theirs: kept, unseen, and still theirs to change or clear. */}
+        <details class="pe-g pe-kept" hidden={!kept}>
+          <summary><h2 class="pe-h">Not on your profile</h2><Fragment set:html={GO} /></summary>
+          <p class="pe-hint">What you wrote for About. It’s saved, and only you can see it.</p>
+          <div class="pe-list">
+                <div class="pe-f pe-f--top" data-row="birth" hidden={!birth}>
+                  <span class="pe-l" id="pe-b">Birthday</span>
+                  <div class="pe-c" role="group" aria-labelledby="pe-b">
+                    <div class="pe-birth" data-birth>
+                      <select class="input" data-b="month" aria-label="Month"><option value="">Month</option>{months.map((m, i) => <option value={i + 1} selected={birth?.month === i + 1}>{m}</option>)}</select>
+                      <input class="input" data-b="day" aria-label="Day" inputmode="numeric" maxlength="2" placeholder="Day" value={birth?.day ?? ''} autocomplete="off" />
+                      <input class="input" data-b="year" aria-label="Year, optional" inputmode="numeric" maxlength="4" placeholder="Year" value={birth?.year ?? ''} autocomplete="off" />
+                    </div>
+                    <small class="pe-hint">Private. Nobody else ever sees it.</small>
+                  </div>
+                </div>
+                <div class="pe-f" data-row="hometown" hidden={!f.hometown}><span class="pe-l">Hometown</span><div class="pe-c" data-place="facts.hometown"><PlaceSelect name="hometown" selected={f.hometown} placeholder="Where you’re from" /></div></div>
+                <div class="pe-f" data-row="tools" hidden={!f.tools.length}><span class="pe-l">Tools</span><div class="pe-c"><Tags name="tools" label="Tools" values={f.tools.map(tag)} max={FACT_MAX.tools} len={TEXT_MAX.tag} ideas={TOOL_IDEAS.map(tag)} placeholder="Ableton, a 1073, a Leica" /></div></div>
+                <div class="pe-f" data-row="languages" hidden={!f.languages.length}><span class="pe-l">Languages</span><div class="pe-c"><Tags name="languages" label="Languages" values={f.languages.map((v) => ({ v, t: languageName(v) }))} max={FACT_MAX.languages} len={40} ideas={LANGUAGES.map((v) => ({ v, t: languageName(v) }))} closed placeholder="Add a language" /></div></div>
+                <div class="pe-f" data-row="workingOn" hidden={!f.workingOn}><label for="pe-wo">Working on</label><div class="pe-c"><input class="input" id="pe-wo" data-f="facts.workingOn" maxlength={TEXT_MAX.workingOn} value={f.workingOn} placeholder="A five-song EP" /></div></div>
+                <div class="pe-f" data-row="lookingFor" hidden={!f.lookingFor.length}><span class="pe-l">Looking for</span><div class="pe-c"><Tags name="lookingFor" label="Looking for" values={f.lookingFor.map(tag)} max={FACT_MAX.lookingFor} len={TEXT_MAX.tag} ideas={LOOKING_IDEAS.map(tag)} placeholder="Vocalists, studio time" /></div></div>
+                <div class="pe-f" data-row="influences" hidden={!f.influences.length}><span class="pe-l">Influences</span><div class="pe-c"><Tags name="influences" label="Influences" values={f.influences.map(tag)} max={FACT_MAX.influences} len={TEXT_MAX.tag} placeholder="Who shaped you" /></div></div>
+                <div class="pe-f" data-row="rotation" hidden={!f.rotation.length}><span class="pe-l">In rotation</span><div class="pe-c"><Tags name="rotation" label="In rotation" values={f.rotation.map(tag)} max={FACT_MAX.rotation} len={TEXT_MAX.song} placeholder="Songs you can’t stop playing" /></div></div>
+                <div class="pe-f" data-row="philosophy" hidden={!f.philosophy}><label for="pe-ph">In your words</label><div class="pe-c"><input class="input" id="pe-ph" data-f="facts.philosophy" maxlength={TEXT_MAX.philosophy} value={f.philosophy} placeholder="How you work, in one line" /></div></div>
+          </div>
+        </details>
       </form>
     </div>
   </section>

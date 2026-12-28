@@ -43,7 +43,7 @@ while (jobs.length) await Promise.all(jobs.splice(0, 4).map((f) => f()));
   await p.reload(); await p.waitForTimeout(400); ok('put back', (await p.locator('[data-avail-label]').innerText()) !== 'By inquiry');
   await p.locator('.pf-hd__conn button', { hasText: 'Work' }).click(); await p.waitForTimeout(300);
   ok('Works opens the Works tab', (await p.locator('button[data-tab="works"]').getAttribute('aria-selected')) === 'true');
-  ok('the four numbers, in order', /Works?[\s\S]*Followers?[\s\S]*Following[\s\S]*Connections?/.test(await p.locator('.pf-hd__conn').innerText()));
+  ok('the three numbers, in order', /Works?[\s\S]*Followers?[\s\S]*Connections?/.test(await p.locator('.pf-hd__conn').innerText()));
   await p.evaluate(() => scrollTo({ top: 600, behavior: 'instant' })); await p.waitForTimeout(300); ok('the page dissolves behind the controls once the picture has gone', await p.evaluate(() => document.querySelector('.op').classList.contains('is-past')));
   await p.context().close();
 }
