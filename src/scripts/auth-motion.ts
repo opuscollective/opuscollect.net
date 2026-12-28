@@ -17,7 +17,7 @@ export function step(root: HTMLElement | null, change: () => void) {
   // A step taken in the middle of another starts from what the eye sees now.
   main.querySelectorAll<HTMLElement>(`${STAYS}, ${SAID}`).forEach((e) => { if (seen(e)) { at.set(e, e.getBoundingClientRect()); if (e.matches(SAID)) words.set(e, e.textContent ?? ''); } });
   const ghosts = new Map<Element, HTMLElement>();
-  words.forEach((_, e) => { const g = e.cloneNode(true) as HTMLElement; g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); g.removeAttribute('id'); ghosts.set(e, g); });
+  words.forEach((_, e) => { const g = e.cloneNode(true) as HTMLElement; [g, ...g.querySelectorAll('*')].forEach((x) => [...x.attributes].forEach((a) => { if (/^(id$|name$|data-(?!astro))/.test(a.name)) x.removeAttribute(a.name); })); ghosts.set(e, g); });
   change();
   const box = pane.getBoundingClientRect(), k = box.width / (pane.offsetWidth || 1); // a large monitor draws the form a size up
   const run = (e: Element, frames: Keyframe[], ms: number, delay = 0) => e.animate(frames, { duration: ms, delay, easing: EASE, fill: 'backwards' });
