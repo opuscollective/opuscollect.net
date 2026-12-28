@@ -3,6 +3,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getMyProfile } from '@/server/profiles';
 import { listMyReleases } from '@/server/releases';
+import WhenPicker from '@/components/ui/WhenPicker.astro';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -39,10 +40,7 @@ const ready = profile?.status === 'published' && user.emailVerified;
               {works.map((w) => <option value={w.id} selected={w.id === work}>{w.title}{w.status === 'draft' ? ' (draft)' : ''}</option>)}
             </select>
           </label>
-          <div class="grid-2">
-            <label class="field"><span>Date *</span><input class="input" type="date" name="date" required /></label>
-            <label class="field"><span>Start time *</span><input class="input" type="time" name="time" required /><small data-tz-note></small></label>
-          </div>
+          <div class="field"><span>Starts</span><WhenPicker label="Starts" end={null} /></div>
           <label class="field"><span>A line for the party page</span><input class="input" name="note" maxlength="280" placeholder="First listen. Two years in the making." /></label>
           <label class="check"><input type="checkbox" name="showOnMap" checked /><span>Show the party in World on {profile?.placeId ? 'my city' : 'the map'}. Only the city is shown.</span></label>
           <div data-status class="form-status"></div>
@@ -55,19 +53,18 @@ const ready = profile?.status === 'published' && user.emailVerified;
 </BaseLayout>
 
 <script>
+  import { mountWhen } from '@/scripts/when';
   import { bindForm, values } from '@/scripts/form';
   const form = document.querySelector<HTMLFormElement>('[data-party-new]');
   if (form) {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    form.querySelector('[data-tz-note]')!.textContent = `Your time (${tz.replace(/_/g, ' ')}). Everyone sees it in their own.`;
-    const date = form.querySelector<HTMLInputElement>('[name="date"]')!;
-    const d = new Date();
-    date.min = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    // Chosen in the host's own time; everyone sees the party in theirs.
+    const when = mountWhen(form.querySelector('[data-when-picker]')!, { startOnly: true });
     bindForm(form, {
       url: '/api/parties',
       body: (f) => {
         const v = values(f) as Record<string, string>;
-        return { releaseId: v.releaseId, note: v.note, showOnMap: v.showOnMap, timezone: tz, startsAt: v.date && v.time ? new Date(`${v.date}T${v.time}`).getTime() : null };
+        return { releaseId: v.releaseId, note: v.note, showOnMap: v.showOnMap, timezone: tz, startsAt: when.start() };
       },
       busyLabel: 'Scheduling…',
       onSuccess: (d) => { location.href = String(d.href); },

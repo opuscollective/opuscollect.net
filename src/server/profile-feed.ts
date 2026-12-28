@@ -4,7 +4,9 @@
  * Nothing is written and nothing is invented; a source whose table is missing is simply skipped.
  */
 import { EVENTS_ENABLED } from '@/lib/features';
-import { RELEASE_KINDS, roleLabel, type ReleaseKind } from '@/data/music';
+import { roleLabel, type ReleaseKind } from '@/data/music';
+import { workKind } from '@/lib/mediums';
+import { mediumsReady } from './schema';
 import { mediaUrl } from '@/server/profiles';
 
 export type FeedKind = 'work' | 'credit' | 'group' | 'party' | 'event';
@@ -27,11 +29,12 @@ export interface FeedItem {
 const safe = async <T>(run: () => Promise<T[]>): Promise<T[]> => { try { return await run(); } catch { return []; } };
 
 export async function profileFeed(db: D1Database, userId: string, profileId: string, limit = 8, t = Date.now()): Promise<FeedItem[]> {
+  const med = (await mediumsReady(db)) ? 'medium' : "'' AS medium";
   const [works, credits, groups, parties, events] = await Promise.all([
     safe(async () => (await db.prepare(
-      `SELECT id, title, kind, cover_key, coalesce(published_at, created_at) AS at FROM releases
+      `SELECT id, title, kind, ${med}, cover_key, coalesce(published_at, created_at) AS at FROM releases
        WHERE owner_user_id = ? AND status = 'published' ORDER BY at DESC LIMIT ?`).bind(userId, limit)
-      .all<{ id: string; title: string; kind: ReleaseKind; cover_key: string | null; at: number }>()).results),
+      .all<{ id: string; title: string; kind: ReleaseKind; medium: string | null; cover_key: string | null; at: number }>()).results),
     safe(async () => (await db.prepare(
       `SELECT r.id, r.title, r.cover_key, group_concat(DISTINCT c.role) AS roles, max(coalesce(c.responded_at, c.created_at)) AS at
        FROM release_credits c JOIN releases r ON r.id = c.release_id
@@ -56,7 +59,7 @@ export async function profileFeed(db: D1Database, userId: string, profileId: str
   ]);
 
   const items: FeedItem[] = [
-    ...works.map((w): FeedItem => ({ kind: 'work', label: 'New ' + (w.kind === 'ep' ? 'EP' : (RELEASE_KINDS[w.kind] ?? 'work').toLowerCase()), title: w.title, sub: '', href: `/r/${w.id}`, image: mediaUrl(w.cover_key), round: false, at: w.at, upcoming: false })),
+    ...works.map((w): FeedItem => ({ kind: 'work', label: 'New ' + (w.kind === 'ep' && !w.medium ? 'EP' : workKind(w).toLowerCase()), title: w.title, sub: '', href: `/r/${w.id}`, image: mediaUrl(w.cover_key), round: false, at: w.at, upcoming: false })),
     ...credits.map((c): FeedItem => ({ kind: 'credit', label: 'Credit', title: c.title, sub: (c.roles ? c.roles.split(',') : []).map(roleLabel).slice(0, 2).join(', '), href: `/r/${c.id}`, image: mediaUrl(c.cover_key), round: false, at: c.at, upcoming: false })),
     ...groups.map((g): FeedItem => ({ kind: 'group', label: 'Joined', title: g.display_name, sub: 'Group', href: `/c/${g.handle}`, image: mediaUrl(g.photo_key), round: true, at: g.at, upcoming: false })),
     ...parties.map((p): FeedItem => ({ kind: 'party', label: p.status === 'live' ? 'Live now' : 'Listening party', title: p.title, sub: p.status === 'live' ? 'Listening party' : '', href: `/party/${p.id}`, image: mediaUrl(p.cover_key), round: false, at: p.starts_at, upcoming: p.status === 'scheduled' && p.starts_at > t })),

@@ -1,0 +1,39 @@
+---
+/**
+ * One demonstration of the Motion Playground on its own page: ?d=<demonstration> &c=<settings> &t=dark|light &x=<speed>
+ * &e=0 without the effect. The playground shows this page in its frames; opened alone it is the full-size view.
+ * It wears the look Bogo chose, so motion is judged on the surfaces it will live on. Example content only: nothing here
+ * reads or writes a member's data. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/messages.css';
+import '@/styles/lab/identity-frame.css';
+import '@/styles/lab/motion-stage.css';
+import { demoOf } from '@/lib/motion-lab';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c');
+const theme = Astro.url.searchParams.get('t') === 'light' ? 'light' : 'dark';
+const demo = demoOf(Astro.url.searchParams.get('d'));
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>{demo.name} · Opus motion</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+    <script is:inline>if (parent !== window) document.documentElement.dataset.framed = '';</script>
+  </head>
+  <body class="il-page">
+    <main data-stage></main>
+    <button class="btn-app btn-app--ghost btn-app--sm il-replay" type="button" data-stage-play>Replay</button>
+    <p class="sr-only" role="status" data-stage-say></p>
+    <script>import '@/scripts/lab/motion/stage';</script>
+  </body>
+</html>

@@ -113,6 +113,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   </section>
 </BaseLayout>
 <script>
+  import { copyWith } from '@/scripts/interact/small';
   import { values } from '@/scripts/form';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
   const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -125,7 +126,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
     try { await navigator.clipboard.writeText(d.link); } catch { /* shown in the list */ }
     location.reload();
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500); } catch { window.opusToast?.('Couldn’t copy. Select the link in the list instead.', { error: true }); } }));
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => void copyWith(b, b.dataset.copy!)));
   document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
   document.querySelectorAll<HTMLButtonElement>('[data-member-end]').forEach((b) => b.addEventListener('click', async () => {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End access?'; return; }

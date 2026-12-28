@@ -1,0 +1,16 @@
+---
+/** Settings as grouped rows: the shared `.rows`, `.rowi`, switch and field. */
+import { NAV_ICONS } from '@/data/site';
+const G = [['Account', [['user', 'Edit profile', ''], ['shield', 'Profile visibility', 'Published'], ['link', 'Connected accounts', '']]], ['Your work', [['disc', 'Works', ''], ['studios', 'Studios', ''], ['services', 'Services', '']]]] as const;
+const go = 'M9 5l7 7-7 7';
+---
+<section class="app"><div class="pg pg--read">
+  <header class="pg-head"><div><h1 class="pg-title">Settings</h1></div></header>
+  <div class="tabs" role="tablist" aria-label="Sections">{['Account', 'Your work', 'Preferences', 'About'].map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i ? 'false' : 'true'} data-lab-seg>{x}</button>)}</div>
+  {G.map(([h, rows]) => <><h2 class="lab-h">{h}</h2><ul class="rows" role="list">{rows.map(([ic, a, b]) => <li><a class="rowi" href="#"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[ic] ?? NAV_ICONS.link} /><span class="rowi__t"><b>{a}</b>{b && <small>{b}</small>}</span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d={go} /></svg></a></li>)}</ul></>)}
+  <h2 class="lab-h">Preferences</h2>
+  <ul class="rows" role="list">
+    {[['bell', 'Email me when someone is waiting', '', true], ['presence', 'Show when I’m online', 'Off makes you invisible.', true], ['presence', 'Share what I’m listening to', '', false]].map(([ic, a, b, on]) => <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[ic as string]} /><span class="rowi__t"><b>{a}</b>{b && <small>{b}</small>}</span><span class="sw"><input type="checkbox" checked={on as boolean} /><i aria-hidden="true"></i></span></label></li>)}
+  </ul>
+</div></section>
+<script>document.querySelectorAll<HTMLElement>('[data-lab-seg]').forEach((b) => b.addEventListener('click', () => b.parentElement!.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)))));</script>

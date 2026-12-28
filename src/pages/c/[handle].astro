@@ -11,7 +11,7 @@ import { clanAdmins, GROUP_TYPES, ROLE_SUGGESTIONS, clanWorks, eligibleWorks, ge
 import { listHostedEvents } from '@/server/events';
 import { groupUpcoming, isGroupMember } from '@/server/group-chat';
 import { getMyProfile, mediaUrl } from '@/server/profiles';
-import { RELEASE_KINDS } from '@/data/music';
+import { workKind } from '@/lib/mediums';
 import { GROUP_SECTIONS, getPageConfig } from '@/server/page-config';
 import { profileReleases } from '@/server/releases';
 import '@/styles/app.css';
@@ -110,7 +110,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           </a>
         )}
         <div class="cl__actions">
-          {chatMember && <button class="btn-app" type="button" data-open-messages="group" data-group-id={clan.id}>Group chat</button>}
+          {chatMember && <a class="btn-app" href={'/messages/g/' + clan.id}>Group chat</a>}
           {admin && <a class="btn-app btn-app--ghost" href="#manage" data-open="manage">Manage</a>}
           {admin && <a class="btn-app btn-app--ghost" href={`/account/page?group=${clan.handle}`}>Customize page</a>}
           <button class="cl__quiet" type="button" data-share>Share</button>
@@ -153,7 +153,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           <li><a class="cl-w" href={`/r/${w.id}`}>
             <span class="cl-w__cover" style={w.cover ? `background-image:url(${w.cover})` : ''}></span>
             <b>{w.title}</b>
-            <small>{[RELEASE_KINDS[w.kind as keyof typeof RELEASE_KINDS], w.released ? w.releaseDate?.slice(0, 4) : 'Coming'].filter(Boolean).join(' · ')}</small>
+            <small>{[workKind(w), w.released ? w.releaseDate?.slice(0, 4) : 'Coming'].filter(Boolean).join(' · ')}</small>
           </a>{admin && <button type="button" class="cl-w__rm" data-unlink-work={w.id}>Remove from page</button>}</li>
         ))}</ul>
       </section>
@@ -264,7 +264,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           <p class="dim">Pick Works to show on the page.</p>
           {eligible.length ? (
             <div class="cl-works">{eligible.map((w) => (
-              <label><input type="checkbox" data-link-work={w.id} /> {w.title} <small>{[w.artist, RELEASE_KINDS[w.kind as keyof typeof RELEASE_KINDS], w.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</small></label>
+              <label><input type="checkbox" data-link-work={w.id} /> {w.title} <small>{[w.artist, workKind(w), w.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</small></label>
             ))}</div>
           ) : <p class="cl__empty" style="margin-top:12px">No Works to add yet.</p>}
         </div>
@@ -289,6 +289,8 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
 
 <script>
   import { askSheet } from '@/scripts/confirm-sheet';
+  import { glide } from '@/lib/motion';
+  import { copyWith } from '@/scripts/interact/small';
   import { watchLive } from '@/scripts/live-status';
   watchLive();
   // A confirmation is a sheet, never a browser dialog.
@@ -318,7 +320,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
     if (!t) return;
     ev.preventDefault();
     if (t instanceof HTMLDetailsElement) t.open = true;
-    t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    t.scrollIntoView({ behavior: glide(), block: 'start' });
   }));
   const inviteUrl = root.querySelector<HTMLInputElement>('[data-invite-url]');
   if (inviteUrl) {
@@ -373,7 +375,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
           box.innerHTML = '<b></b><div class="cl-link" style="margin-top:10px"><input class="input" readonly /><button class="btn-app" type="button">Copy</button></div><p style="margin:8px 0 0;font-size:13px">Send this to them. It works once, for this spot. Their spot stays private until they accept.</p>';
           box.querySelector('b')!.textContent = `Invite link for ${String(d.name)}`;
           const inp = box.querySelector('input')!; inp.value = String(d.link);
-          box.querySelector('button')!.addEventListener('click', async () => { inp.select(); try { await navigator.clipboard.writeText(inp.value); } catch { document.execCommand('copy'); } box.querySelector('button')!.textContent = 'Copied'; });
+          box.querySelector('button')!.addEventListener('click', () => { inp.select(); void copyWith(box.querySelector('button'), inp.value); });
           add.querySelector('.form-status')!.replaceWith(box);
           add.reset();
           box.insertAdjacentHTML('afterend', '<div class="row field--wide"><button class="btn-app btn-app--ghost" type="button" data-done>Done</button></div>');
@@ -396,7 +398,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         const row = document.createElement('div'); row.className = 'cl-link';
         row.innerHTML = '<input class="input" readonly /><button class="btn-app" type="button">Copy</button>';
         const inp = row.querySelector('input')!; inp.value = String(d.link);
-        row.querySelector('button')!.addEventListener('click', async () => { try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand('copy'); } row.querySelector('button')!.textContent = 'Copied'; });
+        row.querySelector('button')!.addEventListener('click', () => void copyWith(row.querySelector('button'), inp.value));
         li.append(row);
       } catch (e) { say((e as Error).message); }
     });

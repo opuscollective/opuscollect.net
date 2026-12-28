@@ -1,5 +1,7 @@
 # Sessions and Discord audit (2026-12-15)
 
+Superseded in part by `sessions-studio.md` (2026-12-25).
+
 Thread "Fix Sessions and live presence". Bogo's briefs of 2026-12-15: the Sessions functional audit and "Live Presence, Session Awareness & Discord Integration".
 
 ## What was tested, and how

@@ -1,0 +1,39 @@
+---
+/** Sounds, Explore: the page's own search, type tiles and cards with example sounds. */
+import { FACES, posts } from '@/data/lab/identity';
+import { playerHtml } from '@/lib/demos';
+import { SOUND_KINDS } from '@/lib/sounds';
+import { soundGlyph } from '@/lib/sound-glyphs';
+import { soundArtUrl } from '@/lib/sound-art';
+import night from '@/assets/lab/audio/night.mp3';
+import '@/styles/demos.css';
+import '@/styles/sounds.css';
+const peaks = posts(0, night)[0]!.post.audio!.peaks ?? [];
+const SOUNDS = [['Late Night (rough)', 'Dre Halston', 'Unfinished song', 'Needs vocals', FACES[0]!], ['Scenic, first take', 'Bogo', 'Unfinished song', '92 BPM · A minor', '/images/scenic-cover.jpg'], ['Glass drums', 'Theo Marsh', 'Drum loop', '140 BPM', soundArtUrl('drum-loop', 'glass')], ['Open verse, second half', 'Maya Okafor', 'Open verse', 'Needs a songwriter', soundArtUrl('open-verse', 'verse')], ['Amazing (alt mix)', 'Bogo', 'Remix opportunity', '118 BPM', '/images/amazing-cover.jpg'], ['Rhodes in the hall', 'Jules Tran', 'Melodic loop', '76 BPM · E♭ major', soundArtUrl('melodic-loop', 'rhodes')]] as const;
+---
+<section class="app">
+  <div class="pg dm snd">
+    <header class="pg-head"><h1 class="pg-title">Sounds</h1><div class="pg-acts"><button class="btn-app" type="button">Upload</button></div></header>
+    <form class="snd-find" role="search"><label class="snd-find__f"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" placeholder="Search sounds" aria-label="Search sounds" /></label></form>
+    <nav class="tabs" aria-label="Sounds"><a class="tabs__tab" href="#" aria-current="page">Explore</a><a class="tabs__tab" href="#">Your library</a></nav>
+    <ul class="shelf snd-types" role="list" aria-label="Types">
+      <li><a class="snd-tile" href="#" aria-current="true"><span class="snd-tile__g" set:html={soundGlyph('all')}></span><span>All</span></a></li>
+      {SOUND_KINDS.slice(0, 6).map((k) => <li><a class="snd-tile" href="#"><span class="snd-tile__g" set:html={soundGlyph(k.key)}></span><span>{k.plural}</span></a></li>)}
+    </ul>
+    <ul class="dmo dmo--even snd-cards" role="list">
+      {SOUNDS.map(([title, by, kind, line, art], i) => (
+        <li class="dmc snd-card">
+          <div class="snd-card__h">
+            <a class="snd-card__art" href="#" style={'background-image:url("' + art + '")'} aria-label={'Open ' + title} tabindex="-1"></a>
+            <div class="snd-card__b"><a class="dmc__t" href="#">{title}</a><p class="snd-card__by">{by} · {kind}</p><p class="snd-card__m">{line}</p></div>
+          </div>
+          <Fragment set:html={playerHtml({ src: night, title, by, ms: 24_000, peaks: peaks.slice(i * 9).concat(peaks.slice(0, i * 9)), size: 'sm' })} />
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+<script>
+  import { initPlayers } from '@/scripts/demo-player';
+  initPlayers();
+</script>

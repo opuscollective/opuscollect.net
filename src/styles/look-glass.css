@@ -1,0 +1,122 @@
+/* Opus Glass on the app (Bogo 2026-12-25; docs/material-system.md). The materials are material.css; this sheet says what is
+   made of them, and is served last, after look.css and look-rail.css (src/server/look-sheet.ts), so it is the one place
+   where the finish of Opus is decided. LOOK_ENABLED = false takes it away with the rest of the look. */
+:is(html[data-look], #_) {
+  --glass-r: 20px;
+  /* A group on the page is a thin pane of light over whatever is behind it, not a slab of its own grey. */
+  --fill: var(--pane); --fill-2: var(--pane-2);
+  --tab-on: var(--glass-lens); --tab-shadow: var(--glass-lens-edge); --tab-h: 32px; --tab-r: 16px;
+  --sig-lens: var(--glass-lens); --sig-lens-edge: var(--glass-lens-edge);
+  --lk-blurs: var(--glass-fx);
+  &[data-theme='dark'] { --glass-tint: #17171a; }
+  &[data-theme='light'] { --glass-tint: #ffffff; }
+
+  /* ---------- groups and pictures ---------- */
+  & :is(.panel, .fa, .fr, .qa-tile, .qa-home__l .qa-it, .rows:not(.rows--plain), .sact) { box-shadow: var(--pane-edge); }
+  & .pf-art, & :is(.fa__cover, .pdock__cover, .pnow__cover, .hj-t__pic, .dx-t) { box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .1); }
+  /* Anything that overlaps another picture must stay whole. */
+  & .st-blank { background-color: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+
+  /* ---------- actions ---------- */
+  & :is(.btn-app--soft, .btn-app--ghost) { background: var(--pane-2); border-color: transparent; box-shadow: var(--pane-edge); }
+  & .btn-app--ghost { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); }
+  & :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .px-btn--solid) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 1px 2px rgb(0 0 0 / .18); }
+  &[data-theme='light'] :is(.btn-app:not(.btn-app--ghost, .btn-app--soft, .btn-app--danger, .btn-app--quiet), .px-btn--solid) { box-shadow: inset 0 .5px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(20 20 30 / .14); }
+  & .btn-app:disabled:not([data-busy]) { background: var(--pane-2); box-shadow: none; }
+  @media (hover: hover) { & :is(.btn-app--ghost, .btn-app--soft):hover { background: color-mix(in srgb, var(--text) 13%, transparent); } }
+  & .dv-chip { background: var(--pane); border-color: transparent; box-shadow: var(--pane-edge); }
+  & .dv-chip[aria-pressed='true'], & .chip input:checked + span { background: var(--lk-main); color: var(--lk-main-ink); box-shadow: none; }
+
+  /* ---------- fields ---------- */
+  & :is(.input, .select, .textarea, .ms-find, .rsp__find, .dx-find), & :is(.sheet, .panel, .state) :is(.input, .select, .textarea) { background: var(--pane-2); box-shadow: var(--pane-edge); }
+  & :is(.input, .select, .textarea):focus { background: var(--pane-2); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text) 46%, transparent); }
+
+  & .snd-find { background: none; } & .snd-find__f { background: var(--pane-2); box-shadow: var(--pane-edge); }
+
+  /* ---------- tabs: a slim channel in the page, and one piece of glass that travels in it ---------- */
+  &[data-lk-tabs='track'] { --tab-on: var(--glass-lens); --tab-shadow: var(--glass-lens-edge); --tab-h: 32px; }
+  &[data-lk-tabs='track'][data-theme='light'] { --tab-on: #fff; --tab-shadow: 0 0 0 .5px rgb(20 20 30 / .06), 0 1px 3px rgb(20 20 30 / .14); }
+  &[data-lk-tabs='track'] :is(.tabs, .ms-tabs::before) { background: var(--pane); box-shadow: var(--pane-edge); }
+  &[data-lk-tabs='track'] .fd-tabs:not(.fd-tabs--one) { background: linear-gradient(var(--pane), var(--pane)) center / 100% 38px no-repeat; clip-path: inset(7px 0 round 19px); }
+  @media (max-width: 960px) { &[data-lk-tabs='track'] .fd-tabs:has(.fd-fab) { background: none; clip-path: none; &::before { inset: 7px 52px; background: var(--pane); box-shadow: var(--pane-edge); } } }
+
+  /* ---------- what floats ---------- */
+  & dialog.sheet:not(.nts) { --surface-hover: var(--pane-2); --fill: var(--pane); --fill-2: var(--pane-2); }
+  & .pdock::before { background: linear-gradient(90deg, var(--lk-lit), transparent 72%); }
+  & .toast { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }
+  & .rtip { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); box-shadow: var(--glass-edge), var(--glass-drop); }
+  /* The composer in a conversation stands over the messages. */
+  &[data-lk-compmat='lifted'] .ms-form { background: var(--pane-2); box-shadow: var(--pane-edge); }
+
+  /* ---------- the page's light: its own artwork, already soft ---------- */
+  & .atmos { opacity: 1; }
+  & .atmos i, & .hj-amb i.is-on { opacity: var(--lk-ambient); }
+  &[data-theme='light'] :is(.atmos i, .hj-amb i.is-on) { opacity: calc(var(--lk-ambient) * .62); }
+
+  /* ---------- phones and tablets ---------- */
+  @media (max-width: 960px) {
+    --bar-h: 54px; --bar-b: max(10px, calc(env(safe-area-inset-bottom) - 10px));
+    & .mtop { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    & :is(.mtop__r, .mtop__back) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), 0 4px 14px -6px rgb(0 0 0 / .4); }
+    /* A named part of a page transition may not see what is behind it, and phones have no such transitions (BaseLayout). */
+    & #app-rail, & .mtop { view-transition-name: none; }
+    & .fd-tabs::after { content: ''; position: absolute; z-index: -2; inset: -12px 0 -14px; background: linear-gradient(var(--bg) 70%, transparent); pointer-events: none; }
+    /* The bar's glass is a layer of its own: glass inside glass sees only its parent, and the Session bar stands on it. */
+    & #app-rail { --text-2: var(--glass-ink-2); background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+    & :is(.qplus, #app-rail .sdock), & #app-rail::before { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }
+    & #app-rail::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; }
+    & #app-rail .rail__i:not([aria-current]) { color: var(--glass-ink-2); }
+    & #app-rail .rail__me .rail__face { width: 27px; height: 27px; box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 30%, transparent); }
+    & #app-rail .rail__me[aria-current] .rail__face { box-shadow: 0 0 0 1.5px var(--text); }
+    & #app-rail .rail__me .rail__face.is-live { box-shadow: 0 0 0 2px var(--now); }
+    & .pdock { height: 52px; border-radius: 26px; }
+    & .pdock__bar { left: 26px; right: 26px; }
+    & .pdock__cover { width: 36px; height: 36px; border-radius: 10px; }
+    & .btn-app:not(.btn-app--sm, .btn-app--lg, .btn-app--block) { min-height: 40px; }
+    & .btn-app { font-size: 15px; }
+    /* The page begins under the controls, not a step further down. */
+    &.is-signed-in .app { padding-top: 10px; }
+    & .pg-head { margin-bottom: 18px; }
+    & .pg-head:not(:has(.pg-acts > :nth-child(2))) { flex-wrap: nowrap; }
+    & .wk-view { display: none; }
+    &.is-signed-in:has(.pe-actions, .mb-actions, .hw__actions, .st-actions) body::after { content: none; }
+    & .on { margin-bottom: 10px; }
+    /* A pinned Save stands on the tab bar, and the page is not seen again beneath it. */
+    &.is-signed-in :is(.pe-actions, .mb-actions, .hw__actions, .st-actions) { border-top: 0; padding-block: 18px 8px; background: linear-gradient(transparent, var(--bg) 16px); &::after { content: ''; position: absolute; inset: 100% 0 auto; height: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--bg); } }
+    /* A sheet rises as solid as it needs to be while it moves, and is frosted once it rests (ui.ts sets is-rest). */
+    & dialog.sheet { --glass-a: var(--glass-dense); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) 97%, transparent); box-shadow: var(--glass-edge), 0 -20px 60px -20px rgb(0 0 0 / .5); }
+    & dialog.sheet.is-rest:not(.is-lifted, .is-closing) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); }
+    & dialog.sheet.is-lifted { box-shadow: 0 96px 0 0 var(--glass-tint); }
+  }
+  @media (max-width: 640px) {
+    --tabs-h: calc(var(--bar-h) + 10px); --bar-x: 14px;
+    &.has-sdock:not(.sdock-min) { --tabs-h: calc(var(--bar-h) + 74px); }
+    &.has-sdock:has(.world[data-sessions]) { --tabs-h: calc(var(--bar-h) + 10px); }
+    & #app-rail { height: var(--bar-h); padding: 4px; bottom: var(--bar-b); border-radius: calc(var(--bar-h) / 2); right: calc(max(var(--bar-x), env(safe-area-inset-right)) + var(--bar-h) + 8px); }
+    & #app-rail .rail__roomy { display: none; }
+    & #app-rail .rail__i { border-radius: calc(var(--bar-h) / 2 - 4px); }
+    & #app-rail .rail__ic { width: 32px; height: 32px; }
+    & #app-rail .rail__lens, & #app-rail:not(.is-drag) .rail__lens { border-radius: calc(var(--bar-h) / 2 - 4px); background: var(--glass-lens); box-shadow: var(--glass-lens-edge); }
+    & #app-rail.is-drag .rail__lens { background: color-mix(in srgb, var(--text) 9%, transparent); box-shadow: var(--glass-lens-edge), 0 8px 22px -8px rgb(0 0 0 / .5); }
+    &:not(.sdock-min) #app-rail .sdock { bottom: calc(100% + 8px); width: calc(100% + var(--bar-h) + 8px); height: 52px; border-radius: 26px; }
+    &.sdock-min #app-rail .sdock { bottom: calc(100% + 8px); }
+    & .qplus { width: var(--bar-h); height: var(--bar-h); bottom: var(--bar-b); }
+    & .qplus svg.qa-ic { width: 22px; height: 22px; }
+    & .pdock { width: calc(100vw - 2 * var(--bar-x)); bottom: calc(var(--bar-b) + var(--tabs-h) - 2px); }
+    /* The page dissolves behind the bar, down to its own colour at the very foot; nothing solid stands there. */
+    & body::after, &.has-player body::after { height: calc(var(--bar-b) + var(--bar-h) + 30px); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 55%, transparent) 52%, color-mix(in srgb, var(--bg) 92%, transparent)); }
+  }
+  @media (max-width: 359px) { --bar-x: 10px; --bar-h: 50px; }
+  /* Tablets have the room: Sounds keeps its place, and you are last in the column. */
+  @media (min-width: 641px) and (max-width: 960px) {
+    & #app-rail .rail__at, & #app-rail .rail__seal { display: none !important; }
+    & #app-rail .rail__me .rail__l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .qplus { background: var(--pane-2); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--pane-edge); }
+  }
+
+  /* ---------- desktop: the bar is part of the page; what opens from it is glass ---------- */
+  @media (min-width: 961px) {
+    & #rail-search, & dialog.sheet.nts { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-dense), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { & .atmos i, & .hj-amb i { opacity: 0 !important; } }
+}

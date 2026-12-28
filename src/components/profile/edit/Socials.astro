@@ -1,0 +1,25 @@
+---
+/** Where else to find them: tap a place, type the username once. The link is built from the service's own address. */
+import { SOCIALS, handleOf, handleShape } from '@/data/socials';
+interface Props { links: Record<string, string | undefined> }
+const { links } = Astro.props;
+const rows = SOCIALS.map((x) => { const shape = handleShape(x.key), v = links[x.key] ?? ''; return { x, shape, v, h: handleOf(x.key, links[x.key]) }; });
+---
+<div class="so" data-socials>
+  <div class="so__chips" role="group" aria-label="Places to link">
+    {SOCIALS.map((x) => <button type="button" class="so__chip" data-so-chip={x.key} aria-pressed={links[x.key] ? 'true' : 'false'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={x.icon} />{'fill' in x ? <path class="f" d={x.fill} /> : null}</svg>{x.label}</button>)}
+  </div>
+  <ul class="so__rows" role="list">
+    {rows.map(({ x, shape, h, v }) => (
+      <li class="so__row" data-so-row={x.key} data-pre={shape?.pre} data-suf={shape?.suf} hidden={!v}>
+        <label class="so__f">
+          <span class="so__pre" data-so-pre>{shape ? shape.pre.replace('www.', '') : x.label}</span>
+          <input data-social={x.key} aria-label={x.label + (shape ? ' username' : ' link')} value={h ?? v} placeholder={shape ? 'username' : x.key === 'appleMusic' ? 'Your artist name' : x.key === 'spotify' ? 'Paste your artist link' : 'https://'} autocapitalize="off" autocomplete="off" spellcheck="false" />
+          {shape?.suf && <span class="so__pre" data-so-pre aria-hidden="true">{shape.suf}</span>}
+        </label>
+        <button type="button" class="icon-btn" data-so-x aria-label={`Remove ${x.label}`}>×</button>
+        {x.key === 'appleMusic' && <ul class="so__found" data-so-found role="list" hidden></ul>}
+      </li>
+    ))}
+  </ul>
+</div>

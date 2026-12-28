@@ -7,7 +7,7 @@
  * a work lands back in the sheet). Creating uses the existing release API: create, upload artwork, then publish to
  * the profile when the profile is public. Nothing is faked: if a step fails, the sheet says exactly what was saved.
  */
-import { CREDIT_ROLES, CREDIT_ROLE_KEYS, RELEASE_KINDS } from '@/data/music';
+import { CREDIT_ROLES, MUSIC_ROLE_KEYS, RELEASE_KINDS } from '@/data/music';
 import '@/styles/app.css';
 import '@/styles/product.css';
 
@@ -60,7 +60,7 @@ const today = new Date().toISOString().slice(0, 10);
           <p class="aw__hint" id="aw-art-hint">Square artwork you have rights to. JPEG, PNG or WebP.</p>
 
           <label class="field" data-f="role"><span>Your role</span>
-            <select class="select" name="role" required><option value="" selected disabled>Choose what you did</option>{CREDIT_ROLE_KEYS.map((k) => <option value={k}>{CREDIT_ROLES[k].label}</option>)}</select>
+            <select class="select" name="role" required><option value="" selected disabled>Choose what you did</option>{MUSIC_ROLE_KEYS.map((k) => <option value={k}>{CREDIT_ROLES[k].label}</option>)}</select>
           </label>
           <label class="field" data-f="artist" data-aw-artist hidden><span>Artist</span><input class="input" name="artist" maxlength="80" autocomplete="off" /><small>Whose work it is. They’re listed by name; you can link their Opus profile from the full editor.</small></label>
 

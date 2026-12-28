@@ -104,3 +104,4 @@ a.sv-row:hover { background: var(--fill-2); }
   .sv-side { position: sticky; top: var(--s-6); }
 }
 .sv-soon { margin-top: var(--s-6); }
+.sv__by { margin: 16px 0 0; color: var(--text); font-weight: 600; } .sv__by a { color: var(--text-2); font-weight: 400; }

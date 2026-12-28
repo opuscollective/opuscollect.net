@@ -1,5 +1,5 @@
 ---
-/** Customize your page: tagline, featured work, link buttons, section order. The same settings drive your profile and your link-in-bio page. */
+/** Customize a GROUP's page (?group=<handle>); a member's own is /account/profile. Before that it was for both: tagline, featured work, link buttons, section order. The same settings drive your profile and your link-in-bio page. */
 import { SOCIALS, handleOf, handleShape } from '@/data/socials';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getMyProfile } from '@/server/profiles';
@@ -9,7 +9,7 @@ import { clanWorks, getClanByHandle, isClanAdmin } from '@/server/clans';
 import { memberStats } from '@/server/progress';
 import { NO_STATS, achievements, titleOptions } from '@/lib/progress';
 import { SHOWCASE, canShowcase } from '@/lib/showcase';
-import { accentsFor, backdropsFor, pageStyle } from '@/lib/page-style';
+import { ACCENTS, BACKDROPS, pageStyle } from '@/lib/page-style';
 import { homeMetroOf } from '@/server/progress';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
@@ -21,6 +21,8 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/page');
 const env = Astro.locals.runtime.env;
 const groupHandle = Astro.url.searchParams.get('group');
+// A member's own page is edited on one screen, Edit profile; this one is for groups.
+if (!groupHandle) return Astro.redirect('/account/profile');
 const clan = groupHandle ? await getClanByHandle(env.DB, groupHandle) : null;
 if (groupHandle && (!clan || !(await isClanAdmin(env.DB, clan, user.id)))) return Astro.redirect('/clans/mine');
 const p = clan ? { id: clan.id, handle: clan.handle } : await getMyProfile(env.DB, user.id);
@@ -37,13 +39,10 @@ const apiUrl = clan ? `/api/page?group=${encodeURIComponent(clan.handle)}` : '/a
 const origin = Astro.url.origin;
 // Look, title and showcase are for member pages. Titles and achievements come only from what the member has earned.
 const me = clan ? null : await getMyProfile(env.DB, user.id);
-const distinction = me?.distinction ?? null;
 const stats = me ? await memberStats(env.DB, user.id, me) : NO_STATS;
-const titles = titleOptions(stats, distinction);
+const titles = titleOptions(stats);
 const earned = achievements(stats).filter((a) => a.earned);
-const look = pageStyle(page.accent, page.backdrop, distinction);
-const accents = accentsFor(distinction);
-const backdrops = backdropsFor(distinction);
+const look = pageStyle(page.accent, page.backdrop);
 const homeId = me ? homeMetroOf(me.placeId) : null;
 const homeName = homeId ? PLACE_BY_ID.get(homeId)?.name ?? null : null;
 const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
@@ -86,20 +85,20 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
             <legend>Look</legend>
             <p class="pg__lab">Accent</p>
             <div class="pg__sw" role="radiogroup" aria-label="Accent colour">
-              {accents.map((a) => (
+              {ACCENTS.map((a) => (
                 <label title={a.label}><input type="radio" name="accent" value={a.key} checked={look.accent.key === a.key} data-h={a.h} data-s={a.s} /><span style={'--h:' + a.h + ';--s:' + a.s + '%'}></span><em>{a.label}</em></label>
               ))}
             </div>
             <p class="pg__lab">Backdrop</p>
             <div class="pg__bd" role="radiogroup" aria-label="Backdrop">
-              {backdrops.map((b) => (
+              {BACKDROPS.map((b) => (
                 <label><input type="radio" name="backdrop" value={b.key} checked={look.backdrop === b.key} /><span class="pf-bd" data-backdrop={b.key}></span><em>{b.label}</em></label>
               ))}
             </div>
             {titles.length > 0 && <label class="field pg__title"><span>Title</span>
               <select class="input" name="title" aria-label="Title">
                 <option value="">No title</option>
-                {titles.map((t) => <option value={t.key} selected={(page.title || (distinction === 'founder' ? 'founder' : '')) === t.key}>{t.label} ({t.from})</option>)}
+                {titles.map((t) => <option value={t.key} selected={page.title === t.key}>{t.label} ({t.from})</option>)}
               </select>
             </label>}
             {earned.length > 0 && (
@@ -220,7 +219,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .so__pre { flex: none; color: var(--text-3); font-size: 15px; white-space: nowrap; }
   .so__row.is-link .so__pre { display: none; }
   .so__f input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
-  .so__open { font-size: 13px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+  .so__open { font-size: 13px; color: var(--text-2); text-decoration: none; font-weight: var(--fw-ui); }
   .so__x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-3); font-size: 20px; line-height: 1; cursor: pointer; }
   .so__x:hover { color: var(--text); background: var(--surface-hover); }
   .so__hint { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs-meta); }
@@ -259,7 +258,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__cityadd { max-width: 320px; }
   .pg__row { display: flex; flex-wrap: wrap; gap: 10px; }
   .pg__share { margin: 0; font-size: var(--fs-sub); color: var(--text-3); } .pg__share b { color: var(--text-2); font-weight: var(--fw-ui); word-break: break-all; }
-  .pg__copy { border: 0; background: none; color: var(--text); text-decoration: underline; cursor: pointer; font: inherit; }
+  .pg__copy { border: 0; background: none; color: var(--text); cursor: pointer; font: inherit; text-decoration: none; font-weight: var(--fw-ui); }
   @media (max-width: 430px) {
     /* The username field keeps room to type: the Check link drops under it instead of beside it. */
     .so__row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -271,6 +270,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 </style>
 
 <script>
+  import { reorder } from '@/scripts/interact/reorder';
+  import { inline } from '@/scripts/motion/confirm';
+  import { copyWith } from '@/scripts/interact/small';
   const data = JSON.parse(document.getElementById('page-data')!.textContent!) as { api: string; page: { links: { label: string; url: string }[]; order: string[]; hide: string[] }; labels: Record<string, string> };
   const form = document.querySelector<HTMLFormElement>('[data-page]')!;
   const links = form.querySelector<HTMLUListElement>('[data-links]')!;
@@ -354,12 +356,11 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   data.page.links.forEach(addLink);
   addBtn.addEventListener('click', () => addLink());
 
+  const sorter = reorder(order, { name: (li) => data.labels[li.dataset.k!] ?? '', moved: () => markDirty() });
   const addSection = (k: string) => {
     const li = document.createElement('li'); li.dataset.k = k;
-    li.innerHTML = `<label><input type="checkbox" ${data.page.hide.includes(k) ? '' : 'checked'}> ${data.labels[k]}</label><button type="button" class="pg__mini" data-up aria-label="Move up">↑</button><button type="button" class="pg__mini" data-down aria-label="Move down">↓</button>`;
-    li.querySelector('[data-up]')!.addEventListener('click', () => li.previousElementSibling && li.previousElementSibling.before(li));
-    li.querySelector('[data-down]')!.addEventListener('click', () => li.nextElementSibling && li.nextElementSibling.after(li));
-    order.append(li);
+    li.innerHTML = `<label><input type="checkbox" ${data.page.hide.includes(k) ? '' : 'checked'}> ${data.labels[k]}</label>`;
+    order.append(li); sorter.add(li);
   };
   data.page.order.forEach(addSection);
 
@@ -396,7 +397,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
 
   const dirtyEl = form.querySelector<HTMLElement>('[data-dirty]');
   const markDirty = () => { if (dirtyEl) { dirtyEl.textContent = 'Unsaved changes'; dirtyEl.classList.add('is-dirty'); } };
-  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy])')) markDirty(); });
+  // Leaving with changes that were not saved asks first (this page is always left by a real navigation because of it).
+  window.addEventListener('beforeunload', (e) => { if (form.isConnected && dirtyEl?.classList.contains('is-dirty')) e.preventDefault(); });
+  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty); form.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button:not([type=submit]):not([data-copy]):not(.ro *)')) markDirty(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -413,11 +416,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
     };
     status.className = 'form-status'; status.textContent = '';
     const r = await fetch(data.api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (r.ok) { (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Saved'); const d = document.querySelector<HTMLElement>('[data-dirty]'); if (d) { d.textContent = ''; d.classList.remove('is-dirty'); } } else { status.className = 'form-status notice notice--error'; status.textContent = (await r.json().catch(() => ({}))).error ?? 'Couldn’t save.'; }
+    if (r.ok) { inline(form.querySelector<HTMLElement>('button[type=submit]')); const d = document.querySelector<HTMLElement>('[data-dirty]'); if (d) { d.textContent = ''; d.classList.remove('is-dirty'); } } else { status.className = 'form-status notice notice--error'; status.textContent = (await r.json().catch(() => ({}))).error ?? 'Couldn’t save.'; }
   });
   form.querySelector('[data-copy]')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLButtonElement;
-    try { await navigator.clipboard.writeText(form.querySelector('[data-copy-url]')!.textContent!); (window as unknown as { opusToast?: (t: string) => void }).opusToast?.('Link copied'); } catch { (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.('Could not copy the link', { error: true }); }
-    setTimeout(() => (b.textContent = 'Copy'), 2000);
+    await copyWith(e.currentTarget as HTMLButtonElement, form.querySelector('[data-copy-url]')!.textContent!);
   });
 </script>

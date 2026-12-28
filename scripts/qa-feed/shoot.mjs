@@ -55,10 +55,10 @@ for (const [name, w, h] of [['desktop', 1440, 900], ['phone', 390, 844]]) {
   const s1 = await page.evaluate(() => window.opusPlayer?.state());
   ok(!!s1?.src && (s1.playing || s1.loading), name + ': audio starts (' + JSON.stringify(s1) + ')');
   await page.screenshot({ path: `${out}/playing-${name}.png` });
-  await page.evaluate(() => window.opusGo ? window.opusGo('/discover') : (location.href = '/discover'));
+  await page.evaluate(() => window.opusGo ? window.opusGo('/search') : (location.href = '/search'));
   await page.waitForTimeout(1800);
   const s2 = await page.evaluate(() => ({ s: window.opusPlayer?.state(), path: location.pathname, dock: !!document.querySelector('.pdock:not([hidden])') }));
-  ok(s2.path === '/discover' && !!s2.s?.src && s2.s.t >= (s1?.t ?? 0), name + ': audio continues on the next page (' + JSON.stringify(s2) + ')');
+  ok(s2.path === '/search' && !!s2.s?.src && s2.s.t >= (s1?.t ?? 0), name + ': audio continues on the next page (' + JSON.stringify(s2) + ')');
   await page.screenshot({ path: `${out}/discover-playing-${name}.png` });
   await page.evaluate(() => window.opusGo?.('/account/world')); await page.waitForTimeout(1500);
   ok(await page.locator('[data-audio][data-state="playing"], [data-audio][data-state="paused"], [data-audio][data-state="loading"]').count() > 0, name + ': back on Home the post shows it is the one playing');

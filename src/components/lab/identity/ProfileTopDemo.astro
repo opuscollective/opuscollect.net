@@ -1,0 +1,47 @@
+---
+/** The profile header as the product draws it, with an example person (src/data/lab/profile-top.ts). ?id=own|bright|none|long */
+import ProfileTop from '@/components/profile/ProfileTop.astro';
+import { EXAMPLES } from '@/data/lab/profile-top';
+import { AVAIL_STATUS, AVAIL_STATUS_HINT } from '@/lib/availability';
+const { id } = Astro.props as { id?: string | null };
+const e = EXAMPLES[id ?? ''] ?? EXAMPLES.own!;
+const dots = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg>';
+const statuses = (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL_STATUS)[]).map((k) => ({ key: k, label: AVAIL_STATUS[k], hint: AVAIL_STATUS_HINT[k], on: AVAIL_STATUS[k] === e.status.label }));
+---
+<article class="mp pf">
+  <div class="op lab-top">
+    <ProfileTop {...e} place={{ label: e.place, href: '/world' }} statuses={e.own ? statuses : []}>
+      <Fragment slot="act">{e.own ? <button class="btn-app btn-app--soft" type="button">Edit</button> : <><button class="btn-app" type="button">Connect</button><button class="btn-app btn-app--soft" type="button">Message</button><button class="btn-app btn-app--soft" type="button">Follow</button></>}</Fragment>
+      <details slot="more" class="mp__more"><summary class="pf-more" aria-label="More" set:html={dots} /><div class="menu lab-top__m"><button class="menu__row" type="button">Share profile</button><button class="menu__row" type="button">{e.own ? 'View as a visitor' : 'Request session'}</button></div></details>
+    </ProfileTop>
+    <div class="tabs lab-top__tabs" role="tablist" aria-label="Profile">{['Overview', 'Works', 'Library', 'Photos'].map((t, i) => <button class="tabs__tab" role="tab" type="button" aria-selected={i === 0 ? 'true' : 'false'}>{t}</button>)}</div>
+    <div class="sec-head"><h2>Discography</h2></div>
+    <ul class="lab-top__w" role="list">{['Example one', 'Example two', 'Example three', 'Example four'].map((t, i) => <li><img src={['/images/scenic-cover.jpg', '/images/placeholders/dj.jpg', '/images/scenic-room.jpg', '/images/placeholders/songwriter.jpg'][i]} alt="" /><b>{t}</b><small>Example · 2025</small></li>)}</ul>
+  </div>
+</article>
+<script>
+  import { initStage } from '@/scripts/profile-stage';
+  initStage();
+  // An example changes on the page only.
+  document.querySelector('[data-avail]')?.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-avail-set]'), box = e.currentTarget as HTMLDetailsElement;
+    if (!b) return;
+    box.querySelectorAll('[data-avail-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    box.querySelector('[data-avail-label]')!.textContent = b.querySelector('b')!.textContent;
+    box.querySelector('[data-avail-dot]')!.classList.toggle('is-on', b.dataset.availSet === 'open' || b.dataset.availSet === 'inquiry');
+    box.open = false;
+  });
+  document.querySelectorAll('.lab-top__tabs [role=tab]').forEach((t) => t.addEventListener('click', () => document.querySelectorAll('.lab-top__tabs [role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t)))));
+</script>
+<style is:global>
+  .mp { position: relative; isolation: isolate; }
+  .lab-top { max-width: 1040px; margin: 0 auto; padding-inline: 20px; padding-bottom: 160px; --text-2: #3a3a3a; }
+  [data-theme='dark'] .lab-top { --text-2: #cacaca; }
+  @media (min-width: 961px) { .lab-top { padding-inline: 56px; } html:has(.lab-top) body::before { content: none; } }
+  .lab-top .mp__more { position: relative; } .lab-top__m { position: absolute; right: 0; top: calc(100% + 8px); z-index: 8; width: 210px; padding: 6px; }
+  .lab-top__m button { width: 100%; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+  .lab-top__tabs { width: fit-content; margin: 26px auto 32px; }
+  .lab-top__w { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 14px; margin: 0; padding: 0; list-style: none; }
+  .lab-top__w img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; margin-bottom: 8px; }
+  .lab-top__w :is(b, small) { display: block; font-size: 14px; font-weight: 500; } .lab-top__w small { font-size: 13px; font-weight: 400; color: var(--text-2); }
+</style>

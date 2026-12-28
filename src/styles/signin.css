@@ -69,7 +69,7 @@ a.au__opt:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
   .sm { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); }
   @keyframes sm-in { from { opacity: 0; transform: translateY(40px); } }
 }
-@media (prefers-reduced-motion: reduce) { .sm[open], .sm[open]::backdrop { animation: none; } }
+html:not([data-motion='fluid']) { .sm[open], .sm[open]::backdrop { animation: none; } }
 
 /* Fields on these pages: an edge you can see before you touch them, and a clear answer to hover, focus and error. */
 .au .input, .sm .input { border-color: var(--line-strong); background: color-mix(in srgb, var(--fill) 50%, var(--bg)); }

@@ -6,6 +6,7 @@ import { homeDay } from './lib/insights';
 import { isRevoked } from './server/revoke';
 import { parseAdminEmails, roleChange } from './lib/admin-role';
 import { EVENTS_ENABLED, MEMBER_LANDING } from './lib/features';
+import { labOpen } from './lib/private-access';
 
 /**
  * Loads the signed-in member (if any) for server-rendered pages and API routes,
@@ -60,7 +61,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   // "Do they return?" One row per member per day, on a page view only; a cookie keeps it to one database write a day.
   const user = ctx.locals.user;
-  if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/')) {
+  if (user && env && ctx.request.method === 'GET' && !ctx.url.pathname.startsWith('/api/') && !ctx.url.pathname.startsWith('/media/') && ctx.url.pathname !== '/look.css') {
     // The day is Opus's home day (Central Time), the same day the dashboard counts in.
     const day = String(homeDay(Date.now()));
     if (ctx.cookies.get('opus_day')?.value !== day) {
@@ -72,8 +73,12 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const res = await next();
   res.headers.set('x-content-type-options', 'nosniff');
   if (!res.headers.has('referrer-policy')) res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-  res.headers.set('x-frame-options', 'DENY');
-  res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
+  // Nobody may frame Opus. Opus frames its own pages in three places, from this site only: a member's own profile inside
+  // its editor's preview, and the screens of two playgrounds (previews and local builds).
+  const framed = (ctx.routePattern === '/[handle]' && ctx.url.searchParams.get('embed') === '1')
+    || ((ctx.url.pathname === '/lab/identity/frame' || ctx.url.pathname === '/lab/interactions/stage') && labOpen(ctx.url.pathname, ctx.request.method, env?.SITE_ENV));
+  res.headers.set('x-frame-options', framed ? 'SAMEORIGIN' : 'DENY');
+  res.headers.set('permissions-policy', 'camera=(), microphone=(self), geolocation=(self)');
   if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'private, no-store');
   return res;
 });

@@ -56,7 +56,7 @@ async function states() {
 async function phone(theme) {
   const p = await open(390, 844, theme, true); await go(p, '/account/world?online=many'); await shot(p, `p-many-${theme}`); await wide(p, 'phone ' + theme);
   await p.locator('[data-on-person]').nth(1).tap(); await p.waitForTimeout(500); await shot(p, `p-card-${theme}`); is('phone card is a sheet', await p.locator('#on-card').isVisible());
-  const small = await p.evaluate(() => [...document.querySelectorAll('#on-card .btn-app, [data-on-person], [data-online-all]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 43.5; }).map((e) => e.className + ' ' + e.getBoundingClientRect().height)); is('44px targets ' + small, !small.length);
+  const small = await p.evaluate(() => [...document.querySelectorAll('#on-card .btn-app, [data-on-person], [data-online-all]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height - 2 * (parseFloat(getComputedStyle(e, '::after').top) || 0) < 43.5; }).map((e) => e.className + ' ' + e.getBoundingClientRect().height)); is('44px targets ' + small, !small.length);
   await p.goBack(); await p.waitForTimeout(500); is('Back closes the sheet', !(await p.locator('#on-card').isVisible()) && p.url().includes('/account/world'));
   await p.locator('[data-sheet-open="on-status"]').first().tap(); await p.waitForTimeout(500); await shot(p, `p-status-${theme}`);
   await go(p, '/account/world?online=one'); await shot(p, `p-one-${theme}`); await go(p, '/account/world?online=none'); await shot(p, `p-none-${theme}`);

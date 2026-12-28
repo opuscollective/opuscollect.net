@@ -9,6 +9,7 @@ import { personHtml } from '@/lib/person';
 import { esc } from '@/lib/html';
 import { getAvailability } from '@/server/availability';
 import { listRequests, sessionRequestsReady, type RequestItem } from '@/server/session-requests';
+import WhenPicker from '@/components/ui/WhenPicker.astro';
 import '@/styles/app.css';
 export const prerender = false;
 
@@ -90,7 +91,7 @@ const groups = [
     <header class="sheet__head"><h2 id="sr-prop-h">Propose another time</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close">×</button></header>
     <div class="sheet__body">
       <div class="sr-slots" data-slots hidden></div>
-      <label class="field" data-custom><span>Date and time <small data-tzline></small></span><input class="input" type="datetime-local" step="900" data-when /></label>
+      <div class="sr-when" data-custom><WhenPicker label="New time" /></div>
       <label class="field"><span>A short note <small>Optional</small></span><input class="input" maxlength="200" data-note /></label>
       <p class="sr__meta" data-msg role="status" aria-live="polite"></p>
     </div>
@@ -99,6 +100,9 @@ const groups = [
 </BaseLayout>
 
 <script>
+  import { localDay, partsIn } from '@/lib/booking-time';
+  import { firstWhen } from '@/lib/when';
+  import { mountWhen, myZone, type WhenPicker } from '@/scripts/when';
   declare global { interface Window { opusToast?: (m: string, o?: { error?: boolean }) => void } }
   const post = async (id: string, body: Record<string, unknown>) => {
     const r = await fetch('/api/session-requests/' + id, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -107,16 +111,18 @@ const groups = [
     return j;
   };
   const dlg = document.getElementById('sr-propose') as HTMLDialogElement | null;
-  let target: HTMLElement | null = null, pickedStart = 0;
+  let target: HTMLElement | null = null, pickedStart = 0, when: WhenPicker | null = null;
   const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const msg = (t: string) => { const m = dlg?.querySelector('[data-msg]'); if (m) m.textContent = t; };
 
   async function openPropose(li: HTMLElement) {
     target = li; pickedStart = 0; msg('');
     const slots = dlg!.querySelector<HTMLElement>('[data-slots]')!, custom = dlg!.querySelector<HTMLElement>('[data-custom]')!;
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    dlg!.querySelector('[data-tzline]')!.textContent = 'in your time zone (' + zone + ')';
-    dlg!.querySelector<HTMLInputElement>('[data-when]')!.value = ''; dlg!.querySelector<HTMLInputElement>('[data-note]')!.value = '';
+    // It opens on the time on the table, with the length agreed for this session.
+    const at = Math.max(Number(li.dataset.start) || 0, 0), len = Number(li.dataset.minutes) || 60, mine = myZone(), p = partsIn(at, mine);
+    if (!when) when = mountWhen(dlg!.querySelector('[data-when-picker]')!, { startOnly: true, len });
+    when.set(at > Date.now() ? { day: localDay(at, mine), start: p.h * 60 + p.min, len } : firstWhen(Date.now(), mine, len));
+    dlg!.querySelector<HTMLInputElement>('[data-note]')!.value = '';
     slots.hidden = true; custom.hidden = false; slots.innerHTML = '';
     // The person asking may only pick from the other person's published times.
     if (li.dataset.dir === 'outgoing' && li.dataset.handle) {
@@ -139,8 +145,9 @@ const groups = [
     if (!target) return;
     const btn = e.currentTarget as HTMLButtonElement;
     const custom = dlg.querySelector<HTMLElement>('[data-custom]')!.hidden === false;
-    const start = custom ? new Date(dlg.querySelector<HTMLInputElement>('[data-when]')!.value).getTime() : pickedStart;
-    if (!start || Number.isNaN(start)) { msg(custom ? 'Choose a date and time.' : 'Pick one of the times.'); return; }
+    const start = custom ? when?.start() ?? 0 : pickedStart;
+    if (!start) { msg('Pick one of the times.'); return; }
+    if (start < Date.now()) { msg('Choose a time that hasn’t passed yet.'); return; }
     btn.dataset.busy = ''; btn.disabled = true;
     try { await post(target.dataset.req!, { action: 'propose', start, note: dlg.querySelector<HTMLInputElement>('[data-note]')!.value }); window.opusToast?.('New time sent'); location.reload(); }
     catch (err) { msg((err as Error).message); }

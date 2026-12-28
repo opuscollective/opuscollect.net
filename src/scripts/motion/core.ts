@@ -73,8 +73,10 @@ export function say(text: string): void {
   if (!sayEl) {
     sayEl = document.createElement('div');
     sayEl.className = 'oc-say'; sayEl.setAttribute('role', 'status'); sayEl.setAttribute('aria-live', 'polite');
-    document.body.append(sayEl);
   }
+  // Behind an open dialog nothing is read out, so it stands in the one on top.
+  const home = [...document.querySelectorAll('dialog:modal')].pop() ?? document.body;
+  if (sayEl.parentElement !== home) home.append(sayEl);
   sayEl.textContent = '';
   setTimeout(() => { if (sayEl) sayEl.textContent = text; }, 60);
 }

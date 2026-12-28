@@ -4,6 +4,7 @@
  */
 import { cleanBannerY } from '@/lib/banner';
 import { customRole } from '@/data/taxonomy';
+import { cleanTagline } from '@/lib/profile-identity';
 
 /** Only a role that is not already on the list is kept as typed (a listed one is chosen in the picker instead). */
 const cleanRole = (v: unknown) => { const r = customRole(v); return r && 'label' in r ? r.label : ''; };
@@ -11,9 +12,10 @@ import { creatingSince } from '@/lib/creating';
 import { cleanUrl } from './profiles';
 import { PLACE_BY_ID } from '@/data/places';
 
-export const PAGE_SECTIONS: Record<string, string> = { works: 'Discography', journey: 'Level and achievements', credits: 'Credits', about: 'Highlights',
-  demos: 'Sounds', photos: 'Photos', availability: 'Availability', posts: 'Posts', cities: 'Cities',
-  // Who a member is connected to: the faces and the count. Off = only they see them (mutuals are still shown to the people who share them).
+/** In the order a new page has them. Who sees each one is `vis` in src/server/identity.ts; `hide` lists those not open to everyone. */
+export const PAGE_SECTIONS: Record<string, string> = { works: 'Discography', demos: 'Sounds', credits: 'Credits', posts: 'Posts', about: 'Highlights', photos: 'Photos',
+  availability: 'Availability', collaborators: 'Works with', journey: 'Level and achievements', cities: 'Cities',
+  // Who a member is connected to: the faces, the count and the mutual connections. Off = only they see them.
   connections: 'Connections' };
 /** Groups arrange their own sections. */
 export const GROUP_SECTIONS: Record<string, string> = { members: 'Members', works: 'Works', events: 'Upcoming' };
@@ -26,7 +28,7 @@ export const NOTE_MAX = 220;
 export interface PageConfig { tagline: string; featured: string | null; links: PageLink[]; order: PageSection[]; hide: PageSection[]; essentials: string[]; notes: Record<string, string>;
   /** Look: keys from src/lib/page-style.ts. Empty = the default for the account. */
   accent: string; backdrop: string;
-  /** The title worn under the name: 'level', 'founder' or 'a:<achievement id>'. Shown only while earned. */
+  /** The title worn under the name: 'level' or 'a:<achievement id>'. Shown only while earned. */
   title: string;
   /** Achievements the member puts first in their showcase (ids, up to MAX_PINS). */
   pins: string[];
@@ -41,7 +43,14 @@ export interface PageConfig { tagline: string; featured: string | null; links: P
    *  in storage; this only picks which band shows. */
   bannerY: number;
   /** A role the member typed that is not on the list, shown in place of "Other Creative" (taxonomy customRole). */
-  role: string }
+  role: string;
+  /** What leads each tab (Bogo 2026-12-26): post ids, and works by release id, `hl:<id>` or `photos`. */
+  pinPosts: string[]; pinWorks: string[];
+  /** Works by other people that the member also shows under Works (release ids). They stay under Credits. */
+  creditWorks: string[] }
+export const MAX_PIN_POSTS = 3;
+export const MAX_PIN_WORKS = 6;
+export const MAX_CREDIT_WORKS = 30;
 export const MAX_PINS = 4;
 export const MAX_CITIES = 24;
 const isMetro = (v: unknown): v is string => typeof v === 'string' && PLACE_BY_ID.get(v)?.kind === 'metro';
@@ -51,12 +60,12 @@ export const cleanSince = (v: unknown) => { const n = Math.floor(Number(v)); ret
 /** "Creating since 2021" (src/lib/creating.ts); '' when not said. */
 export const yearsLine = (since: number) => creatingSince(since);
 
-export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: ['works', 'journey', 'credits', 'about'], hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50, role: '' };
+export const DEFAULT_PAGE: PageConfig = { tagline: '', featured: null, links: [], order: Object.keys(PAGE_SECTIONS), hide: [], essentials: [], notes: {}, accent: '', backdrop: '', title: '', pins: [], away: '', cities: [], since: 0, demoOrder: [], bannerY: 50, role: '', pinPosts: [], pinWorks: [], creditWorks: [] };
 
 export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_SECTIONS): PageConfig {
   const keys = Object.keys(sections);
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const tagline = String(o.tagline ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
+  const tagline = cleanTagline(o.tagline);
   // A release id, `demo:<id>` for a sound, `hl:<id>` for a highlight, or `none`: nothing is featured (Bogo 2026-12-21). null = automatic.
   const featured = typeof o.featured === 'string' && /^(demo:|hl:)?[\w-]{1,40}$/.test(o.featured) ? o.featured : null;
   const links: PageLink[] = [];
@@ -81,8 +90,10 @@ export function cleanPage(raw: unknown, sections: Record<string, string> = PAGE_
   const pins = [...new Set((Array.isArray(o.pins) ? o.pins : []).map(key).filter(Boolean))].slice(0, MAX_PINS);
   return { tagline, featured, links, order, hide, essentials, notes, accent: key(o.accent), backdrop: key(o.backdrop), title: key(o.title), pins,
     away: isMetro(o.away) ? o.away : '', cities: [...new Set((Array.isArray(o.cities) ? o.cities : []).filter(isMetro))].slice(0, MAX_CITIES), since: cleanSince(o.since),
-    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40), bannerY: cleanBannerY(o.bannerY), role: cleanRole(o.role) };
+    demoOrder: [...new Set((Array.isArray(o.demoOrder) ? o.demoOrder : []).filter(id))].slice(0, 40), bannerY: cleanBannerY(o.bannerY), role: cleanRole(o.role),
+    pinPosts: ids(o.pinPosts, id, MAX_PIN_POSTS), pinWorks: ids(o.pinWorks, (v): v is string => typeof v === 'string' && /^(hl:)?[\w-]{1,40}$/.test(v), MAX_PIN_WORKS), creditWorks: ids(o.creditWorks, id, MAX_CREDIT_WORKS) };
 }
+const ids = (v: unknown, ok: (x: unknown) => x is string, max: number): string[] => [...new Set((Array.isArray(v) ? v : []).filter(ok))].slice(0, max);
 
 const SINCE_KEY = 'since:v1';
 /** Every member's start year by profile id (see savePageConfig). Like `status:v1`: if writes ever get busy, move it to a column (a migration: ask Bogo). */
@@ -99,6 +110,17 @@ export async function getPageConfig(kv: KVNamespace | undefined, profileId: stri
   const fallback = cleanPage({}, sections);
   if (!kv) return fallback;
   try { return cleanPage(JSON.parse((await kv.get(`page:${profileId}`)) ?? '{}'), sections); } catch { return fallback; }
+}
+
+/**
+ * Of these profiles, the ones whose Connections may be used in front of other members. A page's settings that could not
+ * be read count as switched off, so a failed read never shows what someone hid.
+ */
+export async function connectionsShown(kv: KVNamespace, profileIds: string[]): Promise<Set<string>> {
+  const shown = await Promise.all(profileIds.map(async (id) => {
+    try { return !cleanPage(JSON.parse((await kv.get(`page:${id}`)) ?? '{}')).hide.includes('connections'); } catch { return false; }
+  }));
+  return new Set(profileIds.filter((_, i) => shown[i]));
 }
 
 export async function savePageConfig(kv: KVNamespace, profileId: string, raw: unknown, sections: Record<string, string> = PAGE_SECTIONS) {

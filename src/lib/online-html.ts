@@ -85,4 +85,4 @@ export function onlineListItemHtml(p: OnlinePerson, viewer: { hosting: string | 
 /** Above the conversations in Messages: only people who are here, and a press opens the conversation with them. */
 export const onlineChatHtml = (p: OnlinePerson): string =>
   `<li class="on-p" data-state="${esc(p.state)}"><button class="on-p__b" type="button" data-message-handle="${esc(p.handle)}" aria-label="${esc('Message ' + p.name + ', ' + fullLine(p))}">` +
-  `<span class="on-p__pic">${pic(p.photo)}${marks(p)}</span><span class="on-p__n">${esc(p.name)}</span></button></li>`;
+  `<span class="on-p__pic">${pic(p.photo)}${marks(p)}</span><span class="on-p__n">${esc(p.name.split(' ')[0])}</span></button></li>`;

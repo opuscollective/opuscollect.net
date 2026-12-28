@@ -3,6 +3,7 @@
  * Notifications, opened by the bell (Bogo 2026-12-18: "the notifications dont work when you click").
  * The same one list as Home's Requests (`GET /api/notifications`, src/server/notify.ts), shown where the bell is pressed:
  * a panel under the bell on desktop, a bottom sheet on phones. Any `[data-notes-open]` opens it.
+ * Each row is answered where it stands (Accept, Decline, Follow back, Join: src/lib/notice.ts, src/scripts/notice-acts.ts).
  * Opening marks what needs no answer as read ('seen'); a pressed row is marked read and opens its place.
  * It is a view of the list, not a second list: nothing is stored here.
  */
@@ -20,11 +21,11 @@
 <script>
   import { facePic } from '@/lib/person';
   import { esc } from '@/lib/html';
-  import { NEEDS_ANSWER, safeHref } from '@/lib/notice';
+  import { NEEDS_ANSWER, noticeActsHtml, safeHref, type NoticeAct } from '@/lib/notice';
   import { openSheet } from '@/scripts/ui';
-  import { connected } from '@/scripts/motion/moments';
+  import { answerNotice } from '@/scripts/notice-acts';
 
-  interface Item { id: string; kind: string; at: number; unread: boolean; who: { name: string; handle: string; photo: string | null }; line: string; act: string; href: string; connectionId: string | null; note: string; state: string }
+  interface Item { id: string; kind: string; at: number; unread: boolean; who: { name: string; handle: string; photo: string | null }; line: string; href: string; note: string; acts: NoticeAct[]; done: string }
   type W = Window & { opusGo?: (href: string) => boolean; opusToast?: (m: string, o?: { error?: boolean }) => void; __notesWired?: boolean };
   const w = window as W;
 
@@ -40,27 +41,27 @@
       const profile = x.who.handle ? '/' + encodeURIComponent(x.who.handle) : '';
       // A row opens what it is about; a connection opens the person.
       const to = x.kind.startsWith('connection_') ? (profile || href) : (href || profile);
-      const inner = facePic(x.who.photo) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line)
-        + (x.note ? '<span class="nts__note">“' + esc(x.note) + '”</span>' : '') + '<small>' + ago(x.at) + '</small></span>';
+      const inner = facePic(x.who.photo) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line) + '<small>' + ago(x.at) + '</small>'
+        + (x.note ? '<span class="nts__note">“' + esc(x.note) + '”</span>' : '') + '</span>';
       const main = to ? '<a class="nts__main" href="' + esc(to) + '" data-nt-go="' + esc(x.id) + '">' + inner + '</a>' : '<span class="nts__main">' + inner + '</span>';
-      const act = x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
-        ? '<button class="btn-app btn-app--sm" type="button" data-nt-accept="' + esc(x.connectionId) + '">Accept</button>'
-        : x.act && href && href !== to ? '<a class="btn-app btn-app--sm' + (x.unread && NEEDS_ANSWER.has(x.kind) ? '' : ' btn-app--ghost') + '" href="' + esc(href) + '" data-nt-go="' + esc(x.id) + '">' + esc(x.act) + '</a>' : '';
-      return '<li class="nts__row' + (x.unread ? ' is-new' : '') + '">' + main + act + '</li>';
+      return '<li class="nts__row' + (x.unread ? ' is-new' : '') + (x.acts.length > 1 ? ' is-two' : '') + '">' + main + noticeActsHtml(x) + '</li>';
     };
 
     const empty = '<div class="state state--plain nts__none"><p>You’re all caught up.</p></div>';
-    const load = async () => {
+    const load = async (quiet = false) => {
       const body = sheet()?.querySelector<HTMLElement>('[data-notes-body]');
       if (!body) return;
-      if (!body.querySelector('.nts__row:not([aria-hidden] *)')) body.innerHTML = skeleton;
+      if (!quiet && !body.querySelector('.nts__row:not([aria-hidden] *)')) body.innerHTML = skeleton;
       try {
         const r = await fetch('/api/notifications', { credentials: 'same-origin' });
         if (!r.ok) throw new Error(String(r.status));
         // Newest first; what still waits for an answer leads.
-        const items = ((await r.json()) as { items: Item[] }).items.filter((x) => !(x.kind === 'connection_request' && x.state !== 'pending'));
+        const items = ((await r.json()) as { items: Item[] }).items;
         items.sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || b.at - a.at);
-        body.innerHTML = items.length ? '<ul class="nts__rows" role="list">' + items.slice(0, 30).map(row).join('') + '</ul>' : empty;
+        const held = quiet && body.contains(document.activeElement);
+        body.innerHTML = items.length ? '<ul class="nts__rows" role="list">' + items.map(row).join('') + '</ul>' : empty;
+        // The list was read again under someone's fingers: a keyboard starts at its first row, not at the top of the page.
+        if (held) (body.querySelector<HTMLElement>('a, button') ?? sheet()?.querySelector<HTMLElement>('[data-sheet-close]'))?.focus({ preventScroll: true });
         // Seen: what needs no answer is read now; the dot and the counts follow.
         await post({ action: 'seen' });
         if (!items.some((x) => x.unread && NEEDS_ANSWER.has(x.kind))) document.querySelectorAll<HTMLElement>('.hj-top__bell i').forEach((i) => i.remove());
@@ -99,23 +100,8 @@
         leave(go.getAttribute('href') || '/account/world');
         return;
       }
-      const acc = el?.closest?.<HTMLButtonElement>('[data-nt-accept]');
-      if (acc && acc.dataset.busy === undefined) {
-        acc.dataset.busy = ''; acc.disabled = true;
-        void (async () => {
-          try {
-            const r = await fetch('/api/connections/' + encodeURIComponent(acc.dataset.ntAccept || ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'accept' }) });
-            if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'Could not accept.');
-            const row = acc.closest<HTMLElement>('li');
-            if (row) connected(row, acc, row.querySelector('b')?.textContent?.trim() || 'them');
-            else { const b = document.createElement('span'); b.className = 'nts__done'; b.textContent = 'Connected'; acc.replaceWith(b); }
-            window.dispatchEvent(new Event('opus:me-refresh'));
-          } catch (err) {
-            delete acc.dataset.busy; acc.disabled = false;
-            w.opusToast?.(err instanceof Error ? err.message : 'Could not accept.', { error: true });
-          }
-        })();
-      }
+      const act = el?.closest?.<HTMLButtonElement>('[data-nt-do]');
+      if (act) void answerNotice(act, { leave, reload: () => { if (sheet()?.open) void load(true); } });
     }, true);
   }
 </script>
@@ -134,8 +120,13 @@
   .nts__note { display: block; }
   .nts__row.is-new .nts__txt { color: var(--text); }
   .nts__row.is-new .nts__main::after { content: ''; grid-column: 1; grid-row: 1; justify-self: end; align-self: start; width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--surface-raised); }
-  .nts__main .person__pic { grid-column: 1; grid-row: 1; }
-  .nts__row .btn-app { flex: none; }
+  .nts__main .person__pic { grid-column: 1; grid-row: 1; align-self: start; } /* beside the first line, with its dot, however long the words are */
+  .nts__acts { display: flex; flex: none; gap: 8px; }
+  .nts__acts .btn-app { flex: none; }
+  /* Two answers stand under the words, so a name never has to share its line with both. */
+  .nts__row.is-two { flex-wrap: wrap; row-gap: 0; padding: 0; }
+  .nts__row.is-two .nts__main { flex: 1 0 100%; padding-bottom: 8px; }
+  .nts__row.is-two > .nts__acts, .nts__row.is-two > :is(.mo-conn, .nts__done) { margin: 0 12px 14px 68px; }
   .nts__done { flex: none; font-size: var(--fs-sub); color: var(--text-3); }
   .nts__none { margin: 20px 12px; text-align: center; color: var(--text-3); }
   .nts__sk-face { display: block; width: 44px; height: 44px; border-radius: 50%; }

@@ -7,6 +7,7 @@
  * (or jumps when it is far off, e.g. on joining late).
  */
 import { esc } from '@/lib/html';
+import { copyWith } from '@/scripts/interact/small';
 import { confirmSheet } from './confirm-sheet';
 import { LOBBY_OPENS_MS, clock, clockOffset, correction, positionAt, settle, type PartyState } from '@/lib/party';
 
@@ -52,7 +53,7 @@ export function initPartyRoom(root: HTMLElement) {
     const url = location.origin + location.pathname;
     try {
       if (navigator.share) await navigator.share({ title: document.title, url });
-      else { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; setTimeout(() => (btn.textContent = 'Share'), 2000); }
+      else await copyWith(btn, url);
     } catch { /* closed the share sheet */ }
   });
   const remind = $<HTMLButtonElement>('[data-remind]');

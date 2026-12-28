@@ -1,0 +1,35 @@
+/* The app around the work (Bogo 2026-12-25: "the maturity of Claude, the interaction quality of ChatGPT ... Do not copy
+   these applications literally"; docs/profile-header.md, "The shell"). Three rules, served last of the look:
+     1. Type carries the hierarchy. A page's title is larger and lighter; weight is kept for names and what is being acted on.
+     2. The page is not made of boxes. A list is lines on the page; a pane is for something you can pick up or play.
+     3. The app's own controls stand on the page's picture as glass, and step back everywhere else.
+   A preview can put it beside the app as it was: the cookie opus_shell=today (/lab/profile-top). */
+:is(html[data-look]:not([data-shell='today']), #_) {
+  /* ---------- 1. type ---------- */
+  & :is(.pg-title, .app__title, .ms-title) { font-size: clamp(30px, 1.55rem + .75vw, 38px); font-weight: 500; letter-spacing: -.032em; line-height: 1.12; }
+  & .ms-title { font-size: 26px; }
+  & :is(.sec-head h2, .sec-head h3, .on__head h2, .on__head h3, .pf-sec__h h2, .st-sec h2, .fd-sec h2) { font-weight: 500; letter-spacing: -.016em; }
+  & :is(.state h2, .state h3) { font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
+  & :is(.fp__txt, .fp__body) { line-height: 1.55; }
+  & .state p { line-height: 1.55; }
+  & .mtop__t { font-weight: 500; }
+
+  /* ---------- 2. lists are lines ---------- */
+  & .rows:not(.rows--plain, .sheet .rows) { border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+  & .rows:not(.rows--plain, .sheet .rows) .rowi { padding-inline: 4px; border-radius: 12px; }
+  & .rows:not(.rows--plain, .sheet .rows) :is(li + li .rowi, .rowi + .rowi)::before { left: 4px; right: 4px; }
+  @media (hover: hover) { & .rows:not(.rows--plain, .sheet .rows) .rowi:hover { background: var(--pane); } }
+  & .state:not(.state--plain) { background: none; padding-inline: 0; }
+  /* Things to press keep a pane, a lighter one: the drawing and its name do the work. */
+  & .qa-home__l .qa-it { background: var(--pane); box-shadow: none; }
+  @media (hover: hover) { & .qa-home__l .qa-it:hover { background: var(--pane-2); } }
+  /* A sound is held by its own light, not by a grey card. */
+  &[data-theme='light'] :is(.fa, .fr) { background: var(--pane); }
+  &[data-theme='light'] :is(.fa, .fr)::before { opacity: .13; }
+  &[data-theme='light'] :is(.input, .select, .textarea, .ms-find, .rsp__find, .dx-find, .snd-find__f) { background: rgb(20 20 30 / .045); }
+
+  /* ---------- 3. the bar on a picture ---------- */
+  @media (min-width: 961px) {
+    &:has(.pf-bn img) #app-rail { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-thin), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: inset -.5px 0 0 var(--glass-line); --bar-bg: var(--glass-tint); --rail-ink: var(--glass-ink-2); --lk-text3: var(--glass-ink-2); }
+  }
+}

@@ -10,7 +10,7 @@
 /** Top-level routes and files that exist today. Keep in sync with src/pages and public/ (the test checks). */
 const ROUTES = [
   '404', 'about', 'account', 'airplay', 'api', 'bookings', 'business', 'c', 'calendar', 'charts', 'clans', 'collective', 'community', 'demos', 'directory', 'events',
-  'feedback', 'fonts', 'forgot-password', 'future', 'home', 'index', 'invite', 'join', 'lab', 'legal', 'm', 'media', 'music', 'musicians', 'network', 'opportunities', 'organizations', 'p', 'party', 'projects',
+  'feedback', 'fonts', 'forgot-password', 'future', 'home', 'index', 'invite', 'join', 'lab', 'legal', 'look.css', 'm', 'media', 'messages', 'music', 'musicians', 'network', 'opportunities', 'organizations', 'p', 'party', 'projects',
   'r', 'releases', 'reset-password', 'search', 'services', 'sessions', 'sign-in', 'sign-up', 'sitemap', 'sounds', 'start', 'studios', 'summit', 'venues', 'verified', 'verify-email', 'works', 'world',
   // public/ and build output
   'data', 'icons', 'images', 'favicon', 'site', 'robots', '_astro', '_worker',
@@ -21,7 +21,7 @@ const FUTURE = [
   'admin', 'administrator', 'app', 'apps', 'auth', 'billing', 'blog', 'book', 'booking', 'brand', 'careers', 'cart', 'checkout',
   'contact', 'cookies', 'credits', 'dashboard', 'dev', 'developers', 'discover', 'docs', 'download', 'edit', 'email', 'explore', 'faq',
   'feed', 'gigs', 'guide', 'help', 'inbox', 'jobs', 'labels', 'learn', 'live', 'login', 'logout', 'map', 'me', 'members', 'merch',
-  'messages', 'new', 'news', 'notifications', 'oauth', 'official', 'opus', 'opus-collective', 'opuscollective',
+  'new', 'news', 'notifications', 'oauth', 'official', 'opus', 'opus-collective', 'opuscollective',
   'opusworld', 'opus-world', 'people', 'playlists', 'portfolio', 'press', 'pricing', 'privacy', 'profile', 'profiles',
   'radio', 'register', 'root', 'security', 'settings', 'shop', 'signin', 'signup', 'staff', 'static', 'status',
   'store', 'studio', 'summit', 'support', 'system', 'team', 'terms', 'tickets', 'tour', 'tracks', 'trust', 'u', 'user', 'users',

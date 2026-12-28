@@ -14,13 +14,17 @@ import { tellRoom, type ChatAuthor } from './chat';
 import { AUTHOR_COLS, AUTHOR_SQL, author, type AuthorRow } from './messages';
 import { futureFor } from './future';
 import { mediaUrl } from './profiles';
+import { hasTable } from './schema';
+import { cardsFor } from './dm-refs';
+import type { SessionUser } from './session';
+import type { Msg } from '@/lib/chat';
 
 export const GROUP_MSG_MAX = 2000;
 const PAGE = 50;
 
 export interface SessionCard { title: string; detail: string; when: string; at: number; day?: string | null; href: string | null }
 export interface GroupMsg { id: number; kind: 'text' | 'session'; body: string; session: SessionCard | null; at: number; mine: boolean; author: ChatAuthor; going: number; myRsvp: 'going' | 'no' | null }
-export interface GroupRoom { id: string; handle: string; name: string; photo: string | null; typeLabel: string; preview: string; at: number | null; unread: boolean; members: number }
+export interface GroupRoom { id: string; handle: string; name: string; photo: string | null; typeLabel: string; preview: string; fromMe: boolean; /** Who wrote the last message, by name. */ by: string; at: number | null; unread: boolean; members: number }
 
 const parse = <T,>(s: string | null, f: T): T => { try { return s ? (JSON.parse(s) as T) : f; } catch { return f; } };
 
@@ -48,12 +52,15 @@ export async function listGroupRooms(db: D1Database, me: string): Promise<GroupR
     WHERE ${MEMBER_OF}
     ORDER BY p.display_name LIMIT 100`).bind(me).all<{ id: string; handle: string; display_name: string; photo_key: string | null; group_type: string; members: number; last_id: number | null; my_read: number }>();
   const out: GroupRoom[] = [];
+  const names = new Map((await db.prepare(`SELECT p.owner_user_id AS u, p.display_name AS n FROM profiles p WHERE p.kind = 'musician' AND p.status = 'published' AND p.owner_user_id IN
+    (SELECT g.sender_id FROM group_messages g WHERE g.id IN (SELECT value FROM json_each(?)))`).bind(JSON.stringify(rows.results.map((r) => r.last_id).filter(Boolean))).all<{ u: string; n: string }>()).results.map((x) => [x.u, x.n]));
   for (const r of rows.results) {
     const last = r.last_id ? await db.prepare('SELECT sender_id, kind, body, session, created_at FROM group_messages WHERE id = ?').bind(r.last_id).first<{ sender_id: string; kind: string; body: string; session: string | null; created_at: number }>() : null;
     const card = last?.kind === 'session' ? parse<SessionCard | null>(last.session, null) : null;
     out.push({
       id: r.id, handle: r.handle, name: r.display_name, photo: mediaUrl(r.photo_key), typeLabel: r.group_type, members: r.members,
-      preview: last ? (card ? `Shared a session · ${card.title}` : last.body.slice(0, 140)) : '',
+      fromMe: last?.sender_id === me, by: last && last.sender_id !== me ? names.get(last.sender_id) ?? '' : '',
+      preview: last ? (card ? `Shared a Session: ${card.title}` : last.body.slice(0, 140)) : '',
       at: last?.created_at ?? null,
       unread: !!last && last.sender_id !== me && last.created_at > r.my_read,
     });
@@ -80,15 +87,6 @@ export async function groupMessages(db: D1Database, me: string, clanId: string, 
     .bind(...(before ? [clanId, me, before] : [clanId, me])).all<MsgRow>();
   if (!before) await markGroupRead(db, me, clanId);
   return { messages: rows.results.reverse().map((r) => toMsg(r, me)), more: rows.results.length === PAGE };
-}
-
-/** Messages newer than `after`, for catching up without a socket. */
-export async function groupMessagesSince(db: D1Database, me: string, clanId: string, after: number) {
-  await requireMember(db, clanId, me);
-  const rows = await db.prepare(`${MSG_SELECT('AND g.id > ?3')} ORDER BY g.id ASC LIMIT 100`).bind(clanId, me, after)
-    .all<MsgRow>();
-  await markGroupRead(db, me, clanId);
-  return { messages: rows.results.map((r) => toMsg(r, me)) };
 }
 
 export async function markGroupRead(db: D1Database, me: string, clanId: string) {
@@ -197,11 +195,35 @@ export async function groupUpcoming(db: D1Database, clanId: string): Promise<(Se
 /** Rooms with something new for me. Counted in the Messages badge. Returns 0 until migration 0014 is applied. */
 export async function groupUnread(db: D1Database, me: string): Promise<number> {
   try {
+    const quiet = await hasTable(db, 'chat_prefs') ? `AND NOT EXISTS (SELECT 1 FROM chat_prefs f WHERE f.user_id = ?1 AND f.thread = 'grp:' || p.id AND (f.muted = 1
+      OR f.archived_at >= (SELECT MAX(g.created_at) FROM group_messages g WHERE g.clan_id = p.id)))` : '';
     const r = await db.prepare(`SELECT COUNT(*) AS n FROM profiles p JOIN clan_details d ON d.profile_id = p.id
-      WHERE ${MEMBER_OF} AND EXISTS (
+      WHERE ${MEMBER_OF} ${quiet} AND EXISTS (
         SELECT 1 FROM group_messages g WHERE g.clan_id = p.id AND g.sender_id <> ?1
           AND g.created_at > COALESCE((SELECT r.read_at FROM group_reads r WHERE r.clan_id = p.id AND r.user_id = ?1), 0)
           AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.blocker_id = ?1 AND k.blocked_id = g.sender_id))`).bind(me).first<{ n: number }>();
     return r?.n ?? 0;
   } catch { return 0; }
+}
+
+// ---------- the same shape as every other conversation (src/lib/chat.ts) ----------
+export type GroupLine = Msg & { ask?: { title: string; detail: string; when: string; href: string | null; going: number; my: 'going' | 'no' | null; over: boolean } };
+export async function asChat(env: Env, user: SessionUser, list: GroupMsg[]): Promise<GroupLine[]> {
+  const cards = await cardsFor(env, user, list.map((m) => (m.kind === 'text' ? m.body : '')));
+  const t = now();
+  return list.map((m, i) => ({
+    id: m.id, body: m.body, at: m.at, mine: m.mine, by: m.author, card: cards[i],
+    ...(m.session ? { ask: { title: m.session.title, detail: m.session.detail, when: m.session.when, href: m.session.href, going: m.going, my: m.myRsvp, over: m.session.at < t } } : {}),
+  }));
+}
+export interface GroupThread { key: string; kind: 'grp'; id: string; room: { name: string; handle: string; photo: string | null; members: number }; messages: GroupLine[]; more: boolean; /** May take other people's messages down (the group's owner and admins). */ admin: boolean; canSend: true; closed: ''; muted: boolean; pinned: boolean; plus: boolean }
+export async function groupThread(env: Env, user: SessionUser, id: string, before?: number): Promise<GroupThread> {
+  const db = env.DB, plus = await hasTable(db, 'chat_prefs');
+  const [page, room, pref] = await Promise.all([
+    groupMessages(db, user.id, id, before),
+    db.prepare("SELECT p.display_name, p.handle, p.photo_key, (SELECT COUNT(*) FROM clan_members x WHERE x.clan_id = p.id AND x.status = 'active') AS n, (p.owner_user_id = ?2 OR EXISTS (SELECT 1 FROM profile_managers pm WHERE pm.profile_id = p.id AND pm.user_id = ?2 AND pm.role = 'admin')) AS admin FROM profiles p WHERE p.id = ?1").bind(id, user.id).first<{ display_name: string; handle: string; photo_key: string | null; n: number; admin: number }>(),
+    plus ? db.prepare('SELECT muted, pinned_at FROM chat_prefs WHERE user_id = ? AND thread = ?').bind(user.id, 'grp:' + id).first<{ muted: number; pinned_at: number | null }>() : null,
+  ]);
+  if (!room) throw new HttpError(404, 'Group not found.');
+  return { key: 'grp:' + id, kind: 'grp', id, room: { name: room.display_name, handle: room.handle, photo: mediaUrl(room.photo_key), members: room.n }, messages: await asChat(env, user, page.messages), more: page.more, admin: !!room.admin, canSend: true, closed: '', muted: !!pref?.muted, pinned: !!pref?.pinned_at, plus };
 }

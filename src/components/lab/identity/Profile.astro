@@ -1,0 +1,32 @@
+---
+/** A profile's shape with seven different people in it. Representative: the real page belongs to the profile thread
+ *  (src/pages/[handle].astro) and takes its values from the same tokens. */
+import Atmosphere from '@/components/ui/Atmosphere.astro';
+import { IDENTITIES } from '@/data/lab/identity';
+import { facePic } from '@/lib/person';
+interface Props { id: string | null }
+const p = IDENTITIES.find((x) => x.key === Astro.props.id) ?? IDENTITIES[4]!;
+const long = p.name.length > 22;
+const works = [['Scenic', 'Album · 2025', '/images/scenic-cover.jpg'], ['Amazing', 'Single · 2024', '/images/amazing-cover.jpg']];
+---
+<section class="app lab-pf" data-id={p.key}>
+  <Atmosphere src={p.cover} />
+  <div class="pg">
+    <div class="lab-pick" role="group" aria-label="Example identity">{IDENTITIES.map((x) => <button type="button" data-lab-id={x.key} aria-pressed={x.key === p.key ? 'true' : 'false'}>{x.label}</button>)}</div>
+    {(p.cover || p.tone) && <div class="lab-pf__cover" style={p.cover ? `background-image:url("${p.cover}")` : `background-image:${p.tone}`}></div>}
+    <header class:list={['lab-pf__hd', { 'has-cover': p.cover || p.tone }]}>
+      <Fragment set:html={facePic(p.photo)} />
+      <h1 class:list={['op-name', { 'is-long': long }]}>{p.name}</h1>
+      <p class="lab-pf__role">{p.role} · {p.city}</p>
+      {p.bio && <p class="lab-pf__bio">{p.bio}</p>}
+      <div class="lab-pf__acts"><button class="btn-app" type="button">Connect</button><button class="btn-app btn-app--soft" type="button">Message</button><button class="icon-btn" type="button" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.700" /><circle cx="12" cy="12" r="1.700" /><circle cx="19" cy="12" r="1.700" /></svg></button></div>
+    </header>
+    <div class="tabs lab-pf__tabs" role="tablist" aria-label="Profile">{['Overview', 'Works', 'Library', 'Photos'].map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i ? 'false' : 'true'} data-lab-seg>{x}</button>)}</div>
+    <div class="sec-head"><h2>Works</h2><a class="see-all" href="#">See all</a></div>
+    <div class="lab-pf__w">{works.map(([a, b, c]) => <a href="#"><img src={c} alt="" /><b>{a}</b><span>{b}</span></a>)}</div>
+  </div>
+</section>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-lab-id]').forEach((b) => b.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('id', b.dataset.labId!); location.replace(u.href); }));
+  document.querySelectorAll<HTMLElement>('[data-lab-seg]').forEach((b) => b.addEventListener('click', () => b.parentElement!.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)))));
+</script>

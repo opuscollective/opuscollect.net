@@ -1,0 +1,18 @@
+---
+/**
+ * The one way to choose a day and a time on Opus (Bogo 2026-12-25: "as polished and effortless as scheduling an event in
+ * Apple Calendar"; replaces separate Date, Starts and Ends fields). Closed it is one line that reads like a sentence;
+ * pressed, it opens a calendar and time beside it on a desktop, or a bottom sheet on a phone. Everything already has a
+ * sensible answer, so most people only change one thing. Rules: src/lib/when.ts. Behaviour: src/scripts/when.ts, mounted
+ * by the page that uses it (`mountWhen`). The hidden inputs carry the names a form already sends.
+ */
+import { roomIcon as ic } from '@/lib/room-icons';
+import '@/styles/when.css';
+interface Props { date?: string; time?: string; end?: string | null; label?: string }
+const { date = 'date', time = 'time', end = 'endTime', label = 'When' } = Astro.props;
+---
+<div class="wn" data-when-picker data-label={label}>
+  <input type="hidden" name={date} data-wn-day /><input type="hidden" name={time} data-wn-start />{end && <input type="hidden" name={end} data-wn-end />}
+  <button class="wn__b" type="button" data-wn-open aria-haspopup="dialog" aria-expanded="false"><Fragment set:html={ic('calendar')} /><span class="wn__t"><b data-wn-day-text>&nbsp;</b><span data-wn-time-text>&nbsp;</span></span><Fragment set:html={ic('right')} /></button>
+  <ul class="wn__z" role="list" data-wn-zones hidden></ul>
+</div>

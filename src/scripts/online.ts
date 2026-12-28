@@ -5,6 +5,7 @@
  * The row refreshes once a minute while it is in view (never hidden, never while the finger or the card is on it).
  */
 import { esc } from '@/lib/html';
+import { glide } from '@/lib/motion';
 import { DURATIONS, REFRESH_MS, endsIn, isAuto, statusLabel, type StatusDoc } from '@/lib/online';
 import type { CardData } from '@/lib/online-html';
 import { SEAL_SVG } from '@/lib/person';
@@ -103,9 +104,8 @@ export function initOnline() {
   // The arrows move by what is in view, less one person, so nobody is skipped.
   row?.querySelectorAll<HTMLElement>('[data-online-go]').forEach((b) => b.addEventListener('click', () => {
     if (!list) return;
-    const still = document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const step = list.clientWidth - (list.firstElementChild?.clientWidth ?? 0);
-    list.scrollBy({ left: b.dataset.onlineGo === 'l' ? -step : step, behavior: still ? 'auto' : 'smooth' });
+    list.scrollBy({ left: b.dataset.onlineGo === 'l' ? -step : step, behavior: glide() });
   }));
 
   /* ---------- your status ---------- */

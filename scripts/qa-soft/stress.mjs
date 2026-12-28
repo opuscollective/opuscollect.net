@@ -2,7 +2,7 @@ import { createRequire } from 'module';
 import fs from 'fs';
 const require = createRequire('/home/user/opuscollect.net/scripts/qa-profiles/login.mjs');
 const { chromium } = require('playwright');
-const B = 'http://localhost:4321';
+const B = process.env.BASE || 'http://localhost:4321';
 const browser = await chromium.launch();
 for (const w of [1440, 820, 390]) {
   const ctx = await browser.newContext({ storageState: '' + (process.env.STATE || '/tmp/qa/owner.json') + '', viewport: { width: w, height: 900 } });
@@ -41,7 +41,7 @@ for (const w of [1440, 820, 390]) {
   await page.goto(B + '/account/world', { waitUntil: 'load' }); await page.waitForTimeout(500);
   await page.evaluate(() => { window.__mark = 1; });
   const all = await ctx.cookies(); await ctx.clearCookies(); await ctx.addCookies(all.filter(c => c.name === 'opus_in'));
-  await page.locator('[data-rail] a.rail__i[href="/discover"]').first().click(); await page.waitForLoadState('load'); await page.waitForTimeout(800);
+  await page.locator('#app-rail a.rail__i[href="/search"]').first().click(); await page.waitForLoadState('load'); await page.waitForTimeout(800);
   console.log('ended session ->', await page.evaluate(() => location.pathname + ' mark=' + window.__mark));
   await ctx.close();
 }

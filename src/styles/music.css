@@ -5,7 +5,7 @@
 .mu-cover { background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--c-ink-600); }
 .mu-list { margin-top: 14px; }
 .mu-item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--c-line); color: var(--text); }
-.mu-item:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.mu-item:hover b { opacity: 0.76; }
 .mu-item__cover, .mu-req__cover { width: 56px; height: 56px; flex-shrink: 0; border-radius: 6px; background: var(--surface-sunken) center / cover no-repeat; border: 1px solid var(--c-ink-600); }
 .mu-item__text { flex: 1; min-width: 0; }
 .mu-item__text b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -29,9 +29,12 @@
 .mb-file { position: relative; overflow: hidden; width: max-content; }
 .mb-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .mb-tracks { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 12px; }
-.mb-track { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+.mb-track { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .mb-track__n { font-size: 13px; color: var(--c-fg-faint); text-align: right; font-variant-numeric: tabular-nums; }
 .mb-track .input { min-height: 42px; font-size: 14px; }
+.mb-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; padding: 0; list-style: none; } .mb-shots:empty { display: none; }
+.mb-shots li { min-width: 0; } .mb-shots img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-xs); background: var(--fill); }
+.mb-shots__bar { display: flex; align-items: center; justify-content: space-between; padding-top: 6px; }
 .mb-x { width: 36px; height: 36px; border: 1px solid var(--c-ink-600); border-radius: 50%; background: none; color: var(--c-fg-faint); cursor: pointer; font: inherit; }
 .mb-x:hover { color: var(--text); border-color: var(--line-strong); }
 .mb-x[disabled] { opacity: 0.3; cursor: default; }
@@ -99,5 +102,5 @@
   .mb-head { grid-template-columns: 1fr; }
   .rp__head, .rp__grid { grid-template-columns: 1fr; }
   .rp__cover { max-width: 320px; }
-  .mb-track { grid-template-columns: 22px minmax(0, 1fr) auto auto auto; }
+  .mb-track { grid-template-columns: 22px minmax(0, 1fr) auto auto; }
 }

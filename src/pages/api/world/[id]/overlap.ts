@@ -10,9 +10,9 @@ export const GET: APIRoute = async ({ locals, params }) => {
     const headers = { 'cache-control': 'private, no-store' };
     const viewer = locals.user;
     if (!viewer) return json(NO_OVERLAP, { headers });
-    const p = await locals.runtime.env.DB.prepare("SELECT owner_user_id FROM profiles WHERE id = ? AND kind = 'musician' AND status = 'published'")
-      .bind(params.id ?? '').first<{ owner_user_id: string }>();
+    const p = await locals.runtime.env.DB.prepare("SELECT id, owner_user_id FROM profiles WHERE id = ? AND kind = 'musician' AND status = 'published'")
+      .bind(params.id ?? '').first<{ id: string; owner_user_id: string }>();
     if (!p) return json(NO_OVERLAP, { headers });
-    return json(await overlap(locals.runtime.env.DB, viewer.id, p.owner_user_id), { headers });
+    return json(await overlap(locals.runtime.env, viewer.id, { userId: p.owner_user_id, profileId: p.id }), { headers });
   } catch (e) { return fail(e); }
 };

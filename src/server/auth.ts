@@ -5,6 +5,7 @@
 import { recordConsent, requireConsent } from './consent';
 import { claim, gate, promoteIfAdmin, spend, unclaim } from './access';
 import { isRevoked } from './revoke';
+import { readMedia } from '@/lib/mediums';
 
 /**
  * Codes on screen instead of by email: only where DEV_CODES=1 (local .dev.vars, or a preview Bogo chooses), never
@@ -313,6 +314,9 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   keys.push(...(await col('SELECT image_key AS k FROM events WHERE organizer_user_id = ? AND image_key IS NOT NULL')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT t.audio_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
   keys.push(...(await col('SELECT t.visual_key AS k FROM party_tracks t JOIN parties p ON p.id = t.party_id WHERE p.host_user_id = ?')).filter((k): k is string => !!k));
+  // The pictures of works that aren't music (migration 0054) are read through the same rule that shows them.
+  const works = await db.prepare("SELECT id, media FROM releases WHERE owner_user_id = ? AND media <> ''").bind(user.id).all<{ id: string; media: string }>().catch(() => ({ results: [] as { id: string; media: string }[] }));
+  keys.push(...works.results.flatMap((w) => readMedia(w.media, w.id).shots.map((x) => x.k)));
   for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
   // Private settings kept outside the database: why they came to Opus, the email switch, Discover, availability,
   // guidance seen, the page settings of every profile they own (tagline, links, notes), their Discord link and calendar feed.
@@ -323,7 +327,7 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   const discord = await kv.get<{ id?: string }>('dc:u:' + user.id, 'json').catch(() => null);
   const calendar = await kv.get('calu:' + user.id).catch(() => null);
   await Promise.all([
-    ...['intent:', 'relstep:', 'mailoff:', 'discover:', 'avail:v1:', 'guide:', 'dc:u:', 'dc:st:', 'dc:card:', 'calu:', 'confirm:'].map((p) => kv.delete(p + user.id)),
+    ...['intent:', 'relstep:', 'mailoff:', 'discover:', 'avail:v1:', 'guide:', 'qa:v1:', 'dc:u:', 'dc:st:', 'dc:card:', 'calu:', 'confirm:'].map((p) => kv.delete(p + user.id)),
     kv.delete('login:' + user.email.toLowerCase()),
     ...owned.filter((id): id is string => !!id).map((id) => kv.delete('page:' + id)),
     ...(discord?.id ? [kv.delete('dc:d:' + discord.id)] : []),
@@ -337,6 +341,8 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
     const mine = owned.filter((id): id is string => !!id && id in all);
     if (mine.length) { for (const id of mine) delete all[id]; await kv.put('since:v1', JSON.stringify(all)); }
   } catch { /* the index only feeds a proof line; a profile that no longer exists is never shown */ }
+  // Their reactions, and how they arranged their own inbox (no foreign keys on these two).
+  await db.batch([db.prepare('DELETE FROM dm_reactions WHERE user_id = ?').bind(user.id), db.prepare('DELETE FROM chat_prefs WHERE user_id = ?').bind(user.id)]).catch(() => {});
   // Their likes, comments and reposts leave with them: the counts kept on other people's posts are recounted after.
   const touched = await col('SELECT post_id AS k FROM post_likes WHERE user_id = ?1 UNION SELECT post_id FROM post_comments WHERE user_id = ?1 UNION SELECT repost_post FROM posts WHERE user_id = ?1 AND repost_post IS NOT NULL LIMIT 5000').catch(() => [] as (string | null)[]);
   await db.batch([

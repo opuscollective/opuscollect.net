@@ -76,7 +76,7 @@ export const PRODUCTS: Record<string, ProductDef> = {
       { key: 'discover', label: 'Discover People', href: '/musicians' },
       // Feedback Wednesdays from the Discord, open all week. Placement here is a working choice for Bogo.
     ],
-    cta: { label: 'Messages', href: '/network?messages=1', signedOut: signIn('/network'), action: ['data-open-messages', 'private'] },
+    cta: { label: 'Messages', href: '/messages', signedOut: signIn('/messages') },
   },
   collective: {
     key: 'collective', name: 'Collective', href: '/collective',

@@ -1,0 +1,64 @@
+/* Layout for the playground's own screens (/lab/identity/frame). Only what the example screens need around Opus's real
+   components; no colour, type or shape is decided here. */
+.lab-h { margin: var(--lk-gap, 32px) 0 12px; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -.015em; }
+.lab-cap { margin: 4px 0 8px; color: var(--text-3); font-size: 13px; }
+.lab-ul { list-style: none; margin: 0; padding: 0; }
+.lab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lab-row--top { margin-top: 20px; }
+.lab-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 40px; }
+.lab-cols .field + .field { margin-top: 16px; }
+.lab-err { color: var(--danger) !important; }
+.lab-menu { width: 240px; }
+.lab-range { width: 100%; margin: 20px 0 0; accent-color: var(--text); }
+.lab-sk p { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+.lab-sk .skel--circle { width: 44px; height: 44px; }
+.lab-sk .skel--line { flex: 1; max-width: 240px; }
+
+.lab-ses { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 32px; }
+.lab-ses__m { position: relative; min-height: 560px; border-radius: var(--r-panel); background: radial-gradient(60% 60% at 62% 40%, color-mix(in srgb, var(--text) 9%, transparent), transparent), var(--map-bg); }
+.lab-ses__m span { position: absolute; padding: 7px 12px; border-radius: 99px; background: var(--surface-raised); box-shadow: var(--shadow-pop); font-size: 13px; font-weight: 500; }
+@media (max-width: 960px) { .lab-ses { grid-template-columns: minmax(0, 1fr); } .lab-ses__m { display: none; } }
+
+.lab-pick { display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
+.lab-pick button { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: var(--text-3); font: inherit; font-size: 13px; cursor: pointer; }
+.lab-pick button[aria-pressed='true'] { background: var(--fill); color: var(--text); }
+.lab-pf__cover { aspect-ratio: 4 / 1; border-radius: var(--r-panel); background: center / cover no-repeat; }
+.lab-pf__hd { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; --person: 132px; }
+.lab-pf__hd.has-cover { margin-top: -66px; padding-left: 24px; }
+.lab-pf__hd > .person__pic { margin-bottom: 8px; }
+.lab-pf__hd.has-cover > .person__pic { box-shadow: 0 0 0 5px var(--bg) !important; }
+.lab-pf .op-name { margin: 0; font-size: 44px; font-weight: 700; letter-spacing: -.035em; line-height: 1.08; text-wrap: balance; }
+.lab-pf .op-name.is-long { font-size: min(var(--lk-fsDisplay, 44px), 34px) !important; }
+.lab-pf__role, .lab-pf__bio { margin: 0; color: var(--text-2); font-size: 15px; }
+.lab-pf__bio { max-width: 52ch; color: var(--text); font-size: var(--fs-body); }
+.lab-pf__acts { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.lab-pf__tabs { margin: 28px 0 24px; }
+.lab-pf__w { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 200px)); gap: 20px; }
+.lab-pf__w a { display: grid; gap: 2px; color: var(--text); text-decoration: none; }
+.lab-pf__w img { width: 100%; aspect-ratio: 1; margin-bottom: 8px; border-radius: var(--r-md); object-fit: cover; }
+.lab-pf__w b { font-size: 15px; font-weight: var(--fw-ui); }
+.lab-pf__w span { color: var(--text-2); font-size: 13.5px; }
+@media (max-width: 640px) { .lab-pf__cover { aspect-ratio: 5 / 2; margin-inline: calc(var(--page-x) * -1); border-radius: 0; } .lab-pf__hd { --person: 96px; } .lab-pf__hd.has-cover { margin-top: -48px; padding-left: 0; } .lab-pf .op-name { font-size: 32px; } }
+
+/* Invitations outside a conversation: Messages' own classes without its fixed page. */
+.ms.lab-inv { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 24px 20px; height: auto; background: none; overflow: visible; }
+.lab-inv > div { min-width: 0; }
+.lab-inv--all .ms-card { margin-bottom: 14px; }
+
+.lab-ty > * { margin-block: 0; }
+.lab-ty > .lab-cap { margin: 2px 0 24px; }
+.lab-ty .op-name { font-size: 44px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; }
+.lab-ty__b { max-width: 60ch; font-size: var(--fs-body); }
+.lab-ty__s { color: var(--text-2); font-size: var(--fs-sub); }
+.lab-ty__m { color: var(--text-3); font-size: var(--fs-meta); }
+.lab-fam { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 28px; }
+.lab-fam p { margin: 0; }
+.lab-fam .lab-fam__n { font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: -.02em; line-height: 1.2; }
+.lab-fam .lab-fam__b { margin: 8px 0; font-size: var(--fs-body); line-height: 1.5; }
+[data-lab-fam='inter'] { font-family: 'Inter Variable', sans-serif; } [data-lab-fam='geist'] { font-family: 'Geist Variable', sans-serif; } [data-lab-fam='native'] { font-family: ui-sans-serif, system-ui, sans-serif; }
+.lab-ses .pg-head { align-items: center; }
+
+/* World: a turned globe, as the map looks from furthest out. */
+.lab-wo__r { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .lab-wo__r .ptr { --ptr: 100%; width: 100%; } .lab-wo__r .ptr__pic { height: auto; aspect-ratio: 1; }
+.lab-wo__m { display: grid; place-items: center; overflow: hidden; background: none; }
+.lab-wo__m i { width: min(92%, 620px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 30%, transparent 42%, rgb(0 0 0 / .62) 74%), url('/images/earth/earth-day-2048.webp') 27% 38% / 330% auto; box-shadow: inset 0 0 40px rgb(255 255 255 / .08); }

@@ -1,0 +1,7 @@
+---
+/** A tab with nothing in it yet: its own symbol and one line. The owner also gets the one thing to do about it. */
+import Glyph from './Glyph.astro';
+interface Props { of: 'posts' | 'works' | 'library' | 'credits'; say: string }
+const { of, say } = Astro.props;
+---
+<div class="pn-mt"><Glyph of={of} size={34} /><p>{say}</p><slot /></div>

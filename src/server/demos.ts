@@ -802,7 +802,9 @@ export interface ProfileDemo {
   ms: number; peaks: number[] | null;
   /** The Worker's address for the current version, e.g. /api/demos/<id>/files/<fileId>. Nobody gets a token here: a private link is never listed. */
   src: string;
+  /** This viewer would be given the file (canDownloadFile): the button is never drawn for someone the server would refuse. */
   downloadable: boolean; updatedAt: number;
+  bpm: number | null; musicKey: string; genre: string;
   /** The canonical address, the artwork (or null) and, for a link Demo, where it plays. */
   href: string; art: string | null; link: DemoLink | null;
   collaborators: { handle: string; name: string; photo: string | null }[];
@@ -846,7 +848,7 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
       audience: r.audience === 'connections' ? 'connections' : r.audience === 'link' ? 'link' : '', isConnection: connected, hasLink: false });
     if (!a.listen) return false;
     return a.role === 'collab' || audience === 'public' || (audience === 'connections' && connected);
-  }).slice(0, 20);
+  }).slice(0, 60);
   if (!shown.length) return [];
 
   const people = new Map<string, ProfileDemo['collaborators']>();
@@ -864,7 +866,8 @@ export async function profileDemos(db: D1Database, ownerUserId: string, viewer: 
       id: r.id, title: r.title, context: r.context, needs: needs.map(needLabel), seeking: needs.length > 0 && !finished,
       audience: audienceOf(r.visibility, r.audience), kind: kindOf(r.kind), ms: r.f_ms ?? 0, peaks: parsePeaks(r.f_peaks), src: r.f_id ? fileSrc(r.id, r.f_id) : '',
       href: demoPath({ id: r.id, title: r.title, handle: r.p_handle }), art: artSrc(r.id, r.artwork_key), link: linkOf(r),
-      downloadable: isOwner ? !!r.f_dl : false, updatedAt: r.updated_at,
+      downloadable: !!r.f_id && (isOwner || (!!r.f_dl && !!mineAccess.get(r.id)?.canDownload && r.visibility !== 'private')), updatedAt: r.updated_at,
+      bpm: r.bpm ?? null, musicKey: r.music_key ?? '', genre: r.genre ?? '',
       collaborators: isOwner || mineAccess.has(r.id) ? people.get(r.id) ?? [] : [], finished,
     };
   });
@@ -1137,4 +1140,28 @@ export async function demoForRequest(db: D1Database, user: SessionUser, id: stri
   const a = await accessOf(db, d, user);
   if (!a.listen) return null;
   return { id: d.id, title: d.title, href: demoPath({ id: d.id, title: d.title, handle: await publishedHandle(db, d.owner_user_id) }) };
+}
+
+/**
+ * Sounds someone was sent a link to, for this viewer only (Messages). Each is read through the one access rule, with
+ * the private-link token the link carried if it had one: a link in a message never opens a sound to anybody.
+ */
+export async function heardCards(db: D1Database, viewer: SessionUser, want: { id: string; k?: string }[]): Promise<Map<string, DemoCard>> {
+  const out = new Map<string, DemoCard>();
+  if (!(await demosReady(db))) return out;
+  await Promise.all(want.slice(0, 30).map(async ({ id, k }) => {
+    const d = await getRow(db, id);
+    if (!d || d.status !== 'active' || !(await accessOf(db, d, viewer, k)).listen) return;
+    const r = await db.prepare(`${CARD} WHERE d.id = ?`).bind(id).first<CardRow>();
+    if (r) { const c = card(r, viewer.id, k); if (k && c.current) c.current.src = fileSrc(id, c.current.id, k); out.set(id, c); }
+  }));
+  return out;
+}
+
+/** My own finished uploads, newest first, and whether this other member may already hear each one. */
+export async function soundsToSend(db: D1Database, me: SessionUser, otherId: string | null): Promise<{ card: DemoCard; heard: boolean }[]> {
+  if (!(await demosReady(db))) return [];
+  const { results } = await db.prepare(`${CARD} WHERE d.owner_user_id = ? AND d.status = 'active' AND d.current_file_id IS NOT NULL ORDER BY d.updated_at DESC LIMIT 40`).bind(me.id).all<CardRow>();
+  const them = otherId ? { ...me, id: otherId, role: 'member' as const, emailVerified: true } : null;
+  return Promise.all(results.map(async (r) => ({ card: card(r, me.id), heard: them ? (await accessOf(db, r, them)).listen : r.visibility === 'public' })));
 }

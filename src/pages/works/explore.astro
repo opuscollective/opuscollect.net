@@ -56,7 +56,7 @@ const addHref = user ? '/works/add' : `/sign-in?next=${encodeURIComponent('/work
 
       {res.works.length > 0 && (
         <>
-          <ul class="wk-grid" role="list">{res.works.map((w) => <li><WorkCard href={`/r/${w.id}`} title={w.title} by={w.artist} kind={w.kind} year={w.releaseDate?.slice(0, 4)} coverKey={w.coverKey} /></li>)}</ul>
+          <ul class="wk-grid" role="list">{res.works.map((w) => <li><WorkCard href={`/r/${w.id}`} title={w.title} by={w.artist} kind={w.kind} medium={w.medium} year={w.releaseDate?.slice(0, 4)} coverKey={w.coverKey} /></li>)}</ul>
           {(page > 1 || more) && (
             <nav class="wk-pages" aria-label="Pages">
               {page > 1 ? <a class="btn-app btn-app--ghost" href={href(kind, page - 1)}>Newer</a> : <span></span>}

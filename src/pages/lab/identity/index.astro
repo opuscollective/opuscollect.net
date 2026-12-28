@@ -1,0 +1,86 @@
+---
+/**
+ * The Opus identity playground: real screens (./frame) wearing one of the directions in src/lib/look.ts, with every
+ * value adjustable while you look at it. Made for a phone as much as a desk: on a phone the screen fills the page and
+ * the controls are a bar and a half-height sheet.
+ *   ?c=<look>  ?d=<look to compare>  ?s=<screen>  ?t=dark|light  ?v=desktop|tablet|phone  ?m=fluid|reduced|off  ?id=<identity>
+ * The address always reproduces what is on screen. Saved looks stay in this browser. Nothing is stored on a server and
+ * production answers 404 (`labOpen` in src/lib/private-access.ts).
+ */
+import '@/styles/lab/identity.css';
+import { IDENTITIES } from '@/data/lab/identity';
+import { LOOK_IDS, lookName } from '@/lib/look';
+
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const SCREENS = [['home', 'Home'], ['messages', 'Messages'], ['sessions', 'Sessions'], ['profile', 'Profile'], ['settings', 'Settings'], ['invites', 'Session invitations'], ['kit', 'Controls'], ['type', 'Type']];
+const short = (id: string) => (id === 'now' ? 'Today' : id.toUpperCase());
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0c0c0d" />
+    <title>Opus identity playground</title>
+  </head>
+  <body data-ip data-view="desktop">
+    <header class="ip-bar">
+      <div class="ip-looks" role="group" aria-label="Direction">
+        {LOOK_IDS.map((id) => <button type="button" data-look-id={id} aria-pressed="false" title={lookName(id)}><b>{short(id)}</b><span>{lookName(id)}</span></button>)}
+      </div>
+      <label class="ip-sel"><span class="ip-sr">Screen</span><select data-screen>{SCREENS.map(([k, n]) => <option value={k}>{n}</option>)}</select></label>
+      <label class="ip-sel" data-id-wrap hidden><span class="ip-sr">Example profile</span><select data-ident>{IDENTITIES.map((i) => <option value={i.key}>{i.label}</option>)}</select></label>
+      <button type="button" class="ip-btn ip-wide" data-theme-btn aria-pressed="false">Light</button>
+      <div class="ip-seg ip-wide" role="group" aria-label="Size">
+        <button type="button" data-view-btn="desktop">Desktop</button><button type="button" data-view-btn="tablet">Tablet</button><button type="button" data-view-btn="phone">Phone</button>
+      </div>
+      <button type="button" class="ip-btn ip-wide" data-compare aria-pressed="false">Compare</button>
+      <button type="button" class="ip-btn ip-tune" data-tune aria-expanded="false" aria-controls="ip-panel">Tune</button>
+      <button type="button" class="ip-btn ip-wide" data-bars>Side bars</button>
+      <button type="button" class="ip-btn ip-wide" data-hide>Hide controls</button>
+    </header>
+
+    <aside class="ip-panel" id="ip-panel" aria-label="Values">
+      <div class="ip-head">
+        <div><h1 data-name></h1><p data-line></p></div>
+        <button type="button" class="ip-btn ip-narrow" data-close>Done</button>
+      </div>
+      <div class="ip-narrow ip-row">
+        <button type="button" class="ip-btn" data-theme-btn aria-pressed="false">Light</button>
+        <button type="button" class="ip-btn" data-compare aria-pressed="false">Compare</button>
+      </div>
+      <div class="ip-row" data-slots hidden>
+        <span class="ip-note">Changing</span>
+        <div class="ip-seg" role="group" aria-label="Which look the controls change"><button type="button" data-slot="0">Left</button><button type="button" data-slot="1">Right</button></div>
+      </div>
+      <div class="ip-tabs" role="group" aria-label="Values" data-groups></div>
+      <div class="ip-vals" data-vals></div>
+      <div class="ip-vals" data-more hidden>
+        <h2>Motion preview</h2>
+        <div class="ip-seg" role="group" aria-label="Motion"><button type="button" data-motion="fluid">Full</button><button type="button" data-motion="reduced">Reduced</button><button type="button" data-motion="off">Off</button></div>
+        <h2>Keep it</h2>
+        <form class="ip-row" data-save><input type="text" maxlength="40" placeholder="Name this look" aria-label="Name this look" required /><button class="ip-btn ip-btn--main">Save</button></form>
+        <ul class="ip-saved" data-saved></ul>
+        <h2>Share it</h2>
+        <div class="ip-row"><button type="button" class="ip-btn" data-copy="link">Copy link</button><button type="button" class="ip-btn" data-copy="summary">Copy summary</button><button type="button" class="ip-btn" data-copy="tokens">Copy tokens</button><button type="button" class="ip-btn" data-download>Download tokens</button></div>
+        <textarea data-out readonly hidden rows="6" aria-label="Copy this by hand"></textarea>
+        <h2>Side bars</h2>
+        <p class="ip-note">Opens the three side bars on the look you have here, with every value you changed.</p>
+        <div class="ip-row"><button type="button" class="ip-btn" data-bars>Compare side bars</button></div>
+        <h2>Wear it</h2>
+        <p class="ip-note">Puts this look on the whole Opus preview in this browser, so you can use the real app in it.</p>
+        <div class="ip-row"><button type="button" class="ip-btn" data-wear>Use across the preview</button><button type="button" class="ip-btn" data-unwear>Stop</button></div>
+      </div>
+      <div class="ip-foot"><button type="button" class="ip-btn" data-reset disabled>Reset all</button><button type="button" class="ip-btn" data-hold>Hold for today</button><button type="button" class="ip-btn ip-btn--main" data-copy="pick">Copy as my pick</button></div>
+      <p class="ip-note ip-ratio" data-contrast></p>
+    </aside>
+
+    <main class="ip-stage" data-stage aria-label="Preview"></main>
+    <button type="button" class="ip-show" data-show hidden>Show controls</button>
+    <p class="ip-say" role="status" data-say></p>
+    <script>import '@/scripts/lab/identity';</script>
+  </body>
+</html>

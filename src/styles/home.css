@@ -9,7 +9,7 @@
 .hj-amb { position: absolute; z-index: -1; inset: -48px 0 auto; height: 560px; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); -webkit-mask-composite: source-in;
   mask-image: linear-gradient(180deg, #000 20%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-composite: intersect; }
-.hj-amb i { position: absolute; inset: 0; background: center / cover no-repeat; filter: blur(48px) saturate(1.3); transform: scale(1.35); opacity: 0; transition: opacity calc(var(--m-modal) * 2) ease; }
+.hj-amb i { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity calc(var(--m-modal) * 2) ease; }
 .hj-amb i.is-on { opacity: 0.26; }
 [data-theme='dark'] .hj-amb i.is-on { opacity: 0.42; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .hj-amb i.is-on { opacity: 0.42; } }
@@ -72,6 +72,8 @@
 .hj-n { font-size: var(--fs-sub); color: var(--text-3); }
 .hj-rows { margin: 0; padding: 0; list-style: none; }
 .hj-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
+/* Two answers to one request stand under its words (NotesSheet.astro holds the rest of .nts__acts). */
+.hj-row:has(> .nts__acts > :nth-child(2)) > .nts__acts { grid-column: 2 / -1; }
 .hj-row + .hj-row { border-top: 1px solid var(--line-faint); }
 .hj-row__who { display: block; width: 44px; height: 44px; border-radius: 50%; }
 .hj-row__who .person__pic { display: block; width: 44px; height: 44px; border-radius: 50%; }
@@ -152,7 +154,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .hj-panel { margin-top: 14px; }
   .hj-line__l li:nth-child(n + 5) { display: grid; }
 }
-@media (prefers-reduced-motion: reduce) { .hj-p { animation: none; } }
+html:not([data-motion='fluid']) { .hj-p { animation: none; } }
 
 /* ============================================================================================================
    Home like the mock-up (Bogo 2026-12-17, on the playground's Home: "Make the home look like this. This is the
@@ -215,7 +217,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .hj-t__d { font-size: var(--fs-sub); }
   .hj-panel { margin-top: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .hj-t__pic { transition: none; } }
+html:not([data-motion='fluid']) { .hj-t__pic { transition: none; } }
 
 /* ---- The playground's feel (Bogo 2026-12-17 4:46 PM: "This is the blueprint") ----
    The chosen item lifts with a small spring from its foot, the others step back further, and the page's light
@@ -223,7 +225,7 @@ a.hj-row__txt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .hj-t { opacity: .62; transition: opacity calc(300ms * var(--m-scale)) var(--m-arrive); }
 .hj-t__pic { transform-origin: 50% 100%; transition: transform calc(450ms * var(--m-scale)) var(--m-pop), box-shadow calc(300ms * var(--m-scale)) ease; }
 .hj-t.is-on .hj-t__pic { transform: scale(1.045); }
-.hj-amb i { transition: opacity calc(900ms * var(--m-scale)) var(--m-arrive); }
+.hj-amb i { transition: opacity var(--m-ambient) var(--m-arrive); }
 
 /* ---- Polish (Bogo 2026-12-19: "make home look really nice") ----
    Nothing on Home that says nothing: the caught-up line shows only when the bell lands on it. My Opus is an even

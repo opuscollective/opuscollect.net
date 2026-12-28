@@ -117,7 +117,8 @@ const about: Row[] = [
           <section class="st__sec" id="st-prefs" aria-labelledby="h-prefs">
             <h2 id="h-prefs">Preferences</h2>
             <ul class="rows" role="list">
-              <li class="rowi st__theme" id="st-look"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.appearance} /><span class="rowi__t"><b>Appearance</b></span><ThemeSwitch variant="segmented" /></li>
+              <li class="rowi st__theme" id="st-look"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.appearance} /><span class="rowi__t"><b>Appearance</b></span><ThemeSwitch variant="segmented" motion={false} /></li>
+              <li><a class="rowi" href="/account/accessibility"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.access} /><span class="rowi__t"><b>Accessibility</b><small>Motion</small></span><svg class="rowi__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
               <li><label class="rowi"><svg class="rowi__ic" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.bell} /><span class="rowi__t"><b>Email me when someone is waiting</b></span>
                 <span class="sw"><input type="checkbox" data-mail-on checked={mailOn} /><i aria-hidden="true"></i></span></label></li>
             </ul>
@@ -217,6 +218,7 @@ const about: Row[] = [
   }
 
   import { bindForm } from '@/scripts/form';
+  import { clearRecent } from '@/scripts/recent';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void; opusGuide?: { reset: () => Promise<void> | void } } }
   const pw = document.querySelector<HTMLFormElement>('[data-password]')!;
   bindForm(pw, { url: '/api/account/password', busyLabel: 'Updating…', onSuccess: () => { pw.reset(); pw.closest('dialog')?.close(); window.opusToast?.('Password updated. Other devices were signed out'); } });
@@ -230,7 +232,7 @@ const about: Row[] = [
     else { b.disabled = false; const d = r ? await r.json().catch(() => null) as { error?: string } | null : null; if (out) out.textContent = d?.error ?? 'That didn’t work. Try again.'; }
   });
   const del = document.querySelector<HTMLFormElement>('[data-delete]')!;
-  bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { location.href = '/?deleted=1'; } });
+  bindForm(del, { url: '/api/account/delete', busyLabel: 'Deleting…', onSuccess: () => { clearRecent(); location.href = '/?deleted=1'; } });
 
   // Status: the member's note and their Online switch (src/server/status.ts).
   const st = document.querySelector<HTMLElement>('[data-status-form]'), sf = document.querySelector<HTMLFormElement>('[data-status-form]');

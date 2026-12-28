@@ -9,6 +9,7 @@
  *   and remounted at the same camera position when you come back.
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
+import { SHEET_LIMIT, stretch } from './rubber';
 import { decorate, watchLive } from './live-status';
 import { HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
@@ -21,10 +22,11 @@ import type { TerritoryPin } from './world-map';
 import { cityGuideHeader, compact } from '@/lib/city-guide-html';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
-import { motion } from '@/lib/motion';
+import { motion, glide } from '@/lib/motion';
 import type { WorldStats } from '@/lib/world';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
+import { fillClocks } from '@/scripts/clock';
 import { kmBetween } from '@/lib/geo-place';
 import { countryName } from '@/data/places';
 import './play-preview';
@@ -661,7 +663,7 @@ export async function initWorld(root: HTMLElement) {
         results.innerHTML = tilesHtml(nearest); lastIds = '';
         results.hidden = false; decorate(root);
         count.textContent = filtered ? `No matches in ${place.name} yet. Nearest:` : 'Nearest to here';
-        if (!filtered) { quietBox.innerHTML = quietHtml(place.name, 0); quietBox.hidden = false; results.before(quietBox); }
+        if (!filtered) { quietBox.innerHTML = quietHtml(place.name, 0, place); void fillClocks(quietBox); quietBox.hidden = false; results.before(quietBox); }
         empty.hidden = true;
       } else if ((inArea() || nearPlace() || inReach()) && anywhere.length) {
         const near = nearbyCities(anywhere);
@@ -690,7 +692,7 @@ export async function initWorld(root: HTMLElement) {
   const QUIET_MAX = 6;
   let liveTotal = 0;
   const quietBox = document.createElement('div'); quietBox.hidden = true; results.after(quietBox);
-  function quietHtml(name: string, here: number): string {
+  function quietHtml(name: string, here: number, clock?: Town): string {
     const at = place;
     const group = (ls: Listing[]) => {
       const m = new Map<string, { name: string; lat: number; lng: number; n: number }>();
@@ -706,7 +708,7 @@ export async function initWorld(root: HTMLElement) {
       row('button type="button" data-quiet="share"', `Invite someone from ${name}`, ''),
     ].filter(Boolean);
     quietCities = cities;
-    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3><ul role="list">${rows.join('')}</ul></section>`;
+    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3>${clock ? `<p class="ck" data-clock="full" data-at="${clock.lat},${clock.lng}"></p>` : ''}<ul role="list">${rows.join('')}</ul></section>`;
   }
   let quietCities: { name: string; lat: number; lng: number }[] = [];
   root.addEventListener('click', (e) => {
@@ -746,7 +748,7 @@ export async function initWorld(root: HTMLElement) {
       guideSig = sig;
       guideShelves = g.shelves;
       const region = ed?.region ?? (known ? [known.city.region, known.city.countryName].filter(Boolean).join(', ') : '');
-      guide.innerHTML = cityGuideHeader(g, { region, entry: ed, followId: known?.id })
+      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id })
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
         + g.shelves.map((sh, i) => {
           // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14); "See all" only when more than fit.
@@ -762,6 +764,7 @@ export async function initWorld(root: HTMLElement) {
         + (g.total >= QUIET_MAX ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : quietHtml(g.name, g.total));
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
       initFollowButtons(guide);
+      void fillClocks(guide);
       cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
       if (cityHead) {
         cityHead.remove();
@@ -822,7 +825,7 @@ export async function initWorld(root: HTMLElement) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wg__arw'; b.dataset.dir = String(dir); b.setAttribute('aria-label', dir < 0 ? 'Back' : 'More');
       b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
-      b.addEventListener('click', (e) => { e.stopPropagation(); row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+      b.addEventListener('click', (e) => { e.stopPropagation(); row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: glide() }); });
       host.append(b); return b;
     };
     const prev = mk(-1), next = mk(1);
@@ -928,7 +931,7 @@ export async function initWorld(root: HTMLElement) {
   function showCard(id: string) {
     const c = track.querySelector<HTMLElement>(`.wt[data-id="${CSS.escape(id)}"]`);
     if (!c || cards.hidden) return;
-    track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: glide() });
   }
 
   // ---------- Controls ----------
@@ -990,8 +993,9 @@ export async function initWorld(root: HTMLElement) {
     if (!sugItems.length) { closeSuggest(); return; }
     sug.innerHTML = sugItems.map((s, i) => {
       const detail = s.type === 'place' ? `${s.detail}${s.count ? ` · ${s.count} on Opus` : ''}` : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
-      return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em>${KIND_LABEL[s.type]}</em></li>`;
+      return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em${s.type === 'place' ? ` data-clock="time" data-at="${s.lat},${s.lng}"` : ''}>${KIND_LABEL[s.type]}</em></li>`;
     }).join('');
+    void fillClocks(sug);
     sug.hidden = false; q.setAttribute('aria-expanded', 'true'); sugIndex = -1;
     if (was >= 0 && was < sugItems.length) highlight(was);
   }
@@ -1073,7 +1077,7 @@ export async function initWorld(root: HTMLElement) {
   function select(id: string, from: 'card' | 'map' | 'search') {
     markActive(id);
     const l = byId.get(id);
-    if (from === 'map') { cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' }); showCard(id); }
+    if (from === 'map') { cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: glide() }); showCard(id); }
     // Keep the visitor's map position; only pan if the marker is off screen.
     if (from !== 'map' && l && map) { if (from === 'search') map.flyToListing(l); else map.ensureVisible(l); }
     openPreview(id);
@@ -1338,6 +1342,7 @@ export async function initWorld(root: HTMLElement) {
     tpl.innerHTML = previewHtml(d.listing, d.detail);
     const next = tpl.content.firstElementChild as HTMLElement | null;
     if (next) {
+      void fillClocks(next);
       keepPicture(pvBody.querySelector('.pv__hero'), next.querySelector('.pv__hero'));
       keepPicture(pvBody.querySelector('.pv__wash'), next.querySelector('.pv__wash'));
       // Known now (cached, or it landed with the profile): drawn before the card is shown, so nothing grows in.
@@ -1374,7 +1379,7 @@ export async function initWorld(root: HTMLElement) {
     // Close from wherever the sheet is (a drag may have moved it): the transition carries on from that point.
     pv.style.transition = '';
     pv.style.transform = '';
-    pv.classList.remove('is-open', 'is-settled');
+    pv.classList.remove('is-open', 'is-settled', 'is-lifted');
     hideScrim();
     panel.removeAttribute('inert'); host.removeAttribute('inert');
     // Hidden only once the motion has finished (it used to be cut at 260ms, before the 360ms slide ended).
@@ -1392,7 +1397,7 @@ export async function initWorld(root: HTMLElement) {
     if (t.closest('[data-preview-close]')) closePreview();
     if (t.closest('[data-preview-retry]') && previewId) openPreview(previewId, false);
     const g = t.closest<HTMLElement>('[data-g]');
-    if (g) { const strip = g.closest('[data-gallery]')!.querySelector<HTMLElement>('.pg__strip')!; strip.scrollBy({ left: Number(g.dataset.g) * strip.clientWidth * 0.85, behavior: reduceMotion.matches ? 'auto' : 'smooth' }); }
+    if (g) { const strip = g.closest('[data-gallery]')!.querySelector<HTMLElement>('.pg__strip')!; strip.scrollBy({ left: Number(g.dataset.g) * strip.clientWidth * 0.85, behavior: glide() }); }
   });
   scrim.addEventListener('click', () => closePreview());
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && previewId && !(e.target as Element)?.closest?.('[data-search]')) closePreview(); });
@@ -1410,28 +1415,31 @@ export async function initWorld(root: HTMLElement) {
   // fades with it, and letting go either closes it (pulled past a quarter, or flicked) or springs it back.
   // It only takes the gesture while the profile is scrolled to the top (or on the handle bar), so scrolling the
   // profile never fights the sheet, and the page's own rubber-band is held off while dragging.
-  let sw: { y0: number; y: number; t: number; v: number; h: number; on: boolean; bar: boolean } | null = null;
+  let sw: { x0: number; y0: number; y: number; t: number; v: number; h: number; on: boolean; free: boolean } | null = null;
   pv.addEventListener('touchstart', (e) => {
     if (pv.dataset.pv !== 'sheet' || e.touches.length !== 1 || !previewId) { sw = null; return; }
     const bar = !!(e.target as Element).closest('.pvw__bar');
     if (!bar && pvBody.scrollTop > 0) { sw = null; return; }
     const y = e.touches[0]!.clientY;
-    sw = { y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, bar };
+    // `free`: nothing under the finger scrolls, so an upward pull is the sheet's too (it stretches and springs back).
+    sw = { x0: e.touches[0]!.clientX, y0: y, y, t: e.timeStamp, v: 0, h: pv.offsetHeight, on: false, free: bar || pvBody.scrollHeight <= pvBody.clientHeight + 1 };
   }, { passive: true });
   pv.addEventListener('touchmove', (e) => {
     if (!sw) return;
     const y = e.touches[0]!.clientY, dy = y - sw.y0;
     if (!sw.on) {
-      if (dy < -4 && !sw.bar) { sw = null; return; } // scrolling up into the profile: leave it to the scroller
-      if (dy < 8) return;
-      if (!sw.bar && pvBody.scrollTop > 0) { sw = null; return; }
-      sw.on = true; pv.style.transition = 'none'; scrim.style.transition = 'none';
+      if (dy < -4 && !sw.free) { sw = null; return; } // scrolling up into the profile: leave it to the scroller
+      const dx = Math.abs(e.touches[0]!.clientX - sw.x0);
+      if (Math.max(dx, Math.abs(dy)) < 8) return;
+      if (dx > Math.abs(dy)) { sw = null; return; } // sideways: a row's own swipe
+      if (!sw.free && pvBody.scrollTop > 0) { sw = null; return; }
+      sw.on = true; pv.classList.add('is-lifted'); pv.style.transition = 'none'; scrim.style.transition = 'none';
     }
     e.preventDefault();
-    const d = Math.max(0, dy);
+    const d = dy < 0 ? stretch(dy, SHEET_LIMIT) : dy;
     sw.v = (y - sw.y) / Math.max(1, e.timeStamp - sw.t); sw.y = y; sw.t = e.timeStamp;
     pv.style.transform = `translate3d(0, ${d}px, 0)`;
-    scrim.style.opacity = String(Math.max(0, 1 - d / sw.h));
+    scrim.style.opacity = String(Math.min(1, Math.max(0, 1 - d / sw.h)));
   }, { passive: false });
   const swEnd = () => {
     if (!sw) return;
@@ -1439,8 +1447,8 @@ export async function initWorld(root: HTMLElement) {
     if (!g.on) return;
     scrim.style.transition = '';
     const d = Math.max(0, g.y - g.y0);
-    if (d > g.h * 0.25 || g.v > 0.6) closePreview();
-    else { pv.style.transition = ''; pv.style.transform = ''; scrim.style.opacity = ''; }
+    if (d > g.h * 0.25 || (d > 16 && g.v > 0.6)) closePreview();
+    else { pv.style.transition = ''; pv.style.transform = ''; scrim.style.opacity = ''; setTimeout(() => { if (!sw?.on) pv.classList.remove('is-lifted'); }, 500); }
   };
   pv.addEventListener('touchend', swEnd);
   pv.addEventListener('touchcancel', swEnd);
@@ -1484,9 +1492,10 @@ export async function initWorld(root: HTMLElement) {
     if (!dragMoved && Math.abs(dy) < 6) return;
     if (!dragMoved) { dragMoved = true; panel.classList.add('is-dragging'); (document.activeElement as HTMLElement | null)?.blur?.(); }
     // Heights are read once when the drag starts; every move is a transform write only.
-    const y = Math.max(0, Math.min(dragMax, dragBase + dy));
+    // Past either end it gives a little and comes back (rubber.ts); where it settles is decided by the clamped position.
+    const want = dragBase + dy, y = Math.max(0, Math.min(dragMax, want));
     dragY = y;
-    panel.style.transform = `translate3d(0, ${y}px, 0)`;
+    panel.style.transform = `translate3d(0, ${y + stretch(want - y, want < 0 ? SHEET_LIMIT : 40)}px, 0)`;
     vel = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
   });
   const endDrag = () => {

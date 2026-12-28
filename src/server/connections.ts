@@ -8,6 +8,7 @@ import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { notify } from './notify';
+import { hasTable } from './schema';
 import { visibleLabel } from '@/data/places';
 import { SPECIALTIES, type Specialty } from '@/data/specialties';
 
@@ -115,6 +116,8 @@ export async function actOnConnection(env: Env, user: SessionUser, id: string, a
     case 'remove':
       if (c.status !== 'accepted') throw new HttpError(400, 'You’re not connected.');
       await db.prepare('DELETE FROM connections WHERE id = ?').bind(id).run();
+      // Removing a connection ends the conversation too, also one that first opened as an accepted message request.
+      if (await hasTable(db, 'chat_prefs')) await db.prepare("UPDATE conversations SET request_state = NULL, request_by = NULL WHERE request_state = 'accepted' AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))").bind(c.requester_id, c.addressee_id).run();
       break;
     default:
       throw new HttpError(400, 'Unknown action.');
@@ -132,6 +135,8 @@ export async function block(env: Env, user: SessionUser, handle: unknown, on: bo
       db.prepare('DELETE FROM connections WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)')
         .bind(user.id, target.owner_user_id, target.owner_user_id, user.id),
     ]);
+    // So does a message request: an old yes doesn't outlive a block, and one still waiting is turned down.
+    if (await hasTable(db, 'chat_prefs')) await db.prepare("UPDATE conversations SET request_by = CASE request_state WHEN 'accepted' THEN NULL ELSE request_by END, request_state = CASE request_state WHEN 'accepted' THEN NULL ELSE 'declined' END WHERE request_state IS NOT NULL AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))").bind(user.id, target.owner_user_id).run();
     // Following ends both ways too (the table arrives with migration 0050).
     await db.prepare('DELETE FROM follows WHERE (follower_id = ?1 AND followee_id = ?2) OR (follower_id = ?2 AND followee_id = ?1)').bind(user.id, target.owner_user_id).run().catch(() => {});
   } else {

@@ -60,7 +60,7 @@ html[data-motion='fluid'] .sx__live i, html[data-motion='fluid'] .live-word i { 
 .wses__dc[hidden] { display: none; }
 .wses__dc .dc-mark { flex: none; font-size: 18px; color: var(--dc); }
 .wses__dc b { display: block; color: var(--text); font-weight: var(--fw-ui); }
-.wses__dc:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.wses__dc:hover b { opacity: 0.76; }
 .wses__dc:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wses__dc > span { flex: 1; min-width: 0; }
 .wses__dc::after { content: '›'; font-size: 20px; color: var(--text-3); }

@@ -112,7 +112,7 @@
 .cl__bio { margin: 4px 0 0; max-width: 32em; white-space: pre-line; font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); line-height: 1.55; letter-spacing: -0.01em; color: var(--text-2); }
 .cl__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 8px; }
 .cl__quiet { background: none; border: 0; padding: 8px 0; font: inherit; font-size: 14px; color: var(--text-3); cursor: pointer; }
-.cl__quiet:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.cl__quiet:hover { color: var(--text); }
 .cl__quiet:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 @media (min-width: 900px) {
   .cl__open.has-art { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 96px); }
@@ -136,14 +136,13 @@
 .cl-roster li { display: flex; flex-direction: column; align-items: flex-start; }
 .cl-m { display: flex; flex-direction: column; gap: 4px; width: 100%; color: var(--text); }
 .cl-m__ph[data-face] { position: relative; }
-.cl-m__ph[data-face] > .st-live { border-radius: calc(var(--r-md) + 3px); } /* the roster picture is a rounded square: the ring follows it */
-.cl-m__ph { width: 100%; aspect-ratio: 1; margin-bottom: 10px; border-radius: var(--r-md); background: var(--surface) center / cover no-repeat; display: grid; place-items: center; font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem); font-weight: 500; letter-spacing: -0.03em; color: var(--text-3); transition: opacity var(--m-hover) var(--m-ease); }
+.cl-m__ph { width: min(100%, 176px); aspect-ratio: 1; margin-bottom: 10px; border-radius: 50%; background: var(--surface) center / cover no-repeat; display: grid; place-items: center; font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem); font-weight: 500; letter-spacing: -0.03em; color: var(--text-3); transition: opacity var(--m-hover) var(--m-ease); }
 a.cl-m:hover .cl-m__ph { opacity: 0.88; }
 a.cl-m:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: var(--r-md); }
 .cl-m__name { font-size: 17px; font-weight: 500; letter-spacing: -0.015em; }
 .cl-m__roles { font-size: 14px; line-height: 1.4; color: var(--text-2); }
 .cl-m__tag { margin-top: 6px; padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: var(--text-3); cursor: pointer; }
-button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
+button.cl-m__tag:hover { color: var(--text); }
 @media (max-width: 520px) { .cl-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; } }
 .cl-admin { max-width: 760px; }
 
@@ -173,7 +172,7 @@ button.cl-m__tag:hover { color: var(--text); text-decoration: underline; }
 .cl-sess { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-faint); }
 .cl-sess li { border-bottom: 1px solid var(--line-faint); }
 .cl-sess a, .cl-sess div { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 2px; color: var(--text); text-decoration: none; }
-.cl-sess a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cl-sess a:hover b { opacity: 0.76; }
 .cl-sess b { font-weight: 500; }
 .cl-sess span { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 .cl-sess small { grid-column: 1 / -1; color: var(--text-3); font-size: 13px; }

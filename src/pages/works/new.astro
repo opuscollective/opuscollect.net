@@ -1,0 +1,81 @@
+---
+/**
+ * Add work of any medium: what it is, its name, what you did. Pictures, the date and everyone else's credits follow on
+ * the work's own page (/works/<id>), where it is published. Music has its own way in, because a song can be found.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getMyProfile } from '@/server/profiles';
+import { mediumsReady } from '@/server/schema';
+import { MEDIUMS, MEDIUM_KEYS } from '@/lib/mediums';
+import { CREDIT_ROLE_KEYS, roleLabel } from '@/data/music';
+import '@/styles/app.css';
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/works/new');
+const db = Astro.locals.runtime.env.DB;
+if (!(await getMyProfile(db, user.id))) return Astro.redirect('/start');
+if (!(await mediumsReady(db))) return Astro.redirect('/works/add');
+const kinds = MEDIUM_KEYS.map((k) => ({ k, label: MEDIUMS[k].label, link: MEDIUMS[k].link, roles: MEDIUMS[k].roles }));
+---
+<BaseLayout title="Add a work" noindex assistant={false} messages={false}>
+  <section class="app">
+    <div class="pg pg--form wn">
+      <h1 class="pg-title">Add a work</h1>
+      <form class="form" data-new novalidate>
+        <fieldset class="wn__kinds"><legend>What is it?</legend>
+          <div class="chips">
+            <a class="wn__music" href="/works/add">Music</a>
+            {kinds.map((x) => <label class="chip"><input type="radio" name="medium" value={x.k} /><span>{x.label}</span></label>)}
+          </div>
+        </fieldset>
+        <label class="field"><span>Title</span><input class="input" name="title" maxlength="120" autocomplete="off" required /></label>
+        <label class="field"><span>What did you do?</span><select class="select" name="role"><option value="">Choose</option>{CREDIT_ROLE_KEYS.map((k) => <option value={k}>{roleLabel(k)}</option>)}</select></label>
+        <label class="field"><span>Made for or with <span class="dim">(optional)</span></span><input class="input" name="artist" maxlength="80" autocomplete="off" placeholder="An artist, brand or client" /></label>
+        <label class="field" data-link hidden><span data-link-label></span><input class="input" type="url" inputmode="url" name="mediaUrl" maxlength="500" placeholder="https://" /></label>
+        <div data-status class="form-status"></div>
+        <button class="btn-app btn-app--block" type="submit">Continue</button>
+        <p class="dim wn__next">Next: pictures, the date and who else worked on it. Nothing is public until you publish.</p>
+      </form>
+      <script type="application/json" id="wn-kinds" set:html={JSON.stringify(kinds)}></script>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { status, values } from '@/scripts/form';
+  const form = document.querySelector<HTMLFormElement>('[data-new]')!;
+  const kinds = JSON.parse(document.getElementById('wn-kinds')!.textContent!) as { k: string; label: string; link: string; roles: string[] }[];
+  const role = form.elements.namedItem('role') as HTMLSelectElement, link = form.querySelector<HTMLElement>('[data-link]')!;
+  const all = [...role.options].slice(1);
+  let touched = false;
+  role.addEventListener('change', () => { touched = true; });
+  // The roles this kind of work usually has come first; one chosen by hand is kept.
+  form.addEventListener('change', (e) => {
+    if ((e.target as HTMLInputElement).name !== 'medium') return;
+    const k = kinds.find((x) => x.k === (e.target as HTMLInputElement).value)!, was = role.value;
+    role.replaceChildren(...k.roles.map((r) => all.find((o) => o.value === r)!), ...all.filter((o) => !k.roles.includes(o.value)));
+    role.value = touched ? was : k.roles[0]!;
+    link.hidden = !k.link; link.querySelector('[data-link-label]')!.textContent = k.link;
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = values(form), btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    if (btn.dataset.busy !== undefined) return;
+    if (!v.medium) { status(form, 'Choose what kind of work it is.'); form.querySelector<HTMLInputElement>('[name=medium]')!.focus(); return; }
+    btn.dataset.busy = '';
+    const r = await fetch('/api/releases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ quick: true, medium: v.medium, title: v.title, role: v.role, artist: v.artist, mediaUrl: link.hidden ? '' : v.mediaUrl }) }).catch(() => null);
+    const d = (await r?.json().catch(() => ({}))) as { id?: string; error?: string; field?: string } | undefined;
+    if (r?.ok && d?.id) { location.href = '/works/' + d.id; return; }
+    delete btn.dataset.busy;
+    status(form, d?.error ?? 'That didn’t save. Check your connection and try again.');
+    if (d?.field) (form.elements.namedItem(d.field) as HTMLElement | null)?.focus();
+  });
+</script>
+
+<style>
+  .wn__kinds { margin: 0; padding: 0; border: 0; } .wn__kinds legend { margin-bottom: 10px; font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+  .wn__music { display: inline-flex; align-items: center; min-height: 40px; padding: 0 17px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
+  .wn__music:hover { background: var(--fill-2); } .wn__music:focus-visible { outline: var(--focus-ring); }
+  .wn__next { margin: 0; text-align: center; }
+</style>

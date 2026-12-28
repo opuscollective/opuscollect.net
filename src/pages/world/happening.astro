@@ -9,7 +9,7 @@ import ProductNav from '@/components/product/ProductNav.astro';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
 import { citySlug } from '@/data/cities';
 import { getMyProfile } from '@/server/profiles';
-import { getPageConfig } from '@/server/page-config';
+import { getMemberPage } from '@/server/identity';
 import { homeMetroOf } from '@/server/progress';
 import { followedIds } from '@/server/cities';
 import { happeningIn } from '@/server/happening';
@@ -24,7 +24,7 @@ const user = Astro.locals.user;
 const env = Astro.locals.runtime.env;
 const metros = PLACES.filter((p) => p.kind === 'metro');
 const me = user ? await getMyProfile(env.DB, user.id).catch(() => null) : null;
-const page = me ? await getPageConfig(env.WAITLIST, me.id) : null;
+const page = me ? await getMemberPage(env, me.id) : null;
 const home = me ? homeMetroOf(me.placeId) : null;
 const away = page?.away && page.away !== home ? page.away : null;
 // ?city= takes a city id or its World address (atlanta).
@@ -155,7 +155,7 @@ const quiet = !!h && h.items.length === 0 && h.mine.length === 0;
   .hp__rows a:hover { background: var(--surface-hover); }
   .hp__mini { display: grid; gap: 12px; }
   .hp__mini a { gap: 12px; }
-  .hp__mini a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .hp__mini a:hover b { opacity: 0.76; }
   .hp__img { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; background: var(--surface-sunken) center / cover no-repeat; color: var(--text-3); font-weight: 500; }
   .hp__img.is-sm { width: 42px; height: 42px; border-radius: 8px; font-size: 14px; }
   .hp__img.is-round { border-radius: 50%; }

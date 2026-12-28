@@ -12,6 +12,8 @@
  */
 import { isLiveRefKind, type RefKindKey } from '@/lib/activity';
 import { soundCover } from '@/lib/sound-cover';
+import { readMedia, workKind } from '@/lib/mediums';
+import { mediumsReady } from './schema';
 import { NOT_BLOCKED } from './feedback';
 import { listPublicDemos, publicDemoCards } from './demos';
 import { mediaUrl } from './profiles';
@@ -32,7 +34,10 @@ interface RefSource {
 }
 
 const marks = (n: number, from: number) => Array.from({ length: n }, (_, i) => `?${from + i}`).join(',');
-const RELEASE_KIND: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', mixtape: 'Mixtape' };
+interface WorkRow { id: string; title: string; kind: string; medium: string | null; media: string | null; release_date: string | null; cover_key: string | null }
+/** Before migration 0054 every work is a release. */
+const workCols = async (db: D1Database) => `r.id, r.title, r.kind, r.release_date, r.cover_key, ${(await mediumsReady(db)) ? 'r.medium, r.media' : "'' AS medium, '' AS media"}`;
+const workCover = (w: WorkRow) => mediaUrl(w.cover_key ?? readMedia(w.media, w.id).shots[0]?.k);
 const year = (d: string | null) => (d ?? '').slice(0, 4);
 
 const SOURCES: Partial<Record<RefKindKey, RefSource>> = {
@@ -55,17 +60,17 @@ const SOURCES: Partial<Record<RefKindKey, RefSource>> = {
     own: async (db, user, id) => !!(await db.prepare("SELECT 1 FROM releases r WHERE r.id = ?1 AND r.status = 'published' AND (r.owner_user_id = ?2 OR EXISTS (SELECT 1 FROM release_credits c WHERE c.release_id = r.id AND c.user_id = ?2 AND c.status = 'confirmed'))").bind(id, user.id).first().catch(() => null)),
     async cards(env, viewer, ids) {
       const out = new Map<string, FeedRef>();
-      const rows = await env.DB.prepare(`SELECT r.id, r.title, r.kind, r.release_date, r.cover_key, pp.display_name AS owner_name,
+      const rows = await env.DB.prepare(`SELECT ${await workCols(env.DB)}, pp.display_name AS owner_name,
           (SELECT group_concat(c.name, ', ') FROM release_credits c WHERE c.release_id = r.id AND c.role = 'primary-artist' AND c.track_id IS NULL AND c.status IN ('confirmed', 'unlinked', 'pending')) AS artist
         FROM releases r JOIN profiles pp ON pp.owner_user_id = r.owner_user_id AND pp.kind = 'musician' AND pp.status = 'published'
         WHERE r.status = 'published' AND ${NOT_BLOCKED('r.owner_user_id')} AND r.id IN (${marks(ids.length, 2)})`).bind(viewer.id, ...ids)
-        .all<{ id: string; title: string; kind: string; release_date: string | null; cover_key: string | null; owner_name: string; artist: string | null }>().then((r) => r.results).catch(() => []);
-      for (const w of rows) out.set(w.id, { kind: 'release', href: '/r/' + w.id, title: w.title, sub: [w.artist || w.owner_name, RELEASE_KIND[w.kind] ?? '', year(w.release_date)].filter(Boolean).join(' · '), cover: mediaUrl(w.cover_key), audio: null });
+        .all<WorkRow & { owner_name: string; artist: string | null }>().then((r) => r.results).catch(() => []);
+      for (const w of rows) out.set(w.id, { kind: 'release', href: '/r/' + w.id, title: w.title, sub: [w.artist || w.owner_name, workKind(w), year(w.release_date)].filter(Boolean).join(' · '), cover: workCover(w), audio: null });
       return out;
     },
-    mine: async (env, user) => (await env.DB.prepare("SELECT id, title, kind, release_date, cover_key FROM releases WHERE owner_user_id = ? AND status = 'published' ORDER BY coalesce(published_at, updated_at) DESC LIMIT 30").bind(user.id)
-      .all<{ id: string; title: string; kind: string; release_date: string | null; cover_key: string | null }>().then((r) => r.results).catch(() => []))
-      .map((w) => ({ kind: 'release' as const, id: w.id, title: w.title, sub: [RELEASE_KIND[w.kind] ?? 'Release', year(w.release_date)].filter(Boolean).join(' · '), cover: mediaUrl(w.cover_key) })),
+    mine: async (env, user) => (await env.DB.prepare(`SELECT ${await workCols(env.DB)} FROM releases r WHERE r.owner_user_id = ? AND r.status = 'published' ORDER BY coalesce(r.published_at, r.updated_at) DESC LIMIT 30`).bind(user.id)
+      .all<WorkRow>().then((r) => r.results).catch(() => []))
+      .map((w) => ({ kind: 'release' as const, id: w.id, title: w.title, sub: [workKind(w), year(w.release_date)].filter(Boolean).join(' · '), cover: workCover(w) })),
   },
 };
 

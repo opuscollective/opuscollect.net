@@ -120,7 +120,6 @@ import OpusMark from '../ui/OpusMark.astro';
 
   launch.addEventListener('click', () => (panel.hidden ? open(launch) : close()));
   // Messages shares the corner: opening it closes the guide.
-  document.addEventListener('opus:messages-open', () => { if (!panel.hidden) close(false); });
   panel.querySelector('[data-oa-close]')!.addEventListener('click', () => close());
   scrim.addEventListener('click', () => close());
   form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });

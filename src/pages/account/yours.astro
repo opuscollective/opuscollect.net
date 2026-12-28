@@ -10,12 +10,15 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Person from '@/components/ui/Person.astro';
 import { homeData, type Jump } from '@/server/home';
-import { NEEDS_ANSWER } from '@/lib/notice';
+import { NEEDS_ANSWER, noticeActsHtml } from '@/lib/notice';
 import { facePic } from '@/lib/person';
 import { AUDIENCE, audienceOf, playerHtml, linkPlayerHtml } from '@/lib/demos';
 import { esc } from '@/lib/html';
 import { soundCover } from '@/lib/sound-cover';
 import { servicesReady } from '@/server/services';
+import FirstSteps from '@/components/home/FirstSteps.astro';
+import { firstStepsFor } from '@/server/first-steps';
+import { firstProgress } from '@/lib/first-steps';
 import { socialReady } from '@/server/feed';
 import '@/styles/app.css';
 import '@/styles/demos.css';
@@ -28,7 +31,9 @@ if (!user) return Astro.redirect('/sign-in?next=/account/yours');
 const env = Astro.locals.runtime.env;
 // With the feed on, Home is the feed and this page is "Your Opus": what needs you and what is yours.
 const social = await socialReady(env.DB).catch(() => false);
-const [h, svcOn] = await Promise.all([homeData(env, user), servicesReady(env).catch(() => false)]);
+const [h, svcOn, first] = await Promise.all([homeData(env, user), servicesReady(env).catch(() => false), firstStepsFor(env, user).catch((e) => { console.error('first steps', e); return []; })]);
+// First steps already offers the first sound, so its tile steps aside: the same thing is never asked twice on one page.
+if (firstProgress(first)) h.jump = h.jump.filter((j) => j.key !== 'start:demo');
 
 const now = Date.now();
 const ago = (t: number) => { const m = Math.max(1, Math.round((now - t) / 60_000)); return m >= 1440 ? Math.round(m / 1440) + 'd' : m >= 60 ? Math.round(m / 60) + 'h' : m + 'm'; };
@@ -166,6 +171,8 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
         </section>
       )}
 
+      <FirstSteps steps={first} />
+
       {(notes.length > 0 || sessions > 0) ? (
         <div class:list={['hj-agenda', { 'hj-agenda--one': !notes.length || !sessions }]} data-agenda data-show={notes.length ? 'req' : 'ses'}>
           {notes.length > 0 && sessions > 0 && (
@@ -182,11 +189,9 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
                   <li class:list={['hj-row', { 'is-new': x.unread }]}>
                     <a class="hj-row__who" href={x.who.handle ? `/${x.who.handle}` : x.href} aria-label={x.who.name}><Fragment set:html={facePic(x.who.photo, x.who.name)} /></a>
                     {noteTo(x)
-                      ? <a class="hj-row__txt" href={noteTo(x)} data-note={x.id}><b>{x.who.name}</b> {x.line}{x.note && <span class="hj-row__note">“{x.note}”</span>}<small>{ago(x.at)}</small></a>
-                      : <p class="hj-row__txt"><b>{x.who.name}</b> {x.line}{x.note && <span class="hj-row__note">“{x.note}”</span>}<small>{ago(x.at)}</small></p>}
-                    {x.kind === 'connection_request' && x.state === 'pending' && x.connectionId
-                      ? <button class="btn-app btn-app--sm" type="button" data-accept-conn={x.connectionId} data-note-row>Accept</button>
-                      : x.act && <a class="btn-app btn-app--sm" class:list={{ 'btn-app--ghost': !(x.unread && NEEDS_ANSWER.has(x.kind)) }} href={x.href} data-note={x.id}>{x.act}</a>}
+                      ? <a class="hj-row__txt" href={noteTo(x)} data-note={x.id}><b>{x.who.name}</b> {x.line}<small>{ago(x.at)}</small>{x.note && <span class="hj-row__note">“{x.note}”</span>}</a>
+                      : <p class="hj-row__txt"><b>{x.who.name}</b> {x.line}<small>{ago(x.at)}</small>{x.note && <span class="hj-row__note">“{x.note}”</span>}</p>}
+                    <Fragment set:html={noticeActsHtml(x)} />
                   </li>
                 ))}
               </ul>
@@ -275,6 +280,5 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
 </BaseLayout>
 
 <script>
-  import '@/scripts/notice-accept';
   import '@/scripts/home';
 </script>

@@ -1,0 +1,18 @@
+---
+/**
+ * The four permanent tabs of every profile, always in this order, always all there (Bogo 2026-12-26): what they share,
+ * what they create, what they make available, what they contribute to. Behaviour: src/scripts/profile-tabs.ts.
+ */
+import Glyph from './Glyph.astro';
+import { PROFILE_TABS } from '@/lib/profile-tabs';
+---
+<nav class="pft" aria-label="Profile">
+  <div class="pft__in" role="tablist" data-pft>
+    {PROFILE_TABS.map((t, i) => (
+      <button type="button" role="tab" id={'tab-' + t.id} aria-controls={'pan-' + t.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={t.id} title={t.says}>
+        <Glyph of={t.id} /><span>{t.label}</span>
+      </button>
+    ))}
+    <i class="pft__on" aria-hidden="true"></i>
+  </div>
+</nav>

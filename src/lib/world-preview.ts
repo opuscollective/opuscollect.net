@@ -80,7 +80,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
   }
 
   const why = d.actions.primary.disabledReason ?? d.actions.profile.disabledReason;
-  const actions = `<div class="pv__actions">${actionHtml(d.actions.primary, true)}${l.kind === 'studio' && !d.isSample && d.actions.primary.href ? `<a class="btn-app btn-app--ghost btn-app--sm pv__btn pv__btn--quiet" href="/sessions/new?kind=place&amp;studio=${esc(l.id)}">Open a session here</a>` : ''}${actionHtml(d.actions.profile, false)}</div>${why ? `<p class="pv__why" id="pv-why">${esc(why)}${d.isSample ? '. Actions turn on for real members.' : '.'}</p>` : ''}`;
+  const actions = `<div class="pv__actions">${actionHtml(d.actions.primary, true)}${l.kind === 'studio' && (d.isSample || d.actions.primary.href) ? `<a class="btn-app btn-app--ghost btn-app--sm pv__btn pv__btn--quiet" href="/sessions/new?kind=place&amp;studio=${esc(l.id)}">Open a session here</a>` : ''}${actionHtml(d.actions.profile, false)}</div>${why ? `<p class="pv__why" id="pv-why">${esc(why)}${d.isSample ? '. Actions turn on for real members.' : '.'}</p>` : ''}`;
 
   const bio = d.bio ? `<p class="pv__bio">${esc(d.bio)}</p>` : '';
   let body = '';
@@ -139,7 +139,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
       <div class="pv__title">${nameHtml(l)}${badgeHtml(l)}${sample}</div>
       ${handleHtml(l)}
       ${roles}
-      <p class="wc__where">${PIN}<span>${esc(placeText(l))}</span></p>
+      ${whereHtml(l)}
       ${status}
       ${glance}
     </header>
@@ -156,6 +156,11 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
  * Everything the search result already carries (photo, name, badge, specialty, place) is drawn for real,
  * with the same classes as previewHtml, so nothing moves or re-aligns when the profile arrives.
  */
+/** Where they are, and the time there when it isn't the reader's own. Only for a city they chose to show; a region has no clock. */
+function whereHtml(l: Listing): string {
+  const p = l.metro ?? l.location, shown = l.location.precision !== 'hidden' && l.location.precision !== 'region' && !!l.location.city;
+  return `<p class="wc__where">${PIN}<span>${esc(placeText(l))}${shown ? `<span data-clock="away" data-at="${p.lat},${p.lng}" hidden></span>` : ''}</span></p>`;
+}
 function knownTop(l: Listing): string {
   const hero = imageHtml({ src: mainImage(l), seed: l.id, kind: l.kind, ratio: l.kind === 'musician' ? 'portrait' : 'wide', alt: '', eager: true });
   const washSrc = mainImage(l);
@@ -167,7 +172,7 @@ function knownHead(l: Listing, loading = true): string {
       <div class="pv__title">${nameHtml(l)}${badgeHtml(l)}${l.isSample ? '<span class="wc__sample">Sample</span>' : ''}</div>
       ${handleHtml(l)}
       ${rolesHtml(l)}
-      <p class="wc__where">${PIN}<span>${esc(placeText(l))}</span></p>
+      ${whereHtml(l)}
       ${loading && l.kind === 'musician' ? '<span class="pv__skel pv__skel--line" aria-hidden="true"></span>' : ''}
     </header>`;
 }

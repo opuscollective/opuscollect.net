@@ -1,0 +1,51 @@
+---
+/**
+ * Settings > Accessibility. Motion: how much Opus moves on this device (src/lib/motion.ts holds the rules, and every
+ * animation in the product reads the result). It is saved in the browser, like the theme, because it is about the
+ * device and the person holding it.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { MOTION_CHOICES } from '@/lib/motion';
+import '@/styles/app.css';
+export const prerender = false;
+
+if (!Astro.locals.user) return Astro.redirect('/sign-in?next=/account/accessibility');
+---
+<BaseLayout title="Accessibility" noindex>
+  <section class="app">
+    <div class="pg pg--read">
+      <header class="pg-head"><div><h1 class="pg-title">Accessibility</h1></div></header>
+      <fieldset class="ax" aria-describedby="ax-note">
+        <legend>Motion</legend>
+        <div class="rows">
+          {MOTION_CHOICES.map((o) => (
+            <label class="rowi ax__o">
+              <span class="rowi__t"><b>{o.label}</b><small>{o.hint}</small></span>
+              <input type="radio" name="motion" value={o.value} data-motion-value={o.value} />
+              <svg class="ax__ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.500 12.500 4.200 4.200 8.800-9.200" /></svg>
+            </label>
+          ))}
+        </div>
+        <p id="ax-note">Applies at once and stays on this device. Everything you can swipe or drag also has a button.</p>
+      </fieldset>
+      <script is:inline>
+        (function () { var p = document.documentElement.dataset.motionPref || 'auto'; document.querySelectorAll('.ax input').forEach(function (i) { i.checked = i.value === p; }); })();
+      </script>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { setMotionPref } from '@/scripts/motion-control';
+  import type { MotionPref } from '@/lib/motion';
+  document.querySelector('.ax')?.addEventListener('change', (e) => setMotionPref((e.target as HTMLInputElement).value as MotionPref));
+</script>
+<style>
+  .ax { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .ax legend { padding: 0; margin: 0 0 12px; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.015em; }
+  .ax__o { position: relative; cursor: pointer; }
+  .ax__o input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .ax__o:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
+  .ax__ok { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset var(--m-toggle) var(--m-out); }
+  .ax__o input:checked + .ax__ok { stroke-dashoffset: 0; }
+  .ax #ax-note { margin: 12px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
+</style>

@@ -142,21 +142,17 @@ export function nextUp(all: Earned[], n = 3): Earned[] {
 
 export interface TitleOption { key: string; label: string; from: string }
 
-/**
- * Titles a member may wear: their level name, and the title of each achievement they earned.
- * `distinction` adds titles that are granted on the account (Founder), never earned or chosen freely.
- */
-export function titleOptions(s: Stats, distinction: string | null = null): TitleOption[] {
+/** Titles a member may wear: their level name, and the title of each achievement they earned. */
+export function titleOptions(s: Stats): TitleOption[] {
   const lv = levelOf(points(s));
   const out: TitleOption[] = [];
-  if (distinction === 'founder') out.push({ key: 'founder', label: 'Founder', from: 'Granted to the founder of Opus' });
   out.push({ key: 'level', label: lv.name, from: `Level ${lv.level}` });
   for (const a of achievements(s)) if (a.earned && a.title) out.push({ key: `a:${a.id}`, label: a.title, from: a.how });
   return out;
 }
 
 /** The label for a saved title key, or null if the member hasn't earned it (so a stale choice never shows). */
-export function resolveTitle(key: string | null | undefined, s: Stats, distinction: string | null = null): string | null {
+export function resolveTitle(key: string | null | undefined, s: Stats): string | null {
   if (!key) return null;
-  return titleOptions(s, distinction).find((t) => t.key === key)?.label ?? null;
+  return titleOptions(s).find((t) => t.key === key)?.label ?? null;
 }

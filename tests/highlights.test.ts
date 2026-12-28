@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { highlightId, cleanHighlights, highlightCard, highlightsHtml, move, ordered, parseStart, parseYouTube, recognise, youtubeEmbed, youtubeError, youtubeStills, youtubeWatch } from '../src/lib/highlights.ts';
+import { highlightId, cleanHighlights, highlightCard, highlightsHtml, move, ordered, parseStart, parseYouTube, recognise, youtubeEmbed, vimeoEmbed, isVimeoId, youtubeError, youtubeStills, youtubeWatch } from '../src/lib/highlights.ts';
 
 const MORNING_AUX = 'https://www.youtube.com/live/29JN6ZOXIrw';
 
@@ -59,10 +59,19 @@ test('other providers are recognised and stay cards', () => {
   const cases: [string, string, string][] = [
     ['https://www.instagram.com/reel/Cabc123/', 'instagram', 'reel'], ['https://www.tiktok.com/@a/video/7300000000000000000', 'tiktok', 'short'],
     ['https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk', 'spotify', 'podcast'], ['https://podcasts.apple.com/us/podcast/x/id1', 'apple-podcasts', 'podcast'],
-    ['https://vimeo.com/76979871', 'vimeo', 'video'], ['https://pitchfork.com/reviews/albums/x/', 'link', 'article'],
+    ['https://pitchfork.com/reviews/albums/x/', 'link', 'article'],
   ];
   for (const [url, p, kind] of cases) { const r = recognise(url)!; assert.equal(r.provider, p, url); assert.equal(r.kind, kind, url); assert.equal(r.playable, false); }
   assert.equal(recognise('https://pitchfork.com/reviews/albums/x/')!.source, 'pitchfork.com');
+});
+
+test('Vimeo plays through its own player, an unlisted video with its key', () => {
+  const r = recognise('https://vimeo.com/76979871#t=1m2s')!;
+  assert.equal(r.provider, 'vimeo'); assert.equal(r.playable, true); assert.equal(r.id, '76979871');
+  const u = new URL(vimeoEmbed('76979871', { start: 0 })); assert.equal(u.origin, 'https://player.vimeo.com'); assert.equal(u.pathname, '/video/76979871'); assert.equal(u.searchParams.get('dnt'), '1');
+  const un = recognise('https://vimeo.com/76979871/8272103f6e')!; assert.equal(un.playable, true); assert.ok(isVimeoId(un.id!)); assert.equal(new URL(vimeoEmbed(un.id!)).searchParams.get('h'), '8272103f6e');
+  assert.equal(recognise('https://vimeo.com/categories/film')!.playable, false);
+  assert.throws(() => vimeoEmbed('1"><script>'));
 });
 
 test('saving: caps, one pin, order kept, bad rows dropped', () => {

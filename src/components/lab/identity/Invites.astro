@@ -1,0 +1,26 @@
+---
+/** The Session invitation in every state; `all` shows the three treatments side by side. Same markup as Messages. */
+import { INVITES } from '@/data/lab/identity';
+import { inviteHtml } from '@/lib/session-invite';
+import '@/styles/messages.css';
+interface Props { all?: boolean }
+const T = [['bubble', 'In the bubble'], ['card', 'Activity card'], ['atmos', 'Atmospheric']];
+---
+<section class="app"><div class="pg">
+  <header class="pg-head"><h1 class="pg-title">Session invitation</h1></header>
+  {Astro.props.all
+    ? <div class="ms lab-inv lab-inv--all">{T.map(([k, n]) => <div data-lab-inv={k}><h2 class="lab-h">{n}</h2>{[0, 1, 5].map((i) => <Fragment set:html={inviteHtml(INVITES[i]!.card, INVITES[i]!.force)} />)}</div>)}</div>
+    : <div class="ms lab-inv">{INVITES.map((x) => <div><p class="lab-cap">{x.name}</p><Fragment set:html={inviteHtml(x.card, x.force)} /></div>)}</div>}
+</div></section>
+<script>
+  // Press Join on the first one: joining, then in. A preview of the change of state only; no Session is involved.
+  import { inviteHtml } from '@/lib/session-invite';
+  import { INVITES } from '@/data/lab/identity';
+  document.addEventListener('click', (e) => {
+    const c = (e.target as Element).closest<HTMLElement>('.ms-card--ses[data-inv="live"], .ms-card--ses[data-inv="failed"]');
+    if (!c) return;
+    const put = (at: Element, i: number, f?: 'joining') => { const h = document.createElement('div'); h.innerHTML = inviteHtml(INVITES[i]!.card, f); const n = h.firstElementChild!; at.replaceWith(n); return n; };
+    const j = put(c, 0, 'joining');
+    setTimeout(() => put(j, 3), 1100);
+  });
+</script>

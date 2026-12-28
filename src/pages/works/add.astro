@@ -5,7 +5,7 @@
  * Songs that can't be found are added by hand in My Works.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { CREDIT_ROLES, CREDIT_ROLE_KEYS } from '@/data/music';
+import { CREDIT_ROLES, MUSIC_ROLE_KEYS } from '@/data/music';
 import { getMyProfile } from '@/server/profiles';
 import { artistLinkOn, readConnections } from '@/server/connected';
 import { spotifyOn } from '@/server/works-lookup';
@@ -24,7 +24,7 @@ const linkedArtist = artistLinkOn(env) ? (await readConnections(env, user.id).ca
 const sources = [{ k: 'all', label: 'All' }, ...(spotifyOn(env) ? [{ k: 'spotify', label: 'Spotify' }] : []), { k: 'apple', label: 'Apple Music' }, { k: 'deezer', label: 'Deezer' }, { k: 'soundcloud', label: 'SoundCloud' }];
 // SoundCloud has no free search (Bogo 2026-12-15: "okay links it is"): its tab asks for a pasted link, which the link lookup already reads.
 const mine = profile.primarySpecialty;
-const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
+const roles = [...MUSIC_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds as readonly string[]).includes(mine ?? '')) - Number((CREDIT_ROLES[a].finds as readonly string[]).includes(mine ?? '')))
   .map((k) => ({ k, label: CREDIT_ROLES[k].label }));
 ---
 <BaseLayout title="Add a work" noindex assistant={false} messages={false}>
@@ -71,7 +71,7 @@ const roles = [...CREDIT_ROLE_KEYS].sort((a, b) => Number((CREDIT_ROLES[b].finds
         <div class="state__acts"><a class="btn-app" href={`/${profile.handle}#works`}>Done</a></div>
       </section>
 
-      <p class="aw__fine"><a class="link" href="/works/mine?add=1">Add it by hand</a></p>
+      <p class="aw__fine"><a class="link" href="/works/mine?add=1">Add it by hand</a> or <a class="link" href="/works/new">add a film, photography, design or another project</a>.</p>
     </div>
   </section>
 

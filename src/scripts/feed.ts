@@ -7,10 +7,18 @@
  * without a reload), so every listener sits on the page's own elements, which are replaced with the page; the one
  * window listener (the player's state) is wired once and looks the page up each time, holding on to nothing.
  */
+import { postGone } from '@/scripts/interact/profile-place';
 import { POSTS } from '@/lib/posts';
+import { glide } from '@/lib/motion';
 import { FEED } from '@/lib/feed';
 import { clock } from '@/lib/demos';
 import { confirmSheet } from './confirm-sheet';
+import { wish, type Wish } from '@/lib/interact';
+import { leave } from './interact/leave';
+import { draft } from './interact/drafts';
+import { sendBody } from './interact/busy';
+import { pop, turn } from './interact/small';
+import { viewer } from './interact/object';
 
 interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
 interface PlayerState { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string }
@@ -44,13 +52,75 @@ function paintAudio(s: PlayerState) {
     if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`;
     if (time) time.textContent = mine && (s.t > 0 || s.playing) ? clock(s.t * 1000) : clock(total * 1000);
     if (seek) { seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0))); seek.setAttribute('aria-valuetext', clock((mine ? s.t : 0) * 1000) + ' of ' + clock(total * 1000)); }
-    el.querySelector('.fa__ctl')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
+    el.querySelector('.fa__ctl, [data-fa-ctl]')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
   });
 }
 function wirePlayer() {
   if (w.__feedPlayerWired) return;
   w.__feedPlayerWired = true;
   window.addEventListener('opus:player', (e) => paintAudio((e as CustomEvent<PlayerState>).detail));
+  window.addEventListener('opus:going', keepPlace);
+  window.addEventListener('opus:page', () => { shownAt = here(); });
+  window.addEventListener('opus:put', (e) => { if ((e as CustomEvent<{ how: string }>).detail.how === 'pop') putBack(); });
+}
+
+/* ---------- Back returns to the post you left from, however far down it was ----------
+ * Leaving a feed keeps what it had loaded, in this tab's memory only and for ten minutes. Back puts the later posts under the
+ * fresh first page the server just sent, before the page is scrolled, then lines up the post that was at the top. */
+interface Kept { at: number; html: string; next: string; post: string; top: number }
+const kept = new Map<string, Kept>();
+const here = () => location.pathname + location.search;
+/** The address of the page that is showing. On Back the browser's address is already the next page's while this one is still up. */
+let shownAt = here();
+const liveList = () => document.querySelector<HTMLElement>('[data-feed] [data-feed-list]:not([hidden])');
+const topPost = (list: HTMLElement) => [...list.children].find((c): c is HTMLElement => c instanceof HTMLElement && !!c.dataset.key && c.getBoundingClientRect().bottom > 80);
+/** Where it stands in the window by layout alone: a page still arriving is drawn a few pixels off. */
+const standsAt = (el: HTMLElement) => { let y = -scrollY; for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop; return y; };
+function keepPlace() {
+  const list = liveList(), p = list && topPost(list);
+  if (!list || !p || !list.offsetParent || list.children.length < 2) return;
+  kept.delete(shownAt);
+  kept.set(shownAt, { at: Date.now(), html: list.innerHTML, next: list.dataset.next ?? '', post: p.dataset.key!, top: standsAt(p) });
+  if (kept.size > 4) kept.delete(kept.keys().next().value!);
+}
+function putBack() {
+  const k = kept.get(here()), list = liveList();
+  if (!k || !list || Date.now() - k.at > 600_000) return;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = k.html;
+  // A person's posts read from the middle (post-run.ts) grow at both ends: they come back exactly as they stood.
+  if (list.dataset.run !== undefined) list.innerHTML = '';
+  const has = new Set([...list.querySelectorAll<HTMLElement>('[data-post]')].map((p) => p.dataset.post));
+  tpl.content.querySelectorAll<HTMLElement>('[data-post]').forEach((p) => { if (has.has(p.dataset.post)) p.remove(); });
+  tpl.content.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
+  freshRows(tpl.content);
+  list.append(tpl.content);
+  if (k.next) list.dataset.next = k.next; else delete list.dataset.next;
+  // Counts and new posts may have moved things a little: the post itself decides, once the page has settled.
+  addEventListener('opus:page', () => {
+    const p = [...list.children].find((c): c is HTMLElement => (c as HTMLElement).dataset?.key === k.post);
+    if (p?.isConnected) window.scrollBy({ top: standsAt(p) - k.top, behavior: 'instant' });
+  }, { once: true });
+}
+
+/* ---------- a control that answers at once and is confirmed after (rules: wish() in src/lib/interact.ts) ---------- */
+const wishes = new WeakMap<HTMLElement, Wish<boolean>>();
+/** One toggle on a post. `send` says what the server settled on; `n` is the count that goes with it. */
+function toggleOf(btn: HTMLElement, labels: [string, string], send: (on: boolean) => Promise<{ on: boolean; n?: number }>, settled?: (on: boolean) => void): Wish<boolean> {
+  let w1 = wishes.get(btn);
+  if (w1) return w1;
+  const on0 = btn.getAttribute('aria-pressed') === 'true', shown = readCount(btn), text = btn.querySelector('[data-n]')?.textContent ?? '';
+  // How many others did it. A count shortened to "1.2K" is left as it is until the server says.
+  let others = shown !== null ? shown - Number(on0) : text ? null : 0;
+  w1 = wish(on0, {
+    show: (v) => { btn.setAttribute('aria-pressed', String(v)); btn.setAttribute('aria-label', labels[Number(v)]!); if (others !== null) setCount(btn, others + Number(v)); },
+    send: async (v) => { const r = await send(v); if (typeof r.n === 'number') others = r.n - Number(r.on); return r.on; },
+    failed: (e) => toast(e.message, true),
+    settled: (v) => { if (others !== null) setCount(btn, others + Number(v)); if (v !== last) settled?.(v); last = v; },
+  });
+  let last = on0;
+  wishes.set(btn, w1);
+  return w1;
 }
 function audioClick(t: HTMLElement, e: MouseEvent): boolean {
   const el = t.closest<HTMLElement>('[data-audio]');
@@ -83,28 +153,70 @@ function audioKey(e: KeyboardEvent) {
 }
 
 /* ---------- a picture, whole ---------- */
-function openPicture(src: string) {
+function openPicture(src: string, from: HTMLElement) {
   const d = document.createElement('dialog');
   d.className = 'fpv';
   d.innerHTML = '<img alt="" /><button class="fpv__x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>';
   d.querySelector('img')!.src = src;
-  d.addEventListener('click', () => d.close());
-  d.addEventListener('close', () => d.remove());
   document.body.append(d);
-  d.showModal();
+  const v = viewer(d, d.querySelector('img')!, () => (from.isConnected ? from : null));
+  d.addEventListener('click', () => void v.shut());
+  d.addEventListener('close', () => { d.remove(); from.focus({ preventScroll: true }); });
+  void v.open();
+}
+
+/* ---------- several pictures in one post: a row the browser scrolls, with its place said ---------- */
+/** Pictures that come back with a page that was left stand at the first one again, and say so. */
+export function freshRows(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('.fp__car[data-at]').forEach((car) => {
+    delete car.dataset.at; car.querySelector('[data-car-n]')!.textContent = `1/${car.querySelector('[data-car-row]')!.children.length}`;
+    car.querySelectorAll<HTMLElement>('[data-car-go]').forEach((b) => { b.hidden = b.dataset.carGo === '-1'; });
+  });
+}
+let rows = false;
+function wireCarousels(): void {
+  if (rows) return; rows = true;
+  const at = (row: HTMLElement) => Math.round(Math.abs(row.scrollLeft) / Math.max(1, row.clientWidth));
+  document.addEventListener('scroll', (e) => {
+    const row = e.target as HTMLElement; if (!(row instanceof HTMLElement) || !row.matches('[data-car-row]')) return;
+    const car = row.parentElement!, i = at(row), n = row.children.length;
+    if (car.dataset.at === String(i)) return; car.dataset.at = String(i);
+    car.querySelector('[data-car-n]')!.textContent = `${i + 1}/${n}`;
+    const go = [...car.querySelectorAll<HTMLButtonElement>('[data-car-go]')], had = go.find((b) => b === document.activeElement);
+    go.forEach((b) => { b.hidden = b.dataset.carGo === '1' ? i === n - 1 : i === 0; });
+    if (had?.hidden) go.find((b) => b !== had)!.focus({ preventScroll: true });
+  }, { capture: true, passive: true });
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest?.<HTMLElement>('[data-car-go]'); if (!b) return;
+    const row = b.parentElement!.querySelector<HTMLElement>('[data-car-row]')!;
+    row.scrollTo({ left: (at(row) + Number(b.dataset.carGo)) * row.clientWidth, behavior: glide() });
+  });
 }
 
 /* ---------- following ---------- */
-export async function follow(handle: string, on: boolean): Promise<boolean> {
-  const r = await api<{ following: boolean }>('/api/follow', { json: { handle, on } });
+function paintFollow(handle: string, on: boolean) {
   // Every Follow control for this person on the page says the same thing.
   document.querySelectorAll<HTMLElement>(`[data-follow][data-handle="${CSS.escape(handle)}"], [data-act="follow"][data-handle="${CSS.escape(handle)}"]`).forEach((b) => {
-    b.setAttribute('aria-pressed', String(r.following));
+    b.setAttribute('aria-pressed', String(on));
     const name = b.dataset.name;
-    if (b.matches('.menu__row')) b.textContent = (r.following ? 'Unfollow ' : 'Follow ') + (b.textContent ?? '').replace(/^(Unfollow|Follow)\s/, '');
-    else b.textContent = r.following ? 'Following' : name ? 'Follow ' + name : 'Follow';
+    if (b.matches('.menu__row')) b.textContent = (on ? 'Unfollow ' : 'Follow ') + (b.textContent ?? '').replace(/^(Unfollow|Follow)\s/, '');
+    else b.textContent = on ? 'Following' : name ? 'Follow ' + name : 'Follow';
   });
-  return r.following;
+}
+const follows = new Map<string, Wish<boolean>>();
+/** Follows or unfollows. The controls answer at once; a refusal puts them back and says why. */
+export function follow(handle: string, on: boolean, done?: (on: boolean) => void): void {
+  let f = follows.get(handle);
+  if (!f || (!f.busy && f.confirmed === on)) {
+    f = wish(!on, {
+      show: (v) => paintFollow(handle, v),
+      send: async (v) => (await api<{ following: boolean }>('/api/follow', { json: { handle, on: v } })).following,
+      failed: (e) => toast(e.message, true),
+      settled: (v) => { if (v === on) done?.(v); },
+    });
+    follows.set(handle, f);
+  }
+  f.set(on);
 }
 
 /* ---------- comments ---------- */
@@ -129,7 +241,9 @@ function bindComments(box: HTMLElement) {
   const form = box.querySelector<HTMLFormElement>('[data-c-form]')!, input = form.querySelector<HTMLTextAreaElement>('textarea')!, send = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const to = box.querySelector<HTMLElement>('[data-c-to]')!, toName = to.querySelector<HTMLElement>('[data-c-to-name]')!;
   let next: string | null = null, parent = '';
-  const id = () => box.dataset.post ?? '';
+  const id = () => box.dataset.post ?? '', uid = () => box.closest<HTMLElement>('[data-uid]')?.dataset.uid ?? document.querySelector<HTMLElement>('#fd-comments')?.dataset.uid;
+  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; send.disabled = !input.value.trim(); };
+  const kept = () => { input.value = draft.get(uid(), 'comment.' + id()); grow(); };
   const setReply = (cid: string, name: string) => { parent = cid; to.hidden = !cid; toName.textContent = name; if (cid) input.focus(); };
   const load = async (first: boolean) => {
     if (!id()) return;
@@ -142,10 +256,10 @@ function bindComments(box: HTMLElement) {
       next = r.next; more.hidden = !next;
     } catch (e) { toast((e as Error).message, true); }
   };
-  (box as HTMLElement & { loadComments?: (post: string) => void }).loadComments = (post: string) => { box.dataset.post = post; list.innerHTML = ''; next = null; more.hidden = true; setReply('', ''); input.value = ''; void load(true); };
+  (box as HTMLElement & { loadComments?: (post: string) => void }).loadComments = (post: string) => { box.dataset.post = post; list.innerHTML = ''; next = null; more.hidden = true; setReply('', ''); kept(); void load(true); };
   more.addEventListener('click', () => void load(false));
   to.querySelector('button')?.addEventListener('click', () => setReply('', ''));
-  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; send.disabled = !input.value.trim(); });
+  input.addEventListener('input', () => { grow(); draft.set(uid(), 'comment.' + id(), input.value); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -155,8 +269,8 @@ function bindComments(box: HTMLElement) {
     try {
       const r = await api<CommentItem & { comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments`, { json: { body, parent: parent || undefined } });
       place(list, r);
-      input.value = ''; input.style.height = 'auto'; send.disabled = true; setReply('', '');
-      list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      draft.set(uid(), 'comment.' + id(), ''); input.value = ''; input.style.height = 'auto'; send.disabled = true; setReply('', '');
+      list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: glide() });
       document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
     } catch (err) { toast((err as Error).message, true); }
     delete send.dataset.busy;
@@ -169,13 +283,12 @@ function bindComments(box: HTMLElement) {
       if (!(await confirmSheet({ title: 'Delete this comment?', text: 'Replies to it are removed with it.', yes: 'Delete' }))) return;
       try {
         const r = await api<{ comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments?c=${encodeURIComponent(row.dataset.c!)}`, { method: 'DELETE' });
-        list.querySelectorAll(`[data-parent="${CSS.escape(row.dataset.c!)}"]`).forEach((x) => x.remove());
-        row.remove();
+        void leave([row, ...list.querySelectorAll<HTMLElement>(`[data-parent="${CSS.escape(row.dataset.c!)}"]`)]);
         document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
       } catch (err) { toast((err as Error).message, true); }
     }
   });
-  if (box.dataset.post && box.hasAttribute('data-auto')) void load(true);
+  if (box.dataset.post && box.hasAttribute('data-auto')) { kept(); void load(true); }
 }
 
 /* ---------- a list of posts: answering them, and more as the end nears ---------- */
@@ -187,14 +300,9 @@ function bindList(root: HTMLElement) {
     const t = e.target as HTMLElement;
     if (audioClick(t, e)) return;
     const pic = t.closest<HTMLElement>('[data-pic]');
-    if (pic) { openPicture(pic.dataset.pic!); return; }
+    if (pic) { openPicture(pic.dataset.pic!, pic); return; }
     const fbtn = t.closest<HTMLElement>('[data-follow]');
-    if (fbtn && !fbtn.dataset.busy) {
-      fbtn.dataset.busy = '1';
-      try { await follow(fbtn.dataset.handle!, fbtn.getAttribute('aria-pressed') !== 'true'); } catch (err) { toast((err as Error).message, true); }
-      delete fbtn.dataset.busy;
-      return;
-    }
+    if (fbtn) { follow(fbtn.dataset.handle!, fbtn.getAttribute('aria-pressed') !== 'true'); return; }
     const btn = t.closest<HTMLElement>('[data-act]');
     const post = t.closest<HTMLElement>('[data-post]');
     if (!btn || !post) { if (!t.closest('details.fp__more')) closeMenus(root); return; }
@@ -202,24 +310,15 @@ function bindList(root: HTMLElement) {
     if (btn.dataset.busy) return;
     const pressed = btn.getAttribute('aria-pressed') === 'true';
     try {
+      const say = (json: object) => api<{ liked?: boolean; likes?: number; saved?: boolean }>(`/api/posts/${encodeURIComponent(id)}`, { json });
       if (act === 'like') {
-        // The heart answers at once; the server's count replaces the guess.
-        btn.setAttribute('aria-pressed', String(!pressed));
-        const was = readCount(btn);
-        if (was !== null || !pressed) setCount(btn, Math.max(0, (was ?? 0) + (pressed ? -1 : 1)));
-        btn.dataset.busy = '1';
-        try { const r = await api<{ liked: boolean; likes: number }>(`/api/posts/${encodeURIComponent(id)}`, { json: { action: 'like', on: !pressed } }); btn.setAttribute('aria-pressed', String(r.liked)); setCount(btn, r.likes); btn.setAttribute('aria-label', r.liked ? 'Unlike' : 'Like'); }
-        catch (err) { btn.setAttribute('aria-pressed', String(pressed)); setCount(btn, was ?? 0); throw err; }
+        toggleOf(btn, ['Like', 'Unlike'], async (on) => { const r = await say({ action: 'like', on }); return { on: !!r.liked, n: r.likes }; }).set(!pressed);
+        if (!pressed) pop(btn.querySelector('svg'));
+        turn(btn.querySelector('[data-n]'), !pressed);
       } else if (act === 'save') {
-        btn.setAttribute('aria-pressed', String(!pressed));
-        btn.dataset.busy = '1';
-        try { const r = await api<{ saved: boolean }>(`/api/posts/${encodeURIComponent(id)}`, { json: { action: 'save', on: !pressed } }); btn.setAttribute('aria-pressed', String(r.saved)); btn.setAttribute('aria-label', r.saved ? 'Remove from saved' : 'Save'); toast(r.saved ? 'Saved' : 'Removed from saved'); }
-        catch (err) { btn.setAttribute('aria-pressed', String(pressed)); throw err; }
+        toggleOf(btn, ['Save', 'Remove from saved'], async (on) => ({ on: !!(await say({ action: 'save', on })).saved }), (on) => toast(on ? 'Saved' : 'Removed from saved')).set(!pressed);
       } else if (act === 'repost') {
-        btn.dataset.busy = '1';
-        const r = await api<{ reposted: boolean; reposts?: number }>('/api/posts', { json: { repost: { post: id, on: btn.getAttribute('aria-pressed') !== 'true' } } });
-        btn.setAttribute('aria-pressed', String(r.reposted)); btn.setAttribute('aria-label', r.reposted ? 'Undo repost' : 'Repost'); setCount(btn, r.reposts);
-        toast(r.reposted ? 'Reposted' : 'Repost removed');
+        toggleOf(btn, ['Repost', 'Undo repost'], async (on) => { const r = await api<{ reposted: boolean; reposts?: number }>('/api/posts', { json: { repost: { post: id, on } } }); return { on: r.reposted, n: r.reposts }; }, (on) => toast(on ? 'Reposted' : 'Repost removed')).set(!pressed);
       } else if (act === 'comment') {
         const inline = document.querySelector<HTMLElement>(`[data-comments][data-post="${CSS.escape(id)}"][data-auto] textarea`);
         if (inline) { inline.focus(); return; }
@@ -235,29 +334,34 @@ function bindList(root: HTMLElement) {
         else { await navigator.clipboard.writeText(url); toast('Link copied'); }
       } else if (act === 'follow') {
         closeMenus(root);
-        btn.dataset.busy = '1';
-        const on = await follow(btn.dataset.handle!, !pressed);
-        toast(on ? 'Following' : 'Unfollowed');
+        follow(btn.dataset.handle!, !pressed, (on) => toast(on ? 'Following' : 'Unfollowed'));
       } else if (act === 'delete') {
         closeMenus(root);
         if (!(await confirmSheet({ title: 'Delete this post?', text: 'It is removed for everyone, with its pictures and audio.', yes: 'Delete' }))) return;
         btn.dataset.busy = '1';
         await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        if (post.classList.contains('fp--single')) { location.href = '/account/world'; return; }
-        document.querySelectorAll(`[data-post="${CSS.escape(id)}"]`).forEach((x) => x.remove());
+        if (post.classList.contains('fp--single')) { location.href = document.querySelector<HTMLAnchorElement>('.fpg__back')?.getAttribute('href') ?? '/account/world'; return; }
+        kept.clear(); postGone(id);
+        for (const x of document.querySelectorAll<HTMLElement>(`article[data-post="${CSS.escape(id)}"]`)) void leave([x]);
+        document.querySelector(`[data-tiles="posts"] [data-key="${CSS.escape(id)}"]`)?.remove();
         toast('Post deleted');
       }
     } catch (err) { toast((err as Error).message, true); }
     delete btn.dataset.busy;
   });
 
+  // A video in a post is played by the shared player code, fetched only where there is one to play.
+  if (root.querySelector('[data-hl-play]') || root.querySelector('[data-feed-list]')) void import('@/scripts/highlights').then((m) => m.initHighlights());
+
   // More posts as the end nears: the page's own cursor, never an offset.
   const sentinel = root.querySelector<HTMLElement>('[data-feed-more]');
   if (!sentinel) return;
-  let busy = false, tries = 0;
+  let busy = false, tries = 0, failed = false;
+  const word = sentinel.textContent || 'Loading';
+  const ask = (text: string, label: string) => { sentinel.innerHTML = '<span></span> <button class="btn-app btn-app--ghost btn-app--sm" type="button"></button>'; sentinel.firstElementChild!.textContent = text; const b = sentinel.querySelector('button')!; b.textContent = label; b.addEventListener('click', () => { failed = false; tries = 0; sentinel.textContent = word; void loadMore(); }); };
   const loadMore = async () => {
     const list = root.querySelector<HTMLElement>('[data-feed-list]:not([hidden])');
-    if (!list || busy || !list.dataset.next) return;
+    if (!list || busy || failed || !list.dataset.next) return;
     busy = true;
     try {
       const r = await api<{ html: string; next: string | null }>(list.dataset.src + (list.dataset.src!.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(list.dataset.next));
@@ -268,11 +372,11 @@ function bindList(root: HTMLElement) {
       list.append(tpl.content);
       if (r.next) list.dataset.next = r.next; else delete list.dataset.next;
       if (w.opusPlayer) paintAudio(w.opusPlayer.state());
-    } catch { /* the next scroll tries again */ }
+    } catch { failed = true; ask(navigator.onLine === false ? 'You’re offline.' : 'More posts didn’t load.', 'Try again'); }
     busy = false;
     sync();
     // Still near the end (a short page, or one that held nothing new): look again rather than wait for a scroll.
-    if (!sentinel.hidden && sentinel.getBoundingClientRect().top < innerHeight + 900 && ++tries < 5) void loadMore(); else tries = 0;
+    if (!failed && !sentinel.hidden && sentinel.getBoundingClientRect().top < innerHeight + 900) { if (++tries < 5) void loadMore(); else { failed = true; ask('', 'Show more'); } } else tries = 0;
   };
   const sync = () => {
     const list = root.querySelector<HTMLElement>('[data-feed-list]:not([hidden])');
@@ -295,7 +399,7 @@ function bindTabs(root: HTMLElement) {
     const list = root.querySelector<HTMLElement>(`[data-feed-list][data-tab="${name}"]`);
     const u = new URL(location.href);
     if (name === 'for-you') u.searchParams.delete('tab'); else u.searchParams.set('tab', name);
-    history.replaceState(history.state, '', u);
+    history.replaceState(history.state, '', u); shownAt = here();
     if (list && !list.dataset.loaded) {
       list.dataset.loaded = '1';
       list.innerHTML = '<div class="fd-more">Loading</div>';
@@ -363,9 +467,14 @@ function bindComposer(sheet: HTMLDialogElement) {
     }
     chip.querySelector('[data-chip-x]')?.addEventListener('click', () => { audio = null; ref = null; drawChip(); sync(); });
   };
-  const reset = () => { pics.forEach((p) => URL.revokeObjectURL(p.url)); pics = []; audio = null; ref = null; text.value = ''; text.style.height = ''; attachBox.hidden = true; fail(''); drawPics(); drawChip(); sync(); };
+  const uid = sheet.dataset.uid, keptLine = $('[data-new-kept]');
+  const sentBox = $('[data-new-sent]'), sentT = $('[data-new-sent-t]'), meter = $('[data-new-meter]');
+  const progress = (what: string, f: number | null) => { sentBox.hidden = f === null; if (f !== null) { const t = what + ' ' + Math.floor(f * 10) * 10 + '%'; if (sentT.textContent !== t) sentT.textContent = t; meter.style.setProperty('--f', String(f)); } };
+  const reset = () => { draft.set(uid, 'post', ''); keptLine.hidden = true; pics.forEach((p) => URL.revokeObjectURL(p.url)); pics = []; audio = null; ref = null; text.value = ''; text.style.height = ''; attachBox.hidden = true; fail(''); drawPics(); drawChip(); sync(); };
 
-  text.addEventListener('input', () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; sync(); });
+  text.addEventListener('input', () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; draft.set(uid, 'post', text.value); keptLine.hidden = true; sync(); });
+  $('[data-new-drop]').addEventListener('click', () => { reset(); text.focus(); });
+  if (!text.value) { text.value = draft.get(uid, 'post'); keptLine.hidden = !text.value; }
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); } });
   tools.pic.addEventListener('click', () => picIn.click());
   tools.aud.addEventListener('click', () => audIn.click());
@@ -427,15 +536,17 @@ function bindComposer(sheet: HTMLDialogElement) {
         ref: ref ? { kind: ref.kind, id: ref.id } : undefined,
       } });
       id = made.id;
-      for (const p of pics) await api(`/api/posts/${id}`, { method: 'PUT', headers: { 'content-type': p.blob.type || 'image/jpeg' }, body: p.blob });
-      if (audio) await api(`/api/posts/${id}?audio=1`, { method: 'PUT', headers: { 'content-type': audio.type }, body: audio.file });
+      // How much has really gone, across every picture: bytes, not a guess.
+      const all = pics.reduce((n, p) => n + p.blob.size, 0); let gone = 0;
+      for (const p of pics) { await sendBody(`/api/posts/${id}`, 'PUT', p.blob.type || 'image/jpeg', p.blob, (f) => progress(pics.length > 1 ? 'Sending pictures' : 'Sending picture', (gone + f * p.blob.size) / all)); gone += p.blob.size; }
+      if (audio) await sendBody(`/api/posts/${id}?audio=1`, 'PUT', audio.type, audio.file, (f) => progress('Sending audio', f));
       if (made.draft) await api(`/api/posts/${id}`, { json: { action: 'publish' } });
       // The post itself, arriving at the top of the feed, is the confirmation.
       const list = document.querySelector<HTMLElement>('[data-feed-list][data-own]:not([hidden])') ?? document.querySelector<HTMLElement>('[data-feed-list][data-own]');
       if (list) {
         const r = await api<{ html: string }>('/api/feed?post=' + encodeURIComponent(id)).catch(() => null);
-        if (r?.html) { list.querySelector('.fd-empty')?.remove(); list.insertAdjacentHTML('afterbegin', r.html); list.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-      } else toast('Posted');
+        if (r?.html) { list.querySelector('.fd-empty')?.remove(); list.insertAdjacentHTML('afterbegin', r.html); list.firstElementChild?.scrollIntoView({ block: 'center', behavior: glide() }); }
+      } else { toast('Posted'); window.dispatchEvent(new CustomEvent('opus:posted', { detail: { id } })); }
       reset();
       sheet.close();
     } catch (e) {
@@ -443,15 +554,16 @@ function bindComposer(sheet: HTMLDialogElement) {
       // A post that did not finish leaves nothing behind.
       if (id) void api(`/api/posts/${id}`, { method: 'DELETE' }).catch(() => {});
     }
-    busy = false; delete send.dataset.busy; sync();
+    busy = false; delete send.dataset.busy; progress('', null); sync();
   });
   // Opening puts the cursor in the words.
-  new MutationObserver(() => { if (sheet.open) setTimeout(() => text.focus(), 60); }).observe(sheet, { attributes: true, attributeFilter: ['open'] });
+  new MutationObserver(() => { if (sheet.open) setTimeout(() => { text.focus(); if (text.value) { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; sync(); } }, 60); }).observe(sheet, { attributes: true, attributeFilter: ['open'] });
   sync();
 }
 
 /** Wire everything feed-shaped on this page. Safe to call again after the page changes. */
 export function initFeed(): void {
+  wireCarousels();
   wirePlayer();
   document.querySelectorAll<HTMLElement>('[data-feed]').forEach((root) => { bindList(root); bindTabs(root); });
   document.querySelectorAll<HTMLElement>('[data-comments]').forEach(bindComments);

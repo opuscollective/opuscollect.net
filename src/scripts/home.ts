@@ -6,6 +6,7 @@
  */
 import { initPlayers, pauseAll } from './demo-player';
 import { readRecent, forgetRecent, type Recent } from './recent';
+import { glide } from '@/lib/motion';
 
 const root = document.querySelector<HTMLElement>('[data-home]');
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -32,8 +33,8 @@ function jump(sec: HTMLElement) {
     const t = all[i]!;
     // Keep the chosen tile in view without moving the page: scroll the row only.
     const left = t.offsetLeft - strip.offsetLeft - 16, right = left + t.offsetWidth + 64;
-    if (left < strip.scrollLeft) strip.scrollTo({ left, behavior: 'smooth' });
-    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: right - strip.clientWidth, behavior: 'smooth' });
+    if (left < strip.scrollLeft) strip.scrollTo({ left, behavior: glide() });
+    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: right - strip.clientWidth, behavior: glide() });
     light(t.dataset.img || '');
     if (focus) t.focus({ preventScroll: true });
   };

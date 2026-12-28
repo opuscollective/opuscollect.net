@@ -1,4 +1,5 @@
 /** Gathers a member's Future: sessions, planned releases and the events they host, perform at or saved. */
+import { workKind } from '@/lib/mediums';
 import { EVENTS_ENABLED } from '@/lib/features';
 import { listMyBookings, listBusinessBookings, STATUS_LABEL } from './bookings';
 import { listMyStudios } from './business';
@@ -11,7 +12,6 @@ import { partyFutureItems } from './parties';
 import { requestFutureItems } from './session-requests';
 
 const LIVE = new Set(['requested', 'accepted']);
-const KIND_NAME: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album', mixtape: 'Mixtape' };
 
 /** Collective events from src/data/events.ts. Announced facts only: undated ones stay undated. */
 export function collectiveItems(): FutureItem[] {
@@ -74,7 +74,7 @@ export async function futureFor(db: D1Database, userId: string, now = Date.now()
   for (const r of await listMyReleases(db, userId)) {
     if (r.released || !r.releaseDate || r.releaseDate < today) continue;
     items.push({
-      id: `release-${r.id}`, kind: 'release', title: r.title, detail: `${KIND_NAME[r.kind] ?? 'Release'}${r.status === 'draft' ? ' · draft' : ''}`,
+      id: `release-${r.id}`, kind: 'release', title: r.title, detail: `${workKind(r)}${r.status === 'draft' ? ' · draft' : ''}`,
       when: formatDay(r.releaseDate), day: r.releaseDate, at: 0, href: `/works/${r.id}`,
     });
   }

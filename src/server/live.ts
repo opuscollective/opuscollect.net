@@ -39,6 +39,7 @@ const partiesReady = (db: D1Database) => (partiesOk ??= db.prepare("SELECT 1 FRO
 async function sources(db: D1Database) {
   const [own, invites, ext, parties] = await Promise.all([sessionsReady(db), invitesReady(db), externalReady(db), partiesReady(db)]);
   return {
+    metro: metroOwn(invites),
     own: own ? `FROM open_sessions s JOIN places pl ON pl.id = s.place_id
       JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'
       WHERE s.status = 'open' AND s.start_at <= ?1 AND s.start_at > ?1 - 86400000 AND COALESCE(s.end_at, s.start_at + ${FOUR_H}) >= ?1${invites ? " AND s.visibility = 'public'" : ''}` : null,
@@ -47,6 +48,8 @@ async function sources(db: D1Database) {
   };
 }
 
+/** A remote Session whose host doesn't show their city counts worldwide, never under a city. */
+const metroOwn = (remote: boolean) => (remote ? "CASE WHEN s.remote = 1 AND coalesce(p.location_visibility, 'city') NOT IN ('city', 'metro') THEN NULL ELSE coalesce(pl.metro_id, pl.id) END" : 'coalesce(pl.metro_id, pl.id)');
 let memo: { at: number; v: LiveSummary } | null = null;
 /** How many sessions are live in each city, and how many are worldwide. */
 export async function liveSummary(env: Env, t = now()): Promise<LiveSummary> {
@@ -58,7 +61,7 @@ export async function liveSummary(env: Env, t = now()): Promise<LiveSummary> {
     try { return (await db.prepare(sql).bind(t).all<{ metro: string | null; n: number }>()).results; } catch { return []; }
   };
   const groups = await Promise.all([
-    count(src.own && `SELECT coalesce(pl.metro_id, pl.id) AS metro, COUNT(*) AS n ${src.own} GROUP BY metro`),
+    count(src.own && `SELECT ${src.metro} AS metro, COUNT(*) AS n ${src.own} GROUP BY metro`),
     count(src.ext && `SELECT x.metro_id AS metro, COUNT(*) AS n ${src.ext} GROUP BY x.metro_id`),
     count(src.parties && `SELECT coalesce(pl.metro_id, pl.id) AS metro, COUNT(*) AS n ${src.parties} GROUP BY metro`),
   ]);
@@ -81,7 +84,7 @@ export async function liveRows(env: Env, where: string, offset = 0, t = now()): 
   const metro = global ? null : PLACE_BY_ID.get(where)?.metroId;
   if (!global && !metro) return { rows: [], more: false };
   const parts: string[] = [];
-  if (src.own && !global) parts.push(`SELECT 'o' AS src, s.id AS id, s.start_at AS at ${src.own} AND coalesce(pl.metro_id, pl.id) = ?2`);
+  if (src.own) parts.push(`SELECT 'o' AS src, s.id AS id, s.start_at AS at ${src.own} AND ${global ? `${src.metro} IS NULL AND ?2 IS NULL` : `${src.metro} = ?2`}`);
   if (src.ext) parts.push(`SELECT 'x' AS src, x.id AS id, x.start_at AS at ${src.ext} AND ${global ? 'x.metro_id IS NULL AND ?2 IS NULL' : 'x.metro_id = ?2'}`);
   if (src.parties) parts.push(`SELECT 'p' AS src, pa.id AS id, coalesce(pa.started_at, pa.starts_at) AS at ${src.parties} AND ${global ? 'pa.place_id IS NULL AND ?2 IS NULL' : 'coalesce(pl.metro_id, pl.id) = ?2'}`);
   if (!parts.length) return { rows: [], more: false };

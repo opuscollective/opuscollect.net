@@ -10,6 +10,7 @@
  * What it keeps: one small private record per member in KV (`discover:<userId>`): looking, when they answered,
  * and the keys of items they hid. No table, no migration. Removed with the account (src/server/auth.ts).
  */
+import { mutualCounts } from './overlap';
 import { SPECIALTIES } from '@/data/specialties';
 import { needLabel } from '@/lib/demos';
 import {
@@ -146,6 +147,9 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
   const ownerOf = new Map(owners.map((o) => [o.id, o]));
   const userByHandle = new Map(owners.map((o) => [o.handle, o.owner_user_id]));
   const pidOfUser = new Map(owners.map((o) => [o.owner_user_id, o.id]));
+  // Someone who switched Connections off has no mutual count here either, in the order or in the words.
+  const known = people.map((m) => ({ profileId: m.id, userId: ownerOf.get(m.id)?.owner_user_id ?? '' })).filter((p) => p.userId && p.userId !== user.id && !blocked.has(p.userId));
+  const mutuals = await safe('mutuals', mutualCounts(env, known, { friends, mine: connected, hidden: blocked }), new Map<string, number>());
   const personItems: PersonItem[] = [];
   const cityOfUser = new Map<string, string>();
   for (const m of people) {
@@ -157,7 +161,7 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
     personItems.push({
       key: 'person:' + m.id, at: o.created_at, userId: o.owner_user_id, pid: m.id, name: m.name, handle: m.slug, href: m.href ?? '/' + m.slug, photo: m.photo ?? m.art ?? null,
       specialty: m.primarySpecialty, specialtyLabel: SPECIALTIES[m.primarySpecialty]?.label ?? '', genres: m.genres, city,
-      mutual: [...(friends.get(o.owner_user_id) ?? [])].filter((u) => connected.has(u)).length, verified: m.verification === 'verified',
+      mutual: mutuals.get(o.owner_user_id) ?? 0, verified: m.verification === 'verified',
     });
   }
 

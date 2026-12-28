@@ -26,9 +26,27 @@ export const CREDIT_ROLES = {
   'executive-producer': { label: 'Executive Producer', finds: [] },
   artwork: { label: 'Artwork & Design', finds: [] },
   'video-director': { label: 'Video Director', finds: [] },
+  // Everyone else a work needs (Bogo 2026-12-26: Works and Credits hold every medium). Keys are only added.
+  'creative-director': { label: 'Creative Director', finds: [] },
+  photographer: { label: 'Photographer', finds: [] },
+  cinematographer: { label: 'Cinematographer', finds: [] },
+  editor: { label: 'Editor', finds: [] },
+  'video-producer': { label: 'Video Producer', finds: [] },
+  'graphic-designer': { label: 'Graphic Designer', finds: [] },
+  illustrator: { label: 'Illustrator', finds: [] },
+  'fashion-designer': { label: 'Fashion Designer', finds: [] },
+  stylist: { label: 'Stylist', finds: [] },
+  'makeup-artist': { label: 'Makeup Artist', finds: [] },
+  model: { label: 'Model', finds: [] },
+  actor: { label: 'Actor', finds: [] },
+  retoucher: { label: 'Retoucher', finds: [] },
+  writer: { label: 'Writer', finds: [] },
+  creator: { label: 'Creator', finds: [] },
 } as const satisfies Record<string, { label: string; finds: readonly Specialty[] }>;
 export type CreditRole = keyof typeof CREDIT_ROLES;
 export const CREDIT_ROLE_KEYS = Object.keys(CREDIT_ROLES) as CreditRole[];
+/** The roles a song asks about first. The full list is offered wherever a work of any medium is credited. */
+export const MUSIC_ROLE_KEYS = CREDIT_ROLE_KEYS.slice(0, CREDIT_ROLE_KEYS.indexOf('creative-director'));
 export const isCreditRole = (v: unknown): v is CreditRole => typeof v === 'string' && v in CREDIT_ROLES;
 export const roleLabel = (r: string) => (isCreditRole(r) ? CREDIT_ROLES[r].label : r);
 

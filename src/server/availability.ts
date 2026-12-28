@@ -6,7 +6,9 @@
 import { cleanAvailability, freeSlots, mayRequest, AVAIL_STATUS, DEFAULT_AVAILABILITY, type Availability } from '@/lib/availability';
 import { cells, isDay, localDay, tzAbbr } from '@/lib/booking-time';
 import { zoneName } from '@/lib/place-tz';
+import { publicClock } from './clock-of';
 import { relationship } from './connections';
+import { mayOpen } from './identity';
 import { hasTable } from './schema';
 import { HttpError, now, str } from './util';
 
@@ -55,6 +57,8 @@ export interface PublicAvailability {
   inPerson: boolean;
   tz: string;
   tzLabel: string;
+  /** They show their city, so their clock may be shown. Otherwise the zone stays on the server. */
+  showTz: boolean;
   durations: number[];
   noticeHours: number;
   horizonDays: number;
@@ -73,8 +77,12 @@ export async function publicAvailability(env: Env, ownerUserId: string, viewerId
   if (a.status === 'off') return null;
   const rel = await relationship(db, viewerId, ownerUserId);
   if (rel.state === 'blocked' || rel.state === 'unavailable') return null;
+  // Kept to connections or to themselves on the profile: not offered anywhere else either.
+  if (!(await mayOpen(env, ownerUserId, viewerId, 'availability'))) return null;
   const t = now();
+  const home = await db.prepare("SELECT place_id, location_visibility FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(ownerUserId).first<{ place_id: string | null; location_visibility: string | null }>();
   const base = {
+    showTz: !!publicClock(home?.place_id, home?.location_visibility).tz,
     status: a.status, statusLabel: AVAIL_STATUS[a.status], types: a.types, remote: a.remote, inPerson: a.inPerson, tz: a.tz, tzLabel: zoneName(a.tz) + ' · ' + tzAbbr(t, a.tz),
     durations: a.durations, noticeHours: a.noticeHours, horizonDays: a.horizonDays,
   } as const;

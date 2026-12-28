@@ -66,6 +66,11 @@ export function sameTitle(t: string): string {
   x = x.replace(/\s+-\s+(.*)$/, (m, tail: string) => (keep.test(tail) ? m : /remaster|radio edit|explicit|clean|single version|album version|mono|stereo|feat|from /i.test(tail) ? '' : m));
   return words(x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''));
 }
+/** Whether a catalogue's artist line ("SCNC, Bogo", "Bogo feat. Dre") is led by this name: the whole name, never a part of a word. */
+export function sameArtist(line: string, name: string): boolean {
+  const flat = (x: string) => words(x.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')), want = flat(name);
+  return !!want && (flat(line) === want || line.split(/\s*(?:,|&|\+|;|\/|\bx\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\band\b)\s*/i).some((p) => flat(p) === want));
+}
 /**
  * Order suggestions by how much of what was typed they answer: "scenic bogo" puts Scenic by Bogo above a song that
  * only says Scenic. Every typed word found (in the title, artist or project) comes first, the member's own name
