@@ -3,7 +3,40 @@
 Bogo: "Home is where I see what the people I know are doing. Explore is where I find the people I should know."
 Test: an artist opens Opus with no objective and within 30 seconds hears a producer, sees they are live and joins.
 
-**State**: three directions on `/lab/explore?x=a|b|c` (preview and local; real Collective releases, example people, said on the page) and the real page at `/explore` with members' real data. `EXPLORE_LIVE` (features.ts) is false: on production only admins can open `/explore`, everyone else goes to `/search`, and the bar still says Search. True = Explore takes the place of Search everywhere. No migration, no new service, no cost.
+**State**: Bogo rejected A, B and C as the foundation (2026-12-28, 12:14 PM CT). Round two, D, E and F, is on `/lab/explore?x=d|e|f` (preview and local only; example people and work, said on the page); `&s=still` has no Sessions and no releases, `&s=early` is a handful of members, `&t=light`, `&bare=1` hides the strip. The real page at `/explore` still wears B and stays admin-only (`EXPLORE_LIVE` false). Nothing below "Round one" is a direction any more; its search engine, privacy and rules are kept.
+
+## Round two
+**His correction**: "People are the foundation of Opus. Their creativity is the content. Everything else is an extension of that." Explore must be worth opening with no live Session, no release, no event and a small community.
+
+**The foundation** (`src/lib/explore-pieces.ts`, pure, tested):
+- The unit is a **piece**: one thing somebody made or said, with its maker under it. A shoot, an instrumental, a few lines, a mix, a cover, a film. A Session, a release or a studio is an occasional piece and never opens the page.
+- **Nothing has to be new.** Work does not expire, so a small Opus is a shorter page of the same quality, not an empty one.
+- **Order**: plain points (what they do beside what you do, who you both know, city, genres, what they said they need), then `weave`: kinds and disciplines take turns, nobody twice in seven, one record's picture not twice in twelve.
+- **A picture is drawn by what it can carry.** `widest`: never past its own pixels. `cinematic`: across the page only from 1,400 pixels wide and landscape. A profile picture is only ever a small circle. A sound with no cover is drawn as its own measured waveform. Words are set as words. Somebody with nothing up is a face among New faces.
+- **It leans while you look**: what you play, open or follow during this visit bends what comes next. In the page's memory only, never sent or stored.
+- **Audio**: one press plays in place through the shell's player, carries on to the next sound, and the page does not move.
+- **A piece opens over the page** with its maker, who else is on it, more from them and what is close to it; Back returns to the same place.
+
+**Categories**: For you, People, Visual, Sound, Words, More (Studios, Sessions, Releases, Places, each only when it exists). His list had Posts and Studios. "Posts" says how something was uploaded, not what it is, and a studio is a place, so it is secondary. They stay on screen while browsing; on phones the field steps aside going down and returns going up.
+
+**The three**
+- **D, Discovery**: one surface of everything, in even columns that end on one line. Works from about 15 pieces.
+- **E, Network**: a person per row with their work beside them, and why you might know them; disciplines instead of categories. Best for finding a collaborator, slower to wander in. The same rows are D's People category.
+- **F, Editorial**: composed spreads (a lead, words, a listening list, a film, a record with its people), then D's surface. The most beautiful with strong pictures, the first to look thin without them, and it repeats itself on a second visit in a day unless new work arrives.
+
+**Recommendation**: D as Explore, with E as its People category, and F's spreads appearing inside it only when a piece can carry one.
+
+**How it scales**
+- Tens of members: every public piece is read and ordered; the page ends honestly.
+- Thousands: a recent and a lasting slice of candidates per kind from indexed queries (a few hundred), ordered by the same rules. No new service.
+- Hundreds of thousands: candidates kept per discipline, genre and city, refreshed on a timer, then cut and ordered per reader. This needs one table and a migration.
+- Always: what depends on the reader (blocks, audiences, private Sessions, ended access) is checked on every request, never held.
+
+**Before D is real**: a server source for pieces from posts, public Sounds, portfolio photos, works and credits, each through its own access rule; the size of every picture, which the app keeps only for post pictures today; "Also on this" joined by the release, never by title as the examples do; paging; an independent privacy review.
+
+**Checked**: `scripts/qa-explore/surface.mjs`, 198 checks in local Chromium from 320 to 1920 (play, open, Back, categories, search and return). Not verified: Safari, a real iPhone.
+
+# Round one (A, B and C rejected; search, privacy and engineering notes still apply)
 
 ## What was wrong (audit)
 - The old page had no reason to exist: three circles, one drawn tile and one member's covers. Its unit was a picture; nothing said who, why or what to do.

@@ -94,13 +94,13 @@ export function labPage(quiet: boolean): XPage {
   };
 }
 /** The same people and things as search documents, so the playground answers with the real engine. */
-export function labDocs(quiet: boolean): XDoc[] {
-  const x = labPage(quiet), sounds = [...new Set([...x.sounds, ...x.people.flatMap((p) => (p.sound ? [p.sound] : []))])] as (typeof S.glass)[], who = new Map(x.people.map((p) => [p.name, p]));
-  const at = (p?: XPerson) => ({ city: p?.city, region: Object.entries({ GA: 'Georgia', AL: 'Alabama', TN: 'Tennessee', WA: 'Washington', IL: 'Illinois', CA: 'California' }).find(([, v]) => v === p?.region)?.[0] ?? '', country: 'United States' });
+export function labDocs(from: boolean | XPage, releases = true): XDoc[] {
+  const x = typeof from === 'boolean' ? labPage(from) : from, sounds = [...new Set([...x.sounds, ...x.people.flatMap((p) => (p.sound ? [p.sound] : []))])] as (typeof S.glass)[], who = new Map(x.people.map((p) => [p.name, p]));
+  const at = (p?: XPerson) => ({ city: p?.city, region: ['GA', 'AL', 'TN', 'WA', 'IL', 'CA', 'NY'].find((k) => stateName(k) === p?.region) ?? '', country: 'United States' });
   return [
     ...x.people.map((p): XDoc => ({ key: 'person:' + p.pid, type: 'person', title: p.name, handle: p.handle, sub: p.role + ' · ' + p.city, href: p.href, img: p.photo, at: AT, roles: [p.roleKey], genres: p.genres, ...at(p), mutual: p.mutual, hire: !!p.hire, live: !!p.live, ...(p.sound && { play: { src: p.sound.src, ms: p.sound.ms, title: p.sound.title, img: p.sound.cover } }) })),
-    ...sounds.map((s): XDoc => ({ key: 'demo:' + s.id, type: 'sound', title: s.title, sub: [s.by, s.kind, s.bpm + ' BPM', s.mkey].join(' · '), href: s.href, img: s.cover, at: AT, by: s.by, kind: s.kindKey, bpm: s.bpm, mkey: s.mkey, needs: s.needKeys, genres: [s.genre], text: s.kind, ...at(who.get(s.by)), play: { src: s.src, ms: s.ms } })),
-    ...CATALOGUE.map((w): XDoc => ({ key: 'work:' + w.id, type: 'release', title: w.title, sub: [w.artist, w.kind].join(' · '), href: w.href, img: w.cover, at: AT, by: w.artist, credits: w.artist.split(' & ').map((name) => ({ name, role: 'primary-artist' })), text: w.kind, play: { work: w.id } })),
+    ...sounds.map((s): XDoc => ({ key: 'demo:' + s.id, type: 'sound', title: s.title, sub: [s.by, s.kind, s.bpm && s.bpm + ' BPM', s.mkey].filter(Boolean).join(' · '), href: s.href, img: s.cover, at: AT, by: s.by, kind: s.kindKey, bpm: s.bpm, mkey: s.mkey, needs: s.needKeys, genres: [s.genre], text: s.kind, ...at(who.get(s.by)), play: { src: s.src, ms: s.ms } })),
+    ...(releases ? CATALOGUE : []).map((w): XDoc => ({ key: 'work:' + w.id, type: 'release', title: w.title, sub: [w.artist, w.kind].join(' · '), href: w.href, img: w.cover, at: AT, by: w.artist, credits: w.artist.split(' & ').map((name) => ({ name, role: 'primary-artist' })), text: w.kind, play: { work: w.id } })),
     ...[...x.live, ...x.soon].map((s): XDoc => ({ key: 'session:' + s.id, type: 'session', title: s.title, sub: [s.host.name, s.live ? '' : s.when, 'Remote'].filter(Boolean).join(' · '), href: s.href, img: s.host.photo, at: s.startAt, by: s.host.name, live: s.live, remote: true, text: s.lookingFor })),
     ...x.studios.map((s): XDoc => ({ key: 'studio:' + s.name, type: 'studio', title: s.name, sub: s.city + ' · ' + s.line, href: s.href, img: s.photo, at: AT, city: s.city, region: 'WA', country: 'United States', text: 'recording studio ' + s.line })),
     ...x.offers.map((o): XDoc => ({ key: o.key, type: 'service', title: o.title, sub: [o.by, o.line, o.price].join(' · '), href: o.href, img: o.photo, at: AT, by: o.by, paid: true, hire: true, price: Number(o.price.replace(/\D/g, '')), roles: [who.get(o.by)!.roleKey], ...at(who.get(o.by)) })),

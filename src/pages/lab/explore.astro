@@ -1,6 +1,9 @@
 ---
 /**
- * The three directions for Explore, in the real shell, with the real engine (Bogo 2026-12-28).
+ * The directions for Explore, in the real shell, with the real engine.
+ * Round two (Bogo 2026-12-28, 12:14 CT: "Stop relying on sessions and releases"), src/lib/explore-surface.ts:
+ *   ?x=d|e|f   Discovery, Network, Editorial      ?s=still   nobody live, nothing released      ?s=early   eleven people
+ * Round one, kept for comparison and not chosen, src/lib/explore-html.ts:
  *   ?x=a|b|c   Stage, Front page, Wall      ?d=quiet   the size Opus is today
  *   ?t=light   the light theme              ?bare=1    without the strip that switches between them
  * Preview and local only. Nothing here reads or writes a member's data: every request to /api is answered in the page.
@@ -9,7 +12,10 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Explore from '@/components/explore/Explore.astro';
 import { labPage } from '@/data/lab/explore';
+import { LAB_ME, LAB_T, labPage2, labSet, type State } from '@/data/lab/explore-pieces';
 import { DIRECTIONS, type Direction } from '@/lib/explore-html';
+import { byMaker, CATS, weave } from '@/lib/explore-pieces';
+import { bandHtml, barHtml, craftsOf, editionHtml, measureHtml, networkHtml, PER, ROUND2, type Round2 } from '@/lib/explore-surface';
 import { PICK, decode, encode, look, lookAttrs } from '@/lib/look';
 import '@/styles/app.css';
 import '@/styles/lab/explore.css';
@@ -17,8 +23,18 @@ export const prerender = false;
 const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
 if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
 const q = Astro.url.searchParams, l = decode(PICK) ?? look('c');
-const x = (['a', 'b', 'c'].includes(q.get('x') ?? '') ? q.get('x') : 'b') as Direction, quiet = q.get('d') === 'quiet', light = q.get('t') === 'light', bare = q.get('bare') === '1';
-const to = (o: Record<string, string>) => { const p = new URLSearchParams({ x, ...(quiet && { d: 'quiet' }), ...(light && { t: 'light' }), ...o }); for (const [k, v] of [...p]) if (!v) p.delete(k); return '/lab/explore?' + p; };
+const x = (['a', 'b', 'c', 'd', 'e', 'f'].includes(q.get('x') ?? '') ? q.get('x') : 'd') as Direction | Round2, state = (['still', 'early'].includes(q.get('s') ?? '') ? q.get('s') : 'full') as State, quiet = q.get('d') === 'quiet', light = q.get('t') === 'light', bare = q.get('bare') === '1';
+const to = (o: Record<string, string>) => { const p = new URLSearchParams({ x, ...(state !== 'full' && { s: state }), ...(quiet && { d: 'quiet' }), ...(light && { t: 'light' }), ...o }); for (const [k, v] of [...p]) if (!v) p.delete(k); return '/lab/explore?' + p; };
+// The second round's opening, made on the server like the real page's would be.
+const round2 = x in ROUND2 ? (x as Round2) : null;
+const surface = round2 ? (() => {
+  const { pieces, people } = labSet(state), c = { me: LAB_ME, t: LAB_T }, order = weave(pieces, LAB_ME, LAB_T), page = labPage2(state);
+  const first = order.length <= PER + 5 ? order : order.slice(0, PER);
+  const more = ([['studio', 'Studios', page.studios.length], ['session', 'Sessions', page.live.length], ['release', 'Releases', page.releases.length], ['place', 'Places', 1]] as [string, string, number][]).filter(([, , n]) => n).map(([k, l]) => [k, l] as [string, string]);
+  const opening = round2 === 'd' ? `<div data-flow>${measureHtml(first, 0, true)}${bandHtml(0, people, byMaker(order, people).bare, c)}</div>` : round2 === 'e' ? networkHtml(order, people, c, false) : editionHtml(order, people, c).html + '<div data-flow></div>';
+  return { opening, bar: barHtml(round2, CATS, more, craftsOf(order, people)) };
+})() : undefined;
+const STATES: [string, string][] = [['', 'Busy'], ['still', 'No sessions or releases'], ['early', 'Early days']];
 const boot = JSON.stringify({ id: l.id, attrs: lookAttrs(l), t: light ? 'light' : 'dark' });
 ---
 <BaseLayout title="Explore" noindex assistant={false} messages={false} hideFooter>
@@ -56,21 +72,28 @@ const boot = JSON.stringify({ id: l.id, attrs: lookAttrs(l), t: light ? 'light' 
     (function () { var $ = function (q) { return document.querySelector(q); }; if ($('[data-mtop-me]')) { $('[data-mtop-me]').hidden = false; $('[data-mtop-back]').hidden = true; } if ($('[data-mtop-title]')) { $('[data-mtop-title]').textContent = 'Explore'; $('[data-mtop-title]').classList.remove('is-quiet'); } })();
   </script>
   <section class="app">
-    {!bare && <nav class="xlab" data-lab-strip aria-label="Directions"><div>{(Object.keys(DIRECTIONS) as Direction[]).map((k) => <a href={to({ x: k })} aria-current={k === x ? 'true' : undefined}>{k.toUpperCase()} <span>{DIRECTIONS[k]}</span></a>)}</div><a href={to({ d: quiet ? '' : 'quiet' })} aria-pressed={quiet}>Quiet week</a><p>Real releases, example people</p></nav>}
-    <Explore page={labPage(quiet)} x={x} />
+    {!bare && (round2
+      ? <nav class="xlab" data-lab-strip aria-label="Directions"><div>{(Object.keys(ROUND2) as Round2[]).map((k) => <a href={to({ x: k })} aria-current={k === x ? 'true' : undefined}>{k.toUpperCase()} <span>{ROUND2[k]}</span></a>)}</div><div>{STATES.map(([k, l]) => <a href={to({ s: k })} aria-current={(k || 'full') === state ? 'true' : undefined}>{l}</a>)}</div><p>Example people and work</p></nav>
+      : <nav class="xlab" data-lab-strip aria-label="Directions"><div>{(Object.keys(DIRECTIONS) as Direction[]).map((k) => <a href={to({ x: k })} aria-current={k === x ? 'true' : undefined}>{k.toUpperCase()} <span>{DIRECTIONS[k]}</span></a>)}</div><a href={to({ d: quiet ? '' : 'quiet' })} aria-pressed={quiet}>Quiet week</a><p>Real releases, example people</p></nav>)}
+    <Explore page={round2 ? labPage2(state) : labPage(quiet)} x={x} surface={surface} />
   </section>
 </BaseLayout>
 <script>
   import { mountExplore } from '@/scripts/explore';
   import { labDocs, labPage, CATALOGUE } from '@/data/lab/explore';
+  import { LAB_ME, LAB_T, labDocs2, labPage2, labSet, type State } from '@/data/lab/explore-pieces';
+  import { mountSurface } from '@/scripts/explore-surface';
+  import type { Round2 } from '@/lib/explore-surface';
   import { complete, search } from '@/lib/explore-search';
   import { appleJson, appleSongSearch } from '@/lib/apple-direct';
   import { pickPreview } from '@/server/works-parse';
-  const quiet = new URLSearchParams(location.search).get('d') === 'quiet', docs = labDocs(quiet), root = document.querySelector<HTMLElement>('[data-explore]');
+  const p = new URLSearchParams(location.search), quiet = p.get('d') === 'quiet', given = p.get('s'), state: State = given === 'still' || given === 'early' ? given : 'full', root = document.querySelector<HTMLElement>('[data-explore]'), x = root?.dataset.x ?? '', two = 'def'.includes(x);
+  const docs = two ? labDocs2(state) : labDocs(quiet), page = two ? labPage2(state) : labPage(quiet);
   // The real engine over the example catalogue, and the real previews of the real releases.
-  if (root) mountExplore(root, labPage(quiet), {
+  if (root) mountExplore(root, page, {
     ask: async (a) => ({ ...search(docs, { ...a, max: 60 }, { city: 'Birmingham' }), complete: a.type || a.on.length ? [] : complete(docs, a.q, { city: 'Birmingham' }) }),
     clip: async (id) => { const w = CATALOGUE.find((x) => x.id === id); if (!w) return null; try { return pickPreview(await appleJson(appleSongSearch([w.title, w.artist].join(' '), 25)), w.title, w.artist) || null; } catch { return undefined; } },
   });
+  if (root && two) mountSurface(root, { x: x as Round2, ...labSet(state), ctx: { me: LAB_ME, t: LAB_T } });
   dispatchEvent(new CustomEvent('opus:me', { detail: { me: { name: 'Bogo', photo: '/images/scenic-cover.jpg', verified: true, handle: 'bogo' }, discord: 'bogo' } }));
 </script>

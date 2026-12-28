@@ -20,39 +20,39 @@ import { sayTile } from './say-tile.ts';
 export type Direction = 'a' | 'b' | 'c';
 export const DIRECTIONS: Record<Direction, string> = { a: 'Stage', b: 'Front page', c: 'Wall' };
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const css = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
-const pic = (u: string | null | undefined) => (u ? ` style="background-image:url(&quot;${esc(css(u))}&quot;)"` : '');
-const svg = (d: string, w = 1.7) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+export const css = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+export const pic = (u: string | null | undefined) => (u ? ` style="background-image:url(&quot;${esc(css(u))}&quot;)"` : '');
+export const svg = (d: string, w = 1.7) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const XI = {
   play: '<svg class="x-i-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.500 5.600v12.800l10.500-6.400z"/></svg><svg class="x-i-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.500 5.500h3.200v13H7.500zM13.300 5.500h3.200v13h-3.200z"/></svg>',
   x: svg('<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>'), find: svg('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/>'), clock: svg('<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>'),
   pin: svg('<path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>'), save: svg('<path d="M7 4.500h10v15l-5-4-5 4z"/>'), next: svg('<path d="m9.500 5.500 6.500 6.500-6.500 6.500"/>'), prev: svg('<path d="M14.500 5.500 8 12l6.500 6.500"/>'),
   fill: svg('<path d="M7 17 17 7M9 7h8v8"/>'), tune: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
 };
-const seal = (on: boolean | undefined) => (on ? `<span class="x-seal">${SEAL_SVG}<span class="sr-only">Opus Verified</span></span>` : '');
+export const seal = (on: boolean | undefined) => (on ? `<span class="x-seal">${SEAL_SVG}<span class="sr-only">Opus Verified</span></span>` : '');
 /** A face: their photograph in a circle, else the quiet mark. `live` is the red ring. */
-const face = (u: string | null, cls = '', live = false) => `<span class="x-face${cls ? ' ' + cls : ''}${live ? ' is-live' : ''}${u ? '' : ' st-blank'}"${pic(u)} aria-hidden="true"></span>`;
+export const face = (u: string | null, cls = '', live = false) => `<span class="x-face${cls ? ' ' + cls : ''}${live ? ' is-live' : ''}${u ? '' : ' st-blank'}"${pic(u)} aria-hidden="true"></span>`;
 const LIVE = '<span class="x-live">Live</span>';
-const clock = (ms: number) => Math.floor(ms / 60000) + ':' + String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
+export const clock = (ms: number) => Math.floor(ms / 60000) + ':' + String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
 
 // ---------- the small set of controls every direction shares ----------
 
 type Playable = { k: 'sound'; src: string; title: string; by: string; cover: string; href: string; ms: number } | { k: 'work'; id: string; title: string; by: string; cover: string; href: string };
 export const playSound = (s: XSound): Playable => ({ k: 'sound', src: s.src, title: s.title, by: s.by, cover: s.cover, href: s.href, ms: s.ms });
 export const playWork = (w: XWork): Playable => ({ k: 'work', id: w.id, title: w.title, by: w.artist, cover: w.cover ?? '', href: w.href });
-const playBtn = (p: Playable, cls = '') => `<button class="x-play${cls ? ' ' + cls : ''}" type="button" data-xp="${esc(JSON.stringify(p))}" aria-label="Play ${esc(p.title)} by ${esc(p.by)}">${XI.play}</button>`;
+export const playBtn = (p: Playable, cls = '') => `<button class="x-play${cls ? ' ' + cls : ''}" type="button" data-xp="${esc(JSON.stringify(p))}" aria-label="Play ${esc(p.title)} by ${esc(p.by)}">${XI.play}</button>`;
 /** The measured waveform, which is also where you are and how you move. No measurement, a plain line. */
 const wave = (s: XSound, n: number) => { const d = s.peaks?.length ? strokes(s.peaks, n) : ''; const bars = d ? `<svg viewBox="0 0 ${n * 4} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>` : '<i class="x-wave__flat"></i>';
   return `<span class="x-wave" data-xseek role="slider" tabindex="0" aria-label="Position in ${esc(s.title)}" aria-valuemin="0" aria-valuemax="${Math.round(s.ms / 1000)}" aria-valuenow="0">${bars}<span class="x-wave__on">${bars}</span></span>`; };
 const saveBtn = (what: 'work' | 'sound', id: string, on: boolean, title: string) => `<button class="x-ic x-save" type="button" data-xsave="${what}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="Save ${esc(title)}" title="Save">${XI.save}</button>`;
 /** Connect is mutual and asks; Follow is one way and quiet (CLAUDE.md, The universal profile). */
-const connect = (p: XPerson, cls = '') => p.tie === 'connected' ? `<a class="btn-app btn-app--soft ${cls}" href="/messages?to=${esc(p.handle)}">Message</a>` : p.tie === 'pending' ? `<a class="btn-app btn-app--soft ${cls}" href="${esc(p.href)}">Requested</a>` : p.tie === 'asked' ? `<a class="btn-app ${cls}" href="/me#requests">Answer request</a>`
+export const connect = (p: XPerson, cls = '') => p.tie === 'connected' ? `<a class="btn-app btn-app--soft ${cls}" href="/messages?to=${esc(p.handle)}">Message</a>` : p.tie === 'pending' ? `<a class="btn-app btn-app--soft ${cls}" href="${esc(p.href)}">Requested</a>` : p.tie === 'asked' ? `<a class="btn-app ${cls}" href="/me#requests">Answer request</a>`
   : `<button class="btn-app ${cls}" type="button" data-xconnect="${esc(p.handle)}" data-name="${esc(p.name)}">Connect</button>`;
-const follow = (p: XPerson, cls = '') => `<button class="btn-app btn-app--soft ${cls}" type="button" data-xfollow="${esc(p.handle)}" aria-pressed="${p.follows}">${p.follows ? 'Following' : 'Follow'}</button>`;
+export const follow = (p: XPerson, cls = '') => `<button class="btn-app btn-app--soft ${cls}" type="button" data-xfollow="${esc(p.handle)}" aria-pressed="${p.follows}">${p.follows ? 'Following' : 'Follow'}</button>`;
 /** The one action a Session offers this member. Asking to join is the host's to answer, so it never says "Join". */
-const seat = (s: XSession, cls = '') => s.seat === 'none' ? `<button class="btn-app ${cls}" type="button" data-xjoin="${esc(s.id)}">${s.live ? 'Ask to join' : 'Ask for a place'}</button>` : `<a class="btn-app ${s.seat === 'in' || s.seat === 'invited' ? '' : 'btn-app--soft '}${cls}" href="${esc(s.href)}">${esc(seatLabel(s))}</a>`;
-const facePile = (s: XSession) => (s.faces.length ? `<span class="x-pile" aria-hidden="true">${s.faces.slice(0, 4).map((f) => face(f)).join('')}</span>` : '');
+export const seat = (s: XSession, cls = '') => s.seat === 'none' ? `<button class="btn-app ${cls}" type="button" data-xjoin="${esc(s.id)}">${s.live ? 'Ask to join' : 'Ask for a place'}</button>` : `<a class="btn-app ${s.seat === 'in' || s.seat === 'invited' ? '' : 'btn-app--soft '}${cls}" href="${esc(s.href)}">${esc(seatLabel(s))}</a>`;
+export const facePile = (s: XSession) => (s.faces.length ? `<span class="x-pile" aria-hidden="true">${s.faces.slice(0, 4).map((f) => face(f)).join('')}</span>` : '');
 const where = (p: XPerson) => [p.role, p.city].filter(Boolean).join(' · ');
 const head = (t: string, more = '') => `<header class="x-head"><h2>${esc(t)}</h2>${more}</header>`;
 const seeAll = (q: string, label = 'See all') => `<a class="see-all" href="?q=${encodeURIComponent(q)}" data-xq="${esc(q)}">${esc(label)}</a>`;
