@@ -94,14 +94,15 @@ console.log('\n--- 4b. listener (simulated Gateway) ---');
   await voice('producer-test', CH, { self_mute: true });
   rm2 = await until(async () => { const x = await room(B, SID); return x?.members?.find((m) => m.userId === UID('producer-test'))?.muted ? x : null; }, 4_000, 200);
   check('4b mute shows within 4 s', !!rm2);
-  // someone who never connected Discord to Opus
+  // someone who never connected Discord to Opus walks into an open room
+  await act(B, SID, 'unlock');
   const GUEST = '700000000000000044';
   await ctl('member', { user: GUEST, in: true, name: 'Guest Gia' });
   await ctl('voice', { user: GUEST, channel: CH });
   rm2 = await until(async () => { const x = await room(B, SID); return x?.others?.includes('Guest Gia') ? x : null; }, 4_000, 200);
   check('4b a guest with no Opus link is listed by their Discord name', !!rm2, JSON.stringify((await room(B, SID))?.others));
   check('4b ...and not doubled among members', rm2?.members?.length === 2);
-  check('4b someone outside the Session is not shown Discord guests', ((await room(W, SID))?.others ?? []).length === 0);
+  check('4b a member outside an open Session sees them, with no Discord id', ((await room(W, SID))?.guests ?? []).every((g) => g.name === 'Guest Gia' && !g.id));
   // the bot itself in the channel is never a person
   await ctl('voice', { user: '900000000000000099', channel: CH });
   await sleep(1500);
@@ -128,11 +129,12 @@ console.log('\n--- 4b. listener (simulated Gateway) ---');
 // ============ 5. lock ============
 console.log('\n--- 5. lock ---');
 await ctl('bot-perms', { permissions: NO_ROLES });
+const owBefore = JSON.stringify((await mockState()).channels.find((c) => c.id === CH).permission_overwrites);
 const l1 = await act(B, SID, 'lock');
 eq('5 lock without Manage Roles: 502', l1.s, 502);
 check('5 error names Manage Roles', /Manage Roles/.test(l1.j?.error ?? l1.t), l1.t.slice(0, 200));
 st = await mockState();
-eq('5 nothing changed in the mock overwrites', st.channels.find((c) => c.id === CH).permission_overwrites.length, 0);
+eq('5 nothing changed in the mock overwrites', JSON.stringify(st.channels.find((c) => c.id === CH).permission_overwrites), owBefore);
 eq('5 locked stays false', (await room(B, SID)).locked, false);
 await ctl('bot-perms', { permissions: ALL_BOT });
 const l2 = await act(B, SID, 'lock');

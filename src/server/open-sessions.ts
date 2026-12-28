@@ -176,9 +176,14 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     // room is being made.
     const seat = rightNow ? myDiscord(env, user.id).then((d) => (d ? voiceOf(env, d.id) : null)).catch(() => null) : null;
     let room = '';
-    // If Discord refuses, the session still opens, on the server's ordinary invite.
     const url = await openRoom(env, { id, title, startAt, endAt, spots, priv, ask: access === 'ask', hostId: user.id }, later, async (invite) => { await setAddress(invite, room); });
-    if (!url) return false;
+    if (!url) {
+      // Planned for later: it stands, on the server's ordinary invite. Started now: there is no call to be in, so there
+      // is no Session (Bogo 2026-12-25: "Never display a successful action that Discord hasn't confirmed").
+      if (!rightNow) return false;
+      await env.DB.prepare('DELETE FROM open_sessions WHERE id = ? AND host_user_id = ?').bind(id, user.id).run();
+      throw new HttpError(502, 'Discord didn’t make the room, so nothing was started. Try again in a moment.');
+    }
     room = url;
     await setAddress(url, DISCORD_INVITE);
     if (!seat) return false;
@@ -186,7 +191,9 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     const at = await seat;
     return at ? (await pullIntoRoom(env, id, user.id, false, at).catch(() => 'no')) === 'moved' : false;
   };
-  const [moved] = await Promise.all([setUp(), ...handles.map((h) => invite(env, id, user.id, h, t, title, later).catch(() => undefined))]);
+  // The room first: nobody is invited to a Session that didn't start.
+  const moved = await setUp();
+  await Promise.all(handles.map((h) => invite(env, id, user.id, h, t, title, later).catch(() => undefined)));
   // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
   if (rightNow && more) {
     const { results: running } = await env.DB.prepare(`UPDATE open_sessions SET end_at = ?2, updated_at = ?2 WHERE host_user_id = ?1 AND status = 'open' AND remote = 1 AND (start_at < ?2 OR (start_at = ?2 AND id < ?3)) AND (end_at IS NULL OR end_at > ?2) AND id != ?3 RETURNING id`).bind(user.id, t, id).all<{ id: string }>();

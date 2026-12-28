@@ -103,7 +103,6 @@ export async function endShared(env: Env, id: string, t = now(), kick = false): 
 }
 
 interface OpenRow { id: string; channel: string; data: string; created_at: number; synced_at: number | null; host: string | null; title: string | null; spots: number | null; visibility: string | null; status: string | null; start_at: number | null; end_at: number | null; dhost: string | null; dtitle: string | null; dcap: number | null }
-const seenFaces = new Map<string, string>();
 
 /** One pass. `changed` = something a page may be showing is different now; `soon` = look again after this many ms. */
 export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ changed: boolean; soon: number | null }> {
@@ -130,7 +129,8 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
   // Calls that aren't Sessions yet.
   const fresh = [...inside].filter(([id]) => { const ch = pic.chans.get(id); return !!ch && !rooms.has(id) && eligible(id, ch, scope, [pic.afk, lobby]); });
   const justClosed = fresh.length ? new Set((await db.prepare('SELECT channel_id FROM session_rooms WHERE closed_at > ?').bind(t - 60_000).all<{ channel_id: string }>()).results.map((r) => r.channel_id)) : new Set<string>();
-  const accounts = await accountsOf(env, [...new Set([...rooms, ...fresh.map(([id]) => id), lobby ?? ''].flatMap((c) => (inside.get(c) ?? []).map((p) => p.id)))]);
+  const everyone = [...new Set([...rooms, ...fresh.map(([id]) => id), lobby ?? ''].flatMap((c) => (inside.get(c) ?? []).map((p) => p.id)))];
+  const [accounts, faces] = await Promise.all([accountsOf(env, everyone), db.prepare('SELECT discord_id AS d, name, avatar FROM discord_people WHERE discord_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(everyone)).all<{ d: string; name: string; avatar: string | null }>().then((r) => new Map(r.results.map((x) => [x.d, x.name + '|' + (x.avatar ?? '')])))]);
   for (const [channel, people] of fresh) {
     if (justClosed.has(channel)) { again(20_000); continue; }
     if (!settled(people, t)) { again(SETTLE_MS + 500); continue; }
@@ -167,10 +167,10 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
         if (!k || k.left != null) writes.push(db.prepare(`INSERT INTO session_people (session_id, discord_id, user_id, first_at, last_at) VALUES (?1, ?2, ?3, ?4, ?4)
           ON CONFLICT (session_id, discord_id) DO UPDATE SET left_at = NULL, last_at = ?4, user_id = COALESCE(user_id, ?3)`).bind(r.id, p.id, acc, t));
         // Name and picture are kept only for someone with no Opus account: a member is shown as they are on Opus.
-        const face = p.name + '|' + (p.avatar ?? '');
-        if (!acc && seenFaces.get(p.id) !== face) {
-          writes.push(db.prepare(`INSERT INTO discord_people (discord_id, name, avatar, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (discord_id) DO UPDATE SET name = ?2, avatar = ?3, updated_at = ?4`).bind(p.id, p.name || 'Someone on Discord', p.avatar ?? null, t));
-          seenFaces.set(p.id, face); if (seenFaces.size > 2000) seenFaces.clear();
+        const name = p.name || 'Someone on Discord', face = name + '|' + (p.avatar ?? '');
+        if (!acc && faces.get(p.id) !== face) {
+          writes.push(db.prepare(`INSERT INTO discord_people (discord_id, name, avatar, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (discord_id) DO UPDATE SET name = ?2, avatar = ?3, updated_at = ?4`).bind(p.id, name, p.avatar ?? null, t));
+          faces.set(p.id, face);
         }
       }
       for (const [d, k] of was) if (k.left == null && !now_.has(d)) writes.push(db.prepare('UPDATE session_people SET left_at = ?3, last_at = ?3 WHERE session_id = ?1 AND discord_id = ?2 AND left_at IS NULL').bind(r.id, d, t));
